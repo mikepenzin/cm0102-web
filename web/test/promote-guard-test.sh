@@ -33,7 +33,8 @@ expect_wait 0 'a Bosman update after 25 hours: promote' 0.8.2 0.8.1 25 0
 expect_wait 0 'a Bosman update with --now: promote' 0.8.2 0.8.1 3 1
 expect_wait 0 'the beta of the owner (the same release) after 10 minutes, no --now: promote' 0.8.1 0.8.1 0.2 0
 expect_wait 1 'a release not known: wait, the safe side' "" 0.8.1 3 0
-# Who a preview may be for (preview-audience.sh, review d): --legends only for a newer release.
+# Who a preview may be for (preview-audience.sh, review d): --legends only for a newer release,
+# --players only for one that is not.
 aud="$(cd "$(dirname "$guard")" && pwd)/preview-audience.sh"
 cp "$aud" web/deploy/ 2>/dev/null
 expect_aud() { # expect_aud <0|1> <name> <audience> <preview game> <main game>
@@ -45,4 +46,9 @@ expect_aud 0 '--legends on a Bosman update' legends 0.8.2 0.8.1
 expect_aud 0 '--admins on the main site release' admins 0.8.1 0.8.1
 expect_aud 0 'no flag on the main site release' "" 0.8.1 0.8.1
 expect_aud 1 '--legends with a release not known: refused' legends "" 0.8.1
+expect_aud 0 '--players on the main site release' players 0.8.1 0.8.1
+expect_aud 1 '--players on a Bosman update: refused' players 0.8.2 0.8.1
+expect_aud 1 '--players on a Bosman update, 0.8.10 after 0.8.9: refused' players 0.8.10 0.8.9
+expect_aud 1 '--players with a release not known: refused' players 0.8.1 ""
+expect_aud 1 '--players with a release that is no number: refused' players x 0.8.1
 [[ $fails -eq 0 ]] && echo "promote-guard test: all ok" || { echo "promote-guard test: FAILED"; exit 1; }

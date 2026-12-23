@@ -422,10 +422,6 @@ _Avoid_: VIP, top tier
 A new feature or a new Library database that only Club Legends have until its day; then everyone has it under its usual rules.
 _Avoid_: beta, preview
 
-**Preview tester**:
-A player an admin lets in to the preview (preview.cm0102.app) while it is for admins only. Not an admin, and no level.
-_Avoid_: beta tester, admin
-
 **Cloud Saves**:
 The saved games of a member kept in the cloud and the same on every device where the member signs in. One part of Membership.
 _Avoid_: cloud sync, backup

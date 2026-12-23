@@ -37,7 +37,7 @@ import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
 import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
 import { createNotifier } from './notify.mjs';
-import { createPreview, gameIn } from './preview.mjs';
+import { createPreview, gameIn, weekLive } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
 import { createDraw, entryKey } from './draw.mjs';
@@ -506,10 +506,6 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
         }));
       }
     }
-    if (cloud?.testers) {                                        // who an admin let in to the preview (cloud.mjs setTester)
-      const testers = await cloud.testers({ fresh: req.panelReadOnly === true }).catch((e) => { console.log(`admin: preview testers not read: ${e.message}`); return new Map(); });
-      for (const p of sum.people) if (p.kind === 'account' && testers.has(p.id.slice(2))) p.tester = testers.get(p.id.slice(2));
-    }
     // The Insights tab (insights.mjs): worked out here, with the plans; the people go to the page without the fields
     // that only these need (their days back and features), to keep the answer small.
     sum.insights = insights({ people: sum.people, days: sum.days, now: Date.parse(sum.at) });
@@ -566,19 +562,6 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (!cloud?.give) { json(res, 404, { error: 'accounts are not set up on this server' }); return; }
     const plan = await cloud.give(sub, level, user?.email ?? 'the admin token');
     json(res, plan ? 200 : 404, plan ? { id: body.id, plan } : { error: 'no such account: it signs in once first' });
-    return;
-  }
-  if (path === '/api/admin/preview-tester' && req.method === 'POST') {
-    // Lets an account in to the preview while it is for admins only, or takes that back (cloud.mjs setTester). Only from
-    // the admin page, as a gift.
-    const from = req.headers.origin;
-    if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
-    const body = await readJson(req, 4 << 10);
-    const sub = /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(body.id ?? ''))?.[1];
-    if (!sub || typeof body.on !== 'boolean') { json(res, 400, { error: 'id (g:…) and on (true or false)' }); return; }
-    if (!cloud?.setTester) { json(res, 404, { error: 'accounts are not set up on this server' }); return; }
-    const r = await cloud.setTester(sub, body.on, user?.email ?? 'the admin token');
-    json(res, r ? 200 : 404, r ? { id: body.id, ...r } : { error: 'no such account: it signs in once first' });
     return;
   }
   if (path === '/api/admin/member-link' && req.method === 'POST') {
@@ -698,9 +681,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 // for them before a yes) or 'optout' (on unless the player turns them off). admins: the emails of the admin page; adminToken: a token for it instead.
 // library, backgrounds: the database library (library.mjs) and the background pictures (backgrounds.mjs), or null.
 // channel: 'preview' on the Club Legends preview (preview.mjs, CM_CHANNEL): the game's files only for a Club Legend or
-// an admin (while it is for admins only: an admin or a preview tester, cloud.mjs isTester); mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
+// an admin (previewAudience: or admins only, or every signed-in player); mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
 // (CM_PREVIEW_STOPPED, cloud-deploy.sh --stop-preview): every visitor goes to the main site. previewAudience(): who the
-// preview is for now, 'legends' (Club Legends and admins) or 'admins' (the owner's beta; preview.mjs audience).
+// preview is for now, 'legends' (Club Legends and admins), 'admins' (the owner's beta) or 'players' (everyone signed in; preview.mjs audience).
 // CM_ASYNCIFY_READS: where the Asyncify engine's large game files are read from (loader.js, lazyEngine).
 export const ASYNCIFY_READS = ['webkit', 'all', 'memory'];
 // yearInvite: false for a site whose pages must not show the year story's invite (the checks' stand-in site, demo-site.mjs:
@@ -754,6 +737,9 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
   }
   return http.createServer((req, res) => {
     try {
+      // The preview is no page to find: its address is given by hand. A header, not robots.txt: a crawler kept off a page
+      // never reads that it is not to be listed.
+      if (channel === 'preview') res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       const url = new URL(req.url, 'http://x');
       if (mcp && (url.pathname === '/mcp/admin' || url.pathname.startsWith('/mcp/admin/')
         || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-'))) {
@@ -877,15 +863,16 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
       const path = decodeURIComponent(url.pathname), v = url.searchParams.get('v');
-      // The preview: the game (its list, engines and files) for a Club Legend or an admin only, or for the admins and the
-      // preview testers; the page itself, the sign-in and the account are for everyone, so they can sign in here.
+      // The preview: the game (its list, engines and files) for a Club Legend or an admin only, for admins only, or for
+      // every signed-in player; the page itself, the sign-in and the account are for everyone, so they can sign in here.
       if (channel === 'preview' && (path === '/files.json' || path.startsWith('/engine/') || path.startsWith('/game/'))) {
-        Promise.all([previewLevel(req), previewAudience().catch(() => 'admins')]).then(async ([who, audience]) => {
-          // A preview tester: at a page's load (files.json) the store is asked, for the files after it a minute's answer.
-          const tester = audience === 'admins' && Boolean(who) && !who.admin && Boolean(await cloud.isTester?.(who.sub, path === '/files.json'));
-          if (audience === 'admins' ? who?.admin || tester : who?.level === 'legend') { serveFiles(req, res, path, v, tester); return; }
-          json(res, 403, { error: audience === 'admins' ? 'the preview is for admins and its testers now' : 'the preview is for Club Legends', preview: true,
-            for: audience, signedIn: who !== null, main: mainUrl });
+        Promise.all([previewLevel(req), previewAudience().catch(() => 'admins')]).then(([who, audience]) => {
+          if (audience === 'players' && who && !who.admin && !who.account && who.unread) throw new Error('the account was not read');
+          const players = audience === 'players' && Boolean(who?.account);
+          const mayPlay = { admins: who?.admin, players: who?.admin || players, legends: who?.level === 'legend' }[audience];
+          if (mayPlay) { serveFiles(req, res, path, v, players && !who.admin); return; }
+          json(res, 403, { error: { admins: 'the preview is for admins now', players: 'the preview is for signed-in players' }[audience] ?? 'the preview is for Club Legends', preview: true,
+            for: audience, signedIn: audience === 'players' ? false : who !== null, main: mainUrl });
         }).catch(() => json(res, 503, { error: 'the server could not tell your level: try again' }));
         return;
       }
@@ -895,13 +882,16 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
       res.end(err.message);
     }
   });
-  // The visitor: { sub, level (levels.mjs; an admin is a Club Legend), admin (an email of CM_ADMIN_EMAILS) }, or null when
+  // The visitor: { level (levels.mjs; an admin is a Club Legend), admin (an email of CM_ADMIN_EMAILS), account (its
+  // record is there: a deleted account's old session has none), unread (the store did not answer) }, or null when
   // signed out.
   async function previewLevel(req) {
     const u = cloud?.userOf(req);
-    return u ? { sub: u.sub, level: (await cloud.planOf(u)).level, admin: adminSet.has(String(u.email ?? '').toLowerCase()) } : null;
+    if (!u) return null;
+    const p = await cloud.planOf(u);
+    return { level: p.level, account: Boolean(p.record), unread: p.readFailed === true, admin: adminSet.has(String(u.email ?? '').toLowerCase()) };
   }
-  function serveFiles(req, res, path, v, tester = false) {
+  function serveFiles(req, res, path, v, testSite = false) {
     try {
       if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), site); return; }
       // The game's page names where the browser sends its crash reports (stats.mjs crash): the address the page came
@@ -949,7 +939,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
           play: playVersionOf(inv),                                        // the version of online play (online.js)
           game: inv.game,                                                  // the release of the engines (preview.mjs)
           channel,                                                         // 'preview' on the Club Legends preview
-          ...(tester ? { tester: true } : {}),                             // a preview tester's page: its notice (preview.js)
+          ...(testSite ? { testSite: true } : {}),                         // a player on a preview for every signed-in player: its notice (preview.js)
           online: onlineUrl,                                               // online play's lobby and relay (CM_ONLINE_URL, online.js)
         });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -1079,15 +1069,14 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
 
 // The steps of an account's deletion beyond the account itself: each module's forget(sub), and the account's 30-day backups of
 // earlier deletions (cloud.mjs eraseBackups; review C123), the markers of saves removed on purpose (eraseDeleted), and
-// the diary's careers that went up meanwhile (eraseCareers; review C237) and its preview access (eraseTester), so a cleanup left by a restart erases them too.
+// the diary's careers that went up meanwhile (eraseCareers; review C237), so a cleanup left by a restart erases them too.
 // The draw and Christmas run on the main site only, and are not made yet when a start takes up what is left: without the
 // module, its file of the account is erased in the store (s3) all the same.
 export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null, s3 = null } = {}) => Object.fromEntries(
   [['statistics', stats], ['shares', shares], ['draw', draw ?? (s3 && { forget: (sub) => s3.delete(entryKey(sub)) })],
     ['christmas', christmas ?? (s3 && { forget: (sub) => s3.delete(recordKey(sub)) })], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
     ['deletions', cloud?.eraseDeleted ? { forget: (sub) => cloud.eraseDeleted(sub) } : null],
-    ['careers', cloud?.eraseCareers ? { forget: (sub) => cloud.eraseCareers(sub) } : null],
-    ['tester', cloud?.eraseTester ? { forget: (sub) => cloud.eraseTester(sub) } : null]]
+    ['careers', cloud?.eraseCareers ? { forget: (sub) => cloud.eraseCareers(sub) } : null]]
     .filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
 
 // At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
@@ -1201,8 +1190,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Early access (early.mjs): the features' days in the bucket. The main site starts a new feature's days, never the preview.
   const early = store ? createEarly({ s3: store, starts: !channel, log: (t) => console.log(t) }) : null;
   const preview = createPreview({ s3: store, channel, url: process.env.CM_PUBLIC_URL ?? null, game: inv.game, log: (t) => console.log(t),
-    audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins
-  console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, or admins and preview testers only (a beta: preview.mjs audience; CM_CHANNEL=preview)`
+    audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins / --players
+  console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, admins only (a beta) or every signed-in player (preview.mjs audience; CM_CHANNEL=preview)`
     : `release ${inv.game ?? 'not known'}; the preview, when one runs, is offered to Club Legends`);
   // cloud-deploy.sh --stop-preview sets CM_PREVIEW_STOPPED=1: the preview is withdrawn without a promote (review C29).
   const stopped = Boolean(channel) && process.env.CM_PREVIEW_STOPPED === '1';
@@ -1228,7 +1217,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // CM_CHRISTMAS_PREVIEW=off on the preview's app: the week's level is not given there (the preview stays for whom it
     // is for), while an admin's pretend day still shows it.
     christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level, pretendOn: channel === 'preview',
-    christmasLive: !(channel === 'preview' && process.env.CM_CHRISTMAS_PREVIEW === 'off'),
+    christmasLive: weekLive(channel, process.env),
     // The Career diary in the account (careers.mjs): off unless the app sets it, as the preview shares the live site's store.
     diarySync: process.env.CM_DIARY_SYNC === 'on' });
   console.log(`the Career diary in the account: ${process.env.CM_DIARY_SYNC === 'on' ? 'on' : 'off (CM_DIARY_SYNC is not on)'}`);

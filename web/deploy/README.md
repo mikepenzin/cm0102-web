@@ -156,21 +156,25 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
 `cm0102-web-preview` at `https://preview.cm0102.app`, with the same image as the main site would get and
 `CM_CHANNEL=preview`. It shares the bucket with the main app: accounts, levels, cloud saves, the library, reports.
 
-**Two uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
+**Three uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
 - **A Bosman update** (the preview runs a newer release than the main site, from `preview/main.json`, which the main
   site writes at its start): for Club Legends and admins. The main site offers it to Club Legends. 24 hours before the
   promote.
 - **The owner's beta** (the preview runs the main site's own release: a change of the page, the server or the fork's
-  engine): for admins, and the players an admin lets in (below). A Club Legend gets the box "This is a test version of
-  the site, only for the people who test it.", and the main site offers no link. It is promoted when the owner says go, with no wait. Its saves are the main site's: the
+  engine): for admins only. A Club Legend gets the box "This is a test version of the site, for admins only", and the
+  main site offers no link. It is promoted when the owner says go, with no wait. Its saves are the main site's: the
   same release, so nothing is held, nothing set aside as "(main site)", and a withdraw is refused (C29). The release
   stamp tells Bosman releases apart, not two builds of one: a beta whose engine changes the save (the fork's own
   parts) shares its saves with the main site, so test such a change on a copy of a save.
-- **To let one player in to the beta** (a preview tester; no admin, no level): the player signs in once, on either site.
-  Open `/admin` on a site that runs this code (the preview's, until it is promoted), People, find the player, and press
-  **Let in as a preview tester** in the Membership column. They open `https://preview.cm0102.app` and sign in with that
-  Google account. **Take the preview access back** ends it at their next load of the page. Their cloud saves are the main
-  site's own (the notice they get says so).
+- **Every signed-in player** (`cloud-deploy.sh --preview --players`), on the main site's own release: a beta that anyone
+  with the address may try. Only by that flag; a deploy without it, or with `--admins`, is for admins again, from the
+  moment the new server answers (a game already running goes on until its page loads again; a start with no connection,
+  or while the server is slow, runs the browser's kept copy). The rules are the main site's: levels, early access, limits.
+  **What the owner decided with it (23 December 2026):** players share their cloud saves between two builds of one release,
+  which review d refuses for `--legends`; a fault in the beta's engine can reach a save the main site then loads. The page
+  tells each player before the first game to play a test career. So a change of the engine or of the save goes there only
+  after `same-save-check`. Refused for a newer release (`preview-audience.sh`, and the server): a Bosman update goes to
+  Club Legends first. The main site does not link to it, and no search engine lists it (`X-Robots-Tag: noindex`).
 - Not knowing the main site's release (`preview/main.json` not written yet): admins only, the safe side.
 - `cloud-deploy.sh --preview --admins` keeps a Bosman update to admins (the secret `CM_PREVIEW_FOR`; a deploy without
   a flag clears it). `--legends` is only for a newer release: on the main site's own release it is refused, by the
@@ -185,7 +189,7 @@ Small fixes and server-only changes go straight to main, as before. The orchestr
 unsure.
 
 - **Who plays there.** Its server gives the game (`files.json`, `/engine/`, `/game/`) to a signed-in Club Legend or
-  admin only (the owner's beta: to an admin or a preview tester); everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
+  admin only (or to every signed-in player, `--players`); everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
   and the account answer everyone. On the main site, while a preview of a newer release runs, Settings, Account shows a
   Club Legend **Open the preview** with the Early access badge, and everyone else the locked line (features.js
   `preview`: the Club Legends' for good, it never opens to everyone; the admin page's Early access tab lists it under
@@ -209,7 +213,7 @@ unsure.
 1. A Bosman update (or a change for the owner's beta) is reviewed and merged into main. For a Bosman update the main
    app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
    preview first"); for a beta the orchestrator deploys the preview instead of the main site.
-2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds
+2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` / `--players` to choose who it is for): builds
    the engines of `origin/main` and stages. `web/deploy/preview-image.sh deploy` builds the image here under a tag of
    its own build, `registry.fly.io/cm0102-web-preview:preview-<commit>-<UTC time>`, pushes it and deploys the preview's
    app with `--image`. The script then checks the preview (`/healthz`, the page, `files.json` 403 to a signed-out

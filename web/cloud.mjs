@@ -16,7 +16,6 @@
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
 //   links/<google id>.json               { sub, member, by, at }: a membership (member: the hash of its members/ key) an
 //                                        admin linked to this account (linkMember): another email at Buy Me a Coffee
-//   testers/<google id>.json             { sub, by, at }: an admin lets this account in to the preview (setTester)
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
 import { createHash, randomBytes } from 'node:crypto';
@@ -594,47 +593,6 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     log(`cloud: account ${sub}: ${level ? `${level} given` : 'the gift taken back'} by an admin`);
     return planOfSub(sub);
-  }
-  // A preview tester: an account an admin lets in to the preview while it is for admins only (server.mjs, the preview's
-  // gate; web/deploy/README.md, "Preview"). It opens that gate and nothing else: no level, no admin. testers/<google
-  // id>.json { sub, by, at }, a file of its own as a gift is. It counts for the account it was given to: one deleted
-  // where this file is not known yet (the main site's release of before) and made again is no tester.
-  const testerKey = (sub) => `testers/${sub}.json`;
-  const testers = new Map();               // google id -> { tester, at }: kept a minute, like a gift
-  const testerOf = (t, a) => (t?.at && a && !(Date.parse(a.created) > Date.parse(t.at)) ? t.at : null);
-  // Whether this account is one. fresh: from the store. Fails closed: a store that does not answer lets no tester in.
-  async function isTester(sub, fresh = false) {
-    try {
-      const c = testers.get(sub);
-      let t = c?.tester;
-      if (fresh || !c || Date.now() - c.at >= 60000) {
-        testers.delete(sub);                                      // a read that fails leaves no old yes
-        const buf = await s3.getBuffer(testerKey(sub));
-        t = buf ? JSON.parse(buf.toString()) : null;
-        testers.set(sub, { tester: t, at: Date.now() });
-      }
-      return Boolean(t && testerOf(t, await account(sub, fresh)));
-    } catch (err) { log(`cloud: whether ${sub} is a preview tester not read: ${err.message}`); return false; }
-  }
-  // The admin page: lets the account in (on), or takes the access back. { tester: since when, or null }, or null: no such account.
-  async function setTester(sub, on, by) {
-    if (!await account(sub, true)) return null;
-    const t = on ? { sub, by: String(by ?? 'admin').slice(0, 200), at: new Date().toISOString() } : null;
-    if (t) await s3.put(testerKey(sub), Buffer.from(JSON.stringify(t)), { type: 'application/json' });
-    else await s3.delete(testerKey(sub));
-    testers.set(sub, { tester: t, at: Date.now() });
-    log(`cloud: account ${sub}: ${t ? 'let in as a preview tester' : 'the preview access taken back'} by an admin`);
-    return { tester: t?.at ?? null };
-  }
-  // The testers, for the admin page: Map google id -> since when.
-  async function allTesters({ fresh = false } = {}) {
-    const [list, acc] = await Promise.all([snapshot('testers/', fresh), snapshot('accounts/', fresh)]);
-    return new Map([...list.records.values()].map((t) => [t?.sub, testerOf(t, acc.records.get(accountKey(t?.sub)))]).filter(([, at]) => at));
-  }
-  // A step of an account's deletion (server.mjs deletionSteps), after its record is gone, so a click of an admin meanwhile leaves none.
-  async function eraseTester(sub) {
-    testers.delete(sub);
-    await s3.delete(testerKey(sub));
   }
   // The admin page: links the membership members/<hash>.json to account sub, or (hash null) takes the link away.
   // { status, error } when it cannot: no such account or membership (404), linked to another account (409, the admin
@@ -2067,7 +2025,6 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     plansOf,
     give,
     linkMember,
-    isTester, setTester, testers: allTesters, eraseTester,
     accounts: allAccounts,
     sweepMembers,                                  // review C52 (tests)
     deleteHonoursIfMatch,                          // tests

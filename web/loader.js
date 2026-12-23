@@ -59,7 +59,7 @@ import { gameFileUnread, refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
 import { reloadOnce, takeReloadNote } from './memreload.js';
-import { previewGateHead, previewGateHtml, previewOfferHtml, testerBoxHtml, testerNoteHtml } from './preview.js';
+import { previewGateHead, previewGateHtml, previewOfferHtml, testSiteBoxHtml, testSiteNoteHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 import { PRETEND_DAYS, cardOn } from './christmas.js';
 import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
@@ -1053,11 +1053,11 @@ function drawBehind() {
 $('cloud-status').addEventListener('click', () => (cloudBar.paused ? reloadForSync() : $('saves-open').click()));
 onLanguage(drawBehind);
 // The preview site for a player it is not for (files.json 403, preview.js): its box in place of the game, with Sign in;
-// once the account is one it is for (a Club Legend; an admin or a preview tester while the preview is the owner's beta),
-// the page starts again. The server says which: any other account stays at the box, with no reload, and reads its own words.
+// once the account is one it is for (the server says: a Club Legend, an admin, or anyone while it is for every signed-in
+// player), the page starts again; any other account stays at the box, with no reload, and reads its own words.
 function showPreviewGate(answer) {
   const draw = () => {
-    log(`page: the preview is for ${answer.for === 'admins' ? 'admins and testers' : 'Club Legends'} (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
+    log(`page: the preview is for ${{ admins: 'admins', players: 'signed-in players' }[answer.for] ?? 'Club Legends'} (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
     status(() => previewGateHead(answer));
     overlay(() => previewGateHtml(answer), '', { 'preview-signin': () => account.open() });
   };
@@ -1069,18 +1069,19 @@ function showPreviewGate(answer) {
     if (now?.preview) { answer = now; draw(); }
   });
 }
-// A preview tester's page (files.json tester): what this site is, once in this browser before the game, and in Help.
-const TESTER_KEY = 'cm0102-tester-told';
-async function testerNote(info) {
-  if (!info.tester) return;
-  const draw = () => { $('help-tester-text').innerHTML = testerNoteHtml(); };
+// A player's page on a preview for every signed-in player (files.json testSite): what this site is, once in this browser
+// before the game, and in Help.
+const TESTSITE_KEY = 'cm0102-testsite-told';
+async function testSiteNote(info) {
+  if (!info.testSite) return;
+  const draw = () => { $('help-testsite-text').innerHTML = testSiteNoteHtml(); };
   draw();
   onLanguage(draw);
-  $('help-tester').hidden = false;
-  try { if (localStorage.getItem(TESTER_KEY)) return; } catch { /* not kept: told at each start */ }
+  $('help-testsite').hidden = false;
+  try { if (localStorage.getItem(TESTSITE_KEY)) return; } catch { /* not kept: told at each start */ }
   status(() => t('This is a test version of the site'));
-  await new Promise((ok) => overlay(testerBoxHtml, '', { 'tester-ok': ok }));
-  try { localStorage.setItem(TESTER_KEY, '1'); } catch { /* told again next time */ }
+  await new Promise((ok) => overlay(testSiteBoxHtml, '', { 'testsite-ok': ok }));
+  try { localStorage.setItem(TESTSITE_KEY, '1'); } catch { /* told again next time */ }
   overlay(() => `<div class="row"><i class="spin"></i>${t('Checking the files…')}</div>`);
 }
 // Settings, Account: the preview of the next update while one runs (preview.js, features.js 'preview').
@@ -3172,7 +3173,8 @@ async function start() {
     mountReplay(info);
     mountPretend(info);
     if (replay) log(`page: replaying the start as a ${replay} player`);
-    // The Club Legends preview (preview.js): the game is for a Club Legend or an admin (or a preview tester); the others get its box.
+    // The Club Legends preview (preview.js): the game is for a Club Legend or an admin, or for
+    // every signed-in player; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
   catch (e) { tabGameSet(null); appInfoSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
@@ -3296,7 +3298,7 @@ async function start() {
     log(`page: blocked: ${said}`); stats.report(`blocked: ${said}`, [], 'requirements'); blocked(problems); return;
   }
   await moveStep(info);
-  await testerNote(info);
+  await testSiteNote(info);
   if (navigator.serviceWorker && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);

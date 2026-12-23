@@ -12,7 +12,8 @@ this is the order the orchestrator follows with both sites running different cod
 
 1. **A change players will notice** (engine, new screen, saves, sync) is reviewed and merged into main (CLAUDE.md),
    then: `web/deploy/cloud-deploy.sh --preview --admins --build-engine`. On the main site's own release the preview is
-   for admins only anyway (the owner's beta); `--admins` says it. A Bosman update is the other use (Club Legends, 24 h):
+   for admins only anyway (the owner's beta); `--admins` says it. `--players` opens it to every signed-in player,
+   on the owner's word only (`web/deploy/README.md`, Preview: they share cloud saves with the main site). A Bosman update is the other use (Club Legends, 24 h):
    skill `bosman-update`. Small fixes and server-only changes go straight to main: `cloud-deploy.sh`.
 2. **A fix for the live site while the preview holds unreleased work:** cherry-pick it onto a branch from `deploy/main`
    (the commit the live site runs, not main), review and test it, then `cloud-deploy.sh --from <commit>`. Then merge

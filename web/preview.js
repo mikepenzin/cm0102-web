@@ -6,8 +6,8 @@
 //   Open the preview (with the Early access badge); everyone else sees the locked line in its place.
 // - The preview site, for a player who is no Club Legend (files.json answers 403 { preview: true }): one box in place of
 //   the game, with Sign in and the way back to the main site.
-// - The preview while it is for admins only: an account an admin let in as a preview tester (cloud.mjs setTester) plays
-//   there too. files.json says so to its page (tester), which shows what this site is once, before the game; Help keeps it.
+// - The preview while every signed-in player may play there (cloud-deploy.sh --players): what this site is, once before the
+//   game; Help keeps it.
 import { t } from './i18n.js';
 import { badgeHtml, legendState } from './early.js';
 
@@ -28,15 +28,15 @@ export function previewOfferHtml(me) {
 }
 
 // The preview site's box for a player it is not for (files.json's 403 answer: { for, signedIn, main }). for: 'admins'
-// while the preview is the owner's beta (a preview of the main site's own release, preview.mjs audience): for admins and
-// preview testers.
-export const previewGateHead = (answer) => (answer?.for === 'admins' ? t('This is a test version of the site, only for the people who test it.')
-  : t('This is the preview of the next update, for Club Legends.'));
+// while the preview is the owner's beta (a preview of the main site's own release, preview.mjs audience); 'players' while
+// every signed-in player may play there: the box is for the signed out only.
+export const previewGateHead = (answer) => ({ admins: t('This is a test version of the site, for admins only.'), players: t('This is a test version of the site') }[answer?.for]
+  ?? t('This is the preview of the next update, for Club Legends.'));
 export function previewGateHtml(answer) {
   const main = safeUrl(answer?.main) ?? 'https://cm0102.app';
-  const admins = answer?.for === 'admins';
-  const line = admins
-    ? (answer?.signedIn ? t('Your account is not one of the testers. Everyone gets these changes on the main site once they are ready.') : t('Sign in with the Google account you test with.'))
+  const line = answer?.for === 'players' ? `${t('Sign in with your Google account to play here.')} ${t('You see changes here before everyone gets them, and some may not work yet.')}`
+    : answer?.for === 'admins'
+    ? (answer?.signedIn ? t('Your account is not an admin. Everyone gets these changes on the main site once they are ready.') : t('Sign in with an admin account.'))
     : (answer?.signedIn ? t('Your account is not a Club Legend. Everyone gets the update on the main site soon.')
       : t('Sign in with the Google account of your Club Legend membership.'));
   return `<div class="preview-gate" data-preview="gate"><p><b>${esc(previewGateHead(answer))}</b></p>
@@ -45,11 +45,12 @@ export function previewGateHtml(answer) {
       <a class="button" id="preview-main" href="${esc(main)}">${esc(t('Back to the main site'))}</a></div></div>`;
 }
 
-// What a preview tester reads: before the game, once in this browser, and in Help at any time.
-export const testerNoteHtml = () => [t('You see changes here before everyone gets them, and some may not work yet.'),
+// What a player reads on a preview that every signed-in player may play (files.json testSite): before the game, once in
+// this browser, and in Help at any time.
+export const testSiteNoteHtml = () => [t('You see changes here before everyone gets them, and some may not work yet.'),
   t('With Cloud Saves, your saves here are the same ones as on the main site. A save you make or play on here goes there too, and one you delete here is gone from the cloud. So play a test career, not your real one.'),
   t('Without Cloud Saves, what you save here stays in this browser, only on this test version.'),
   t('If something goes wrong, open Help and press Send to the developer.')].map((s) => `<p class="small">${esc(s)}</p>`).join('');
-export const testerBoxHtml = () => `<div class="preview-gate" data-preview="tester"><p><b>${esc(t('This is a test version of the site'))}</b></p>
-    ${testerNoteHtml()}
-    <div class="row"><button class="primary" id="tester-ok">${esc(t('Got it'))}</button></div></div>`;
+export const testSiteBoxHtml = () => `<div class="preview-gate" data-preview="testsite"><p><b>${esc(t('This is a test version of the site'))}</b></p>
+    ${testSiteNoteHtml()}
+    <div class="row"><button class="primary" id="testsite-ok">${esc(t('Got it'))}</button></div></div>`;
