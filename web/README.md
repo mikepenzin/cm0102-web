@@ -330,8 +330,8 @@ planSync): the next start finds that one, and the cloud's comes down over it. Wi
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). A save
 played on from the older one (no connection at the start) is kept beside the cloud's, as "… (other device)" (C295). A save
-that the storage does not take leaves the others to be stored and synced; it is tried again after 2 s, then 4, up to a
-minute, at once when a save is deleted or the tab is hidden: at every round, a full disk was written about 45 GB an hour
+that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
+after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab is hidden: at every round, a full disk was written about 45 GB an hour
 (C296). Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
