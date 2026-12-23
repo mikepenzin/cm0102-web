@@ -31,8 +31,7 @@ const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs');
 const sites = { careers: await careers.startSite(), install: await installs.startSite() };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
-// Firefox asks the player whether the site may keep its storage, and the start waits for the answer: answered here.
-const context = async (b, says = {}) => { const c = await b.newContext({ ...LAPTOP, ...says }); await c.addInitScript(() => { if (navigator.storage?.persist) navigator.storage.persist = async () => false; }); return c; };
+const context = (b, says = {}) => b.newContext({ ...LAPTOP, ...says });
 
 // Per screen of screens.ts: opens it on a page of its own and uses it. → { p, errors, seen: what must be true }.
 const CASES = {
