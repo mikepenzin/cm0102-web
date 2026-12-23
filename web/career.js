@@ -148,6 +148,8 @@ export class Career {
     return out;
   }
 
+  nationOf(club) { return clubNationName(this.game, club); }
+
   // The manager in a place of the game (savepieces.js: 0 is the last staff row), as managers() names them: the staff row.
   managerAt(place) { return this.game.staff.count - 1 - place; }
 
@@ -213,7 +215,7 @@ export class Career {
     // Of one year the first finished comes last, so the last of the list stays the career's first season.
     const finished = list.reverse().sort((a, b) => b.year - a.year), now = this.managers().find((m) => m.id === manager);
     if (this.date && now?.club >= 0) {
-      const old = seasonOf(this.date.year, this.date.day), nation = clubNationName(this.game, now.club), brazil = this.kinds.states.size > 0 && nation === 'Brazil', y = brazil ? this.date.year : old;
+      const old = seasonOf(this.date.year, this.date.day), nation = this.nationOf(now.club), brazil = this.kinds.states.size > 0 && nation === 'Brazil', y = brazil ? this.date.year : old;
       // Its name, before its end tells it: as his last season at the club, else as the country's leagues. Such a one that runs in
       // the spring is this year's, not the one that ended in the autumn.
       const last = list.find((x) => x.club === now.club && !x.doubtful && !this._rules.get(x).open), one = last ? oneYear(this._rules.get(last)) : SUMMER.includes(nation);
@@ -585,4 +587,21 @@ export class Career {
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).
   hasReview() { return this.managers().some((m) => this.seasons(m.id).some((x) => !x.running)); }
+}
+
+// The managers and seasons of openSeasons (marks: true) from what a worker read of the save, a piece at a time
+// (savepieces.js light): the seasons are made here, by the same code.
+export class LightCareer extends Career {
+  constructor(read) {
+    super({ clubs: read.clubs, nations: new Map(), file: { ready: (n) => SEASON_MEMBERS.slice(1).includes(n) } }, { light: true });
+    this.read = read;
+    this.date = read.date; this.kinds = read.kinds; this.comps = read.comps;
+    for (const [key, two] of read.tables) this._tables.set(key, two.map((rows) => rows.map((r) => ({ ...r, clubName: this.clubName(r.club) })).sort((a, b) => a.pos - b.pos)));
+  }
+  get hasTables() { return this.read.hasTables; }
+  managers() { return this.read.managers.map(({ id, name, club }) => ({ id, name, club, clubName: club >= 0 ? this.clubName(club) : '' })); }
+  history(manager) { return this.read.managers.find((m) => m.id === manager) ?? { finishes: [], jobs: [] }; }
+  leagueYears(club) { return this.read.years.get(club) ?? []; }
+  readTables(list) { for (const [comp, year] of list) if (!this._tables.has(comp * 65536 + year)) this._tables.set(comp * 65536 + year, [[], []]); }
+  nationOf(club) { return this.read.lands.get(club) ?? ''; }
 }

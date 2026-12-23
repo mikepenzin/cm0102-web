@@ -359,7 +359,9 @@ if there is a new season or one not settled.
 **The year ledger's own look moves to the new reader** in a small slice of its own after S2 and S3 (branch
 `claude/ledger-light-read`), so that it can be reviewed alone. It is today's heavier one: about 156 MB on the 448 MB
 save, after each save, on iPhones too. `openLight` in `createYearLedger` takes another reader. What the ledger records
-must not change: that slice compares both readers on the same saves.
+must not change: that slice compares both readers on the same saves. Done on top of the shared rules (point 29, branch
+`claude/ledger-light-read-rules`): the worker reads the pieces, and `career.js` makes the seasons of them with its own code,
+so that there is no second copy of what a season of the ledger is. 31,122 seasons of 51 real saves are the same.
 
 **When the player opens a career,** the seasons show at once from what is kept. Then the players of the seasons that
 have no `ppl`, or were read unsettled, are read (C231):
