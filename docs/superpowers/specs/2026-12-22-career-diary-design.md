@@ -825,6 +825,9 @@ leagues in one season (both are in the unit tests), and an iPhone.
 29. **The list is drawn in steps:** ten careers at once, the rest a few at a time, so that forty don't hold an iPhone up.
 30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
     the panel keeps to what is left above the on-screen keyboard, with Save note in view.
+31. **The seven tabs of Saved games take two rows on a phone** (13 px, closer together, each still 44 px high and at least 44
+    wide), in all ten languages from 390 px; three rows only in French on a narrower one. All stay in view: a row that
+    scrolls would hide the last ones.
 
 ### Left to the builder
 

@@ -201,6 +201,14 @@ try {
         .every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1 && b.scrollWidth <= b.clientWidth + 1; });
     });
     check(`phone (${code}): the seven tabs in view, none cut`, fit && (await tabsOf(p)).length === 7);
+    // In two rows whichever is selected (its text is bold, so wider): the rows don't jump at a tap.
+    const rows = await p.evaluate(() => {
+      const bs = [...document.querySelectorAll('#saves .tabs button')], was = bs.map((b) => b.getAttribute('aria-selected'));
+      const seen = bs.map((on) => { for (const b of bs) b.setAttribute('aria-selected', b === on); return new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size; });
+      bs.forEach((b, i) => b.setAttribute('aria-selected', was[i]));
+      return seen;
+    });
+    check(`phone (${code}): in two rows, whichever is selected`, rows.every((n) => n === 2), rows.join());
     await shot(p, `phone-${code}`);
     await ctx.close();
   }

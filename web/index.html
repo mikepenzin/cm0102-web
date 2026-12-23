@@ -521,18 +521,20 @@
   @media (hover: hover) and (pointer: fine) { #saves .tabs button:hover, #online .tabs button:hover { color: var(--text); } }
   #saves .tabs button:focus-visible, #online .tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-sm) var(--r-sm) 0 0; }
   @media (pointer: coarse) { #saves .tabs button, #online .tabs button { height: 44px; } }
-  @media (max-width: 480px) { #saves .tabs button { padding: 0 8px; } }   /* three tabs in French or Portuguese on a phone */
   #saves:has(#careers[hidden]) .tabs [data-tab="careers"], #saves:has(#tactics[hidden]) .tabs [data-tab="tactics"], #saves:has(#sets[hidden]) .tabs [data-tab="sets"] { display: none; }
   #saves:has(#uf-training[hidden]) .tabs [data-tab="training"], #saves:has(#uf-searches[hidden]) .tabs [data-tab="searches"], #saves:has(#uf-printouts[hidden]) .tabs [data-tab="printouts"] { display: none; }
   #saves:has(#tactics[hidden]):has(#sets[hidden]) .tabs { display: none; }
   /* Seven tabs (Saves, Careers, Tactics, Training, Searches, Printouts, Databases): a second line when they do not fit, never cut. */
   #saves .tabs { flex-wrap: wrap; }
+  /* Seven tabs in two rows on a phone, in French too from 390 px: the row a little wider than the text below it, so that
+     the first tab's text stands above it. */
+  @media (max-width: 480px) { #saves .tabs { gap: 0; margin-inline: -7px; } #saves .tabs button { min-width: 44px; padding: 0 5px; font-size: 13px; } }
   /* Four tabs in the Online window: on a phone in a longer language a label takes two lines, never cut. */
   #online .tabs [role="tab"] { flex: 0 1 auto; min-width: 0; white-space: normal; height: auto; }
   @media (max-width: 480px) { #online .tabs [role="tab"] { flex: 1 1 auto; padding: 0 4px; text-align: center; } }
   #saves:not([data-tab="training"]) #uf-training, #saves:not([data-tab="searches"]) #uf-searches, #saves:not([data-tab="printouts"]) #uf-printouts,
   #saves:not([data-tab="tactics"]) #tactics, #saves:not([data-tab="sets"]) #sets, #saves:not([data-tab="careers"]) #careers, #saves[data-tab]:not([data-tab="saves"]) .tab-saves { display: none !important; }
-  /* Careers on a phone: the seven tabs take two or three rows, so the whole panel scrolls, not a small part under them;
+  /* Careers on a phone: the seven tabs take two rows, so the whole panel scrolls, not a small part under them;
      Close stays in view. */
   @media (max-width: 560px), (max-height: 480px) {
     #saves[open][data-tab="careers"] { overflow: auto; overscroll-behavior: contain; padding-bottom: 0; scroll-padding: 56px 0 84px; }
