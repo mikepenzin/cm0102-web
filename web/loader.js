@@ -7,11 +7,11 @@
 // has the messages and the small helpers.
 import { openModal } from './modal.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, keepAsk, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
+import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
@@ -1199,16 +1199,12 @@ async function pruneCache(cache, files) {
   for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
 }
 
-// Asks the browser to keep this site's storage (saves and game files) when the disk runs low.
-async function keepStorage() {
-  try {
-    if (!navigator.storage?.persist) return 'unknown';
-    if (await navigator.storage.persisted() || await navigator.storage.persist()) return 'kept';
-    return 'may be cleared when the disk is nearly full';
-  } catch {
-    return 'unknown';
-  }
-}
+// The browser's promise to keep the storage (saves.js keepAsk), and what Help and Saved games say of it.
+const inFullScreen = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+const storagePromise = keepAsk({ asks: isFirefox(), inFull: inFullScreen,
+  onLeave: (f) => { document.addEventListener('fullscreenchange', function left() { if (inFullScreen()) return; document.removeEventListener('fullscreenchange', left); f(); }); },
+  onAnswer: (kept) => { log(`page: browser storage ${kept}, answered later`); setStorageKept(kept); drawStorageLine(); $('saves-risk').textContent = storageWarning(Boolean(cloud), t); } });
+const drawStorageLine = () => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; };
 
 // Every listed file, from the cache or the server, read as a stream so the bar moves inside the large ones
 // (language.ldb is 195 MB). counts.cached and counts.fetched get the bytes of each kind.
@@ -2238,7 +2234,7 @@ function runEngine(files, info) {
         if (vault?.active) vaultRound();
         const now = savesSignature(FS);
         if (now !== lastSaves && now === seen) {
-          if (now.length >= lastSaves.length) { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); }
+          if (now.length >= lastSaves.length) { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); }
           checkSpace();
           lastSaves = now;
           sync();
@@ -2963,7 +2959,7 @@ async function start() {
   await moveStep(info);
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
-  const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);
+  const [have, kept] = await Promise.all([cachedBytes(cache, info.files), storagePromise.start()]);
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
   // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
@@ -2972,8 +2968,8 @@ async function start() {
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });
-  $('help-storage').textContent = ` ${storageWarning(false, t)}`;
-  onLanguage(() => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; });
+  drawStorageLine();
+  onLanguage(drawStorageLine);
   const toGet = info.totalBytes - have;
   const hintItem = () => (iphoneHint
     ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
