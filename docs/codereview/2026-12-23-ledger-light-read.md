@@ -36,6 +36,10 @@ Fixed in c0e21833, with tests that failed first (lightread.test.js, "C287", two 
 - In the ledger: after a look with such a worker the save is not marked, and the next look with the right one records its season. With a
   live savepieces.js (8bd35293) as the worker and a real save: refused with `broke`.
 
+### Reviewer verdict (23 December 2026): Fixed (c0e21833)
+
+Run in Chromium with the live site's savepieces.js (7e9a07d1) in the worker: refused with `broke`. In the ledger the save is not marked, and the next look with the right worker keeps its careers. A call that the worker does not know is an error. Again on this head: four real saves in the real worker, and a manager at every club of four saves (14,339 seasons), the same as the whole read; 141 tests pass; CI green. The merge of main holds only main's changes. **Nothing is open: the branch can merge.**
+
 ## Small points (no answer needed)
 
 - A save that breaks the reader every time is now asked at each look, where it was put aside before. That is right for the ledger; on a new browser it also means that all saves are read again at each start (`marks.saves` stays false).
