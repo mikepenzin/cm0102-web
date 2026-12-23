@@ -251,7 +251,9 @@ def with_set_keep(env):
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
-                 "squad_size_limit,contract_back,quick_result_button")
+                 "squad_size_limit,contract_back,quick_result_button,"
+                 "substitutes,european_squad_30,bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,"
+                 "loans_end_any_time,restricted_tactics,manager_potential_200,marking_limit")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -366,6 +368,9 @@ SAME_SAVE_RUNS = [
     # Squad size limit (rule option squad_size_limit, squad_size.c): at 50 (off) the game is the original's. At 75 a new
     # game differs only by its rule options part bosman_rules.dat until a human's squad passes 50, which no squad does
     # in these days: the hooks of squad_size.py run the original's path. A saved game keeps its own rule (off).
+    # Substitutes (rule option, season_kind_subs.c): off is each competition's own count. On, its matches name and use
+    # more, so it changes the game: tests/smoke/patch_rules_run.py substitutes.
+    ("substitutes-off", {"faster_days": "off", "substitutes": "off"}),
     ("squad-limit-off", {"faster_days": "off", "squad_size_limit": "off"}),
     ("squad-limit-75", {"faster_days": "off", "squad_size_limit": "75"}),
     # The rules of the game in play (features.js 'rules-this-game'): open (a Club Legend) and locked, no click. The
@@ -548,6 +553,7 @@ MATCH_RUNS = [
     ("save-parts-keep", {"_env": {"RECOMP_SAVE_PARTS": "keep"}}),
     ("files-off", {"_env": {"RECOMP_FOLDER_CACHE": "0", "RECOMP_KEEP_FILES": "0"}}),
     ("locks", {"_env": {"RECOMP_TEST_OPTION_LOCK": PATCH_OPTIONS}}),
+    ("substitutes-off", {"substitutes": "off"}),
     ("squad-limit-off", {"squad_size_limit": "off"}),
     ("squad-limit-75", {"squad_size_limit": "75"}),
     ("rules-this-game-on", {"_env": {"RECOMP_TEST_RULES_THIS_GAME": "1"}}),

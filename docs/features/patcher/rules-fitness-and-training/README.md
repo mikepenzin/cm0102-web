@@ -14,6 +14,8 @@ about training a new position.
 
 ## How it would work in the Bosman Edition
 
+**Built** (22 December 2026): covered by `fitness_fix`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 New-game settings, or fixes for everyone if Max finds the original wrong for the seasons the edition plays (e.g.
 leagues whose seasons run in another part of the year).
 

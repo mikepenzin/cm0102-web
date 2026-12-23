@@ -116,7 +116,9 @@ export function yearSummary(careers) {
     const x = s.record ?? {};
     return { p: r.p + (x.p ?? 0), w: r.w + (x.w ?? 0), d: r.d + (x.d ?? 0), l: r.l + (x.l ?? 0), gf: r.gf + (x.gf ?? 0), ga: r.ga + (x.ga ?? 0) };
   }, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
-  const out = { careers: list.length, seasons: finished.length, running: list.filter((c) => c.seasons.some((s) => s.running)).length, clubs, trophies,
+  // Both halves of a league with two tables a season (career.js) are one season here.
+  const seasons = list.reduce((n, c) => n + new Set(c.seasons.filter((s) => !s.running).map((s) => `${s.year}/${s.clubName}`)).size, 0);
+  const out = { careers: list.length, seasons, running: list.filter((c) => c.seasons.some((s) => s.running)).length, clubs, trophies,
     signing, sale, scorer, pots, biggestWin, worstDefeat, record };
   out.type = managerType(out);
   return out;
@@ -612,10 +614,10 @@ export function careersOf(career) {
     if (!seasons.length) continue;
     const reviewed = seasons.map((s) => {
       if (s.running) return { running: true, year: s.year, clubName: s.clubName };
-      try { return career.review(m.id, s.year, s.club); } catch { return { year: s.year, clubName: s.clubName, trophies: [] }; }
+      try { return career.review(m.id, s.year, s.club, s.half); } catch { return { year: s.year, clubName: s.clubName, trophies: [], ...(s.second ? { second: true } : {}) }; }
     });
     const first = seasons.at(-1);
-    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, seasons: reviewed });
+    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, older: career.older?.(m.id) ?? null, seasons: reviewed });
   }
   return out;
 }

@@ -488,6 +488,7 @@ test('the year ledger in the cloud: one record per account, written over its las
   // The page's own sync (yearbook.js) against this server: a second device's ledger merged, the earliest day kept.
   const FS = memFS();
   FS.writeFile('/user/a.sav', 'a');
+  FS.utime('/user/a.sav', Date.parse('2027-02-01T09:00:00Z'), Date.parse('2027-02-01T09:00:00Z'));      // saved an hour before the look
   const career = { managers: () => [{ id: 1, name: 'Mike P' }], seasons: () => [{ year: 2002, clubName: 'Arsenal' }, { year: 2001, clubName: 'Watford' }],
     review: (id, year) => ({ year, clubName: year === 2002 ? 'Arsenal' : 'Watford', trophies: [] }) };
   const fetchOf = (who) => (url, opts = {}) => (opts.method === 'PUT' ? who.send('PUT', url, opts.body, opts.headers) : who.get(url, opts.headers));

@@ -47,6 +47,7 @@ void season_from_abs_day(long z, int *y, int *m, int *d)
 {
     *y = (int)(z / 372), *m = (int)(z % 372 / 31), *d = (int)(z % 31);
 }
+void patch_rules_test(void) { }                        /* RECOMP_TEST_PATCH_RULES, at a new game */
 int season_gold_cup_busy(int y, int doy) { (void)y, (void)doy; return 0; }
 const SeasonCompClass season_comp_classes[1];
 const int season_comp_class_count = 0;

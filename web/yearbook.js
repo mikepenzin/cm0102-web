@@ -14,7 +14,7 @@ import { openSeasons } from './career.js';
 import { lookQueue } from './lookqueue.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
-import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
+import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, FIRST_YEAR, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
 
 export const LEDGER_KEY = 'cm0102-year-ledger';
 const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
@@ -45,7 +45,7 @@ function careersIn(career) {
     if (!seasons.length) continue;
     const first = seasons.at(-1);
     out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos,
-      row: first.running ? null : career.leagueRowOf?.(first) ?? null, seasons });
+      wasPos: first.wasPos ?? 0, row: first.running ? null : career.leagueRowOf?.(first) ?? null, older: career.older?.(m.id) ?? null, seasons });
   }
   return out;
 }
@@ -83,6 +83,10 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
   let kept = read(keyOf(account)), epoch = 0, chain = Promise.resolve(), cloudOn = false, cloudBehind = false, timer = null;
   const keep = (k = kept) => { try { storage?.setItem(k.key, JSON.stringify({ ledger: k.ledger, looked: k.looked, marks: k.marks })); } catch { /* not kept: this tab only */ } };
 
+  // The day of what a look finds new in a save: the day the save was last written, when that is before the look (a save of
+  // December looked at in January is December's). A date from before the ledger's first year is no real one.
+  const seenDay = (mtime, day) => { const d = mtime >= Date.UTC(FIRST_YEAR) && mtime < now() ? dayOf(mtime) : day; return d < day ? d : day; };
+
   // One look at the saves. Returns the number of seasons recorded.
   async function look() {
     const fs = typeof FS === 'function' ? FS() : FS;
@@ -102,7 +106,7 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
         const { finished, runs } = unseen(k.ledger, careers);
         // Light only (review C96): the season's day and what the light read has; its whole facts come with fill.
         const seasons = finished.map((s) => ({ career: s.career, key: s.key, facts: s.season, partial: true }));
-        added += record(k.ledger, { seasons, runs }, day);
+        added += record(k.ledger, { seasons, runs }, seenDay(+f.mtime, day));
         if (claim(k.ledger, careers)) cloudBehind = true;          // (o on the new seasons too)
       } catch (err) { log(`page: year ledger: ${f.name}: no career read: ${err?.message}`); }   // no saved game of a career: not again
       k.looked[f.name] = sig;
@@ -197,14 +201,14 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     // done stay in the ledger they were read for.
     fillFrom: (career) => change(async (k, gone) => {
       const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
-        .filter((x) => { const key = keyIn(k.ledger, c), sk = seasonKey(x.year, x.clubName); return wantsRead(k.ledger.careers[key]?.s?.[sk], career.gamesOf?.(x)) || isOthers(k.ledger, key, sk); })
+        .filter((x) => { const key = keyIn(k.ledger, c), sk = seasonKey(x.year, x.clubName, x.second); return wantsRead(k.ledger.careers[key]?.s?.[sk], career.gamesOf?.(x), x.half) || isOthers(k.ledger, key, sk); })
         .map((x) => ({ c, x })));
       const read = [];
       if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }
       for (const { c, x } of want) {
         if (gone()) break;
         try {
-          const r = career.review(c.id, x.year, x.club), was = read.find((y) => y.id === c.id);
+          const r = career.review(c.id, x.year, x.club, x.half), was = read.find((y) => y.id === c.id);
           if (was) was.seasons.push(r); else read.push({ ...c, seasons: [r] });
         } catch { /* no facts: it stays light */ }
         await giveWay();
