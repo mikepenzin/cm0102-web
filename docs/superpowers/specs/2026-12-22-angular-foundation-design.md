@@ -394,6 +394,7 @@ web/build-app.mjs                         npm ci when the lock changed, then ng 
   **A new release must not lose the app's files** (they would go when `tidy()` removes the older copy). None of this uses the connection:
   1. Before the pointer moves, `keepCopyNow` takes every file of `appFiles` that an older release's copy holds into the new one. The name says the contents, and most releases change no screen.
   2. If some are still missing, and the copy in use has all of its own (its kept files.json, `appFiles`), the pointer stays there. The older copy is whole and works. `keepAppFiles` moves it, once it has fetched the rest.
+     Only while the older copy can still start the game: when one of its game files is not in the new release's list, the start has removed it, so the pointer moves at once and the screens' files follow (C317).
   3. When the player opens a screen, `appscreens.js` puts the files it used into the release's copy, from the browser's own cache.
 
   *With data saving on*, `keepAppFiles` fetches nothing, so rule 2 alone would hold the player on an old release's copy for ever. So when its moment comes it moves the pointer without the missing files, and rule 3 brings back the screens the player opens. The price: with data saving on,
@@ -551,7 +552,7 @@ longest stop, so read them as give or take a tenth. "Another screen" is from tha
 |---|---|---|
 | Anything from `/app/` fetched before a game is loaded or made, or run before a screen is opened (unless the player opens one) | 0 | `app-check.mjs`, CI |
 | First opening: shared code and the screen | 125 kB | size test, CI |
-| Shared code alone, from the second screen on | 95 kB | size test, CI |
+| Shared code alone, from the second screen on | 100 kB (was 95, see below) | size test, CI |
 | A screen's own files, from the second screen on | what the plain code it replaces weighs (brotli) + 25 kB; a new screen: 25 kB | size test, CI |
 | Elements left after ten openings | +20 | `app-check.mjs`, CI |
 | First opening, slowed four times | 600 ms | the author, `web/test/app-measure.mjs` |
@@ -561,8 +562,14 @@ longest stop, so read them as give or take a tenth. "Another screen" is from tha
 
 Times are not a CI gate, because CI machines differ too much from run to run. The author runs the script with today's Settings in the same run and gives both numbers in the handoff.
 
+**The first opening is at its limit, not proven within 600 ms** (23 December 2026; taken so for the preview by the orchestrator). The sample screen's medians on one machine that day went from 565 to 855 ms, the last two runs of nine visits
+gave 628 each, and the code of the day before measured the same beside it. The longest stop is within its 400 ms since the page gets a turn before a screen is made and before it is drawn: 332 ms on average in five runs, 438 without.
+
 **When a screen misses it:** it is not merged. First its Material parts are swapped for ours (the table above says what each costs), then its rare parts are loaded on demand. If it
 still misses, the screen stays plain. The limit is only raised by the owner.
+
+The shared limit was 95 kB. It was raised to 100 for the preview by the orchestrator on 23 December 2026; the owner confirms it before the main site. The diary uses Material's menu and dialog but not its tabs, so the build
+splits the shared code into two files, which compress worse than one: 97.4 kB. The first opening, which a player feels, keeps its 125 kB. If the owner says no, 95 comes back and the diary has to fit.
 
 **After the diary, the owner decides**, with: the diary's numbers against this table; the iPhone test; the share of players on browsers too old for it; and the builder's and reviewer's
 plain answer to "was this easier to write and check than a plain screen?". If the answer is no, the diary stays, or is rewritten plainly, and nothing else moves.

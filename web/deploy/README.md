@@ -113,8 +113,9 @@ the stage stops. `cloud-deploy.sh` removes the packages after the stage (about 3
 
 **A fix that cannot wait while that build is broken:** `cloud-deploy.sh --no-app` or `release.sh --no-app`. Nothing of Angular
 is built; the screens the main site serves now go out again, as they are (`stage.mjs --live-app`). If it has none, or does not
-answer, the deploy goes without them and says so in capitals: a player who opens such a screen then reads that it could not be
-loaded. Repair the build and deploy again without the option.
+answer three times, the deploy goes without them and says so in capitals: a player who opens such a screen then reads that it could not be
+loaded. Not for a change of what the page gives the screens (`PAGE` in `web/app/src/page.ts`): the older screens would run in
+a page they do not know. Repair the build and deploy again without the option.
 
 ## From a cloud session
 

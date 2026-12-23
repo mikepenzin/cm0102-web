@@ -380,6 +380,7 @@
      their own (.dlg-list); the body scrolls only when even the shortest lists leave it too little room. */
   dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
   dialog > * { flex: none; }
+  .app-again { align-self: flex-start; }          /* appscreens.js: Try again, as wide as its text */
   dialog .dlg-body { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column;
     overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
   dialog .dlg-body > * { flex: none; }

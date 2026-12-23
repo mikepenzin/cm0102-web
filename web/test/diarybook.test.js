@@ -189,6 +189,23 @@ test('no IndexedDB: the diary works for the visit and says that it is not kept',
   assert.equal(d.diary.status().kept, false);
 });
 
+test('C267: players read in May are asked for again once a later save is here', async () => {
+  const s = season(2001, { gf: 20 }), of = (g, done) => ({ g, ppl: { [keyFor(s)]: people([[1, 'Mats Ekberg', 30, 5, 210, 1]], { g, done }) } });
+  const d = await device().start();
+  d.put('a.sav', [s], of(2002139));
+  await d.diary.refresh();
+  await d.diary.readPeople(only(d).id);
+  assert.equal(only(d).needsPeople, false, 'nothing newer to read');
+  d.put('b.sav', [s], of(2002150));
+  await d.diary.refresh();
+  assert.equal(only(d).needsPeople, false, 'C271: before the summer there is nothing new');
+  d.put('b.sav', [s], of(2002200, 1));
+  await d.diary.refresh();
+  assert.equal(only(d).needsPeople, true);
+  await d.diary.readPeople(only(d).id);
+  assert.equal(only(d).needsPeople, false);
+});
+
 test('the players: ten seasons at a time, newest first, each part kept; Stop and a save of the game lose nothing', async () => {
   const list = Array.from({ length: 23 }, (_, i) => season(2001 + i, { seed: i, gf: 20 })), ppl = Object.fromEntries(list.map((s) => [keyFor(s), people([[1, 'Mats Ekberg', 30, 19, 210, 1]])]));
   const d = await device().start();
