@@ -28,6 +28,7 @@ const LEAGUE = 2;                        // the League category of the player st
 const FINISH = 10;                       // staff history: a league finish (0x86a070)
 const JOB = 150;                         // staff history: a job taken (dword at 0x0d: 1) or left (0x869aa0)
 const CLOSING = 90;                      // day of the year: a job held from here to the season's end makes its table the manager's (unwritten)
+const TABLED = ['Croatia', 'Poland'];     // the nations with seasons whose finish is not (or not rightly) written (unwritten)
 export const MIN_GAMES = 10;             // a player of the season played this many league games at least
 
 // The members the career reads, besides those SaveGame reads itself.
@@ -83,6 +84,7 @@ const NEEDED = ['staff records.dat', 'staff history.tmp', 'club history.dat', 'c
 export async function hasSeasonReview(blob) {
   try {
     const light = await openSeasons(blob);
+    if (!light.game.file.has('club league history.tmp')) return false;     // the first winter: no table yet, nothing to review
     if (light.hasReview() || !light.maybeUnwritten()) return light.hasReview();
     await light.game.file.load([...LEAGUE_ROWS, 'club_comp.dat']);        // a season whose finish the game never wrote (C266)
     return new Career(light.game, { light: true }).hasReview();
@@ -111,13 +113,13 @@ export class Career {
     const f = game.file;
     for (const n of light ? SEASON_MEMBERS.slice(1) : NEEDED) if (!f.ready(n)) throw fail({ key: 'the saved game has no {name}', vars: { name: n } });
     this.comps = new Map();
-    this.croatian = new Set();                       // the leagues and cups of Croatia, by id (unwritten)
-    const croatia = [...game.nations].find(([, name]) => name === 'Croatia')?.[0];
+    this.tabled = new Map();                         // the leagues and cups of the nations of TABLED, by id: the nation's name
+    const tabled = new Map([...game.nations].filter(([, name]) => TABLED.includes(name)));
     for (const n of ['club_comp.dat', 'nation_comp.dat']) {
       if (!f.ready(n)) continue;
       const b = f.read(n), dv = dvOf(b);
       for (let o = 0; o + COMP <= b.length; o += COMP) { const name = latin1(b, o + 4, 51); if (name) this.comps.set(dv.getInt32(o, true), name);
-        if (n === 'club_comp.dat' && croatia !== undefined && dv.getInt32(o + 0x5d, true) === croatia) this.croatian.add(dv.getInt32(o, true)); }
+        if (n === 'club_comp.dat' && tabled.has(dv.getInt32(o + 0x5d, true))) this.tabled.set(dv.getInt32(o, true), tabled.get(dv.getInt32(o + 0x5d, true))); }
     }
     this.date = (() => {
       if (!f.ready('general.dat')) return null;
@@ -182,7 +184,12 @@ export class Career {
     }
     const more = this.unwritten(jobs, out);
     if (more.length) {
-      for (const x of more) days.set(x, SEASON_DAY - 1);
+      for (const x of more) {
+        days.set(x, SEASON_DAY - 1);
+        const autumn = out.findIndex((w) => w.comp === x.comp && w.year === x.year && w.club === x.club);
+        if (autumn >= 0) [x.autumn] = out.splice(autumn, 1);             // Poland: in place of the autumn's
+        if (x.autumn && x.autumn.pos !== x.pos) x.wasPos = x.autumn.pos;
+      }
       out.push(...more);
       out.sort((a, b) => at(a.endYear, days.get(a)) - at(b.endYear, days.get(b)));
     }
@@ -211,15 +218,18 @@ export class Career {
   // leagues begin a season with 1 (0x51497e, 0x515e80, 0x516f9e) and put it back only when no two neighbours of the table are
   // level on points (0x514da8, 0x516238, 0x517358). The final table is there: the season is the manager's when he had taken the
   // job before CLOSING and no job of his changed from then to the season's end. jobs: [{ at, club, taken }]; known: the
-  // finishes written. Any doubt: no season.
+  // finishes written. Any doubt: no season of the table.
+  // Poland's first division (0x7c9450, 0x7c9b60) plays two groups to November and two more to May, and its finishes are
+  // written after the first two (only a table's own rounds are asked, 0x689b3d, and the last groups are too small, 0x689b78):
+  // the place in the autumn's group. The table's season takes its place (autumn: the one written, wasPos: its place).
   unwritten(jobs, known) {
-    if (!this.croatian.size || !this.hasTables || !this.date) return [];
+    if (!this.tabled.size || !this.hasTables || !this.date) return [];
     const now = at(this.date.year, this.date.day), out = [], rows = new Map(jobs.filter((j) => j.club >= 0).map((j) => [j.club, this.leagueYears(j.club)]).filter(([, l]) => l.length));
     const mine = jobs.filter((j) => rows.has(j.club)).sort((a, b) => a.at - b.at);           // a national team has no table
     for (const [club, list] of rows) {
       for (const { comp, year, pos } of list) {
         const from = at(year + 1, CLOSING), to = at(year + 1, SEASON_DAY), job = mine.filter((j) => j.at < from).at(-1);
-        if (!this.croatian.has(comp) || now < to || !job?.taken || job.club !== club || mine.some((j) => j.at >= from && j.at < to)) continue;
+        if (!this.tabled.has(comp) || now < to || !job?.taken || job.club !== club || mine.some((j) => j.at >= from && j.at < to)) continue;
         if (list.filter((x) => x.year === year).length > 1 || known.some((x) => x.year === year && x.endYear === year + 1)) continue;
         out.push({ year, club, clubName: this.clubName(club), comp, compName: this.compName(comp), pos, endYear: year + 1, ...windowOf(year + 1, SEASON_DAY - 1), unwritten: true });
       }
@@ -228,7 +238,7 @@ export class Career {
   }
 
   // Whether a save without a finished season could have one that unwritten() finds, before the clubs' rows are read.
-  maybeUnwritten() { return !this.hasTables && [...this.game.nations.values()].includes('Croatia'); }
+  maybeUnwritten() { return !this.hasTables && [...this.game.nations.values()].some((n) => TABLED.includes(n)); }
 
   // The final tables a club stands in: [{ comp, year, pos }].
   leagueYears(club) {
@@ -277,8 +287,8 @@ export class Career {
   // Of a career that begins with a season the game wrote no finish of: how a page from before that rule knew it, by its first
   // written one: { first, mark }, else null (yearledger.js).
   older(manager) {
-    const list = this.seasons(manager).filter((x) => !x.running), s = list.at(-1)?.unwritten ? list.filter((x) => !x.unwritten).at(-1) : null;
-    return s ? { first: `${s.year}/${s.clubName}`, mark: this.markOf(s) } : null;
+    const list = this.seasons(manager).filter((x) => !x.running), s = list.at(-1)?.unwritten ? list.map((x) => (x.unwritten ? x.autumn : x)).filter(Boolean).at(-1) : null;
+    return s && (s !== list.at(-1).autumn || s.pos !== list.at(-1).pos) ? { first: `${s.year}/${s.clubName}`, mark: this.markOf(s) } : null;
   }
   markOf(s) {
     if (!s) return null;
@@ -550,8 +560,8 @@ export class Career {
     return this.doubled(s.comp, s.year) && rows.every(Boolean) ? { gf: rows[0].gf + rows[1].gf } : null;
   }
 
-  // Of a second half alone, the club's place in the first: what this file gave as the season's before it knew halves.
-  wasPos(s) { return s.half === 2 && !s.second ? { wasPos: this.leagueRow(s.club, s.comp, s.year)?.pos ?? 0 } : {}; }
+  // Of a table's season in place of an autumn's finish, that one's place (unwritten). Of a second half alone, the club's place in the first: what this file gave as the season's before it knew halves.
+  wasPos(s) { return s.wasPos ? { wasPos: s.wasPos } : s.half === 2 && !s.second ? { wasPos: this.leagueRow(s.club, s.comp, s.year)?.pos ?? 0 } : {}; }
 
   // The club's matches in a season (one of seasons()), counted only.
   gamesOf(s) {

@@ -1200,6 +1200,11 @@ league had matches before the summer (`olderTitle`).
 three leagues the game writes the managers' finishes only when no two neighbours of the final table are level on points
 (the addresses are in career.js). Such a season comes from the final table, when the manager had taken the club's job before
 April and no job of his changed until the season's end; with any doubt it stays out. The Season review button counts it too.
+Poland's first division plays 2001/02 in two groups to November and two more to May, and the game writes the finishes after
+the first two, with the place in the autumn's group. There the final table's season takes the finish's place, on the same
+conditions; with any doubt (he left in the winter, the season is not over) the season stays as the finish has it. The year
+ledger puts the place of a kept one right (`rightPlaces`). In a save's first winter such a finish is there with no league
+table at all: the Season review button stays off.
 
 **Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
 editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is

@@ -78,14 +78,14 @@ export function factsOf(r) {
 }
 
 // The key of a career ({ manager, first, mark, pos: its first season's place, 0 not known, wasPos: career.js, row: the club's
-// row of its final table or null }) in a ledger. An entry kept before the marks is the career's, unless its first season ended
+// row of its final table or null, older: career.js }) in a ledger. An entry kept before the marks is the career's, unless its first season ended
 // in another place, or its matches (not fewer than the league's) cannot hold the row.
-export function keyIn(ledger, { manager, first, mark = null, pos = 0, wasPos = 0, row = null }) {
+export function keyIn(ledger, { manager, first, mark = null, pos = 0, wasPos = 0, row = null, older = null }) {
   const base = careerKey(manager, first);
   if (!mark) return base;
   const split = `${base}~${mark}`, c = ledger.careers[base];
   if (ledger.careers[split]) return split;
-  if (!c || c.m === mark) return base;
+  if (!c || c.m === mark || (older?.first === first && older.mark && c.m === older.mark)) return base;
   const was = c.s[first]?.f;
   return c.m || (was?.pos && pos && was.pos !== pos && was.pos !== wasPos) || (row && was?.record && was.record.p >= row.p && more(row, was.record) < 0) ? split : base;
 }
@@ -97,12 +97,26 @@ export function claim(ledger, careers) {
   for (const c of careers) {
     const k = keyIn(ledger, c), e = ledger.careers[k];
     if (!c.mark || !e) continue;
-    if (!e.m && !SPLIT.test(k)) { e.m = c.mark; n++; }
+    n += rightPlaces(e, c);
+    if (e.m !== c.mark && !SPLIT.test(k)) { e.m = c.mark; n++; }
     for (const s of c.seasons ?? []) {
       const sk = seasonKey(s.year, s.clubName, s.second), was = e.s[sk];
       if (!s.running && was && !was.o && !another({ f: { pos: s.pos, compName: s.compName }, h: s.half }, was)) { e.s[sk] = { ...was, o: 1 }; n++; }
     }
     if (c.older?.mark) n += takeOver(ledger, e, k, `${c.older.first}~${c.older.mark}`);
+  }
+  return n;
+}
+
+// A season kept with the place of the autumn's group (Poland; career.js unwritten, wasPos) gets the final table's. Returns
+// the number put right.
+function rightPlaces(e, c) {
+  let n = 0;
+  for (const s of c.seasons ?? []) {
+    const sk = seasonKey(s.year, s.clubName, s.second), was = e.s[sk];
+    if (!s.unwritten || !s.wasPos || was?.f.pos !== s.wasPos || (was.f.compName && was.f.compName !== s.compName)) continue;
+    e.s[sk] = { ...was, f: { ...was.f, pos: s.pos } };
+    n++;
   }
   return n;
 }
@@ -383,6 +397,7 @@ export function fill(ledger, careers, day) {
   let changed = 0;
   for (const c of careers) {
     let k = keyIn(ledger, { ...placeOf(c), ...c });
+    if (c.mark && ledger.careers[k]) changed += rightPlaces(ledger.careers[k], c);
     const read = (r) => { const whole = Boolean(r.full && c.mark); return { f: factsOf(r), t: whole ? 2 : 1, ...(whole && r.half ? { h: r.half } : {}), ...(c.mark ? { o: 1 } : {}) }; };   // a cup moves only in a career surely the same, a half read in full
     // The kept entry turns out to be another career's: it stays, with no mark, and this one gets its own.
     const start = c.seasons.find((r) => !r.running && seasonKey(r.year, r.clubName, r.second) === c.first), kept = ledger.careers[k];

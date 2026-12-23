@@ -1,4 +1,4 @@
-// Seasons of Croatia's leagues whose finish the game never wrote (review C266), in Season review and the year ledger: the
+// Seasons of Croatia's leagues whose finish the game never wrote (review C266), and Poland's with the autumn's, in Season review and the year ledger: the
 // season comes from the final table when the job is sure. Made-up careers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,10 +11,10 @@ import { careersOfYear, cleanLedger, emptyLedger, fill, mergeLedgers, sameLedger
 const HNL = 80, CUP = 81, DERBY = 5, TOOK = [2001, 194, LEEDS, 1], MIKE = 'Mike Testa';
 // Leeds's seasons in the league: [place in 2001/02, in 2002/03, ...]; written: the years whose finish the game wrote.
 const table = (y, pos) => { const others = [YORK, BURY, 4, DERBY]; others.splice(pos - 1, 0, LEEDS); return others.map((c, i) => [y, HNL, c, i + 1, 4, 2, 0, 2, 5 + pos, 5, 20 - i]); };
-const spec = (places, { written = [], jobs = [TOOK], nation = 'Croatia', ...more } = {}) => ({ clubs: ['York', 'Italy', 'Leeds', 'Bury', 'Hull', 'Derby'], nations: ['England', nation],
+const spec = (places, { written = [], autumn = 0, jobs = [TOOK], nation = 'Croatia', ...more } = {}) => ({ clubs: ['York', 'Italy', 'Leeds', 'Bury', 'Hull', 'Derby'], nations: ['England', nation],
   comps: [[HNL, 'Prva HNL', 1], [CUP, 'Cup', 1]], date: [2001 + places.length, 200], tables: places.flatMap((p, i) => table(2001 + i, p)),
   matches: places.flatMap((p, i) => [0, 1, 2, 3].map((g) => [HNL, LEEDS, [YORK, BURY, 4, DERBY][g], 2 + (g === 0 && p % 2), 1, 2001 + i, 230 + g * 20])),
-  managers: [{ first: 'Mike', second: 'Testa', club: LEEDS, jobs, finishes: written.map((y) => [y + 1, 134, LEEDS, HNL, places[y - 2001]]) }], ...more });
+  managers: [{ first: 'Mike', second: 'Testa', club: LEEDS, jobs, finishes: [...(autumn ? [[2001, 307, LEEDS, HNL, autumn]] : []), ...written.map((y) => [y + 1, 134, LEEDS, HNL, places[y - 2001]])] }], ...more });
 const careerOf = async (s) => openCareer(new Blob([await builtSave(s)]));
 const id = (c) => c.managers().find((m) => m.name === MIKE).id;
 const shown = (c) => c.seasons(id(c)).filter((s) => !s.running).map((s) => [s.year, s.pos, s.compName, s.endYear]);
@@ -69,4 +69,64 @@ test('ledger: a career kept from its first written season counts each season onc
   const other = emptyLedger(), two = await careerOf(spec([5, 1], { written: [2002], jobs: [[2002, 194, LEEDS, 1]] }));
   fill(other, careersOf(two), day); fill(other, careersOf(c), day);
   assert.deepEqual(total(other), [2, 5]);
+});
+
+// ---- Poland's first division, 2001/02 ----
+// Two groups to November and two more to May; the game writes the finishes after the first two, with the place in the
+// autumn's group. The season is the final table's when the job is sure; with any doubt it stays as it always was.
+const polish = (places, more = {}) => spec(places, { nation: 'Poland', autumn: 2, ...more });
+
+test('Poland: the season is the final table\'s, with its place, all its matches and May\'s title', async () => {
+  const s = polish([1, 3], { written: [2002], trophies: [[HNL, 2002, LEEDS, YORK]] });
+  s.matches.push([HNL, LEEDS, BURY, 3, 0, 2002, 100]);
+  const c = await careerOf(s), r = c.review(id(c), 2001);
+  assert.deepEqual(shown(c), [[2002, 3, 'Prva HNL', 2003], [2001, 1, 'Prva HNL', 2002]]);
+  assert.deepEqual([r.pos, r.row.pos, r.record.p, r.trophies.map((x) => x.won), c.review(id(c), 2002).trophies], [1, 1, 5, [true], []]);
+  const light = await openSeasons(new Blob([await builtSave(s)]), { marks: true });
+  assert.deepEqual([shown(light), light.mark(id(light)), light.older(id(light))], [shown(c), c.mark(id(c)), c.older(id(c))]);
+});
+
+test('Poland: with any doubt the season stays as it was, and none is gone', async () => {
+  const left = [TOOK, [2002, 20, LEEDS, 2]], was = [[2001, 2, 'Prva HNL', 2001]];
+  assert.deepEqual(shown(await careerOf(polish([1], { jobs: left }))), was, 'left in the winter');
+  assert.deepEqual(shown(await careerOf(polish([1], { jobs: [] }))), was, 'no job entry');
+  assert.deepEqual(shown(await careerOf(polish([1], { date: [2002, 40] }))), was, 'not over');
+  assert.deepEqual(shown(await careerOf(polish([1], { nation: 'Norway' }))), was, 'another nation\'s');
+  assert.deepEqual(shown(await careerOf(polish([1], { jobs: [TOOK, [2002, 20, LEEDS, 2], [2002, 20, DERBY, 1]] }))).map((x) => x[1]).sort(), [2, 5], 'the autumn at one club, the table at the next');
+});
+
+test('Poland: in a save\'s first winter, with no league table at all, the Season review button is off', async () => {
+  const s = { ...polish([1], { date: [2001, 340] }), without: ['club league history.tmp'] };
+  assert.equal(await hasSeasonReview(new Blob([await builtSave(s)])), false);
+  assert.equal(await hasSeasonReview(new Blob([await builtSave(polish([1]))])), true);
+});
+
+test('Poland: ledger: a season kept with the autumn\'s place is the same season, whoever kept it and however', async () => {
+  const day = '2026-12-10', now = await careerOf(polish([1, 3], { written: [2002] })), winter = await careerOf(polish([1], { date: [2002, 40] }));
+  const facts = (pos, r) => ({ ...old.factsOf(r), pos }), autumn = winter.review(id(winter), 2001), final = now.review(id(now), 2001), e = now.older(id(now));
+  assert.equal(e.first, '2001/Leeds');
+  const kept = { light: { d: day, p: 1, f: facts(2, { year: 2001, clubName: 'Leeds', compName: 'Prva HNL' }) }, 'whole, in winter': { d: day, f: facts(2, autumn) }, 'whole, later': { d: day, f: facts(1, { ...final, trophies: [] }) } };
+  for (const [how, season] of Object.entries(kept)) for (const m of [undefined, e.mark]) {
+    const l = { v: 1, careers: { [`${MIKE}|2001/Leeds`]: { r: {}, s: { '2001/Leeds': structuredClone(season) }, ...(m ? { m } : {}) } } }, why = `${how}, mark ${m}`;
+    fill(l, careersOf(now), '2027-01-05');
+    assert.deepEqual([yearSummary(careersOfYear(l, 2026)), yearSummary(careersOfYear(l, 2027))].map((y) => [y.careers, y.seasons]), [[1, 1], [1, 1]], why);
+    const all = careersOfYear(l, 2026).flatMap((c) => c.seasons.filter((s) => !s.running));
+    assert.deepEqual(all.map((s) => [s.year, s.pos, s.record.p]), [[2001, 1, 4]], `${why}: the final place and all matches`);
+    assert.equal(fill(structuredClone(l), careersOf(now), '2027-01-06'), 0, `${why}: settled`);
+    assert.ok(sameLedger(cleanLedger(l), l), why);
+    // Beside the page of before, which keeps its own season, on one cloud: it settles, one career, no cup or season lost.
+    let a = structuredClone(l), cloud = old.cleanLedger(l), changed = 0;
+    let b = { v: 1, careers: { [`${MIKE}|2001/Leeds`]: { r: {}, s: { '2001/Leeds': structuredClone(season) } } } };
+    for (let i = 0; i < 6; i++) {
+      const was = JSON.stringify(cloud);
+      b = old.mergeLedgers(old.cleanLedger(cloud), b); cloud = old.cleanLedger(b);
+      a = mergeLedgers(cleanLedger(cloud), a);
+      fill(a, careersOf(now), '2027-01-07');
+      cloud = old.cleanLedger(a);
+      if (!old.sameLedger(JSON.parse(was), cloud)) changed = i;
+      assert.deepEqual([2026, 2027].map((y) => yearSummary(careersOfYear(a, y))).map((y) => [y.careers, y.seasons]), [[1, 1], [1, 1]], `${why}, round ${i}`);
+      assert.deepEqual(careersOfYear(a, 2026)[0].seasons.map((x) => x.pos), [1], `${why}, round ${i}`);
+    }
+    assert.ok(changed < 3, `${why}: settles`);
+  }
 });
