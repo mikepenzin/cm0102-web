@@ -120,6 +120,13 @@ test('inside the app nothing is drawn; a browser that cannot install has a line 
   assert.equal(tip.hidden, true);
 });
 
+test('the link in Saved games: Safari on an iPhone or iPad alone, and nothing for a player without it', async () => {
+  const drawn = async (opts) => { const s = page(opts), e = s.el('saves'); s.part.drawInto(e, { only: 'ios-safari', link: true }); await s.known(); return e.hidden ? '' : e.innerHTML; };
+  assert.match(await drawn({ ua: UA.iphone }), /class="install-go link">Install the game/);
+  assert.match(await drawn({ ua: UA.mac, touch: 5 }), /Install the game/);
+  for (const no of [{ ua: UA.iphone, state: 'locked' }, { ua: UA.iphone, standalone: true }, { ua: UA.mac }, { early: true }, { ua: UA.firefox }]) assert.equal(await drawn(no), '', JSON.stringify(no));
+});
+
 test('the shortcuts\' addresses: three windows and nothing else, and an invite wins', () => {
   assert.equal(shortcutOf('?open=continue'), 'continue');
   assert.equal(shortcutOf('?lang=de&open=online'), 'online');

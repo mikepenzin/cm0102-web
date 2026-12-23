@@ -74,18 +74,18 @@ export function mountInstall({ win = window, doc = document, storage = null, acc
   }
 
   // Draws the way in into el. lines: Help's, which also says why there is no button and who has it (the locked line);
-  // the tip on a phone has only the button.
-  function drawInto(el, { lines = false } = {}) {
+  // the tip on a phone has only the button. only: in browsers of this kind alone; link: a link in place of the button.
+  function drawInto(el, { lines = false, only = null, link = false } = {}) {
     if (!el) return;
     const draw = () => {
       if (!el.isConnected) { rows.delete(el.id); return; }
       const { kind } = now(), a = access(), locked = a.state === 'locked';
-      const button = !locked && !NO_BUTTON.has(kind);
+      const button = !locked && !NO_BUTTON.has(kind) && (!only || only === kind);
       el.hidden = !known || kind === 'app' || (!lines && !button);
       if (el.hidden) { el.innerHTML = ''; return; }
       if (locked) { el.innerHTML = `<b class="small">${t('Install the game')}</b>${a.locked}`; return; }
       if (button) {
-        el.innerHTML = `<button type="button" class="install-go">${t('Install the game')}</button>${a.badge}`;
+        el.innerHTML = `<button type="button" class="install-go${link ? ' link' : ''}">${t('Install the game')}</button>${a.badge}`;
         el.querySelector('.install-go').onclick = () => { go(); };
         return;
       }
