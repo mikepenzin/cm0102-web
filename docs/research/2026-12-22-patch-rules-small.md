@@ -38,3 +38,16 @@ One patch moves the dates of the part of the year without training (`create_arge
 ## Proof
 
 `tests/smoke/patch_rules_run.py`: `signings` (the transfer manager's own answers at a new game, off and on, `RECOMP_TEST_PATCH_RULES=1`, and the first match of each nation without limits), `nations` (Poland, Portugal, Turkey and the USA, one at a time, and a signing by the Polish and the Turkish club with the most foreign players), `manager`, `marking` and `tactics`. `season` plays a season with every rule on, with changing rules off and on. `online` makes a network game with `manager_potential_200` at the host, then at the joiners alone: the host's rule holds for every manager, a joiner's for none. `RECOMP_PATCH_RULES_LOG=1` prints the lines.
+
+Added on 23 December, in the same script:
+
+- `signings` also asks `can_end_loan` for 24 dates of the year that follows. Off, France refuses on 9 of them, Italy on 15, Germany on all, Ireland and Finland on 6 each (their rules exist only when their leagues are loaded). On, none refuses.
+- `old`: a save of four nations made with every rule off, 65 days on with every option set and with none: the same save.
+- `match`: the manager's own match at Middlesbrough on 22.8.01, played on the match screen from a game with no rule, with `substitutes`, with `marking_limit` and with `restricted_tactics`, each twice, with five substitutions tried by hand at half time. `--before <main build>` plays the game with no rule in that build too.
+- `online-rules`: a LAN game with `substitutes` and `restricted_tactics`, at the host and then at the joiner alone.
+
+A trap: a save made on holiday goes on with the holiday as soon as it is loaded, at the speed of the machine. Two runs from such a save are two games. `match` first comes back from holiday and saves again.
+
+## Found on the way, not changed
+
+Assistant > Pick best team (`picker.c`) does not look at the foreign limit of the next match, so it can pick a squad that the original then refuses ("You have selected 4 non-EU players in the squad"). It is so without these rules; a bench of 9 makes it more likely. The pick of the computer's clubs, `MATCH_MAN::pick_team` 0x6dbc50, asks the check 0x8cf880 (at 0x6dd47b) and picks again.
