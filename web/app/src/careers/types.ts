@@ -5,6 +5,7 @@ export interface Named { id: number; name: string }
 export interface Gap { gap: true; year: number; label: string }
 export type Half = 1 | 2 | null;            // of a league with two tables a season (Argentina)
 export type Box = { gap?: undefined; year: number; label: string; half: Half; comp: Named; pos: number; champions: boolean; moved: boolean } | Gap;
+export interface Trophy extends Named { league: boolean; n: number }      // league: won as its champion
 export interface Club extends Named { from: number; to: number }
 export interface Totals {
   seasons: number; titles: number; cups: number; wins: number; draws: number; losses: number; gf: number; ga: number;
@@ -15,6 +16,7 @@ export interface Row {
   id: string; name: string; at: number;
   newer: boolean;                        // written by a newer page: shown, never changed
   clubs: Club[]; strip: Box[]; totals: Totals;
+  won: Trophy[];                         // each competition once, with how often
   save: string | null;                   // a save on this device that has it
   needsPeople: boolean; needsResults: boolean;
   early: number[];                       // years whose players the save gets only in the summer
@@ -76,7 +78,7 @@ export interface Diary {
 export interface Art {
   trophyOf(comp: Named, league: boolean): unknown;          // what paint takes
   paint(c: CanvasRenderingContext2D, trophy: unknown, x: number, y: number, size: number): void;
-  shelves(career: Career): { comp: Named; league: boolean; n: number }[];
+  shelves(career: Career): Trophy[];                        // the most important first
 }
 export interface Share {
   draw(canvas: HTMLCanvasElement, career: Career, art: Art | null): unknown;

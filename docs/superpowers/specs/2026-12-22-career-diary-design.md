@@ -499,7 +499,13 @@ buttons and font. In `laptop/` and `iphone15/`:
 
 **The strip** is the career at a glance: one box a season with the place in it, the league's trophy for champions, a dash for a year
 with no season finished, a small space where the club changes. It has a text for screen readers with every season. On a
-phone it wraps. The mouse or a tap shows a box's season, league and place.
+phone it wraps. The mouse or a tap shows a box's season, league and place. A career that won its league every season has none: it
+would be the same picture again and again.
+
+**The first trophies** (the owner's wish of 23 December 2026) stand above the strip, in the list and in the career: the four most important
+ones the career won, each once with how often, "×10", also for one won once. The order: the continent's top cup, the top league, the
+world's club title, the national cup, then the rest; how often only breaks a tie. One row from 320 px on. All the others are in the
+trophy cabinet. A tap shows the name and how often. In the list they are one sentence for a screen reader, in the career buttons.
 
 **The trophies** (the owner's wish of 23 December 2026, `docs/shots/career-diary/built/trophies/`): what a season won is a row
 of pictures instead of the gold words: the league's first, then the cups, the most important first. The mouse, the keyboard or a tap
@@ -508,7 +514,7 @@ cups in the totals open the trophy cabinet: each competition once, under its lat
 us, no logos. Without the pictures' file the names are there in words, the place in the strip. The shared picture has them too:
 beside the words with the number of titles and cups every competition won with how often, the most important first (the
 cups only while the words have them), smaller when there are many; "+3" at the end counts the trophies that don't fit. In the
-strip the league's for a season won. A link belongs to the picture as it is drawn: another cup, language or look, another link.
+strip the league's for a season won; with every season won no strip, and the trophies large in its place. A link belongs to the picture as it is drawn: another cup, language or look, another link.
 
 **Details the pictures don't show**
 - **No class `tabs` inside the Careers panel:** Saved games' arrow keys answer to `#saves .tabs` (`savesTabKeys` in
@@ -675,13 +681,14 @@ diary.keepWhole(name)                         // before Delete of a save -> { st
 
 ```js
 // row(id)
-{ id, name, at, newer, clubs, strip, totals, versions, save, needsPeople, needsResults, early }
+{ id, name, at, newer, clubs, strip, won, totals, versions, save, needsPeople, needsResults, early }
 //   at: the file time of its newest save; newer: a record of a newer page ("Reload the page to change this career", no
 //   note, no removal); versions: how many; save: the name of a save here that has it, or null; needsPeople: "Open it once";
 //   needsResults: a season's results are not read either; early: [year] whose players no save here has before the summer
-// career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
+// career(): the row's id, name, at, newer, clubs, strip, won, totals, save, needsPeople, and
 { tip, versions: [{ tip, label, half, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
+won:    [{ id, name, league, n }]   // each competition won, once, under its latest name; league: as its champion
 strip:  [{ year, label, half, comp, pos, champions, moved } | { year, label, gap: true }]   // oldest first; moved: the club changed here
 totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
                                  //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
