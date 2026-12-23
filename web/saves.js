@@ -852,7 +852,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const more = [others ? { key: 'What is kept from another device goes too.' } : null, ...(career ?? [])].filter(Boolean);
       if (!confirm(tx(ask) + (more.length ? `\n\n${more.map(tx).join(' ')}` : ''))) return;
       try {
-        if (inCloud || others) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
+        if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
+        else if (others) await cloud().forgetReplaced(f.name);            // only here: another device's save under that name stays in the cloud (review C428)
         FS.unlink(f.path);
         for (const c of copies) { try { FS.unlink(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
         sync();

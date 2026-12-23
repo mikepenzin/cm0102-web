@@ -736,6 +736,16 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       await this.run({ replace: false });
       return { name: got.name };
     },
+    // The versions of a save that the server keeps from another device go, those this page knows; the save that the cloud may
+    // have under that name stays (Delete of a save that is only in this browser, review C428).
+    async forgetReplaced(name) {
+      const stamps = replacedOnes.filter((x) => x.name === name).map((x) => x.at);
+      if (!stamps.length) return;
+      const r = await call(`${at(name)}?forget=1`, { method: 'POST', headers: { ...CHANGE, 'content-type': 'application/json' }, body: JSON.stringify({ at: stamps }) });
+      if (!r.ok) throw fail(`${name} forget`, r);
+      replacedOnes = replacedOnes.filter((x) => !(x.name === name && stamps.includes(x.at)));
+      changed();
+    },
     async remove(name, { deleted = false } = {}) {
       const r = await call(`${at(name)}${deleted ? '?deleted=1' : ''}`, { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
