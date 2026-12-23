@@ -11,6 +11,7 @@
  * it off the original runs. */
 #include "win.h"
 #include "options.h"
+#include "own_screen.h"
 
 #include <stdio.h>
 
@@ -22,7 +23,7 @@ void o_008f41b0(void);
 RT_WRAP(008f41b0, compare_ask)
 {
     uint32_t staff = rt_arg(0), which = rt_arg(2) & 0xffu;
-    if (!options_bool(OPT_COMPARE_WITHOUT_ASKING) || !staff || (which != 1 && which != 2)) {
+    if (!options_bool(OPT_COMPARE_WITHOUT_ASKING) || !own_screen() || !staff || (which != 1 && which != 2)) {
         o_008f41b0();
         return;
     }

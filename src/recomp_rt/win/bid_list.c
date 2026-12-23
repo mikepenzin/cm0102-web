@@ -17,6 +17,7 @@
 #include "bid_list.h"
 #include "inflation.h"
 #include "options.h"
+#include "own_screen.h"
 
 extern const uint32_t rt_site_bid_amount;
 extern const uint32_t rt_site_price_amount;
@@ -74,7 +75,7 @@ int bid_list_before(void)
 {
     uint32_t ret = rd32(g_mem, cpu.esp);
     if (ret != rt_site_bid_amount && ret != rt_site_price_amount) return 0;
-    next.more = options_bool(OPT_MORE_OFFER_AMOUNTS);
+    next.more = options_bool(OPT_MORE_OFFER_AMOUNTS) && own_screen();
     if (ret == rt_site_price_amount && !next.more) return 0;
     next.id = rt_arg(15), next.popup = rt_arg(17), next.index = (int16_t)cpu.esi;
     return 1;

@@ -11,6 +11,7 @@
  * (0x4aeaf0): the text box draws the line, and the click still goes to the button. */
 #include "win.h"
 #include "options.h"
+#include "own_screen.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -21,7 +22,7 @@ extern const uint32_t rt_site_future_link;
  * text_colour, text, id, data). The button copies its text. */
 void future_line_cell_button(void)
 {
-    if (rd32(g_mem, cpu.esp) != rt_site_future_link || !options_bool(OPT_CLEAR_FUTURE_LINE)) return;
+    if (rd32(g_mem, cpu.esp) != rt_site_future_link || !options_bool(OPT_CLEAR_FUTURE_LINE) || !own_screen()) return;
     uint32_t text = rt_arg(8);
     fprintf(stderr, "recomp: future line: the button without a text\n");
     wr32(g_mem, cpu.esp + 4 + 4 * 3, 0);

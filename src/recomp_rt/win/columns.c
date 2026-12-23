@@ -640,7 +640,7 @@ RT_WRAP(00804100, label_create)
     }
     position_views_label_before();      /* key attributes and position colours (position_views.c) */
     uint32_t ret = rd32(g_mem, cpu.esp);
-    int shown_as = attribute_label(ret) ? options_enum(OPT_ATTRIBUTE_DISPLAY) : ATTR_NUMBERS;
+    int shown_as = attribute_label(ret) ? attr_display_mode() : ATTR_NUMBERS;
     int stars = -1;
     if (shown_as != ATTR_NUMBERS) stars = attribute_display_label(shown_as);
     else if ((ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value) &&

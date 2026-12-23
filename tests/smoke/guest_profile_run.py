@@ -3,11 +3,14 @@
 
 Usage:
     python3 tests/smoke/guest_profile_run.py <cm0102_recomp> <game folder> [--shots <folder>] [--slow k]
-        [--no-masking] [--junk-low-page]
+        [--no-masking] [--junk-low-page] [--host-attributes stars|hidden]
 
 --no-masking makes the host's game with the rule option "No attribute masking" on (settings.txt): every manager sees
 every attribute, and so does a guest with no manager. Check 3 then asks for no hidden attribute, and check 5 for the
 same profile with and without the manager.
+--host-attributes gives the host that attribute_display and --no-masking (docs/research/2026-12-22-patch-screens-1.md):
+check 9 then asks that the attributes in the screens the host builds for the guests are numbers in their own colours,
+because the choice is the host's own (attr_display.c).
 --junk-low-page gives the host RECOMP_TEST_LOW_PAGE=1: the bytes the compare dialog reads for a slot with no manager
 (guest 0x24..0x3c, see guest_profile.c) hold other values, as a stray write could leave them, and the checks must pass.
 The host also gets RECOMP_GUARD=1 (rt.c), so a read past the browser build's memory stops it, as it would the page.
@@ -63,6 +66,7 @@ Checks:
     8 a guest with no manager has no manager's section on its left bar (the joiner's screen log), so no item 0x434
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -171,7 +175,7 @@ def main(argv):
         print(__doc__)
         return 2
     program, game = os.path.abspath(args[0]), os.path.abspath(args[1])
-    shots, slow, no_masking, junk = None, 1.0, False, False
+    shots, slow, no_masking, junk, shown_as = None, 1.0, False, False, None
     rest = args[2:]
     while rest:
         k = rest.pop(0)
@@ -186,6 +190,8 @@ def main(argv):
             shots = os.path.abspath(v)
         elif k == "--slow" and v:
             slow = float(v)
+        elif k == "--host-attributes" and v in ("stars", "hidden"):
+            shown_as, no_masking = v, True
         else:
             print(__doc__)
             return 2
@@ -206,6 +212,9 @@ def main(argv):
             settings = ["no_attribute_masking = on"] if no_masking and name == "host" else []
             # RECOMP_GUARD=1: the host faults where the browser build's memory ends, as the browser would
             env = {"RECOMP_TEST_LOW_PAGE": "1", "RECOMP_GUARD": "1"} if junk and name == "host" else {}
+            if shown_as and name == "host":
+                settings.append(f"attribute_display = {shown_as}")
+                env["RECOMP_COLOUR_LOG"] = "1"      # a line for each attribute; the host itself opens no profile
             p, e = nr.start(program, game, work, name, dr.scaled(steps, slow), shots, 1, env, online=False,
                             settings=settings)
             procs.append((name, p, e))
@@ -303,6 +312,12 @@ def main(argv):
         check(bars and not any("|Competitions|" in b for b in bars) and bool(in_game),
               "8 the left bar of a guest with no manager has no manager's section (Add Manager, Chat, Exit Game), so "
               "no item 0x434; join2's has it in the game")
+        if shown_as:
+            values = re.findall(r'profile value "([^"]*)" colour (\S+)', after)
+            numbers = [v for v in values if v[0].strip().isdigit()]
+            check(len(numbers) > 50 and len({c for _, c in numbers}) > 2 and not any("*" in t for t, _ in values),
+                  f"9 the host shows its own attributes as {shown_as}, and the guests see numbers in their colours "
+                  f"({len(numbers)} numbers, {len({c for _, c in numbers})} colours)")
         for name, p, _ in procs:
             check(p.returncode == 0, f"5 {name} ended with code {p.returncode}")
     print("guest profile run: " + ("PASS" if not failed else f"FAIL ({len(failed)})"))

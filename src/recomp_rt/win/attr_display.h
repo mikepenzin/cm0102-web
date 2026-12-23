@@ -44,7 +44,25 @@ static inline void attr_display_text(int mode, int v, char out[ATTR_STAR_MOST + 
     out[n] = 0;
 }
 
-/* attr_display.c. The label that the game made as widget number `widget` shows that many stars, or "-" for 0. */
+/* The size of a star and the step from one to the next in a box of w by h pixels: the largest with which five stars leave a
+ * gap to the next column's that is wider than the gap between two stars of one value, so that a row of a list reads as
+ * columns. A box too narrow for that gets the smallest star. */
+static inline void attr_star_layout(int w, int h, int *size, int *step)
+{
+    int most = h - 3 > 13 ? 13 : h - 3;
+    for (int s = most; s >= 5; s--) {
+        if (s == 6 || s == 8 || s == 9) continue;   /* the shapes: 5 and 7 pixels, and 10 and up (attr_display.c) */
+        *size = s, *step = s + 1;
+        if (w - (ATTR_STAR_MOST * *step - 1) >= s + 3) return;
+    }
+    *size = *step = 5;
+}
+
+/* attr_display.c. How the attributes of the screen that is being built show: a value of OPT_ATTRIBUTE_DISPLAY. The numbers
+ * for a guest of an online game, whose screens the host builds: the choice is the host's own. */
+int attr_display_mode(void);
+
+/* The label that the game made as widget number `widget` shows that many stars, or "-" for 0. */
 void attr_display_mark(int widget, int stars);
 
 #endif

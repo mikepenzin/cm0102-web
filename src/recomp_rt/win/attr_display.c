@@ -11,12 +11,12 @@
 #include "win.h"
 #include "attr_display.h"
 #include "draw.h"
+#include "options.h"
+#include "own_screen.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-#define DISPLAYS 0xb74c4cu          /* the Display of a player slot, 0x300 bytes apart */
-#define PLAYER_SLOT 0xb77c7au       /* s16: the player slot that has the turn */
 #define WIDGETS 0xba95eu            /* Display + this: widget 0; 0x18c bytes each */
 #define WIDGET_SIZE 0x18cu
 #define WIDGET_TEXT 0x80u
@@ -35,10 +35,15 @@ void attr_display_forget(uint32_t display)
         if (marks[i].display == display) memset(&marks[i], 0, sizeof marks[i]);
 }
 
+int attr_display_mode(void)
+{
+    return own_screen() ? options_enum(OPT_ATTRIBUTE_DISPLAY) : ATTR_NUMBERS;
+}
+
 void attr_display_mark(int widget, int stars)
 {
     if (widget < 0 || widget >= MAX_WIDGETS) return;
-    uint32_t d = rd32(g_mem, DISPLAYS + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
+    uint32_t d = slot_display();
     int at = -1;
     for (int i = MAX_DISPLAYS - 1; i >= 0; i--)
         if (marks[i].display == d) { at = i; break; }
@@ -78,14 +83,10 @@ static void small_star(const DrawTarget *t, int x, int y, int size, uint16_t col
 
 static void paint(const DrawTarget *t, int stars, int x1, int y1, int x2, int y2, int flags, uint16_t colour)
 {
-    int w = x2 - x1 + 1, h = y2 - y1 + 1, step = w / ATTR_STAR_MOST, size, total;
+    int w = x2 - x1 + 1, h = y2 - y1 + 1, step, size, total;
     if (!stars) step = size = total = 5;
     else {
-        if (step > h - 2) step = h - 2;
-        if (step > 14) step = 14;
-        size = step >= 11 ? step - 1 : step >= 8 ? 7 : 5;
-        if (step < 5) step = 5;
-        if (step > size + 2) step = size + 2;
+        attr_star_layout(w, h, &size, &step);
         total = stars * step - (step - size);
     }
     int x = flags & 1 ? x1 : flags & 0x40 ? x2 - total + 1 : x1 + (w - total) / 2;

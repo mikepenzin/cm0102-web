@@ -44,6 +44,15 @@ int main(void)
     CHECK(attr_label_value("12") == 12 && attr_label_value("  7 ") == 7);
     CHECK(!attr_label_value("90%") && !attr_label_value("  -") && !attr_label_value("") && !attr_label_value("Right"));
     CHECK(!attr_label_value("100") && !attr_label_value("0"));
+    /* Stars: a gap to the next column wider than the one between two stars, from 37 pixels on, and inside every box. */
+    for (int w = 25; w <= 200; w++)
+        for (int h = 10; h <= 30; h++) {
+            int size, step;
+            attr_star_layout(w, h, &size, &step);
+            int total = ATTR_STAR_MOST * step - (step - size);
+            CHECK(total <= w && size <= h && size >= 5 && step >= size);
+            if (w >= 37) CHECK(w - total > step - size + 1 && step > size);
+        }
     /* Right of the button, else left, else nowhere. */
     CHECK(popup_beside(300, 400, 120, 800) == 403);
     CHECK(popup_beside(600, 700, 120, 800) == 477);

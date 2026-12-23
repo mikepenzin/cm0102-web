@@ -113,9 +113,14 @@ same save after two game days), `tests/options`, `tests/extras`, the on and off 
 - **A match.** From start.sav to the match of 24.7.01, played with Kick Off and saved the day after: the save is the same
   byte for byte with each of the four options on (attributes as stars and as hidden), and in a second run with none.
   prematch.sav is not in the cloud session, so smoke_run.py --match itself was not run.
-- **Online.** guest_profile_run.py --no-masking with the host on stars and the other three options on, and the guests on
-  hidden: it passes. The guests see numbers. The host makes the labels of a guest's screen, and the stars are painted on
-  the host's own screen only, so `attribute_display` does nothing for a guest, neither the host's value nor the guest's.
+- **Online: a defect, found by the review.** The host builds the screens of its guests, so a host on stars or hidden changed
+  them: the numbers stayed (the stars are painted on the host's own screen only), but in the colours of the stars, or all
+  in the orange of an unknown attribute, and the comparison's drawing too. Now all four options act on a screen of this
+  computer only (own_screen.h: the slot's Display is 0xb77c94, or 0xca72f5 for a guest), so a guest gets the original's
+  screen: never the host's choice, and not its own either, because its computer only draws what the host sends.
+  `guest_profile_run.py --host-attributes stars` fails on the build before (check 9) and passes now, as does `hidden`.
+- **Five stars in a list** left no gap to the next column in widescreen, also from the review. The size of a star now comes from
+  `attr_star_layout` (attr_display.h, tested in tests/extras): the largest with which five stars leave a clear gap.
 - **Widescreen.** The profile and the comparison with stars, and the bid's list to £175M, which ends 10 pixels above the
   bottom of the screen.
 - **Squad numbers**, stars and hidden: every attribute of the Physical view. **Part exchange**: not seen with players in it.

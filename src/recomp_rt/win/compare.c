@@ -269,7 +269,7 @@ static void load(Player *p, uint32_t staff)
      * that the player's screens show, 0 when the game hides it from the viewer. */
     uint32_t viewer = human_manager();
     for (uint32_t k = 1; k <= 31; k++) {
-        int v = picker_shown_attribute(viewer, staff, k), mode = options_enum(OPT_ATTRIBUTE_DISPLAY);
+        int v = picker_shown_attribute(viewer, staff, k), mode = attr_display_mode();
         /* Stars: the polygon, its table and the colours of a pair tell no more than the stars. Hidden: as unknown. */
         p->number[k] = (uint8_t)v;
         p->attr[k] = (uint8_t)(!v || mode == ATTR_HIDDEN ? 0 : mode == ATTR_STARS ? attr_star_value(v) : v);
@@ -443,7 +443,7 @@ static void side(const Sides *s, const Player *me, const Player *other, int i, i
                 }
                 text_at(x, y, x + l->name_w - 1, y + ROW_PX - 1, 0, 0, rd16(g_mem, PALE), 1, l->names[r], 0, 0);
                 char v[8];
-                int mine = me->attr[k], theirs = other->attr[k], mode = options_enum(OPT_ATTRIBUTE_DISPLAY);
+                int mine = me->attr[k], theirs = other->attr[k], mode = attr_display_mode();
                 snprintf(v, sizeof v, me->number[k] ? "%d" : "-", me->number[k]);
                 /* The original's colours of a pair: the higher in the player's colour, equal in yellow. */
                 uint32_t c = !mine                                         ? rd16(g_mem, MASKED)
@@ -515,7 +515,7 @@ static void middle(const Sides *s, const Player *p, int x1, int y1, int x2, int 
                 table_abbr ? axes[i].abbr : axes[i].name, 0, 0);
         for (int c = 0; c < 2; c++) {
             char v[16];
-            int number = compare_axis_value(&axes[i], p[c].number), mode = options_enum(OPT_ATTRIBUTE_DISPLAY);
+            int number = compare_axis_value(&axes[i], p[c].number), mode = attr_display_mode();
             compare_value_text(number, v, sizeof v);
             int vx = tx + tl + c * value_w + ROW_PX / 2, mine = shown.value[c][i], theirs = shown.value[!c][i];
             uint32_t vc = mine < 0 || theirs < 0 ? rd16(g_mem, PALE)
