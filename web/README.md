@@ -1220,7 +1220,9 @@ finished season of its human manager: the trophies won and the finals lost, the 
 the club and its neighbours, the bottom three), the top scorer, the player of the season (the best average league
 rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
 record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
-running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
+running one. The trophies won are pictures, as in Careers (`trophyart.js`, below), a tap or the mouse shows a name (`tips.js`);
+without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
+large letters, it has a line of its own (index.html `.rv-table`). **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
 
@@ -1316,12 +1318,12 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   when its career is opened; on an iPhone or iPad with the game running only after "Read them".
 - **What isn't certain says so** on the screen: results that may have changed since, a top scorer with goals missing, a season
   whose save went before its players were read.
-- **The trophies** are pictures (`web/app/src/careers/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
+- **The trophies** are pictures (`web/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
   plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
   by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
-  nothing. It is a file of its own in the build, fetched once the screen stands (`trophies.ts` beside it); without it the names are there in
+  nothing. It is a file of its own, fetched when first needed (`review.js` `trophyArt`, in Careers `trophies.ts`); without it the names are there in
   words. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
-  every season); what a career won comes from the diary (`won`). `tips.ts` is the bubble with the name: it goes by the press,
+  every season); what a career won comes from the diary (`won`). `web/tips.js` is the bubble with the name: it goes by the press,
   not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
   `test/trophies-sheet.mjs`.

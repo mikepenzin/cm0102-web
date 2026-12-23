@@ -65,7 +65,7 @@ test('the strip: a space where the club or a year changes; every box inside the 
 });
 
 test('the trophies in the picture: one for each season won, a shelf with how often; without every result no cups; none, as before', async () => {
-  const canvasOf = await import('@napi-rs/canvas'), art = await import('../app/src/careers/trophyart.js');
+  const canvasOf = await import('@napi-rs/canvas'), art = await import('../trophyart.js');
   const was = Object.getOwnPropertyDescriptor(globalThis, 'Path2D');
   Object.defineProperty(globalThis, 'Path2D', { value: canvasOf.Path2D, configurable: true, writable: true });
   try {
@@ -99,7 +99,7 @@ test('the trophies in the picture: one for each season won, a shelf with how oft
 
 // A page that shares on a computer: what was sent to the server, what the clipboard has. Each upload gets a link of its own.
 async function sharing(fn) {
-  const canvasOf = await import('@napi-rs/canvas'), art = await import('../app/src/careers/trophyart.js');
+  const canvasOf = await import('@napi-rs/canvas'), art = await import('../trophyart.js');
   const was = Object.fromEntries(['document', 'navigator', 'fetch', 'ClipboardItem', 'Path2D'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   const at = { sent: 0, clip: '', wait: null };

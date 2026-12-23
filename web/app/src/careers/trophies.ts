@@ -1,9 +1,10 @@
-// The pictures of the trophies (trophyart.js): a file of their own in the build, fetched once the screen stands, so that the first
+// The pictures of the trophies (web/trophyart.js, which Season review shows too): a file of their own, fetched once the screen stands, so that the first
 // opening does not wait for them. Until they are there, and when they can't be had, the screens show the names in words.
 import { signal } from '@angular/core';
+import { trophyArt } from '/review.js';
 import type { Art, Named, Row, Season, Trophy } from './types';
 
-const pictures = signal<typeof import('./trophyart.js') | null>(null);
+const pictures = signal<Awaited<ReturnType<typeof trophyArt>> | null>(null);
 const failed = signal(false);           // they can't be had: words and places only
 let asked = false;
 const PAUSE = 700;                      // ms
@@ -12,7 +13,7 @@ export function fetchTrophies(): void {
   asked = true;
   // A pause: arriving while forty careers are still being drawn, they hold the first opening up. After a failure the next
   // drawing asks again.
-  setTimeout(() => import('./trophyart.js').then((m) => pictures.set(m), () => { asked = false; failed.set(true); }), PAUSE);
+  setTimeout(() => trophyArt().then((m) => pictures.set(m), () => { asked = false; failed.set(true); }), PAUSE);
 }
 export const drawn = (): boolean => pictures() !== null;
 // Still to come: their place is kept, so that nothing moves when they do.
