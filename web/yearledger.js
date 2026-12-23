@@ -259,7 +259,7 @@ function join(x, y) {
   const now = y.t === 2 && x.t !== 2 && !fewer ? b : x.t === 2 && y.t !== 2 && n <= 0 ? a : null;
   let t = Math.min(x.t ?? 0, y.t ?? 0), ask = [];
   if (now) { ask = (now === a ? b : a).filter((z) => !hasCup(now, z)); f.trophies = [...now, ...ask]; t = 2; }
-  else if (n === 0) { t = Math.max(x.t ?? 0, y.t ?? 0); f.trophies = a; }
+  else if (n === 0 && (x.t || y.t)) { t = Math.max(x.t ?? 0, y.t ?? 0); f.trophies = a; }      // an unsure read brings no cup
   else { const all = [...a, ...b.filter((z) => !hasCup(a, z))]; f.trophies = all.filter((z) => z.won || !all.some((w) => w.won && w.compName === z.compName)); }
   f.trophies = [...f.trophies].sort((p, q) => q.won - p.won);
   return { e: { d: x.d < y.d ? x.d : y.d, f, ...(t ? { t } : {}), ...(x.o || y.o ? { o: 1 } : {}), ...(x.h ? { h: x.h } : {}), ...placeBefore(x.q, y.q), ...movedOf(x.v, y.v) }, ask, older: now === a ? y : x };
@@ -436,6 +436,9 @@ export function fill(ledger, careers, day) {
     for (const r of c.seasons) {
       if (r.running) continue;
       const sk = seasonKeyOf(r), e = ledger.careers[k]?.s?.[sk], now = { d: e?.d ?? day, ...read(r) };
+      // An autumn half with no table yet: an older page's entry holds the spring's matches and titles too. The half's own
+      // days take its place when the save has every match that it counted; a match gone from the save, and it stays.
+      if (c.mark && r.sinceJanuary && e && e.p !== 1 && !e.h && e.f.record && more(e.f.record, r.sinceJanuary) >= 0) now.h = 1;
       sure.set(sk, (name) => now.t === 2 && !r.unplaced?.includes(name));
       if (e && now.t === 2 && isOthers(ledger, k, sk) && !oneSeason(e, now)) { ledger.careers[k].s[sk] = now; changed++; continue; }
       if (e && e.p !== 1) {

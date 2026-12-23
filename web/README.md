@@ -2996,6 +2996,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   entry and drops `h`. The story counts one season per year and club, with the titles of both leagues.
   **Needs the owner before the main site:** a career in Brazil that began with a state championship shows one season fewer in
   "Your year": a manager with the state championship of May 2002 and the national league of December 2002 has 2 seasons today and 1 then.
+- **An autumn half whose table isn't in the save yet** (from December to the summer; Argentina, Turkey's third level): the page
+  of 22 December kept January to December as one season, so the spring's matches and title would be there twice. The half's own
+  days take that entry's place (`h: 1`, `t: 1`) when the save still has every match that the entry counted (`sinceJanuary`,
+  career.js review); otherwise the entry stays until the table comes. Only in a career with its mark: a manager whose first
+  finish is that autumn keeps the club's spring matches until the summer.
+- **Two entries with the same matches, neither with `t`** keep the titles of both when they merge, a won one over the same one lost.
 - **Another place an older page gave a season** (`q` on an entry; career.js `wasPos`): Poland's autumn group, or December's
   place for a manager who came to an Argentine club in January. That page keeps the same season with the other place, so
   `mergeLedgers` takes an entry with the place `q` for the same season, with this one's place and the earliest day

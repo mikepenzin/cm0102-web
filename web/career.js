@@ -540,12 +540,14 @@ export class Career {
     if (!s) throw fail({ key: 'no finished season {season} in this saved game', vars: { season: seasonText(year) } });
     // games: a row's matches, where the game counted only the last groups' (Turkey's third level).
     const table = this.table(s.comp, year, s.half).map((r) => (playedOf(r) > r.p ? { ...r, games: playedOf(r) } : r)), row = table.find((r) => r.club === s.club) ?? null;
-    const games = this.fixtures().filter((m) => m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)).map((m) => {
+    const gamesFrom = (from) => this.fixtures().filter((m) => m.at >= from && m.at < s.to && (m.home === s.club || m.away === s.club)).map((m) => {
       const home = m.home === s.club, us = home ? m.hg : m.ag, them = home ? m.ag : m.hg;
       return { ...m, us, them, home, opponent: this.clubName(home ? m.away : m.home), compName: this.compName(m.comp) };
     });
-    const record = games.reduce((r, g) => ({ p: r.p + 1, w: r.w + (g.us > g.them), d: r.d + (g.us === g.them), l: r.l + (g.us < g.them),
+    const games = gamesFrom(s.from);
+    const recordOf = (list) => list.reduce((r, g) => ({ p: r.p + 1, w: r.w + (g.us > g.them), d: r.d + (g.us === g.them), l: r.l + (g.us < g.them),
       gf: r.gf + g.us, ga: r.ga + g.them }), { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
+    const record = recordOf(games);
     const byDate = (a, b) => a.at - b.at;
     const biggestWin = games.filter((g) => g.us > g.them).sort((a, b) => (b.us - b.them) - (a.us - a.them) || b.us - a.us || byDate(a, b))[0] ?? null;
     const worstDefeat = games.filter((g) => g.us < g.them).sort((a, b) => (b.them - b.us) - (a.them - a.us) || b.them - a.them || byDate(a, b))[0] ?? null;
@@ -558,7 +560,9 @@ export class Career {
       signing: signings[0] ?? null, sale: sales[0] ?? null,
       // The players' records hold both halves of a season: the two tables' goals, never one half's matches.
       unsure: both ? this.unsureOf(players, both, both.scored) : s.half ? this.unsureOf(players, this.wholeGoals(s)) : this.unsureOf(players, row, full ? league.reduce((n, g) => n + g.us, 0) : null),
-      unplaced: this.unplaced(s.club, s), full, ...(both ? { shared: true } : {}) };
+      unplaced: this.unplaced(s.club, s), full, ...(both ? { shared: true } : {}),
+      // An autumn half's table comes in the summer: until then, the club's matches since January (the year ledger asks).
+      ...(s.half === 1 && !full ? { sinceJanuary: recordOf(gamesFrom(at(s.year, 0))) } : {}) };
   }
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).

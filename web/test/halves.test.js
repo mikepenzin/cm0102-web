@@ -214,3 +214,66 @@ test('ledger: a second half first seen in 2027 by an empty browser counts with t
   const { page } = await firstVisit(halves({ pos: [1, 4, 2] }), { v: 1, careers: { 'Mike Testa|2001/Leeds': { r: {}, s: { '2001/Leeds': f(2001, 1), '2002/Leeds': f(2002, 2) } } } }, { now: '2027-02-01T12:00:00Z' });
   assert.deepEqual(careersOfYear(page.ledger, 2027).filter((c) => c.manager === 'Mike Testa').flatMap((c) => c.seasons.filter((x) => !x.running)), []);
 });
+
+// ---- An autumn half that has just ended: its table comes into the save in the summer only (review C281) ----
+// What the live page kept: a season's matches and titles from January to December.
+const calendar = (name, years) => ({ v: 1, careers: { 'Mike Testa|2001/Leeds': { r: {}, s: Object.fromEntries(Object.entries(years).map(([y, [pos, record, won = []]]) => [`${y}/Leeds`, { d: '2026-12-10',
+  f: { ...old.factsOf({ year: Number(y), clubName: 'Leeds', compName: name, pos, trophies: won.map((compName) => ({ compName, won: true })) }), record } }])) } } });
+const allWon = (p, gf = 2 * p) => ({ p, w: p, d: 0, l: 0, gf, ga: 0 });
+const total = (page) => { const y = yearSummary(careersOfYear(page.ledger, 2026).filter((c) => c.manager === 'Mike Testa')); return [y.careers, y.seasons, y.record.p, y.trophies.map((t) => `${t.year} ${t.compName}`)]; };
+
+test('ledger: Argentina in January: the spring\'s title and matches count once, before the autumn\'s table is there (C281)', async () => {
+  const spec = halves({ pos: [3, 4, 2, 1, 3], titles: [[2002, YORK, BURY], [2002, BURY, YORK], [2003, YORK, LEEDS], [2003, LEEDS, YORK]] });
+  spec.tables = spec.tables.filter((r) => r[0] < 2003);
+  const there = calendar('Argentine First Division', { 2001: [3, allWon(4, 4)], 2002: [2, allWon(8, 20)], 2003: [3, allWon(8, 36), ['Argentine First Division']] });
+  const { seen, page } = await firstVisit(spec, there, { review: true });
+  assert.deepEqual([seen, total(page)], [Array(4).fill([1, 3]), [1, 3, 20, ['2002 Argentine First Division']]]);
+});
+
+test('ledger: Turkey\'s third level in the winter: no match counts twice (C281)', async () => {
+  const LIG = 82, NAME = 'Second League Category B', row = (y, club, pos, p, w, l) => [y, LIG, club, pos, p, w, 0, l, 2 * w, 2 * l, 3 * w];
+  const games = (y, from) => [0, 1].map((i) => [LIG, LEEDS, [YORK, BURY][i], 2, 0, y, from + i * 20]);
+  const spec = { clubs: ['York', 'Italy', 'Leeds', 'Bury'], comps: [[LIG, NAME]], date: [2003, 20], players: [], matches: [...games(2001, 250), ...games(2002, 60), ...games(2002, 250)],
+    tables: [row(2001, LEEDS, 1, 2, 2, 0), row(2001, YORK, 2, 2, 1, 1), row(2001, BURY, 3, 2, 0, 2), row(2001, LEEDS, 1, 2, 4, 0), row(2001, YORK, 2, 2, 2, 2), row(2001, BURY, 3, 2, 0, 4)],
+    managers: [{ first: 'Mike', second: 'Testa', club: LEEDS, finishes: [[2001, 342, LEEDS, LIG, 1], [2002, 138, LEEDS, LIG, 1], [2002, 342, LEEDS, LIG, 1]] }] };
+  const { seen, page } = await firstVisit(spec, calendar(NAME, { 2001: [1, allWon(2)], 2002: [1, allWon(4)] }), { review: true });
+  assert.deepEqual([seen, total(page)], [Array(4).fill([1, 2]), [1, 2, 6, []]]);
+});
+
+const JANUARY = { 2001: [3, allWon(4, 4)], 2002: [2, allWon(8, 20)], 2003: [3, allWon(8, 36), ['Argentine First Division']] };
+const winter = (change = (x) => x) => { const spec = halves({ pos: [3, 4, 2, 1, 3], titles: [[2002, YORK, BURY], [2002, BURY, YORK], [2003, YORK, LEEDS], [2003, LEEDS, YORK]] }); spec.tables = spec.tables.filter((r) => r[0] < 2003); return change(spec); };
+
+test('ledger: an autumn half without its table: the kept season stays when the save has lost one of its matches (C281)', async () => {
+  const lost = (day) => winter((x) => ({ ...x, matches: x.matches.filter((m) => m[5] !== 2003 || m[6] !== day) }));
+  for (const day of [40, 230]) {
+    const l = calendar('Argentine First Division', JANUARY), kept = structuredClone(l.careers['Mike Testa|2001/Leeds'].s['2003/Leeds'].f);
+    fill(l, careersOf(await careerOf(lost(day))), '2026-12-23');
+    assert.deepEqual(l.careers['Mike Testa|2001/Leeds'].s['2003/Leeds'].f, cleanLedger({ v: 1, careers: { 'Mike Testa|2001/Leeds': { r: {}, s: { '2003/Leeds': { d: '2026-12-10', f: kept } } } } }).careers['Mike Testa|2001/Leeds'].s['2003/Leeds'].f);
+  }
+});
+
+test('ledger: an autumn half without its table: read again, beside the older page and with the table in the summer, the count stays (C281)', async () => {
+  const c = await careerOf(winter()), summer = await careerOf(halves({ pos: [3, 4, 2, 1, 3], titles: [[2002, YORK, BURY], [2002, BURY, YORK], [2003, YORK, LEEDS], [2003, LEEDS, YORK]] }));
+  const right = [1, 3, 20, ['2002 Argentine First Division']];
+  let l = calendar('Argentine First Division', JANUARY);
+  fill(l, careersOf(c), '2026-12-23');
+  assert.deepEqual(total({ ledger: l }), right);
+  assert.equal(fill(l, careersOf(c), '2026-12-23'), 0);
+  for (let i = 0; i < 3; i++) {
+    l = mergeLedgers(l, old.cleanLedger(old.mergeLedgers(old.cleanLedger(calendar('Argentine First Division', JANUARY)), old.cleanLedger(l))));
+    fill(l, careersOf(c), '2026-12-23');
+    assert.deepEqual(total({ ledger: l }), right, `round ${i}`);
+  }
+  fill(l, careersOf(summer), '2026-12-24');
+  assert.deepEqual(total({ ledger: l }), right);
+  assert.equal(l.careers['Mike Testa|2001/Leeds'].s['2003/Leeds'].t, 2);
+});
+
+test('ledger: two entries of one season with the same matches: a title that one of them has stays, in either order', () => {
+  const entry = (trophies, more = {}) => ({ v: 1, careers: { 'Mike Testa|2001/Leeds': { r: {}, s: { '2003/Leeds': { d: '2026-12-10', f: { ...old.factsOf({ year: 2003, clubName: 'Leeds', compName: 'League', pos: 1, trophies }), record: allWon(7) }, ...more } } } } });
+  const cup = (compName, won) => ({ compName, won }), live = entry([cup('Cup', true), cup('League', false)]), read = entry([cup('Cup', true), cup('League', true), cup('League', false)], { o: 1 });
+  for (const [a, b] of [[live, read], [read, live]]) {
+    const got = mergeLedgers(cleanLedger(structuredClone(a)), cleanLedger(structuredClone(b))).careers['Mike Testa|2001/Leeds'].s['2003/Leeds'].f.trophies;
+    assert.deepEqual(got.filter((t) => t.won).map((t) => t.compName), ['Cup', 'League']);
+  }
+});
