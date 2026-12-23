@@ -2,7 +2,7 @@
 // year's story counts only that year's seasons; kept in the browser and merged with the cloud's (the earliest day wins).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { careersOfYear, cleanLedger, dayOf, emptyLedger, factsOf, fill, MAX_SEASONS, mergeLedgers, record, sameLedger } from '../yearledger.js';
+import { careersOfYear, cleanLedger, dayOf, emptyLedger, factsOf, fill, keyIn, MAX_SEASONS, mergeLedgers, record, sameLedger } from '../yearledger.js';
 import { accountGate, createYearLedger, LEDGER_KEY, summaryOf } from '../yearbook.js';
 import { yearSummary, careersOf } from '../yearcard.js';
 import * as old from './old/yearledger-2026-12-22.mjs';      // main's module of 22 December 2026, as older pages and the server run it
@@ -563,7 +563,7 @@ test('a career with no finished season yet, or no mark, counts with the career o
 });
 
 test('two devices that each took the old entry for another career: both careers are there after the merge, in either order', () => {
-  const dev = (mark, sk, p) => { const x = mixed(); x.careers['Mike P|2001/Watford'].m = mark; x.careers['Mike P|2001/Watford'].s[sk] = { d: '2027-02-01', f: factsOf(pos(2003, 'Leeds', p)) }; return cleanLedger(x); };
+  const dev = (mark, sk, p) => { const x = mixed(); x.careers['Mike P|2001/Watford'].m = mark; x.careers['Mike P|2001/Watford'].s[sk] = { d: '2027-02-01', o: 1, f: factsOf(pos(2003, 'Leeds', p)) }; return cleanLedger(x); };
   const a = dev(markA, '2003/Leeds', 7), b = dev(markB, '2003/Leeds', 8), ab = mergeLedgers(a, b), ba = mergeLedgers(b, a);
   assert.deepEqual(sorted(ab), sorted(ba));
   assert.deepEqual(Object.keys(ab.careers), ['Mike P|2001/Watford', `Mike P|2001/Watford~${markB}`]);
@@ -644,8 +644,10 @@ test('a cup leaves its season only for one that gains it: two cups never become 
   const years = (...w) => [2001, 2002, 2003].map((y) => facts(y, same, w.includes(y) ? ['FA Cup'] : []));
   const after = (kept, now, change = (x) => x) => { const l = keptBy(old, kept); fill(l, oneCareer(change(now)), '2027-02-01'); return Object.keys(cups(l)).filter((y) => cups(l)[y]).map(Number); };
   assert.deepEqual(after(years(2002, 2003), years(2001, 2002)), [2001, 2002], 'two in a row, both a season late');
-  assert.deepEqual(after(years(2001, 2002), years(2001)), [2001, 2002], 'the season before had its own already');
-  assert.deepEqual(after(years(2001, 2003), years(2002)).length, 2, 'one season gains one: one of the two stays where it was');
+  const unsure = (l) => l.map((r) => ({ ...r, unplaced: ['FA Cup'] }));
+  assert.deepEqual(after(years(2001, 2002), unsure(years(2001))), [2001, 2002], 'the season before had its own already, and a win is not placed');
+  assert.deepEqual(after(years(2001, 2003), unsure(years(2002))).length, 2, 'one season gains one: one of the two stays where it was');
+  assert.deepEqual(after(years(2001, 2002), years(2001)), [2001], 'every win placed: the second was never won (C259)');
   assert.deepEqual(after(years(2002, 2003), years()), [2002, 2003], 'none gains: both stay');
 });
 
@@ -697,3 +699,66 @@ test('a Season review reads again only the seasons that can gain by it', async (
 });
 
 const sorted = (x) => JSON.parse(JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([p], [q]) => (p < q ? -1 : 1))) : v)));
+
+// Review C258: main's page keeps two careers of one name and first club under one key, with no mark.
+const M = 'Mike P|2001/Watford';
+const careerA = [facts(2001, rec(50, 30, 10, 10, 90, 40), ['League Cup'], { pos: 2 }), facts(2002, rec(52, 40, 6, 6, 99, 30), ['FA Cup'], { pos: 1 })];
+const careerB = [facts(2001, rec(44, 14, 10, 20, 50, 60), [], { pos: 9 }), facts(2002, rec(45, 17, 9, 19, 55, 61), [], { pos: 7 })];
+const read = (l, list, mark, day = '2026-12-22') => { fill(l, oneCareer(list, mark), day); return l; };
+const told = (l) => { const y = yearSummary(careersOfYear(l, 2026)); return [y.careers, y.seasons, y.trophies.map((x) => x.compName).sort().join()]; };
+const BOTH = [2, 4, 'FA Cup,League Cup'];
+
+test('C258: a career with a mark never takes the seasons of the other one of its name, kept before the marks', () => {
+  const cloud = old.cleanLedger(keptBy(old, careerB));
+  const phone = read(read(emptyLedger(), careerA, markA), careerB, markB);
+  for (const l of [mergeLedgers(cloud, phone), mergeLedgers(phone, cloud)]) {
+    assert.deepEqual(told(l), BOTH);
+    assert.deepEqual(told(read(read(structuredClone(l), careerA, markA), careerB, markB)), BOTH, 'both saves read again');
+    assert.deepEqual(sorted(mergeLedgers(l, phone)), sorted(l), 'it settles');
+    assert.deepEqual(sorted(mergeLedgers(cloud, l)), sorted(l));
+  }
+  // The other way: the page of before gets the new one, reads A, and has B's old entry with no mark.
+  const laptop = read(cleanLedger(keptBy(old, careerB)), careerA, markA);
+  assert.deepEqual(told(laptop), BOTH);
+  assert.deepEqual(told(mergeLedgers(laptop, phone)), BOTH);
+  assert.deepEqual(told(mergeLedgers(phone, laptop)), BOTH);
+  // The other career's save is gone: what was kept of it stays.
+  assert.deepEqual(told(mergeLedgers(cloud, read(emptyLedger(), careerA, markA))), BOTH);
+});
+
+test('C258: two careers with the same first place are told apart by the first season\'s matches', () => {
+  const b = [{ ...careerB[0], pos: 2 }, careerB[1]], l = read(cleanLedger(keptBy(old, b)), careerA, markA);
+  assert.deepEqual(told(l), BOTH);
+  assert.equal(seasonsOf(l)['2001/Watford'].f.record.w, 14);
+  // A light look has the league row alone: 29 won in the league cannot be in a season of 14 won.
+  const first = { manager: 'Mike P', first: '2001/Watford', mark: markA, pos: 2 };
+  assert.equal(keyIn(cleanLedger(keptBy(old, b)), { ...first, row: { p: 38, w: 29, d: 5, l: 4, gf: 70, ga: 30 } }), `${M}~${markA}`);
+  assert.equal(keyIn(cleanLedger(keptBy(old, careerA)), { ...first, row: { p: 38, w: 29, d: 5, l: 4, gf: 70, ga: 30 } }), M);
+  assert.equal(keyIn(cleanLedger(keptBy(old, [{ ...careerA[0], record: rec(3, 1, 1, 1, 2, 2) }])), { ...first, row: { p: 38, w: 29, d: 5, l: 4, gf: 70, ga: 30 } }), M, 'kept without all its matches: not known');
+});
+
+test('C258: a kept season that is another career\'s gives way to the career\'s own once that career has it', () => {
+  const mixedUp = cleanLedger(keptBy(old, [careerA[0], careerB[1]]));       // A's first season, then B's 2002
+  const l = read(read(read(mixedUp, careerA, markA), careerB, markB), careerA, markA);
+  assert.deepEqual(told(l), BOTH);
+  assert.equal(seasonsOf(l)['2002/Watford'].f.pos, 1);
+});
+
+test('C258: an own entry that has only the light facts tells the whole ones kept before', () => {
+  const l = cleanLedger(keptBy(old, careerA));
+  l.careers[`${M}~${markB}`] = { s: { '2001/Watford': { d: '2026-12-22', p: 1, f: factsOf({ year: 2001, clubName: 'Watford', compName: 'League', pos: 2 }) } }, r: {} };
+  assert.deepEqual(told(cleanLedger(l)), [2, 2, 'FA Cup,League Cup']);
+});
+
+test('C259: a cup kept twice goes from the season that did not have it, when that is sure', () => {
+  const twice = () => cleanLedger(keptBy(old, [facts(2001, same, ['League Cup']), facts(2002, same, ['League Cup'])]));
+  const now = (more = {}) => [facts(2001, same, ['League Cup']), facts(2002, same, [], more)];
+  assert.deepEqual(cups(read(twice(), now(), markA)), { 2001: 'League Cup', 2002: '' });
+  const l = read(twice(), now(), markA);
+  assert.deepEqual(cups(mergeLedgers(l, twice())), { 2001: 'League Cup', 2002: '' }, 'an older copy does not bring it back');
+  assert.deepEqual(cups(mergeLedgers(twice(), l)), { 2001: 'League Cup', 2002: '' });
+  // Not sure: a win of that cup in the save has no matches to place it by; not every match; no mark; the season before without it.
+  for (const [why, list, mark] of [['a win not placed', now({ unplaced: ['League Cup'] }), markA], ['not full', now({ full: false }), markA], ['no mark', now(), null], ['the other season has none', [facts(2001, same, []), facts(2002, same, [])], markA]]) {
+    assert.deepEqual(cups(read(twice(), list, mark)), { 2001: 'League Cup', 2002: 'League Cup' }, why);
+  }
+});

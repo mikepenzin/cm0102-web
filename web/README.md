@@ -2815,11 +2815,17 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   `Career.mark` (8 hex digits, from the first finished season and its row in the final table) tells them apart: the career
   that has the key carries it in `m`, another gets the key `<key>~<mark>`. A page or a server from before the marks (22
   December 2026) keeps both and drops `m`, which the next look puts back. A ledger from before: the entry stays whole with
-  the career whose first season ended in the place kept there (with the same place, the first read); the other career gets
-  its own entry with the days its seasons had (`takeOldDays`, at this browser's first look and first merge with the
+  the career whose first season ended in the place kept there, with matches that can hold the club's row in that final table
+  (`keyIn`; when neither tells, the first read, and a whole read that shows it wrong gives the entry back); the other career
+  gets its own entry with the days its seasons had (`takeOldDays`, at this browser's first look and first merge with the
   cloud), and a season both entries hold counts once (`careersOfYear`). A career with no finished season has no mark and
   goes by the key. The light read takes the clubs' league rows for it (`club history.dat`, `club league history.tmp`).
-  A first season played again from an older save is another career, as in the Career diary.
+  A first season played again from an older save is another career, as in the Career diary. `o: 1` on a season: a save of
+  that career has it, so it is its own; one without it may be the other career's (review C258). In a merge, a career with a mark
+  goes to its own key when the entry it meets there has no mark and surely another first season; of two seasons that are
+  surely two (`another`) the career's own whole one stays, never the earlier day's; and a whole read of a career takes the
+  place of facts that another career has as its own (`isOthers`). `careersOfYear` leaves out what an entry holds of a
+  career that has it itself.
 - **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
   career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
   finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of
@@ -2851,7 +2857,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   kept in the wrong season (read before `Career.trophies` was corrected, review C230) moves when the career is surely the
   same (its mark), every league match of the season is in the save (`review().full`), the records are equal, and the
   season before or after at the same club gains the cup by it (or the next one along seasons in a row that had it), one
-  gain for one cup; else it stays. `v` on an entry: the cups moved away from it. `t` on an entry: 2, its trophies are placed by
+  gain for one cup; else it stays. A cup kept twice (the season before or after has it by today's rule) goes from the season
+  that did not have it, when besides that the save places every final of the club in that cup in those years by a match of its
+  own (`Career.unplaced`; review C259). `v` on an entry: the cups moved away from it. `t` on an entry: 2, its trophies are placed by
   that rule; 1, read since, but not surely. A page or server from before drops `t` and `v`; the merge with it settles. `fillFrom`
   reads a kept season again only when it has no `t`, or the save now has more of its matches (`wantsRead`, `gamesOf`).
 - **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
