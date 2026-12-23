@@ -5,7 +5,7 @@ import savio
 I = lambda b, o: struct.unpack_from('<i', b, o)[0]
 P = lambda b, o, v: struct.pack_into('<i', b, o, v)
 D, A = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
-get = lambda s, n: bytearray(s.get(n)); NATIONS = {int(x) for x in sys.argv[4:]}; NT = 426
+get = lambda s, n: bytearray(s.get(n)); NATIONS = {int(x) for x in sys.argv[4:]}; NT = len(A.get('nat_club.dat')) // 581
 ac, dc = get(A, 'club.dat'), get(D, 'club.dat'); CA, CD = len(ac) // 581, len(dc) // 581; TA, TD = CA + NT, CD + NT
 ia, idd = get(A, 'index.dat'), get(D, 'index.dat')
 there = {I(ia, 1947 + 4 * i): i for i in range(CA)}
@@ -13,28 +13,23 @@ club_of = {i: there[x] for i, x in enumerate(savio.club_numbers(D, A)) if x in t
 club_of.update({CD + k: CA + k for k in range(NT)})
 club = lambda v: club_of.get(v, -1)
 as_, ds = get(A, 'staff.dat'), get(D, 'staff.dat'); SA, SD = len(as_) // 110, len(ds) // 110
-key = lambda b, i: bytes(b[i * 110 + 4:i * 110 + 16])
-byKey = collections.defaultdict(list)
-for i in range(SA): byKey[key(as_, i)].append(i)
 SH = SA - 16                      # the last 16 rows are the human managers' (0x7654a7, 0x5ff5e0): the new people go in before them
-staff_of, new, theirs = {}, [], {i for i in range(CD) if I(dc, i * 581 + 0x53) in NATIONS}
+same = savio.same_people(D, A, club)
+staff_of, new, theirs = dict(same), [], {i for i in range(CD) if I(dc, i * 581 + 0x53) in NATIONS}
 # A club's list has 50 places: the career's own players keep theirs, and the best of the newcomers get the rest.
 dp = D.get('player.dat'); ability = lambda i: struct.unpack_from('<h', dp, 70 * I(ds, 110 * i + 0x61) + 5)[0]
 keeper = lambda i: dp[70 * I(ds, 110 * i + 0x61) + 15] >= 15
 own_at = collections.Counter(I(as_, 110 * v + 0x39) for v in range(SH) if I(as_, 110 * v + 0x61) >= 0); comers = collections.defaultdict(list)
-taken = collections.Counter(key(as_, v) for v in range(SH))
 for i in range(SD):
-    if I(ds, 110 * i + 0x39) in theirs and I(ds, 110 * i + 0x61) >= 0:
-        if taken[key(ds, i)]: taken[key(ds, i)] -= 1
-        else: comers[I(ds, 110 * i + 0x39)].append(i)
+    if I(ds, 110 * i + 0x39) in theirs and I(ds, 110 * i + 0x61) >= 0 and i not in same: comers[I(ds, 110 * i + 0x39)].append(i)
 left_out = set()
 for i, men in comers.items():
-    others = sum(0 <= v < SD and I(ds, 110 * v + 0x61) < 0 for v in (I(dc, 581 * i + o) for o in range(0xbf, 0x187, 4)))
+    # others: its coaches, and the players it has on loan from another club
+    others = sum(0 <= v < SD and (I(ds, 110 * v + 0x61) < 0 or I(ds, 110 * v + 0x39) != i) for v in (I(dc, 581 * i + o) for o in range(0xbf, 0x187, 4)))
     left_out |= set(sorted(men, key=lambda m: -ability(m))[max(0, 50 - others - own_at[club(i)]):])
 for i in range(SD):
-    if i in left_out: continue
-    if byKey[key(ds, i)]: staff_of[i] = byKey[key(ds, i)].pop(0)        # the donor's person is in the career
-    elif i < SD - 16 and I(ds, i * 110 + 0x39) in theirs: staff_of[i] = SH + len(new); new.append(i)
+    if i in left_out or i in same: continue
+    if i < SD - 16 and I(ds, i * 110 + 0x39) in theirs: staff_of[i] = SH + len(new); new.append(i)
 staff = lambda v: staff_of.get(v, -1)
 W = {'player.dat': (70, 0x61), 'Preferences.dat': (52, 0x65), 'nonplayer.dat': (68, 0x69)}
 rowsA = {n: len(A.get(n)) // w for n, (w, _) in W.items()}; PA, PD = rowsA['player.dat'], len(D.get('player.dat')) // 70
@@ -137,10 +132,10 @@ for i in theirs:
         P(ac, c + free, v); placed += 1
 # A club that is in a European cup of the career, after the season's registration: its best newcomers are registered too
 # (+0x6d = 2, at most 25 with three keepers), or it has fewer than 11 for its match (box at 0x6b8973).
-registered = collections.Counter(at_club(v) for v in range(SH) if st[110 * v + 0x6d] == 2); entered = 0
+registered = collections.Counter(at_club(v) for v in range(SH) if st[110 * v + 0x6d] == 2); entered = 0; cups = savio.cups_with_squads(A)
 for i, men in comers.items():
     n = club(i)
-    if not registered or I(ac, 581 * n + 0x1db) < 0: continue
+    if I(ac, 581 * n + 0x1db) not in cups: continue
     men = sorted((m for m in men if m in staff_of), key=lambda m: -ability(m)); goal = [m for m in men if keeper(m)][:3]
     for m in (goal + [m for m in men if m not in goal])[:max(0, 25 - registered[n])]: st[110 * staff(m) + 0x6d] = 2; entered += 1
 A.put('staff.dat', st)

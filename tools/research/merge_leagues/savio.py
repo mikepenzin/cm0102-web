@@ -4,7 +4,7 @@ Built on tools/save/savfile.py (zip.cpp of the original: header 0x416ec, entries
 keeps sizes unchanged; this writes each member's size into its header entry, so a member may grow or shrink. A
 file inside a merged member (".parts", save_parts.c) is changed by rebuilding its merged member.
 """
-import os, struct, sys
+import collections, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "save"))
 import savfile  # noqa: E402
 
@@ -84,7 +84,8 @@ class Names:
         text = lambda b, o: b[o:o + 51].split(b"\0")[0]
         self.clubs = [text(lng, 32 + 79 * i) for i in range(struct.unpack_from("<i", lng, 0)[0])]
         nations = struct.unpack_from("<i", s.get("index.dat"), 1947 + 4 * (len(s.get("club.dat")) // 581))[0]
-        self.clubs[nations:nations + 426] = [None] * 426 if nations + 426 < len(self.clubs) else []     # rows after them: add_names
+        n = len(s.get("nat_club.dat")) // 581             # two teams a nation: 426 in the 2001 data, up to 462 in later ones
+        self.clubs[nations:nations + n] = [None] * n if nations + n < len(self.clubs) else []     # rows after them: add_names
         self.grounds = [text(st, 78 * i + 4) for i in range(len(st) // 78)]
 
 
@@ -125,3 +126,38 @@ def add_names(donor, career, clubs):
         n = struct.unpack_from("<i", a, 0)[0]; at = 32 + 79 * n
         rows = b"".join(d[o:o + 79] for o in (32 + 79 * struct.unpack_from("<i", x, 1947 + 4 * k)[0] for k in clubs))
         career.put(name, struct.pack("<i", n + len(clubs)) + a[4:at] + rows + a[at:])
+
+
+def people(s):
+    """Each person's row of staff.dat but the last 16, the human managers': (name, birth date, year of birth, nation, club, plays)."""
+    b = bytes(s.get("staff.dat")); i4 = lambda o: struct.unpack_from("<i", b, o)[0]
+    return [(b[o + 4:o + 16], b[o + 16:o + 20], struct.unpack_from("<h", b, o + 18)[0], i4(o + 26), i4(o + 0x39), i4(o + 0x61) >= 0)
+            for o in range(0, len(b) - 16 * 110, 110)]
+
+
+def same_people(donor, career, club=lambda v: v):
+    """{row of the donor's person: row of the same person in the career}; club() turns a donor's club into the career's.
+
+    A name is no proof: hundreds of people share one, and the data gives many no birth date, so a new game draws one. In this order:
+    the name and the date; the name, the year and the nation; the name, the nation, the club and player or not; and last a name
+    that one person has in each game, with the nation. Nobody is taken twice. Anyone left is another person."""
+    d, c = people(donor), people(career); out, taken = {}, set()
+    all_c, all_d = collections.Counter(p[0] for p in c), collections.Counter(p[0] for p in d)
+    rules = (lambda p, k: (p[0], p[1]), lambda p, k: (p[0], p[2], p[3]), lambda p, k: (p[0], p[3], k, p[5]) if k >= 0 else None,
+             lambda p, k: (p[0], p[3]) if all_c[p[0]] == all_d[p[0]] == 1 else None)
+    for rule in rules:
+        there = collections.defaultdict(list)
+        for i, p in enumerate(c):
+            if i not in taken: there[rule(p, p[4])].append(i)
+        for i, p in enumerate(d):
+            k = rule(p, club(p[4]))
+            if i not in out and k is not None and there.get(k): out[i] = there[k].pop(0); taken.add(out[i])
+    return out
+
+
+def cups_with_squads(s):
+    """The competitions whose clubs have registered players now (staff +0x6d = 2): the game registers squads for its first three
+    European cups only (0x85a9b0: the numbers at 0x9cf6e8, 0x9cf6f0 and 0x9cf6f8), not for the Conference League."""
+    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); i4 = lambda b, o: struct.unpack_from("<i", b, o)[0]
+    marked = collections.Counter(i4(staff, o + 0x39) for o in range(0, len(staff), 110) if staff[o + 0x6d] == 2)
+    return {i4(club, 581 * c + 0x1db) for c, n in marked.items() if n >= 11 and 0 <= c < len(club) // 581} - {-1}

@@ -12,6 +12,7 @@ old, new, nations = savio.Save(sys.argv[1]), savio.Save(sys.argv[2]), {int(x) fo
 a, b = bytes(old.get("club.dat")), bytes(new.get("club.dat"))
 clubs, me, now = len(a) // 581, len(old.get("staff.dat")) // 110 - 1, len(new.get("staff.dat")) // 110 - 1
 PEOPLE = set(range(0x9B, 0xB3)) | set(range(0xBF, 0x1DB))
+TEAMS = range(0xB3, 0xBF)                         # three other teams of the club: a national team's id is higher now
 DIVISION = set(range(0x57, 0x65))
 faults, moved = collections.defaultdict(list), collections.Counter()
 for k in range(clubs):
@@ -26,6 +27,10 @@ for k in range(clubs):
         at = 0x9B + (o - 0x9B) // 4 * 4
         if o in PEOPLE and I(x, at) == me and I(y, at) == now:
             moved["human manager"] += 1
+            continue
+        at = 0xB3 + (o - 0xB3) // 4 * 4
+        if o in TEAMS and I(y, at) - I(x, at) == len(b) // 581 - clubs and clubs <= I(x, at) < clubs + len(old.get("nat_club.dat")) // 581:
+            moved["national team"] += 1
             continue
         faults[hex(o)].append(k)
 for k in range(clubs, len(b) // 581):

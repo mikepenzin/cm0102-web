@@ -1,8 +1,9 @@
-"""add_clubs.py <career.sav> <donor.sav> <out.sav> <plain.sav> <shifted.sav> <nation id>...: append the donor's clubs of these nations
-that the career lacks, clubs only (no people). Rows of each per-club table come from the donor; references to people are cleared.
+"""add_clubs.py <plain.sav> <donor.sav> <out.sav> <raised.sav> <nation id>...: append the donor's clubs of these nations that the career
+lacks, clubs only (no people). plain.sav is the career as the engine saves it, with its map beside it (plain.sav.map), raised.sav
+the same with the national teams' ids 1000 higher (engine_runs.py career). Rows of each per-club table come from the donor; references to people are cleared.
 National teams' ids follow the last club, so all of them move by the number of clubs added. PROTOTYPE, stage 2."""
 import os, struct, sys
-import savio
+import national_ids, savemap, savio
 I = lambda b, o: struct.unpack_from('<i', b, o)[0]
 P = lambda b, o, v: struct.pack_into('<i', b, o, v)
 A, D = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
@@ -12,10 +13,16 @@ get = lambda s, n: bytearray(s.get(n))
 part = bytes(D.get('bosman_season.dat')) if any(m.name == 'bosman_season.dat' for m in D.members) else b''
 if len(part) == 16 and I(part, 12): sys.exit('the donor was made without the seasons\' rules table')
 CA, CD = len(A.get('club.dat')) // 581, len(D.get('club.dat')) // 581
-NT = 426; TA, TD = CA + NT, CD + NT
+NT = national_ids.teams(A)[1]; TA, TD = CA + NT, CD + NT           # two national teams a nation, by the career's own data set
+countries = lambda s: [bytes(s.get('nation.dat')[o + 4:o + 55]).split(b'\0')[0] for o in range(0, len(s.get('nation.dat')), 290)]
+if countries(A) != countries(D): sys.exit("the donor was made with another data set than the career's")
+start = lambda s: struct.unpack_from('<ii', s.get('bosman_season.dat'), 8) if 'bosman_season.dat' in {m.name for m in s.members} else (2001, 0)
+if bool(start(A)[1]) != bool(start(D)[1]): sys.exit("changing rules: on in one of the career and the donor, off in the other")
+year = struct.unpack_from('<h', A.get('general.dat'), 3946)[0]
+if start(D)[0] != year: sys.exit(f"the donor starts in {start(D)[0]}, and the career's date is in {year}")
 ia, idd = get(A, 'index.dat'), get(D, 'index.dat')
 ma, md = [I(ia, 1947 + 4 * i) for i in range(CA)], savio.club_numbers(D, A)
-da = get(D, 'club.dat'); NATIONS = {int(x) for x in sys.argv[6:]}
+da = get(D, 'club.dat'); NATIONS = {int(x) for x in sys.argv[5:]}
 # Some clubs are made by the season rules for a few start seasons only, so the career's tables have no name for them. One that
 # plays in a division gets a row there; the others stay out. Without changing rules nobody plays in this season's divisions.
 fixed = bool(os.environ.get('DIVISIONS'))
@@ -39,6 +46,15 @@ club_of.update({i: CA + k for k, i in enumerate(new)})
 club_of.update({CD + k: CA + K + k for k in range(NT)})
 ref = lambda v: club_of.get(v, -1)
 log = []
+
+# 0. the national teams' ids, all of them higher by the clubs added, while every part is still as the engine wrote it: the pointers by
+# the save with raised ids, the plain numbers by the table of the calls that write them (save_sites.py).
+plain = savio.Save(sys.argv[1]); moved = 0
+pointers, numbers = national_ids.pointers(plain, savio.Save(sys.argv[4])), national_ids.places(plain, savemap.SaveMap(sys.argv[1] + '.map', plain))
+for part in sorted(set(pointers) | set(numbers)):
+    b = get(A, part)
+    for q in sorted(set(pointers.get(part, [])) | set(numbers.get(part, []))): v = I(b, q); P(b, q, v + K if v > 0 else v - K); moved += 1
+    A.put(part, b)
 
 def insert(name, base_a, base_d, width, rows=1, total='T', fix=None):
     """Insert the new clubs' rows after the career's last club, in a table that starts at base in each save."""
@@ -100,8 +116,7 @@ insert('general.dat', *[L(s, 'general.dat') - 10 * t for s, t in ((A, TA), (D, T
 # the last table lists all teams, the best reputation first (club +0x80): row numbers, so the nationals' move here too
 def ranks():
     b = get(A, 'general.dat'); at = len(b) - 4 * TA; order = [I(b, at + 4 * i) for i in range(TA)]
-    assert sorted(order) == list(range(TA))
-    order = [x + K if x >= CA else x for x in order]
+    assert sorted(order) == [x + K if x >= CA else x for x in range(TA)]
     cl, na = get(A, 'club.dat'), A.get('nat_club.dat')
     rep = lambda x: struct.unpack_from('<h', cl, x * 581 + 0x80)[0] if x < CA + K else struct.unpack_from('<h', na, (x - CA - K) * 581 + 0x80)[0]
     order = sorted(order + list(range(CA, CA + K)), key=lambda x: -rep(x))      # stable: equal ones keep the career's order
@@ -123,7 +138,7 @@ A.put('finance.dat', f)
 insert('man_conf.dat', 4, 4, 73)
 insert('club_dates.tmp', 0, 0, 2)
 def lists(s):
-    b = s.get('national_teams.dat'); o = 110 * 213
+    b = s.get('national_teams.dat'); o = 110 * (NT // 2)
     for _ in range(2): o += 4 + 4 * I(b, o)
     return o + 2 + 18 * struct.unpack_from('<h', b, o)[0]
 insert('national_teams.dat', lists(A), lists(D), 6, fix=lambda r: r.__setitem__(slice(None), bytes(6)))   # +5: how many rows of 9 bytes follow the table
@@ -142,50 +157,6 @@ ta, td = tac(A.get('tactics.dat')), tac(D.get('tactics.dat'))
 insert('tactics.dat', ta + 4, td + 4, 145)
 b = get(A, 'tactics.dat'); P(b, ta, I(b, ta) + K); A.put('tactics.dat', b)
 
-# 3. the national teams' ids. Parts that the engine writes from memory: the places where a save of the same career with
-# other ids differs (sys.argv[4], [5]: a plain save, and one with the national rows' ids + 1000).
-import numpy as np
-X, Y = savio.Save(sys.argv[4]), savio.Save(sys.argv[5])
-def places(x, y):
-    d, used, out = np.nonzero(np.frombuffer(x, np.uint8) != np.frombuffer(y, np.uint8))[0].tolist(), -1, []
-    for p in d:
-        if p <= used: continue
-        for q in (p, p - 1):
-            if q >= 0 and I(y, q) - I(x, q) == 1000 and CA <= I(x, q) < TA: out.append(q); used = q + 3; break
-    return out
-moved = 0
-for m in X.members:
-    if m.name == 'index.dat' or m.name.endswith('.lng'): continue
-    x, y = bytes(X.get(m.name)), bytes(Y.get(m.name))
-    if len(x) != len(y) or x == y: continue
-    a = get(A, m.name)
-    for q in places(x, y):
-        if I(a, q) == I(x, q): P(a, q, I(a, q) + K); moved += 1
-        else: sys.exit(f'{m.name}: the number at {q} is {I(a, q)}, not {I(x, q)}')
-    A.put(m.name, a)
-# The history files, which the engine does not write again: {file: (start, row, team columns)}. The columns were found in
-# eight careers of two seasons: every value there is a team or -1.
-RECORDS = [17, 25, 33, 60, 64, 95, 99, 136, 140, 167, 171, 201, 225, 249, 273, 354, 389, 424, 455, 487, 542, 546, 605, 609]
-HISTORY = {'comp records history.tmp': (0, 1246, RECORDS + [623 + c for c in RECORDS]), 'past_team_awards.tmp': (0, 521, range(16, 442, 25)),
-           'match_stats_matches.tmp': (0, 3450, (0, 4)), 'staff history.tmp': (0, 57, (8,))}
-for m in list(A.members):
-    at, w, cols = (4, 79, (12, 16)) if m.name.startswith('fixtures_2') else HISTORY.get(m.name, (0, 0, ()))
-    if not w: continue
-    a = get(A, m.name); n = 0
-    for r in range(at, len(a) - w + 1, w):
-        for c in cols:
-            if CA <= I(a, r + c) < TA: P(a, r + c, I(a, r + c) + K); n += 1
-    A.put(m.name, a); moved += n; log.append((m.name, 'national ids moved', n))
-# Plain numbers in the game, which a save with other ids does not show
-import national_ids
-career = savio.Save(sys.argv[1])
-for part, at in national_ids.places(career, CA).items():
-    x, a = career.get(part), get(A, part)
-    on = 73 * K if part == 'man_conf.dat' else 0        # its lists come after the clubs' rows, which are more now
-    for q in at:
-        if I(a, q + on) != I(x, q): sys.exit(f'{part}: the number at {q + on} is {I(a, q + on)}, not {I(x, q)}')
-        P(a, q + on, I(a, q + on) + K); moved += 1
-    A.put(part, a)
 print('added', K, 'clubs to', CA, '; national ids moved', moved)
 for x in log: print('  ', x)
 A.save(sys.argv[3])

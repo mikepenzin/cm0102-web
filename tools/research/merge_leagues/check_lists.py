@@ -9,14 +9,13 @@ import sys
 
 import savio
 
-NT = 426
 I = lambda b, o: struct.unpack_from("<i", b, o)[0]
 
 
 def heads(s):
     """{file: (node size, [(table, row, first, last)])}"""
     g = lambda n: bytes(s.get(n)) if n in {m.name for m in s.members} else b""
-    T = len(g("club.dat")) // 581 + NT
+    T = len(g("club.dat")) // 581 + len(g("nat_club.dat")) // 581
     S = len(g("staff.dat")) // 110
     out = {}
 

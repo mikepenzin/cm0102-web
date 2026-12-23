@@ -12,7 +12,7 @@
 import { CLUB_SIZE, NATION_SIZE, STAFF_SIZE, tablesOf } from './savedit.js';
 
 const COMP = 107, HISTORY = 26, LEAGUES = 0x11c, SELECTED = 2, EXTRA_DIVISION = 4;
-const COMP_NATION = 0x5d, CLUB_NATION = 0x53, CLUB_DIVISION = 0x57, LAST_DIVISION = 0x5b, LAST_PLACE = 0x5f, OLD_DIVISION = 0x60, STAFF_CLUB = 0x39, STAFF_PLAYER = 0x61;
+const COMP_NATION = 0x5d, CLUB_NATION = 0x53, CLUB_DIVISION = 0x57, LAST_DIVISION = 0x5b, LAST_PLACE = 0x5f, OLD_DIVISION = 0x60, STAFF_CLUB = 0x39, STAFF_HUMAN = 0x5f, STAFF_TEAM = 0x24, STAFF_PLAYER = 0x61, HUMANS = 16;
 const CONTINENT = 198, DISCIPLINE_ROW = 0x1d, INDEX_ENTRY = 0x43, INDEX_COUNT = 0x37;
 export const MAX_NATIONS = 15;            // the tool's own choice: careers of 15 nations were played, no limit of the engine is known
 export const MIN_SQUAD = 11;
@@ -333,9 +333,32 @@ function careerOf(file, database) {
   for (let at = 0; at + STAFF_SIZE <= staff.length; at += STAFF_SIZE)
     if (sdv.getInt32(at + STAFF_PLAYER, true) >= 0) { const c = sdv.getInt32(at + STAFF_CLUB, true); if (c >= 0 && c < squad.length) squad[c]++; }
   const all = [...nations.values()].filter((n) => !n.byte).map((n) => n.id);
+  return { nations, count, fromDatabase, squad, ...calendarOf(file), clubs: clubRows(file, all, database, fromDatabase) };
+}
+
+const calendarOf = (file) => {
   const general = dvOf(file.read('general.dat')), date = (at) => ({ day: general.getInt16(at, true), year: general.getInt16(at + 2, true) });
-  const bosman = file.has(SEASON) ? dvOf(file.read(SEASON)) : null, season = { start: bosman?.getInt32(8, true) ?? DATA_SEASON, rules: !!bosman?.getInt32(12, true) };
-  return { nations, count, fromDatabase, squad, today: date(TODAY), first: date(FIRST_DAY), season, clubs: clubRows(file, all, database, fromDatabase) };
+  const bosman = file.has(SEASON) ? dvOf(file.read(SEASON)) : null;
+  return { today: date(TODAY), first: date(FIRST_DAY), season: { start: bosman?.getInt32(8, true) ?? DATA_SEASON, rules: !!bosman?.getInt32(12, true) } };
+};
+
+// The reasons that the saved game alone gives, before a second game is made for these nations: an Error with key and vars, or null.
+// The people of a second game go in before the last 16 rows of staff.dat, the human managers' (0x7654a7; +0x5f is not 0 for one
+// in use), and what the game keeps of a manager by its row was moved and tested for one manager with a club.
+export function careerAgainst(file, names) {
+  const staff = file.read('staff.dat'), dv = dvOf(staff), managers = [];
+  for (let k = 1; k <= HUMANS; k++) { const at = staff.length - k * STAFF_SIZE; if (at >= 0 && staff[at + STAFF_HUMAN]) managers.push([dv.getInt32(at + STAFF_CLUB, true), dv.getInt32(at + STAFF_TEAM, true)]); }
+  if (managers.length !== 1) return fail('leagues can be added only to a career with one manager, and this one has {count}', { count: managers.length });
+  if (managers[0][1] >= 0) return fail('leagues cannot be added while the manager of the career has a national team');
+  if (managers[0][0] < 0) return fail('leagues can be added only while the manager of the career has a club');
+  const nations = nationsOf(file), { today, first, season } = calendarOf(file), now = [...nations.values()].filter((n) => n.byte).length;
+  for (const nation of names) {
+    if (!NATIONS[nation] || !nations.has(nation)) return fail('the saved game has no leagues of {nation}', { nation });
+    if (nations.get(nation).byte) return fail('the leagues of {nation} are in this career already', { nation });
+    const date = dateAgainst(nation, today, first, season.rules);
+    if (date) return fail(date, { nation });
+  }
+  return now + names.length > MAX_NATIONS ? fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: now }) : null;
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.
@@ -385,6 +408,8 @@ export function nationsToAdd(file, database) {
 export function addLeagues(file, names, database, { source = null } = {}) {
   const career = { ...careerOf(file, database), source }, { nations, count, fromDatabase } = career, adding = new Set(names);
   const season = career.today.year, firstSeason = source?.year ?? career.first.year;
+  const no = source && careerAgainst(file, names);
+  if (no) throw no;
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;
   if (selectedNow + adding.size > MAX_NATIONS) throw fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: selectedNow });
