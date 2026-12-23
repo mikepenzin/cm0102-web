@@ -2181,4 +2181,10 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Lagringene dine blir: Safari sletter filene til et nettsted etter 7 dager uten besøk, men ikke filene til en app.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Nettleserens lager svarte ikke: lagringer som bare er der, mangler kanskje i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer ble laget, hver med nummeret sitt i navnet: sjekk at alle har kommet.",
+  "Auto Save keeps its own file": "Auto Save bruker sin egen fil",
+  "The game's Auto Save writes a file of its own, so your own save stays as you saved it. Off by default.": "Spillets Auto Save skriver i sin egen fil, så din egen lagring blir som du lagret den. Av som standard.",
+  "Made by the game's Auto Save.": "Laget av spillets Auto Save.",
+  "Made by the game's Auto Save, after your own save {name} ({when}): this one is the newer.": "Laget av spillets Auto Save, etter din egen lagring {name} ({when}): denne er den nyeste.",
+  "Made by the game's Auto Save, before your own save {name} ({when}): that one is the newer.": "Laget av spillets Auto Save, før din egen lagring {name} ({when}): den er den nyeste.",
+  "Your own save stays as you saved it. The file needs the room of one more save and stays only in this browser. In the game, Game Options, Game Settings, Auto Save sets how often.": "Din egen lagring blir som du lagret den. Filen tar plass som én lagring til og blir bare i denne nettleseren. I spillet bestemmer Game Options, Game Settings, Auto Save hvor ofte.",
 };

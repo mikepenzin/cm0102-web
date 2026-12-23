@@ -256,6 +256,7 @@ PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manage
                  "bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,loans_end_any_time,"
                  "restricted_tactics,manager_potential_200,marking_limit,compare_without_asking,attribute_display,"
                  "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints,"
+                 "auto_save_own_file,"
                  "any_squad_status,facilities_number")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
@@ -273,7 +274,7 @@ SAME_SAVE_RUNS = [
              "history_appearances": "split", "contract_back": "off",
              "compare_without_asking": "off", "attribute_display": "numbers", "clear_future_line": "off",
              "more_offer_amounts": "off", "quick_result_button": "off",
-             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off",
+             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off", "auto_save_own_file": "off",
              "any_squad_status": "off", "facilities_number": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
@@ -355,6 +356,9 @@ SAME_SAVE_RUNS = [
     # an asking price far above his value, which these runs never meet (price_complaints_run.py).
     ("price-complaints-on", {"faster_days": "off", "no_price_complaints": "on"}),
     ("price-complaints-off", {"faster_days": "off", "no_price_complaints": "off"}),
+    # The Auto Save's own file (auto_save.c): these runs have Auto Save off, as a new game.cfg; auto_save_run.py has it on.
+    ("auto-save-file-on", {"faster_days": "off", "auto_save_own_file": "on"}),
+    ("auto-save-file-off", {"faster_days": "off", "auto_save_own_file": "off"}),
     # The squad status of every player (any_squad_status.c) and the training facilities as a number (facilities_number.c):
     # a profile's Contract tab and a club's General Info, screens these runs never open (squad_facilities_run.py does).
     ("squad-status-on", {"faster_days": "off", "any_squad_status": "on"}),
@@ -587,6 +591,8 @@ MATCH_RUNS = [
     ("middle-scores-off", {"middle_scores": "off"}),
     ("price-complaints-on", {"no_price_complaints": "on"}),
     ("price-complaints-off", {"no_price_complaints": "off"}),
+    ("auto-save-file-on", {"auto_save_own_file": "on"}),
+    ("auto-save-file-off", {"auto_save_own_file": "off"}),
     ("squad-status-on", {"any_squad_status": "on"}),
     ("squad-status-off", {"any_squad_status": "off"}),
     ("facilities-on", {"facilities_number": "on"}),

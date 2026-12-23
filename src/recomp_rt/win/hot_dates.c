@@ -23,6 +23,7 @@
  * 0x85fa00 STAFF_CONTRACT::days_to_end_date, thiscall: pushes [0xae2c94] and [0xae2c90] (today) and calls
  * 0x54cdb0 with ecx = this + 0x2d (the contract end), return address 0x85fa15. */
 #include "win.h"
+#include "auto_save.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -168,6 +169,7 @@ static int dates_check(int (*host)(void), void (*orig)(void), uint32_t addr)
 
 RT_WRAP(0054cdb0, date_days_since)
 {
+    if (__builtin_expect(auto_save_made, 0)) auto_save_days_since();
     if (__builtin_expect(dates_mode != 0, 0)) {
         dates_mode_read();
         if (dates_mode == 2) { o_0054cdb0(); return; }

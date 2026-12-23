@@ -2181,4 +2181,10 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Dina sparfiler blir kvar: Safari raderar en webbplats filer efter 7 dagar utan besök, men inte en apps.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Webbläsarens lagring svarade inte: sparfiler som bara finns där kanske saknas i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer skapades, var och en med sitt nummer i namnet: kontrollera att alla har kommit.",
+  "Auto Save keeps its own file": "Auto Save använder en egen fil",
+  "The game's Auto Save writes a file of its own, so your own save stays as you saved it. Off by default.": "Spelets Auto Save skriver i en egen fil, så din egen sparfil förblir som du sparade den. Av som standard.",
+  "Made by the game's Auto Save.": "Skapad av spelets Auto Save.",
+  "Made by the game's Auto Save, after your own save {name} ({when}): this one is the newer.": "Skapad av spelets Auto Save, efter din egen sparfil {name} ({when}): den här är den nyare.",
+  "Made by the game's Auto Save, before your own save {name} ({when}): that one is the newer.": "Skapad av spelets Auto Save, före din egen sparfil {name} ({when}): den är den nyare.",
+  "Your own save stays as you saved it. The file needs the room of one more save and stays only in this browser. In the game, Game Options, Game Settings, Auto Save sets how often.": "Din egen sparfil förblir som du sparade den. Filen tar plats som en sparfil till och stannar bara i den här webbläsaren. I spelet bestämmer Game Options, Game Settings, Auto Save hur ofta.",
 };

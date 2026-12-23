@@ -355,3 +355,20 @@ test('remove(name) sends a plain DELETE; remove(name, { deleted: true }) asks fo
   await sync.remove('A b.sav', { deleted: true });
   assert.deepEqual(sent.filter((x) => x.startsWith('DELETE')), ['DELETE /api/saves/A%20b.sav', 'DELETE /api/saves/A%20b.sav?deleted=1']);
 });
+
+test('a file of the game\'s Auto Save stays in this browser; one the cloud has already goes on as any save', async () => {
+  const mine = fakeSaveBytes(50), auto = fakeSaveBytes(51);
+  standIn([], { bytes: auto, saved: 1 });
+  const FS = memFS();
+  for (const [name, bytes, at] of [['Career.sav', mine, 7000], ['Career (auto).sav', auto, 9000]]) { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, at, at); }
+  const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+  assert.deepEqual((await sync.run({ replace: true })).map((j) => `${j.do} ${j.name}`), ['up Career.sav']);
+  assert.deepEqual(puts.map((p) => p.name), ['Career.sav']);
+  assert.equal(sync.status('Career (auto).sav', { size: auto.length, mtime: 9000 }), 'here');
+  assert.deepEqual(sync.behind(), [], 'the bar does not wait for it');
+  // The same name as a save of the player's own that the cloud has: not touched by this rule.
+  puts.length = 0;
+  standIn([{ name: 'Career (auto).sav', etag: '"E1"', rawSize: 4, saved: 4000, sha: S1 }], { bytes: auto, saved: 1 });
+  const jobs = await createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'b@example.com' }).run({ replace: true });
+  assert.ok(jobs.some((j) => j.name === 'Career (auto).sav'), JSON.stringify(jobs));
+});

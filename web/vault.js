@@ -55,6 +55,8 @@ const KEEP_PIECES = 12;                                 // the pieces kept in me
 // A placeholder: the file's contents are in the browser's storage, not in its node ('lazy' while the game reads it in
 // pieces). The page reads such a file with bytes, view or blob.
 export const isAway = (node) => node?.vault === 'out' || node?.vault === 'lazy';
+// The file of the game's Auto Save (option auto_save_own_file; saves.js ownerOfAuto).
+const AUTO_FILE = / \(auto\)\.sav$/i;
 const STABLE = 1500;
 // The Asyncify engine's longest wait for an open or a read of the browser's storage (createVault waitLimitMs).
 export const WAIT_LIMIT = 30000;
@@ -772,6 +774,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       const there = new Set(await keys());
       for (const k of [...mine]) {
         if (wanted.has(k)) continue;
+        // The game's Auto Save replaced its file and the new one is not stored yet: the last one stays until it is.
+        if (AUTO_FILE.test(k) && lookup(k)) continue;
         mine.delete(k);
         if (there.has(k)) { await del(k); removed++; }
       }

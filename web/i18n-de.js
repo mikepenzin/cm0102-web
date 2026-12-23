@@ -2181,4 +2181,10 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Deine Spielstände bleiben: Safari löscht die Dateien einer Website nach 7 Tagen ohne Besuch, die einer App nicht.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Der Speicher des Browsers hat nicht geantwortet: Spielstände, die nur dort sind, fehlen vielleicht im Zip.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} Zips wurden erstellt, jedes mit seiner Nummer im Namen: Prüfe, ob alle angekommen sind.",
+  "Auto Save keeps its own file": "Auto Save nutzt eine eigene Datei",
+  "The game's Auto Save writes a file of its own, so your own save stays as you saved it. Off by default.": "Das Auto Save des Spiels schreibt in eine eigene Datei, dein Spielstand bleibt also, wie du ihn gespeichert hast. Standardmäßig aus.",
+  "Made by the game's Auto Save.": "Vom Auto Save des Spiels angelegt.",
+  "Made by the game's Auto Save, after your own save {name} ({when}): this one is the newer.": "Vom Auto Save des Spiels angelegt, nach deinem Spielstand {name} ({when}): Dieser hier ist der neuere.",
+  "Made by the game's Auto Save, before your own save {name} ({when}): that one is the newer.": "Vom Auto Save des Spiels angelegt, vor deinem Spielstand {name} ({when}): Jener ist der neuere.",
+  "Your own save stays as you saved it. The file needs the room of one more save and stays only in this browser. In the game, Game Options, Game Settings, Auto Save sets how often.": "Dein Spielstand bleibt, wie du ihn gespeichert hast. Die Datei braucht so viel Platz wie ein weiterer Spielstand und bleibt nur in diesem Browser. Wie oft, stellst du im Spiel ein: Game Options, Game Settings, Auto Save.",
 };

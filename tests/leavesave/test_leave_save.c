@@ -23,6 +23,14 @@ static void name(const char *game, const char *online, const char *career)
     else printf("ok   names of \"%s\": \"%s\" beside \"%s\"\n", game, o, c);
 }
 
+static void autoname(const char *path, unsigned room, const char *want)
+{
+    char out[300] = "";
+    int ok = auto_save_path(path, out, room);
+    if (want ? !ok || strcmp(out, want) : ok) { printf("FAIL the auto file of \"%s\": %d \"%s\"\n", path, ok, out); fails++; }
+    else printf("ok   the auto file of \"%s\": %s\n", path, want ? out : "no room");
+}
+
 int main(void)
 {
     check(leave_save_may(1, 3, 1, 1), 1, "the host at its human turn saves");
@@ -56,6 +64,22 @@ int main(void)
     mem[0xa801bc] = 0;                                   /* load_game_data clears it (0x82cd74) */
     exit_ask_after_online_load(mem);
     check(mem[0xa801bc], 1, "C180: after a load of the online save, Exit Game asks (0xa801bc = 1)");
+    /* The option auto_save_own_file (auto_save.c): the Auto Save's file beside the save in play, never the save itself. */
+    autoname("C:\\CM\\Leeds.sav", 300, "C:\\CM\\Leeds (auto).sav");
+    autoname("C:\\CM\\Leeds (auto).sav", 300, "C:\\CM\\Leeds (auto).sav");
+    autoname("C:\\CM (auto).sav\\Leeds 2.SAV", 300, "C:\\CM (auto).sav\\Leeds 2 (auto).sav");
+    autoname("C:\\CM\\Leeds.sav", 22, NULL);
+    autoname("C:\\CM\\Leeds", 300, NULL);
+    char loaded[64] = "Leeds (auto)";
+    check(auto_save_career(loaded) && !strcmp(loaded, "Leeds"), 1, "a loaded auto file: the career's name again");
+    check(!auto_save_career(loaded) && !strcmp(loaded, "Leeds"), 1, "any other name stays");
+    strcpy(loaded, " (auto)");
+    check(auto_save_career(loaded), 0, "a file named only (auto) keeps its name");
+    /* The own file must not count as the career's save: a failed one leaves the date of today behind (0x7617f6), and
+     * Exit Game would then not ask. */
+    mem[0xa801bc] = 0;
+    exit_ask_must(mem);
+    check(mem[0xa801bc], 1, "after an auto save that failed, Exit Game asks");
     free(mem);
     return fails ? 1 : 0;
 }

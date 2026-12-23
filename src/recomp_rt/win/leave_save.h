@@ -25,5 +25,13 @@ typedef struct { uint8_t date[8]; uint8_t flag[4], changed[4]; } ExitAsk;
 void exit_ask_keep(const uint8_t *mem, ExitAsk *k);
 void exit_ask_put(uint8_t *mem, const ExitAsk *k);
 void exit_ask_after_online_load(uint8_t *mem);
+void exit_ask_must(uint8_t *mem);                    /* Exit Game asks, whatever the save's date says */
+
+/* The option auto_save_own_file (auto_save.c). From the path of the save in play, "...\\<name>.sav", the path of its auto
+ * file, "...\\<name> (auto).sav"; the path of an auto file gives itself. 1, or 0 when it does not end in .sav or does not
+ * fit room. */
+int auto_save_path(const char *save, char *out, unsigned room);
+/* The game's file name after a load of an auto file: the career's again, without " (auto)". 1 when it was one. */
+int auto_save_career(char *name);
 
 #endif

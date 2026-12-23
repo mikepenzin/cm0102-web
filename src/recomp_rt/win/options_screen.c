@@ -250,6 +250,7 @@ static const Row rows[] = {
     {2, OPT_SAVE_FOLDER, ROW_PATH, "Save folder", "Applies at the next start\nOld saves do not move"},
     /* Last on the tab, so no row above moves (docs/specs/2026-12-18-quick-result-option.md). */
     {2, OPT_QUICK_RESULT_BUTTON, ROW_SWITCH, "Quick Result", "When the match screen\nopens next"},
+    {2, OPT_AUTO_SAVE_OWN_FILE, ROW_SWITCH, "Auto Save file", "A file of its own; your own\nsave stays as it is"},
     {3, OPT_ONLINE_PLAY, ROW_SWITCH, "Online play", "Off: LAN games only"},
     {4, OPT_STAR_PLAYERS, ROW_SWITCH, "Star players", "Beside the best three\nof a squad list"},
     {4, OPT_SQUAD_NUMBERS_99, ROW_SWITCH, "Numbers 1 to 99", "Squad numbers from now on\nNew games keep database numbers"},

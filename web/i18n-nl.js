@@ -2181,4 +2181,10 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Je saves blijven: Safari wist de bestanden van een site na 7 dagen zonder bezoek, maar niet die van een app.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "De opslag van de browser antwoordde niet: saves die alleen daar staan, ontbreken misschien in de zip.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "Er zijn {n} zips gemaakt, elk met zijn nummer in de naam: kijk of ze allemaal zijn aangekomen.",
+  "Auto Save keeps its own file": "Auto Save houdt een eigen bestand bij",
+  "The game's Auto Save writes a file of its own, so your own save stays as you saved it. Off by default.": "De Auto Save van het spel schrijft naar een eigen bestand, dus je eigen save blijft zoals je hem opsloeg. Staat standaard uit.",
+  "Made by the game's Auto Save.": "Gemaakt door de Auto Save van het spel.",
+  "Made by the game's Auto Save, after your own save {name} ({when}): this one is the newer.": "Gemaakt door de Auto Save van het spel, na je eigen save {name} ({when}): deze is de nieuwste.",
+  "Made by the game's Auto Save, before your own save {name} ({when}): that one is the newer.": "Gemaakt door de Auto Save van het spel, vóór je eigen save {name} ({when}): die is de nieuwste.",
+  "Your own save stays as you saved it. The file needs the room of one more save and stays only in this browser. In the game, Game Options, Game Settings, Auto Save sets how often.": "Je eigen save blijft zoals je hem opsloeg. Het bestand neemt de ruimte van één extra save in en blijft alleen in deze browser. In het spel stel je bij Game Options, Game Settings, Auto Save in hoe vaak.",
 };

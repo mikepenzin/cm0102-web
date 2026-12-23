@@ -211,6 +211,22 @@ export function ownerOfCopy(name) {
   return m ? `${m[1]}.sav` : null;
 }
 
+// The save that a file of the game's Auto Save belongs to: with the option auto_save_own_file it is "<save> (auto).sav"
+// (src/recomp_rt/win/leave_save.c, auto_save_path). null for any other name.
+export function ownerOfAuto(name) {
+  const m = /^(.+) \(auto\)\.sav$/i.exec(name);
+  return m ? `${m[1]}.sav` : null;
+}
+
+// What Saved games says under such a file: whether it is newer than the player's own save, which a player looks for
+// after a crash. own: that save of the folder, or undefined.
+export function autoNote(f, own) {
+  if (!own) return { key: 'Made by the game\'s Auto Save.' };
+  return +f.mtime > +own.mtime
+    ? { key: 'Made by the game\'s Auto Save, after your own save {name} ({when}): this one is the newer.', newer: true }
+    : { key: 'Made by the game\'s Auto Save, before your own save {name} ({when}): that one is the newer.' };
+}
+
 // The older copies of one save (names compared without case, as the engine finds files).
 export function copiesOf(FS, save) {
   const want = save.toLowerCase();
@@ -615,7 +631,14 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const st = c.status(f.name, f);
       return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }) + (c.replaced?.(f.name)?.length ? `. ${tx(STILL_KEPT)}` : ''))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
     };
-    const row = (f, i, kind) => `<tr><td>${esc(f.name)}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
+    // A file of the game's Auto Save: what it is, and whether it is the newer one.
+    const auto = (f) => {
+      const owner = ownerOfAuto(f.name);
+      if (!owner) return '';
+      const own = shown.saves.find((x) => x.name.toLowerCase() === owner.toLowerCase()), note = autoNote(f, own);
+      return `<div class="small${note.newer ? ' auto-newer' : ''}">${esc(tx({ key: note.key, vars: { name: own?.name, when: own?.mtime.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) } }))}</div>`;
+    };
+    const row = (f, i, kind) => `<tr><td>${esc(f.name)}${kind === 'save' ? auto(f) : ''}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
       ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
         `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}${pc && kind === 'save' ? pcItem(i) : ''}${kind === 'save' ? backItems(f, i) : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
     // The versions of another device that a later save went over, while the cloud keeps them (account.js replaced).

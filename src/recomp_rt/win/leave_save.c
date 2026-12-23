@@ -40,8 +40,36 @@ void exit_ask_put(uint8_t *mem, const ExitAsk *k)
     memcpy(mem + CHANGED, k->changed, sizeof k->changed);
 }
 
-void exit_ask_after_online_load(uint8_t *mem)
+void exit_ask_must(uint8_t *mem)
 {
     static const uint8_t one[4] = {1, 0, 0, 0};
     memcpy(mem + CHANGED, one, sizeof one);
+}
+
+void exit_ask_after_online_load(uint8_t *mem) { exit_ask_must(mem); }
+
+#define AUTO " (auto)"
+
+/* 1 when the n bytes at name end in AUTO and have something before it. */
+static int auto_end(const char *name, size_t n)
+{
+    size_t k = strlen(AUTO);
+    return n > k && !memcmp(name + n - k, AUTO, k) && name[n - k - 1] != '\\';
+}
+
+int auto_save_path(const char *save, char *out, unsigned room)
+{
+    size_t n = strlen(save);
+    if (n < 5 || save[n - 4] != '.' || (save[n - 3] | 32) != 's' || (save[n - 2] | 32) != 'a' || (save[n - 1] | 32) != 'v') return 0;
+    n -= 4;
+    int len = snprintf(out, room, "%.*s%s.sav", (int)n, save, auto_end(save, n) ? "" : AUTO);
+    return len > 0 && (unsigned)len < room;
+}
+
+int auto_save_career(char *name)
+{
+    size_t n = strlen(name);
+    if (!auto_end(name, n)) return 0;
+    name[n - strlen(AUTO)] = 0;
+    return 1;
 }

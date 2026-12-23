@@ -168,6 +168,40 @@ const WEB = path.resolve(__dirname, '..');
         await vault.persist();
         const firstOf = async (p) => { const b = new Uint8Array(await (await vault.blob(p)).arrayBuffer()); return [b.length, b[SAVE_HEADER + 1]]; };
         out.renamedThenAdopted = { old: await firstOf('/user/backups/Uploaded 2002-01-05 (before edit).sav'), now: await firstOf('/user/Uploaded 2002-01-05.sav') };
+        // The game's Auto Save (option auto_save_own_file) replaces its file: temp_save_file.sav, renamed over it. The version
+        // the storage has stays there until the new one is stored: over a round that comes too early for the new one
+        // (stable), and when the storage has no room for it. A crash then leaves the last auto save.
+        {
+          const auto = '/user/Career (auto).sav', slow = createVault({ FS, stable: 60000 });
+          await slow.open(); slow.active = true; await slow.mount();
+          FS.writeFile(auto, save(2 * MB, 21));
+          await slow.persist({ force: true });
+          const kept = async () => {                              // what a start after a crash finds
+            const db = await new Promise((yes, no) => { const q = indexedDB.open('cm0102-vault'); q.onsuccess = () => yes(q.result); q.onerror = no; });
+            const get = (k) => new Promise((yes, no) => { const q = db.transaction(['files']).objectStore('files').get(k); q.onsuccess = () => yes(q.result); q.onerror = no; });
+            try {
+              const rec = await get(auto);
+              if (!rec) return 'no file';
+              const first = rec.blob ?? (await get(`~part:${rec.partsId}:000000`))?.blob;
+              return first ? new Uint8Array(await first.arrayBuffer())[SAVE_HEADER + 1] : 'its parts are gone';
+            } finally { db.close(); }
+          };
+          const renew = (fill) => { FS.writeFile('/user/temp_save_file.sav', save(2 * MB, fill)); FS.rename('/user/temp_save_file.sav', auto); };
+          out.auto = [await kept()];
+          renew(22);
+          await slow.persist();                                    // too early for the new file
+          out.auto.push(await kept());
+          const put = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+          out.auto.push(await slow.persist({ force: true }).then(() => 'stored', (e) => e.name));
+          IDBObjectStore.prototype.put = put;
+          out.auto.push(await kept());
+          await slow.persist({ force: true });
+          out.auto.push(await kept());
+          FS.unlink(auto);
+          await slow.persist({ force: true });
+          out.auto.push(await kept());
+        }
         // The save editor's older copy is a copy of the record (copy): the save keeps its name all the time, so a cloud
         // sync in between never finds it missing; then the edited save is stored under the name (adopt).
         await storeSave(FS, 'Edited.sav', new Blob([save(3 * MB, 4)]));
@@ -516,6 +550,8 @@ const WEB = path.resolve(__dirname, '..');
     check('a save the player picked (Upload) stays readable after its file is deleted (Chromium kept only a reference)',
       r.copiesFiles === false && r.pickedWhy === null && r.pickedSame === true, JSON.stringify([r.copiesFiles, r.pickedWhy, r.pickedSame]));
     check('it stays through the vault\'s round, reads back the same, and the next visit lists it', r.uploadKept === 0 && r.uploadSame && r.nextVisit >= 2, JSON.stringify([r.uploadKept, r.uploadSame, r.nextVisit]));
+    check('the Auto Save\'s file: the last one stays in the storage until the new one is there, also when there is no room',
+      JSON.stringify(r.auto) === JSON.stringify([21, 21, 'QuotaExceededError', 21, 22, 'no file']), JSON.stringify(r.auto));
     check('a renamed save keeps its bytes when a new file is stored under its old name before the vault\'s round',
       JSON.stringify(r.renamedThenAdopted) === JSON.stringify({ old: [0x416ec + 9 * MB, 5], now: [0x416ec + 2 * MB, 9] }), JSON.stringify(r.renamedThenAdopted));
     check('the save editor\'s older copy is a copy of the record: the save stays listed, each keeps its bytes',

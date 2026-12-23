@@ -504,6 +504,8 @@ static char *fd_path[MAX_FILES];   /* the host path of a handle that may write, 
 static int in_save;
 static char too_big_path[2048];    /* the file of the first refused write of this save, or "" */
 static int too_big_told;           /* 1 when stderr has the first refused write (once per save) */
+static int save_replaces;          /* 1: this save's file takes the place of the old one in one step (win_save_replaces) */
+static int save_no_room;           /* 1: a write of such a save came short, or a part did not fit (win_save_no_room) */
 static int save_deleted;           /* 1 when this save deleted a .sav file before a refused write */
 
 static int fd_of(uint32_t h)
@@ -899,7 +901,11 @@ RT_IMPORT(WriteFile)
             if (r <= 0) break;
             put += (uint32_t)r;
         }
-        if (put < count) win_error_from_errno();
+        if (put < count) {
+            win_error_from_errno();
+            const char *path = fd_path[(h - FILE_BASE) / 4];
+            if (path && has_sav_ending(path)) win_save_no_room(path);
+        }
     } else if (is_std(h)) {
         put = (uint32_t)fwrite(g_mem + buf, 1, count, stderr);
     } else {
@@ -1013,12 +1019,33 @@ static int save_refused(const char *name)
     return in_save && too_big_path[0] && has_sav_ending(name);
 }
 
+static int is_temp_save(const char *name)
+{
+    size_t n = strlen(name), k = strlen("temp_save_file.sav");
+    return n >= k && !strcasecmp(name + n - k, "temp_save_file.sav");
+}
+
 void win_save_begin(void)
 {
     in_save = 1;
     too_big_path[0] = 0;
     too_big_told = 0;
     save_deleted = 0;
+    save_no_room = 0;
+}
+
+/* The Auto Save's own file (auto_save.c). The game deletes the old save, then renames temp_save_file.sav to its name: a
+ * program that stops in between has neither. For this file the delete does nothing and the rename replaces the old
+ * file in one step, so a whole auto file is there at every moment. It has no copies in backups/. */
+void win_save_replaces(int on) { save_replaces = on; }
+
+/* The original does not look at a write that came short (a full disk): the cut file would take the old one's name. For
+ * the Auto Save's own file the save then fails as one above 4 GB does: path (a host path) goes, the old file stays. */
+void win_save_no_room(const char *path)
+{
+    if (!in_save || !save_replaces || too_big_path[0]) return;
+    snprintf(too_big_path, sizeof too_big_path, "%s", path);
+    save_no_room = 1;
 }
 
 int win_save_end(void)
@@ -1029,6 +1056,11 @@ int win_save_end(void)
     /* The file holds parts that could not be written. Its handles are closed: the game closes the container
      * after each part (zclose 0x932b00). */
     if (host_unlink(too_big_path)) fprintf(stderr, "cm0102_recomp: cannot delete %s (%s).\n", too_big_path, strerror(errno));
+    if (save_no_room) {
+        fprintf(stderr, "cm0102_recomp: no room for the auto save, so it is not written. The earlier one stays.\n");
+        too_big_path[0] = 0;
+        return 3;
+    }
     fprintf(stderr, "cm0102_recomp: the save would pass 4 GB, so it is not written.%s\n",
             deleted ? " The game deleted the earlier save of this name before it wrote." : " The earlier save stays.");
     too_big_path[0] = 0;
@@ -1046,6 +1078,11 @@ RT_IMPORT(DeleteFileA)
         errno = ENOSPC;
     } else if (win_paths(name, h, u, sizeof h)) {
         keep_drop(NULL);                                /* item 151: a kept name may now give another file */
+        if (save_replaces && has_sav_ending(name) && exists(u) && temp_save_beside(u) && !is_temp_save(name)) {
+            WIN_TRACE("DeleteFileA(%s): stays until the new save replaces it\n", name);
+            rt_ret_stdcall(1, 1);
+            return;
+        }
         if (temp_save_beside(u) && save_backup(h, u, 0)) ok = 1;   /* a new save follows: the old moved to backups/ */
         else if (exists(u)) ok = host_unlink(u) == 0;
         /* A save without the temp file (no option bit 0x20000000) deletes the old .sav before it writes (0x82e62d). */
@@ -1067,6 +1104,9 @@ RT_IMPORT(MoveFileA)
     if (save_refused(win_str(rt_arg(0))) || save_refused(win_str(rt_arg(1)))) {
         win_last_error = 112;                       /* ERROR_DISK_FULL */
         ok = 0;
+    } else if (ok && save_replaces && is_temp_save(win_str(rt_arg(0))) && exists(fu)) {
+        keep_drop(NULL);
+        if (host_replace(fu, tu)) { win_error_from_errno(); ok = 0; }
     } else if (ok && (exists(tu) || exists(th))) { win_last_error = ERROR_ALREADY_EXISTS; ok = 0; }
     else if (ok && exists(fu)) {
         keep_drop(NULL);

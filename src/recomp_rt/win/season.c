@@ -28,6 +28,7 @@
  * proof: docs/research/2026-10-17-season-save-part.md. */
 #include "win.h"
 #include "season.h"
+#include "auto_save.h"
 #include "tier_a.h"
 #include "season_names.h"
 #include "season_change.h"
@@ -292,7 +293,10 @@ RT_WRAP(008395b0, save_last_part)
     snprintf(path, sizeof path, "%.1023s", win_str(rt_arg(0)));
     o_008395b0();
     if (rt_unwinding || !saving || !parts_needed()) return;
-    if (win_existing_file(path, host, sizeof host) && !add_parts(host)) part_added = 1;
+    if (!win_existing_file(path, host, sizeof host)) return;
+    int failed = add_parts(host);
+    if (!failed) part_added = 1;
+    else if (failed != 4) win_save_no_room(host);       /* the Auto Save's own file: the last one stays (files.c) */
 }
 
 /* A save above 4 GB fails (files.c, win_save_begin): the box says so, the result is that of a failed save. */
@@ -301,6 +305,10 @@ static int save_too_big(void)
     int failed = win_save_end();
     if (!failed) return 0;
     if (rt_unwinding) return 1;
+    if (failed == 3) {                          /* no room for the Auto Save's own file: the Auto Save has its box */
+        cpu.eax = 0;
+        return 1;
+    }
     season_box("Save Game", failed == 1 ? "The game is not saved: the saved game would be larger than 4 GB. Your "
                "earlier saved game is not changed." : "The game is not saved: the saved game would be larger than "
                "4 GB. The game deleted the earlier saved game of this name before it saved.");
@@ -386,7 +394,9 @@ RT_WRAP(0082e430, save_game)
     void rt_web_note_saving(int on);
     rt_web_note_saving(1);
 #endif
+    int own = auto_save_begin();                /* option auto_save_own_file: another file for the Auto Save */
     save_game_body();
+    if (!rt_unwinding) auto_save_end(own);
 #ifdef __EMSCRIPTEN__
     if (!rt_unwinding) rt_web_note_saving(0);
 #endif
@@ -697,6 +707,7 @@ RT_WRAP(0082a9c0, load_game)
         game_marks_reset();
         o_0082a9c0();
         if (!rt_unwinding && cpu.eax) game_on = 1;
+        if (!rt_unwinding) auto_save_loaded(cpu.eax != 0);
         return;
     }
     char host[2048], path[1024];
@@ -804,6 +815,7 @@ RT_WRAP(0082a9c0, load_game)
         season_change_loaded();
         season_calendar_log_entry("load");
         season_move_log_entries("load");
+        auto_save_loaded(1);
     } else {                                    /* a failed load: back to the values of a new game */
         rt_season_year = (uint32_t)new_year;
         rules_now = 0;
@@ -831,6 +843,7 @@ RT_WRAP(00828110, create_game)
     player_log_reset();
     squad_size_reset();
     game_marks_new_game(rules_now);
+    auto_save_made = 0;
     season_change_reset();
     caps_wide_reset();
     season_dates_at_create();                   /* slice 11b: the dates of the loaded data fit this year */

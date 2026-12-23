@@ -68,7 +68,7 @@ try {
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
   const patches = await p.textContent('#settings-patches');
   check('Patches: the options this site added to the game', ['Attributes above 20', 'School: wonderkids only', "Any club's finances",
-    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'Squad status of every player', 'Training facilities as a number', 'History appearances', 'Compare without asking', 'Show attributes as', 'Clear Future line', 'More offer amounts', 'No price complaints', 'Board allows any fee', 'Contract back', 'Squad size limit', 'Quick Result button', 'Substitutes', '30 players for European cups', 'Bigger national squads', 'Basque clubs sign any player', 'No foreign limits in', 'Loans can be ended at any time', 'Restricted tactics', "Your manager's potential is 200", 'Limit of marking and positioning', 'Scores in the middle', 'Positions in tactics'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
+    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'Squad status of every player', 'Training facilities as a number', 'History appearances', 'Compare without asking', 'Show attributes as', 'Clear Future line', 'More offer amounts', 'No price complaints', 'Board allows any fee', 'Contract back', 'Squad size limit', 'Quick Result button', 'Auto Save keeps its own file', 'Substitutes', '30 players for European cups', 'Bigger national squads', 'Basque clubs sign any player', 'No foreign limits in', 'Loans can be ended at any time', 'Restricted tactics', "Your manager's potential is 200", 'Limit of marking and positioning', 'Scores in the middle', 'Positions in tactics'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
   await shot(p, 'patches');
   check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
   check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
@@ -373,6 +373,34 @@ try {
     check('and sends it to the account again, which takes it now', posted.length > sentBefore && kept.faster_days === 'off'
       && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
     await inside.close();
+  }
+  // The Auto Save's own file (option auto_save_own_file) in Saved games: which of the two is newer, and when, on a phone.
+  {
+    const hand = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+    const s = await hand.newPage();
+    s.on('pageerror', (e) => errors.push(e.message));
+    await s.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await s.goto(site.BASE);
+    await s.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake);
+    if (await s.locator('#go').isVisible().catch(() => false)) await s.tap('#go');
+    await s.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const list = (own, auto) => s.evaluate(([own, auto]) => {
+      const { FS } = window.Module;
+      for (const [name, at] of [['Leeds.sav', own], ['Leeds (auto).sav', auto]]) { FS.writeFile(`/user/${name}`, new Uint8Array(1 << 20)); FS.utime(`/user/${name}`, new Date(at), new Date(at)); }
+      document.getElementById('saves-close').click();
+      document.getElementById('saves-open').click();
+      const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes('Leeds (auto).sav')), note = row?.querySelector('td .small');
+      return { note: note?.textContent, newer: note?.classList.contains('auto-newer'),
+        names: [...document.querySelectorAll('#saves-list td:first-child')].map((c) => c.firstChild.textContent).filter((n) => n.startsWith('Leeds')).join(),
+        wide: document.querySelector('#saves-list').scrollWidth > document.querySelector('#saves-list').clientWidth + 1 };
+    }, [own, auto]);
+    const later = await list('2026-12-20T18:05:00', '2026-12-22T21:40:00');
+    check('Saved games: the Auto Save\'s file says that it is the newer one, and when the own save was made', later.note?.replace(/\s/g, ' ') === "Made by the game's Auto Save, after your own save Leeds.sav (Dec 20, 2026, 6:05 PM): this one is the newer."
+      && later.newer && later.names === 'Leeds (auto).sav,Leeds.sav' && !later.wide, JSON.stringify(later));
+    if (SHOTS) await shot(s, 'auto-save-phone');
+    const earlier = await list('2026-12-22T21:40:00', '2026-12-20T18:05:00');
+    check('Saved games: an older one says that the own save is newer', /before your own save Leeds\.sav \(Dec 22, 2026, 9:40 PM\): that one is the newer\.$/.test(earlier.note.replace(/\s/g, ' ')) && !earlier.newer, JSON.stringify(earlier));
+    await hand.close();
   }
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

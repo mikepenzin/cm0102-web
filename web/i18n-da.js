@@ -2181,4 +2181,10 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Dine gemte spil bliver: Safari sletter et websteds filer efter 7 dage uden besøg, men ikke en apps.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Browserens lager svarede ikke: gemte spil, der kun er dér, mangler måske i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer blev lavet, hver med sit nummer i navnet: tjek, at de alle er kommet.",
+  "Auto Save keeps its own file": "Auto Save bruger sin egen fil",
+  "The game's Auto Save writes a file of its own, so your own save stays as you saved it. Off by default.": "Spillets Auto Save skriver i sin egen fil, så dit eget gemte spil bliver, som du gemte det. Slået fra som standard.",
+  "Made by the game's Auto Save.": "Lavet af spillets Auto Save.",
+  "Made by the game's Auto Save, after your own save {name} ({when}): this one is the newer.": "Lavet af spillets Auto Save, efter dit eget gemte spil {name} ({when}): dette er det nyeste.",
+  "Made by the game's Auto Save, before your own save {name} ({when}): that one is the newer.": "Lavet af spillets Auto Save, før dit eget gemte spil {name} ({when}): det er det nyeste.",
+  "Your own save stays as you saved it. The file needs the room of one more save and stays only in this browser. In the game, Game Options, Game Settings, Auto Save sets how often.": "Dit eget gemte spil bliver, som du gemte det. Filen fylder som et gemt spil mere og bliver kun i denne browser. I spillet bestemmer Game Options, Game Settings, Auto Save hvor ofte.",
 };
