@@ -38,6 +38,13 @@ async function screen({ career = {} as Partial<Career>, part = {} as Partial<Rev
 
 describe('Season review', () => {
   beforeEach(() => setLanguage('en', { keep: false }));
+  // The picture's canvas: the tests' page draws nothing (review-check looks at the picture itself).
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  beforeAll(() => {
+    const none: unknown = new Proxy(() => none, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : none), set: () => true, apply: () => none });
+    HTMLCanvasElement.prototype.getContext = (() => none) as never;
+  });
+  afterAll(() => { HTMLCanvasElement.prototype.getContext = getContext; });
 
   it('begins with the manager who has the most finished seasons, and another can be chosen', async () => {
     const s = await screen(), pick = s.el.querySelector('select')!;
