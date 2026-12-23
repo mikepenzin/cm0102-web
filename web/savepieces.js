@@ -351,6 +351,8 @@ export class SaveReader {
         }
       });
     }
+    // No table at all: the first winter. The managers' first finish is then of the save's first season.
+    if (start === Infinity) start = Math.min(...all.map((s) => s.y));
     this.start = start;
     const mine = new Set(all.map((s) => s.club)), titles = new Map();    // league and year -> its titles, any club's
     const doubled = (s, y) => want.get(s.comp * 65536 + y)[1].length > 1;

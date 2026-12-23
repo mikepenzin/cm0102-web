@@ -167,6 +167,14 @@ test('reader: a final played in the autumn the game begins: won, also right afte
   }
 });
 
+// No league table in the save yet: the season of the first finish is the save's first.
+test('reader: the first winter, before any league table: a cup of the database is not this season\'s', async () => {
+  const of = async (more, finish = [2001, 310, LEEDS, LIGA, 2]) => cupsOf((await read(await builtSave(firstYear({ date: [2002, 13], tables: [], matches: [[LIGA, LEEDS, YORK, 1, 0, 2001, 100], [LC, LEEDS, DERBY, 0, 2, 2001, 300]], ...more }, finish)))).look);
+  assert.deepEqual(await of({ trophies: [[LC, 2001, LEEDS, BURY], [LC, 2001, DERBY, LEEDS]] }), [[[], [LC]]], 'the final lost, and the older one won');
+  assert.deepEqual(await of({ trophies: [[LC, 2001, LEEDS, BURY]] }), [[[], []]], 'only the older one');
+  assert.deepEqual(await of({ trophies: [[LC, 2001, DERBY, LEEDS]], matches: [[LIGA, LEEDS, YORK, 1, 0, 2001, 100], [LC, LEEDS, DERBY, 0, 2, 2001, 300], [LC, YORK, BURY, 1, 0, 2001, 303]] }), [[[], []]], 'no final: others played on');
+});
+
 test('reader: a league with a winter break: the title of the year before the game is not the first season\'s', async () => {
   const matches = [[LIGA, LEEDS, DERBY, 2, 0, 2001, 220], [LIGA, LEEDS, YORK, 1, 0, 2001, 340], [LIGA, BURY, LEEDS, 0, 1, 2002, 55], [LIGA, LEEDS, BURY, 1, 0, 2002, 128]];
   for (const [first, second] of [[LEEDS, DERBY], [DERBY, LEEDS], [LEEDS, YORK]]) {
