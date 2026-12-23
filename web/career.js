@@ -190,7 +190,7 @@ export class Career {
       count.set(once, n);
       const name = (x) => ({ year: s.y, club: s.club, clubName: this.clubName(s.club), comp: s.comp, compName: this.compName(s.comp), pos: x.pos, endYear: x.fin[0] });
       const wasPos = s.autumn && s.autumn.pos !== s.pos ? s.autumn.pos : s.half === 2 && n === 1 ? this.leagueRow(s.club, s.comp, s.y)?.pos ?? 0 : 0;
-      const x = { ...name(s), from: s.from, to: s.to, ...(s.unwritten ? { unwritten: true } : {}), ...(s.autumn ? { autumn: name(s.autumn) } : {}), ...(s.doubtful ? { doubtful: true } : {}),
+      const x = { ...name(s), from: s.from, to: s.to, ...(s.unwritten ? { unwritten: true } : {}), ...(s.autumn ? { autumn: name(s.autumn) } : {}), ...(s.doubtful ? { doubtful: true } : {}), ...(this.kinds.states.has(s.comp) ? { spring: Boolean(s.spring) } : {}),
         ...(s.half ? { half: s.half, endDay: s.fin[1] } : {}), ...(n > 1 ? { n, second: true } : {}), ...(wasPos ? { wasPos } : {}) };
       const was = before.get(s);
       if (was === null) x.was = null;

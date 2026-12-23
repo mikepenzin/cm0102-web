@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCareer, openSeasons } from '../career.js';
 import { builtSave, BURY, CUP2, HALVED, halves, LEEDS, YORK } from './career-fake.mjs';
+import { firstVisit } from './ledger-visit.mjs';
 import { memFS } from './memfs.mjs';
 import * as old from './old/yearledger-2026-12-22.mjs';
 import { createYearLedger, LEDGER_KEY } from '../yearbook.js';
@@ -206,4 +207,10 @@ test('halves: the first winter, with no table of the league yet: the database\'s
   // A league of the calendar year, played since the spring: its title is the season's, table or not.
   const spring = [0, 3, 4].map((x, i) => [HALVED, LEEDS, x, 2, 0, 2001, 80 + i * 60]);
   assert.deepEqual(await of({ matches: spring }), [['Argentine First Division', true]]);
+});
+
+test('ledger: a second half first seen in 2027 by an empty browser counts with the seasons that the cloud has after it', async () => {
+  const f = (y, pos) => ({ d: '2026-12-10', p: 1, f: old.factsOf({ year: y, clubName: 'Leeds', compName: 'Argentine First Division', pos }) });
+  const { page } = await firstVisit(halves({ pos: [1, 4, 2] }), { v: 1, careers: { 'Mike Testa|2001/Leeds': { r: {}, s: { '2001/Leeds': f(2001, 1), '2002/Leeds': f(2002, 2) } } } }, { now: '2027-02-01T12:00:00Z' });
+  assert.deepEqual(careersOfYear(page.ledger, 2027).filter((c) => c.manager === 'Mike Testa').flatMap((c) => c.seasons.filter((x) => !x.running)), []);
 });
