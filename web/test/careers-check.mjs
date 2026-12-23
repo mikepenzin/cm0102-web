@@ -25,6 +25,13 @@ const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').r
 const focused = (p) => p.evaluate(() => document.activeElement?.id || document.activeElement?.className || document.activeElement?.tagName);
 const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
 // The text at a place once it says what is expected, else what it says after ten seconds: a view is there a moment before its words.
+// The open question (ask.ts), by the name a screen reader gives it: its words come some milliseconds after its buttons.
+// '' once it is there, else what is there in its place.
+const asked = async (p, name) => {
+  try { await p.getByRole('alertdialog', { name, exact: true }).waitFor({ timeout: 10000 }); return ''; } catch { /* said below */ }
+  const seen = await p.getByRole('alertdialog').evaluateAll((all) => all.map((e) => document.getElementById(e.getAttribute('aria-labelledby'))?.textContent ?? '(no name)'));
+  return `the question's title: ${seen.length ? seen.map((x) => JSON.stringify(x)).join(', ') : 'no alertdialog is open'}`;
+};
 const says = async (p, at, re) => { let x = ''; for (let i = 0; i < 100; i++) { x = await text(p, at); if (re.test(x)) break; await p.waitForTimeout(100); } return x; };
 // Wider than its window: the panel, or something in it that sticks out, once it has settled.
 const sideways = async (p) => { let out = []; for (let i = 0; i < 10; i++) { out = await wider(p); if (!out.length) break; await p.waitForTimeout(100); } return out; };
@@ -148,8 +155,8 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   // Removing one.
   await p.locator('#careers .car').nth(1).locator('.dots').click();
   await p.click('.mat-mdc-menu-item');
-  await p.waitForSelector('cm-ask #cm-ask-no');
-  check('removing asks first', /Remove this career from the diary\?/.test(await says(p, 'cm-ask', /from the diary\?/)));
+  const question = await asked(p, 'Remove this career from the diary?');
+  check('removing asks first', question === '', question);
   await p.click('#cm-ask-no');
   check('Keep it keeps it', (await p.locator('#careers .car').count()) === 3);
   await p.waitForSelector('cm-ask', { state: 'detached' });
