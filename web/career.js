@@ -390,13 +390,13 @@ export class Career {
   // (process_retirements 0x7a59e0, docs/research/2026-11-26-condition-retirement-fields.md; his place goes to a new player,
   // 0x7abac0) and his season with him, so an old season's squad can be incomplete. scored: the club's goals
   // in its matches of that league, when the save has them all (the play-offs' too, which the players' league goals have and
-  // the table has not; review C263), else null: the table's. missing is how many of them the players found do not have.
+  // the table has not; review C263), else null: the table's, and also when it has more (Japan's extra time). missing is how many of them the players found do not have.
   // null: all there (own goals aside). Else { found, total, scorer }: scorer true when a player who is gone could have scored
   // as many as the top scorer. More goals found than the table has, without all the matches: nothing is certain; with
   // them, nobody is missing (one who is gone can only make it fewer).
   unsureOf(players, row, scored = null) {
     if (!row) return null;
-    const total = scored ?? row.gf, found = players.reduce((n, p) => n + p.goals, 0), missing = total - found;
+    const total = Math.max(scored ?? 0, row.gf), found = players.reduce((n, p) => n + p.goals, 0), missing = total - found;
     if (missing <= OWN_GOALS && (missing >= 0 || scored !== null)) return null;
     return { found, total, scorer: missing < 0 || Math.max(0, ...players.map((p) => p.goals)) <= missing };
   }
