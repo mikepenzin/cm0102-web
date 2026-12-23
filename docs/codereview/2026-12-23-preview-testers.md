@@ -68,3 +68,14 @@ Nothing goes. Admins and Club Legends get into the preview as before, and with t
 
 - The live site's present code reads `forced: 'players'` in preview/state.json and offers nothing, because the release isn't newer.
 - Players then write to their cloud saves with the preview's engine, under the release the main site runs too, and the main site can't tell them apart. That is the owner's decision as the author gives it; I have it from the branch only. What it rests on: a change of the engine or of the save goes to `--players` only after `same-save-check`. Nothing in the deploy asks for that; the README says it.
+
+## The next head, 45d3cfe2 (23 December 2026)
+
+It came while I was writing: words only, no code. **Verdict:** still not yet, C326 to C329 stand as they are.
+
+- **The privacy page's three sentences are true**, by the code:
+  - The test version keeps its own data in the browser: it is another address, and the session cookie names no wider domain.
+  - A report says whether it came from the test version: stats.mjs:250.
+  - The diary's copy in the account starts only once it is switched on. With `CM_DIARY_SYNC` not `on` the server keeps none (careers.mjs:95); with it on, the sentence still holds. It is on the main site's page too, so it is one for the owner to read there.
+- **The owner's words** are quoted now: "Same restrictions as in main site, just not admin only", said after being told that the two sites share cloud saves. I have that from the branch only. If the owner was also told that a fault in the preview's engine can reach a save the main site loads, nothing is left to ask.
+- For C326: "keeps its own data in your browser" is again true and again doesn't say that it is out of reach once the test ends.
