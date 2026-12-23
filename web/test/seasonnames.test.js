@@ -94,3 +94,14 @@ test('the year story: its slides, the card\'s link, and the ledger beside an old
   assert.equal(slideView('night', yearSummary(careersOfYear(older, 2026)), i18n).sub, 'First League, 2002');
   assert.equal(fill(older, mine, DAY), 0, 'once');
 });
+
+test('the year ledger names both leagues of a Brazilian year, and again when an older page dropped the names', async () => {
+  const { career } = await names(save('Brazil', [[2001, 334, 1], [2002, 152, 3, STATE], [2002, 327, 2]], [[2001, LEAGUE, 1], [2002, STATE, 3], [2002, LEAGUE, 2]]));
+  const mine = careersOf(career).filter((c) => c.manager === 'Tom Hartley'), l = emptyLedger(), ones = () => Object.values(l.careers).flatMap((c) => Object.values(c.s).map((e) => [e.f.year, e.f.compName, e.f.one])).sort();
+  const want = [[2001, 'First League', 1], [2002, 'First League', 1], [2002, 'State League', 1]];
+  fill(l, mine, DAY);
+  assert.deepEqual(ones(), want);
+  for (const c of Object.values(l.careers)) for (const e of Object.values(c.s)) delete e.f.one;
+  fill(l, mine, DAY);
+  assert.deepEqual(ones(), want);
+});

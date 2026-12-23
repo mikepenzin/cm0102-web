@@ -606,6 +606,9 @@ function renderOverview() {
       `<b>${esc(l.lang === '?' ? 'not told' : l.lang)}</b> ${num(l.people)}`).join(' · ')}</p>
       <p class="small muted" style="margin:8px 0 0">People of the last 30 days by their browser's language (pt-BR and pt-PT count as pt); only those who allowed statistics.</p>`
       : '<p class="small muted" style="margin:0">No browser languages yet: the page sends them from its next version.</p>'}</div>
+    ${data.browsers ? `<div class="panel" id="browser-versions"><h2>Browsers</h2><table><tbody>${data.browsers.map((b) => `<tr><td>${esc(b.family)}</td><td>${b.versions.map((v) =>
+      `${esc(v.name)} <b>${typeof v.people === 'number' ? num(v.people) : esc(v.people)}</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table>
+      <p class="small muted" style="margin:8px 0 0">People of the last 30 days by the last browser they used and its version; only those who allowed statistics.</p></div>` : ''}
     <div class="panel"><h2>Days <span class="spacer"></span><span class="seg" role="group" aria-label="How many days">${[7, 30, 90].map((n) =>
       `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</span></h2>
       <div class="charts">${METRICS.map(chartHtml).join('')}</div>

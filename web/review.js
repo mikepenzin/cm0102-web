@@ -215,6 +215,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       ${chips ? `<div class="rv-trophies">${chips}</div>` : ''}${table}<div class="rv-facts">${facts.join('')}</div>
       ${r.unsure && (r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-unsure-players>${esc(t('Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.'))}</p>` : ''}
       ${r.half && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-halves>${esc(t('This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.'))}</p>` : ''}
+      ${r.shared && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-leagues>${esc(t('This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.'))}</p>` : ''}
       <div class="row"><button type="button" class="primary" data-review-picture>${esc(t('Make a picture to share'))}</button></div>`;
   }
 

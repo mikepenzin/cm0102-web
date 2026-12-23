@@ -423,7 +423,7 @@ export function careerView(rec, chosen = null) {
     const more = !first && !s.ppl?.done;
     if (more || results) wants.push({ key, year: s.y, label: nameOf(s), people: more, results, read: s.ppl?.g ?? 0, from: putAway(s) });
     const note = rec.n[key], label = nameOf(s);
-    strip.push({ year: s.y, label, half: s.h ?? null, pos: s.pos, champions: title, moved: Boolean(prev) && !same });
+    strip.push({ year: s.y, label, half: s.h ?? null, comp: comp(s.comp), pos: s.pos, champions: title, moved: Boolean(prev) && !same });
     seasons.push({ key, year: s.y, label, half: s.h ?? null, fin: s.fin, early: Boolean(!first && s.ppl && !s.ppl.done), club: comp(s.club), comp: comp(s.comp), pos: s.pos,
       champions: title,
       league: s.lg ? { p: s.lg[0], w: s.lg[1], d: s.lg[2], l: s.lg[3], gf: s.lg[4], ga: s.lg[5], pts: s.lg[6] } : null,

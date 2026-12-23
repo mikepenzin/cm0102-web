@@ -628,6 +628,29 @@ try {
     check('early, signed out: the locked line with Sign in', await out.locator('#editor-league-locked [data-early-signin]').count() === 1);
     await c4.close();
   }
+  // ---- The locked lines of Staff and Clubs: their Sign in opens the account, as the other tabs' do. ----
+  {
+    const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const p = await editorOn(ctx, { ...ME.out, early: { legend: false, features: { 'manager-attributes': day, 'club-finances': day } } });
+    for (const [name, pane] of [['Staff', 'managers'], ['Clubs', 'clubs']]) {
+      await p.click(`#editor-tabs [data-pane="${pane}"]`);
+      await p.click(`#editor-${pane} [data-early-signin]`);
+      check(`${name}, early, signed out: Sign in on the locked line opens the account`, await p.isVisible('#account[open]'));
+      if (await p.isVisible('#account[open]')) await p.click('#account-close');
+    }
+    await ctx.close();
+  }
+  // ---- The keys go between the tabs a save shows, and never to a data set's hidden ones. ----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const p = await editorOn(ctx, ME.member);
+    const at = async (key) => { await p.keyboard.press(key); return p.evaluate(() => document.querySelector('#editor-tabs [aria-selected="true"]')?.dataset.pane); };
+    await p.focus('#editor-tabs [data-pane="players"]');
+    const went = [await at('End'), await at('ArrowRight'), await at('ArrowLeft'), await at('Home')].join();
+    check('the tabs of a save by the keys: End and Left from the first go to Clubs, the last one shown', went === 'clubs,players,clubs,players', went);
+    await ctx.close();
+  }
   // ---- The game's attribute colours (gamecolours.js, Settings, Options: Colours): one choice with Squad Hub's, in early access. ----
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });

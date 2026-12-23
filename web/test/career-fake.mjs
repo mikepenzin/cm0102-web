@@ -212,3 +212,20 @@ export function halves({ pos, titles = [], only = null, date = null, matches = [
   spec.date = date ?? (pos.length % 2 ? [last[0] + 1, 10] : [last[0], 200]);
   return spec;
 }
+
+// A manager in Brazil (twoleagues.test.js, ledger-brazil.test.js): a state championship by May and the national league to November.
+const B_LEEDS = 2, B_YORK = 4, B_DERBY = 5, STATE = 83, NATIONAL = 84, BRAZIL_CUP = 85;
+const brazilTable = (y, comp, pos) => [[B_YORK, 9], [B_DERBY, 6]].reduce((t, [club, pts], i) => [...t, [y, comp, club, i + 1 < pos ? i + 1 : i + 2, 4, 1, 1, 2, 3, 4, pts]], [[y, comp, B_LEEDS, pos, 1, 1, 0, 0, 2, 0, 3]]);
+// The places of the state championship and the national league, by year from 2001: [[state, national], ...]; 0: no finish.
+export function brazil(places, more = {}) {
+  const spec = { clubs: ['Nobody', 'Nobody', ['Leeds', 1], 'Betis', ['York', 1], ['Derby', 1]], comps: [[STATE, 'Campeonato Paulista', 1], [NATIONAL, 'Campeonato Brasileiro', 1], [BRAZIL_CUP, 'Copa do Brasil', 1]], nations: ['England', 'Brazil'], players: [], trophies: [], tables: [...brazilTable(2000, STATE, 3)], matches: [], date: [2000 + places.length, 340] };
+  const finishes = [];
+  places.forEach(([state, national], i) => {
+    const y = 2001 + i;
+    if (state) { finishes.push([y, 116, B_LEEDS, STATE, state]); if (state === 1) spec.trophies.push([STATE, y, B_LEEDS, B_YORK]); }
+    if (national) { finishes.push([y, 311, B_LEEDS, NATIONAL, national]); if (national === 1) spec.trophies.push([NATIONAL, y, B_LEEDS, B_YORK]); }
+    spec.tables.push(...brazilTable(y, STATE, state || 2), ...(national ? brazilTable(y, NATIONAL, national) : []));
+    spec.matches.push([STATE, B_LEEDS, B_YORK, 2, 0, y, 110], ...(national ? [[NATIONAL, B_LEEDS, B_YORK, 2, 0, y, 300]] : []));
+  });
+  return { ...spec, managers: [{ first: 'Tom', second: 'Hartley', club: B_LEEDS, finishes }], ...more };
+}

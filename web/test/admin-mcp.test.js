@@ -675,6 +675,7 @@ test('panel calculations: counters, daily changes, paging, grouping, channel fil
     totals,
     crashes: { count: 4 },
     languages: [{ lang: 'en', people: 2 }],
+    browsers: [{ family: 'Firefox', versions: [{ name: 'before 115', people: 'fewer than 3' }] }],
     days: [{ ...seed.days[0], day: '2026-01-02', active: 1 }, ...seed.days],
   };
   const f = await tools(t, async (p) =>
@@ -690,6 +691,7 @@ test('panel calculations: counters, daily changes, paging, grouping, channel fil
   assert.deepEqual(v.totals, totals);
   assert.equal(v.hoursPerPerson, 2);
   assert.equal(v.languages[0].people, 2);
+  assert.deepEqual(v.browsers, data.browsers);
   assert.equal(v.changes.active, 6);
   assert.equal(v.current.new, 1);
   assert.equal(v.current.reports, 2);
