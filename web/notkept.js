@@ -15,13 +15,20 @@ const version = (f) => `${f.size}:${+f.mtime}`;
 
 // saves(): the saves of the user folder now ({ name, path, size, mtime } each). stored(f): this version of it is in the
 // browser's storage. inCloud(f): this version of it is in the account's Cloud Saves; null without them. onSaved(names):
-// versions that have just reached the storage, when none is left out of it. onChange(): what list() says has changed.
+// versions that have just reached the storage and stay as they are (settled), when none is left out of it. onChange(): what list() says has changed.
 export function createKeeper({ saves, stored, inCloud = () => null, onSaved = () => {}, onChange = () => {} }) {
-  const kept = new Map(), failed = new Map(), taken = new Map();   // name: version (failed: { v, why })
+  const kept = new Map(), failed = new Map(), taken = new Map(), still = new Map();   // name: version (failed: { v, why })
+  let fresh = [];                                      // kept since the last onSaved
   let on = false, shown = '';
   const unkept = () => (on ? saves().filter((f) => kept.get(f.name) !== version(f)) : []);
   const row = (f) => ({ name: f.name, path: f.path, why: failed.get(f.name)?.why ?? 'other', cloud: inCloud(f) });
   const list = () => unkept().filter((f) => failed.has(f.name)).map(row);
+  const tell = () => {
+    if (!fresh.length || failed.size) return;
+    const now = fresh.filter((n) => still.get(n) === kept.get(n));
+    fresh = fresh.filter((n) => !now.includes(n) && kept.has(n));
+    if (now.length) onSaved(now);
+  };
   const drawn = () => {
     const now = JSON.stringify(unkept().filter((f) => failed.has(f.name)).map((f) => [f.name, version(f), failed.get(f.name).why, inCloud(f)]));
     if (now !== shown) { shown = now; onChange(); }
@@ -34,17 +41,18 @@ export function createKeeper({ saves, stored, inCloud = () => null, onSaved = ()
     // After a write ended (error: null), or failed. true: a save is not in the storage, and list() names it.
     wrote(error = null) {
       if (!on) return false;
-      const now = [];
       for (const f of unkept()) {
-        if (stored(f)) { kept.set(f.name, version(f)); failed.delete(f.name); now.push(f.name); }
+        if (stored(f)) { kept.set(f.name, version(f)); failed.delete(f.name); if (!fresh.includes(f.name)) fresh.push(f.name); }
         else if (error !== null) failed.set(f.name, { v: version(f), why: whyNot(error) });
       }
       const here = new Set(saves().map((f) => f.name));
-      for (const m of [kept, failed, taken]) for (const name of [...m.keys()]) if (!here.has(name)) m.delete(name);
-      if (now.length && !failed.size) onSaved(now);
+      for (const m of [kept, failed, taken, still]) for (const name of [...m.keys()]) if (!here.has(name)) m.delete(name);
+      tell();
       drawn();
       return failed.size > 0;
     },
+    // The saves have stayed as they are for a while (the watcher): the game has finished writing them.
+    settled() { for (const f of saves()) still.set(f.name, version(f)); tell(); },
     // The account's cloud has moved on: the card's lines may say something else.
     refresh: drawn,
     list,

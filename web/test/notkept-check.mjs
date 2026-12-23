@@ -65,6 +65,7 @@ try {
   {
     const ctx = await browser.newContext({ acceptDownloads: true }), p = await open(ctx);
     await start(p);
+    await p.waitForTimeout(5000);                                            // the stand-in's own save of the start is told first
     await p.evaluate(() => { window.__slowStore = 4000; window.__toasts.length = 0; delete window.__storeDoneAt; delete window.__saidAfter; window.__savedAt = Date.now(); });
     await save(p, 'Kept.sav');
     await p.waitForFunction((s) => window.__toasts.includes(s), SAID, { timeout: 25000 }).catch(() => {});

@@ -7,7 +7,7 @@ function world({ cloud = null } = {}) {
   const w = { files: [{ name: 'Old.sav', path: '/user/Old.sav', size: 5, mtime: 1 }], disk: new Set(), cloud, said: [], changes: 0 };
   w.k = createKeeper({ saves: () => w.files, stored: (f) => w.disk.has(`${f.name}:${f.size}:${f.mtime}`),
     inCloud: (f) => (w.cloud ? w.cloud.has(f.name) : null), onSaved: (n) => w.said.push(...n), onChange: () => w.changes++ });
-  w.save = (name, mtime) => { w.files = [...w.files.filter((f) => f.name !== name), { name, path: `/user/${name}`, size: 9, mtime }]; };
+  w.save = (name, mtime) => { w.files = [...w.files.filter((f) => f.name !== name), { name, path: `/user/${name}`, size: 9, mtime }]; w.k.settled(); };
   w.keep = (name, mtime) => w.disk.add(`${name}:9:${mtime}`);
   w.k.start();
   return w;
@@ -26,6 +26,16 @@ test('a save counts as saved only once its version is in the storage', () => {
   assert.deepEqual(w.said, ['A.sav']);                 // once
   w.save('A.sav', 3);                                  // a newer version: the old one stored is not this one
   assert.deepEqual(w.k.atRisk().map((r) => r.name), ['A.sav']);
+});
+test('a save still being written is not told as saved until it settles', () => {
+  const w = world();
+  w.files.push({ name: 'A.sav', path: '/user/A.sav', size: 9, mtime: 2 });
+  w.keep('A.sav', 2); w.k.wrote();
+  assert.deepEqual(w.said, []);
+  w.files[1].mtime = 3; w.k.settled();                 // it changed since: this version is not stored
+  assert.deepEqual(w.said, []);
+  w.keep('A.sav', 3); w.k.wrote();
+  assert.deepEqual(w.said, ['A.sav']);
 });
 test('a failed write names the save and why, until it is stored, deleted or renamed', () => {
   const w = world();

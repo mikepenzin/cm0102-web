@@ -973,7 +973,7 @@ function drawPaused() {
 function reloadForSync() {
   if (running && !confirm(t('Reload the page now? The game in play closes: what you did since your last save is lost.'))) return;
   log('page: reloaded for the cloud sync (the site runs another release)');
-  goWhenKept(() => location.reload());
+  leaveStored(() => location.reload(), 15000);
 }
 $('saves-reload').addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reloadForSync(); });
 onLanguage(drawPaused);
@@ -2322,6 +2322,7 @@ function runEngine(files, info) {
         if (vault?.active) vaultRound();
         const now = savesSignature(FS);
         if (now !== lastSaves && now === seen) {
+          keeper.settled();
           checkSpace();
           lastSaves = now;
           sync();
@@ -2417,7 +2418,7 @@ function runEngine(files, info) {
         game: () => t('Load the new version now? The game in play closes: what you did since your last save is lost.'),
       };
       $('update').onclick = async () => {
-        if (!running) { goWhenKept(() => location.reload()); return; }
+        if (!running) { leaveStored(() => location.reload(), 15000); return; }
         // An engine without rt_web_in_game (before Play) cannot say: it asks, as for a game in play.
         const inGame = typeof M._rt_web_in_game === 'function' ? M._rt_web_in_game() : true;
         const hosting = Boolean(online?.hosting());
