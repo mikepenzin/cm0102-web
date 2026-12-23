@@ -1395,7 +1395,8 @@ nothing.
   sorting by them; value, wage, age, contract and who came and went stay. Stars are numbers here, as in the rest of Squad Hub.
 - **On a phone** the choices are one line with Choose others until they are opened, so that the players come first.
 - **On an iPhone or iPad** a save that is only in the game's memory is not copied for this: the tab says that it is not stored yet.
-- **Tests:** `test/squadchange.test.js`, `hub-progress.spec.ts`, in the browser `test/progress-check.mjs`.
+- **Tests:** `test/squadchange.test.js`, `hub-progress.spec.ts`, in the browser `test/progress-check.mjs`; with
+  `--measure`, alone on the machine, it gives the tab's opening times against the budget.
 
 ## The Scout
 
