@@ -187,6 +187,9 @@ async function fixtureFiles(file, open, record, how) {
 
 const id = (place, key) => `${place}|${key}`;
 
+// The nations with a league that plays on in the spring after a first phase with finishes of its own.
+const PHASED = new Set(['Poland']);
+
 export class SaveReader {
   // blob: the save. how: { check }, called before each piece; what it throws ends the read.
   static async open(blob, how = {}) {
@@ -279,14 +282,21 @@ export class SaveReader {
   // 0x516238, 0x517358); Italy and Russia, the others with the flag, clear it after their play-off. The final table is there:
   // the season is the manager's when he had taken the job and no job of his changed from CLOSING to the season's end. Its
   // finish is given the last day of a season, which every later save gives too.
+  // Poland's first division (0x7c9450, 0x7c9b60) plays two groups of eight to November and two more to May. The finishes
+  // are written after the first two, for only a table's own rounds are asked (0x689b3d) and the last groups are too small
+  // (+0xa9 not above 8, 0x689b78): the place in the autumn's group, no finish at all. Such a season is the table's too.
   async unwritten() {
+    if (!this.humans.length || !this.file.has('nation.dat') || !this.file.has('club_comp.dat')) return;
+    const nations = new Map(), leagues = new Set(), phased = new Set();
+    await this.rows('nation.dat', NATION, (dv, b, o) => { const name = latin1(b, o + 4, 51); if (name === 'Croatia' || PHASED.has(name)) nations.set(dv.getInt32(o, true), name); });
+    if (nations.size) await this.rows('club_comp.dat', COMP, (dv, _, o) => {
+      const name = nations.get(dv.getInt32(o + 0x5d, true));
+      if (name) leagues.add(dv.getInt32(o, true));
+      if (PHASED.has(name)) phased.add(dv.getInt32(o, true));
+    });
+    for (const p of this.humans) p.seasons = p.seasons.filter((s) => s.fin[0] !== s.y || !phased.has(s.comp));
     const people = this.humans.filter((p) => p.jobs?.some((j) => j.taken));
-    if (!people.length || !['nation.dat', 'club_comp.dat', 'club history.dat', 'club league history.tmp'].every((n) => this.file.has(n))) return;
-    let croatia = -1;
-    await this.rows('nation.dat', NATION, (dv, b, o) => { if (latin1(b, o + 4, 51) === 'Croatia') croatia = dv.getInt32(o, true); });
-    const leagues = new Set();
-    if (croatia >= 0) await this.rows('club_comp.dat', COMP, (dv, _, o) => { if (dv.getInt32(o + 0x5d, true) === croatia) leagues.add(dv.getInt32(o, true)); });
-    if (!leagues.size) return;
+    if (!leagues.size || !people.length || !this.file.has('club league history.tmp')) return;       // none in a save's first winter
     const index = await this.whole('club history.dat'), iv = dvOf(index), tables = new Map();
     const clubs = [...new Set(people.flatMap((p) => p.jobs.map((j) => j.club)))].filter((c) => c >= 0 && 12 + c * 16 <= index.length);
     const of = (o) => clubs.map((c) => iv.getInt32(o + c * 16, true));
@@ -371,7 +381,8 @@ export class SaveReader {
         // A second finish of the same time at the club: its matches begin where the first one's season ends.
         for (const e of p.seasons.slice(0, i)) if (e.club === s.club && e.to > s.from && e.to < s.to) s.from = e.to;
       });
-      p.seasons = p.seasons.filter((s, i) => p.seasons.findIndex((x) => x.key === s.key) === i);
+      // A place of the autumn that the season's final table doesn't have was no finish (Poland's, should another league do it).
+      p.seasons = p.seasons.filter((s, i) => p.seasons.findIndex((x) => x.key === s.key) === i && !(s.over && !s.half && s.fin[0] === s.y && s.lg && !s.whole && s.table.some((r) => r.club === s.club && r.pos !== s.pos)));
     }
     await this.loadComps();
     await this.loadClubs(mine);

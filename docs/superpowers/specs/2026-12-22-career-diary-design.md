@@ -624,7 +624,9 @@ mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining
 //   = createCareerShare({ log, toast }) of diarycard.js. still(): the player still sees this picture, else a link that comes
 //   late is not used; onLink(url): write text(career) again, it has the link now
 // diary (diarybook.js). Everything that answers at once answers from what is kept; after await diary.ready.
-diary.list()                                  // [row], last played first
+diary.ids()                                   // [id], last played first
+diary.row(id)                                 // what the list shows of one, worked out when asked
+diary.list()                                  // [row], last played first: every id's row
 diary.career(id, tip?)                        // the career, or null (removed, or another account's)
 diary.choose(id, tip)                         // the version to show, remembered on this device
 diary.mustAsk()                               // true on an iPhone or iPad with the game running: show the button, don't call
@@ -661,7 +663,7 @@ diary.keepWhole(name)                         // before Delete of a save -> { st
 **What the screens get**
 
 ```js
-// a row of list()
+// row(id)
 { id, name, at, newer, clubs, strip, totals, versions, save, needsPeople, needsResults, early }
 //   at: the file time of its newest save; newer: a record of a newer page ("Reload the page to change this career", no
 //   note, no removal); versions: how many; save: the name of a save here that has it, or null; needsPeople: "Open it once";
@@ -822,10 +824,17 @@ leagues in one season (both are in the unit tests), and an iPhone.
     0x869aa0: 1 is taken) before April is that club's and none follows until the season's end. One who changes jobs in those
     weeks has a gap. Its finish has the last day of a season (169), the same in every save.
 18b. **Players read too early** (C267). The game puts the players' records away in the summer. Until `ppl.done`, the view says
-    `early` (a season, and the hall's years) and not `incomplete`, and `needsPeople` is true again as soon as a save newer
-    than that read is here.
+    `early` (a season, and the hall's years) and not `incomplete`, and `needsPeople` is true again once a save newer
+    than that read is here, of the summer after the season or later (`wants[].from`; C271).
 18c. **Two halves are one season** (C268): `half` on each (kept as `h`), `totals.seasons` counts them once, and the season's
-    players stand on the second half, held against the goals of both. The first has none. One half alone has them too.
+    players stand on the second half, held against the goals of both. The first has none, also
+    when it is alone in the career: the records go on to May, after the manager had left (C270).
+18d. **A finish that is none** (found in a test game with the leagues that split). Poland's first division plays two groups of
+    eight to November and two more to May (0x7c9450, 0x7c9b60). The game writes the finishes after the first two only
+    (0x689b3d, 0x689b78): the place in the autumn's group. The reader drops it and takes the season from the final table,
+    under the conditions of point 18a (C266). In any other league, a place of the autumn that the final table doesn't have
+    gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
+    rules keep one table and finish once, at the end.
 
 **The screens (S4 and S6):**
 
@@ -848,7 +857,8 @@ leagues in one season (both are in the unit tests), and an iPhone.
     season's players come only in the summer, that seasons are not read yet ("open the career in Careers first": a phone
     with the game running reads nothing heavy by itself), or that the save could not be read. A season that another save
     here still has is not counted as lost. It waits 20 seconds at most, and not at all while the game saves.
-29. **The list is drawn in steps:** ten careers at once, the rest a few at a time, so that forty don't hold an iPhone up.
+29. **The list is drawn in steps:** six careers at once, the rest a few at a time, and a career's row is worked out when it is
+    drawn (`ids()` and `row(id)` in place of `list()`), so that forty don't hold an iPhone up.
 30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
     the panel keeps to what is left above the on-screen keyboard, with Save note in view.
 31. **The seven tabs of Saved games take two rows on a phone** (13 px, closer together, each still 44 px high and at least 44

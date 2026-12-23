@@ -122,7 +122,7 @@ export async function careerSave({ withCareer = true } = {}) {
 // w, d, l, gf, ga, pts]]; trophies: [[comp, year, winner, other]]; matches: [[comp, home, away, hg, ag, year, day]];
 // players: [{ first, second, common, records: [[season, club, category, games, goals, rating points, man of the match,
 // fee]] }]; merged: the fixtures as one part; backwards: each list's nodes in the part from the last to the first.
-export async function builtSave({ date, clubs, comps: names, managers, tables, trophies = [], matches = [], players = [], merged = true, backwards = false, nations = [], more = [] }) {
+export async function builtSave({ date, clubs, comps: names, managers, tables, trophies = [], matches = [], players = [], merged = true, backwards = false, nations = [], more = [], without = [] }) {
   const general = Buffer.alloc(4000, 7); general.writeInt16LE(date[1], 0xf85); general.writeInt16LE(date[0], 0xf87);
   const comp = Buffer.alloc(names.length * 0x6b);
   names.forEach(([id, name, nation = -1], k) => { comp.writeInt32LE(id, k * 0x6b); comp.write(name, k * 0x6b + 4, 'latin1'); comp.writeInt32LE(nation, k * 0x6b + 0x5d); });
@@ -182,5 +182,5 @@ export async function builtSave({ date, clubs, comps: names, managers, tables, t
   return fakeSaveGame(players.map((p) => ({ ca: 100, pa: 120, gk: 1, born: [1978, 1, 28], club: 0, fill: 10, ...p })), { managers, replace: { 'general.dat': general, 'club_comp.dat': comp, 'club.dat': club }, extra: [
     ['staff history.tmp', staff.b], ['staff records.dat', records], ['club history.dat', clubIndex],
     ['club league history.tmp', league.b], ['club_comp_history.dat', won], ...(merged ? [['fixtures_#.tmp.parts', parts]] : files),
-    ['player stats.dat', ps], ['player stats history.tmp', stats.b], ...(nations.length ? [['nation.dat', nation]] : []), ...more] });
+    ['player stats.dat', ps], ['player stats history.tmp', stats.b], ...(nations.length ? [['nation.dat', nation]] : []), ...more].filter(([name]) => !without.includes(name)) });
 }

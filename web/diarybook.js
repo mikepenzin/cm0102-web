@@ -428,7 +428,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     needsResults: v.seasons.some((s) => s.results?.unread && here.some((h) => h.path.includes(s.key) && !tried.has(`${h.name}|${h.sig}|${s.key}`))),
     // The seasons whose players no save here has yet: the game puts them away in the summer.
     early: v.wants.filter((w) => w.people && here.some((s) => s.path.includes(w.key)) && !here.some((s) => more(s, w))).map((w) => w.year) });
-  const more = (s, w) => s.path.includes(w.key) && !(w.read ? s.g <= w.read : tried.has(`${s.name}|${s.sig}|${w.key}`));
+  const more = (s, w) => s.path.includes(w.key) && (w.read ? s.g > w.read && s.g >= w.from : !tried.has(`${s.name}|${s.sig}|${w.key}`));
   const noteOf = (id, key) => entries.get(id)?.rec?.n?.[key];
   // The career this device may change, inside its transaction.
   const mineOf = (entry) => {
