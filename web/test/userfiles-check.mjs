@@ -205,26 +205,37 @@ try {
     await ctx.close();
   }
   // In two rows whichever is selected (its text is bold, so wider): the rows don't jump at a tap. In every language, in
-  // this machine's font, and in one a tenth wider than an iPhone's: PHONE_FONT is about its width (Inter's) of the words
-  // measured, at 100 px, so the check asks the same on a machine with a wide font.
+  // this machine's font and in a wide one (DejaVu Sans, as on many Linux machines), each with letters a tenth wider too:
+  // two rows, and no name cut, out of the window or over its neighbour.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    const PHONE_FONT = 1815;
     const { p } = await pageWith(ctx, LEGEND);
     for (const code of ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv']) {
-      const rows = await p.evaluate(async ([code, PHONE_FONT]) => {
+      const got = await p.evaluate(async (code) => {
         await (await import('/i18n.js')).setLanguage(code, { keep: false });
         const bs = [...document.querySelectorAll('#saves .tabs button')], was = bs.map((b) => b.getAttribute('aria-selected')), r = document.createRange();
-        const most = () => Math.max(...bs.map((on) => { for (const b of bs) b.setAttribute('aria-selected', b === on); return new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size; }));
-        const plain = most(), c = document.createElement('canvas').getContext('2d');
-        c.font = `100px ${getComputedStyle(bs[0]).fontFamily}`;
-        const wider = 1.1 * PHONE_FONT / c.measureText('Sauvegardes Allenamento Spielstände').width - 1;
-        for (const b of bs) { r.selectNodeContents(b); b.style.letterSpacing = `${wider * r.getBoundingClientRect().width / b.textContent.length}px`; }
-        const wide = most();
-        bs.forEach((b, i) => { b.style.letterSpacing = ''; b.setAttribute('aria-selected', was[i]); });
-        return { lang: document.documentElement.lang, first: bs[0].textContent, plain, wide, wider: +wider.toFixed(2) };
-      }, [code, PHONE_FONT]);
-      check(`phone (${code}): the tabs in two rows whichever is selected, with wider letters too`, rows.lang === code && rows.plain === 2 && rows.wide === 2, JSON.stringify(rows));
+        const d = document.getElementById('saves').getBoundingClientRect(), bad = [], rows = [];
+        for (const font of ['', '"DejaVu Sans"']) {
+          for (const b of bs) { b.style.fontFamily = font; b.style.letterSpacing = ''; }
+          for (const wide of [0, 0.1]) {
+            for (const b of bs) { r.selectNodeContents(b); b.style.whiteSpace = 'nowrap'; b.style.letterSpacing = `${wide * r.getBoundingClientRect().width / b.textContent.length}px`; b.style.whiteSpace = ''; }
+            for (const on of bs) {
+              for (const b of bs) b.setAttribute('aria-selected', b === on);
+              const at = bs.map((b) => b.getBoundingClientRect());
+              rows.push(new Set(at.map((a) => Math.round(a.top))).size);
+              bs.forEach((b, i) => {
+                r.selectNodeContents(b);
+                const t = r.getBoundingClientRect(), a = at[i], next = at[i + 1];
+                if (a.left < d.left || a.right > d.right || t.left < a.left || t.right > a.right || t.top < a.top || t.bottom > a.bottom || a.width < 43.9 || a.height < 43.9
+                  || (next && next.top === a.top && next.left < a.right - 0.1)) bad.push(`${b.textContent} (${font || 'own'}, ${wide})`);
+              });
+            }
+          }
+        }
+        bs.forEach((b, i) => { b.style.letterSpacing = b.style.fontFamily = ''; b.setAttribute('aria-selected', was[i]); });
+        return { lang: document.documentElement.lang, first: bs[0].textContent, tabs: bs.length, rows: [...new Set(rows)], bad: [...new Set(bad)] };
+      }, code);
+      check(`phone (${code}): the tabs in two rows whichever is selected, none cut, with wider letters too`, got.lang === code && got.tabs === 7 && got.rows.join() === '2' && !got.bad.length, JSON.stringify(got));
     }
     await ctx.close();
   }

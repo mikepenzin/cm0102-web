@@ -861,10 +861,10 @@ leagues in one season (both are in the unit tests), and an iPhone.
     drawn (`ids()` and `row(id)` in place of `list()`), so that forty don't hold an iPhone up.
 30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
     the panel keeps to what is left above the on-screen keyboard, with Save note in view.
-31. **The seven tabs of Saved games take two rows on a phone** (13 px, closer together, each still 44 px high and at least 44
-    wide; 12 px in French, whose names are the longest), in all ten languages from 390 px, also in a font a tenth wider than an iPhone's. All stay in view: a row that
-    scrolls would hide the last ones.
-
+31. **The seven tabs of Saved games take two rows on a phone** (13 px, closer together, each still 44 px high and at least
+    44 wide; 12 px in French, whose names are the longest), in all ten languages from 390 px, also in a wide font (DejaVu
+    Sans) with letters a tenth wider. The row goes from edge to edge of the window for it. All stay in view: a row that
+    scrolls sideways would hide the last ones.
 32. **Delete account erases the diary's store itself** (C313, `eraseDiary` of `diarystore.js`), so also at the start box, in a
     tab beside the game and after a failed start. The other tab's diary goes back to before the first `setAccount` and
     writes nothing. What the browser could not erase is noted in `cm0102-diary-gone` and erased at the next visit.

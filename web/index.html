@@ -527,10 +527,12 @@
   #saves:has(#tactics[hidden]):has(#sets[hidden]) .tabs { display: none; }
   /* Seven tabs (Saves, Careers, Tactics, Training, Searches, Printouts, Databases): a second line when they do not fit, never cut. */
   #saves .tabs { flex-wrap: wrap; }
-  /* Seven tabs in two rows on a phone, in French too from 390 px: the row a little wider than the text below it, so that
-     the first tab's text stands above it. */
-  @media (max-width: 480px) { #saves .tabs { gap: 0; margin-inline: -7px; } #saves .tabs button { min-width: 44px; padding: 0 5px; font-size: 13px; }
-    #saves .tabs button:lang(fr) { padding: 0 4px; font-size: 12px; } }     /* the longest names, with room for a wider font */
+  /* Seven tabs in two rows on a phone, in every language from 390 px, also in a wide font (test/userfiles-check.mjs):
+     the row goes from edge to edge of the window (--pad: the window's own padding there), and the first tab's text stands
+     above the text below. French, whose names are the longest, has them a little smaller. */
+  @media (max-width: 480px) { #saves .tabs { gap: 0; margin-inline: calc(-1 * var(--pad)); padding-left: calc(var(--pad) - 5px); --pad: 22px; }
+    #saves .tabs button { justify-content: center; min-width: 44px; padding: 0 5px; font-size: 13px; }
+    #saves .tabs button:lang(fr) { padding: 0 3.5px; font-size: 12px; } }
   /* Four tabs in the Online window: on a phone in a longer language a label takes two lines, never cut. */
   #online .tabs [role="tab"] { flex: 0 1 auto; min-width: 0; white-space: normal; height: auto; }
   @media (max-width: 480px) { #online .tabs [role="tab"] { flex: 1 1 auto; padding: 0 4px; text-align: center; } }
