@@ -182,7 +182,8 @@ function join(x, y) {
 // stays, and the season is asked again another time.
 function settle(s, asked) {
   const gained = new Set(), stays = new Map(asked.map(([sk, ask]) => [sk, ask]));
-  const today = (k, x) => s[k]?.t === 2 && hasCup(s[k].f.trophies, x) && !(stays.has(k) && hasCup(stays.get(k), x));
+  const placed = new Set(Object.keys(s).filter((k) => s[k].t === 2));        // before a season that keeps one loses its t
+  const today = (k, x) => placed.has(k) && hasCup(s[k].f.trophies, x) && !(stays.has(k) && hasCup(stays.get(k), x));
   for (const [sk, ask, had] of [...asked].sort(([p], [q]) => (p < q ? -1 : 1))) {
     const cut = sk.indexOf('/'), club = sk.slice(cut), moved = [];
     for (const x of ask) {
