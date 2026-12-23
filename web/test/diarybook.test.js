@@ -53,7 +53,7 @@ function device({ idb = fakeIdb(), cloud = null, phone = false, memoryOnly = new
   const d = { FS, games, idb, timers, logs, reads, saving: false, now: T0, running: true, open: 0, most: 0, hold: null, queue };
   let tickNo = 0;
   d.put = (name, seasons, { place = 0, who = 'Tom Hartley', g = 2010200, ppl = {}, error = null } = {}) => {
-    games.set(name, { g, error, ppl, places: [{ ...placeOf(seasons, { place, name: who }) }] });
+    games.set(name, { g, error, ppl, places: [{ ...placeOf(seasons, { place, name: who }), g }] });
     FS.writeFile(`${DIR}/${name}`, name + ' '.repeat(++tickNo)); FS.utime(`${DIR}/${name}`, 0, T0 + tickNo * 60000);
   };
   d.openReader = (name) => {
@@ -672,6 +672,27 @@ test('C314: Delete of a save reads its career whole first; what still goes with 
   assert.deepEqual(await d.diary.keepWhole('new.sav'), { state: 'none' }, 'no finished season');
   await d.diary.remove(only(d).id);
   assert.deepEqual(await d.diary.keepWhole('a.sav'), { state: 'none' }, 'removed: nothing is promised');
+});
+
+// Argentina from December to May, a league before its play-offs: the finish is there, the final table not yet (C276).
+test('C276: a season that waits for its final table goes with its save, and Delete says which', async () => {
+  const late = (y) => ({ ...season(y), whole: false, lg: null, mark: 'f'.repeat(32) }), at = { g: 2004200 };
+  const ppl = Object.fromEntries(three.map((s) => [keyFor(s), people([[1, 'Mats Ekberg', 30, 59, 210, 1]], { g: 2004200 })]));
+  const d = await device().start();
+  d.put('first.sav', [late(2003)], at);
+  assert.deepEqual(await d.diary.keepWhole('first.sav'), { state: 'none', waits: ['2003/04'] }, 'the career is not in Careers yet');
+  assert.deepEqual(d.diary.list(), []);
+  d.put('copy.sav', [late(2003)], at);
+  await d.diary.refresh();
+  assert.deepEqual(await d.diary.keepWhole('first.sav'), { state: 'none' }, 'another save here has it too');
+  d.put('b.sav', [...three.slice(0, 2), late(2003)], { ...at, place: 1, who: 'Ann One', ppl });
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'whole', waits: ['2003/04'] });
+  // A later save of the career has the table: the season is in Careers.
+  d.put('c.sav', three, { place: 1, who: 'Ann One', g: 2005001, ppl });
+  await d.diary.refresh();
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'whole' });
+  await d.diary.remove(d.diary.list()[0].id);
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'none' }, 'removed: nothing is said');
 });
 
 test('C314: what can not be read before a Delete is never promised', async () => {

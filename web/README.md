@@ -3164,7 +3164,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
-  after the save is deleted; two clubs in one season, and the two halves of one; an iPhone that asks before the heavy read, and what Delete of a save
+  after the save is deleted; two clubs in one season, and the two halves of one; a season still without its final table; an iPhone that asks before the heavy read, and what Delete of a save
   says before and after it; no room for a note, a save that can't be read brought back; Delete account at the start box, in a
   tab beside the game and after a failed start; forty careers and sixty seasons, in German too.
 - `NODE_PATH=$(npm root -g) node web/test/careers-account-check.mjs` (the same build): the diary in the account, with the

@@ -130,7 +130,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   await p.click('.mat-mdc-menu-item');
   await p.click('#cm-ask-yes');
   check('Remove from the diary takes it off the list', await until(p, () => document.querySelectorAll('#careers .car').length === 2));
-  check('and out of the account, but for its code', await until(p, () => true) && await (async () => { for (let i = 0; i < 40; i++) { const x = cloud.kept.get(made.anna.rec.id); if (x && !JSON.stringify(x).includes('Lindqvist')) return true; await p.waitForTimeout(100); } return false; })());
+  check('and out of the account, but for its code', await (async () => { for (let i = 0; i < 40; i++) { const x = cloud.kept.get(made.anna.rec.id); if (x && !JSON.stringify(x).includes('Lindqvist')) return true; await p.waitForTimeout(100); } return false; })());
   await p.reload();
   await toGame(p);
   await writeSaves(p, made);
@@ -185,6 +185,19 @@ const openAnna = (p) => p.locator('#careers .car', { hasText: 'Anna Testa' }).lo
 const empty = () => inPage(PHONE, { label: 'nothing yet', cloud: cloudOf() }, async ({ p }) => {
   await openTab(p);
   check('nothing yet: when a career comes in', await until(p, () => /No careers yet[\s\S]*when its first season ends/.test(document.querySelector('#careers')?.innerText)), await text(p, '#careers'));
+});
+
+// Argentina in January: the season is over, but the game writes its final table only in May. Not in Careers yet, and both say so.
+const january = await builtSave({ ...halves({ pos: [3] }), tables: [], date: [2002, 13] });
+const waiting = () => inPage(PHONE, { label: 'a season without its final table', stored: true, saves: { 'January.sav': january } }, async ({ p }) => {
+  let asked = '';
+  p.on('dialog', (d) => { asked = d.message(); d.dismiss(); });
+  await openTab(p);
+  check('its career is not there yet: the empty screen says when it comes', await until(p, () => /No careers yet[\s\S]*the game has written the final table/.test(document.querySelector('#careers')?.innerText)), await text(p, '#careers'));
+  await p.click('#tab-saves');
+  await p.click('#saves-list tr:has-text("January.sav") button[data-more]');
+  await p.click('#saves-list tr:has-text("January.sav") button[data-delete]');
+  check('and Delete says which season goes with the save', await (async () => { for (let i = 0; i < 50 && !asked; i++) await p.waitForTimeout(100); return /final table of 2001\/02 yet.*goes with the save/.test(asked) && !/stays in Careers/.test(asked); })(), asked);
 });
 
 const phone = () => inPage(PHONE, { label: 'iPhone, a real save', stored: true, saves: { 'Harbour 2003.sav': real }, cloud: cloudOf() }, async ({ p }) => {
@@ -385,7 +398,7 @@ const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves:
 });
 
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, two, twoHalves, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+const parts = [legend, save, two, twoHalves, waiting, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();

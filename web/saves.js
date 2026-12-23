@@ -528,7 +528,7 @@ const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" s
 // pc: Download for the PC game (pcsave.js), or null: { access() (loader.js featureAccess('plain-pc-download')),
 // signIn() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
 // in its place. Returns redraw(): the list again (a change of account).
-// What Delete's question says of the save's career: { state, n, seasons } of diarybook.js keepWhole; null says nothing.
+// What Delete's question says of the save's career: { state, n, seasons, waits } of diarybook.js keepWhole; null says nothing.
 export function careerGoes({ state, n, seasons } = {}) {
   switch (state) {
     case 'whole': return { key: 'Its career stays in Careers.' };
@@ -541,6 +541,9 @@ export function careerGoes({ state, n, seasons } = {}) {
     default: return null;
   }
 }
+
+// The seasons that go with it, as the game has not written their final table yet (Argentina from December to May).
+export const careerWaits = ({ waits = [] } = {}) => (waits.length ? { key: 'The game has not written the final table of {season} yet, so that season is not in Careers and goes with the save.', vars: { season: waits.join(', ') } } : null);
 
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
   review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, keepCareer = () => null }) {
@@ -776,14 +779,14 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       if (kept) {
         d.disabled = true;
         const slow = setTimeout(() => say({ key: 'Reading the career of {name} into Careers first…', vars: { name: f.name } }), 300);
-        try { career = careerGoes(await kept); } catch (err) { log(`page: the career of ${f.name} before its delete: ${err.message}`); }
+        try { const c = await kept; career = [careerGoes(c), careerWaits(c)].filter(Boolean); } catch (err) { log(`page: the career of ${f.name} before its delete: ${err.message}`); }
         clearTimeout(slow);
         d.disabled = false;
         if (said?.m?.key === 'Reading the career of {name} into Careers first…') say('');
         if (document.activeElement === document.body) d.focus();
         if (!dialog.open) return;                              // closed meanwhile: no question out of nowhere
       }
-      if (!confirm(tx(ask) + (career ? `\n\n${tx(career)}` : ''))) return;
+      if (!confirm(tx(ask) + (career?.length ? `\n\n${career.map(tx).join(' ')}` : ''))) return;
       try {
         if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         FS.unlink(f.path);
