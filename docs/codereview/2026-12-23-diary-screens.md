@@ -25,6 +25,15 @@ German texts; the design, sections 5 to 9.
 - Severity: P2, privacy. How sure: run.
 - Fix: don't go through `diary` for this. Without one, empty the store for the account's id (`createDiaryStore({ log }).clear(id)`, with `account.me.user.id` from before the refresh) and drop `cm0102-diary-who`. A check: delete at the start box, then no key of that account is in cm0102-diary.
 
+### Fix agent answer
+
+Fixed on `claude/diary-screens` (951ab0d3).
+
+- `eraseDiary(id)` in diarystore.js empties the store for the account's id, taken before the request, whether or not the page has a diary; `cm0102-diary-who` goes too. loader.js calls it in every state.
+- A second hole of the same kind: the tab with the game still had the diary in memory and would have written it again at the next save. It is told now, and writes nothing until the page knows whose diary it is.
+- When the browser can't erase it at that moment, the id is noted in this browser and the diary is erased at the next visit.
+- Checks: careers-check "Delete account, at the start box / the game in another tab / a start that failed: nothing of its diary is left"; "C313" in diarybook.test.js, which failed before.
+
 ## C314: Delete of a save says "Its career stays in Careers." when most of it goes
 
 - Where: saves.js:758, `inDiary` in loader.js:2380.
@@ -36,6 +45,17 @@ German texts; the design, sections 5 to 9.
 - Severity: P2, a loss that can't be undone after a text that says there is none. How sure: run.
 - Fix: say it by what is still to read. `diary.toRead(id) > 0` for a career of this save, or the save changed since its look: "Careers has only part of its career: open it there first to keep results and players." Else the sentence as it is. The same in the list where results are missing.
 
+### Fix agent answer
+
+Fixed on `claude/diary-screens` (951ab0d3), as the orchestrator decided: the career is read whole first, then the question comes.
+
+- `diary.keepWhole(name)` looks at the save if it changed since its last look, reads what opening the career would read, and says what would still go. "Its career stays in Careers." comes only when nothing goes.
+- Else the question says which: seasons not read yet ("open the career in Careers first"), the last season's players not in the save before the summer, a save not read since it changed, one that can't be read, a full diary. A season that another save here has is not counted as lost.
+- A phone with the game running reads nothing heavy by itself: it gets the first of these. While the game saves nothing is waited for, else 20 seconds at most.
+- The list says "Open it once to keep its results and players too." where results are missing.
+- Found on the way: "Its career stays in Careers." was English in all languages, as the text scan reads only `key: '…'` in saves.js. All of these are in the nine tables now.
+- Checks: careers-check "iPhone: Delete says what goes with the save, and how to keep it" and "iPhone: once read, its career stays"; two tests "C314" in diarybook.test.js, which failed before.
+
 ## C315: "Kept in this browser." also when the browser keeps nothing
 
 - Where: note.ts, the line under the box; diarybook.js `writeDraft`, which only logs a failed write.
@@ -45,6 +65,14 @@ German texts; the design, sections 5 to 9.
 - Severity: P3. How sure: run.
 - Fix: let the diary say when a draft's last write failed (the season's `draft` or `status()`), and show "Not saved yet." alone then, as the design says for a browser without IndexedDB. For the long text: keep it whole, or cut the box too.
 
+### Fix agent answer
+
+Fixed on `claude/diary-screens` (951ab0d3).
+
+- The season's draft has `lost` when its last write failed. The box keeps the text and says "Your browser's storage is full, so this note is not kept: it goes when you leave the page", with what to do; another failure has its own words. Never "Kept in this browser" then.
+- A draft is kept whole to 20,000 characters, and the box takes no more than that.
+- Checks: careers-check "no room in the browser: the note is not said to be kept" and the two after it; "C315" in diarybook.test.js (failed before) and in the component tests.
+
 ## C316: a career brought back from a save that can't be read becomes a nameless, empty one
 
 - Where: diarybook.js `bringBack` empties the record before the save is read; list.ts and career.ts show what is left.
@@ -53,6 +81,16 @@ German texts; the design, sections 5 to 9.
 - For a moment the same row is there in every bringing back, until the save is read. When the game saves just then, that lasts 45 seconds or more.
 - Severity: P3, rare. How sure: run.
 - Fix: leave a career without seasons out of the list (`list()`), with the line "Reading…" or the error in its place, and keep it under "Bring back" until its first season is there.
+
+### Fix agent answer
+
+Fixed on `claude/diary-screens` (951ab0d3).
+
+- A career without a season is in no list and can't be opened, so it has no Share. While its save is read it stays under "Bring back a career" with "Reading…".
+- When the save can't be read, or the game saves just then, the career is removed again with its seasons' codes and the reason is said.
+- Checks: careers-check "bringing back from a save that can not be read says so" and "leaves no nameless career"; "C316" in diarybook.test.js, which failed before.
+
+**From the small points:** German "{clubs} und {n} weitere" is in. Left as they are: End and Home, the 40 KB at every start, a guest's notes at the sign-in (the design's second step).
 
 ## Small points (no answer needed)
 
@@ -122,6 +160,14 @@ The data's side is fixed on `claude/diary-seasons` (f414dadb); the words are the
 
 Run on the saves of 320, 370 and 740 days: `early` in May, gone when the players are put away. `needsPeople` comes back with a newer save, but see C271.
 
+### Fix agent answer (the screens)
+
+Fixed on `claude/diary-screens` (951ab0d3), with `claude/diary-seasons` 02f0943c merged in (C270 and C271 too: the list's reminder follows `wants[].from`).
+
+- The season says "The game adds this season's players to the save in the summer: open the career again then." in place of the two sentences; the hall says that not all are counted yet. Without the save both say that it went before the players were added.
+- The list keeps the reminder with the season's name, also after the career was opened in May. Delete names the season whose players aren't there yet.
+- Tests: the component tests "says of each fact…", "the hall of fame…" and "what a career in the list still needs of its save"; "C314" in diarybook.test.js has the early season.
+
 ## C268: a career in Argentina has two seasons of the same name, and never a top scorer
 
 - Where: words.ts, strip.ts and the picture (`label`); diary.js `peopleOf(s, twice)`.
@@ -149,6 +195,14 @@ Run: River Plate has two seasons with two halves each; 2001/02 Fernando Cavenagh
 The picture in ten and more boxes, French and German: "déc. 01", "Mai 02" fit. 1,372 unit tests (1,365 pass, 7 skipped), review-check and early-check all ok.
 
 **claude/diary-seasons at f414dadb: ready to merge.** C270 and C271 are small and can come after it; best before the screens show these fields.
+
+### Fix agent answer (the screens)
+
+Fixed on `claude/diary-screens` (951ab0d3).
+
+- "2002/03, first half" and "2002/03, second half" as the season's name, in the versions, in the note's label and in what a screen reader hears of the strip, in ten languages. The picture's months are f414dadb's.
+- The players stand on the second half under "Both halves of the season:", as they are the whole season's.
+- One gap closed in `careerView`: `totals.known` still counted halves, so "no trophies yet" and "in the seasons whose results are known" could be wrong. Test "C268: two halves of a season are known once the results of both are", which failed before.
 
 ## C270: one who had only the first half in Argentina gets the whole season's players
 
