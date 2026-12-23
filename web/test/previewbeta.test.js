@@ -95,7 +95,7 @@ test('an admins-only preview: a Club Legend is refused (and told it is for admin
   assert.equal((await (await legend('/api/me')).json()).user.level, 'legend', 'a Club Legend indeed');
   let r = await legend('/files.json');
   assert.equal(r.status, 403);
-  assert.deepEqual(await r.json(), { error: 'the preview is for admins now', preview: true, for: 'admins', signedIn: true, main: 'https://cm0102.app' });
+  assert.deepEqual(await r.json(), { error: 'the preview is for admins and its testers now', preview: true, for: 'admins', signedIn: true, main: 'https://cm0102.app' });
   r = await fetch(`${base}/files.json`);
   assert.equal((await r.json()).for, 'admins', 'signed out: the same');
   const admin = await signedIn({ sub: '6000001', email: ADMIN, email_verified: true, name: 'Admin' });

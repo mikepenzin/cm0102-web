@@ -15,9 +15,10 @@
 //   withdrawn release's number is not used again (the next build takes a new one): a site of that very number takes
 //   its saves as its own, so it is never locked out of the saves it makes itself; its start says so in the log.
 // - Who a preview is for (audience): a Bosman update (a release newer than the main site's) is for Club Legends and
-//   admins; a preview of the main site's own release is the owner's beta, for admins only. CM_PREVIEW_FOR (legends or
-//   admins, cloud-deploy.sh --preview --legends / --admins) says otherwise. Not knowing the main site's release, admins
-//   only. The main site offers the preview (current) only when it is for Club Legends.
+//   admins; a preview of the main site's own release is the owner's beta, for admins only (and the
+//   preview testers they let in, cloud.mjs isTester). CM_PREVIEW_FOR (legends or admins,
+//   cloud-deploy.sh --preview --legends / --admins) says otherwise. Not knowing the main site's release, admins only.
+//   The main site offers the preview (current) only when it is for Club Legends.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -79,7 +80,7 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
     channel,
     game,
     s3,
-    // The preview: 'legends' (Club Legends and admins) or 'admins' (admins only). See the top.
+    // The preview: 'legends' (Club Legends and admins) or 'admins' (admins and preview testers). See the top.
     async audience() {
       const m = await mainRelease();
       const newer = Boolean(m) && isNewer(game, m);

@@ -101,7 +101,7 @@ try {
   // restored by a click (the dialogs are accepted above).
   const stamp = '2026-12-13T07-10-00-000Z';
   for (const k of ['saves/7100002/a.gz', 'sets/7100002/s.zip']) await site.s3.put(`backup/7100002/${stamp}/${k}`, Buffer.from('x'), { type: 'application/octet-stream' });
-  await rowOf('free@example.com').click();
+  await rowOf('free@example.com').locator('td').first().click();       // not the row's middle: the buttons of its level are there
   await a.locator('#people [data-backups="7100002"]').click();
   await a.waitForSelector('#people [data-restore]');
   const line = (await a.locator('#people ul.browsers li', { hasText: 'UTC' }).textContent()).replace(/\s+/g, ' ');
@@ -659,7 +659,7 @@ try {
     await quietRow.waitFor({ timeout: 10000 }).catch(() => {});
     check('one click: All, and the match is there, marked as having no play recorded', await quietRow.count() === 1 && /no play recorded/.test(await quietRow.textContent())
       && await a.getAttribute('#kinds [data-kind="all"]', 'aria-pressed') === 'true', await quietRow.count() ? await quietRow.textContent() : 'not listed');
-    await quietRow.click();
+    await quietRow.locator('td').first().click();
     const quietDetail = await a.locator('#people tr.detail').textContent().catch(() => '');
     check('its detail: sign-up and last sign-in, "No play statistics recorded"', /Signed up/.test(quietDetail) && /Last sign-in/.test(quietDetail)
       && /No play statistics recorded/.test(quietDetail) && !/said No/.test(quietDetail) && !/visits/.test(quietDetail), quietDetail.slice(0, 200));
@@ -749,11 +749,11 @@ try {
     }
     // The owner's beta (a preview of the main site's release, admins only): a Club Legend gets its own box, no game.
     {
-      const { c, pg } = await accountTab(mes.legend, { error: 'the preview is for admins now', preview: true, for: 'admins', signedIn: true, main: 'https://cm0102.app' });
+      const { c, pg } = await accountTab(mes.legend, { error: 'the preview is for admins and its testers now', preview: true, for: 'admins', signedIn: true, main: 'https://cm0102.app' });
       await pg.waitForSelector('[data-preview="gate"]', { timeout: 20000 });
       const gate = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
-      check('the preview for admins only (the owner\'s beta): a Club Legend is told so, with the way back, and no game',
-        /a test version of the site, for admins only/.test(gate) && !/for Club Legends/.test(gate)
+      check('the preview for admins and testers only (the owner\'s beta): a Club Legend is told so, with the way back, and no game',
+        /a test version of the site, only for the people who test it/.test(gate) && /not one of the testers/.test(gate) && !/for Club Legends/.test(gate)
         && await pg.locator('a#preview-main').count() === 1 && !await pg.evaluate(() => Boolean(window.__fake)), gate.slice(0, 200));
       await c.close();
     }

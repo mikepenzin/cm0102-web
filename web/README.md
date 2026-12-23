@@ -1102,8 +1102,18 @@ has its row in "Features and their checks" as every other key.
 
 - It is also the owner's beta: a preview of the main site's own release is for admins only (preview.mjs `audience`;
   `cloud-deploy.sh --preview --legends / --admins` overrides), and a Club Legend there gets "This is a test version of
-  the site, for admins only" (files.json 403 `for: 'admins'`). The main site offers a link only to a newer release
-  not deployed `--admins`, decided from its own release (C42); `--legends` on the main site's release is refused. Tests: `test/previewbeta.test.js`, early-check.mjs ("the preview for admins only …").
+  the site, only for the people who test it." (files.json 403 `for: 'admins'`). The main site offers a link only to a newer release
+  not deployed `--admins`, decided from its own release (C42); `--legends` on the main site's release is refused. Tests: `test/previewbeta.test.js`, early-check.mjs ("the preview for admins and testers only …").
+- **Preview testers.** An admin can let one account in to that preview without making it an admin: the admin page, People,
+  "Let in as a preview tester" / "Take the preview access back" (`POST /api/admin/preview-tester { id, on }`, the checks of
+  the gift's route; no MCP tool). It is a file of its own, `testers/<id>.json { sub, by, at }` (`cloud.mjs` `setTester`),
+  never in the account record. `files.json` asks the store at each start of the page, the engine's and the game's files use
+  an answer up to a minute old; a store that does not answer lets no tester in. An account made after the file's `at` is no
+  tester: a main site of before this deletes an account and leaves the file. Deletion takes it (`deletionSteps`, `tester`).
+  It opens nothing else: no admin route, no pretended date, no level, and on the main site nothing. The page shows a
+  tester a notice once before the game (`files.json` `tester: true`; localStorage `cm0102-tester-told`), and keeps it in
+  Help. A `'legends'` preview (a Bosman update) stays for Club Legends and admins. Tests: `test/previewtester.test.js`,
+  previewtester-check.mjs.
 - The preview's game is for a signed-in Club Legend or admin (`files.json`, `/engine/`, `/game/` answer the others 403
   `{ preview: true, signedIn, main }`, and the page shows its box with Sign in and Back to the main site).
 - On the main site, while a preview of a newer release runs (`/api/me` `preview: { url, game, since }`), Settings,
@@ -3359,6 +3369,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free
   player's locked database (its day, no Get), unlocked without a reload when the player becomes a Club Legend (the
   badge, Get), and the account dialog's level.
+- `NODE_PATH=$(npm root -g) node web/test/previewtester-check.mjs [screenshot folder]`: a preview tester on a server that
+  is the preview, for admins only: an admin, a stranger and a tester; the gate's words, letting in and taking back on the
+  admin page, the notice once and in Help, and what of an admin's the tester does not get.
 - `NODE_PATH=$(npm root -g) node web/test/end-check.mjs`: the end of the game after a save it refused (the runtime's
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:

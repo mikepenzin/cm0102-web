@@ -31,8 +31,9 @@ const EXAMPLE_JPEGS = [
 // backgroundSet: true: a published set of the backgrounds, "Example grounds", of two pictures (EXAMPLE_JPEGS) with their
 // thumbnails; its id is 00000000000000b0, the pictures' 00000000000000c0 and 00000000000000c1.
 // appDir: a build of the Angular screens (web/build-app.mjs); the server's own folder, web/app/dist, without it.
+// preview: 'an email': the site as the preview (CM_CHANNEL=preview) for admins only, that email the admin.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
-export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
+export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, preview = null } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -56,7 +57,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
   const coffee = process.env.CM_COFFEE_URL || 'https://buymeacoffee.com';
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const early = createEarly({ s3, features });
-  const cloud = createCloud({ s3, early,
+  const cloud = createCloud({ s3, early, ...(preview ? { isAdmin: (e) => e === preview, pretendOn: true } : {}),
     clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'v'.repeat(40), google: google.google, price: '$5 a month',
     coffee: { secret: 'video', url: `${coffee.replace(/\/+$/, '')}/membership`, levels: levelsFromEnv({}) }, log: () => {} });
   // The database library, with three databases as the admin page would add them (library.mjs: the index and the zips).
@@ -98,7 +99,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     port = probe.address().port;
     await new Promise((r) => probe.close(r));
   }
-  const server = createApp({ yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
+  const server = createApp({ ...(preview ? { channel: 'preview', previewAudience: async () => 'admins', admins: [preview] } : {}), yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
     stats, statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online, appDir,
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));

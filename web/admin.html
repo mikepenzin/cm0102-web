@@ -760,6 +760,8 @@ $('people').onclick = (e) => {
   if (give_) { e.stopPropagation(); give(give_.dataset.give, give_.dataset.giveLevel); return; }
   const back = e.target.closest('[data-take-back]');
   if (back) { e.stopPropagation(); give(back.dataset.takeBack, null); return; }
+  const tst = e.target.closest('[data-tester]');
+  if (tst) { e.stopPropagation(); setTester(tst.dataset.tester, tst.dataset.on === '1'); return; }
   const errs = e.target.closest('[data-their-errors]');
   if (errs) { showErrorsOf(errs.dataset.theirErrors); return; }
   const bk = e.target.closest('[data-backups]');
@@ -777,7 +779,8 @@ $('people').onclick = (e) => {
 };
 
 // The account's level (the server reads each account record; cloud.mjs planOfSub): where it comes from (paid, a gift,
-// an admin, the server's list), and the buttons that give Squad Player or Club Legend, or take a gift back.
+// an admin, the server's list), and the buttons that give Squad Player or Club Legend, or take a gift back; and whether an
+// admin let the account in to the preview (p.tester, cloud.mjs setTester), which is no level.
 function planCell(p) {
   if (p.kind !== 'account') return '';
   const pl = p.plan;
@@ -796,8 +799,22 @@ function planCell(p) {
   lines.sort((x, y) => rankOf(y[0]) - rankOf(x[0]));
   const buttons = [pl.givenLevel ? `<button class="give small" data-take-back="${esc(p.id)}">Take back</button>` : '',
     ...['squad', 'legend'].filter((l) => rankOf(l) > rankOf(base)).map((l) =>
-      `<button class="give small primary" data-give="${esc(p.id)}" data-give-level="${l}">Give ${LEVEL_NAME[l]}</button>`)].join('');
-  return `${lines.map(([l, text]) => `<span class="lv ${tone(l)}">${text}</span>`).join('')}${buttons}`;
+      `<button class="give small primary" data-give="${esc(p.id)}" data-give-level="${l}">Give ${LEVEL_NAME[l]}</button>`),
+    pl.admin && !p.tester ? '' : `<button class="give small" data-tester="${esc(p.id)}" data-on="${p.tester ? 0 : 1}">${p.tester ? 'Take the preview access back' : 'Let in as a preview tester'}</button>`].join('');
+  return `${lines.map(([l, text]) => `<span class="lv ${tone(l)}">${text}</span>`).join('')}${
+    p.tester ? `<span class="lv good">Preview tester · ${esc(day(p.tester))}</span>` : ''}${buttons}`;
+}
+
+async function setTester(id, on) {
+  const p = data.people.find((x) => x.id === id), who = p?.email ?? id;
+  if (!confirm(on ? `Let ${who} in as a preview tester? Signed in, they can play on the preview while it is for admins only. They get no admin rights and no level. Their cloud saves there are the ones of the main site.`
+    : `Take the preview access of ${who} back? The preview is shut to them from their next page load there. Their account and saves stay.`)) return;
+  const r = await fetch('/api/admin/preview-tester', { method: 'POST', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ id, on }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { alert(`Not changed: ${j.error ?? `the server answered ${r.status}`}`); return; }
+  if (p) p.tester = j.tester;
+  renderPeople();
 }
 
 async function give(id, level) {
