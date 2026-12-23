@@ -232,14 +232,22 @@ test('the cloud is full: the way out that the page names works, also with this v
   assert.ok(!cloudHas(s));
 });
 
-test('Delete of a save that was removed from the cloud before takes what is kept from another device too', async (t) => {
+test('Delete of a save that is only here takes what is kept of it, never the save that the cloud has under that name (review C428)', async (t) => {
   const s = await evening(t);
   await s.a.run();
+  await s.b.run();
   await s.a.sync.remove(NAME);
   assert.equal(kept(s).length, 1);
-  await s.a.sync.remove(NAME, { deleted: true });
-  assert.deepEqual(kept(s), []);
+  s.b.save(fakeSaveBytes(4), T + 2 * 3600e3); await s.b.run();       // the phone plays on: its save goes up
+  assert.ok(cloudHas(s).equals(fakeSaveBytes(4)));
+  // One more version is kept since, which this page does not know and its question did not name.
+  const later = `backup/${USER}/2026-12-22T00-00-00-000Z/replaced/saves/${USER}/${Buffer.from(NAME).toString('base64url')}.gz`;
+  await s.s3.put(later, gzipSync('x'));
+  await s.a.sync.forgetReplaced(NAME);
+  assert.deepEqual(kept(s), [later]);
   assert.deepEqual(s.a.sync.replaced(NAME), []);
+  assert.ok(cloudHas(s).equals(fakeSaveBytes(4)), 'the phone\'s save is in the cloud');
+  assert.ok(![...s.store.objects.keys()].some((k) => k.startsWith('deleted/')), 'no marker of a deletion');
 });
 
 test('no connection, or a store that fails: an error, and the version stays kept', async (t) => {

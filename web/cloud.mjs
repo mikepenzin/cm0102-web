@@ -1227,6 +1227,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function listReplaced(sub) {
     return Promise.all((await replacedOf(sub)).map(async ({ key }) => ({ name: nameOf(key), ...await stampOfKept(key) })));
   }
+  // POST /api/saves/<name>?forget=1 { at: [stamps] }: those replaced versions of the save go, nothing else (account.js forgetReplaced).
+  async function playerForgets(req, res, user, name) {
+    const body = await readBody(req, 4096).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    const stamps = Array.isArray(body?.at) ? body.at : [];
+    for (const o of await replacedOf(user.sub)) if (o.key.endsWith(`/${saveKey(user.sub, name)}`) && stamps.includes(o.key.split('/')[2])) await s3.delete(o.key);
+    send(res, 204);
+  }
   // POST /api/saves/<name>?back=<at> { taken }: the player's own way back.
   async function playerBringsBack(req, res, user, name, at) {
     const body = await readBody(req, 64 << 10).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
@@ -1934,6 +1941,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       try { name = decodeURIComponent(path.slice('/api/saves/'.length)); } catch { name = null; }
       if (!validSaveName(name)) { req.resume(); send(res, 400, { error: 'not a save name' }); return; }
       if (url.searchParams.has('back') && method === 'POST') return playerBringsBack(req, res, user, name, url.searchParams.get('back'));
+      if (url.searchParams.has('forget') && method === 'POST') return playerForgets(req, res, user, name);
       if (url.searchParams.has('unsent') && method === 'POST') return writeNote(req, res, user, name);
       if (url.searchParams.has('direct')) {
         const how = url.searchParams.get('direct'), body = await directBody(req, method), step = () => directSave(req, res, user, name, how, method, body);
