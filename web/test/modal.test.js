@@ -5,7 +5,7 @@ import { openModal } from '../modal.js';
 
 const fake = (open = false) => {
   const calls = [];
-  return { open, tabIndex: 0, calls, showModal() { this.open = true; calls.push('showModal'); }, focus(o) { calls.push(['focus', o?.preventScroll]); },
+  return { open, tabIndex: 0, dataset: {}, calls, showModal() { this.open = true; calls.push('showModal'); }, focus(o) { calls.push(['focus', o?.preventScroll]); },
     dispatchEvent: (e) => { calls.push(e.type); } };
 };
 
