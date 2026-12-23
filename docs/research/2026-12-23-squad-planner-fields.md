@@ -100,8 +100,10 @@ A disposable game of Rosenborg (Norway, with Brazil, Finland and England), on 9 
 - Bans: 11 bodies, 137 bans, one place fits. 112 players are banned for matches from now, 12 for matches from a later day.
 - One ban of days: the world-wide one of slot 3 (body 0, 90 days from 1 January 2002, bit 2 of +0x13 set), over on 1 April
   2002. The game's own Injuries & Bans tab says "2 months global ban (Misconduct)" for him.
+- Two of the twelve bans to come, in the game's own Injuries & Bans tab: "1 match English ban starting on 17.2.02 (5 yellow
+  cards)" (Beckham, Manchester United) and "3 match English ban starting on 17.2.02 (Red card)" (Watson, Everton). The planner
+  reads the same matches and the same day for both.
 
 ## Not confirmed
 
 - A ban of days that is not world-wide: none in either save, and no caller that makes one was looked for.
-- The twelve bans to come were not compared with the game's screen.
