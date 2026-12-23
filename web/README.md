@@ -1200,6 +1200,9 @@ editions of a cup can end for a club in one (won in March, out of the next one i
 the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that
 year against the row's other finalist; of several, one whose last match the row's winner did not lose, the earliest; with
 none against the finalist, the year's only run, else the last. So a cup stays in its season however late the save is read.
+The database has the winners of the year a new game begins in too, from before its first match (review C264): a row of the
+save's first season counts only with its final, the club's run that ended against the other finalist with no match of two other clubs
+in that competition from 6 days before to 60 after. Without one it is the database's, and no season is given it.
 
 **Share** goes as a song does from Spotify: the text with a link, and the app it goes to (WhatsApp, X, Discord,
 iMessage, Reddit) shows the picture as the link's preview (`shares.mjs`). The page sends the picture (JPEG) with its

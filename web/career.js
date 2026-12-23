@@ -306,12 +306,21 @@ export class Career {
   // against the finalist (a competition without a final): the year's only run; of several, the last (not known which).
   finalRun(club, comp, year, other, won) { return this.finalRuns(club, comp, year, other, won)[0]; }
 
-  // That run first, then whether it is sure: the one run whose last match was the row's final.
+  // That run first, then whether it is sure: the one run whose last match was the row's final. The database has the winners
+  // of the year a new game begins in too, from before its first match (review C264): a row of that year counts only with
+  // its final, and is the database's without one (as savepieces.js placed).
   finalRuns(club, comp, year, other, won) {
-    const ended = this.runs(club, comp).filter((r) => r.at(-1).year === year);
-    const finals = ended.filter((r) => r.at(-1).home === other || r.at(-1).away === other);
+    const first = this.databaseYear(year), ended = this.runs(club, comp).filter((r) => r.at(-1).year === year);
+    const finals = ended.filter((r) => (r.at(-1).home === other || r.at(-1).away === other) && (!first || this.isFinal(r.at(-1))));
     const fits = finals.filter((r) => { const g = r.at(-1), ahead = (g.home === club ? 1 : -1) * (g.hg - g.ag); return won ? ahead >= 0 : ahead <= 0; });
-    return [fits[0] ?? finals[0] ?? ended.at(-1), fits.length === 1];
+    return [fits[0] ?? finals[0] ?? (first ? undefined : ended.at(-1)), fits.length === 1];
+  }
+  // Whether a trophy's year is the save's first season: some of its rows can be the database's.
+  databaseYear(year) { return year === this._firstYear; }
+  // Whether a match was its competition's last: no two other clubs played in it from a week before to BREAK days after.
+  isFinal(m) {
+    const pair = (x) => (x.home === m.home && x.away === m.away) || (x.home === m.away && x.away === m.home);
+    return !this.fixtures().some((x) => x.comp === m.comp && !pair(x) && x.ord >= m.ord - 6 && x.ord <= m.ord + BREAK);
   }
 
   // The club's trophies and finals lost in a season (one of seasons()): [{ comp, compName, won }], the won first. A row
@@ -369,6 +378,7 @@ export class Career {
       const comp = dv.getInt32(o + 4, true), year = dv.getUint16(o + 8, true), first = dv.getInt32(o + 0x0a, true), second = dv.getInt32(o + 0x0e, true);
       if ((first !== club && second !== club) || !years.includes(year)) continue;
       const won = first === club, [run, sure] = this.finalRuns(club, comp, year, won ? second : first, won);
+      if (!run && this.databaseYear(year)) continue;             // the database's: nobody's season is short of it
       if (!sure || taken.has(run)) out.add(this.compName(comp));
       taken.add(run);
     }
