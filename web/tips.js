@@ -15,6 +15,7 @@ export function tips(root) {
   const mouse = (e) => e.pointerType === 'mouse' && !(press.finger && e.timeStamp - press.when < 1000);
   const of = (e) => e.target?.closest?.('[data-tip]') ?? null;
   const close = () => {
+    bubble?.parentElement?.removeEventListener('cancel', cancel);
     bubble?.remove();
     at = bubble = null;
     document.removeEventListener('pointerdown', outside, true);
@@ -24,7 +25,9 @@ export function tips(root) {
   const outside = (e) => { if (of(e) !== at) close(); };
   // Scrolled away from its picture; a scroll that moves nothing (a phone's own at a tap) leaves it.
   const moved = () => { const box = at.getBoundingClientRect(); if (Math.abs(box.left - place.x) + Math.abs(box.top - place.y) > 4) close(); };
-  // The first Escape is the bubble's: the window it is in stays open.
+  // The first Escape is the bubble's: the window it is in stays open. Outside an Angular screen keyboard.js keeps the key from
+  // here, and the window's cancel says it.
+  const cancel = (e) => { e.preventDefault(); close(); };
   const escape = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   const open = (host) => {
     if (at === host) return;
@@ -37,6 +40,7 @@ export function tips(root) {
     bubble.textContent = host.dataset.tip || tipsOf.get(host.parentElement)?.(host) || '';
     bubble.style.cssText = 'position:fixed;left:0;top:0;z-index:5;max-width:min(260px,calc(100vw - 16px));padding:5px 9px;border-radius:6px;background:var(--text);color:var(--bg);font-size:13px;line-height:1.35;overflow-wrap:anywhere;pointer-events:none';
     (root.closest('dialog') ?? document.body).append(bubble);
+    bubble.parentElement.addEventListener('cancel', cancel);
     // Under the middle of the picture, so that the line above it stays readable, or over it where there is no room (panel's
     // foot, the window's edge); never past the panel's edge.
     const box = host.getBoundingClientRect(); place = { x: box.left, y: box.top };

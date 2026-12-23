@@ -127,6 +127,19 @@ try {
         '3 games: 1 won, 1 drawn, 1 lost', '1st, 78 points'].every((w) => text.includes(w)), text.replace(/\s+/g, ' ').slice(0, 600));
     check(`${label}: the club's row is marked in the table`, (await p.textContent('#review .rv-table tr.me')).includes('Juventus'));
     await shot(p, `${label}-review`);
+    if (!touch) {
+      const cup = p.locator('#review .rv-cup'), said = () => p.locator('#review .cd-tip').allInnerTexts().then((l) => l.join('|'));
+      await cup.waitFor({ timeout: 5000 }).catch(() => {});
+      await cup.hover();
+      check('computer: the mouse over a trophy shows its name', (await said()) === 'Champions: Serie A', await said());
+      await p.mouse.move(5, 5);
+      check('computer: and away from it nothing', (await said()) === '', await said());
+      await p.focus('#review [data-review-back]');
+      await p.keyboard.press('Tab');
+      check('computer: the keyboard on a trophy shows its name', (await said()) === 'Champions: Serie A', await said());
+      await p.keyboard.press('Escape');
+      check('computer: Escape closes the name, not the review', (await said()) === '' && await p.isVisible('#review[open]'));
+    }
     await p.click('#review [data-review-picture]');
     await p.waitForSelector('#review .rv-picture canvas');
     const size = await p.$eval('#review .rv-picture canvas', (c) => [c.width, c.height]);
@@ -496,12 +509,25 @@ try {
     await shot(tp, `table-${width}-large`);
     await style.evaluate((s) => s.remove());
     const row = await tp.$$eval('#review .rv-trophies .rv-cup', (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label'), x: r.left, y: r.top, w: r.width, h: r.height, drawn: b.querySelector('img')?.naturalWidth > 0 }; }));
-    check(`${width} px: the trophies won are pictures, the league first, with their names`, row.map((x) => x.name).join('|') === 'Champions: English Premier Division|Copa Testa|English FA Cup|English League Cup'
+    check(`${width} px: the trophies won are pictures, the league first, with their names`, row.map((x) => x.name).join('|') === 'Champions: English Premier Division|English FA Cup|Copa Testa|English League Cup'
       && row.every((x) => x.drawn && x.w >= 44 && x.h >= 44) && !(await tp.$('#review .rv-trophy')), JSON.stringify(row));
     const said = [];
     for (const x of row) { await tp.touchscreen.tap(x.x + x.w / 2, x.y + x.h / 2); said.push(await tp.locator('#review .cd-tip').innerText({ timeout: 1000 }).catch(() => '')); }
     check(`${width} px: a tap on each shows its name`, said.length === 4 && said.join('|') === row.map((x) => x.name).join('|'), said.join('|'));
     check(`${width} px: no page errors`, errors.length === 0, errors.join(' | '));
+    await c.close();
+  }
+  // The file of the pictures can't be had: the names in words, as before.
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    await c.route('**/trophyart.js', (r) => r.abort());
+    const { p: np } = await pageWith(c, null);
+    await np.click('#saves-open');
+    await np.click(`${JUVE_ROW} button[data-review]`);
+    await np.waitForSelector('#review [data-review-year="2001"]', { timeout: 15000 });
+    await np.click('#review [data-review-year="2001"]');
+    await np.waitForSelector('#review .rv-facts');
+    check('without the pictures: the trophy in words', (await np.locator('#review .rv-trophies').innerText()) === 'Serie A' && !(await np.$('#review .rv-cup')));
     await c.close();
   }
   // German, Dutch, French and Spanish (the longest labels) on a small phone (360 px; CI's fonts are wider than a
