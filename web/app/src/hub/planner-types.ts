@@ -12,10 +12,10 @@ export type Loan = { in: true; out?: undefined; club: string; end: Day | null } 
 export interface Ban { matches?: number; days?: number; from?: Day }
 export interface Player {
   row: number; name: string; age: number; ability: number; reserve: boolean;
-  places: { group: GroupKey; rating: number; side: number }[];
+  places: { group: GroupKey; rating: number; side: number; equal: boolean }[];
   end: Day | null; ends: 'this' | 'next' | null; loan: Loan | null; injury: 'injured' | 'recovering' | null; ban: Ban | null;
 }
-export interface Placed extends Player { rating: number; cover: boolean; best: GroupKey }
+export interface Placed extends Player { rating: number; equal: boolean; cover: boolean; best: GroupKey }
 export interface Group { key: GroupKey; players: Placed[] }
 export interface Gap { group: GroupKey; gap: 'none' | 'cover' | 'one' | 'leaving' | 'old'; player?: string; others?: number }
 export interface Plan { groups: Group[]; gaps: Gap[] }

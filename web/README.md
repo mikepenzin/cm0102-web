@@ -1381,12 +1381,14 @@ Scout): the squad of the human manager's club by position and side, and its gaps
   `planner-words.ts` its sentences.
 - What it takes of the page is `plannerPart` in `loader.js`: `member()` is the one place that makes it a part of Membership
   (`() => true` there gives it to everyone), `ability()` is false with the game's option Show attributes as: Hidden.
-- A player stands under his best position (the highest rating, then the better side), and is cover in every other position
-  from 15, as the Scout counts them. The number is his current ability, the first number of the Players list.
+- A player stands under his best position (the highest rating, then the better side, then the middle of the pitch from the
+  back), and is cover in every other position from 15, as the Scout counts them. The number is his current ability, the first
+  number of the Players list.
 - A season ends on 30 June, and a contract that ends in the July after it counts with it; in a league of one calendar year
   (`seasonrules.js` SUMMER) on 31 December, with the January after.
 - The gaps are the first team's; the reserves show on request, and a player out on loan always. One gap a position, the
-  worst: nobody, nobody first (someone can cover), only one, every contract or loan ends this season, nobody under 30.
+  worst: nobody, nobody first (nobody plays there as well as in his best place, but someone can cover), only one, every
+  contract or loan ends this season, nobody under 30.
 - Injuries and bans come from `unavailable.js`. A ban from his national team's matches alone does not count; one by time is
   only "Banned", for the game says how long it takes only roughly.
 - A player opens his form in the tab Players; Back there leads to the Planner again, with him in view.
