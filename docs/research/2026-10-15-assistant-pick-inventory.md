@@ -200,6 +200,16 @@ Captain: `FUN_006e1940(players, count)`, thiscall on a side, `ret 8`, reads only
 - Which fitness word is match fitness.
 - Current ability offset (inference only).
 - Number of substitutes without a fixture.
-- The rules that `FUN_008cf880`, `FUN_008cf5e0` and `FUN_006e8910` apply.
+- The rules that `FUN_008cf5e0` and `FUN_006e8910` apply.
 - Indirect calls were not followed in the random check.
 - The squad screen build 0x454900 was not traced.
+
+## The limit of the match squad (23 December 2026)
+
+The Assistant's three picks did not look at the limit on foreign, non-EU or older players, so the game could refuse the picked squad at Continue Game (0x7272cd, "You have selected 4 non-EU players in the squad"). Now they stay inside it.
+
+- **The check:** 0x8cf880, thiscall on `[0xde1f54]`, args club, fixture, text (0 for none), 20 staff, unused, record; `ret 0x18`. It takes the rule from 0x8cf7e0 and counts the eleven and the named substitutes (0x8cf8cf). Record: +0 the kind (0 none, 1 non-EU, 2 foreign, 3 older than +1), +2 and +3 the count in the eleven and on the bench, +4 both, +5 the limit. With no rule it returns before it writes the record (0x8cf8a3). It only reads.
+- **The reserves:** the limit on older players exists only in the reserve competition `[0x9cf684]`: Scotland 3 over 21 (0x7f64fb), Turkey none (0x902219). For their pick the runtime asks for the next match of the reserves (last argument of 0x5acbe0: 0) and uses it for the limit alone. The game adds a reserve match only about two days before its day (`ReserveComp::schedule_reserve_fixtures` 0x7e6380), so earlier there is no limit to see. Seen in a Scottish game on 23 August 2001, Celtic v Hibernian: `picker_check.py --reserves --limited` finds 3 of 3 players over 21; without the change no limit.
+- **The runtime** (`match_limit`, picker.c) asks it for each candidate alone, so a rule that lifts the limit lifts it here too.
+- **The computer's clubs** have their own pick, `MATCH_MAN` 0x6dbc50, which asks the same check and picks again (0x6dd47b, 0x6dd615). It is not touched. Best XI and the squad depth still show a club's best players, whatever the next match allows.
+- **Proof:** `tests/smoke/picker_check.py <program> <game> <save> --limited`, from a save whose next match has a limit that matters. `--limit n` plays it with another limit.
