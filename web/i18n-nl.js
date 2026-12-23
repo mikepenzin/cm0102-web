@@ -713,6 +713,7 @@ export default {
   "For example: I loaded my save and the game stopped.": "Bijvoorbeeld: ik laadde mijn save en het spel stopte.",
   "Loaded in the game now? Save here, then load it again in the game: saving in the game first would undo these changes.": "Nu in het spel geladen? Sla hier op en laad hem daarna opnieuw in het spel: eerst in het spel opslaan zou deze wijzigingen ongedaan maken.",
   "{name} is as he was.": "{name} is weer zoals hij was.",
+  "{name} is as he was. Save the game file to keep the changes.": "{name} is weer zoals hij was. Gebruik Spelbestand opslaan om de wijzigingen te bewaren.",
   "Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.": "Club Legend: vroege toegang tot nieuwe seizoenen en functies, Cloudsaves en de volledige Scout.",
   "Squad Player: Cloud Saves and the full Scout.": "Squad Player: Cloudsaves en de volledige Scout.",
   "Supporter: thank you for the support.": "Supporter: bedankt voor je steun.",

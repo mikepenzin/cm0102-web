@@ -384,6 +384,8 @@ try {
       return s.right <= b.left + 0.5 && l.querySelector('span').scrollWidth <= l.querySelector('span').clientWidth + 1; }));
     const kitsEn = await kitsClear();
     await p.evaluate(async () => { const m = await import('/i18n.js'); await m.setLanguage('de', { keep: false }); });
+    check('a language chosen with a club open: the club in it, not a new player\'s form', await p.waitForFunction(() => /Ausweich/.test(document.getElementById('editor-form').textContent)
+      && document.querySelector('#editor-form h3')?.textContent === 'Juventus', null, { timeout: 5000 }).then(() => true, () => false), (await p.textContent('#editor-form')).slice(0, 60));
     await p.locator('#clubs-results [data-club]').first().click();
     await p.waitForFunction(() => /Ausweich/.test(document.getElementById('editor-form').textContent));
     check('Clubs: every Kits label clear of its colour box, in English and German', kitsEn && await kitsClear(),
@@ -474,6 +476,11 @@ try {
     await p.locator('#editor-managers [data-mgr]').first().click();
     await p.waitForSelector('#editor-form [data-attr]', { timeout: 10000 }).catch(() => {});
     check('Managers: his attributes open in the right-hand panel', /Klaus Kastelmann/.test(await p.textContent('#editor-form h3')));
+    await p.evaluate(async () => { const m = await import('/i18n.js'); await m.setLanguage('de', { keep: false }); });
+    check('a language chosen with a manager open: his panel in it', await p.waitForFunction(() => /Klaus Kastelmann/.test(document.querySelector('#editor-form h3')?.textContent)
+      && /Taktik/.test(document.getElementById('editor-form').textContent), null, { timeout: 5000 }).then(() => true, () => false), (await p.textContent('#editor-form')).slice(0, 60));
+    await p.evaluate(async () => { const m = await import('/i18n.js'); await m.setLanguage('en', { keep: false }); });
+    await p.waitForFunction(() => document.querySelector('#editor-form [data-attr]') && /Tactical/.test(document.getElementById('editor-form').textContent));
     const klaus = await p.$$eval('#editor-form [data-attr]', (v) => Object.fromEntries(v.map((x) => [x.dataset.attr, x.value])));
     check('Managers: the twelve attributes, Adaptability and Determination from the staff row, a relative one rated',
       Object.keys(klaus).length === 12 && klaus.Adaptability === '12' && klaus.Determination === '14' && klaus['Tactical Knowledge'] === '20', JSON.stringify(klaus));

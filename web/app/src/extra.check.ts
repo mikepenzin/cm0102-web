@@ -3,5 +3,6 @@ import type { Screens } from './screens';
 
 export const EXTRA: Screens = {
   sample: () => import('./sample/sample').then((m) => m.Sample),
+  'hub-sample': () => import('./sample/hub-sample').then((m) => m.HubSample),
   sample2: () => import('./sample/sample2').then((m) => m.Sample2),
 };
