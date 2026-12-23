@@ -101,6 +101,17 @@ The condition on `unplaced` is right. 40,000 random careers beside main's module
 - Fix: when the save has every league match of the season (`full`), compare with the club's goals in all its matches of that competition, not with the table's; and take more goals found than that as nobody missing.
   A player who is gone can only make it fewer.
 
+### Fix agent answer
+
+Fixed in 17c7e1ce and a99879fb, the way you name. Test that failed first: "play-off goals are the players' league goals too ... (C263)" in `web/test/career.test.js`.
+
+- With `full`, the players' goals are compared with the club's goals in all its matches of that league; more found than that is nobody missing. Without every match, the table's goals count as before.
+  Where the table has more than the matches (Japan's extra time, as the diary's reader found), the table's number counts.
+- That also finds a doubt the play-offs had hidden: table 18, play-offs 7, players 20 is five goals gone.
+- The line now says "the club scored {total}" for "the table has {total}", as the number can be the play-offs' too. All ten languages.
+
+9323c7ec merges main. In web/review.js the share link's key keeps the club (`shareItem`), with a check that failed without it ("a share link for each club").
+
 ## C264: a cup from before the game began is given to the manager's first season (also on the live site today)
 
 - Where: web/career.js `finalRun` (`?? ended.at(-1)`).
