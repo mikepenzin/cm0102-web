@@ -76,6 +76,7 @@ Android phone was at hand. It fits the fresh breadcrumbs (5 to 9 s) in most of p
 | reload, tab closed | nothing | nothing |
 | tab killed on screen (also after it came back) | sudden stop | sudden stop |
 | tab killed in the background, frozen or not | log line only | log line only |
+| tab killed on screen after the note's database was closed in the background | sudden stop | sudden stop |
 | whole browser killed on screen | sudden stop | sudden stop |
 | whole browser killed 0.3 s after it went to the background | **sudden stop** | log line only |
 | the same, 15 s after | **sudden stop** | log line only |
@@ -90,6 +91,9 @@ own Urgent Discard of the hidden tab (nothing), the browser quit in the usual wa
 committed at once. The next visit reads it beside the mark. What a player sees does not change: the start box's "Your phone
 closed the game while it was in the background" still comes only where the mark itself says so, and a cloud save that was
 coming still stays in the cloud. Admins will see fewer sudden stops, from the same players.
+
+A browser may close the note's database while the page is in the background (review C324). The next word opens it again, and a
+mark that was alive after the note is believed over the note, so a stop on screen after that is still reported.
 
 A stop on screen is reported as before. Not covered: a phone that kills Chrome before the page hears that it is hidden.
 

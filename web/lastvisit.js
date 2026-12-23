@@ -45,15 +45,34 @@ const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 // Opened at the page's start, so that a note at pagehide has only to be put. Diagnostics: any failure is no note.
 const NOTE_DB = 'cm0102-lastnote', NOTE_STORE = 's';
 export function createLastNote({ idb = globalThis.indexedDB, now = () => Date.now() } = {}) {
-  let db = null;
-  const opened = new Promise((ok) => {
+  let db = null, opening = null, want = null;
+  // One opening at a time. Browsers close a page's database by themselves (WebKit in the background, Chrome on Android for
+  // memory: diarystore.js, vault.js), so the next word opens it again (review C324).
+  const open = () => (opening ??= new Promise((ok) => {
     try {
       const r = idb.open(NOTE_DB, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(NOTE_STORE);
-      r.onsuccess = () => { db = r.result; db.onversionchange = () => { db?.close(); db = null; }; db.onclose = () => { db = null; }; ok(); };
+      r.onsuccess = () => {
+        const d = r.result;
+        d.onversionchange = () => { d.close(); if (db === d) db = null; };
+        d.onclose = () => { if (db === d) db = null; };
+        db = d; ok();
+      };
       r.onerror = (e) => { e?.preventDefault?.(); ok(); };
     } catch { ok(); }
-  });
+  }).then(() => { opening = null; }));
+  // The newest word not yet written. again: the database may have closed without a word.
+  const put = (again) => {
+    if (!want) return;
+    try {
+      const t = db.transaction(NOTE_STORE, 'readwrite');
+      t.onabort = t.onerror = (e) => e?.preventDefault?.();
+      t.objectStore(NOTE_STORE).put(want, 'last');
+      t.commit?.();                                    // at once: the page may be gone before the request's answer
+      want = null;
+    } catch { if (again) { if (!opening) db = null; open().then(() => put(false)); } }
+  };
+  const opened = open();
   // The note as this page found it, read before the page writes one of its own.
   const found = opened.then(() => new Promise((ok) => {
     try {
@@ -64,14 +83,7 @@ export function createLastNote({ idb = globalThis.indexedDB, now = () => Date.no
   }));
   return {
     last: (ms = 1000) => Promise.race([found, new Promise((ok) => setTimeout(() => ok(null), ms))]),
-    say(id, how) {
-      try {
-        const t = db.transaction(NOTE_STORE, 'readwrite');
-        t.onabort = t.onerror = (e) => e?.preventDefault?.();
-        t.objectStore(NOTE_STORE).put({ id, how, at: now() }, 'last');
-        t.commit?.();                                  // at once: the page may be gone before the request's answer
-      } catch { /* not kept */ }
-    },
+    say(id, how) { want = { id, how, at: now() }; put(true); },
   };
 }
 
@@ -88,17 +100,18 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
-    // taken off, so it is told once. last: the last note's { id, how }: a page that had closed is no sudden stop (but one
+    // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (but one
     // with a cloud save coming is told as before, so that the save stays in the cloud), and one that had gone to the
-    // background is away (byNote: the mark itself did not know).
+    // background is away (byNote: the mark itself did not know). A mark that was alive after the note knows better: the
+    // later notes were not kept (review C324). One that itself says away is told as such, whatever the note says.
     takeLastStop(last = null) {
       const found = read();
       if (!found || found.id === id) return null;
       try { storage?.removeItem(KEY); } catch { /* told once anyway */ }
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
-      const { id: _, ...stop } = found, how = last?.id === found.id ? last.how : null;
+      const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
       if (how === 'closed' && !stop.cloudFile) return null;
-      return how === 'away' && !stop.away ? { ...stop, away: true, byNote: true } : stop;
+      return how === 'away' ? { ...stop, away: true, byNote: true } : stop;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
     begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); say(away ? 'away' : 'here'); },

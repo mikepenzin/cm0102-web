@@ -1594,7 +1594,9 @@ band in six leagues, three seeds each).
     hour, so a player who swiped Chrome away on a phone left a mark that still said "on screen", or one that had been
     taken off, and a close was reported as a sudden stop (`docs/research/2026-12-23-android-stops.md`). A mark whose
     note says closed is dropped (one with a cloud save coming is told as before); one whose note says away is the log
-    line only, without the start box's "Your phone closed the game" (`byNote`). Players see no change.
+    line only, without the start box's "Your phone closed the game" (`byNote`). A mark that was alive after the note, or
+    that itself says away, is told as if there were no note: browsers close a page's database by themselves in the
+    background, and then a word is lost until the next one opens it again. Players see no change.
     Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
     progress lines, the mark also takes the log's last 30 lines (a line repeated in a row once, with its count; folded
     and scrubbed again only when the log has a new line), how long the visit has run and the device's memory (Chrome
@@ -3277,8 +3279,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   Each must arrive at `POST /api/crash` with its reason, visibility and engine. About a minute; in no CI. It passed on
   18 December 2026 (Chromium 158, Linux): so a missing crash report under a sudden stop is not this server's doing.
 - `NODE_PATH=$(npm root -g) node web/test/lastclose-check.mjs [part of a case's name]`: how a visit ended, as the next
-  visit tells it: a real Chromium with an Android phone's emulation and the stand-in engine, ended in ten ways (a reload,
-  the tab closed, killed on screen, in the background, frozen, back from it, and the whole browser killed on screen,
+  visit tells it: a real Chromium with an Android phone's emulation and the stand-in engine, ended in eleven ways (a
+  reload, the tab closed, killed on screen, in the background, frozen, back from it, back with the note's database closed
+  by the browser, and the whole browser killed on screen,
   0.3 s and 15 s after it went to the background, and after the tab closed). About 30 s; in CI.
 - `NODE_PATH=$(npm root -g) node web/test/memory-check.mjs <build-web folder> <game folder> [--days n] [--changing-rules]
   [--all-leagues] [--asyncify] [--out <folder>]`: the engine's memory with the real engine ("The engine's memory"):

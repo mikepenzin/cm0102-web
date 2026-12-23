@@ -1,7 +1,7 @@
 // Tests of the sudden-stop mark (lastvisit.js). Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mountVisitMark } from '../lastvisit.js';
+import { createLastNote, mountVisitMark } from '../lastvisit.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -252,4 +252,57 @@ test('the visit says in the note where it is: here, away, back, closed; nothing 
   v.resume();
   v.end(); v.end();
   assert.deepEqual(said, ['a here', 'a away', 'a here', 'a closed', 'a away', 'a closed']);
+});
+
+test('the last note: a mark that was alive after the note knows better (C324: the browser had closed the note\'s database)', () => {
+  for (const how of ['away', 'closed']) {
+    const s = store();
+    let t = 0;
+    const a = mountVisitMark({ storage: s, id: 'a', now: () => t });
+    a.begin({ step: 'in the game', device: 'iPhone' });
+    t = 20; a.alive(['x']);                            // back on screen; its note was not kept
+    const stop = mountVisitMark({ storage: s, id: 'b', now: () => 30 }).takeLastStop({ id: 'a', how, at: 10 });
+    assert.equal(stop?.step, 'in the game', how);
+    assert.equal(stop.away, undefined, how);
+  }
+});
+test('the last note: a mark that itself says away is told as before, though the page closed after it', () => {
+  const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 0 });
+  a.begin({ step: 'in the game' });
+  a.away(true);
+  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), { step: 'in the game', at: 0, away: true });
+});
+// A stand-in of IndexedDB with one store: each open gives a connection that the test can close, as a browser does.
+function fakeIdb() {
+  const kept = new Map(), dbs = [];
+  const later = (r, result) => { queueMicrotask(() => { r.result = result; r.onsuccess?.(); }); return r; };
+  return { kept, dbs, open: () => {
+    const db = { closed: false, close() { this.closed = true; }, transaction() {
+      if (this.closed) throw new Error('InvalidStateError');
+      return { commit() {}, objectStore: () => ({ get: (k) => later({}, kept.get(k)), put: (v, k) => { kept.set(k, v); return {}; } }) };
+    } };
+    dbs.push(db);
+    return later({}, db);
+  } };
+}
+const tick = () => new Promise((r) => setTimeout(r, 5));
+test('the last note: its database closed by the browser is opened again at the next word, and the newest word is kept', async () => {
+  for (const told of [true, false]) {                  // with a close event, and without one
+    const idb = fakeIdb(), note = createLastNote({ idb, now: () => 7 });
+    assert.equal(await note.last(), null);
+    note.say('a', 'away');
+    idb.dbs[0].closed = true;
+    if (told) idb.dbs[0].onclose();
+    note.say('a', 'here'); note.say('a', 'closed');
+    await tick();
+    assert.deepEqual(idb.kept.get('last'), { id: 'a', how: 'closed', at: 7 }, `close event ${told}`);
+    assert.equal(idb.dbs.length, 2, 'opened once more');
+  }
+});
+test('the last note: no database, or one that never answers, is no note', async () => {
+  for (const idb of [undefined, null, { open: () => ({}) }, { open() { throw new Error('refused'); } }]) {
+    const note = createLastNote({ idb: idb ?? null });
+    note.say('a', 'here');
+    assert.equal(await note.last(20), null);
+  }
 });

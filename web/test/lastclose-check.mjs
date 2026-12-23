@@ -47,6 +47,9 @@ async function launch(dir) {
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const s = (m, a) => send(m, a, sessionId);
       await s('Page.enable');
+      // The page's connection to the note's database, for the case where the browser closes it.
+      await s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (...a) { const r = open.apply(this, a); if (a[0] === 'cm0102-lastnote') r.addEventListener('success', () => { window.__noteDb = r.result; }); return r; }; }` });
       await s('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv81', userAgentMetadata: { platform: 'Android', platformVersion: '15', architecture: '', model: 'Phone', mobile: true } });
       await s('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1, mobile: true });
       heard.push((m) => { if (m.sessionId === sessionId && m.method === 'Page.javascriptDialogOpening') s('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); });
@@ -86,6 +89,13 @@ const CASES = [
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed after it came back from the background', async (b, t) => { await hide(b, t); await sleep(300); await t.front(); await until(t, '!document.hidden', 5000); await sleep(300); await b.killTabs(); await sleep(500); }, 'stop'],
+  // Browsers close a page's database by themselves in the background (WebKit; Chrome on Android for memory): a note that
+  // was not kept after that must not hide a stop on screen (review C324).
+  ['the tab killed on screen, the note\'s database closed while it was in the background', async (b, t) => {
+    await hide(b, t); await sleep(300);
+    if (!await t.ev(`window.__noteDb ? (window.__noteDb.close(), window.__noteDb.dispatchEvent(new Event('close')), true) : false`)) throw new Error('no database of the note');
+    await t.front(); await until(t, '!document.hidden', 5000); await sleep(7000); await b.killTabs(); await sleep(500);
+  }, 'stop'],
   ['the whole browser killed on screen', async (b) => { await sleep(KEPT); b.kill(); return true; }, 'stop'],
   ['the whole browser killed 0.3 s after it went to the background', async (b, t) => { await sleep(KEPT); await hide(b, t); await sleep(300); b.kill(); return true; }, 'away'],
   // Chrome writes a site's localStorage at most 60 times an hour, and the mark changes every 5 s: after the first write
