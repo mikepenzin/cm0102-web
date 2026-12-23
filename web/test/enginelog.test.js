@@ -19,4 +19,11 @@ test('a complaint that nobody has looked at refuses the run', () => {
   assert.deepEqual(wrongLines([TABLE, ...bad].join('\n')), bad);
 });
 
+test('lines that an ordinary new game of 2016 to 2025 has too', () => {
+  assert.deepEqual(wrongLines([TABLE, 'recomp: uefa: Conference League 2024/25: 4 free places (entry code 25) stay empty', 'recomp: super cups: spa_super 2025: four clubs not found, two clubs play',
+    'recomp: super cups: new_tur_super 2025: four clubs not found, two clubs play', 'recomp: new cups: new_fin_lge_cup 2016 not made, its first match is past']), []);
+  const ladder = 'recomp: ladder: spa_second 2025: the division above does not relegate 3, no ladder';   // no ordinary game has it
+  assert.deepEqual(wrongLines([TABLE, ladder]), [ladder]);
+});
+
 test('every known line has a reason', () => { for (const [line, why] of KNOWN) { assert.ok(line instanceof RegExp); assert.ok(why.length > 10); } });
