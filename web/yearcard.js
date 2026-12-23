@@ -617,7 +617,7 @@ export function careersOf(career) {
       try { return career.review(m.id, s.year, s.club, s.half); } catch { return { year: s.year, clubName: s.clubName, trophies: [], ...(s.second ? { second: true } : {}) }; }
     });
     const first = seasons.at(-1);
-    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, seasons: reviewed });
+    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, older: career.older?.(m.id) ?? null, seasons: reviewed });
   }
   return out;
 }

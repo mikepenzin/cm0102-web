@@ -1195,6 +1195,11 @@ half's, once the season is over. The players' records are one a season: both hal
 database's title of that same year (the season before), that title counts only when it names the table's first two, or the
 league had matches before the summer (`olderTitle`).
 
+**A season whose finish the game never wrote** (`Career.unwritten`, review C266, the rule of the diary's reader): in Croatia's
+three leagues the game writes the managers' finishes only when no two neighbours of the final table are level on points
+(the addresses are in career.js). Such a season comes from the final table, when the manager had taken the club's job before
+April and no job of his changed until the season's end; with any doubt it stays out. The Season review button counts it too.
+
 **Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
 editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
 the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that
@@ -2843,6 +2848,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   surely two (`another`) the career's own whole one stays, never the earlier day's; and a whole read of a career takes the
   place of facts that another career has as its own (`isOthers`). `careersOfYear` leaves out what an entry holds of a
   career that has it itself.
+- **A career that begins earlier than an older page kept it** (`Career.unwritten`): it has a new key, by its new first season,
+  and `w`, the old one's key and mark (`Career.older`). It takes over the old entry's days and what that page had read; the old entry
+  stays, as an older page would write it again, and a season both have counts once (`olderOf`). `test/unwritten.test.js`.
 - **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
   career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
   finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of

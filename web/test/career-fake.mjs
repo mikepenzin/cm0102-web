@@ -120,15 +120,17 @@ export async function careerSave({ withCareer = true, finishes = FINISHES, winne
 // ---- Any career ----
 
 // A save with the career, the clubs and the matches given, in the save's layouts: what savepieces.js and career.js both
-// read. date: [year, day] of the game; clubs: their names, by id; comps: [[id, name]]; managers: [{ first, second, club,
-// finishes: [[year, day, club, comp, place]] }], the last one the last staff row; tables: [[season, comp, club, place, p,
+// read. date: [year, day] of the game; clubs: their names, by id; comps: [[id, name, nation id]]; nations: their names; managers: [{ first, second,
+// club, finishes: [[year, day, club, comp, place]], jobs: [[year, day, club, 1 taken or 2 left]] }], the last one the last staff row; tables: [[season, comp, club, place, p,
 // w, d, l, gf, ga, pts]]; trophies: [[comp, year, winner, other]]; matches: [[comp, home, away, hg, ag, year, day]];
 // players: [{ first, second, common, records: [[season, club, category, games, goals, rating points, man of the match,
 // fee]] }]; merged: the fixtures as one part; backwards: each list's nodes in the part from the last to the first.
-export async function builtSave({ date, clubs, comps: names, managers, tables, trophies = [], matches = [], players = [], merged = true, backwards = false, more = [] }) {
+export async function builtSave({ date, clubs, comps: names, managers, tables, trophies = [], matches = [], players = [], merged = true, backwards = false, nations = [], more = [] }) {
   const general = Buffer.alloc(4000, 7); general.writeInt16LE(date[1], 0xf85); general.writeInt16LE(date[0], 0xf87);
   const comp = Buffer.alloc(names.length * 0x6b);
-  names.forEach(([id, name], k) => { comp.writeInt32LE(id, k * 0x6b); comp.write(name, k * 0x6b + 4, 'latin1'); });
+  names.forEach(([id, name, nation = -1], k) => { comp.writeInt32LE(id, k * 0x6b); comp.write(name, k * 0x6b + 4, 'latin1'); comp.writeInt32LE(nation, k * 0x6b + 0x5d); });
+  const nation = Buffer.alloc(nations.length * 290);
+  nations.forEach((name, k) => { nation.writeInt32LE(k, k * 290); nation.write(name, k * 290 + 4, 'latin1'); });
   const club = Buffer.alloc(clubs.length * 581);
   clubs.forEach((name, k) => { club.writeInt32LE(k, k * 581); club.write(name, k * 581 + 4, 'latin1'); });
 
@@ -150,6 +152,9 @@ export async function builtSave({ date, clubs, comps: names, managers, tables, t
   const staff = linked(0x39, 0x35, byDate([
     ...managers.flatMap((m, k) => m.finishes.map(([year, day, c, league, pos]) => ({ owner: firstManager + k, when: year * 1000 + day, write: (n) => {
       n.writeInt16LE(day, 0); n.writeInt16LE(year, 2); n.writeInt32LE(c, 8); n[0x0c] = 10; n.writeInt32LE(league, 0x0d); n.writeInt32LE(pos, 0x15);
+    } }))),
+    ...managers.flatMap((m, k) => (m.jobs ?? []).map(([year, day, c, what]) => ({ owner: firstManager + k, when: year * 1000 + day, write: (n) => {
+      n.writeInt16LE(day, 0); n.writeInt16LE(year, 2); n.writeInt32LE(c, 8); n[0x0c] = 150; n.writeInt32LE(what, 0x0d);
     } }))),
     ...managers.flatMap((m, k) => m.finishes.map(([year, day]) => ({ owner: firstManager + k, when: year * 1000 + day - 30, write: (n) => { n.writeInt16LE(year, 2); n[0x0c] = 23; } }))),
   ]));
@@ -180,7 +185,7 @@ export async function builtSave({ date, clubs, comps: names, managers, tables, t
   return fakeSaveGame(players.map((p) => ({ ca: 100, pa: 120, gk: 1, born: [1978, 1, 28], club: 0, fill: 10, ...p })), { managers, replace: { 'general.dat': general, 'club_comp.dat': comp, 'club.dat': club }, extra: [
     ['staff history.tmp', staff.b], ['staff records.dat', records], ['club history.dat', clubIndex],
     ['club league history.tmp', league.b], ['club_comp_history.dat', won], ...(merged ? [['fixtures_#.tmp.parts', parts]] : files),
-    ['player stats.dat', ps], ['player stats history.tmp', stats.b], ...more] });
+    ['player stats.dat', ps], ['player stats history.tmp', stats.b], ...(nations.length ? [['nation.dat', nation]] : []), ...more] });
 }
 
 // A manager's career in a league with two tables a season (Argentina), for builtSave: Leeds's place in December 2001, May
