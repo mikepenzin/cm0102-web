@@ -48,8 +48,9 @@ a test build had already put right while saving.
   no rows, and the base game.
 - In a game: a save of 10 May 2016 written by main's program with the Away table open. The branch logs that the Championship went back
   at the load, and draws the right clubs.
-- What I could not show here is main failing on that save: in my runs the club records (0x447430, called at 0x684abc) sort the league
-  after the load, with view 0, before the draw. Please try your two saves again.
+- Main draws the right clubs from that save too: with view 0 the club records (0x447430, called at 0x684abc) sort the league at the
+  first daily update after the load. As the reviewer found, that comes after the draw (0x6849e0) in the same update, so only a save
+  made on the day of the draw goes wrong. The comment in the code says so now. I did not make main fail in a game.
 - After a split the place byte is right too: the same sort writes it (0x682aee), with the split's own compare.
 - `docs/faults/faults.tsv`: main is merged in.
 

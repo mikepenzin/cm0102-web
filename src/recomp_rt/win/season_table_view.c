@@ -12,7 +12,9 @@
  * rows go back by that byte, with no sort. It is done where a table is used next: before the league's daily update, which
  * makes the play-offs, and before the season change. A save made with a view open holds the rows in the view's order
  * (0x6896ff) but not the view, and the load League::load 0x687b10 does not sort: so a loaded league, and a loaded group
- * (League_Stage::load_from_file 0x68b720), goes back by that byte whatever the view says (C288).
+ * (League_Stage::load_from_file 0x68b720), goes back by that byte whatever the view says (C288). With view 0 the first daily
+ * update of a complete league sorts it (0x684abc, Club_Records::update_league_position_records 0x447430, 0x447502), but only
+ * after advance_stage (0x6849e0) has drawn its play-off: a save made on the day of the draw would play the wrong clubs.
  *
  * Only in a season game (season_game_changes): the base game stays as the original (Q152). A game in which nobody looks
  * at a Home or Away table has +0xad 0 everywhere, and nothing happens. */
