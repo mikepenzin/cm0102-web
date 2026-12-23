@@ -530,7 +530,7 @@ static void zone_dates(uint32_t self, uint32_t count_at, int slot)
     uint32_t old = cpu.eax;
     int have = readable(count_at) ? (int16_t)rd16(g_mem, count_at) : 0;
     if (!need || have < 2 || have > SEASON_TEMPLATE_MAX || !readable(old) ||
-        !readable(old + (uint32_t)have * DATE_SIZE))
+        !readable(old + (uint32_t)have * DATE_SIZE - 1))
         return;
     int days[SEASON_TEMPLATE_MAX], last = 0;
     for (int i = 0; i < have; i++) {
