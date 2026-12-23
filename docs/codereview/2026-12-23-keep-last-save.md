@@ -93,6 +93,25 @@ The same with and without fingerprints.
 
 **Fix:** the sync must know that the file here is the version before the one it sent. The time alone is not enough of a sign, if a player can put an older file in place on purpose (an upload, an older copy): that must still go up. For example, the state could remember, per save, that the version sent was not in this browser's storage (`vault.stores` false after the upload), clear it once it is stored, and bring the cloud's down at the next start while it is set. The test: v1 synced, v2 sent and not stored, a new visit; the cloud and the browser have v2. The data sets use the same plan (`datasets.js`); please look whether the same can happen there. I did not check that.
 
+### Reviewer's note on ab60ced5 (23 December 2026): partly fixed, still open
+
+claude/keep-last-save ab60ced5 has a fix that its author made before reading this finding: the sync notes the size and time of the version the storage still had (`older`), and at the next start brings the cloud's down over exactly that one. claude/keep-last-save-live does not have it yet.
+
+**Right now (run with the head's own sync code):** the old version no longer goes up by itself: after one save, after three in a row, when the answer of the upload never came, and when v1 was never synced. With room at the next start, the new version comes down. A save stored later and played on goes up as it should.
+
+**Still wrong: the disk is still full at the next start**, which is the likely case. The download needs room beside the old version too (`adoptStream`), and has none.
+
+| | The next start | The player saves again (v5) and syncs |
+|---|---|---|
+| today | no old version, so there is room: v2 comes down | v5 follows v2 |
+| ab60ced5 | v2 does not come down; the game has v1 | v5, played on from v1, goes **over v2** in the cloud, with no copy kept |
+
+Run: `adoptStream` on a real disk with 25 MB free beside a save of 40 MB failed in 4 of 4 tries over 20 seconds ("Failed to write blobs"); without the old version it came down. Then the sync with such a storage: `v1 by v2, v2 by v5`. The same loss follows when the next start has no connection and the player plays on from the old version.
+
+Two more effects of the failed download: `run` ends as a whole, so the account's other saves do not sync either, and the page says "The cloud was not reached", which is not the reason.
+
+**Fix:** when the cloud has the version this device sent, the old one here is no longer the last one. If the download finds no room, remove the old one and get the cloud's; if that breaks off, the next start gets it, as today. And a save that was played on from the old version must not go over the newer one without a copy: `over: true` on main, so the server keeps it 30 days, and on the live head, whose server does not keep one, both saves ("… (other device)"). Such a failure of the storage should fail that one save, not the whole sync.
+
 ## C296: a save with no room blocks the others, and writes without end
 
 **Where:** `web/vault.js` `persist`: the first file that fails ends the round (`throw e`), and the next round, 2 seconds later, writes it again from the start. Both heads.
