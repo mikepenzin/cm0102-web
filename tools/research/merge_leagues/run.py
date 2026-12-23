@@ -64,6 +64,7 @@ def run(program, game, save, out, days, jump=None, sets=(), stall=10, steps=None
     done = os.path.join(user, smoke_run.SAVE_NAME)
     if os.path.exists(done):
         shutil.move(done, os.path.join(out, smoke_run.SAVE_NAME))
+        if os.path.exists(done + ".map"): shutil.move(done + ".map", os.path.join(out, smoke_run.SAVE_NAME + ".map"))
     elif result == "ok" and days is not None:
         result = f"no save (code {p.returncode})"
     os.remove(os.path.join(user, "a.sav"))

@@ -22,7 +22,7 @@ there = {m.name for m in back.members}
 # conmebol_seeding.tmp and clubs +0x1db to +0x1df; it then clears the last division it used (+0x5b, +0x5f: 0x4c63d4).
 year = lambda s: struct.unpack_from("<h", s.get("conmebol_seeding.tmp"), 111)[0] if "conmebol_seeding.tmp" in there else 0
 south = year(new) != year(back)
-clubs = bytes(new.get("club.dat")); T = len(clubs) // 581 + 426
+clubs = bytes(new.get("club.dat")); T = len(clubs) // 581 + len(new.get("nat_club.dat")) // 581
 first = savio.transfer_tables(new.get("transfer.dat"), T, len(new.get("staff.dat")) // 110)[0]
 
 

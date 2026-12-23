@@ -1,148 +1,168 @@
-"""national_ids.py <career.sav> <new.sav>: does every national team kept as a plain number name the same team in both saves?
+"""national_ids.py <career.sav> <career.sav.map> <new.sav> <new.sav.map>: does every team kept as a plain number name the same team in
+both saves? The maps come from the engine's save (savemap.py), the columns from save_sites.py. Exit code 1 on a fault.
+national_ids.py --count <save>...: how many national teams stand at each place (each save with its .map beside it).
+national_ids.py --left <save>...: the check of the table itself: columns that hold more national teams than chance, and that
+neither the table nor a save with moved ids knows (each save with .map, and its raised copy <name>r.sav, beside it).
 
-National teams' ids follow the last club, so they move when clubs are added. Most places hold a pointer in the game and an id in
-the save; add_clubs.py finds those by a save with moved ids. Other places are plain numbers in the game too, and no such save
-shows them. rows() lists them, each with the address that writes it (national_ids.py --count <save>...: how many of each). They were found by logging every write of a save with its caller (four careers, 2002 to 2008)
-and taking each column whose values are all a team or -1 and that a save with moved ids leaves alone. Exit code 1 on a fault."""
+National teams' ids follow the last club, so they move when clubs are added. Their count is the save's own: 213 nations in the
+2001 data, 214 to 231 in those of 2012 to 2026, two teams each."""
+import collections
 import struct
 import sys
 
+import numpy as np
+
+import save_sites
+import savemap
 import savio
 
-NT = 426
+
 I = lambda b, o: struct.unpack_from("<i", b, o)[0]
-RECORDS = [17, 25, 33, 60, 64, 95, 99, 136, 140, 167, 171, 201, 225, 249, 273, 354, 389, 424, 455, 487, 542, 546, 605, 609]
-# News items (223 bytes: type, flag, 50 slots from +5): {type: slots}, from the items of 333 saves. In some other kinds one
-# slot means a team or something else; those are not here, so an old item of theirs can name another national team.
-NEWS = {0x1: (7, 8), 0x10: (0, 5, 6), 0x1d: (0, 7, 8), 0x20: (4,), 0x21: (4,), 0x24: (6, 7), 0x25: (1, 10), 0x2c: range(7, 15),
-        0x3e8: (0, 8, 9), 0x3e9: (8, 9, 15, 16, 17), 0x7d0: (6, 9, 10, 11), 0x7d1: (7,), 0x7d2: (30, 31, 34), 0xbd9: (1,),
-        0xbdd: (4, 31, 42), 0xbdf: (4, 21), 0x138c: (7, 28), 0x1770: (5,), 0x1787: (5,)}
 
 
-def comp_stats(b):
-    """Comp_Stats::save 0x4ac4e0: byte 84 of each competition's part, after League's or Cup's own 84."""
-    o = 88
-    n = I(b, o); o += 4
-    out = [("season's teams, 118 bytes, +0", 0x4ac67c, o + 118 * k) for k in range(n)]
-    o += 118 * n + 4
-    n = I(b, o); o += 4
-    out += [("season's players, 45 bytes, +8", 0x4ac80f, o + 45 * k + 8) for k in range(n)]
-    o += 45 * n + 100
-    for k, name, at in ((0, "records of the season, 617 bytes", 0x4ac91c), (617, "records of all time, 617 bytes", 0x4ac9a5)):
-        out += [(name, at, o + k + c - 2) for c in RECORDS]
-    o += 2 * 617 + 4 + 4 + 2 + 92 + 4
-    n = I(b, o + 4); o += 8
-    return out + [("runs carried over, 28 bytes, +0", 0x4ace0d, o + 28 * k) for k in range(n)]
+# What --left finds in careers of 2001 to 2026 and is no team: {address: {column: what}}.
+COUNTED = {
+    **dict.fromkeys((0x4ac921, 0x4ac9aa), dict.fromkeys((68, 144, 175, 550, 613), "a match's attendance, six bytes after its second team")),
+    **dict.fromkeys((0x5ac1ec, 0x5ac22d), {8: "the match's own number, one higher each", 35: "bytes that all rows share", 45: "bytes that all rows share"}),
+    **dict.fromkeys((0x5804d6, 0x91af59), {8: "the match's own number, one higher each", 51: "bytes that all rows share"}),
+    0x4dc54f: dict.fromkeys((11, 54), "money, whole thousands"), 0x54e5f2: {118: "money, whole thousands", 403: "a person (0xbf to 0x1da)"},
+    0x54e73f: dict.fromkeys((7, 77), "one byte of a name's number, 30"), 0x83b53a: {5: "a reputation, whole hundreds"}, 0x87004b: {193: "money, whole thousands"},
+    0x68ccac: {21: "the same number in every row"}, 0x68eabd: {34: "money, bytes 2 to 4 of a number at +33"}}
 
 
-def kept_results(b, nat):
-    """A qualifying's list of group results: a count, then fixtures of 79 bytes, teams at +12 and +16."""
-    team = lambda o: nat(I(b, o + 12)) and nat(I(b, o + 16))
-    for p in range(1500, len(b) - 83):
-        n = I(b, p)
-        if 0 < n <= 600 and p + 4 + 79 * n <= len(b) and team(p + 4) and all(team(p + 4 + 79 * k) for k in range(n)):
-            return [p + 4 + 79 * k + c for k in range(n) for c in (12, 16)]
-    return []
+class Unknown(Exception):
+    """The save has bytes that no table explains: nothing may be moved on a guess."""
 
 
-def rows(s, first):
-    """(part, what, address of its write, offset) of each number that may be a team; first = the first national id."""
-    nat = lambda v: first <= v < first + NT
-    for m in s.members:
-        n = m.name
-        if n.endswith((".parts", ".lng")):
-            continue
-        b = bytes(s.get(n))
-        tail = n[:-4].rsplit("_", 1)[-1]
-        if n.endswith(".tmp") and tail.isdigit() and int(tail) < 1000 and len(b) > 1500:
-            for what, at, p in comp_stats(b):
-                yield n, "competition: " + what, at, p
-            if tail in ("442", "443"):
-                for p in kept_results(b, nat):
-                    yield n, "European qualifying: kept results", {"442": 0x91af54, "443": 0x5804d1}[tail], p
-            if tail in ("447", "449"):                    # the seeds: rows of 5 before the dates
-                count, at = (32, 0x92f150) if tail == "447" else (16, 0x57c5d0)
-                p = seeds(b, count, nat)
-                for k in range(count if p else 0):
-                    yield n, "World Cup: seeds" if tail == "447" else "European finals: seeds", at, p + 5 * k
-        elif n == "match_stats.dat":
-            for k in range(10000):
-                for c in (0, 4):
-                    yield n, "match_stats.dat: 12 bytes, +0 and +4", 0x72af94, 4 + 12 * k + c
-        elif n == "news.dat":
-            for k in range(I(b, 0)):
-                for j in NEWS.get(I(b, 4 + 223 * k), ()):
-                    yield n, "news.dat: 223 bytes, slots by kind", 0x787dd8, 4 + 223 * k + 5 + 4 * j
-        elif n == "man_conf.dat":
-            yield from ((n, what, at, p) for what, at, p in man_lists(b))
-        elif n == "media.dat":
-            o = 4 + 25 * I(b, 0)
-            for k in range(I(b, o)):
-                yield n, "media.dat: 23 bytes, +12", 0x72b779, o + 4 + 23 * k + 12
-        elif n == "national_teams.dat":
-            o = 110 * 213
-            for _ in range(2):
-                o += 4 + 4 * I(b, o)
-            for k in range(struct.unpack_from("<h", b, o)[0]):
-                yield n, "national_teams.dat: 18 bytes, +0", 0x776d5b, o + 2 + 18 * k
+def teams(s):
+    """(the first national id = the count of clubs, how many national teams)"""
+    return len(s.get("club.dat")) // 581, len(s.get("nat_club.dat")) // 581
 
 
-def places(s, first):
-    """{part: offsets} of the numbers that are a national team."""
-    out = {}
-    for n, _, _, p in rows(s, first):
-        if first <= I(s.get(n), p) < first + NT:
-            out.setdefault(n, []).append(p)
+def numbers(b, at, size, count, how):
+    """The offsets of the team numbers of `count` rows from `at` on, row by row."""
+    if callable(how): return [at + k * size + c for k in range(count) for c in how(b[at + k * size:at + (k + 1) * size])]
+    return (np.arange(count)[:, None] * size + np.array(how) + at).ravel()
+
+
+def rows(s, m):
+    """(part, what, address, offsets) of the plain numbers of a team, from a save and its map."""
+    known = save_sites.none(); names = {savemap.plain(n) for n in m.parts}
+    ids = {n[:-4].rsplit("_", 1)[-1] for n in names if n.endswith(".tmp")}
+    for part, writes in m.parts.items():
+        if part.endswith(".parts"): continue                    # save_parts.c packs others in it, which are listed themselves
+        b = bytes(s.get(part))
+        for w in writes:
+            n = save_sites.NUMBERS.get(w.site)
+            if n is None or n[0] != w.size:
+                if known.get(w.site) not in ("none", "pointer"): raise Unknown(f"{part}: written at {w.site:#x}, {w.size} bytes a row")
+            else: yield part, n[2], w.site, numbers(b, w.at, w.size, w.count, n[1])
+    for part in m.whole:
+        if part.endswith(".parts"): continue
+        hit, how = save_sites.part(part)
+        if not hit:
+            # a competition under a name it no longer has: the game reads `<name>_<number>.tmp` of the present name only
+            if part.endswith(".tmp") and "_" in part and part[:-4].rsplit("_", 1)[-1] in ids: continue
+            raise Unknown(f"{part}: a part that the save did not write")
+        if how is None: continue
+        at, size, cols = how; b = bytes(s.get(part))
+        if (len(b) - at) % size: raise Unknown(f"{part}: {len(b)} bytes, not in rows of {size}")
+        yield part, part, 0, numbers(b, at, size, (len(b) - at) // size, cols)
+
+
+def values(b, offsets):
+    o = np.asarray(offsets, np.int64)
+    return np.frombuffer(b, np.uint8)[o[:, None] + np.arange(4)].copy().view("<i4").ravel() if len(o) else np.zeros(0, np.int32)
+
+
+def places(s, m):
+    """{part: offsets} of the numbers that are a national team (with a minus in save_sites.NEGATIVE)."""
+    first, count = teams(s); out = {}
+    for part, _, site, at in rows(s, m):
+        v = values(bytes(s.get(part)), at)
+        if site in save_sites.NEGATIVE: v = abs(v)
+        hit = np.asarray(at)[(v >= first) & (v < first + count)]
+        if len(hit): out.setdefault(part, []).extend(hit.tolist())
     return out
 
 
-def man_lists(b):
-    """man_conf.dat after the clubs' rows of 73 bytes: five lists, each a count and its rows (0x68e920)."""
-    o = 4 + 73 * I(b, 0); out = []
-    for width, club, what, at in ((38, 14, "vacancies", 0x68ebbd), (6, 2, "departures", 0x68ecc2), (14, None, "", 0),
-                                  (4, 0, "ultimatums", 0x68eecc), (25, None, "", 0)):
-        n = I(b, o); o += 4
-        out += [(f"man_conf.dat: {what}, {width} bytes, +{club}", at, o + width * k + club) for k in range(n) if club is not None]
-        o += width * n
-    assert o == len(b), "man_conf.dat ends elsewhere"
+def pointers(plain, raised, by=1000):
+    """{part: offsets} of the national teams that the game holds as pointers: a second save of the same career, with the ids of the
+    national teams' rows `by` higher, differs there and nowhere else."""
+    first, count = teams(plain); out = {}
+    if [m.name for m in plain.members] != [m.name for m in raised.members]: raise Unknown("the save with raised ids has other parts")
+    for m in plain.members:
+        if m.name.endswith((".parts", ".lng")) or m.name == "index.dat": continue      # index.dat numbers teams its own way
+        x, y = bytes(plain.get(m.name)), bytes(raised.get(m.name))
+        if x == y: continue
+        if len(x) != len(y): raise Unknown(f"{m.name}: the save with raised ids has another size")
+        used = -1
+        for p in np.nonzero(np.frombuffer(x, np.uint8) != np.frombuffer(y, np.uint8))[0].tolist():
+            if p <= used: continue
+            q = next((q for q in (p, p - 1) if q >= 0 and I(y, q) - I(x, q) == by and first <= I(x, q) < first + count), None)
+            if q is None: raise Unknown(f"{m.name}: the save with raised ids differs at {p}, and not by a team")
+            out.setdefault(m.name, []).append(q); used = q + 3
     return out
 
 
-def seeds(b, count, nat):
-    for p in range(len(b) - 5 * count, 1500, -1):
-        if all(nat(I(b, p + 5 * k)) for k in range(count)):
-            return p
-    return 0
+def compare(old, om, new, nm):
+    """(how many national teams the old save keeps as numbers, [the places where the new one has another team]). Rows that stand where
+    they stood are compared one by one: a row never used holds any bytes, which look like a team in one save and not in the other."""
+    first, count = teams(old); now, _ = teams(new); total, bad = 0, []
+    u, v = (collections.defaultdict(list) for _ in "12")
+    for s, m, out in ((old, om, u), (new, nm, v)):
+        for part, what, site, at in rows(s, m): out[part, what, site].append(values(bytes(s.get(part)), at))
+    whole = collections.defaultdict(list)                       # a part that the career's save copied from a file may be written by the new one
+    for place, y in v.items(): whole[place[0]] += y
+    for place, x in u.items():
+        x, y = (np.concatenate(z) if z else np.zeros(0, np.int32) for z in (x, v.get(place) or whole[place[0]]))
+        mine = (x >= first) & (x < first + count); total += int(mine.sum())
+        if len(x) == len(y): ok = (y[mine] == x[mine] + now - first).all()
+        else: ok = np.isin(x[mine] + now - first, y).all()                         # rows were added or dropped: every team is still there
+        if not ok: bad.append(f"{place[0]}, {place[1]}")
+    return total, bad
+
+
+def left(files):
+    """Columns with national teams that neither way moves, against the ranges beside them."""
+    count = collections.Counter()
+    for f in files:
+        s, r, m = savio.Save(f), savio.Save(f[:-4] + "r.sav"), savemap.SaveMap(f + ".map", savio.Save(f))
+        first, n = teams(s)
+        for part, writes in m.parts.items():
+            if part.endswith(".parts"): continue
+            a = np.frombuffer(bytes(s.get(part)), np.uint8); b = np.frombuffer(bytes(r.get(part)), np.uint8)
+            for w in writes:
+                if w.size < 4: continue
+                x, y = (q[w.at:w.at + w.size * w.count].reshape(-1, w.size) for q in (a, b)); own = save_sites.NUMBERS.get(w.site)
+                for c in range(w.size - 3):
+                    if own and (callable(own[1]) or c in own[1]): continue
+                    u, v = (q[:, c:c + 4].copy().view("<i4").ravel() for q in (x, y)); hit = (u >= first) & (u < first + n) & (u == v)
+                    if hit.any() or ((u >= first + n) & (u < first + 2 * n)).any():
+                        count[w.site, w.size, c, "in"] += int(hit.sum())
+                        count[w.site, w.size, c, "above"] += int(((u >= first + n) & (u < first + 2 * n)).sum())
+                        count[w.site, w.size, c, "below"] += int(((u >= first - n) & (u < first)).sum())
+    for site, size, c in sorted({k[:3] for k in count}):
+        n, up, down = (count[site, size, c, x] for x in ("in", "above", "below"))
+        if n > 5 and n > 4 * up + 5 and n > 2 * down and c not in COUNTED.get(site, {}): yield site, size, c, n, down, up
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--left":
+        out = list(left(sys.argv[2:]))
+        for site, size, c, n, down, up in out: print(f"{site:#x}, rows of {size}, +{c}: {n} national teams, {down} below, {up} above")
+        print("columns that nothing moves:", len(out) or "none"); sys.exit(bool(out))
     if sys.argv[1] == "--count":
-        import collections
         total, saves = collections.Counter(), collections.defaultdict(set)
         for f in sys.argv[2:]:
-            s = savio.Save(f); first = len(s.get("club.dat")) // 581; part = {}
-            for n, what, at, p in rows(s, first):
-                b = part.setdefault(n, bytes(s.get(n))); hit = first <= I(b, p) < first + NT
-                total[at, what] += hit
-                if hit:
-                    saves[at, what].add(f)
+            s = savio.Save(f); first, count = teams(s)
+            for part, what, at, p in rows(s, savemap.SaveMap(f + ".map", s)):
+                v = values(bytes(s.get(part)), p); n = int(((v >= first) & (v < first + count)).sum())
+                if n: total[at, what] += n; saves[at, what].add(f)
         for (at, what), n in sorted(total.items(), key=lambda x: x[0][1]):
             print(f"| {what} | {at:#x} | {n:,} in {len(saves[at, what])} |")
         sys.exit()
-    a, n = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
-    ca, cn = (len(s.get("club.dat")) // 581 for s in (a, n))
-    total = faults = 0
-    for part, at in places(a, ca).items():
-        x, y = a.get(part), n.get(part)
-        bad = [p for p in at if len(x) != len(y) or I(y, p) - cn != I(x, p) - ca] if part != "national_teams.dat" else []
-        if part == "man_conf.dat":              # the clubs' rows before the lists are more, so the lists are read again
-            u, v = ([I(b, p) - c for _, _, p in man_lists(b)] for b, c in ((x, ca), (y, cn)))
-            bad = [p for p, (i, j) in enumerate(zip(u, v)) if (0 <= i < NT or 0 <= j < NT) and i != j] if len(u) == len(v) else at
-        if part == "national_teams.dat":
-            q = places(n, cn).get(part, [])
-            bad = at if [I(x, p) - ca for p in at] != [I(y, p) - cn for p in q] else []
-        total += len(at); faults += len(bad)
-        if bad:
-            print(f"  {part}: {len(bad)} of {len(at)} name another team")
-    print(sys.argv[2].split("/")[-1], "national teams kept as numbers:", total, "; faults", faults or "none")
-    sys.exit(bool(faults))
+    (a, am), (n, nm) = ((savio.Save(s), m) for s, m in (sys.argv[1:3], sys.argv[3:5]))
+    total, bad = compare(a, savemap.SaveMap(am, a), n, savemap.SaveMap(nm, n))
+    print(sys.argv[3].split("/")[-1], "national teams kept as numbers:", total, "; faults", "; ".join(bad) or "none")
+    sys.exit(bool(bad))

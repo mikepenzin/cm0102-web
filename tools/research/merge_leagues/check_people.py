@@ -49,9 +49,10 @@ def faults(path):
             out.append(f"person {i}: a player of club {I(staff, 110 * i + 0x39)}, not in its list")
     nation = bytes(s.get("nation.dat"))
     registered = collections.Counter(I(staff, 110 * i + 0x39) for i in range(people) if staff[110 * i + 0x6D] == 2)
+    cups = savio.cups_with_squads(s)
     for c in range(len(club) // 581):
         home = I(club, 581 * c + 0x53)
-        if registered and I(club, 581 * c + 0x1DB) >= 0 and home >= 0 and nation[290 * home + 0x11C] and registered[c] < 14:
+        if I(club, 581 * c + 0x1DB) in cups and home >= 0 and nation[290 * home + 0x11C] and registered[c] < 14:
             out.append(f"club {c}: in a European cup with {registered[c]} registered players")
     return out
 

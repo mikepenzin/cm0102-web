@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveFile, encodeRuns, tablesOf } from '../savedit.js';
-import { dateAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies, selection } from '../addleagues.js';
+import { dateAgainst, careerAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies, selection } from '../addleagues.js';
 
 // The end of discipline.dat (0x555dd0): the last body, which no nation has, then three counted lists of 20, 8 and 10 bytes a row.
 const TAIL = Buffer.concat([Buffer.alloc(6), Buffer.from([1, 0]), Buffer.alloc(20, 7), Buffer.from([2, 0]), Buffer.alloc(16, 8), Buffer.from([0, 0])]);
@@ -26,7 +26,7 @@ const rows = (b, n) => Array.from({ length: b.length / n }, (_, i) => Buffer.fro
 
 // The database: the clubs of the leagues, and one old Korean club (id 900) that no career holds. The career: England is
 // selected, the clubs of the others lost last season (a new game does that), club ids run from 0 in another order.
-function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001], first = [194, 2001], season = null } = {}) {
+function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001], first = [194, 2001], season = null, managers = [0], nationalTeam = -1 } = {}) {
   const db = [];
   for (const [nation, { leagues }] of Object.entries(NATIONS)) {
     if (!NATION[nation]) continue;
@@ -44,7 +44,9 @@ function career({ squads = 11, active = ['England'], missing = [900], version = 
   const here = db.filter((c) => !missing.includes(c[0])).reverse(), on = (n) => active.includes(n);
   const names = Object.keys(NATION);
   const club = Buffer.concat(here.map(([, name, nation, division, last, place], i) => (on(names[nation]) ? clubRow(i, name, nation, division, last, place) : clubRow(i, name, nation, division, -1, 0))));
-  const staff = Buffer.alloc(here.length * squads * 110, 0xff);
+  // The people, and last the 16 rows of the human managers: managers holds the club of each (-1: without one), the last row first.
+  const staff = Buffer.alloc((here.length * squads + 16) * 110, 0xff);
+  for (let k = 0; k < 16; k++) { const o = staff.length - 110 * (k + 1); staff[o + 0x5f] = k < managers.length ? 1 : 0; staff.writeInt32LE(managers[k] ?? -1, o + 0x39); staff.writeInt32LE(k ? -1 : nationalTeam, o + 0x24); }
   here.forEach((_, i) => { for (let k = 0; k < squads; k++) { const o = (i * squads + k) * 110; staff.writeInt32LE(i * squads + k, o); staff.writeInt32LE(i, o + 0x39); staff.writeInt32LE(1, o + 0x61); } });
   const nation = Buffer.concat(names.map((n) => { const b = Buffer.alloc(290); b.writeInt32LE(NATION[n][0], 0); text(b, 4, n); b.writeInt32LE(NATION[n][1], 0x71); b[0x11c] = on(n) ? 2 : 0; return b; }));
   const continent = Buffer.concat(CONTINENTS.map((n, i) => { const b = Buffer.alloc(198); b.writeInt32LE(i, 0); text(b, 4, n); return b; }));
@@ -327,4 +329,18 @@ test('a database that is not the career\'s own is refused; clubs that the player
 test('the start year comes from the first day too', () => {
   const c = career({ first: [194, 2009], today: [194, 2009] }), e = nationsToAdd(new SaveFile(c.bytes), c.database).get('Holland');
   assert.deepEqual([e.key, e.vars.year], ['leagues can be added only to a career that starts in 2001, and this one starts in {year}', 2009]);
+});
+
+test('what is known to refuse a career is said before any work: the managers, the count of nations, the dates', () => {
+  const key = (options, names = ['Holland']) => careerAgainst(new SaveFile(career(options).bytes), names)?.message ?? null;
+  assert.equal(key(), null);
+  assert.equal(key({ managers: [0, 3] }), 'leagues can be added only to a career with one manager, and this one has 2');
+  assert.equal(key({ managers: [] }), 'leagues can be added only to a career with one manager, and this one has 0');
+  assert.equal(key({ managers: [-1] }), 'leagues can be added only while the manager of the career has a club');
+  assert.equal(key({ nationalTeam: 2100 }), 'leagues cannot be added while the manager of the career has a national team');
+  assert.match(key({}, ['England']), /in this career already/);
+  assert.match(key({}, ['United States']), /cannot be added to a career/);
+  assert.match(key({ first: [194, 2025], today: [194, 2025] }, ['South Korea', 'Holland']) ?? 'none', /none/);
+  assert.match(key({ today: [220, 2001] }, ['South Korea']), /before 1 August/);
+  assert.match(key({}, Object.keys(NATIONS).slice(0, 15)), /15 nations at most|no leagues of/);
 });

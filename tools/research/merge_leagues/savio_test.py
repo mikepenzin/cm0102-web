@@ -2,7 +2,7 @@
 """python3 savio_test.py: the clubs and grounds that the season rules add after the database's rows."""
 import unittest
 import struct
-from savio import Names, add_names, club_numbers, renumber
+from savio import Names, add_names, club_numbers, cups_with_squads, renumber, same_people
 
 DB = [f"club {i}" for i in range(60)]
 
@@ -24,11 +24,11 @@ class Renumber(unittest.TestCase):
 class Save(dict):                                                               # as much of a save as the names need
     put = dict.__setitem__
 
-def save(clubs, held):                                                          # the tables' clubs, and those that the save holds
+def save(clubs, held, nations=426):                                                          # the tables' clubs, and those that the save holds
     row = lambda n: n.encode().ljust(79, b"\0")
-    lng = struct.pack("<8i", len(clubs) + 426, *[0] * 7) + b"".join(map(row, clubs + ["a nation"] * 426)) + b"the rest"
-    index = bytes(1943) + struct.pack(f"<i{len(held) + 426}i", len(held) + 426, *map(clubs.index, held), *range(len(clubs), len(clubs) + 426))
-    return Save({**{f"{l}.lng": lng for l in ("eng", "ger")}, "stadium.dat": b"", "club.dat": bytes(581 * len(held)), "index.dat": index})
+    lng = struct.pack("<8i", len(clubs) + nations, *[0] * 7) + b"".join(map(row, clubs + ["a nation"] * nations)) + b"the rest"
+    index = bytes(1943) + struct.pack(f"<i{len(held) + nations}i", len(held) + nations, *map(clubs.index, held), *range(len(clubs), len(clubs) + nations))
+    return Save({**{f"{l}.lng": lng for l in ("eng", "ger")}, "stadium.dat": b"", "club.dat": bytes(581 * len(held)), "nat_club.dat": bytes(581 * nations), "index.dat": index})
 
 class AddNames(unittest.TestCase):
     def test_a_club_of_another_season(self):
@@ -40,5 +40,37 @@ class AddNames(unittest.TestCase):
             self.assertEqual(struct.unpack_from("<i", career[l]), (63 + 426,)); self.assertEqual(career[l][-8:], b"the rest")
         add_names(save(DB + ["Topolovac"], ["Topolovac"]), career, [0])           # leagues added once more
         self.assertEqual(Names(career).clubs[-3:], [b"Dergview", b"Glebe", b"Topolovac"])
+
+    def test_the_count_of_national_teams_is_the_data_sets_own(self):              # C433: 231 nations in the data of 2021 and 2026
+        career = save(DB + ["Adelaide"], ["club 4", "Adelaide"], 462); names = Names(career).clubs
+        self.assertEqual(names[60:], [b"Adelaide"], "no row of a nation is taken for a club")
+
+def person(names, date, nation, club, plays=True, mark=0):
+    r = bytearray(110); r[4:16] = struct.pack("<3i", *names); r[16:20] = struct.pack("<hh", *date); r[26:30] = struct.pack("<i", nation)
+    r[0x39:0x3d] = struct.pack("<i", club); r[0x61:0x65] = struct.pack("<i", 0 if plays else -1); r[0x6d] = mark
+    return bytes(r)
+crew = lambda *people: {"staff.dat": b"".join(people) + bytes(16 * 110)}
+
+class People(unittest.TestCase):                                                  # C432
+    HUGHES = (4, 5, -1)
+    def test_a_namesake_is_not_the_person(self):                                  # Stephen Hughes of Rangers, born 1982; the career has those of 1984 and 1976
+        career = crew(person(self.HUGHES, (10, 1984), 61, 3), person(self.HUGHES, (20, 1976), 61, 4))
+        self.assertEqual(same_people(crew(person(self.HUGHES, (30, 1982), 161, 9)), career), {})
+    def test_two_namesakes_each_find_their_own_row(self):
+        a, b = person(self.HUGHES, (10, 1984), 61, 3), person(self.HUGHES, (20, 1976), 61, 4)
+        self.assertEqual(same_people(crew(b, a), crew(a, b)), {0: 1, 1: 0})
+    def test_a_date_that_a_new_game_drew_again(self):
+        self.assertEqual(same_people(crew(person((1, 2, -1), (10, 1980), 61, 3)), crew(person((1, 2, -1), (200, 1971), 61, 8))), {0: 0})
+    def test_the_club_tells_two_apart_whose_dates_were_drawn_again(self):
+        donor = crew(person((1, 2, -1), (10, 1980), 61, 3), person((1, 2, -1), (11, 1981), 61, 4))
+        self.assertEqual(same_people(donor, crew(person((1, 2, -1), (1, 1960), 61, 24), person((1, 2, -1), (2, 1961), 61, 23)), lambda c: c + 20), {0: 1, 1: 0})
+    def test_nobody_is_taken_twice(self):
+        one = person((1, 2, -1), (10, 1980), 61, 3)
+        self.assertEqual(same_people(crew(one, one), crew(one)), {0: 0})
+    def test_the_cups_that_register_players(self):                                # not the Conference League, though its clubs are in a cup
+        clubs = bytearray(581 * 3)
+        for c, cup in enumerate((326, 456, -1)): clubs[581 * c + 0x1db:581 * c + 0x1df] = struct.pack("<i", cup)
+        staff = [person((k, 0, 0), (1, 1980), 1, 0, mark=2) for k in range(25)] + [person((k, 1, 0), (1, 1980), 1, 1) for k in range(25)]
+        self.assertEqual(cups_with_squads({"club.dat": bytes(clubs), **crew(*staff)}), {326})
 
 if __name__ == "__main__": unittest.main()
