@@ -28,8 +28,9 @@ The nations that the original leaves out and that now enter (the played games ar
 | 2008 | 2012 | Serbia | a save of 2008/09 from before the change, played to the end of 2011/12: 50 nations drawn |
 | 2014 | 2016 | Wales, Serbia | new game to the finals: 52 drawn, Wales in group A, Serbia in group I |
 | 2016 | 2020 | Wales, Andorra, San Marino, Gibraltar | new game to the finals: 55 drawn, all four in |
-| 2019 | 2024 | Andorra, San Marino, Gibraltar, North Macedonia | not played |
-| 2024, 2026 | 2028 | Andorra, San Marino, Gibraltar, North Macedonia | not played |
+| 2019 | 2024 | Andorra, San Marino, Gibraltar, North Macedonia | new game past the draw: 54 drawn, groups C, A, D and H |
+| 2024 | 2028 | Andorra, San Marino, Gibraltar, North Macedonia | new game past the draw: 55 drawn, groups C, E, B and A |
+| 2026 | 2028 | Andorra, San Marino, Gibraltar, North Macedonia | new game past the draw: 55 drawn, groups D, C, B and C |
 
 `RECOMP_SEASON_INTL_LOG=1` prints each group ("euro qualifying 2016 group A: ...").
 
