@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The small points of two reviews: "the last 60 shown" on a career's picture, and a cut club name in full in Season review.
 
-**Verdict:** not yet: C325, one line. Everything else holds.
+**Verdict:** ready to merge at fc837829 once its CI is green; C325 is Fixed. (At d113834b it was not.)
 
 **Read:** the whole change; who calls `drawReview`; which browsers the page is meant for (docs/features/angular/moving-the-screens.md).
 
@@ -30,6 +30,10 @@ for (const name of body.querySelectorAll('.rv-table [data-tip]')) tipsOf.set(nam
 ### Fix agent answer
 
 Fixed in fc837829, as proposed: the names are found by `.rv-table [data-tip]` and their cell by `parentElement`. The test came first: every page of review-check now refuses `:has()` in `querySelector` and `querySelectorAll`, as Firefox 115 does. Without the fix four "no page errors" and the three cut names (320, 375 and 430 px) failed; with it review-check is all ok, and npm test 1,575. No other script of the page uses `:has()`. Not run in a real Firefox 115.
+
+### Reviewer verdict (23 December 2026): Fixed (fc837829)
+
+The line and the check are the only changes since d113834b. review-check here, on pages that refuse `:has()`: 106 ok.
 
 ## What can a player no longer see or do after it?
 
