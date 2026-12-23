@@ -196,11 +196,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // ---- The home: what can be edited ----
 
-  // The file closed: what the plain tabs hold of it goes too, or the save stays in memory beside the game.
+  // The file closed: what the plain tabs hold of it goes too, or the save stays in memory beside the game. So does the line
+  // under the head, made from it (say('') where it is not to stay).
   function letGo() {
     nationsOf = leaguesOf = null;
     form.onchange = form.oninput = form.onclick = null;
     form.innerHTML = '';
+    managersBox.onclick = null; managersBox.innerHTML = clubsBox.innerHTML = '';
     current = null; clubShown = null; staffShown = null;
   }
   function showHome() {
@@ -1220,12 +1222,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     if (hub.changes() && !confirm(tn(hub.changes(), { one: '{n} player changed and not saved. Close without saving?', other: '{n} players changed and not saved. Close without saving?' }))) return;
     closeScreen();
     hub.close();
+    say('');
     letGo();
     backToGame?.();
   };
   // Escape and the Close button alike: nothing stays open behind the dialog, its memory neither. The event comes late, when
   // another file may be open already.
-  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); letGo(); });
+  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); say(''); letGo(); });
   dialog.addEventListener('cancel', (e) => { if (hub.changes()) { e.preventDefault(); $('editor-close').click(); } });
   // A new language: what the open editor shows, drawn again. An Angular tab does it itself.
   onLanguage(() => {

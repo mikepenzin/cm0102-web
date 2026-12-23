@@ -63,8 +63,9 @@ async function dataSets(p, label) {
   await p.fill('#editor-new-name', 'Test set');
   await p.click('#editor-new');
   await p.waitForSelector('#editor .ed-row', { timeout: 30000 });
-  check(`${label}: New data set copies the game's data and opens it`,
-    (await p.$$eval('.ed-row b', (b) => b.map((x) => x.textContent))).join() === 'Gianluigi Buffon,Alessandro Del Piero,Mario Rossi' && await p.isVisible('#editor-add'));
+  const listed = (await p.$$eval('#editor .ed-row', (b) => b.map((x) => `${x.parentElement.id}: ${x.querySelector('b').textContent}`))).join();
+  check(`${label}: New data set copies the game's data and opens it`, listed === ['Gianluigi Buffon', 'Alessandro Del Piero', 'Mario Rossi'].map((n) => `editor-results: ${n}`).join()
+    && await p.isVisible('#editor-add'), listed);
   {                                                   // the keys: the tabs a data set shows, and none of a save's hidden ones
     await p.focus('#editor-tabs [data-pane="players"]');
     const went = [];
@@ -490,7 +491,7 @@ try {
       check(`${label}: the keyboard's outline of a tab is whole`, ring.tab && ring.style !== 'none' && parseFloat(ring.offset) + parseFloat(ring.width) <= 0.5, JSON.stringify(ring));
       await p.keyboard.press('ArrowLeft');
     }
-    // Closed, the save is let go (review C333): nothing of the page holds it beside the game. From the tab of each list.
+    // Closed, the save is let go (review C333): nothing of the page holds it beside the game.
     const cdp = await ctx.newCDPSession(p);
     const openSaves = async () => {        // how many saves are in memory: the browser counts them after its own collection
       const { result } = await cdp.send('Runtime.evaluate', { expression: "import('/savedit.js').then((m) => m.SaveGame.prototype)", awaitPromise: true, objectGroup: 'saves' });
@@ -499,23 +500,33 @@ try {
       await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'saves' });
       return n.result.value;
     };
-    if (!touch) for (const pane of ['players', 'clubs', 'managers', 'scout']) {
-      if (pane !== 'players') {
+    // From each tab, after a change made there: the forms, the lists and the line under the head all come from the save.
+    if (!touch) {
+      await p.click('#editor-close');
+      const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }], contracts: true, finance: { balance: 1000000, wageBill: 1, topWage: 1 } });
+      await p.evaluate((b) => window.Module.FS.writeFile('/user/Held.sav', new Uint8Array(b)), Array.from(bytes));
+      const typed = async (field, value) => { await p.fill(field, value); await p.press(field, 'Tab'); };
+      for (const [pane, act] of [
+        ['players', async () => { await p.click('#editor-results .ed-row'); await p.click('#editor-form [data-ftab="attributes"]'); await typed('[data-f="Pace"]', '3'); await p.click('#editor-reset'); }],
+        ['clubs', async () => { await p.fill('#clubs-search', 'juv'); await p.click('#clubs-results [data-club]'); await typed('[data-cf="reputation"]', '4321'); }],
+        ['managers', async () => { await p.click('#editor-managers [data-mgr]'); await typed('[data-mf="ca"]', '77'); }],
+        ['managers', async () => { await p.waitForSelector('#editor-managers [data-mgr]'); }],
+        ['scout', async () => { await p.waitForSelector('#editor-scout .ed-row'); }],
+      ]) {
         await p.click('#saves-open');
-        await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-more]');
-        await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-edit]');
+        await p.click('#saves-list tr:has-text("Held.sav") button[data-more]');
+        await p.click('#saves-list tr:has-text("Held.sav") button[data-edit]');
         await p.waitForSelector('#editor[open] .ed-row');
         await p.click(`#editor-tabs [data-pane="${pane}"]`);
-        await p.waitForTimeout(400);
-        await p.evaluate((x) => document.querySelector({ clubs: '#editor-clubs button', managers: '#editor-managers button' }[x] ?? 'none')?.click(), pane);
-        await p.waitForTimeout(200);
+        await act();
+        const said = await p.textContent('#editor-note'), held = await openSaves();
+        await p.click('#editor-close');
+        await p.waitForSelector('#editor:not([open])', { state: 'attached' });
+        let left = 1;
+        for (let i = 0; i < 10 && left; i++) { await p.waitForTimeout(300); left = await openSaves(); }
+        check(`${label}: after Close from ${pane} the save is out of memory`, held >= 1 && left === 0, `${held} while open, ${left} after; the line: ${said}`);
       }
-      const held = await openSaves();
-      await p.click('#editor-close');
-      await p.waitForSelector('#editor:not([open])', { state: 'attached' });
-      let left = 1;
-      for (let i = 0; i < 10 && left; i++) { await p.waitForTimeout(300); left = await openSaves(); }
-      check(`${label}: after Close from ${pane} the save is out of memory`, held >= 1 && left === 0, `${held} while open, ${left} after`);
+      await p.evaluate(() => window.Module.FS.unlink('/user/Held.sav'));
     }
     if (!touch) {
       await p.click('#saves-open');
