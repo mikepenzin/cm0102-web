@@ -35,6 +35,15 @@ says (+0 the kind, +4 the players that count, +5 the limit), and the eleven has 
 - Severity: P3 (as before the change; two nations; the message says what is wrong). How sure: read, not run.
 - Fix: ask for the reserves' next match for the limit (the last argument of 0x5acbe0 is 0 for them), or say in the head of picker.c and in the note that the reserves' pick does not look at a limit.
 
+### Fix agent answer
+
+Fixed as proposed, head 51c1a6e1ba0a5832239243686d9d29e623ad9731. The reserves' pick asks for their own next match (last argument of 0x5acbe0: 0) and uses it for the limit only.
+
+- The game adds a reserve match only about two days before its day (0x7e6380). Earlier there is none in the list, so no limit; that is in the head of picker.c and in the note.
+- Scottish game of my own, 23 August 2001, Celtic v Hibernian (reserves), `picker_check.py --reserves --limited`: without the change no limit (fails), with it 3 of 3 players over 21 in the best and the most match-fit pick, the best squad
+  inside the limit by the check's own search (ok). The save is made on holiday, so the check was run with the steps of "return from holiday" before it.
+- Turkey not run: the same check, limit 0.
+
 ## A squad that cannot be filled inside the limit
 
 Places stay empty, and the game then says "You have only selected N outfield players. You must select eleven" (0x7273ab), where it said "You have selected N non-EU players" before. The match does not start with a short team.
