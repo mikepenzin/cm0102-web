@@ -11,7 +11,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
 import { fakeDataSet } from './fakes.mjs';
-import { builtSave, CUP, FINISHES, halves, LEEDS, OTHER, YORK, careerSave } from './career-fake.mjs';
+import { builtSave, CUP, FINISHES, brazil, halves, LEEDS, OTHER, YORK, careerSave } from './career-fake.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -331,6 +331,28 @@ try {
     check('two tables a season: each half has its own table, matches and text, and says whose the players\' facts are', seen[0][0] === 'Leeds 2001/02 (December 2001)' && seen[1][0] === 'Leeds 2001/02 (May 2002)'
       && seen[0][1].startsWith('3') && seen[1][1].startsWith('1') && seen[0][2] && seen[1][2] && /both halves\.$/.test(seen[0][3]) && seen[2].startsWith('🏆 Champions! Leeds won the Argentine First Division 2001/02 (May 2002)') && seen[2].includes('Al Good scored 11 goals. (2001/02)'), JSON.stringify(seen));
     check('two tables a season: no page errors', errors.length === 0, errors.join(' | '));
+    await c.close();
+  }
+
+  // Two leagues a year (Brazil): the state championship and the national league, each its own season with the year's players.
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const { p, errors } = await pageWith(c, null);
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/Brazil 2001-12-07.sav', new Uint8Array(b)), Array.from(await builtSave(brazil([[1, 2]], {
+      players: [{ first: 'Al', second: 'Good', common: '', records: [[2001, LEEDS, 2, 8, 4, 60, 2]] }] }))));
+    await p.click('#saves-open');
+    await p.click('#saves-list tr:has-text("Brazil 2001-12-07.sav") button[data-review]');
+    await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+    const text = async (sel) => ((await p.$(sel)) ? (await p.textContent(sel)).replace(/\s+/g, ' ').trim() : ''), seen = [];
+    for (const n of [1, 2]) {
+      await p.click(`#review [data-review-n="${n}"]`);
+      seen.push([/Campeonato (Paulista|Brasileiro)/.exec(await text('#review'))?.[1], await text('#review [data-leagues]'), await text('#review [data-halves]')]);
+      if (n === 2) await shot(p, 'leagues-review');
+      await p.click('[data-review-back="seasons"]');
+    }
+    const line = 'This club played in two leagues this year. The facts about players, signings and sales are for the whole year, both leagues.';
+    check('two leagues a year: each has its own review, and says whose the players\' facts are', JSON.stringify(seen) === JSON.stringify([['Paulista', line, ''], ['Brasileiro', line, '']]), JSON.stringify(seen));
+    check('two leagues a year: no page errors', errors.length === 0, errors.join(' | '));
     await c.close();
   }
   // Early access: a player who has it not yet sees the locked line; a Club Legend the badge.

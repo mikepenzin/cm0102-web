@@ -6,26 +6,12 @@ import assert from 'node:assert/strict';
 import { openCareer } from '../career.js';
 import { careersOf, yearSummary } from '../yearcard.js';
 import { careersOfYear, cleanLedger, fill, sameLedger } from '../yearledger.js';
-import { builtSave } from './career-fake.mjs';
+import { brazil, builtSave } from './career-fake.mjs';
 import { firstVisit } from './ledger-visit.mjs';
 import * as old from './old/yearledger-2026-12-22.mjs';
 
-const LEEDS = 2, YORK = 4, DERBY = 5, STATE = 83, NATIONAL = 84, CUP = 85, TOM = 'Tom Hartley', DAY = '2026-12-10', NOW = '2026-12-23';
-const S = 'Campeonato Paulista', N = 'Campeonato Brasileiro', C = 'Copa do Brasil';
-const table = (y, comp, pos) => [[YORK, 9], [DERBY, 6]].reduce((t, [club, pts], i) => [...t, [y, comp, club, i + 1 < pos ? i + 1 : i + 2, 4, 1, 1, 2, 3, 4, pts]], [[y, comp, LEEDS, pos, 1, 1, 0, 0, 2, 0, 3]]);
-// The places of the state championship and the national league, by year from 2001: [[state, national], ...]; 0: no finish.
-function brazil(places, more = {}) {
-  const spec = { clubs: ['Nobody', 'Nobody', ['Leeds', 1], 'Betis', ['York', 1], ['Derby', 1]], comps: [[STATE, S, 1], [NATIONAL, N, 1], [CUP, C, 1]], nations: ['England', 'Brazil'], players: [], trophies: [], tables: [...table(2000, STATE, 3)], matches: [], date: [2000 + places.length, 340] };
-  const finishes = [];
-  places.forEach(([state, national], i) => {
-    const y = 2001 + i;
-    if (state) { finishes.push([y, 116, LEEDS, STATE, state]); if (state === 1) spec.trophies.push([STATE, y, LEEDS, YORK]); }
-    if (national) { finishes.push([y, 311, LEEDS, NATIONAL, national]); if (national === 1) spec.trophies.push([NATIONAL, y, LEEDS, YORK]); }
-    spec.tables.push(...table(y, STATE, state || 2), ...(national ? table(y, NATIONAL, national) : []));
-    spec.matches.push([STATE, LEEDS, YORK, 2, 0, y, 110], ...(national ? [[NATIONAL, LEEDS, YORK, 2, 0, y, 300]] : []));
-  });
-  return { ...spec, managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes }], ...more };
-}
+const TOM = 'Tom Hartley', DAY = '2026-12-10', NOW = '2026-12-23';
+const S = 'Campeonato Paulista', N = 'Campeonato Brasileiro';
 // What the page of 22 December kept: { key: [year, league, place, titles, record] }; whole when there is a record.
 const kept = (first, seasons, r = {}, day = DAY) => ({ v: 1, careers: { [`${TOM}|${first}`]: { r, s: Object.fromEntries(Object.entries(seasons).map(([k, [compName, pos, won, record = null]]) => [k, { d: day, ...(record ? {} : { p: 1 }),
   f: { ...old.factsOf({ year: Number(k.slice(0, 4)), clubName: 'Leeds', compName, pos, trophies: (won ?? []).map((name) => ({ compName: name, won: true })) }), record } }])) } } });
