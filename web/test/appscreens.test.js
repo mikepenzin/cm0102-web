@@ -9,7 +9,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 // A dialog with one host (or a tab's), whose close event comes late, as the browser's does.
 function dialogOf(id, hosts = 1) {
   const on = [];
-  const d = { id, open: false, tabIndex: 0, focus() {}, showModal() { this.open = true; },
+  const d = { id, open: false, tabIndex: 0, focus() {}, dispatchEvent() {}, showModal() { this.open = true; },
     addEventListener: (type, fn) => { if (type === 'close') on.push(fn); },
     close() { if (this.open) { this.open = false; setTimeout(() => on.forEach((f) => f())); } } };
   d.hosts = Array.from({ length: hosts }, () => ({ children: [], attrs: new Set(), closest: (q) => (q === 'dialog' ? d : null), dataset: {},

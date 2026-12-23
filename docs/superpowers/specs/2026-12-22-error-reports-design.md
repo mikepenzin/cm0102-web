@@ -94,7 +94,7 @@ write that another came before reads again and applies its change again, three t
 ## 5. What a player will see (second branch, Club Legends first, `my-reports`)
 
 In Help, under "Answers to your reports", **Your reports**: each report they sent, its day, the start of what they wrote,
-its state and the answer. Words: *Received* (Open, Ask Claude), *Fixed*, *Fixed in the next update* (named version not
+its state, and whether it has an answer (the answers stay in the list above). Words: *Received* (Open, Ask Claude), *Fixed*, *Fixed in the next update* (named version not
 live yet), *Noted as an idea* (Feature request), *Closed* (No fix, No need to fix). Automatic reports are not listed. The
 answers stay for everyone, as now.
 

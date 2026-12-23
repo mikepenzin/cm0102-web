@@ -184,6 +184,9 @@ static int cup_season(uint32_t cup) { return season_rule_year((int16_t)rd16(g_me
 
 const SeasonCupRow *season_cup_engine_lookup(const char *file, int season)
 {
+    /* The Polish Cup follows its seasons only with changing rules on (the owner, 22 December 2026): a game that starts
+     * later with changing rules off keeps the class's rounds, as it had before the rows. */
+    if (file && !strcmp(file, "pol_cup") && !season_changing_rules()) return NULL;
     const SeasonCupRow *row = season_cups_row(file, season);
     return season_cup_engine_row(row) && !season_rules_count() ? NULL : row;
 }
