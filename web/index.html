@@ -1084,6 +1084,8 @@
   .ed-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
   #editor-tabs { grid-column: 1 / -1; margin-bottom: 8px; overflow-x: auto; scrollbar-width: thin; }     /* Squad Hub's own row; a player's form has tabs too */
   #editor-tabs button { flex: none; white-space: nowrap; }
+  #editor-tabs button:focus-visible { outline-offset: -2px; }                     /* inside: the row cuts what stands out of it */
+  .ed-list > [data-app] { overflow: auto; min-height: 0; }
   .ed-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 34px; padding: 0 12px; color: var(--muted); }
   .ed-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   @media (pointer: coarse) { .ed-tabs button { height: 44px; } }

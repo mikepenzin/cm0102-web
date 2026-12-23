@@ -713,6 +713,7 @@ export default {
   "Scout": "Olheiro",
   "Loaded in the game now? Save here, then load it again in the game: saving in the game first would undo these changes.": "Aberto no jogo agora? Salve aqui e depois abra-o de novo no jogo: salvar primeiro no jogo desfaria estas alterações.",
   "{name} is as he was.": "{name} está como antes.",
+  "{name} is as he was. Save the game file to keep the changes.": "{name} está como antes. Salve o arquivo do jogo para manter as alterações.",
   "Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.": "Club Legend: acesso antecipado a novas temporadas e funcionalidades, Saves na Nuvem e o Olheiro completo.",
   "Squad Player: Cloud Saves and the full Scout.": "Squad Player: Saves na Nuvem e o Olheiro completo.",
   "Supporter: thank you for the support.": "Supporter: obrigado pelo apoio.",
