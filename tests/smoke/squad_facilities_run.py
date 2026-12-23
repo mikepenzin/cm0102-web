@@ -15,7 +15,7 @@ squad_facilities_save.mjs (node) picks the players and clubs from the save. Each
 - clubs, classic mode: General Info of six clubs, one for each text of the training facilities. On, each has its level after
   the words, as in (15/20), and nothing else of the screen changes.
 - full: a player whose tab has no row left (his contract is filled in a copy of the save): on, the tab scrolls, and its last row,
-  Notes, is still there at the end.
+  Notes, is still there at the end. In the same copy a player with a 2 has the contract of one whom the game has just created: no row.
 - days: the same screens again, then two game days: the two saves are the same bytes.
 --languages plays the clubs and the seven statuses with the options on in the languages of game.cfg instead (1 English to 10 Swedish;
 all without a list), classic mode and widescreen: every number has room after the words, and no sentence is cut by its box.
@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "fixtures"))
 FIXTURES = os.path.join(HERE, "..", "fixtures", "fixtures.py")
 SAVE_TOOL = os.path.join(HERE, "squad_facilities_save.mjs")
 FULL = "status5"
+CREATED = "status2"
 STATUSES = [f"status{i}" for i in range(1, 8)]
 PLAYERS = STATUSES + ["loan", "default", "free", "own"]
 SHOWN = STATUSES + ["loan"]
@@ -117,7 +118,7 @@ def main():
         return report(checks, work)
 
     parts = {"players-1": PLAYERS[:6], "players-2": PLAYERS[6:], "clubs": CLUBS, "days-1": STATUSES[::2] + CLUBS[:2],
-             "days-2": STATUSES[1::2] + ["loan"] + CLUBS[2:4], "days-3": ["default", "free", "own"] + CLUBS[4:], "full": [FULL]}
+             "days-2": STATUSES[1::2] + ["loan"] + CLUBS[2:4], "days-3": ["default", "free", "own"] + CLUBS[4:], "full": [CREATED, FULL]}
     full = os.path.join(work, "full.sav")
     subprocess.run(["node", SAVE_TOOL, os.path.join(a.dir, "start.sav"), "fill", full], capture_output=True, check=True)
     jobs = [(part, on) for part in parts for on in (False, True)]
@@ -149,6 +150,10 @@ def main():
     first, end, notes = (bmp(p).crop(LAST_ROW).tobytes() for p in (picture("full", True, FULL), picture("full", True, "end"),
                                                                      picture("full", False, FULL)))
     checks.append(("full: a tab with no row left scrolls, and its last row, Notes, is at its end", first != notes and end == notes, ""))
+    said = re.findall(r"recomp: squad status (\d) of staff", done[("full", True)][1])
+    checks.append(("a player just created: his 2 is only the first one of every contract, so no row and the same picture",
+                   set(said) == {FULL[-1]} and bmp(picture("full", False, CREATED)).tobytes() ==
+                   bmp(picture("full", True, CREATED)).tobytes(), " ".join(said)))
     for what in CLUBS:
         checks.append((f"{what} facilities: the number stands in the row of the words, and nothing else changes",
                        same_but(picture("clubs", False, what), picture("clubs", True, what), VALUE), ""))

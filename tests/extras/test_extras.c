@@ -39,6 +39,12 @@ int main(void)
         CHECK(squad_status_says(status, 1, 1) == (status == 1 || (status >= 3 && status <= 7)));
         CHECK(!squad_status_says(status, 0, 0) && !squad_status_says(status, 0, 1));
     }
+    /* The contract of a player just created: the same day a year later, and no other. */
+#define DAY(day, year) ((uint32_t)(year) << 16 | (uint16_t)(day))
+    CHECK(created_contract(DAY(82, 2002), DAY(82, 2003)) && created_contract(DAY(0, 2003), DAY(0, 2004)));
+    CHECK(!created_contract(DAY(82, 2002), DAY(82, 2002)) && !created_contract(DAY(82, 2002), DAY(82, 2004)));
+    CHECK(!created_contract(DAY(82, 2002), DAY(81, 2003)) && !created_contract(DAY(82, 2002), DAY(180, 2003)));
+    CHECK(!created_contract(DAY(82, 2003), DAY(82, 2002)));
     /* facilities_number: 1 to 20, and no number for a level that is none. */
     char number[16];
     for (int level = -128; level <= 127; level++) {

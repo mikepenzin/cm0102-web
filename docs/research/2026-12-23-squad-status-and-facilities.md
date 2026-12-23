@@ -36,10 +36,45 @@ After 45 days of play 351 clubs were still never assessed, after 150 days 249, a
 So the 2 of a club never assessed says nothing, and the option shows no row there.
 
 **The option** shows the row for a club that was assessed and that no human manages, with a status of 1 to 7. It shows none for:
-a club never assessed; a 2 of a player with an agreed move; no club; another human's club (0 anyway).
+a club never assessed; a 2 of a player with an agreed move; a 2 in the contract that a player was created with (below); no
+club; another human's club (0 anyway).
+
+**A player the game has just created** starts with the 2 of every contract. `player_regen_sign_for_club` 0x7a6f10 makes it 6
+at once for a human's club (0x7a7084 to 0x7a70b3), not for a computer club (0x7a708e): there it stays until the club's next
+assessment, some 30 to 100 days after the last one (0x5cdcee to 0x5cdd10). Most join in late March, aged 15 to 27.
+
+- How he is known: his contract runs from that day to the same day a year later (0x85eda4 to 0x85edd3), and his own record has
+  another end date (staff +0x46). Every contract signed later has the same date in both (`sign_contract` 0x4cf958). In one game
+  saved after 200, 262, 275, 300 and 330 days (England's leagues, from start.sav) the two signs name the same 8 to 173 players,
+  and never one who was not created. The option asks for the first sign. start.sav has three other contracts of that length,
+  one of them with a 2 at an assessed club: he shows no row either, until he signs again.
+- No sure sign says whether his club has assessed him since. The days since its last look (+8 of the club's 9 bytes) are also set
+  to 100 by transfers (0x842b94, 0x84418d, 0x8ca0ce) and to 0 when a small club is passed over (0x83cbc4 before 0x83cc68).
+  And a player who was on loan while his club looked is passed over, and nothing tells it once he is back: the loan keeps his
+  joining date (0x4d0424 to 0x4d0434), and his history gets a row only if he has played (0x7c60cc).
+- So a 2 in that contract shows no row, whoever gave it. Any other status there is the club's own, and shows.
+
+What that hides, of the players with a 2 at assessed clubs in the same game:
+
+| Days played | With a 2 | No row | of them surely assessed since, so a real "important first team player" |
+|---|---|---|---|
+| 200 | 1,850 | 4 | 1 |
+| 262 (early April) | 1,986 | 109 | 4 |
+| 300 | 1,997 | 87 | 24 |
+| 330 | 2,019 | 84 | 33 |
+| 640 (next April) | 2,129 | 9 | not counted |
+
+The real ones get the row with their next contract. None of the 160 who joined in late March had signed one by 330 days, and most
+new contracts came from 180 days after a player joined. Of the 50 with a 2 at 262 days whose club had surely assessed them by 330 days, 31 still
+had a 2, 12 a 6 and 7 another status.
+
+**What is left:** a new contract at the same club takes the status over from the old one (0x85fe14, 0x849fa4). It is then what the
+club offered him, and shows, as for any signing. A small club that is passed over again and again can offer the first 2 that
+way: at 640 days at most 40 of the players created in the first 330 had such a 2 (their club under 4000 and passed over the last time), and the save does not
+tell which of them were assessed before.
 
 **On loan** a player has two contracts. Staff +0x39 is the club that borrowed him; the tab shows the main contract
-(0x4cf5a0), the lender's, with the line of the loan under it (0x87d47b). So the row says what the lender thinks of him.
+(0x4cf5a0), the lender's, with the line of the loan under it (0x87d47b). So the row says what the lender thought of him when it last had him in its squad.
 
 The tab has 12 rows in classic mode. The row is one more; a tab with more than 12 gets a scroll bar, as the original's own
 (seen with three bonuses and all five clauses; the longest tab of the saves above has 10 rows).

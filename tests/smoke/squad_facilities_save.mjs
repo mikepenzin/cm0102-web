@@ -9,7 +9,8 @@
 //   own               Arsenal's (the human's club in start.sav)
 //   top, good, adequate, some, major, awful   a club with each of the six texts of 0x461506..0x46159f
 // fill <new save>: the same, and the new save has three bonuses and all five clauses in the contract of status5, so his tab has
-// no row left in classic mode (12 rows). No player of the saves has so many.
+// no row left in classic mode (12 rows). No player of the saves has so many. And status2 gets the contract of a player that the
+// game has just created: from one day to the same day a year later (0x85eda4), as no player of start.sav is one.
 // survey: a line for each kind of club instead, how many players have each status (docs/research/2026-12-23-squad-status-and-facilities.md).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { SaveGame } from '../../web/savedit.js';
@@ -100,6 +101,10 @@ if (process.argv[3] === 'survey') {
     const o = main.get(people.find((p) => p.name.endsWith(out.players.status5.name)).row).at;
     for (const i of [0, 1, 2]) c.setInt32(o + 0x10 + 4 * i, 100, true);
     C.fill(1, o + 0x1c, o + 0x21);
+    const created = main.get(people.find((p) => p.name.endsWith(out.players.status2.name)).row).at;
+    for (const [i, year] of [[0x25, 2001], [0x2d, 2002]]) {         // 30 June
+      c.setInt16(created + i, 180, true), c.setUint16(created + i + 2, year, true), c.setUint32(created + i + 4, 0, true);
+    }
     game.file.changed('contract.dat');
     writeFileSync(process.argv[4], new Uint8Array(await game.file.toBlob().arrayBuffer()));
   }

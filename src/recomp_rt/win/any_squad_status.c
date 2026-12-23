@@ -11,7 +11,9 @@
  * and their players all keep the 2, First Team, that generate_initial_contract gives everyone (0x85e9c1). An assessed club
  * is known by the index in the first of its 40 shortlist slots (+0x23): 0xff until the first assessment (0x83b082), as
  * the original asks at 0x83cbb4; a save keeps it (0x83b5cd). An assessment passes over a player who has agreed a move to
- * another club (0x83d261), so his 2 may be that first one too, and no row shows. On loan, the contract of the tab is the
+ * another club (0x83d261), so his 2 may be that first one too, and no row shows. Nor does it for a 2 in the contract that a
+ * player was created with: player_regen_sign_for_club 0x7a6f10 corrects the first 2 for a human's club only (0x7a708e), and
+ * nothing in the game tells whether his club has assessed him since. On loan, the contract of the tab is the
  * lender's (0x4cf5a0), and so is the status; the lines of the loan follow it (0x87d47b). The club of another human manager
  * shows nothing: that is that manager's own choice, or 0. A tab with more rows than it
  * has room for scrolls, as the original's does. tools/recomp/any_squad_status.py;
@@ -29,6 +31,8 @@
 #define CLUBS 0xae23b4u             /* the clubs, 0x245 bytes each */
 #define CLUB_SIZE 0x245u
 #define CONTRACT_CLUB 4u            /* s32: the club's id */
+#define CONTRACT_START 0x25u         /* Date; the end is at +0x2d */
+#define CONTRACT_END 0x2du
 #define CONTRACT_STATUS 0x4fu       /* the high half: 0 none, 1 Key .. 7 Not Needed (0x867ef0) */
 #define TRANSFER_MANAGER 0xde1f54u
 #define SHORTLISTS 0x856u           /* TRANSFER_MANAGER: its Shortlist_Manager (0x83b370 saves it) */
@@ -59,7 +63,9 @@ uint32_t rt_any_squad_status(uint32_t own, uint32_t contract)
     if (!hidden && status == FIRST_TEAM) {
         uint32_t player[2] = {rd32(g_mem, STAFF) + rd32(g_mem, contract) * 0x6eu, 0};
         cpu.ecx = rd32(g_mem, TRANSFER_MANAGER);
-        hidden = !squad_status_says(status, 1, rt_callback(FUTURE_TRANSFER, 2, player) != 0);
+        int first = rt_callback(FUTURE_TRANSFER, 2, player) != 0 ||
+                    created_contract(rd32(g_mem, contract + CONTRACT_START), rd32(g_mem, contract + CONTRACT_END));
+        hidden = !squad_status_says(status, 1, first);
         cpu = saved;
     }
     if (hidden) return 0;
