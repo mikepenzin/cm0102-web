@@ -2,9 +2,11 @@
 
 Reviewed 23 December 2026: only what comes on top of claude/hub-state a5e72aa2.
 
-**Value for money 4657c03d: not ready. C435 and C436 are open; C437 is for the author to decide.**
+**Second look, the same day: claude/value-for-money 588e564a and claude/scout-export 1c8aebb7 (which holds the first): both ready to
+merge, once claude/hub-state under them is.** C435 to C438 are fixed, no new finding. Run on 1c8aebb7: all unit tests (1,681, 0 failed), `scout-check` and
+`i18n-check`, all ok. No CI checks showed.
 
-**Export 1a6e0b2f: no finding of its own that stops it (C438 is low), but it is built on the first branch and waits for it.**
+First look: value for money 4657c03d was not ready (C435, C436; C437 low). Export 1a6e0b2f had only C438, low.
 
 What can a player no longer see or do? Nothing found. The order Potential gives the same rows in the same order as before, with
 the prices read and without them (four careers).
@@ -32,6 +34,9 @@ of the usual cost. One who only plans to retire (state 1) stays. The order Poten
 today, so no player loses a row. Tests first: a unit test with a retired, a retiring and a cheap player, and in `scout-check` a save
 where Jovanni's bits in `general.dat` say retired. Both failed before the fix.
 
+**Fixed.** The career of July 2007 again: 7,552 players in the order instead of 8,361, none of the 809 retired. The first three are
+players with a club. Under Potential the same 100 rows as before.
+
 ### C436: "500.000" in Value up to means £500 (value-for-money)
 
 The box is `type="number"` and `scout()` reads it with `Number()`. Most of the page's languages write thousands with a point, and
@@ -49,6 +54,8 @@ Fixed in 588e564a. Value up to is a text box read with `parseAmount`, as the for
 "2000000" all find the same two players in `scout-check`, and when the box is left or Enter is pressed it shows the number as it was
 understood, in the page's language. "1.5" reads as 15, as in the forms, and the box then says 15.
 
+**Fixed.** Read, and `scout-check` types the four ways to write it.
+
 ### C437: a free player's cost is shown as nothing (value-for-money, low)
 
 "No club · value £0, £0 a week · £4m below the usual". The wage that a free player will ask for is not in the save, so the £0 is not
@@ -61,6 +68,8 @@ first 100 in 2003 and 2006, 20 in 2007, of whom 18 are C435. Being cheap is also
 Fixed in 588e564a. Without a contract the row says "value £0, wage not known", his value alone counts, and the export leaves the cell empty. The
 README and the comment in `scout.js` say that now. If `contract.dat` can't be read, every wage is "not known" and no longer £0. Tests: a unit test,
 and in `scout-check` a player whose main contract row is -1.
+
+**Fixed.** 2 to 5 of the first 100 in three careers now say that the wage is not known.
 
 ### C438: the file can open in one column (scout-export, low)
 
@@ -75,6 +84,11 @@ Fixed in 1c8aebb7 (`claude/scout-export`), in another way: the file is now an `.
 there is no region to guess, and a text cell is a text, so a name can't be a formula and gets no apostrophe. `csvText` and `listSeparator`
 are gone. LibreOffice and openpyxl read it back right, "=1+1" as a text, a number as a number. Not tried in Excel, Numbers or Google Sheets: there
 are none here. `scout-check` unpacks the downloaded file and reads its rows.
+
+**Fixed.** The new file is right as far as it can be tested here: all players of three careers, 24,018 rows, and seven hostile texts (formulas,
+tags, quotes, a control character, a line break) written with `sheetFile` and read back with openpyxl, 0 differences but the control
+character that is taken out on purpose; every text is a text. LibreOffice opens it too. Excel, Numbers and Google Sheets stay
+untried: somebody should open one file in Excel on the preview before players get it.
 
 ## The questions asked
 
