@@ -713,6 +713,7 @@ export default {
   "For example: I loaded my save and the game stopped.": "Par exemple : j'ai chargé ma sauvegarde et le jeu s'est arrêté.",
   "Loaded in the game now? Save here, then load it again in the game: saving in the game first would undo these changes.": "Chargée dans le jeu en ce moment ? Enregistrez ici, puis rechargez-la dans le jeu : sauvegarder d'abord dans le jeu annulerait ces modifications.",
   "{name} is as he was.": "{name} est redevenu comme avant.",
+  "{name} is as he was. Save the game file to keep the changes.": "{name} est redevenu comme avant. Enregistrez le fichier de partie pour garder les modifications.",
   "Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.": "Club Legend : accès anticipé aux nouvelles saisons et fonctionnalités, Sauvegardes Cloud et le Recruteur complet.",
   "Squad Player: Cloud Saves and the full Scout.": "Squad Player : Sauvegardes Cloud et le Recruteur complet.",
   "Supporter: thank you for the support.": "Supporter : merci pour votre soutien.",
