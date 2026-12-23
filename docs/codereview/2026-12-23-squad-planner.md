@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The difference to claude/hub-state bcc7d29f, on which it stands.
 
-**Verdict:** not yet: C336 (P2). The rest is right. It cannot merge before claude/hub-state, and CI has not run on it.
+**Verdict:** at 42ae1f16 C336 is Fixed: ready to merge after claude/hub-state, once CI is green (it was running). At dc57992d: not yet, C336 (P2).
 
 **Read:** the whole diff, and the original's code at the addresses that decide what is shown: the club a loan writes back (0x4d0ab5 to 0x4d0ad3), the reserves flag (0x4d0391 to 0x4d03d9, 0x4d0ae3), injured or back in training (0x62c49c to 0x62c506), a ban to come, by days and by matches (0x7e8696 to 0x7e88a3). They say what the research note says.
 
@@ -37,6 +37,10 @@ Fixed in 42ae1f16 (claude/squad-planner), tests first: three failed before the f
   the sides, as `TIES` says.
 - Tests: `planner.test.js` (DM 20, M 20, C 20; a place as good as the best; a tie is not a gap), `hub-planner.spec.ts` (the section and
   the gap line).
+
+### Reviewer verdict (23 December 2026): Fixed (42ae1f16)
+
+Run on the same save and the same 116 clubs: "nobody first" goes from 245 lines to 42 (dm from 77 to 6, lm from 47 to 6, rm from 45 to 4). Arsenal has no gap now, and Vieira stands under Defensive midfielders. That the side must be equal too is the better rule: a left side of 16 beside a centre of 20 is cover. Merged with claude/injuries-bans-board 8d93f055 (no conflict): planner, unavailable and app-size checks all ok, 34 unit tests pass.
 
 ## Small points (no answer needed)
 
