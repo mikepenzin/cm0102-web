@@ -109,6 +109,17 @@ and Join with a save that was not stored have no browser step of their own.
 
 ---
 
+# Third pass @ 57011200, by the fourth reviewer
+
+23 December 2026, UTC. **Verdict:** C408, C409 and C410 are Fixed. Two things before the merge: C412 (P3, below), and main (8b79d7d6) must come in again: it now conflicts in 14 files, among them loader.js, account.js, saves.js, server.mjs and
+the nine tables. I look at that merge when it is pushed.
+
+CI is green for this head, so no full suite was run again. Run: the real game at the old address and with a failing folder, and the stand-in with a window open (under the findings). Not run: Firefox, Safari, a phone.
+
+What can a player no longer see or do after it? Nothing. Small, no answer needed: when one save is not stored and another is too large for the cloud, the message about the second shows the line of the first.
+
+---
+
 # Second pass @ 6060a7f0, by the fourth reviewer
 
 23 December 2026, UTC. Asked for by the orchestrator because C273 may go to the main site. Read: the whole difference from main 3f66e51a; the vault's rounds, the folder's writes, the hand-over to another tab, every place in `web/`
@@ -155,6 +166,9 @@ Saves, Sign out, Delete account and its question, a save too large for the cloud
 saved" line while that is so. Delete account mattered most: the cloud can hold the only stored copy (a step in notkept-check). Left as
 it is: "Your saves stay in this browser" in the list of what the free plan has, a description of the plan.
 
+### Reviewer, 57011200: Fixed
+Read; notkept-check ends the game both ways and is green in CI. The texts of Account, Sign out and Delete account are right to change as well: with every save stored they are word for word as before.
+
 ## C409: The move card's "Go to …" leaves without a question, and the save is gone
 
 - Where: `web/loader.js:433`, `goThere`: `leaving = true; location.href = to`. `leaving` also turns off the browser's own question. It does not go through `goWhenKept`.
@@ -170,6 +184,9 @@ question also has "Stay here this time". notkept-check, case 4: a save, Go to, s
 Other places that leave by themselves: they run before the engine, go through `goWhenKept` or `leaveStored`, or (signing in, the
 admin's test switches in Help) leave the browser's own question on.
 
+### Reviewer, 57011200: Fixed
+Run with the real game (JSPI engine, data blocked, the old address during a move): Go to asks, "Stay here this time" takes the box away, the game answers clicks again, and the page stays (17 s watched, with the stand-in).
+
 ## C410: "The save did not reach this browser's storage" when it did
 
 - Where: `web/loader.js:1782`. With the vault on, `folderWrote` gives false for every failed write of the user folder, so the toast comes, although that folder then holds no saves, only settings and the like.
@@ -182,6 +199,18 @@ admin's test switches in Help) leave the browser's own question on.
 Taken. Fixed in 2cc3bc86: with the vault on the message is "Your settings and tactics did not reach this browser's storage" (ten
 languages). notkept-check marks the page's vault active over the stand-in engine and fails the folder's write; that is not the real
 engine, and this step was written after the fix.
+
+### Reviewer, 57011200: Fixed
+Run with the real engine and its real vault, only the folder's write failing: "Your settings and tactics did not reach this browser's storage", then "Saved in this browser", no card.
+
+## C412: The question comes up behind an open window, so the button seems to do nothing
+
+- Where: `web/loader.js`, `goWhenKept`: it draws the box on the page and leaves open dialogs open. "Reload" of a paused sync is inside Saved games (`reloadForSync`), Join and Resume are inside the Online window (`web/onlineui.js:636`, `:1018`).
+- Shown (stand-in, data blocked, a save that is only in the tab): Saved games open, Reload pressed, the browser's question answered with yes. The box with "Go on anyway" is there, but the window covers it and takes every click. It can be
+  used once the player closes the window. Join is read, not run.
+- What it costs: nothing is lost. The player presses Reload or Join, sees nothing happen and does not learn why. On main the page loaded again (and lost the save).
+- Severity: P3. How sure: run for Reload.
+- Fix: close the open dialogs in `goWhenKept`, as `stopHere` does. A step in notkept-check from inside Saved games.
 
 ## Small points (no answer needed)
 

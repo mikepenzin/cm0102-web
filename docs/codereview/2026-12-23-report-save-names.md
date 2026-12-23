@@ -3,7 +3,9 @@
 23 December 2026 (UTC), by the fourth reviewer (findings from C400). Automatic error reports carry no name of a save, a career or an online game: two leaks closed, a test over the
 report's whole body, a safer step in cloud-check. Against origin/main c27a6c02.
 
-**Verdict (second pass, 4a663b31):** C403, C404 and C405 are Fixed. Ready to merge once C411 (P3, new, as on main) is answered.
+**Verdict (third pass, 53380296):** ready to merge. C403, C404, C405 and C411 are Fixed. CI is green for this head, and it merges with main (8b79d7d6) without a conflict; the commit changes redact.js, its test and one line of the README.
+
+Second pass (4a663b31): C403, C404 and C405 Fixed, C411 new.
 
 **Run in the second pass:** `npm test` 1456 pass, 0 fail; crashreport-check all ok; the runs named under the findings. 60 lines of the worst kind take 0.3 s at most. main (884c91a3) is merged in as git merges it. GitHub has no CI run
 for this head. Not run: the real engine with an online game in a browser.
@@ -92,6 +94,9 @@ Taken. Fixed in 53380296: two patterns beside the others, for the ping line and 
 already). The ping, "New manager" and how the Kick ended stay. The lines are in reportnames.test.js (failed first), so scrub-reports.mjs
 and older reports as they are shown are covered as well. I read the engine's other lines of online play (net_*.c, invite.c): no other
 prints a manager's name.
+
+### Reviewer, 53380296: Fixed
+Run: 200,000 made-up lines in the seven shapes. A piece of a name stays only when the name itself reads like the engine's line ("New manager ping …", "…? Their club goes"); no real name does.
 
 ## Points looked at, no finding
 
