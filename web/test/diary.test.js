@@ -430,6 +430,15 @@ test('diary: C267: players read before the game had put them all away: early, no
   assert.deepEqual([careerView(rec).seasons[0].early, careerView(rec).hall.unread], [false, [2001]], 'not read at all');
 });
 
+test('diary: C271: from when it is worth reading a season\'s players again', () => {
+  const from = (...list) => careerView(see(null, list)).wants.map((w) => w.from);
+  assert.deepEqual(from(season(2001)), [2002170]);
+  const dec = (y, half) => season(y, { fin: [y, 349], half, seed: y });
+  assert.deepEqual(from(dec(2001)), [2002170], 'the first one may be a half');
+  assert.deepEqual(from(dec(2001), dec(2002)), [2002000, 2003000], 'a league of the calendar year');
+  assert.deepEqual(from(season(2001, { fin: [2002, 131], half: 2 }), dec(2002)), [2002170, 2003170], 'a league that has halves');
+});
+
 test('diary: C268: two halves of a season are one season, each with its half; the players once, on the second', () => {
   const dec = season(2025, { fin: [2025, 349], gf: 20, half: 1 }), may = season(2025, { fin: [2026, 131], gf: 44, seed: 5, half: 2 }), next = season(2026, { fin: [2026, 348], gf: 25, seed: 6, half: 1 });
   const p = people([[1, 'Mats Ekberg', 40, 39, 300, 0], [2, 'Per Holm', 40, 25, 260, 0]], { all: 64 });
@@ -443,6 +452,12 @@ test('diary: C268: two halves of a season are one season, each with its half; th
   assert.equal(put([may]).seasons[0].topScorer.value.goals, 39);
   assert.deepEqual(put([may], { ...p, all: undefined }).seasons[0].topScorer, { unsure: 'goals', found: 64, of: null }, 'the half\'s own table says nothing of them');
   assert.deepEqual(put([dec, may], { ...p, all: 90 }).hall.incomplete, [2025], 'said once');
+  // C270: the first half alone (gone in January): the records are of the whole season, so he has none of them.
+  const gone = put([dec]);
+  assert.deepEqual([gone.seasons[0].topScorer, gone.seasons[0].early, gone.hall.goals, gone.hall.incomplete, gone.hall.unread, gone.best, gone.wants], [null, false, [], [], [], null, []]);
+  assert.deepEqual(careerView(see(null, [dec])).hall.unread, []);
+  const later = put([dec, { ...next, y: 2027, fin: [2028, 131], half: 0, mark: next.mark }], people([[1, 'Mats Ekberg', 40, 25, 300, 0]], { all: 25 }));
+  assert.deepEqual([later.hall.goals[0].goals, later.best], [25, null], 'nobody knows who scored in that half');
   // The first December of a save is no half yet: known later, also from another device.
   const was = see(null, [{ ...dec, half: 0 }]), now = see(was, [dec, may], 2);
   assert.deepEqual([now.s[k(dec)].h, both(now, was).s[k(dec)].h], [1, 1]);

@@ -196,6 +196,9 @@ test('C267: players read in May are asked for again once a later save is here', 
   await d.diary.refresh();
   await d.diary.readPeople(only(d).id);
   assert.equal(only(d).needsPeople, false, 'nothing newer to read');
+  d.put('b.sav', [s], of(2002150));
+  await d.diary.refresh();
+  assert.equal(only(d).needsPeople, false, 'C271: before the summer there is nothing new');
   d.put('b.sav', [s], of(2002200, 1));
   await d.diary.refresh();
   assert.equal(only(d).needsPeople, true);

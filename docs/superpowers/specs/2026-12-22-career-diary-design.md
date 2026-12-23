@@ -823,10 +823,11 @@ splits inside a slice, names of functions not listed here.
     0x869aa0: 1 is taken) before April is that club's and none follows until the season's end. One who changes jobs in those
     weeks has a gap. Its finish has the last day of a season (169), the same in every save.
 20. **Players read too early** (C267). The game puts the players' records away in the summer. Until `ppl.done`, the view says
-    `early` (a season, and the hall's years) and not `incomplete`, and `needsPeople` is true again as soon as a save newer
-    than that read is here.
+    `early` (a season, and the hall's years) and not `incomplete`, and `needsPeople` is true again once a save newer
+    than that read is here, of the summer after the season or later (`wants[].from`; C271).
 21. **Two halves are one season** (C268): `half` on each (kept as `h`), `totals.seasons` counts them once, and the season's
-    players stand on the second half, held against the goals of both. The first has none. One half alone has them too.
+    players stand on the second half, held against the goals of both. The first has none, also
+    when it is alone in the career: the records go on to May, after the manager had left (C270).
 22. **A finish that is none** (found in a test game with the leagues that split). Poland's first division plays two groups of
     eight to November and two more to May (0x7c9450, 0x7c9b60). The game writes the finishes after the first two only
     (0x689b3d, 0x689b78): the place in the autumn's group. The reader drops it and takes the season from the final table,
