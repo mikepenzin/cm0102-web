@@ -1,6 +1,7 @@
 import { limits, inspect } from './admin-content.mjs';
 import { actions } from './admin-actions.mjs';
 import { reads } from './admin-tools.mjs';
+import { reportInLog } from './stats.mjs';
 // Stateless HTTP. Grants and one-time claims are shared by all instances of one issuer.
 import { createHash, randomBytes } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -406,7 +407,7 @@ export function createAdminMcp({
           requireThat(stream, 404);
           // The panel's report-save line (server.mjs), with the admin as a hash: which report's save was read, and when.
           const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
-          log(`admin: report-save ${file.key}: ${found.name} (${found.chosen}, saved ${when}) to an admin through the MCP ${hash(grant.sub)}`);
+          log(`admin: report-save ${reportInLog(file.key)}: ${found.name} (${found.chosen}, saved ${when}) to an admin through the MCP ${hash(grant.sub)}`);
           res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Disposition': 'attachment' });
           stream.on('error', () => res.destroy()).pipe(res);
           return;
