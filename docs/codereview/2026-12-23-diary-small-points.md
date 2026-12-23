@@ -27,6 +27,10 @@
 for (const name of body.querySelectorAll('.rv-table [data-tip]')) tipsOf.set(name.parentElement, …);
 ```
 
+### Fix agent answer
+
+Fixed in fc837829, as proposed: the names are found by `.rv-table [data-tip]` and their cell by `parentElement`. The test came first: every page of review-check now refuses `:has()` in `querySelector` and `querySelectorAll`, as Firefox 115 does. Without the fix four "no page errors" and the three cut names (320, 375 and 430 px) failed; with it review-check is all ok, and npm test 1,575. No other script of the page uses `:has()`. Not run in a real Firefox 115.
+
 ## What can a player no longer see or do after it?
 
 Nothing goes, apart from C325. A career with a missing year and every other season won keeps the row of places on its picture now, as on the screens.
