@@ -2181,4 +2181,13 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Lagringene dine blir: Safari sletter filene til et nettsted etter 7 dager uten besøk, men ikke filene til en app.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Nettleserens lager svarte ikke: lagringer som bare er der, mangler kanskje i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer ble laget, hver med nummeret sitt i navnet: sjekk at alle har kommet.",
+  "Value for money": "Verdi for pengene",
+  "Sort by": "Sorter etter",
+  "Potential": "Potensial",
+  "His value and a year's wages, against what players of his ability usually cost in this save.": "Verdien hans og et års lønn, sammenlignet med hva spillere på hans nivå vanligvis koster i dette lagrede spillet.",
+  "Value up to": "Verdi opptil",
+  "value {value}, {wage} a week": "verdi {value}, {wage} i uken",
+  "{amount} below the usual": "{amount} under det vanlige",
+  "{amount} above the usual": "{amount} over det vanlige",
+  "The Scout puts first the players who cost least for their ability.": "Scouten viser først spillerne som koster minst for nivået sitt.",
 };

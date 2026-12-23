@@ -2181,4 +2181,13 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Deine Spielstände bleiben: Safari löscht die Dateien einer Website nach 7 Tagen ohne Besuch, die einer App nicht.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Der Speicher des Browsers hat nicht geantwortet: Spielstände, die nur dort sind, fehlen vielleicht im Zip.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} Zips wurden erstellt, jedes mit seiner Nummer im Namen: Prüfe, ob alle angekommen sind.",
+  "Value for money": "Preis-Leistung",
+  "Sort by": "Sortieren nach",
+  "Potential": "Potenzial",
+  "His value and a year's wages, against what players of his ability usually cost in this save.": "Sein Marktwert und ein Jahresgehalt, verglichen mit dem, was Spieler seiner Stärke in diesem Spielstand meist kosten.",
+  "Value up to": "Marktwert bis",
+  "value {value}, {wage} a week": "Marktwert {value}, {wage} pro Woche",
+  "{amount} below the usual": "{amount} unter dem Üblichen",
+  "{amount} above the usual": "{amount} über dem Üblichen",
+  "The Scout puts first the players who cost least for their ability.": "Der Scout zeigt zuerst die Spieler, die für ihre Stärke am wenigsten kosten.",
 };

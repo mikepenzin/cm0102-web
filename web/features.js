@@ -20,6 +20,9 @@ export const FEATURES = [
   { key: 'league-club', name: 'League and club filter',
     title: 'League and club filter', where: 'squad-hub',
     line: "The Players list by a club's league and by club." },     // Squad Hub: the Players list by a club's league and by club (editor.js)
+  { key: 'value-for-money', name: 'Scout: value for money',
+    title: 'Value for money', where: 'squad-hub',
+    line: 'The Scout puts first the players who cost least for their ability.' },     // Squad Hub, Scout: Sort by, Value for money, and Value up to (scout.js scoutPrices)
   { key: 'manager-attributes', name: 'Manager attributes',
     title: 'Manager attributes', where: 'squad-hub',
     line: "Change any manager's or coach's attributes, on the Staff tab." }, // Squad Hub, Managers tab: any manager's or coach's attributes, changed

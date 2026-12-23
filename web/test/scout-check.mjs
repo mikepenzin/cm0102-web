@@ -65,7 +65,7 @@ const browser = await chromium.launch();
 const errors = [];
 
 // A page with /api/me answered as `me` (null: the request fails), the save in the user folder, the Editor on it.
-async function editorOn(ctx, me) {
+async function editorOn(ctx, me, bytes = saveBytes) {
   await ctx.unroute('**/api/me').catch(() => {});
   await ctx.route('**/api/me', (r) => (me ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }) : r.abort()));
   // A member's cloud: nothing there (the sync finds no saves).
@@ -78,7 +78,7 @@ async function editorOn(ctx, me) {
   await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
   if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
   await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
-  await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(saveBytes));
+  await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(bytes));
   await p.click('#saves-open');
   await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
   await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
@@ -634,6 +634,51 @@ try {
     await out.waitForTimeout(800);
     check('early, signed out: the locked line with Sign in', await out.locator('#editor-league-locked [data-early-signin]').count() === 1);
     await c4.close();
+  }
+  // ---- Value for money ('value-for-money'): the order, its line, "Value up to"; its early access. ----
+  {
+    const priced = new SaveGame(saveBytes);
+    await priced.loadMore();
+    for (const [name, value] of [['Gaspard', 100000], ['Dorotheus', 2000000]]) {
+      const { row } = priced.players().find((x) => x.name === `${name} Scoutson`);
+      priced.writeMore(row, { ...priced.readMore(row), value });
+    }
+    const bytes = priced.file.toBytes(), day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), ORDER = '#scout-filters [data-k="order"]';
+    const firstIs = (p, name) => p.waitForFunction((n) => document.querySelector('#scout-results .ed-row b')?.textContent === n, name, { timeout: 8000 }).then(() => true, () => false);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const p = await editorOn(ctx, { ...ME.member, early: { legend: true, features: { 'value-for-money': day } } }, bytes);
+    await scoutTab(p);
+    check('value for money, a Club Legend: the choice with the badge, potential first as before', await p.inputValue(ORDER) === '' && await p.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 1
+      && (await rowNames(p)).join() === NAMES.join() && await p.locator('#scout-worth-note').count() === 0);
+    await p.selectOption(ORDER, 'worth');
+    check('value for money: the cheapest for their ability first', await firstIs(p, 'Gaspard Scoutson') && (await rowNames(p))[1] === 'Dorotheus Scoutson', (await rowNames(p)).join());
+    const first = (await p.locator('#scout-results .ed-row').first().innerText()).replace(/\s+/g, ' ');
+    check('value for money: what he costs, and how far below the usual', /value £100k, £26k a week · £[\d.]+m below the usual/.test(first), first);
+    check('value for money: one line says how it is reckoned', /His value and a year's wages, against what players of his ability usually cost/.test(await p.innerText('#scout-worth-note')));
+    check('value for money: the focus stays on the choice', await p.evaluate(() => document.activeElement.dataset.k) === 'order');
+    await p.fill('#scout-filters [data-k="valueMax"]', '2000000');
+    check('value for money: "Value up to" keeps the two who cost no more', await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 2, null, { timeout: 8000 }).then(() => true, () => false), (await rowNames(p)).join());
+    await shot(p, 'value-for-money');
+    await p.selectOption(ORDER, '');
+    check('value for money: back to potential, everybody and no prices', await firstIs(p, NAMES[0]) && (await rowNames(p)).length === 10 && !/below the usual/.test(await p.innerText('#scout-results')));
+    await ctx.close();
+    for (const [label, me, out] of [['a member who is no Club Legend', ME.member, false], ['signed out', ME.out, true]]) {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+      const q = await editorOn(c, { ...me, early: { legend: false, features: { 'value-for-money': day } } }, bytes);
+      await scoutTab(q);
+      check(`value for money, early, ${label}: the locked line, no choice, the order as before`, await q.isVisible('#scout-worth-locked .early-locked') && await q.locator(ORDER).count() === 0 && (await rowNames(q))[0] === NAMES[0]);
+      check(`value for money, early, ${label}: ${out ? '' : 'no '}Sign in on it`, await q.locator('#scout-worth-locked [data-early-signin]').count() === (out ? 1 : 0));
+      if (out) { await q.click('#scout-worth-locked [data-early-signin]'); check('value for money, early: its Sign in opens the account', await q.isVisible('#account[open]')); }
+      await c.close();
+    }
+    const c = await browser.newContext({ ...devices['iPhone 15'] });
+    const q = await editorOn(c, ME.free, bytes);
+    await scoutTab(q);
+    await q.selectOption(ORDER, 'worth');
+    check('value for money, open to everyone, a free player on a phone: the best three, no badge, nothing sticks out', await firstIs(q, 'Gaspard Scoutson') && (await rowNames(q)).length === 3
+      && await q.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 0 && await q.evaluate(() => document.getElementById('editor-scout').scrollWidth <= document.getElementById('editor-scout').clientWidth + 1));
+    await shot(q, 'value-for-money-phone');
+    await c.close();
   }
   // ---- The locked lines of Staff and Clubs: their Sign in opens the account, as the other tabs' do. ----
   {

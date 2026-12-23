@@ -11,10 +11,10 @@ import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_J
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES } from './dataset.js';
 import { listSaves, readBytes } from './saves.js';
 import { fold, playerName, reason } from './hub.js';
-import { GROUPS, attributeNames, groupNames, positionNames } from './playerwords.js';
+import { GROUPS, attributeNames, groupNames, moneyText, positionNames } from './playerwords.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
-import { freeCut, presetFilters, scout } from './scout.js';
+import { freeCut, presetFilters, scout, scoutPrices } from './scout.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
 
@@ -51,7 +51,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }), worthAccess = () => ({ state: 'open', locked: '', badge: '' }),
   clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
@@ -146,7 +146,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     b.setAttribute('aria-pressed', String(hub.listed(row)));
     b.title = hub.lists ? t('The shortlist of {manager}', { manager: hub.managerName() }) : '';
   }
-  const filters = { ageMin: '', ageMax: '', position: '', nation: '', paMin: '', caMin: '', attrs: [0, 1, 2].map(() => ({ name: '', min: '' })) };
+  const filters = { ageMin: '', ageMax: '', position: '', nation: '', paMin: '', caMin: '', order: '', valueMax: '', attrs: [0, 1, 2].map(() => ({ name: '', min: '' })) };
   const say = hub.say;
   const drawSaid = () => {
     const said = hub.said();
@@ -693,8 +693,21 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       <span>${esc(t('Potential ≥'))}</span><span class="pair">${box('paMin', filters.paMin, 200, t('Lowest potential ability'))}</span>
       <span>${esc(t('Ability ≥'))}</span><span class="pair">${box('caMin', filters.caMin, 200, t('Lowest current ability'))}</span>
       ${filters.attrs.map((a, i) => `<span>${i === 0 ? esc(t('Attributes')) : ''}</span><span class="pair"><select data-attr="${i}" aria-label="${esc(t('An attribute'))}">${attrOptions(a.name)}</select>
-        ≥ <input type="number" inputmode="numeric" min="1" max="20" data-min="${i}" value="${esc(a.min)}" aria-label="${esc(t('Lowest value'))}"></span>`).join('')}`;
+        ≥ <input type="number" inputmode="numeric" min="1" max="20" data-min="${i}" value="${esc(a.min)}" aria-label="${esc(t('Lowest value'))}"></span>`).join('')}${worthHtml()}`;
   }
+
+  // Value for money (features.js 'value-for-money', scout.js scoutPrices): the order, how it is reckoned, and the most he may cost.
+  const worthOpen = () => worthAccess().state !== 'locked', worthOn = () => worthOpen() && filters.order === 'worth';
+  function worthHtml() {
+    const a = worthAccess();
+    if (a.state === 'locked') return `<span>${esc(t('Value for money'))}</span><span id="scout-worth-locked">${a.locked}</span>`;
+    return `<span>${esc(t('Sort by'))}</span><span class="pair"><select data-k="order" aria-label="${esc(t('Sort by'))}"><option value="">${esc(t('Potential'))}</option>
+        <option value="worth"${worthOn() ? ' selected' : ''}>${esc(t('Value for money'))}</option></select>${a.badge}</span>
+      ${worthOn() ? `<span></span><span class="small" id="scout-worth-note">${esc(t("His value and a year's wages, against what players of his ability usually cost in this save."))}</span>
+      <span>${esc(t('Value up to'))}</span><span class="pair">£ <input type="number" inputmode="numeric" min="0" class="scout-money" data-k="valueMax" value="${esc(filters.valueMax)}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
+  }
+  const worthText = (x) => ` · ${esc(t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
+    ? t('{amount} below the usual', { amount: moneyText(x.saves) }) : t('{amount} above the usual', { amount: moneyText(-x.saves) }))}</strong>`;
 
   let scoutTimer = 0;
   async function runScout() {
@@ -705,14 +718,20 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       if (!hub.index || pane !== 'scout') return;
     }
     if (!hub.listsRead) { await hub.readLists(); if (pane !== 'scout' || !hub.index) return; drawFilters(); }
-    const r = scout(hub.index, { ...filters, nation: nationOpen() ? filters.nation : '', attrs: filters.attrs.filter((a) => a.name) });
+    if (worthOn() && !hub.index.value) {              // the values and wages are read when this order is first chosen
+      await hub.more();
+      if (pane !== 'scout' || !hub.index) return;
+      scoutPrices(hub.index, hub.model);
+    }
+    const worth = worthOn();
+    const r = scout(hub.index, { ...filters, order: worth ? 'worth' : '', valueMax: worth ? filters.valueMax : '', nation: nationOpen() ? filters.nation : '', attrs: filters.attrs.filter((a) => a.name) });
     dispatchEvent(new Event('cm-scout'));             // a winner's use of the Scout (drawui.js counts it)
     const level = access(), cut = freeCut(r, level), attrName = attributeNames();
     // The player's name, club and position codes are the save's own (data-raw: the language check leaves them).
     // One locked line (early.js) when a feature is early and the player is no Club Legend: the shortlist's, else Scout's.
     const lockedLine = !hub.lists ? '' : shortlistAccess().state === 'locked' ? shortlistAccess().locked : requestAccess().state === 'locked' ? requestAccess().locked : '';
     const rows = lockedLine + cut.rows.map((x) => `<div class="scout-item"><button class="ed-row${current === x.row ? ' on' : ''}" data-row="${x.row}"><b data-raw>${esc(playerName(x))}</b>
-      <span>${esc(t('{age} years', { age: x.age }))} · ${x.club ? `<bdi data-raw>${esc(x.club)}</bdi>` : esc(t('No club'))} · <bdi data-raw>${esc(x.pos)}</bdi>${Object.entries(x.values).map(([k, v]) => ` · ${esc(attrName[k] ?? k)} ${v}`).join('')}</span><i>${x.ca}/${x.pa}</i></button>${starHtml(x.row)}${eyeHtml(x.row)}</div>`).join('');
+      <span>${esc(t('{age} years', { age: x.age }))} · ${x.club ? `<bdi data-raw>${esc(x.club)}</bdi>` : esc(t('No club'))} · <bdi data-raw>${esc(x.pos)}</bdi>${Object.entries(x.values).map(([k, v]) => ` · ${esc(attrName[k] ?? k)} ${v}`).join('')}${worth ? worthText(x) : ''}</span><i>${x.ca}/${x.pa}</i></button>${starHtml(x.row)}${eyeHtml(x.row)}</div>`).join('');
     let after = '';
     if (!r.total) after = `<p class="small">${esc(t('No player matches these filters.'))}</p>`;
     else if (level === 'free' && cut.held) {
@@ -1166,9 +1185,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   };
   // A preset: its filters in place of the ones set, and the Scout searches at once.
   filtersBox.onclick = (e) => {
+    if (e.target.closest('[data-early-signin]')) { invite(); return; }        // the locked line (early.js)
+    if (e.target.closest('.early-join')) { joining(); return; }
     const b = e.target.closest('[data-preset]'), f = b && presetFilters(b.dataset.preset);
     if (!f) return;
-    Object.assign(filters, f);
+    Object.assign(filters, { valueMax: '' }, f);
     clearTimeout(scoutTimer);
     drawFilters();
     runScout();
@@ -1185,6 +1206,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     if (el.dataset.k) filters[el.dataset.k] = el.value;
     else if (el.dataset.attr) filters.attrs[Number(el.dataset.attr)].name = el.value;
     else if (el.dataset.min) filters.attrs[Number(el.dataset.min)].min = el.value;
+    if (el.dataset.k === 'order') { drawFilters(); filtersBox.querySelector('[data-k="order"]').focus(); }   // its line and its box come or go
     clearTimeout(scoutTimer);
     scoutTimer = setTimeout(() => runScout(), 250);
   };

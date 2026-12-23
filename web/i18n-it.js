@@ -2181,4 +2181,13 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "I tuoi salvataggi restano: Safari elimina i file di un sito dopo 7 giorni senza visite, ma non quelli di un'app.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "La memoria del browser non ha risposto: nello zip potrebbero mancare salvataggi che sono solo lì.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "Sono stati creati {n} zip, ognuno con il suo numero nel nome: controlla che siano arrivati tutti.",
+  "Value for money": "Qualità-prezzo",
+  "Sort by": "Ordina per",
+  "Potential": "Potenziale",
+  "His value and a year's wages, against what players of his ability usually cost in this save.": "Il suo valore e un anno di stipendio, rispetto a quanto costano di solito in questa partita i giocatori della sua abilità.",
+  "Value up to": "Valore fino a",
+  "value {value}, {wage} a week": "valore {value}, {wage} a settimana",
+  "{amount} below the usual": "{amount} sotto il solito",
+  "{amount} above the usual": "{amount} sopra il solito",
+  "The Scout puts first the players who cost least for their ability.": "Lo Scout mette per primi i giocatori che costano meno per la loro abilità.",
 };

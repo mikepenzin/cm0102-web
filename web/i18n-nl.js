@@ -2181,4 +2181,13 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Je saves blijven: Safari wist de bestanden van een site na 7 dagen zonder bezoek, maar niet die van een app.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "De opslag van de browser antwoordde niet: saves die alleen daar staan, ontbreken misschien in de zip.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "Er zijn {n} zips gemaakt, elk met zijn nummer in de naam: kijk of ze allemaal zijn aangekomen.",
+  "Value for money": "Prijs-kwaliteit",
+  "Sort by": "Sorteren op",
+  "Potential": "Potentieel",
+  "His value and a year's wages, against what players of his ability usually cost in this save.": "Zijn waarde en een jaar salaris, vergeleken met wat spelers van zijn kwaliteit in deze savegame meestal kosten.",
+  "Value up to": "Waarde tot",
+  "value {value}, {wage} a week": "waarde {value}, {wage} per week",
+  "{amount} below the usual": "{amount} onder het gebruikelijke",
+  "{amount} above the usual": "{amount} boven het gebruikelijke",
+  "The Scout puts first the players who cost least for their ability.": "De Scout zet de spelers voorop die het minst kosten voor hun kwaliteit.",
 };
