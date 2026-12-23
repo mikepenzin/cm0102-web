@@ -439,6 +439,15 @@ try {
   {
     const { c, pp } = await pcPage({ auth: true, user: null, offer: OFFER, early: { legend: false, features: { 'plain-pc-download': LATER } } });
     check('signed out: the locked line with Sign in', Boolean(await pp.$(`${JUVE_ROW} .menu:not([hidden]) .pc-locked [data-early-signin]`)) && !(await pp.$(`${JUVE_ROW} button[data-pc]`)));
+    // Its Become a Club Legend: the membership page opens, and this page asks for the new level (every 5 s) from then on.
+    await c.route(`${new URL(OFFER.url).origin}/**`, (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));
+    let levels = 0;
+    pp.on('request', (r) => { if (r.url().endsWith('/api/me')) levels++; });
+    const joinTab = c.waitForEvent('page');
+    await pp.click(`${JUVE_ROW} .menu:not([hidden]) .pc-locked .early-join`);
+    await (await joinTab).close();
+    await pp.waitForTimeout(5500);
+    check('signed out: after its Become a Club Legend the page asks for the new level', levels > 0, `${levels} times`);
     await c.close();
   }
   // German, Dutch, French and Spanish (the longest labels) on a small phone (360 px; CI's fonts are wider than a

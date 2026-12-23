@@ -2520,7 +2520,7 @@ function runEngine(files, info) {
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
         review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
-        pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() },
+        pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open(), joining: () => account.waitForLegend() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
         userFiles: () => featureAccess('user-files').state !== 'locked',
         keepCareer: (name) => (diary && !diaryLocked() ? diary.keepWhole(name) : null) });
@@ -3116,7 +3116,7 @@ async function start() {
     // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
     // Membership or statistics changed): asked again.
     const mine = mountMyReports({ box: $('help-myreports'), badge: $('help-myreports-badge'), body: $('help-myreports-body'), help: $('help'),
-      access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, onAnswered: () => answers.refresh(), log });
+      access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, joining: () => account.waitForLegend(), onAnswered: () => answers.refresh(), log });
     account.onAccountChange(() => mine.accountChanged());
     let answersFor = account.me?.user?.email ?? null;
     answers.refresh();

@@ -526,7 +526,7 @@ const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" s
 // review: the Season review (review.js), or null: { known(f) true, false or undefined, check(files, onLearn), open(name) };
 // a save with no finished season shows its button dimmed.
 // pc: Download for the PC game (pcsave.js), or null: { access() (loader.js featureAccess('plain-pc-download')),
-// signIn() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
+// signIn(), joining() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
 // in its place. where(): a line in place of "Your saves stay in this browser", while that is not so (loader.js), or null.
 // Returns redraw(): the list again (a change of account).
 // What Delete's question says of the save's career: { state, n, seasons, waits } of diarybook.js keepWhole; null says nothing.
@@ -729,6 +729,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       return;
     }
     if (pc && e.target.closest('.pc-locked [data-early-signin]')) { dialog.close(); pc.signIn(); return; }
+    if (pc && e.target.closest('.pc-locked .early-join')) { pc.joining(); return; }        // its link opens the membership page
     const pcb = e.target.closest('button[data-pc]');
     if (pcb && pc) {
       const f = shown.saves[Number(pcb.dataset.pc)];
