@@ -420,6 +420,49 @@ test('diary: two leagues in one season at one club: the players counted once, an
   assert.equal(v.best, null);
 });
 
+test('diary: C267: players read before the game had put them all away: early, not gone', () => {
+  const s = season(2001, { gf: 60 }), rec = see(null, [s]), some = [[1, 'Mats Ekberg', 18, 5, 140, 0]];
+  const early = careerView(addPeople(rec, k(s), people(some, { done: undefined, all: 60, g: 2002139 })).rec);
+  assert.deepEqual([early.seasons[0].early, early.hall.early, early.hall.incomplete], [true, [2001], []]);
+  assert.deepEqual(early.wants.map((w) => [w.people, w.read]), [[true, 2002139]]);
+  const done = careerView(addPeople(rec, k(s), people(some, { all: 60 })).rec);
+  assert.deepEqual([done.seasons[0].early, done.hall.early, done.hall.incomplete], [false, [], [2001]], 'read in the summer: gone');
+  assert.deepEqual([careerView(rec).seasons[0].early, careerView(rec).hall.unread], [false, [2001]], 'not read at all');
+});
+
+test('diary: C271: from when it is worth reading a season\'s players again', () => {
+  const from = (...list) => careerView(see(null, list)).wants.map((w) => w.from);
+  assert.deepEqual(from(season(2001)), [2002170]);
+  const dec = (y, half) => season(y, { fin: [y, 349], half, seed: y });
+  assert.deepEqual(from(dec(2001)), [2002170], 'the first one may be a half');
+  assert.deepEqual(from(dec(2001), dec(2002)), [2002000, 2003000], 'a league of the calendar year');
+  assert.deepEqual(from(season(2001, { fin: [2002, 131], half: 2 }), dec(2002)), [2002170, 2003170], 'a league that has halves');
+});
+
+test('diary: C268: two halves of a season are one season, each with its half; the players once, on the second', () => {
+  const dec = season(2025, { fin: [2025, 349], gf: 20, half: 1 }), may = season(2025, { fin: [2026, 131], gf: 44, seed: 5, half: 2 }), next = season(2026, { fin: [2026, 348], gf: 25, seed: 6, half: 1 });
+  const p = people([[1, 'Mats Ekberg', 40, 39, 300, 0], [2, 'Per Holm', 40, 25, 260, 0]], { all: 64 });
+  const put = (list, ppl = p) => { let rec = see(null, list); for (const s of list) rec = addPeople(rec, k(s), ppl).rec; roundTrip(rec); return careerView(rec); };
+  const v = put([dec, may]), [second, first] = v.seasons;
+  assert.deepEqual([second.half, first.half, v.totals.seasons, v.strip.map((x) => x.half)], [2, 1, 1, [1, 2]]);
+  assert.deepEqual([second.topScorer.value.goals, second.playerOfSeason.value.name, first.topScorer, first.signing], [39, 'Mats Ekberg', null, null]);
+  assert.deepEqual([v.hall.goals[0].goals, v.hall.incomplete, v.best], [39, [], { name: 'Mats Ekberg', goals: 39 }]);
+  assert.equal(put([dec, may, next]).totals.seasons, 2);
+  // One half alone: the goals of the season's both halves, and not of his alone.
+  assert.equal(put([may]).seasons[0].topScorer.value.goals, 39);
+  assert.deepEqual(put([may], { ...p, all: undefined }).seasons[0].topScorer, { unsure: 'goals', found: 64, of: null }, 'the half\'s own table says nothing of them');
+  assert.deepEqual(put([dec, may], { ...p, all: 90 }).hall.incomplete, [2025], 'said once');
+  // C270: the first half alone (gone in January): the records are of the whole season, so he has none of them.
+  const gone = put([dec]);
+  assert.deepEqual([gone.seasons[0].topScorer, gone.seasons[0].early, gone.hall.goals, gone.hall.incomplete, gone.hall.unread, gone.best, gone.wants], [null, false, [], [], [], null, []]);
+  assert.deepEqual(careerView(see(null, [dec])).hall.unread, []);
+  const later = put([dec, { ...next, y: 2027, fin: [2028, 131], half: 0, mark: next.mark }], people([[1, 'Mats Ekberg', 40, 25, 300, 0]], { all: 25 }));
+  assert.deepEqual([later.hall.goals[0].goals, later.best], [25, null], 'nobody knows who scored in that half');
+  // The first December of a save is no half yet: known later, also from another device.
+  const was = see(null, [{ ...dec, half: 0 }]), now = see(was, [dec, may], 2);
+  assert.deepEqual([now.s[k(dec)].h, both(now, was).s[k(dec)].h], [1, 1]);
+});
+
 // ---- The review of S1 (docs/codereview/2026-12-22-diary-record.md) ----
 
 test('diary: C246: a record of a newer page is never changed here, and never cut and kept as whole', () => {
