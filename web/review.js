@@ -8,7 +8,7 @@
 import { openModal } from './modal.js';
 import { hasSeasonReview, openCareer } from './career.js';
 import { language, onLanguage, t, tn } from './i18n.js';
-import { tips } from './tips.js';
+import { tips, tipsOf } from './tips.js';
 import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictureTrophies, SITE_URL } from './sharing.js';
 
 // The drawings of the trophies, fetched when first needed, here and in Careers (web/app/src/careers/trophies.ts).
@@ -200,7 +200,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     const r = review, rows = tableRows(r.table, r.club);
     const heads = [t('#'), t('Club'), t('P'), t('W'), t('D'), t('L'), t('GF'), t('GA'), t('Pts')];
     const table = r.table.length ? `<div class="rv-table"><table><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => (x
-      ? `<tr${x.club === r.club ? ' class="me"' : ''}><td>${x.pos}</td><td data-raw><span>${esc(x.clubName)}</span></td><td>${x.games ?? x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td>${x.gf}</td><td>${x.ga}</td><td>${x.pts}</td></tr>`
+      ? `<tr${x.club === r.club ? ' class="me"' : ''}><td>${x.pos}</td><td data-raw><span data-tip="">${esc(x.clubName)}</span></td><td>${x.games ?? x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td>${x.gf}</td><td>${x.ga}</td><td>${x.pts}</td></tr>`
       : '<tr class="gap"><td colspan="9">…</td></tr>')).join('')}</tbody></table></div>` : '';
     const facts = [];
     if (r.topScorer) {
@@ -234,6 +234,8 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       ${r.half && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-halves>${esc(t('This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.'))}</p>` : ''}
       ${r.shared && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-leagues>${esc(t('This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.'))}</p>` : ''}
       <div class="row"><button type="button" class="primary" data-review-picture>${esc(t('Make a picture to share'))}</button></div>`;
+    // A club's name shows in full in a bubble while the table cuts it.
+    for (const club of body.querySelectorAll('.rv-table [data-tip]')) tipsOf.set(club.parentElement, (name) => (name.scrollHeight > name.clientHeight + 1 ? name.textContent : ''));
   }
 
   let picture = null;

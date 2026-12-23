@@ -70,10 +70,12 @@ test('the trophies in the picture: one for each season won, a shelf with how oft
   Object.defineProperty(globalThis, 'Path2D', { value: canvasOf.Path2D, configurable: true, writable: true });
   try {
     const drawn = (list, shelf) => {
-      const painted = [], rec = recOf(list);
-      const pic = drawCareer(canvasOf.createCanvas(1, 1), careerView(rec), shelf && { trophyOf: art.trophyOf, shelves: () => shelf,
+      const painted = [], said = [], rec = recOf(list), canvas = canvasOf.createCanvas(1, 1), c = canvas.getContext('2d'), fill = c.fillText;
+      c.fillText = function (text, ...at) { said.push(text); return fill.call(this, text, ...at); };
+      canvas.getContext = () => c;
+      const pic = drawCareer(canvas, careerView(rec), shelf && { trophyOf: art.trophyOf, shelves: () => shelf,
         paint: (c, trophy, x, y, size) => { painted.push([trophy.key, x, y, size]); art.paint(c, trophy, x, y, size); } });
-      return { painted, bytes: pic.toBuffer('image/png') };
+      return { painted, said, bytes: pic.toBuffer('image/png') };
     };
     const [prem, fa] = [PREM, FA].map(([id, name]) => ({ id, name })), shelf = [{ ...prem, league: true, n: 2 }, { ...fa, league: false, n: 1 }];
     const list = [season(2001), champions(2002, [FA]), champions(2003)], all = drawn(list, shelf);
@@ -88,6 +90,10 @@ test('the trophies in the picture: one for each season won, a shelf with how oft
     const every = drawn([champions(2001, [FA]), champions(2002)], shelf).painted;
     assert.equal(every.length, 2);
     assert.ok(every.every(([, , y, size]) => size > 78 && y > 330 && y + size < 500), JSON.stringify(every));
+    // More seasons than the strip holds: "the last 60 shown" where it stands, not where the trophies are of all of them.
+    const count = (all) => drawn(all, shelf).said.find((x) => /^61 seasons/.test(x)), sixtyOne = Array.from({ length: 61 }, (_, i) => champions(2001 + i));
+    assert.equal(count([season(2001), ...sixtyOne.slice(1)]), '61 seasons, the last 60 shown');
+    assert.equal(count(sixtyOne), '61 seasons');
     // Eight fit; of more, the last words count what is left out, so that all together are the trophies won.
     const eight = drawn(list, many.slice(0, 8).map((x) => ({ ...x, n: 4 }))).painted.filter(([, , y]) => y < 330);
     assert.equal(eight.length, 8);

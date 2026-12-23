@@ -51,6 +51,13 @@ async function pageWith(ctx, me) {
   await ctx.unroute('**/api/me').catch(() => {});
   await ctx.route('**/api/me', (r) => (me ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }) : r.abort()));
   const p = await ctx.newPage(), errors = [];
+  // As Firefox 115, whose scripts know no :has() (C325).
+  await p.addInitScript(() => {
+    for (const of of [Element.prototype, Document.prototype]) for (const name of ['querySelector', 'querySelectorAll']) {
+      const was = of[name];
+      of[name] = function (q) { if (String(q).includes(':has(')) throw new DOMException(`'${q}' is not a valid selector`, 'SyntaxError'); return was.call(this, q); };
+    }
+  });
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.accept());
   await p.goto(BASE);
@@ -465,10 +472,10 @@ try {
   }
   // The league table on phones, with long names and goals and points of three digits: every column whole (the points too),
   // in all ten languages and with large letters; the club's name gives way. The cups are pictures, each with its name.
-  const LONG = ["Queen's Park Rangers", 'Wolverhampton Wanderers', 'Inverness Caledonian Thistle', 'Borussia Mönchengladbach', 'Deportivo de La Coruña', 'West Bromwich Albion', 'Sheffield Wednesday'];
+  const LONG = ["Queen's Park Rangers", 'Wolverhampton Wanderers', 'Inverness Caledonian Thistle', 'Borussia Mönchengladbach', 'Deportivo de La Coruña', 'West Bromwich Albion', 'Oberösterreichische Fußballgemeinschaft Vöcklabruck', 'Sheffield Wednesday'];
   const longSave = await builtSave({ date: [2003, 200], clubs: LONG, comps: [[7, 'English Premier Division'], [351, 'English FA Cup'], [8000, 'Copa Testa'], [352, 'English League Cup']],
     managers: [{ first: 'Alex', second: 'Morgan', club: 0, finishes: [[2002, 130, 0, 7, 1], [2003, 130, 0, 7, 2]] }],
-    tables: [2001, 2002].flatMap((y) => LONG.map((_, k) => [y, 7, k, y === 2001 ? k + 1 : [2, 1, 3, 4, 5, 6, 7][k], 46, 33 - k, 6, 7 + k, 134 - k, 100 + k, 105 - 3 * k])),
+    tables: [2001, 2002].flatMap((y) => LONG.map((_, k) => [y, 7, k, y === 2001 ? k + 1 : [2, 1, 3, 4, 5, 6, 7, 8][k], 46, 33 - k, 6, 7 + k, 134 - k, 100 + k, 105 - 3 * k])),
     matches: [8000, 352, 351].map((comp, k) => [comp, 0, 2 + k, 2, 1, 2002, 100 + 5 * k]),
     trophies: [[7, 2002, 0, 1], [8000, 2002, 0, 2], [352, 2002, 0, 1], [351, 2002, 0, 3], [351, 2003, 2, 0]] });
   for (const width of [320, 375, 430]) {
@@ -514,6 +521,11 @@ try {
     const said = [];
     for (const x of row) { await tp.touchscreen.tap(x.x + x.w / 2, x.y + x.h / 2); said.push(await tp.locator('#review .cd-tip').innerText({ timeout: 1000 }).catch(() => '')); }
     check(`${width} px: a tap on each shows its name`, said.length === 4 && said.join('|') === row.map((x) => x.name).join('|'), said.join('|'));
+    // A club's name that is cut shows in full at a tap; a whole one shows nothing.
+    const names = await tp.$$eval('#review .rv-table td span', (ss) => ss.map((s) => { s.scrollIntoView({ block: 'center' }); return { name: s.textContent, cut: s.scrollHeight > s.clientHeight + 1 }; }));
+    const tapName = async (i) => { const at = tp.locator('#review .rv-table td span').nth(i); await at.tap(); const l = await tp.locator('#review .cd-tip').allInnerTexts(); await tp.locator('#review-title').tap(); return l.join('|'); };
+    const cutAt = names.findIndex((x) => x.cut), wholeAt = names.findIndex((x) => !x.cut), told = [cutAt >= 0 ? await tapName(cutAt) : '', await tapName(wholeAt)];
+    check(`${width} px: a tap on a club's name that is cut shows all of it, on a whole one nothing`, (cutAt < 0 ? width === 320 : told[0] === names[cutAt].name) && told[1] === '', JSON.stringify([names, told]));
     check(`${width} px: no page errors`, errors.length === 0, errors.join(' | '));
     await c.close();
   }
