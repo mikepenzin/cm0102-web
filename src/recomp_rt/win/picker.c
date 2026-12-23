@@ -37,6 +37,11 @@
  * The candidates of the first group come before all others (weight below), so a slot takes a player from
  * outside the group only when no player of the group can take it with a fit of 10 or more (Q142).
  *
+ * The limit of the next match on foreign, non-EU or older players in the squad (match_limit): the Assistant's three
+ * picks stay inside it, eleven first, then the subs; for the reserves it is their own next match, which the game adds only
+ * about two days before (0x7e6380). Before, the game could refuse the picked squad at Continue Game.
+ * The computer's clubs have the original's own pick (MATCH_MAN 0x6dbc50, its loop on the check at 0x6dd47b).
+ *
  * Goalkeeper slot: as in the original (0x6e2000, research section "scorer"), a player with a goalkeeper
  * rating below 10 (player data +0x0f) never takes a slot that allows a goalkeeper (position bit 0x1).
  * So no outfield player goes in goal. When no young keeper exists, the best older one takes the slot.
@@ -61,6 +66,7 @@
 #define FITNESS 0xb63d28u        /* this of 0x62c400 and 0x62c590 */
 #define NATIONS 0xb74318u        /* this of 0x7757d0 */
 #define FIXTURES 0xae2a58u       /* this of 0x5acbe0 */
+#define MATCH_RULES 0xde1f54u    /* this of 0x8cf880 */
 #define PLAYER_MANAGER 0xb74c26u /* per player slot, 0x300 bytes apart: the manager */
 #define PLAYER_SLOT 0xb77c7au    /* s16: the current player slot */
 #define STAFF_COUNT 0xae2364u    /* g_staff_count: a staff id at or above it is a virtual player */
@@ -107,14 +113,15 @@ static uint32_t call_cdecl(uint32_t fn, int n, const uint32_t *args)
     return r;
 }
 
-/* The first fixture of club (team 1 = first team) from today to today + 30 days, or 0. */
-static uint32_t next_fixture(uint32_t club)
+/* The first fixture of the club's first team (first 1) or reserves (0) from today to today + 30 days, or 0: 0x5acbe0
+ * compares first with the fixture's +0x40 (home) or +0x41 (away), 0x5acdc9. */
+static uint32_t next_match(uint32_t club, uint32_t first)
 {
     uint32_t to = rt_alloc_zero(8), list = rt_alloc_zero(16);
     uint32_t a[2] = {to, 30};
     call_this(0x54c5b0u, TODAY, 2, a);
     uint32_t f[9] = {rd16(g_mem, TODAY), rd16(g_mem, TODAY + 2), rd16(g_mem, to), rd16(g_mem, to + 2),
-                     rd32(g_mem, club), list, 0xffffffffu, 0xfffffffeu, 1};
+                     rd32(g_mem, club), list, 0xffffffffu, 0xfffffffeu, first};
     uint32_t fixture = 0;
     if ((int16_t)call_this(0x5acbe0u, rd32(g_mem, FIXTURES), 9, f) > 0) {
         wr32(g_mem, list + 0xa, rd32(g_mem, list + 2));
@@ -125,6 +132,8 @@ static uint32_t next_fixture(uint32_t club)
     rt_free(to);
     return fixture;
 }
+
+static uint32_t next_fixture(uint32_t club) { return next_match(club, 1); }
 
 /* Set during picker_compute: the wrap of 0x62c680 skips the daily fitness update. The store of
  * picker_pick runs without it: its calls (0x896fe0, 0x896a90, 0x897760, 0x6e1cf0) do not reach the
@@ -231,6 +240,8 @@ static int rank_of(int v) { return pick_rank(v); }
 #define W_LOW (W_OUT * 21)
 #define W_EMPTY (W_LOW * 21)
 #define COLUMNS (PICK_MAX + SLOTS)     /* the candidates and one "empty" column per slot */
+#define ROWS (SLOTS + PICK_MAX)        /* the slots and one "stays out" row per player over the limit */
+#define W_NEVER (W_EMPTY * 1000)
 
 static long long weight(const Candidate *c, int first, uint16_t mask)
 {
@@ -245,7 +256,7 @@ static long long weight(const Candidate *c, int first, uint16_t mask)
  * on the cost -weight (rows <= columns, O(rows^2 x columns)). col_of[r] is the column of row r. */
 static void hungarian(int rows, int cols, long long w[][COLUMNS], int *col_of)
 {
-    long long u[SLOTS + 1] = {0}, v[COLUMNS + 1] = {0}, minv[COLUMNS + 1];
+    long long u[ROWS + 1] = {0}, v[COLUMNS + 1] = {0}, minv[COLUMNS + 1];
     int p[COLUMNS + 1] = {0}, way[COLUMNS + 1] = {0}, used[COLUMNS + 1];
     for (int i = 1; i <= rows; i++) {
         p[0] = i;
@@ -272,12 +283,14 @@ static void hungarian(int rows, int cols, long long w[][COLUMNS], int *col_of)
         if (p[j]) col_of[p[j] - 1] = j - 1;
 }
 
-/* Fills team[lo..hi) with the best assignment of the candidates not taken. */
+/* Fills team[lo..hi) with the best assignment of the candidates not taken. limit: the most players with counted[] in
+ * the whole team, those taken before included, or -1. Each such player over it goes to a row of his own that takes only
+ * such players, so exactly the rest are free for the slots, and the assignment stays the best one inside the limit. */
 static void assign(const Candidate *c, int n, const int *first, const uint16_t *masks, int lo, int hi,
-                   int *taken, int *team)
+                   const int *counted, int limit, int *taken, int *team)
 {
-    long long w[SLOTS][COLUMNS];
-    int rows = 0, row_slot[SLOTS], cols = 0, col_cand[COLUMNS], col_of[SLOTS];
+    static long long w[ROWS][COLUMNS];
+    int rows = 0, row_slot[SLOTS], cols = 0, col_cand[COLUMNS], col_of[ROWS], out = 0;
     for (int s = lo; s < hi; s++) row_slot[rows++] = s;
     for (int p = 0; p < n; p++)
         if (!taken[p]) col_cand[cols++] = p;
@@ -286,7 +299,11 @@ static void assign(const Candidate *c, int n, const int *first, const uint16_t *
     for (int r = 0; r < rows; r++)
         for (int k = 0; k < cols; k++)
             w[r][k] = col_cand[k] < 0 ? -W_EMPTY : weight(&c[col_cand[k]], first[col_cand[k]], masks[row_slot[r]]);
-    hungarian(rows, cols, w, col_of);
+    for (int p = 0; limit >= 0 && p < n; p++) out += counted[p];
+    out = limit >= 0 && out > limit ? out - limit : 0;
+    for (int r = rows; r < rows + out; r++)
+        for (int k = 0; k < cols; k++) w[r][k] = col_cand[k] >= 0 && counted[col_cand[k]] ? 0 : -W_NEVER;
+    hungarian(rows + out, cols, w, col_of);
     for (int r = 0; r < rows; r++) {
         int k = col_of[r], s = row_slot[r];
         team[s] = -1;
@@ -299,11 +316,12 @@ static void assign(const Candidate *c, int n, const int *first, const uint16_t *
 
 /* The pick: the eleven first, the best assignment of all candidates (Q130). The subs then come from the
  * players left over, by the same rule. */
-static void solve(const Candidate *c, int n, const int *first, const uint16_t *masks, int slots, int *team)
+static void solve(const Candidate *c, int n, const int *first, const uint16_t *masks, int slots, const int *counted,
+                  int limit, int *team)
 {
     int taken[PICK_MAX] = {0};
-    assign(c, n, first, masks, 0, SLOTS, taken, team);
-    assign(c, n, first, masks, SLOTS, slots, taken, team);      /* MAX_SUBS <= SLOTS */
+    assign(c, n, first, masks, 0, SLOTS, counted, limit, taken, team);
+    assign(c, n, first, masks, SLOTS, slots, counted, limit, taken, team);      /* MAX_SUBS <= SLOTS */
 }
 
 /* The best of the 11 slots for a player: the slot of his highest value (score), on a tie the higher fit
@@ -484,8 +502,32 @@ static int load(uint32_t club, uint32_t fixture, uint32_t viewer, Candidate *c, 
     return n;
 }
 
+/* The most players that the fixture's competition allows in the match squad of those it counts: foreign, non-EU or
+ * older players (0x8cf7e0). -1: no limit. counted[i] is 1 for a candidate who counts. This is the game's own check
+ * before a match, 0x8cf880 (thiscall on the rules manager, args club, fixture, text, 20 staff, unused, out; the box
+ * "You have selected 4 non-EU players in the squad", 0x7272cd), asked for a squad of one player at a time. Its record:
+ * +0 the kind of rule (0 none), +4 the players that count, +5 the most of them. It only reads. */
+static int match_limit(uint32_t club, uint32_t fixture, const Candidate *c, int n, int *counted)
+{
+    int limit = -1;
+    if (!fixture) return -1;
+    uint32_t squad = rt_alloc_zero(4 * PICK_SLOTS + 8), record = squad + 4 * PICK_SLOTS;
+    for (int i = 0; i < n; i++) {
+        uint32_t a[6] = {club, fixture, 0, squad, 0, record};
+        wr32(g_mem, squad, c[i].staff);
+        wr32(g_mem, record, 0);
+        call_this(0x8cf880u, rd32(g_mem, MATCH_RULES), 6, a);
+        if (!rd8(g_mem, record)) break;                    /* no rule: the check returned at once */
+        limit = (int8_t)rd8(g_mem, record + 5);
+        counted[i] = rd8(g_mem, record + 4) != 0;
+    }
+    rt_free(squad);
+    const char *test = getenv("RECOMP_PICK_LIMIT");        /* tests/smoke/picker_check.py --limit */
+    return limit >= 0 && test && *test ? atoi(test) : limit;
+}
+
 static int compute(uint32_t club, uint32_t team_index, int kind, const uint16_t *formation, uint32_t viewer,
-                   Pick *out)
+                   int limited, Pick *out)
 {
     memset(out, 0, sizeof *out);
     uint32_t manager = rd32(g_mem, club + MANAGER);
@@ -517,8 +559,12 @@ static int compute(uint32_t club, uint32_t team_index, int kind, const uint16_t 
         n_first += first[i];
     }
 
+    /* The reserves' next match counts for its limit alone (C407: Scotland 3 players over 21, 0x7f64fb, Turkey none, 0x902219);
+     * who can play and the bench are as without a match. */
+    int counted[PICK_MAX] = {0};
+    int limit = limited ? match_limit(club, team_index ? next_match(club, 0) : fixture, c, n, counted) : -1;
     int team[SLOTS + MAX_SUBS];
-    solve(c, n, first, masks, slots, team);
+    solve(c, n, first, masks, slots, counted, limit, team);
 
     out->slots = slots;
     for (int s = 0; s < slots; s++) {
@@ -532,6 +578,7 @@ static int compute(uint32_t club, uint32_t team_index, int kind, const uint16_t 
         fprintf(dump_to, "pick\t%d\t", kind);
         for (int s = 0; s < slots; s++) fprintf(dump_to, "%s%x", s ? " " : "", masks[s]);
         fprintf(dump_to, "\n");
+        fprintf(dump_to, "limit\t%d\n", limit);
         for (int i = 0; i < n; i++) {
             char name[128];
             staff_name(c[i].staff, name, sizeof name);
@@ -545,6 +592,7 @@ static int compute(uint32_t club, uint32_t team_index, int kind, const uint16_t 
             for (int s = 0; s < slots; s++) fprintf(dump_to, "\t%d", fit(&c[i], masks[s]));
             for (int s = 0; s < slots; s++) fprintf(dump_to, "\t%d", value(&c[i], masks[s]));
             fprintf(dump_to, "\nstaff\t%d\t%u\t%u\n", i, rd32(g_mem, c[i].staff), rd32(g_mem, STAFF_COUNT));
+            if (counted[i]) fprintf(dump_to, "counted\t%d\n", i);
         }
         fprintf(dump_to, "team\t");
         for (int s = 0; s < slots; s++) fprintf(dump_to, "%s%d", s ? " " : "", team[s]);
@@ -588,6 +636,16 @@ int picker_compute(uint32_t club, uint32_t team_index, int kind, Pick *out)
     return picker_compute_view(club, team_index, kind, NULL, 0, out);
 }
 
+/* The Assistant's pick: inside the limit of the next match (match_limit). Best XI and the squad depth
+ * (picker_compute_view) show the best players of a club, whatever the next match allows. */
+static int compute_for_match(uint32_t club, uint32_t team_index, int kind, Pick *out)
+{
+    picking = 1;
+    int n = compute(club, team_index, kind, NULL, 0, 1, out);
+    picking = 0;
+    return n;
+}
+
 /* formation: 11 slot masks in place of the manager's active tactic, or NULL. viewer: a manager whose
  * screens hide some attributes of other clubs' players (0x543280, as the squad list 0x45c74c asks with
  * the manager of the player slot, 0x456b1b); a hidden attribute does not count in the score. 0: all. */
@@ -595,7 +653,7 @@ int picker_compute_view(uint32_t club, uint32_t team_index, int kind, const uint
                         Pick *out)
 {
     picking = 1;
-    int n = compute(club, team_index, kind, formation, viewer, out);
+    int n = compute(club, team_index, kind, formation, viewer, 0, out);
     picking = 0;
     return n;
 }
@@ -695,7 +753,7 @@ int picker_depth(uint32_t club, uint32_t team_index, const uint16_t *formation, 
 int picker_pick(uint32_t club, uint32_t team_index, int kind)
 {
     Pick p;
-    if (!picker_compute(club, team_index, kind, &p)) return 0;
+    if (!compute_for_match(club, team_index, kind, &p)) return 0;
     return store(club, team_index, &p);
 }
 
@@ -712,13 +770,14 @@ int picker_check_turn(void)
     uint32_t manager = rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
     uint32_t club = manager ? rd32(g_mem, manager + 0x39) : 0;
     if (manager && !club) club = rd32(g_mem, manager + 0x24);
+    uint32_t team = getenv("RECOMP_PICK_RESERVES") != NULL;     /* tests/smoke/picker_check.py --reserves */
     dump_to = fopen(path, "w");
     if (!dump_to) rt_fatal("picker check: cannot write %s", path);
     Pick p;
-    for (int kind = 1; kind <= 3; kind++) picker_compute(club, 0, kind, &p);
+    for (int kind = 1; kind <= 3; kind++) compute_for_match(club, team, kind, &p);
     fclose(dump_to);
     dump_to = NULL;
-    int n = picker_pick(club, 0, 1);
+    int n = picker_pick(club, team, 1);
     FILE *f = fopen(path, "a");
     if (f) { fprintf(f, "picked\t%d\n", n); fclose(f); }
     fprintf(stderr, "recomp: picker check of club %#x done, %d players stored\n", club, n);

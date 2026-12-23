@@ -6,7 +6,7 @@ const st = readFileSync(`${process.argv[3]}/club_comp_history.dat`), cl = readFi
 for (const f of process.argv.slice(4)) {
   const c = await openCareer(await openAsBlob(f)), sv = dv(st), old = new Set(); for (let o = 0; o + H <= st.length; o += H) old.add([sv.getUint16(o + 8, true), nm(sv.getInt32(o + 10, true)), nm(sv.getInt32(o + 14, true))].join('|'));
   const b = c.game.file.read('club_comp_history.dat'), v = dv(b), rows = []; let before = 0;
-  for (let o = 0; o + H <= b.length; o += H) { const [comp, year, first, second] = k4(v, o).split('|').map(Number), db = year <= 2001 && old.has([year, c.clubName(first), c.clubName(second)].join('|')); if (year < 2001) before += db; rows.push({ comp, year, first, second, db }); }
+  for (let o = 0; o + H <= b.length; o += H) { const [comp, year, first, second] = k4(v, o).split('|').map(Number), db = year < 2001 || (year === 2001 && old.has([year, c.clubName(first), c.clubName(second)].join('|'))); if (year < 2001) before += old.has([year, c.clubName(first), c.clubName(second)].join('|')); rows.push({ comp, year, first, second, db }); }
   const s = c.game.file.read('staff history.tmp'), q = dv(s), by = new Map();
   for (let o = 0; o + 0x39 <= s.length; o += 0x39) { const y = q.getInt16(o + 2, true), d = q.getInt16(o, true); if (s[o + 0x0c] !== 10 || y < 2001) continue; const club = q.getInt32(o + 8, true), comp = q.getInt32(o + 0x0d, true), sum = d < 170;
     (by.get(club) ?? by.set(club, new Map()).get(club)).set(`${y}/${d}/${comp}`, { y: sum ? y - 1 : y, fin: [y, d], club, comp, pos: q.getInt32(o + 0x15, true), from: sum ? at(y - 1, 170) : at(y, 0), to: sum ? at(y, 170) : at(y + 1, 0) }); }
@@ -21,7 +21,7 @@ for (const f of process.argv.slice(4)) {
     for (const [comp, won, x] of got) { const is = (z) => z.comp === comp && (z.first === club) === !!won && z.year >= x.y && z.year <= x.y + 1;
       // Its final is in the season, in the row's year: the game's row, or one of the database whose result came again.
       const met = (z) => is(z) && fx.some((m) => m.comp === comp && m.year === z.year && m.at >= x.from && m.at < x.to && [m.home, m.away].sort().join() === [z.first, z.second].sort().join());
-      const own2 = left.findIndex(met), twin = own2 < 0 && comp !== x.comp && rows.some((z) => z.db && met(z)), i = own2 >= 0 ? own2 : left.findIndex(is); if (twin) same++; else if (i < 0) wrong.push(`${p.name} ${won ? 'won' : 'lost'} ${c.compName(comp)} in ${x.y} (${x.pos}. of ${c.compName(x.comp)} ${x.fin.join('/')})`); else left.splice(i, 1); }
+      const own2 = left.findIndex(met), twin = own2 < 0 && rows.some((z) => z.db && met(z)), i = own2 >= 0 ? own2 : left.findIndex(is); if (twin) same++; else if (i < 0) wrong.push(`${p.name} ${won ? 'won' : 'lost'} ${c.compName(comp)} in ${x.y} (${x.pos}. of ${c.compName(x.comp)} ${x.fin.join('/')})`); else left.splice(i, 1); }
     for (const z of left) { const last = fx.filter((m) => m.comp === z.comp && [m.home, m.away].sort().join() === [z.first, z.second].sort().join()).at(-1);
       const w = last && p.seasons.find((x) => last.at >= x.from && last.at < x.to), own = p.seasons.some((x) => x.comp === z.comp); if (own && z.second === club) continue;   // second in the league: not a lost final
       if (w || !last) missed.push(`${p.name} ${z.first === club ? 'won' : 'lost'} ${c.compName(z.comp)} ${z.year} ${last ? `final ${last.year}/${last.day}` : 'no final match'}${own ? ' (own league)' : ''}`); }

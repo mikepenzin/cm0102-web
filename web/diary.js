@@ -16,6 +16,7 @@
 //       res: { '<8 hex of its matches>': RES }, after it was over: more than one when the days after the league were
 //                                played again
 //       h: 1 or 2                a half of a league with two tables a season (Argentina)
+//       u: 1,                    not known yet whether it is a first half of one (seasonrules.js open): only its name asks
 //       pr,                      which entry of up's res this season follows
 //       none: 1,                 over, and its matches had already left the save
 //       ppl: { g, done, all: the club's goals in all its matches of that league, play-offs too (known only with every match
@@ -26,6 +27,7 @@
 //   n      { season key: { t, at, p: ['<at>.<8 hex of its text>'], alt: [{ t, at }] } } the player's notes, apart from
 //          the facts; p: the notes this one replaced, each known by its time and its text (two clocks can agree by chance)
 //   tips   { season key: { at, r } } where a save ended: its file time, and its entry of that season's res
+import { oneYear, seasonName } from './seasonrules.js';
 import { createSha256 } from './sha256.js';
 
 export const VERSION = 1;
@@ -123,7 +125,7 @@ function cleanSeason(key, s) {
   const res = Object.fromEntries(Object.entries(obj(s.res) ? s.res : {}).filter(([k]) => HEX8.test(k)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, r]) => [k, cleanResult(r)]).filter(([, r]) => r));
   const known = Object.keys(res).length > 0;
   return given({ y: Number(key.slice(0, 4)), up: KEY.test(s.up) ? s.up : undefined, club, comp, pos: int(s.pos, 1, 999),
-    fin: [int(s.fin[0], 0, 9999), int(s.fin[1], 0, 366)], h: s.h === 1 || s.h === 2 ? s.h : undefined, d: s.d, lg: Array.isArray(s.lg) ? [0, 1, 2, 3, 4, 5, 6].map((i) => int(s.lg[i], -999, 9999)) : undefined,
+    fin: [int(s.fin[0], 0, 9999), int(s.fin[1], 0, 366)], h: s.h === 1 || s.h === 2 ? s.h : undefined, u: s.u === 1 && !s.h ? 1 : undefined, d: s.d, lg: Array.isArray(s.lg) ? [0, 1, 2, 3, 4, 5, 6].map((i) => int(s.lg[i], -999, 9999)) : undefined,
     champ: s.champ === 1 ? 1 : undefined, now: known ? undefined : cleanResult(s.now), res: known ? res : undefined, pr: HEX8.test(s.pr) ? s.pr : undefined,
     none: !known && s.none === 1 ? 1 : undefined, ppl: cleanPeople(s.ppl) });
 }
@@ -179,7 +181,7 @@ function mergeResults(a, b) {
 function mergeSeasons(a, b) {
   const res = mergeResults(a.res, b.res), first = pick(a, b, (x) => [x.d, ...plain([x.club, x.comp])]);
   const none = !res && (a.none || b.none) ? 1 : undefined;
-  return given({ y: a.y, up: pick(a.up, b.up, plain), club: first.club, comp: first.comp, pos: a.pos, fin: a.fin, h: a.h ?? b.h, d: first.d, lg: pick(a.lg, b.lg, plain),
+  return given({ y: a.y, up: pick(a.up, b.up, plain), club: first.club, comp: first.comp, pos: a.pos, fin: a.fin, h: a.h ?? b.h, u: a.u && b.u && !a.h && !b.h ? 1 : undefined, d: first.d, lg: pick(a.lg, b.lg, plain),
     champ: a.champ || b.champ ? 1 : undefined, now: res ? undefined : laterResult(a.now, b.now), res, pr: pick(a.pr, b.pr, plain), none, ppl: betterPeople(a.ppl, b.ppl) });
 }
 // Two notes of a season: one that the other replaced goes; else the later one, and the other's text is offered beside it.
@@ -229,10 +231,11 @@ export function addLook(rec, looked, { at, day }) {
   let added = 0;
   seasons.forEach((s, i) => {
     const k = keys[i], up = keys[i - 1];
-    if (!out.s[k]) { added++; out.s[k] = { y: s.y, up, club: s.club, comp: s.comp, pos: s.pos, fin: s.fin, d: day, lg: s.lg ?? undefined }; }
+    if (!out.s[k]) { added++; out.s[k] = { y: s.y, up, club: s.club, comp: s.comp, pos: s.pos, fin: s.fin, d: day, lg: s.lg ?? undefined, u: s.open ? 1 : undefined }; }
     const o = out.s[k];
     o.up ??= up;
     if (s.half) o.h ??= s.half;                                  // known only with the league's second table (savepieces.js)
+    if (!s.open) delete o.u;
     if (s.champ) o.champ = 1;
     // A season's results are kept once it is over, and never change. Another entry only where this save may have played
     // the days after the league again: its last season, and one whose next season has not said which entry it follows.
@@ -283,7 +286,8 @@ export const bringBack = (rec, now) => (isRemoved(rec) && !isNewer(rec) ? { v: r
 
 // ---- What the screens show ----
 
-export const seasonName = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+const inOneYear = (s) => oneYear({ y: s.y, fin: s.fin, half: s.h, open: s.u });
+export const nameOf = (s) => seasonName(s.y, inOneYear(s));
 // The seasons up to this one, the first of them first.
 export function pathTo(rec, tip) {
   const out = [];
@@ -370,8 +374,9 @@ export function careerView(rec, chosen = null) {
   path.forEach((key, i) => {
     const s = rec.s[key], r = resultsOn(rec, key, path[i + 1]);
     for (let y = prev ? prev.y + 1 : s.y; y < s.y && y <= prev.y + GAP; y++) {
-      strip.push({ year: y, gap: true });
-      seasons.push({ gap: true, year: y, label: seasonName(y) });
+      const between = seasonName(y, inOneYear(prev) && inOneYear(s));
+      strip.push({ year: y, label: between, gap: true });
+      seasons.push({ gap: true, year: y, label: between });
     }
     // The titles and cups, and the milestones they and the matches make.
     const won = r.res?.won ?? [], title = Boolean(s.champ), cupsWon = won.filter(([id]) => !(title && id === s.comp[0])), cups = cupsWon.length;
@@ -397,7 +402,7 @@ export function careerView(rec, chosen = null) {
     // The players. Two leagues finished in one season at one club share the players' records: counted once, never certain.
     // So do two halves, but their goals are known together: the second half has the season's players, the first none
     // (nor has a manager who left after it: the records go on to May, C270).
-    const first = s.h === 1, twice = !first && !half(s, 1) && path.some((k) => k !== key && rec.s[k].y === s.y && rec.s[k].club[0] === s.club[0]), who = `${s.club[0]}|${s.y}`;
+    const first = s.h === 1, twice = !first && path.some((k) => k !== key && rec.s[k].y === s.y && rec.s[k].club[0] === s.club[0] && !(s.h === 2 && rec.s[k].h === 1 && rec.s[k].comp[0] === s.comp[0])), who = `${s.club[0]}|${s.y}`;
     const { missing, ...people } = first ? { topScorer: null, playerOfSeason: null, signing: null, sale: null } : peopleOf(s, twice);
     if (first) { if (!half(s, 2)) lost = Infinity; } else if (!s.ppl) unread.push(s.y);
     else {
@@ -416,10 +421,10 @@ export function careerView(rec, chosen = null) {
     }
     const results = Boolean(r.unread || r.again);
     const more = !first && !s.ppl?.done;
-    if (more || results) wants.push({ key, year: s.y, people: more, results, read: s.ppl?.g ?? 0, from: putAway(s) });
-    const note = rec.n[key];
-    strip.push({ year: s.y, half: s.h ?? null, pos: s.pos, champions: title, moved: Boolean(prev) && !same });
-    seasons.push({ key, year: s.y, label: seasonName(s.y), half: s.h ?? null, fin: s.fin, early: Boolean(!first && s.ppl && !s.ppl.done), club: comp(s.club), comp: comp(s.comp), pos: s.pos,
+    if (more || results) wants.push({ key, year: s.y, label: nameOf(s), people: more, results, read: s.ppl?.g ?? 0, from: putAway(s) });
+    const note = rec.n[key], label = nameOf(s);
+    strip.push({ year: s.y, label, half: s.h ?? null, comp: comp(s.comp), pos: s.pos, champions: title, moved: Boolean(prev) && !same });
+    seasons.push({ key, year: s.y, label, half: s.h ?? null, fin: s.fin, early: Boolean(!first && s.ppl && !s.ppl.done), club: comp(s.club), comp: comp(s.comp), pos: s.pos,
       champions: title,
       league: s.lg ? { p: s.lg[0], w: s.lg[1], d: s.lg[2], l: s.lg[3], gf: s.lg[4], ga: s.lg[5], pts: s.lg[6] } : null,
       results: r.res ? { value: { w: r.res.rec[0], d: r.res.rec[1], l: r.res.rec[2], gf: r.res.rec[3], ga: r.res.rec[4], over: r.over,

@@ -437,13 +437,15 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (code === 9) return t('{name} did not open: neither {online} nor {career} is in your saves.', { name: g.name, online: `${g.career} (online).sav`, career: `${g.career}.sav` });
     return t('Your online game could not open by itself. On the start screen: Network Play, Restore Network Game.');
   }
+  // The log names neither the online game nor its career: it goes with an automatic error report (redact.js), which could
+  // not tell such a name from any other word.
   function walkAgain(g) {
     const said = (text, steps = false) => { againWalk[g.key] = { text, steps }; againOpen = g.key; drawMine(); };
     const code = restoreNetworkGame({ module: engine(), career: g.career, game: g.name, onEnd: (end) => {
-      log(`page: online: host again ${g.name}: ${end ? `the walk stopped (${end})` : 'the game loads it'}`);
+      log(`page: online: host again: ${end ? `the walk stopped (${end})` : 'the game loads it'}`);
       if (end) { said(againText(end, g), end !== 3 && end !== 8); toast(againText(end, g), { kind: 'bad', ms: 9000 }); }
     } });
-    log(`page: online: host again ${g.name} (${g.career}): ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
+    log(`page: online: host again: ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
     // The window closes so the player sees the game's screens go by; the row keeps what happened for the next look.
     if (code === -1) { reloadPause.clear(); said(t('Opening {name}…', { name: g.name })); toast(t('Opening {name}…', { name: g.name })); dialog?.close(); return; }
     if (code === -2) { delete againWalk[g.key]; againOpen = g.key; drawMine(); return; }        // no walk: the steps
@@ -461,7 +463,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
         : t('Open {name}? The game in play closes: what you did since your last save is lost.', { name: g.name }))) return;
       // The note must be stored (read back) before the game in play closes: the walk after the restart relies on it.
       try { const note = JSON.stringify({ key: g.key, at: Date.now() }); sessionStorage.setItem(AGAIN_KEY, note); if (sessionStorage.getItem(AGAIN_KEY) !== note) throw new Error('not stored'); } catch { try { sessionStorage.removeItem(AGAIN_KEY); } catch { /* none */ } againOpen = g.key; drawMine(); return; }
-      log(`page: online: host again ${g.name}: the game in play closes first${hosting ? '; the hosted game ends for its friends' : ''}`);
+      log(`page: online: host again: the game in play closes first${hosting ? '; the hosted game ends for its friends' : ''}`);
       if (hosting) { reloadPause.clear(); online.stop(); }
       againWalk[g.key] = { text: t('Closing the game in play first…'), steps: false };
       againOpen = g.key;
@@ -600,6 +602,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   }
   dialog?.addEventListener('close', () => clearTimeout(gamesTimer));
   if ($('online-close')) $('online-close').onclick = () => dialog.close();
+  dialog?.addEventListener('click', (e) => {            // a locked line's links (early.js), in every tab
+    if (e.target.closest('[data-early-signin]')) { dialog.close(); account.open(); }
+    else if (e.target.closest('.early-join')) account.waitForLegend();
+  });
   if ($('online-open')) { $('online-open').hidden = false; $('online-open').onclick = () => openPanel(hosted() ? 'play' : null); }
 
   function draw() {
@@ -1037,8 +1043,8 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       reloadPause.clear();
       const failed = () => toast(t('Your online game could not open by itself. On the start screen: Network Play, Restore Network Game.'), { kind: 'bad', ms: 9000 });
       const code = restoreNetworkGame({ module: globalThis.Module, career: r.career, game: r.game,
-        onEnd: (end) => { log(`page: online: resume ${r.game}: ${end ? `the walk stopped (${end})` : 'the game loads it'}`); if (end) failed(); } });
-      log(`page: online: resume ${r.game} (${r.career}): ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
+        onEnd: (end) => { log(`page: online: resume: ${end ? `the walk stopped (${end})` : 'the game loads it'}`); if (end) failed(); } });
+      log(`page: online: resume: ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
       if (code === -1) toast(t('Opening {name}…', { name: r.game }));
       else failed();
     };

@@ -292,6 +292,13 @@
   /* The move card (loader.js, moveStep): at the top, in the middle. */
   .move-card { left: 50%; top: 16px; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); max-width: none; z-index: 7; }
 
+  /* A save this browser did not keep (notkept.js): over the other cards and the tour, never held back by them. */
+  .notkept-card { z-index: 9; border-color: var(--bad); }
+  .notkept #tour { display: none; }
+  .notkept-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: min(200px, 30vh); overflow-y: auto; }
+  .notkept-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 0; }
+  .notkept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; } .notkept-list button { flex: none; }
+
   /* The boxes over the game: start, progress, errors. */
   #overlay { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px;
     background: radial-gradient(ellipse at center, rgba(11, 13, 16, .82), rgba(11, 13, 16, .96)); overflow: auto; }
@@ -1084,7 +1091,21 @@
     background: linear-gradient(90deg, var(--line) 0 38%, transparent 38% 44%, var(--line) 44% 70%, transparent 70%) 10px 12px / calc(100% - 20px) 8px no-repeat; }
   .scout-held { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--r); color: var(--text); }
   .scout-held p { margin: 0 0 8px; }
-  #editor-home { overflow: auto; min-height: 0; }
+  /* Squad Hub's start, as the other windows: a long list of saves or databases scrolls on its own, so both headings and
+     the buttons stay in view; the whole start scrolls when even short lists leave it too little room. The sections are
+     no boxes, so that the lists are what shrinks. (flex: dialog > * has none, and the start then ran out of the window.) */
+  #editor-home:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+  #editor-home > section { display: contents; }
+  #editor-home > section > * { flex: none; }
+  #editor-home .ed-files { margin-top: 0; }
+  #editor-home .ed-files > * { flex: none; }
+  #editor-home .ed-files:has(> :nth-child(4)) { flex: 0 1 auto; min-height: 150px; overflow: auto; }   /* at its end the finger moves the start on */
+  /* Too low for that (a phone sideways): the saves and the databases side by side, each scrolls. */
+  @media (max-height: 480px) and (min-width: 560px) {
+    #editor-home:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; overflow: hidden; }
+    #editor-home > section { display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #editor-home .ed-files:has(> :nth-child(4)) { min-height: 0; overflow: visible; }
+  }
   #editor-home .row { flex-wrap: wrap; }
   #editor-new-name { min-width: 0; flex: 1 1 12em; }
   /* No player picked yet: say what the pane is for, not an empty half of the dialog. */
@@ -1280,6 +1301,7 @@
     </div>
     <div id="draw-card" class="consent-card draw-card" role="dialog" aria-live="polite" hidden></div>
     <div id="move-card" class="consent-card move-card" role="dialog" aria-live="polite" hidden></div>
+    <div id="notkept-card" class="consent-card move-card notkept-card" role="alertdialog" aria-live="assertive" aria-labelledby="notkept-card" hidden></div>
     <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
       <p><b id="stats-notice-title" data-t>Usage statistics and your account</b> <span id="stats-notice-text"></span></p>
       <div class="row"><button id="stats-notice-ok" data-t>OK</button>
@@ -1457,7 +1479,7 @@
         <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>
       <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
     </div>
-    <datalist id="editor-clubs"></datalist>
+    <datalist id="editor-club-names"></datalist>
   </dialog>
 
   <dialog id="draw" aria-labelledby="draw-title">

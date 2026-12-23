@@ -844,6 +844,12 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     return Boolean(node?.vault);
   };
 
+  // Whether the file as it is now is in the vault (loader.js: "Saved in this browser" only then).
+  const stores = (path) => {
+    const node = lookup(path);
+    return Boolean(node?.vault) && node.vaultKey === path && (isAway(node) || (node.mtime === node.vaultMtime && node.usedBytes === node.vaultSize));
+  };
+
   // The records the browser can no longer read: { key, size, mtime, why } each.
   const unreadableList = () => [...unreadable.values()];
   // Such a record read again (Saved games, Remove, before it asks; review C46: a failure can pass, a busy disk). True when
@@ -878,7 +884,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     get exports() { return exportsOf; },
     stop,
     set active(on) { active = Boolean(on); },
-    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, bytes, view, blob, owns, records,
+    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, bytes, view, blob, owns, stores, records,
     openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },

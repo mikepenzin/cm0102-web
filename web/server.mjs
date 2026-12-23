@@ -54,7 +54,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'sharing.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'sharing.js', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // What search engines and AI assistants read (web/test/seo.test.js): robots, sitemap, llms.txt and the link-preview picture.
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
@@ -480,7 +480,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (cloud?.accounts) {
       const listed = new Set(sum.people.filter((p) => p.kind === 'account').map((p) => p.id));
       let records = [];
-      try { records = await cloud.accounts(); } catch (e) { console.log(`admin: accounts not read: ${e.message}`); }
+      try { records = await cloud.accounts({ fresh: req.panelReadOnly === true }); } catch (e) { console.log(`admin: accounts not read: ${e.message}`); }
       for (const r of records) {
         if (listed.has(`g:${r.sub}`)) continue;
         sum.people.push({ id: `g:${r.sub}`, kind: 'account', email: r.email, name: r.name,
@@ -493,7 +493,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (cloud?.plansOf) {                                        // every account's level from the store's lists (cloud.mjs plansOf)
       const accounts = sum.people.filter((p) => p.kind === 'account' && /^g:/.test(p.id));
       let plans = new Map();
-      try { plans = await cloud.plansOf(accounts.map((p) => p.id.slice(2))); } catch (e) { console.log(`admin: plans not read: ${e.message}`); }
+      try { plans = await cloud.plansOf(accounts.map((p) => p.id.slice(2)), { fresh: req.panelReadOnly === true }); } catch (e) { console.log(`admin: plans not read: ${e.message}`); }
       for (const p of accounts) p.plan = plans.get(p.id.slice(2)) ?? null;
     } else if (cloud?.planOfSub) {
       const accounts = sum.people.filter((p) => p.kind === 'account' && /^g:/.test(p.id));
@@ -544,7 +544,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   if (path === '/api/admin/members' && req.method === 'GET') {
     // The Buy Me a Coffee memberships the server was told of (cloud.mjs, memberships).
-    await bigJson(req, res, cloud?.memberships ? await cloud.memberships() : { on: false, levels: [], members: [], last: null });
+    await bigJson(req, res, cloud?.memberships ? await cloud.memberships({ fresh: req.panelReadOnly === true }) : { on: false, levels: [], members: [], last: null });
     return;
   }
   if (path === '/api/admin/cloud' && req.method === 'POST') {

@@ -190,7 +190,7 @@ break of more than 60 days. Each read one and two seasons later gives the same a
 **When a season is first stored:** at once when the final table holds the manager's club at the place of the finish and
 has every place from 1 to the last. If it doesn't, the look waits only until the season is settled, then stores it with
 the table as it is, and logs it. A gap at that point is there for good, so its mark is as steady as any (C239). While the
-club has no row in the table at all, the season waits longer: point 23.
+club has no row in the table at all, the season waits longer: point 26.
 
 **Size,** measured on made-up seasons of 25 players:
 
@@ -497,9 +497,18 @@ buttons and font. In `laptop/` and `iphone15/`:
 | `signed-out.png` | Signed out, once the feature is open to everyone |
 | `locked-signed-in.png`, `locked-signed-out.png` | Not yet a Club Legend |
 
-**The strip** is the career at a glance: one box a season with the place in it, gold for champions, a dash for a year
+**The strip** is the career at a glance: one box a season with the place in it, the league's trophy for champions, a dash for a year
 with no season finished, a small space where the club changes. It has a text for screen readers with every season. On a
-phone it wraps.
+phone it wraps. The mouse or a tap shows a box's season, league and place.
+
+**The trophies** (the owner's wish of 23 December 2026, `docs/shots/career-diary/built/trophies/`): what a season won is a row
+of pictures instead of the gold words: the league's first, then the cups, the most important first. The mouse, the keyboard or a tap
+shows the name in a bubble under it (the next tap, Escape or scrolling closes it); a screen reader has the names always. The titles and
+cups in the totals open the trophy cabinet: each competition once, under its latest name, with how often it was won. Drawn by
+us, no logos. Without the pictures' file the names are there in words, the place in the strip. The shared picture has them too:
+beside the words with the number of titles and cups every competition won with how often, the most important first (the
+cups only while the words have them), smaller when there are many; "+3" at the end counts the trophies that don't fit. In the
+strip the league's for a season won. A link belongs to the picture as it is drawn: another cup, language or look, another link.
 
 **Details the pictures don't show**
 - **No class `tabs` inside the Careers panel:** Saved games' arrow keys answer to `#saves .tabs` (`savesTabKeys` in
@@ -512,7 +521,8 @@ phone it wraps.
   their own. The save's name and what the matches count stand after the last season.
 - Years of a club: from the first season's `y` to the year of the last season's finish (`fin`); a club managed twice is
   listed twice. More than three clubs: the last three and "and 2 more".
-- Season names as Season review writes them (`seasonText`): `2006/07`, also for a league played in one calendar year.
+- Season names as Season review writes them (`seasonName` of `seasonrules.js`): `2006/07`, and `2006` for a league played
+  within one calendar year (point 30 of "Rules found in real saves").
 - **Season review** on a season opens today's Season review on that season (a small addition to `review.open`: an
   optional `{ manager, year }`; without it, as today). It shows only when a save on this device holds that very season
   (`looked`). If several do, the one last changed. While Season review is closed to the player, the button is not shown.
@@ -658,7 +668,7 @@ diary.setAccount(id|null, { cloud, since })   // once /api/me has answered, and 
 diary.soon()                                  // at the start and after each save: a look 45 s later
 diary.refresh(); diary.sync()                 // a look now; the account's copy now
 diary.forget()                                // Delete account: the page holds and writes nothing of it any more; eraseDiary erases it
-diary.keepWhole(name)                         // before Delete of a save -> { state, n, seasons } (diarybook.js)
+diary.keepWhole(name)                         // before Delete of a save -> { state, n, seasons, waits } (diarybook.js)
 ```
 
 **What the screens get**
@@ -672,7 +682,7 @@ diary.keepWhole(name)                         // before Delete of a save -> { st
 // career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
 { tip, versions: [{ tip, label, half, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
-strip:  [{ year, half, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
+strip:  [{ year, label, half, comp, pos, champions, moved } | { year, label, gap: true }]   // oldest first; moved: the club changed here
 totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
                                  //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
 seasons: [season | { gap: true, year, label }]                             // newest first
@@ -836,7 +846,22 @@ leagues in one season (both are in the unit tests), and an iPhone.
     under the conditions of point 18a (C266). In any other league, a place of the autumn that the final table doesn't have
     gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
     rules keep one table and finish once, at the end.
-23. **A finish before its table** (C276, found in real saves). The finish is written when the league's own table is complete
+23. **Two phases as two halves.** Turkey's third level plays groups of ten to December, then a group of the best ten and five
+    of eight. Both phases have a table and a finish, so they are read as two halves, and the title is the second one's. The
+    rows of the groups of eight carry the first phase's results but count only their own 14 matches: the reader gives the
+    matches of the results in the row, and counts the goals once.
+24. **Brazil** (found in a test game). A state championship ends by May, and its table and title have that same year; every
+    other league that ends in spring has the year before. So for Brazil's leagues a finish of spring 2002 is season 2002,
+    named "2002", from January to June, and the national league of 2002 follows it. Read as elsewhere, the finish of 2002
+    got the table of 2001. Some states (Bahia, Pernambuco) play two tables in one spring: two halves, in the order of the
+    manager's finishes. A half without a match (Bahia's big clubs join only for the second) is no season. The state's and
+    the national season share the players' records of the year, so neither names a top scorer (point 3).
+25. **A title or cup of the first year, by its final** (C262, refined). The national title of Brazil comes from play-offs after
+    the table: in the save's first year it counts when the club played more than the table's rounds and its last match was
+    the final against the other club of the only title of that year. In a short cup the finalists' own semi-finals, days
+    before, no longer hide the final. Two short cups of July 2001 are still left out (the German league cup, the FAI Super
+    Cup): their other matches are too close to tell. That is a gap, never a wrong trophy.
+26. **A finish before its table** (C276, found in real saves). The finish is written when the league's own table is complete
     (0x689b3d, 0x689b93). The final table goes into the club history only when every later stage is over too, and then the
     tables of all its stages in one go (`League::update_for_date` 0x6849aa to 0x6849fa, `Club_History::record_comp_season`
     0x442e80, its stages 0x44304a to 0x443073). So Argentina's finish of December has no table until May or June, and a
@@ -846,6 +871,40 @@ leagues in one season (both are in the unit tests), and an iPhone.
     is (Poland's second division, in some games). In the first winter there may be no part `club league history.tmp`:
     that is no table yet, not a broken save. Other marks: Croatia's and Poland's seasons without a finish are made from
     the table itself, so they can't be early.
+27. **A title dated the next year** (C278). A title's year in the competitions' history is that of the day it is written
+    (`comp_util_add_history_record` 0x4afce0, the year at 0x4afd57 to 0x4afd62). A league writes it when it is over with all
+    its stages, right after the final table (`League::update_for_date` 0x6847c0: the table at 0x6849fa, the title at
+    0x684a8f). So each season with a table has one title, in the same order. Brazil's national league has play-offs after the
+    table (0x42a950, 0x42a9e0; the title is the winner's of the last stage, 0x408eb0), and in some games they end around New
+    Year: the title of 2002 then has 2003 on it. Both readers now pair the titles of a league of a calendar year with its
+    seasons, from the last one back (`web/seasonrules.js`), when every season has its table and one of them no title of its
+    own year. Two titles of one year (January and December): the club's own last league match tells which is the season's,
+    and without that proof there is no title. A final on 1 January is the season's match, and the club's next season starts
+    after it. Nothing is kept of the season before its table is in the save, so not before its title either (point 26).
+    The other leagues of a calendar year (Finland, Japan, Norway, Russia, South Korea, Sweden, the USA) had each title in its
+    own year, over three seasons of two test games; so had Brazil's in one of them. Argentina's two levels end in spring.
+28. **The button "Season review" of a Brazilian season** (C279) goes along with the finish's league, as a club has two
+    seasons in one year there, and Season review opens the one of that league. In other countries it stands only at a club's
+    first finish of a year and at a second half, the ones that Season review shows.
+29. **One set of rules for both readers.** `web/seasonrules.js` says what a season is: its year and days, the leagues with
+    rules of their own (Croatia, Poland, Brazil), halves, Turkey's rows, the first season, and whose a title or a final is.
+    `savepieces.js` and `career.js` read the save each its own way and ask it. What stays different, on purpose: a doubtful
+    season (Poland's autumn finish without a final table) is left out of the diary and shown by Season review; a season
+    without a table waits in the diary and is shown by Season review. Compared on 30 real saves, every manager as a person:
+    no other difference in place, table, matches, titles and cups. Season review changes only in Brazil's leagues (a state
+    championship had the table of the year before, or none, and a second finish of the year was missing) and for Turkey's
+    third level (all matches of the row). A club's seasons of one year are numbered as they finish: `n` 2 and 3 have the
+    ledger's keys "/2" and "/3". `was` on a season and `older` on a career tell how the page before showed them.
+30. **One name for a season everywhere** (23 December 2026). A league played within one calendar year is called by that year:
+    "2002" for Sweden's, both of Brazil's championships and every other such league, "2002/03" for the rest. So in Careers and
+    its picture, Season review, its list and picture, the year story and its card. The finish says which it is, not the country
+    (`oneYear`): one dated in the season's own first year ends such a season. Three finishes of the autumn do not: the first
+    half of a league with two tables a season, Poland's autumn place, and in Argentina and Turkey a finish whose second table
+    may still come (`open`, until the next summer; the diary keeps it as `u: 1` and drops it when the half is known). The
+    running season has no finish yet: it is named as the last one at the club, else by the country's leagues (`SUMMER`), and in
+    the spring by the year it runs in. The year ledger keeps `one: 1` with a season's facts, and the card's link `k: 1`; what an
+    older page kept without it gets it at the next look or read, and is called "2002/03" until then. In 50 real saves (18,282
+    seasons of every manager) no league is named both ways, and both readers agree.
 
 **The screens (S4 and S6):**
 
@@ -867,7 +926,9 @@ leagues in one season (both are in the unit tests), and an iPhone.
     question says what is true after that: "Its career stays in Careers." only when nothing goes; else that the last
     season's players come only in the summer, that seasons are not read yet ("open the career in Careers first": a phone
     with the game running reads nothing heavy by itself), or that the save could not be read. A season that another save
-    here still has is not counted as lost. It waits 20 seconds at most, and not at all while the game saves.
+    here still has is not counted as lost. It waits 20 seconds at most, and not at all while the game saves. A finished
+    season that waits for its final table (point 23, C276) is named too (`waits`): it goes with the save. The empty screen says that
+    a career comes when the first season is over and its table is written.
 29. **The list is drawn in steps:** five careers at once, the rest a few at a time, and a career's row is worked out when it is
     drawn (`ids()` and `row(id)` in place of `list()`), so that forty don't hold an iPhone up.
 30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed

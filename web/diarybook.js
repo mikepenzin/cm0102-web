@@ -13,11 +13,12 @@
 //   looks, and never while the game saves (C229). A read that never answers is ended, so the ledger's turn comes.
 // - A career of a newer page is kept as it came (newer), beside what this page knows (rec), and is never sent (C246).
 import { addLook, addPeople, bringBack, careerId, careerView, cleanCareer, cleanNote, findCareer, isNewer, isRemoved, keyOf, MAX_CAREERS,
-  mergeCareers, pathTo, removeCareer, sameCareer, sameFacts, seasonName, setNote, settled, settleNote, VERSION, versionsOf } from './diary.js';
+  mergeCareers, nameOf, pathTo, removeCareer, sameCareer, sameFacts, setNote, settled, settleNote, VERSION, versionsOf } from './diary.js';
 import { createDiaryStore } from './diarystore.js';
 import { lookQueue } from './lookqueue.js';
 import { listSaves, readBlob as readBlobOf, storedBlob as storedBlobOf } from './saves.js';
 import { readerOf } from './savepieces.js';
+import { SEASON_DAY, seasonName } from './seasonrules.js';
 
 // Whether an iPhone or iPad reads the matches and cups by itself too. Only when a measurement on a real one says so
 // (docs/research/): a full-size save, the game running, the memory of the whole tab.
@@ -193,10 +194,15 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     if (mine !== epoch) return 'waits';
     errors = errors.filter((x) => x.save !== name);
     for (const x of r.odd ?? []) log(`page: career diary: a trophy of no season (competition ${x.comp}, ${x.year})`);
-    const found = [];
-    for (const p of r.places) { const c = await keepPlace(p, o.at); if (c) found.push(c); if (mine !== epoch) return 'waits'; }
+    const found = [], waits = [];
+    for (const p of r.places) {
+      const c = await keepPlace(p, o.at), from = p.seasons.findIndex((s) => !settled(s, p.g));
+      if (c) found.push(c);
+      if (from >= 0) waits.push(...p.seasons.slice(from).map((s) => ({ id: c?.id ?? null, y: s.y, name: nameOf({ ...s, h: s.half, u: s.open }), of: finishOf(p.place, p.name, s), rk: s.over && s.res ? [s.rk] : [] })));
+      if (mine !== epoch) return 'waits';
+    }
     const full = found.find((c) => c.full)?.full;
-    await mark({ g: r.g, careers: found.filter((c) => c.id).map((c) => ({ id: c.id, tip: c.tip })), ...(full ? { full } : {}) });
+    await mark({ g: r.g, careers: found.filter((c) => c.id).map((c) => ({ id: c.id, tip: c.tip })), ...(full ? { full } : {}), ...(waits.length ? { waits } : {}) });
     return 'done';
   });
 
@@ -503,6 +509,19 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     return { part: only.filter((w) => left.has(w.key)), early: only.filter((w) => !left.has(w.key) && w.people) };
   }
 
+  // The finished seasons of a save that wait for their final table (diary.js settled) and would go with it: not those that
+  // another save here has too, waiting or kept, nor those of a removed career. A finish of the same day at the same club is
+  // no such season when its manager, place, career (id) or results (rk, of a season that is over) are others (C280).
+  const namesOf = (list) => [...new Set(list.sort(([a], [b]) => a - b).map(([, name]) => name))];
+  const finishOf = (place, name, s) => [place, name, s.y, ...s.fin, s.club[0], s.comp[0], s.pos].join('|');
+  function waitsWith(name) {
+    const m = saves(), there = Object.keys(m).filter((n) => n !== name && files().some((f) => f.name === n)).flatMap((n) => m[n].waits ?? []);
+    for (const r of known2()) if (!isRemoved(r)) for (const s of Object.values(r.s)) there.push({ id: r.id, of: finishOf(r.place, r.name, s), rk: Object.keys(s.res ?? {}) });
+    const same = (w, o) => o.of === w.of && !(w.id && o.id && w.id !== o.id) && !(w.rk.length && o.rk.length && !o.rk.includes(w.rk[0]));
+    const goes = (m[name]?.waits ?? []).filter((w) => !isRemoved(entries.get(w.id)?.rec ?? {}) && !there.some((o) => same(w, o)));
+    return namesOf(goes.map((w) => [w.y, w.name ?? seasonName(w.y)]));
+  }
+
   const diary = {
     // Once the page knows who is signed in and what is kept has been read.
     get ready() { return loaded; },
@@ -558,9 +577,12 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       const seasons = v.seasons.map((s) => {
         if (s.gap) return s;
         const save = (here.find((h) => h.tip === v.tip && h.path.includes(s.key)) ?? here.find((h) => h.path.includes(s.key)))?.name ?? null;
-        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year && rec.s[k].club[0] === s.club.id && (s.half !== 2 || rec.s[k].h === 2));
+        const d = drafts.get(`${id}/${s.key}`);
         // Season review shows a club's first finish of a year, and both halves of a season (career.js seasons).
-        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year, club: s.club.id, half: s.half } : null,
+        // In Brazil (a finish of the spring in its own year) it shows a year's state championship and national league too (C279).
+        const spring = path.some((k) => { const x = rec.s[k]; return x.y === s.year && x.club[0] === s.club.id && x.fin[0] === x.y && x.fin[1] < SEASON_DAY; });
+        const first = path.find((k) => rec.s[k].y === s.year && rec.s[k].club[0] === s.club.id && (s.half !== 2 || rec.s[k].h === 2) && (!spring || rec.s[k].comp[0] === s.comp.id));
+        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year, club: s.club.id, half: s.half, comp: s.comp.id } : null,
           draft: d ? { t: d.t, stale: d.base !== (rec.n[s.key]?.at ?? 0), ...(lost.has(`${id}/${s.key}`) ? { lost: lost.get(`${id}/${s.key}`) } : {}) } : null };
       });
       return { ...row(id, v, here), tip: v.tip, versions, seasons, hall: v.hall, best: v.best };
@@ -654,8 +676,9 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       if (!m) return { state: 'unread' };
       if (m.full) return { state: 'full' };
       const here = m.careers.filter((c) => c.tip && entries.get(c.id)?.rec && !isRemoved(entries.get(c.id).rec)), goes = here.map((c) => goesWith(name, c));
-      const part = goes.reduce((n, g) => n + g.part.length, 0), years = [...new Set(goes.flatMap((g) => g.early.map((w) => w.year)))].sort((a, b) => a - b);
-      return !here.length ? { state: 'none' } : part ? { state: 'part', n: part } : years.length ? { state: 'early', seasons: years.map(seasonName) } : { state: 'whole' };
+      const part = goes.reduce((n, g) => n + g.part.length, 0), years = namesOf(goes.flatMap((g) => g.early.map((w) => [w.year, w.label])));
+      const waits = waitsWith(name), w = waits.length ? { waits } : {};
+      return !here.length ? { state: 'none', ...w } : part ? { state: 'part', n: part, ...w } : years.length ? { state: 'early', seasons: years, ...w } : { state: 'whole', ...w };
     },
     status: () => ({ kept: store.kept, cloud, since, looking: lookingNow(), reading: reading && { ...reading }, errors: [...errors],
       full: stuck ?? (tooBig ? 'career' : null) ?? Object.values(saves()).find((m) => m.full)?.full ?? null }),

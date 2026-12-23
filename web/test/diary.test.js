@@ -74,6 +74,7 @@ test('diary: another club, a year out, a club managed twice', () => {
   const v = careerView(rec);
   assert.deepEqual(v.clubs.map((c) => [c.name, c.from, c.to]), [['Leeds United', 2001, 2003], ['Real Betis', 2004, 2005], ['Leeds United', 2005, 2006]]);
   assert.deepEqual(v.strip.map((x) => (x.gap ? 'gap' : `${x.pos}${x.moved ? ' moved' : ''}`)), ['5', '3', 'gap', '9 moved', '5 moved']);
+  assert.deepEqual(v.strip.map((x) => x.label), v.seasons.map((s) => s.label).reverse(), 'each box has its season\'s name, a year with none finished too');
   assert.deepEqual(v.seasons.map((s) => [s.label, Boolean(s.gap)]), [['2005/06', false], ['2004/05', false], ['2003/04', true], ['2002/03', false], ['2001/02', false]]);
 });
 
@@ -452,6 +453,19 @@ test('diary: C271: from when it is worth reading a season\'s players again', () 
   assert.deepEqual(from(dec(2001)), [2002170], 'the first one may be a half');
   assert.deepEqual(from(dec(2001), dec(2002)), [2002000, 2003000], 'a league of the calendar year');
   assert.deepEqual(from(season(2001, { fin: [2002, 131], half: 2 }), dec(2002)), [2002170, 2003170], 'a league that has halves');
+});
+
+test('diary: Brazil: a season that ends in May of its own year has that year for a name, and shares its players with the national one', () => {
+  const state = season(2002, { fin: [2002, 116], gf: 40, seed: 3 }), national = season(2002, { fin: [2002, 311], gf: 60, seed: 4 }), who = people([[1, 'Mats Ekberg', 60, 58, 400, 0]], { all: 60 });
+  let rec = see(null, [state, national]); for (const s of [state, national]) rec = addPeople(rec, k(s), who).rec;
+  const v = careerView(rec);
+  assert.deepEqual(v.seasons.map((s) => [s.label, s.topScorer.unsure]), [['2002', 'goals'], ['2002', 'goals']]);
+  assert.deepEqual(v.strip.map((x) => x.label), ['2002', '2002']);
+  assert.equal(v.hall.goals[0].goals, 58, 'counted once');
+  // Two halves of a state, and the national league after them: the records are of all three.
+  const h1 = season(2002, { fin: [2002, 72], gf: 20, seed: 5, half: 1 }), h2 = season(2002, { fin: [2002, 120], gf: 40, seed: 6, half: 2 });
+  let more = see(null, [h1, h2, national]); for (const s of [h1, h2, national]) more = addPeople(more, k(s), who).rec;
+  assert.deepEqual(careerView(more).seasons.map((s) => s.topScorer?.unsure ?? null), ['goals', 'goals', null]);
 });
 
 test('diary: C268: two halves of a season are one season, each with its half; the players once, on the second', () => {

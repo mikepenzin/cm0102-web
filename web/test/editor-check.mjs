@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
+import { DATA_SET_FILES } from '../dataset.js';
 import { SaveGame } from '../savedit.js';
 import { fakeDataSet, fakeSaveGame } from './fakes.mjs';
 
@@ -64,6 +65,13 @@ async function dataSets(p, label) {
   await p.waitForSelector('#editor .ed-row', { timeout: 30000 });
   check(`${label}: New data set copies the game's data and opens it`,
     (await p.$$eval('.ed-row b', (b) => b.map((x) => x.textContent))).join() === 'Gianluigi Buffon,Alessandro Del Piero,Mario Rossi' && await p.isVisible('#editor-add'));
+  {                                                   // the keys: the tabs a data set shows, and none of a save's hidden ones
+    await p.focus('#editor-tabs [data-pane="players"]');
+    const went = [];
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight']) { await p.keyboard.press(key); went.push(await p.evaluate(() => document.querySelector('#editor-tabs [aria-selected="true"]')?.dataset.pane)); }
+    check(`${label}: a data set's tabs by the keys: Create club, Create player, and round to Players`, went.join() === 'ownclub,ownplayer,players', went.join());
+    if (went.at(-1) !== 'players') await p.click('#editor-tabs [data-pane="players"]');
+  }
   await p.fill('#editor-search', 'del piero');
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
@@ -73,6 +81,7 @@ async function dataSets(p, label) {
     /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form')));
   check(`${label}: a data set player has his names, nation, club and contract too`, (await p.inputValue('[data-f="first"]')) === 'Alessandro'
     && (await p.inputValue('[data-f="club"]')) === 'Juventus (Italy)' && (await p.inputValue('[data-f="Pace"]')) === '12');
+  check(`${label}: the Club field suggests the data set's clubs`, await p.$eval('[data-f="club"]', (i) => [...(i.list?.options ?? [])].some((o) => o.value === 'AC Milan (Italy)')));
   await p.fill('[data-f="Finishing"]', '20');
   await p.fill('[data-f="club"]', 'AC Milan (Italy)');
   await p.fill('[data-f="common"]', 'Pinturicchio');
@@ -184,6 +193,71 @@ async function setsPanel(p, label) {
 // (the 139,769-player set of the reports, a small one) or on another device: in place, nothing asked.
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1';
 const IPHONE = { userAgent: IPHONE_UA, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+// Squad Hub's start with 30 saves and 6 databases (the owner's iPhone, 23 December 2026: the saves ran out of the window
+// and nothing scrolled, so the databases were out of reach): the databases' heading is seen at once, and a finger on the
+// saves reaches the last one, a finger on the databases the last of them and Open Databases. By touch, not by wheel.
+async function hubStart() {
+  for (const [label, viewport] of [['upright', { width: 390, height: 664 }], ['a small phone', { width: 320, height: 500 }], ['sideways', { width: 750, height: 340 }]]) {
+    const ctx = await browser.newContext({ ...IPHONE, viewport });
+    const p = await ctx.newPage(), errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(BASE);
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await p.evaluate((files) => {
+      const { FS } = window.Module;
+      for (let i = 1; i <= 30; i++) FS.writeFile(`/user/Career ${String(i).padStart(2, '0')}.sav`, new Uint8Array(100));
+      try { FS.mkdir('/user/Databases'); } catch { /* there */ }
+      for (let i = 1; i <= 6; i++) { FS.mkdir(`/user/Databases/My set ${i}`); for (const f of files) FS.writeFile(`/user/Databases/My set ${i}/${f}`, new Uint8Array(10)); }
+    }, DATA_SET_FILES);
+    await p.evaluate(() => document.getElementById('editor-open').click());
+    await p.waitForSelector('#editor[open] #editor-new', { state: 'attached' });
+    await p.waitForTimeout(300);
+    // Seen whole: inside the window's padding, and nothing over it.
+    const seen = (sel) => p.evaluate((q) => {
+      const el = [...document.querySelectorAll(q)].at(-1), d = document.getElementById('editor');
+      if (!el) return false;
+      const r = el.getBoundingClientRect(), b = d.getBoundingClientRect(), pad = parseFloat(getComputedStyle(d).paddingBottom);
+      return r.height > 0 && r.top >= b.top && r.bottom <= b.bottom - pad + 1 && [...el.getClientRects()].every((c) => el.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)));   // a link may take two lines
+    }, sel);
+    // A finger drags what is seen of an element (the first of the list that is) towards the target, until it is seen (at most 15 times).
+    const cdp = await ctx.newCDPSession(p);
+    const swipeTo = async (from, target) => {
+      for (let i = 0; i < 15 && !(await seen(target)); i++) {
+        const at = await p.evaluate(([q, want]) => {
+          const d = document.getElementById('editor-home').getBoundingClientRect();   // the head over it does not scroll
+          const r = q.split(', ').flatMap((one) => [...document.querySelectorAll(one)]).map((e) => e.getBoundingClientRect()).find((x) => x.height && x.bottom > d.top + 12 && x.top < d.bottom - 12);
+          if (!r) return null;
+          const top = Math.max(r.top, d.top + 2), bottom = Math.min(r.bottom, d.bottom - 2);
+          // Up unless it is above what its scrolling box, or the box around that, shows.
+          const el = [...document.querySelectorAll(want)].at(-1), goal = el.getBoundingClientRect();
+          let up = true;
+          for (let box = el.parentElement; box && box.id !== 'editor'; box = box.parentElement) if (/auto/.test(getComputedStyle(box).overflowY) && goal.top < box.getBoundingClientRect().top) up = false;
+          return { x: Math.round(r.left + 40), y: Math.round(top + (bottom - top) * (up ? 0.7 : 0.3)), up };
+        }, [from, target]);
+        if (!at) return false;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+        for (let k = 1; k <= 10; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + (at.up ? -14 : 14) * k }] }); await p.waitForTimeout(12); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await p.waitForTimeout(250);
+      }
+      return seen(target);
+    };
+    await shot(p, `start-${label.replace(/ /g, '-')}`);
+    check(`start, ${label}: 30 saves and 6 databases listed`, (await p.$$('[data-open-save^="Career"]')).length === 30 && (await p.$$('[data-open-set]')).length === 6);
+    check(`start, ${label}: the databases' heading is seen at once`, await seen('#editor-home section:last-of-type h4'));
+    check(`start, ${label}: a finger on the saves reaches the last one`, await swipeTo('#editor-home section:first-of-type .ed-files', '[data-open-save="Career 30.sav"]'));
+    check(`start, ${label}: a finger on the databases reaches the last one`, await swipeTo('#editor-home section:last-of-type .ed-files, #editor-home section:last-of-type h4', '[data-open-set="My set 6"]'));
+    const rest = '#editor-home section:last-of-type .small, #editor-home section:last-of-type .row, #editor-home section:last-of-type .ed-files';
+    for (const [what, sel] of [['New data set', '#editor-new'], ['Open Databases', '#editor-databases']]) {
+      check(`start, ${label}: and ${what}`, await swipeTo(rest, sel), await p.evaluate((q) => JSON.stringify([...document.querySelector(q).getClientRects()].map((c) => [c.left, c.top, c.right, c.bottom].map(Math.round))), sel));
+    }
+    check(`start, ${label}: Close is still in the window`, await seen('#editor-close'));
+    await shot(p, `start-${label.replace(/ /g, '-')}-end`);
+    check(`start, ${label}: no page errors`, errors.length === 0, errors.join('; '));
+    await ctx.close();
+  }
+}
 async function bigSets() {
   const BIG = 'Big 2025', MID = 'Mid 2024';
   const sets = { big: fakeDataSet({ extra: 152479 - 3 }), mid: fakeDataSet({ extra: 139769 - 3 }), small: fakeDataSet() };
@@ -410,6 +484,7 @@ try {
     check(`${label}: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
   }
+  await hubStart();
   await bigSets();
 } finally {
   await browser.close();

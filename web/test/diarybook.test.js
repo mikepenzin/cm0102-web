@@ -53,7 +53,7 @@ function device({ idb = fakeIdb(), cloud = null, phone = false, memoryOnly = new
   const d = { FS, games, idb, timers, logs, reads, saving: false, now: T0, running: true, open: 0, most: 0, hold: null, queue };
   let tickNo = 0;
   d.put = (name, seasons, { place = 0, who = 'Tom Hartley', g = 2010200, ppl = {}, error = null } = {}) => {
-    games.set(name, { g, error, ppl, places: [{ ...placeOf(seasons, { place, name: who }) }] });
+    games.set(name, { g, error, ppl, places: [{ ...placeOf(seasons, { place, name: who }), g }] });
     FS.writeFile(`${DIR}/${name}`, name + ' '.repeat(++tickNo)); FS.utime(`${DIR}/${name}`, 0, T0 + tickNo * 60000);
   };
   d.openReader = (name) => {
@@ -94,7 +94,7 @@ test('a look: a career from a save, kept in the browser, and there again at the 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id);
   assert.deepEqual([c.name, c.totals.seasons, c.save, c.seasons.map((s) => s.year)], ['Tom Hartley', 3, 'hartley.sav', [2003, 2002, 2001]]);
-  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id, half: null });
+  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id, half: null, comp: c.seasons[0].comp.id });
   assert.equal(d.diary.status().cloud, 'off');
   const again = await device({ idb: d.idb }).start();
   assert.equal(again.diary.career(only(again).id).totals.cups, 1);
@@ -674,6 +674,51 @@ test('C314: Delete of a save reads its career whole first; what still goes with 
   assert.deepEqual(await d.diary.keepWhole('a.sav'), { state: 'none' }, 'removed: nothing is promised');
 });
 
+// Argentina from December to May, a league before its play-offs: the finish is there, the final table not yet (C276).
+test('C276: a season that waits for its final table goes with its save, and Delete says which', async () => {
+  const late = (y) => ({ ...season(y), whole: false, lg: null, mark: 'f'.repeat(32) }), at = { g: 2004200 };
+  const ppl = Object.fromEntries(three.map((s) => [keyFor(s), people([[1, 'Mats Ekberg', 30, 59, 210, 1]], { g: 2004200 })]));
+  const d = await device().start();
+  d.put('first.sav', [late(2003)], at);
+  assert.deepEqual(await d.diary.keepWhole('first.sav'), { state: 'none', waits: ['2003/04'] }, 'the career is not in Careers yet');
+  assert.deepEqual(d.diary.list(), []);
+  d.put('copy.sav', [late(2003)], at);
+  await d.diary.refresh();
+  assert.deepEqual(await d.diary.keepWhole('first.sav'), { state: 'none' }, 'another save here has it too');
+  d.put('b.sav', [...three.slice(0, 2), late(2003)], { ...at, place: 1, who: 'Ann One', ppl });
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'whole', waits: ['2003/04'] });
+  // A later save of the career has the table: the season is in Careers.
+  d.put('c.sav', three, { place: 1, who: 'Ann One', g: 2005001, ppl });
+  await d.diary.refresh();
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'whole' });
+  await d.diary.remove(d.diary.list()[0].id);
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'none' }, 'removed: nothing is said');
+});
+
+test('C280: another career of the same club, or another ending, has another season that waits', async () => {
+  const late = (pos, w, more = {}) => ({ ...season(2003, { pos, res: results(w) }), whole: false, lg: null, mark: 'f'.repeat(32), ...more }), at = { g: 2004200 };
+  const waits = { waits: ['2003/04'] }, goes = async (d, name) => { await d.diary.refresh(); const { waits: w } = await d.diary.keepWhole(name); return w ? { waits: w } : {}; };
+  const d = await device().start();
+  d.put('old.sav', [season(2003, { pos: 5, res: results(20) }), season(2004)]);            // kept, with its table
+  d.put('new.sav', [late(9, 12)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'another place');
+  d.put('new.sav', [late(5, 19)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'the same place, other results');
+  d.put('new.sav', [late(5, 20)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), {}, 'the season that is kept');
+  d.put('new.sav', [late(5, 20)], { ...at, who: 'Ann One' });
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'another manager');
+  d.put('two.sav', [late(1, 25)], { ...at, who: 'Ann One' });
+  assert.deepEqual([await goes(d, 'new.sav'), await goes(d, 'two.sav')], [waits, waits], 'two that wait');
+  // Seasons before it tell the careers apart, also where a phone has not read the results.
+  const p = await device({ phone: true }).start();
+  p.put('a.sav', [season(2002, { seed: 1 }), late(5, 20)], at);
+  p.put('b.sav', [season(2002, { seed: 2 }), late(5, 20)], at);
+  assert.deepEqual([await goes(p, 'a.sav'), await goes(p, 'b.sav')], [waits, waits]);
+  p.put('copy.sav', [season(2002, { seed: 1 }), late(5, 20)], at);
+  assert.deepEqual([await goes(p, 'a.sav'), await goes(p, 'b.sav')], [{}, waits], 'a copy of the first');
+});
+
 test('C314: what can not be read before a Delete is never promised', async () => {
   const d = await device({ phone: true }).start();
   d.put('a.sav', three);
@@ -747,6 +792,15 @@ test('Season review opens for both of two leagues finished in one season at two 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id), got = c.seasons.filter((s) => s.year === 2002).map((s) => [s.club.id, s.review?.club ?? null]);
   assert.deepEqual(got.reverse(), [[77, 77], [b.club[0], b.club[0]], [b.club[0], null]]);
+});
+
+test('C279: Season review opens for both championships of a Brazilian year, each by its league', async () => {
+  const d = await device().start(), NAT = [84, 'Campeonato Brasileiro'], STATE = [186, 'Campeonato Paraense'];
+  const nat = (y) => ({ ...season(y, { seed: y }), comp: NAT, fin: [y, 334] }), state = (y) => ({ ...season(y, { seed: y + 9 }), comp: STATE, fin: [y, 140] });
+  d.put('a.sav', [state(2002), nat(2002), state(2003), nat(2003)]);
+  await d.diary.refresh();
+  assert.deepEqual(d.diary.career(only(d).id).seasons.map((s) => [s.year, s.comp.id, s.review?.year, s.review?.comp]).reverse(),
+    [[2002, 186, 2002, 186], [2002, 84, 2002, 84], [2003, 186, 2003, 186], [2003, 84, 2003, 84]]);
 });
 
 test('Season review opens for each half of a season in a league with two tables, and for a second half alone', async () => {

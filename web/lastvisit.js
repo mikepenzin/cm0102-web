@@ -12,20 +12,22 @@ const DAY = 86400e3;
 const MADE_AFTER = 120e3;                              // a new game alive this long after its last creation step is made
 const TAIL = 30;                                       // log lines kept with the mark
 
-// The last n lines of the log for the mark, each cut to 300 characters, a line repeated in a row once with its count:
+// The names out, then the cut: a name cut in two would keep its beginning (review C405). WIDE: no pattern gets a longer line.
+const WIDE = 2000;
+// The last n lines of the log for the mark, each cut to 300 characters after scrub (mountVisitMark), a line repeated in a row once with its count:
 // a menu built again and again logged the same line 26 times in 30 (an Android report, 5 December 2026), which left
 // nothing of what the page did before it.
-function foldTail(lines, n) {
-  const out = [];
+function foldTail(lines, n, scrub) {
+  const out = [], times = [];
   for (let i = lines.length - 1; i >= 0 && out.length < n;) {
     const line = String(lines[i]);
     let j = i;
     while (j > 0 && String(lines[j - 1]) === line) j--;
-    const times = i - j + 1;
-    out.push(times > 1 ? `${line.slice(0, 300)} (${times} times in a row)` : line.slice(0, 300));
+    out.push(line.slice(0, WIDE));
+    times.push(i - j + 1);
     i = j - 1;
   }
-  return out.reverse();
+  return scrub(out).map((l, i) => l.slice(0, 300) + (times[i] > 1 ? ` (${times[i]} times in a row)` : '')).reverse();
 }
 
 // storage: localStorage, or a stand-in; it may be missing or throw (a private window), and then nothing is marked.
@@ -35,7 +37,7 @@ function foldTail(lines, n) {
 // for hours) keeps its first at; only seenAt moves.
 const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
-// scrub(lines): the tail as it may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
+// scrub(lines): the step and the tail as they may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {}, scrub = (l) => l } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
   let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null, dl = null;
@@ -58,7 +60,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // The game starts loading: from now on a sudden stop is found by the next visit.
     begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).
-    step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: String(step).slice(0, 120), at: now() }; write(); },
+    step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: scrub([String(step).slice(0, WIDE)])[0].slice(0, 120), at: now() }; write(); },
     // The page closes (pagehide) or stops on its own: no sudden stop. hide: a page that may come back (the browser's
     // back-forward cache) keeps its mark in memory, and resume() writes it again.
     end({ hide = false } = {}) { const kept = mark; mark = null; takeOff(); if (hide && kept) mark = { ...kept, hidden: true }; },
@@ -72,7 +74,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // since the last call, so the tail it made stays (no fold, no scrub), when there is one (a begin drops it).
     alive(lines = [], extra = {}, { same = false } = {}) {
       if (!mark || mark.hidden) return;
-      const tail = same && seen?.tail ? seen.tail : scrub(foldTail(Array.from(lines), TAIL));
+      const tail = same && seen?.tail ? seen.tail : foldTail(Array.from(lines), TAIL, scrub);
       seen = { ...extra, seenAt: now(), tail };
       if (doneAt !== null && now() - doneAt >= MADE_AFTER) {
         doneAt = null;

@@ -234,12 +234,12 @@ try {
     !(await a.isVisible('#cloud-status')) && !(await a.isVisible('#saves-elsewhere')), await a.textContent('#saves-elsewhere'));
   await a.click('#saves-close');
   // Out of the way of the checks below (the cloud holds 10 saves here).
-  for (const n of [away, 'Nudge 2001-09-05.sav']) {
-    await waitFor(`${n} here`, async () => (await localNames(a)).includes(n), 20000);
-    s3fake.objects.delete(keyOf(n));
-    await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
-  }
-  for (const n of [cut, cutOther, 'Nudge 2001-09-02.sav', twin]) {
+  // Each is waited for: on a busy machine one may still be on its way here. One that never comes is named, with the log.
+  const done = [away, 'Nudge 2001-09-05.sav', cut, cutOther, 'Nudge 2001-09-02.sav', twin];
+  await waitFor('the saves of these steps here', async () => { const here = await localNames(a); return done.every((n) => here.includes(n)); }, 40000);
+  const hereNow = await localNames(a), missing = done.filter((n) => !hereNow.includes(n));
+  check('the saves of these steps are all here, and go', !missing.length, missing.length ? `${missing.join(', ')}; the log ends: ${(await a.textContent('#log')).slice(-1500)}` : '');
+  for (const n of done.filter((x) => !missing.includes(x))) {
     s3fake.objects.delete(keyOf(n));
     await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
   }
@@ -737,6 +737,8 @@ try {
     await w.evaluate(([name, bytes]) => window.Module.FS.writeFile(`/user/${name}`, new Uint8Array(bytes)), [wayName, Array.from(wayBytes)]);
     const wayKey = `saves/9000009/${Buffer.from(wayName).toString('base64url')}.gz`;
     await waitFor('the save to go up the second way', () => s3fake.objects.has(wayKey), 30000);
+    // The page writes its line a moment after the store has the save; without the line the check below fails.
+    await w.waitForFunction((name) => document.querySelector('#log').textContent.includes(`${name} is in the cloud`), wayName, { timeout: 15000 }).catch(() => {});
     const wayLog = await w.textContent('#log');
     check('a save goes from the browser straight to the store at the address that passed, not through the server',
       s3fake.objects.has(wayKey) && gunzipSync(s3fake.objects.get(wayKey).body).equals(wayBytes)
