@@ -248,6 +248,9 @@ CALLBACKS = {
     # 0.8.0 slice 20 (picker.c): a player on loan, without a fixture.
     0x4CF5A0: ("8b44240485c07503", "CONTRACT_MANAGER, the contract of a staff record (this, staff), ret 4"),
     0x4CF6D0: ("8b44240485c07503", "CONTRACT_MANAGER, the loan contract of a staff record (this, staff), ret 4"),
+    # picker.c: the match squad limit, one player at a time.
+    0x8CF880: ("83ec0c558b6c2418", "transfer_manager_check_matchday_squad_limit (this, club, fixture, text, 20 staff, unused, "
+               "record), ret 0x18"),
     0x4B4590: ("8a44241083ec643c", "comp_util_write_group_qualify_news (team, code, record, fate, full, text), cdecl"),
 }
 
