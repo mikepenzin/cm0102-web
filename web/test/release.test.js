@@ -20,7 +20,8 @@ function setUp() {
   mkdirSync(join(repo, 'web', 'deploy'), { recursive: true });
   copyFileSync(SCRIPT, join(repo, 'web', 'deploy', 'release.sh'));
   // The stage step: makes the folder fly deploy runs in.
-  writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), "import { mkdirSync } from 'node:fs'; mkdirSync(new URL('./stage', import.meta.url), { recursive: true });\n");
+  writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), "import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync(new URL('./stage', import.meta.url), { recursive: true }); writeFileSync(new URL('./stage-args', import.meta.url), process.argv.slice(2).join(' '));\n");
+  writeFileSync(join(repo, 'web', 'build-app.mjs'), "if (process.env.OLD_NODE) { console.error('build-app: this is Node.js 20'); process.exit(1); }\n");
   writeFileSync(join(repo, 'README'), 'one\n');
   git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'one'); git(repo, 'push', '-q', 'origin', 'main');
   mkdirSync(join(repo, 'build-web-asyncify'));          // the second engine's build folder (not in git)
@@ -104,4 +105,30 @@ test('release.sh: --force builds both engines from scratch; a plain run builds o
     assert.equal(noBuild.status, 0, noBuild.stderr);
     assert.equal(r.cmakeLines().length, 4, '--no-build with --force: no build');
   } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+// A fix that must go out while the Angular screens cannot be built (review C300).
+test('release.sh: a Node.js that cannot build the Angular screens stops it before the engines; --no-app goes on without building them', () => {
+  const r = setUp();
+  try {
+    const old = r.run([], { OLD_NODE: '1' });
+    assert.notEqual(old.status, 0);
+    assert.match(old.stderr, /Node\.js 20/);
+    assert.doesNotMatch(old.stdout, /== engine/);
+    assert.equal(r.deployed().length, 0);
+    const noApp = r.run(['--no-app'], { OLD_NODE: '1' });
+    assert.equal(noApp.status, 0, noApp.stderr);
+    assert.match(readFileSync(join(r.repo, 'web/deploy/stage-args'), 'utf8'), / --live-app https:\/\/cm0102\.app$/);
+    assert.equal(r.deployed().length, 1);
+  } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+test('cloud-deploy.sh takes --no-app too, but not with --promote, which builds nothing', () => {
+  const run = (...args) => spawnSync('bash', [join(dirname(SCRIPT), 'cloud-deploy.sh'), ...args], { encoding: 'utf8' });
+  const help = run('--no-app', '--help');
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /--no-app/);
+  const promote = run('--promote', '--no-app');
+  assert.equal(promote.status, 2);
+  assert.match(promote.stderr, /--no-app/);
 });

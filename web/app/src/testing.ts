@@ -1,0 +1,40 @@
+// For the component tests (*.spec.ts): a stand-in of what the page hands over (page.ts), and a screen drawn with it.
+import { ErrorHandler, type Type } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { MATERIAL } from './in-screen';
+import { PAGE, type FeatureAccess, type Me, type Page } from './page';
+
+export interface FakePage extends Page {
+  logged: string[];
+  toasts: string[];
+  calls: string[];                       // 'signIn', 'joining'
+  account: Me | null;
+  features: Record<string, FeatureAccess>;
+  changed(): void;                       // the account changed
+}
+
+export function fakePage(): FakePage {
+  const on: (() => void)[] = [];
+  const page: FakePage = {
+    logged: [], toasts: [], calls: [], account: null, features: {},
+    changed: () => on.forEach((f) => f()),
+    log: (text) => { page.logged.push(text); },
+    toast: (text) => { page.toasts.push(text); },
+    me: () => page.account,
+    onAccountChange: (f) => { on.push(f); },
+    access: (key) => page.features[key] ?? { state: 'open', badge: '', locked: '' },
+    signIn: () => { page.calls.push('signIn'); },
+    joining: () => { page.calls.push('joining'); },
+  };
+  return page;
+}
+
+// An error in the screen fails the test.
+export async function draw<T>(screen: Type<T>, { page = fakePage(), data }: { page?: FakePage; data?: unknown } = {}): Promise<{ f: ComponentFixture<T>; el: HTMLElement; page: FakePage }> {
+  TestBed.configureTestingModule({ providers: [MATERIAL, { provide: PAGE, useValue: page },
+    { provide: ErrorHandler, useValue: { handleError: (e: unknown) => { throw e; } } }] });
+  const f = TestBed.createComponent(screen);
+  if (data !== undefined) f.componentRef.setInput('data', data);
+  await f.whenStable();
+  return { f, el: f.nativeElement as HTMLElement, page };
+}

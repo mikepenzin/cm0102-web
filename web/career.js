@@ -458,15 +458,18 @@ export class Career {
 
   // Whether the facts about a season's players can be told for sure. The game removes a retired player from the save
   // (process_retirements 0x7a59e0, docs/research/2026-11-26-condition-retirement-fields.md; his place goes to a new player,
-  // 0x7abac0) and his season with him, so an old season's squad can be incomplete. The table still has the club's league
-  // goals: missing is how many of them the players found do not have. null: all there (own goals aside). Else { found,
-  // total, scorer }: scorer true when a player who is gone could have scored as many as the top scorer. More goals found
-  // than the table has: other matches are among them, and nothing is certain.
-  unsureOf(players, row) {
+  // 0x7abac0) and his season with him, so an old season's squad can be incomplete. scored: the club's goals in its
+  // matches of that league, when the save has them all (the play-offs' too, which the players' league goals have and the
+  // table has not; review C263), else null: the table's, and also when it has more (Japan's extra time). missing is how
+  // many of them the players found do not have.
+  // null: all there (own goals aside). Else { found, total, scorer }: scorer true when a player who is gone could have scored
+  // as many as the top scorer. More goals found than the table has, without all the matches: nothing is certain; with
+  // them, nobody is missing (one who is gone can only make it fewer).
+  unsureOf(players, row, scored = null) {
     if (!row) return null;
-    const found = players.reduce((n, p) => n + p.goals, 0), missing = row.gf - found;
-    if (missing >= 0 && missing <= OWN_GOALS) return null;
-    return { found, total: row.gf, scorer: missing < 0 || Math.max(0, ...players.map((p) => p.goals)) <= missing };
+    const total = Math.max(scored ?? 0, row.gf), found = players.reduce((n, p) => n + p.goals, 0), missing = total - found;
+    if (missing <= OWN_GOALS && (missing >= 0 || scored !== null)) return null;
+    return { found, total, scorer: missing < 0 || Math.max(0, ...players.map((p) => p.goals)) <= missing };
   }
 
   // The league goals of both halves of a season, as a row for unsureOf; null when one half is not known (yet).
@@ -503,13 +506,15 @@ export class Career {
     const biggestWin = games.filter((g) => g.us > g.them).sort((a, b) => (b.us - b.them) - (a.us - a.them) || b.us - a.us || byDate(a, b))[0] ?? null;
     const worstDefeat = games.filter((g) => g.us < g.them).sort((a, b) => (b.them - b.us) - (a.them - a.us) || b.them - a.them || byDate(a, b))[0] ?? null;
     const { players, signings, sales } = this.people(s.club, year);
+    const league = games.filter((g) => g.comp === s.comp), full = Boolean(row) && league.length >= row.p;
     const topScorer = [...players].sort((a, b) => b.goals - a.goals || a.apps - b.apps || b.rating - a.rating)[0] ?? null;
     const ranked = players.filter((p) => p.apps >= MIN_GAMES).sort((a, b) => b.rating - a.rating || b.apps - a.apps);
     return { ...s, row, table, trophies: this.trophies(s.club, s), record, games: games.length, biggestWin, worstDefeat,
       topScorer: topScorer?.goals > 0 ? topScorer : null, playerOfSeason: ranked[0] ?? null, runnerUp: ranked[1] ?? null,
-      signing: signings[0] ?? null, sale: sales[0] ?? null, unsure: this.unsureOf(players, s.half ? this.wholeGoals(s) : row),
-      unplaced: this.unplaced(s.club, s), ...this.wasPos(s),
-      full: Boolean(row) && games.filter((g) => g.comp === s.comp).length >= row.p };
+      signing: signings[0] ?? null, sale: sales[0] ?? null,
+      // The players' records hold both halves of a season: the two tables' goals, never one half's matches.
+      unsure: s.half ? this.unsureOf(players, this.wholeGoals(s)) : this.unsureOf(players, row, full ? league.reduce((n, g) => n + g.us, 0) : null),
+      unplaced: this.unplaced(s.club, s), ...this.wasPos(s), full };
   }
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).

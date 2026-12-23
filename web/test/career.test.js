@@ -51,6 +51,22 @@ test('career: a finished season reviewed: table, trophies, results, players, mov
   assert.equal(r.sale, null);
 });
 
+test('career: play-off goals are the players\' league goals too: no doubt when the club\'s matches have them all (C263)', async () => {
+  // Del Piero has 20 league goals. Every one of the table's 34 matches is in the save, and the play-offs after them.
+  const unsure = async (league, playoffs, gf = league) => {
+    const games = Array.from({ length: 34 }, (_, i) => [LEAGUE, JUVE, i % 2 ? OTHER : RIVAL, i < league ? 1 : 0, 0, i < 17 ? 2001 : 2002, i < 17 ? 200 + i * 9 : 5 + (i - 17) * 7]);
+    playoffs.forEach((gf, i) => games.push([LEAGUE, JUVE, OTHER, gf, 0, 2002, 130 + i]));
+    const r = (await career({ gf, games })).review(MANAGER, 2001);
+    assert.equal(r.full, true);
+    return r.unsure;
+  };
+  assert.equal(await unsure(17, [2, 1]), null, '17 in the table, 3 in the play-offs');
+  assert.equal(await unsure(17, []), null, 'three more than any match has: a player who is gone can only make it fewer');
+  assert.deepEqual(await unsure(18, [4, 3]), { found: 20, total: 25, scorer: false }, 'five gone, hidden before by the table\'s 18');
+  assert.deepEqual(await unsure(34, [6]), { found: 20, total: 40, scorer: true });
+  assert.deepEqual(await unsure(20, [], 26), { found: 20, total: 26, scorer: false }, 'the table counts more than the matches (Japan\'s extra time): its number');
+});
+
 test('career: the next season: the cup final lost, the sale, no player with ten games but the one', async () => {
   const c = await career();
   const r = c.review(MANAGER, 2002);

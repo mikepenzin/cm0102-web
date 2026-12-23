@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A later release in one go (web/deploy/README.md, "A later release"): pull, build the engines, stage, deploy.
 #
-#   web/deploy/release.sh [--force] [--no-build] [--jspi-only] [--game <folder>] [-- <fly deploy options>]
+#   web/deploy/release.sh [--force] [--no-build] [--jspi-only] [--no-app] [--game <folder>] [-- <fly deploy options>]
 #
 # When HEAD is the commit of the last successful deploy (kept in .git/cm0102-last-deploy), it stops there: a commit
 # made and pushed from this checkout itself is new though git pull brings nothing, and a failed deploy is not kept.
@@ -10,6 +10,8 @@
 # --no-build  skips the engine builds (when the engine's code did not change since the last build); with --force too
 # --jspi-only deploys without the Asyncify engine (build-web-asyncify) on purpose: Safari and iPad and iPhone browsers
 #             before iPadOS and iOS 27 cannot play then. Without it, a checkout with no build-web-asyncify stops.
+# --no-app    does not build the Angular screens: for a fix that cannot wait while their build is broken. The ones the live
+#             site has go out again; when it has none, the deploy goes without them and says so
 # --game      the folder that holds cm0102.exe and Data (default: the Bosman Edition app's game folder)
 # After --, the rest goes to fly deploy, for example: web/deploy/release.sh -- --wg=false
 set -euo pipefail
@@ -19,6 +21,7 @@ game="/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game"
 build=1
 force=0
 jspi_only=0
+no_app=0
 fly_args=()
 
 while [[ $# -gt 0 ]]; do
@@ -26,9 +29,10 @@ while [[ $# -gt 0 ]]; do
     --force) force=1 ;;
     --no-build) build=0 ;;
     --jspi-only) jspi_only=1 ;;
+    --no-app) no_app=1 ;;
     --game) game="${2:?--game needs a folder}"; shift ;;
     --) shift; fly_args=("$@"); break ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "release: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -55,6 +59,9 @@ if [[ ! -d build-web-asyncify && $jspi_only -eq 0 ]]; then
   exit 1
 fi
 
+# Before the engines, which take minutes: can this Node.js build the Angular screens?
+[[ $no_app -eq 1 ]] || node web/build-app.mjs --node
+
 clean=()
 [[ $force -eq 1 ]] && clean=(--clean-first)
 if [[ $build -eq 1 ]]; then
@@ -73,6 +80,7 @@ fi
 echo "== stage"
 stage_args=(--game "$game")
 [[ $jspi_only -eq 1 ]] && stage_args+=(--jspi-only)
+[[ $no_app -eq 1 ]] && stage_args+=(--live-app https://cm0102.app)
 node web/deploy/stage.mjs "${stage_args[@]}"
 
 echo "== fly deploy"
