@@ -1615,6 +1615,10 @@ when they are needed. Only the owner raises a limit.
 | Opening again, slowed so | 200 ms | the same |
 | The longest stop of the page at the first opening, slowed so | 400 ms | the same |
 
+What a screen itself loads with `import()` while it opens is not in the 125 kB. The page gets a turn before a screen is
+made and before it is drawn (`turn` in main.ts), so the longest stop is mostly the first drawing: what is not in view at
+once can be drawn later. Compare two builds in turns, on a quiet machine: the same build differs by a quarter between runs.
+
 ## Settings
 
 One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).

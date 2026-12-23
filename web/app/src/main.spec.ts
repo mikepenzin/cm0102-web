@@ -18,10 +18,12 @@ class BadEnd implements OnDestroy {
 @Component({ selector: 'cm-late', template: '<p>here</p>' })
 class Late {
   static made = 0;
+  static whenMade: () => void = () => {};
   static asks: () => Promise<boolean>;
   constructor() {
     const ask = injectAsk();
     Late.made++;
+    Late.whenMade();
     Late.asks = () => ask({ title: 'Too late?', yes: 'Yes', no: 'No' });
   }
 }
@@ -80,6 +82,19 @@ describe('openScreen', () => {
     const made = Late.made;
     const off = await openScreen('late', host, page, undefined, () => true);
     expect(Late.made).toBe(made);
+    expect(host.innerHTML).toBe('');
+    off();
+  });
+
+  it('the page gets a turn before the screen is made and before it is drawn; closed in between, it goes again', async () => {
+    const turns: string[] = [];
+    let closed = false;
+    SCREENS['late'] = async () => { setTimeout(() => turns.push(`made ${Late.made - made}`)); return Late; };
+    Late.whenMade = () => setTimeout(() => { turns.push(`drawn "${host.textContent}"`); closed = true; });
+    const made = Late.made;
+    const off = await openScreen('late', host, page, undefined, () => closed);
+    Late.whenMade = () => {};
+    expect(turns).toEqual(['made 0', 'drawn ""']);
     expect(host.innerHTML).toBe('');
     off();
   });
