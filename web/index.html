@@ -521,7 +521,7 @@
   #saves .uf-note { margin: 8px 0 0; white-space: pre-line; }
   #saves .uf-note:empty { display: none; }
   #saves .uf .row { margin-top: 10px; }
-  /* Saved games in tabs: Saves, Tactics, Training, Searches, Printouts, Databases (loader.js showSavesTab). A tab whose section is hidden (no game yet)
+  /* Saved games in tabs: Saves, Careers, Tactics, Training, Searches, Printouts, Databases (loader.js showSavesTab). A tab whose section is hidden (no game yet)
      is not offered, and with none but Saves there is no tab bar. */
   #saves .tabs, #online .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 10px; }
   #saves .tabs button, #online .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 36px; padding: 0 14px; color: var(--muted); }
@@ -529,17 +529,33 @@
   @media (hover: hover) and (pointer: fine) { #saves .tabs button:hover, #online .tabs button:hover { color: var(--text); } }
   #saves .tabs button:focus-visible, #online .tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-sm) var(--r-sm) 0 0; }
   @media (pointer: coarse) { #saves .tabs button, #online .tabs button { height: 44px; } }
-  @media (max-width: 480px) { #saves .tabs button { padding: 0 8px; } }   /* three tabs in French or Portuguese on a phone */
-  #saves:has(#tactics[hidden]) .tabs [data-tab="tactics"], #saves:has(#sets[hidden]) .tabs [data-tab="sets"] { display: none; }
+  #saves:has(#careers[hidden]) .tabs [data-tab="careers"], #saves:has(#tactics[hidden]) .tabs [data-tab="tactics"], #saves:has(#sets[hidden]) .tabs [data-tab="sets"] { display: none; }
   #saves:has(#uf-training[hidden]) .tabs [data-tab="training"], #saves:has(#uf-searches[hidden]) .tabs [data-tab="searches"], #saves:has(#uf-printouts[hidden]) .tabs [data-tab="printouts"] { display: none; }
   #saves:has(#tactics[hidden]):has(#sets[hidden]) .tabs { display: none; }
-  /* Six tabs (Saves, Tactics, Training, Searches, Printouts, Databases): a second line when they do not fit, never cut. */
+  /* Seven tabs (Saves, Careers, Tactics, Training, Searches, Printouts, Databases): a second line when they do not fit, never cut. */
   #saves .tabs { flex-wrap: wrap; }
+  /* Seven tabs in two rows on a phone, in every language from 390 px, also in a wide font (test/userfiles-check.mjs):
+     the row goes from edge to edge of the window (--pad: the window's own padding there), and the first tab's text stands
+     above the text below. French, whose names are the longest, has them a little smaller. */
+  @media (max-width: 480px) { #saves .tabs { gap: 0; margin-inline: calc(-1 * var(--pad)); padding-left: calc(var(--pad) - 5px); --pad: 22px; }
+    #saves .tabs button { justify-content: center; min-width: 44px; padding: 0 5px; font-size: 13px; }
+    #saves .tabs button:lang(fr) { padding: 0 3.5px; font-size: 12px; } }
   /* Four tabs in the Online window: on a phone in a longer language a label takes two lines, never cut. */
   #online .tabs [role="tab"] { flex: 0 1 auto; min-width: 0; white-space: normal; height: auto; }
   @media (max-width: 480px) { #online .tabs [role="tab"] { flex: 1 1 auto; padding: 0 4px; text-align: center; } }
   #saves:not([data-tab="training"]) #uf-training, #saves:not([data-tab="searches"]) #uf-searches, #saves:not([data-tab="printouts"]) #uf-printouts,
-  #saves:not([data-tab="tactics"]) #tactics, #saves:not([data-tab="sets"]) #sets, #saves[data-tab]:not([data-tab="saves"]) .tab-saves { display: none !important; }
+  #saves:not([data-tab="tactics"]) #tactics, #saves:not([data-tab="sets"]) #sets, #saves:not([data-tab="careers"]) #careers, #saves[data-tab]:not([data-tab="saves"]) .tab-saves { display: none !important; }
+  /* Careers on a phone: the seven tabs take two rows, so the whole panel scrolls, not a small part under them;
+     Close stays in view. */
+  @media (max-width: 560px), (max-height: 480px) {
+    #saves[open][data-tab="careers"] { overflow: auto; overscroll-behavior: contain; padding-bottom: 0; scroll-padding: 56px 0 84px; }
+    #saves[data-tab="careers"] > .dlg-body { flex: none; overflow: visible; }
+    #saves[data-tab="careers"] > .tabs { position: relative; z-index: 2; }    /* its line over the career's name, which sticks with some room above it */
+    #saves[data-tab="careers"] > .dlg-foot { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding-bottom: 14px; }
+    /* A note being typed, the on-screen keyboard open (careers/keyboard.ts): the room is the note's. */
+    #saves[data-typing] { scroll-padding-bottom: 12px; }
+    #saves[data-typing] > .dlg-foot { position: static; }
+  }
   #saves #tactics > h3, #saves #sets > h3:not(.sets-head) { display: none; }   /* the tab names them */
   /* Narrow screens (a phone held upright): each row of a list is a card, its name on the first line, its size, date
      and place on the second, its buttons on the third, all in view. The table's columns, scrolled sideways, hid Play,
@@ -1126,8 +1142,8 @@
     .ed-body { grid-template-columns: 1fr; }
     .ed-body.detail .ed-list { display: none; } .ed-body:not(.detail) .ed-form { display: none; }
     .ed-title .ed-back { display: inline-flex; }
-    /* A phone: one short head (no title, the file's name on one line, small buttons), and one way back: from a
-       player, the form's own "← Players"; the Editor's start is a step further. */
+    /* A phone: one short head (the file's name on one line, small buttons), and one way back: from a player, the
+       form's own "← Players"; the Editor's start is a step further. */
     .ed-head { flex-wrap: nowrap; }
     .ed-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
     .ed-head .spacer { display: none; }
@@ -1137,6 +1153,15 @@
     .ed-attrs .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
     /* The Scout on a phone: the filters and the matches scroll as one, so the matches have the height. */
     #editor-scout:not([hidden]) { overflow: auto; } #scout-results { overflow: visible; flex: none; }   /* its own height: the pane scrolls */
+  }
+  /* A phone upright, a file open: no room for all on one line. First the way back, Save and Close; under them the file's
+     name, whole, with Season review or Back to the game. Sideways one line has room, and the players need the height. */
+  @media (max-width: 560px) {
+    #editor:has(.ed-body:not([hidden])) .ed-head { flex-wrap: wrap; row-gap: 4px; }
+    #editor:has(.ed-body:not([hidden])) .ed-head::before { content: ''; order: 1; flex: 0 0 100%; }   /* the line break */
+    #editor:has(.ed-body:not([hidden])) .ed-head h2 { order: 2; flex: 1 1 45%; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+    #editor:has(.ed-body:not([hidden])) .ed-head :is(#editor-review, #editor-back-game) { order: 2; margin-left: auto; }
+    #editor:has(.ed-body:not([hidden])) .ed-head .spacer { display: block; }
   }
   .promo .link { color: var(--accent); }
   details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
@@ -1315,7 +1340,7 @@
   <dialog id="saves" aria-labelledby="saves-title">
     <h2 id="saves-title" data-t>Saved games</h2>
     <div class="tabs" role="tablist" aria-label="Saved games" data-t-attr="aria-label">
-      <button role="tab" id="tab-saves" data-tab="saves" aria-selected="true" aria-controls="saves-panel" data-t>Saves</button><button role="tab" id="tab-tactics" data-tab="tactics" aria-selected="false" aria-controls="tactics" tabindex="-1" data-t>Tactics</button><button role="tab" id="tab-training" data-tab="training" aria-selected="false" aria-controls="uf-training" tabindex="-1" data-t>Training</button><button role="tab" id="tab-searches" data-tab="searches" aria-selected="false" aria-controls="uf-searches" tabindex="-1" data-t>Searches</button><button role="tab" id="tab-printouts" data-tab="printouts" aria-selected="false" aria-controls="uf-printouts" tabindex="-1" data-t>Printouts</button><button role="tab" id="tab-sets" data-tab="sets" aria-selected="false" aria-controls="sets" tabindex="-1" data-t>Databases</button>
+      <button role="tab" id="tab-saves" data-tab="saves" aria-selected="true" aria-controls="saves-panel" data-t>Saves</button><button role="tab" id="tab-careers" data-tab="careers" aria-selected="false" aria-controls="careers" tabindex="-1" data-t>Careers</button><button role="tab" id="tab-tactics" data-tab="tactics" aria-selected="false" aria-controls="tactics" tabindex="-1" data-t>Tactics</button><button role="tab" id="tab-training" data-tab="training" aria-selected="false" aria-controls="uf-training" tabindex="-1" data-t>Training</button><button role="tab" id="tab-searches" data-tab="searches" aria-selected="false" aria-controls="uf-searches" tabindex="-1" data-t>Searches</button><button role="tab" id="tab-printouts" data-tab="printouts" aria-selected="false" aria-controls="uf-printouts" tabindex="-1" data-t>Printouts</button><button role="tab" id="tab-sets" data-tab="sets" aria-selected="false" aria-controls="sets" tabindex="-1" data-t>Databases</button>
     </div>
     <div class="dlg-body">
     <div class="tab-saves" id="saves-panel" role="tabpanel" aria-labelledby="tab-saves">
@@ -1335,6 +1360,7 @@
       <input type="file" id="saves-file" accept=".sav,.zip" multiple hidden>
     </div>
     </div>
+    <section id="careers" role="tabpanel" aria-labelledby="tab-careers" data-app hidden></section>
     <section id="tactics" role="tabpanel" aria-labelledby="tab-tactics" hidden>
       <h3 data-t>Tactics</h3>
       <p class="small" data-t>The tactics you saved on the tactics screen (Tactics, Save As). Download one to keep it or to use it
