@@ -26,10 +26,11 @@ export function namesIn(FS, dir = '/user') {
 export const cutReport = (message, lines = [], { line = 400, message: m = 500 } = {}) =>
   [String(message).slice(0, m), ...lines.slice(-60).map((l) => String(l).slice(0, line))];
 
-// The engine's own lines that name an online game, its host or a save with no ".sav" to know it by (src/recomp_rt/win:
-// net_lobby.c, invite.c, savename.c, play.c; review C403, C404). A name may hold quotes and ": ", so each runs to the last
-// one of its line; a line cut in the name goes to its end. The walk's fixed rows ("0.0.0.3", why a join ends) stay.
-const GAME = '"[an online game]"', TIMES = String.raw`(?= \(\d+ times in a row\)$|$)`;
+// The engine's own lines that name an online game, its host, its human managers or a save with no ".sav" to know it by
+// (src/recomp_rt/win: net_lobby.c, invite.c, options_screen.c, savename.c, play.c; review C403, C404, C411). A name may
+// hold quotes and ": ", so each runs to the last one of its line; a line cut in the name goes to its end. The walk's fixed
+// rows ("0.0.0.3", why a join ends) stay.
+const GAME = '"[an online game]"', MANAGER = '[a manager]', TIMES = String.raw`(?= \(\d+ times in a row\)$|$)`;
 const ENGINE = [
   [/(recomp: lobby: (?:this game hosts|list (?:row|leaves)) )"(?:.*"|.*)/, `$1${GAME}`],
   [/(recomp: invite: \S+ is )"(?:.*(?=, version )|.*)/, `$1${GAME}`],
@@ -37,6 +38,9 @@ const ENGINE = [
   [new RegExp(`(recomp: save name suggested: ).*?${TIMES}`), `$1${SAVE}`],
   [/(recomp: play: the game's file name is )(?:.*(?= again; Exit Game)|.*)/, `$1${SAVE}`],
   [/(recomp: play: )(?!the game's file name is )(?:(.*)(?=: [^:]*$)|.*)/, (_, before, name = '') => `${before}${SAVE}${/\(Restore Network Game\b/.test(name) ? ' (Restore Network Game)' : ''}`],
+  // The host's Options box, Network (options_screen.c; review C411): the human managers.
+  [/(recomp: options box: )(?!New manager ping |Kick )\S.*(?= ping (?:\d+ ms|\.\.\.))/, `$1${MANAGER}`],
+  [/(recomp: options box: Kick )(?!this new human manager\?)(?:.*(?=\? Their clubs? go)|.*(?=: (?:yes|no|gone already)(?: \(|$))|.*)/, `$1${MANAGER}`],
 ];
 
 export function withoutNames(lines, names = []) {

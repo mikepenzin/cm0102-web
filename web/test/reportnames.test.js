@@ -79,6 +79,17 @@ const ENGINE_LINES = [
   ['recomp: save name suggested: Quxland 2003-05-11', 'recomp: save name suggested: [a save]'],
   ['recomp: play: Zorro (Restore Network Game "Quxland: 2"): waiting for the start screen', 'recomp: play: [a save] (Restore Network Game): waiting for the start screen'],
   ['recomp: play: Zorro 2003: the File entry did not take the name', 'recomp: play: [a save]: the File entry did not take the name'],
+  // The host's Options box (options_screen.c; review C411): the human managers, often real names.
+  ['recomp: options box: Zorro Quxland ping 41 ms', 'recomp: options box: [a manager] ping 41 ms'],
+  ['recomp: options box: Zorro ping Quxland ping ...', 'recomp: options box: [a manager] ping ...'],
+  ['recomp: options box: New manager ping ...', 'recomp: options box: New manager ping ...'],
+  ['recomp: options box: Kick Zorro Quxland? Their club goes on holiday.', 'recomp: options box: Kick [a manager]? Their club goes on holiday.'],
+  ['recomp: options box: Kick Zorro? Their clubs go on holiday.', 'recomp: options box: Kick [a manager]? Their clubs go on holiday.'],
+  ['recomp: options box: Kick this new human manager? They have no club yet.', 'recomp: options box: Kick this new human manager? They have no club yet.'],
+  ['recomp: options box: Kick Zorro: Quxland: gone already', 'recomp: options box: Kick [a manager]: gone already'],
+  ['recomp: options box: Kick Zorro Quxland: yes', 'recomp: options box: Kick [a manager]: yes'],
+  ['recomp: options box: Kick Zorro Quxland: no', 'recomp: options box: Kick [a manager]: no'],
+  ['recomp: options box: rules of this game: fixed', 'recomp: options box: rules of this game: fixed'],
   ["recomp: play: the game's file name is Zorro 2003 again; Exit Game asks to save", "recomp: play: the game's file name is [a save] again; Exit Game asks to save"],
 ];
 test('the engine\'s lines: no name of an online game, its host or a save; the rest stays', async () => {
@@ -88,7 +99,8 @@ test('the engine\'s lines: no name of an online game, its host or a save; the re
   clean(body);
   assert.deepEqual(body.log, [...ENGINE_LINES.map(([, l]) => l), `${ENGINE_LINES[0][1]} (3 times in a row)`, `${ENGINE_LINES[7][1]} (3 times in a row)`]);
   assert.deepEqual(withoutNames(body.log), body.log, 'the server\'s pass changes nothing more');
-  for (const l of lines) assert.doesNotMatch(withoutNames([l.slice(0, l.search(/Zorro|Quxland/) + 9)])[0] ?? '', /zorro|quxland/i, `cut in the name: ${l}`);
+  // A ping line with no "ping" left has nothing to know it by; no line is cut before its names are out (C405).
+  for (const l of lines.filter((x) => !/ ping /.test(x))) assert.doesNotMatch(withoutNames([l.slice(0, l.search(/Zorro|Quxland/) + 9)])[0] ?? '', /zorro|quxland/i, `cut in the name: ${l}`);
 });
 
 // Review C405: the mark of a visit cut the step and the lines before it took the names out.
@@ -133,7 +145,7 @@ test('scrub-reports.mjs cleans these lines in the reports already stored; a seco
 
 test('the engine\'s patterns are quick on a long line', () => {
   const long = (head, x) => `recomp: ${head}${x.repeat(2000 / x.length)}`;
-  const lines = ['lobby: list row "', 'invite: ABCD2345 is "', 'invite: Join "', 'save name suggested: ', 'play: ', 'play: the game\'s file name is '].flatMap((h) => [long(h, '"'), long(h, ': '), long(h, ' (2 times'), long(h, ', version ')]);
+  const lines = ['lobby: list row "', 'invite: ABCD2345 is "', 'invite: Join "', 'save name suggested: ', 'play: ', 'play: the game\'s file name is ', 'options box: ', 'options box: Kick '].flatMap((h) => [long(h, '"'), long(h, ': '), long(h, ' (2 times'), long(h, ', version '), long(h, ' ping '), long(h, '? Their ')]);
   const from = Date.now();
   withoutNames(lines);
   assert.ok(Date.now() - from < 500, `${Date.now() - from} ms`);
