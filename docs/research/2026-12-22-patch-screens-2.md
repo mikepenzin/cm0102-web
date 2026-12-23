@@ -29,8 +29,9 @@ call that the older columns use runs in views 2 and 6 only. Condition has the po
 **The same game.** More labels on a screen move the game's memory blocks. After the same clicks and two days the saves with
 the option off and on differ in parts of `LAYOUT_PARTS` only (smoke_run.py), which is what `match_columns` does on this
 same screen (same_save_views.py tactics) and is accepted there; on and on again give the same save. With the widths of C320
-match_stats_matches.tmp differs too, in 4,662 of 34.5 million bytes, each of them 0 with the option off: fields of a
-match's record that the game does not fill and that kept a piece of the background picture. The check allows only that.
+match_stats_matches.tmp differs too, in 4,662 of 34.5 million bytes, all in places of a
+match's record that 0x729ff0, which fills it, leaves as they were (review C322 lists them); they kept a piece of the
+background picture. The check allows those places only.
 
 ## Scores in the middle (`middle_scores`, off by default)
 

@@ -13,8 +13,8 @@ at Arsenal: Assistant, Pick best team, Tactics, then entries of the View menu. S
   review C320).
 - days, off, on and on again: the same views, Cancel, two game days, then a save. On again is the same as on in every
   part; off may differ in smoke_run.LAYOUT_PARTS only (the views have more labels on, so the memory blocks sit elsewhere),
-  as same_save_views.py accepts for this screen's Condition view, and in bytes of STATS that are 0 off: the game leaves
-  some fields of a match's record unfilled, so they keep what the memory held before (seen: the background's pixels).
+  as same_save_views.py accepts for this screen's Condition view, and in the bytes of STATS that the game leaves
+  unfilled in a match's record (unfilled), which keep what the memory held before (seen: the background's pixels).
 """
 import argparse
 import os
@@ -78,10 +78,35 @@ def name_end(path, y0):
     return max(x for x in range(120, 318) for y in range(top, top + 14) if min(img.getpixel((x, y))) > 150)
 
 
-def only_unfilled(off, on):
-    """Whether STATS differs only where the save with the option off has a 0."""
-    a, b = (save_files(p)[STATS][0] for p in (off, on))
-    return len(a) == len(b) and all(x == y or x == 0 for x, y in zip(a, b))
+RECORD, TEAM, ROW = 3450, 1573, 73               # of STATS: a match, a side in it, a player's row in that
+
+
+def unfilled(r):
+    """The bytes of a match's record that the original's 0x729ff0, which fills it, leaves as they were (review C322)."""
+    s = set(range(0x44, 0x4c))
+    end = next((i for i in range(50) if r[0x57 + 4 * i] == 0xff), None)     # the end mark of the events, 0x72a4d0
+    if end is not None:
+        s |= set(range(0x57 + 4 * end + 1, 0x11f))
+    for team in (0, 1):
+        for row in range(20):
+            p = 0x11f + team * TEAM + 0x71 + row * ROW
+            s.add(p + 72)
+            if r[p:p + 4] == b"\xff" * 4:                                    # no player: 0x72a867 goes on to the next
+                s |= set(range(p + 4, p + 20)) | set(range(p + 31, p + 72))
+    return s
+
+
+def only_unfilled(a, b):
+    """Whether two STATS files differ only in bytes that the game leaves unfilled in both."""
+    if len(a) != len(b):
+        return False
+    for at in range(0, len(a), RECORD):
+        x, y = a[at:at + RECORD], b[at:at + RECORD]
+        if x != y:
+            free = unfilled(x)
+            if unfilled(y) != free or any(x[i] != y[i] and i not in free for i in range(len(x))):
+                return False
+    return True
 
 
 def main():
@@ -109,7 +134,8 @@ def main():
         checks.append(("the same views, two game days: on again gives the same save as on", not differ, ", ".join(differ)))
         differ = differing_parts(off, on)
         checks.append(("the same views, two game days: off and on differ in the memory layout parts at most",
-                       set(differ) - {STATS} <= set(LAYOUT_PARTS) and (STATS not in differ or only_unfilled(off, on)),
+                       set(differ) - {STATS} <= set(LAYOUT_PARTS) and (
+                           STATS not in differ or only_unfilled(*(save_files(p)[STATS][0] for p in (off, on)))),
                        ", ".join(differ)))
     else:
         checks.append(("the three games saved", False, ""))
