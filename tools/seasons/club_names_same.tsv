@@ -1,5 +1,5 @@
 nation	names
-Argentina	CA Boca Unidos | Boca Unidos
+Argentina	CA Boca Unidos | Boca Unidos | Cub Atlético Boca Unidos
 Argentina	CA Tiro Federal | Tiro Federal
 Argentina	CS Ben Hur | Ben Hur
 Argentina	CS Estudiantes (San Luis) | Estudiantes de San Luis | Club Sportivo Estudiantes
@@ -7,21 +7,28 @@ Argentina	CSD Flandria | Flandria | Club Social y Deportivo Flandria
 Argentina	CS Deportivo Merlo | Deportivo Merlo
 Argentina	Club Atlético Sarmiento | Club Atlético Sarmiento (Junin) | CA Sarmiento (Junin) | Sarmiento de Junín | Club Atlético Sarmiento (Junín)
 Argentina	Club Atlético Villa San Carlos | CA Villa San Carlos | Villa San Carlos
-Argentina	Club Deportivo Santamarina | Deportivo Santamarina
+Argentina	Club Deportivo Santamarina | Deportivo Santamarina | Santamarina | CB Ramón Santamarina | CYB Ramón Santamarina
 Argentina	Club Tristán Suárez | Tristán Suárez | CSyD Tristán Suárez
-Argentina	Crucero del Norte | CM Crucero del Norte
+Argentina	Crucero del Norte | CM Crucero del Norte | Club Mutual Crucero del Norte | Club Atletico Cruceiro del Norte
 Argentina	Deportivo Maipú | Deportivo Maipu
-Argentina	Guillermo Brown de Puerto Madryn | CSA Guillermo Brown
+Argentina	Guillermo Brown de Puerto Madryn | Guillermo Brown | CSA Guillermo Brown | Club Social y Deportvo Guillermo Brown
 Argentina	Juventud Unida Universitario | Club Atlético Juventud Unida Universitario | Juventud Unida University
 Argentina	Juventud Unida de Gualeguaychú | CD Juventud Unida (Gualeguaychú)
-Argentina	Mitre (Santiago del Estero) | Atlético Mitre (Santiago del Estero)
-Argentina	Sacachispas Fútbol Club | Sacachispas | Sacachispas F.C. | Sacachispas FC
+Argentina	Mitre (Santiago del Estero) | Club Atlético Mitre | Atlético Mitre (Santiago del Estero)
+Argentina	Sacachispas Fútbol Club | Club Deportivo Sacachispas | Sacachispas | Sacachispas F.C. | Sacachispas FC
 Argentina	Sportivo Desamparados | Club Sportivo Desamparados (SJ)
 Argentina	Talleres de Remedios de Escalada | Club Atlético Talleres de Remedios de Escalada
+Argentina	Central Norte | Club Atlético Central Norte
+Argentina	Club Atlético Alvarado | Alvarado de Mar del Plata
+Argentina	Club Atlético Colegiales (Argentina) | Club Atlético Colegiales
+Argentina	Club Atlético San Telmo | San Telmo
+Argentina	Deportivo Madryn | Deportivo Madryn (Puerto Madryn)
 Belgium	KSK Beveren | SK Beveren
-Belgium	KSV Roeselare | SK Roeselare
+Belgium	KSV Roeselare | SK Roeselare | SK Roeselare-Daisel
 Belgium	KV Turnhout | KFC Turnhout | Turnhout
 Belgium	Seraing | Seraing United | FC Seraing
+Belgium	Beringen-Heusden-Zolder | K. Beringen-Heusden-Zolder
+Belgium	Wetteren | RFC Wetteren
 Brazil	Agremiação Sportiva Arapiraquense | Agremiação Sportiva Arapiraquense (AL)
 Brazil	Associação Atlética Anapolina | Associação Atlética Anapolina (GO)
 Brazil	Associação Desportiva Recreativa Cultural Icasa | AD Recreativa Cultural Icasa (CE)
@@ -30,7 +37,7 @@ Brazil	Associação Ferroviária de Esportes | Associação Ferroviária de Espo
 Brazil	Boa Esporte Clube | Boa EC
 Brazil	Brasiliense Futebol Clube | Brasiliense FC (DF) | Brasiliense Futebol Clube (DF) | Brasiliense
 Brazil	CRB | Clube de Regatas Brasil (AL)
-Brazil	Clube Atlético Bragantino | Clube Atlético Bragantino (SP)
+Brazil	Clube Atlético Bragantino | Red Bull Bragantino | Clube Atlético Bragantino (SP)
 Brazil	Duque de Caxias Futebol Clube | Duque de Caxias Futebol Clube (RJ)
 Brazil	Esporte Clube Santo André | EC Santo André | Esporte Clube Santo André (SP) | Santo André
 Brazil	Esporte Clube XV de Novembro (Piracicaba) | EC XV de Novembro
@@ -43,9 +50,21 @@ Brazil	Sociedade Esportiva do Gama | Sociedade Esportiva do Gama (DF) | Gama
 Brazil	São Raimundo Esporte Clube (Manaus) | São Raimundo EC (AM)
 Brazil	Tupi Football Club | Tupi Football Club (MG)
 Brazil	União São João Esporte Clube | União São João EC (SP)
+Brazil	Fluminense | Fluminense Football Club
+Brazil	Grêmio Barueri | Grêmio Barueri Futebol Ltda.
+Brazil	Ipatinga Futebol Clube | Ipatinga Futebol Clube (MG)
+Brazil	Grêmio Novorizontino | Grémio Novorizontino
+Brazil	Ituano | Ituano Futebol Clube (SP)
+Brazil	Macaé Esporte Futebol Clube | Macaé Esporte Futebol Clube (RJ)
+Brazil	Marília Atlético Clube | Marília | Marília Atlético Clube (SP)
+Brazil	Oeste Futebol Clube | Oeste Futebol Clube (SP)
+Brazil	Operário Ferroviário Esporte Clube | Operário Ferroviário Futebol Clube
+Brazil	Paulista Futebol Clube | Paulista | Paulista FC (SP) | Paulista Futebol Clube (SP)
+Brazil	Salgueiro Atlético Clube | Salgueiro Atlético Clube (PE)
+Brazil	Sociedade Esportiva e Recreativa Caxias do Sul | S.E.R. Caxias do Sul (RS)
 Croatia	GOŠK Dubrovnik | NK GOSK - Dubrovnik 1919 | NK GOSK Dubrovnik
 Croatia	Inker Zaprešić | NK Inter Zapresic | Inter Zapresic
-Croatia	Istra 1961 | NK Istra 1961 | NK Istra 1961 Pula
+Croatia	Istra 1961 | NK Istra | NK Istra 1961 | NK Istra 1961 Pula
 Croatia	Junak | NK Junak
 Croatia	Karlovac | Karlovac 1919 | NK Karlovac | NK Karlovac 1919
 Croatia	Lokomotiva | NK Lokomotiva
@@ -60,7 +79,15 @@ Croatia	Trogir | HNK Trogir
 Croatia	Uskok Klis | NK Uskok Klis
 Croatia	Vukovar '91 | Vukovar 1991 | HNK Vukovar 1991 | HNK Vukovar '91
 Croatia	Zadar | HNK Zadar
-Denmark	Aalborg | Aalborg BK
+Croatia	Dilj | NK Dilj Vinkovci
+Croatia	Dubrava | NK Dubrava Zagreb
+Croatia	Moslavina | NK Moslavina Kutina
+Croatia	Omladinac Novo Selo Rok | NK Omladinac Novo Selo Rok
+Croatia	Podravac | NK Podravac Virje
+Croatia	Pula 1856 | NK Pula 1856
+Croatia	Sloga Nova Gradiška | NK Sloga Nova Gradiska
+Denmark	Aalborg | AaB | Aalborg BK
+Denmark	SønderjyskE Fodbold | HFK Sønderjylland
 Finland	AC Allianssi | Allianssi Vantaa
 Finland	FC Inter Turku | Inter | FC Inter | FC International Turku
 Finland	FC Jazz | FC Jazz Pori | Jazz Pori
@@ -74,10 +101,16 @@ Finland	Klubi-04 | Klubi 04 | Klubi 04 Helsinki | HJK Klubi 04 Helsinki
 Finland	MyPa | Myllykosken Pallo -47
 Finland	Närpes Kraft | IF Närpes Kraft
 Finland	PS Kemi | Kemi City FC
-Finland	TPV | Tampereen Palloveikot
 Finland	VIFK | Vaasa IFK
-France	AC Ajaccio | Ajaccio
-France	AC Arles-Avignon | Athletic Club Arles
+Finland	Honka | FC Honka Espoo
+Finland	Ilves | FC Ilves Tampere
+Finland	TP-47 | TP-47 Tornio
+Finland	GBK | Gamlakarleby BK
+Finland	OPS | OPS Oulu
+Finland	PK-35 | PK-35 Vantaa
+Finland	SalPa | SalPa Salo
+Finland	VG-62 | VG-62 Naantali
+France	AC Arles-Avignon | Athletic Club Arles | Athlétic Club Arlésien
 France	Amiens SC | Amiens | Amiens Sporting Club | SC Amiens
 France	Angers | Angers SCO
 France	Bastia | SC Bastia
@@ -88,10 +121,10 @@ France	Chamois Niortais FC | Chamois Niortais F.C. | Niort | FC Chamois Niort | 
 France	Châteauroux | LB Châteauroux | La Berrichonne de Châteauroux
 France	Clermont | Clermont Foot 63 | Clermont Foot Auvergne 63
 France	Créteil | US Créteil Football
-France	Dijon | FC Dijon
+France	Dijon | FC Dijon | FCO Dijon | Dijon FCO
 France	FC Sète | Sporting Club Sétois
-France	Gazélec Ajaccio | Gazélec FCO Ajaccio
-France	Istres | Istres Football Club
+France	Gazélec Ajaccio | Gazélec FCO Ajaccio | Gazélec Football Club Olympique Ajaccio
+France	Istres | Istres Football Club | Istres Ouest Provence
 France	Laval | Stade Laval | Stade Lavallois Mayenne FC | Stade Lavallois
 France	Le Havre | AC Le Havre | Le Havre AC
 France	Le Mans | FC Le Mans | Le Mans FC
@@ -99,10 +132,18 @@ France	Lens | RC Lens
 France	Libourne-Saint-Seurin | FC Libourne-Saint-Seurin
 France	Lyon | Olympique Lyon
 France	Nantes | FC Nantes
-France	Racing Club de Strasbourg Alsace | RC Strasbourg Alsace
+France	Racing Club de Strasbourg Alsace | RC Strasbourg Alsace | RC Strasbourg | Strasbourg
 France	Reims | Stade Reims
 France	Saint-Étienne | AS Saint-Étienne
 France	Troyes | ES Troyes AC
+France	Lille | LOSC Lille
+France	US Boulogne | US Boulogne-sur-Mer
+France	FC Annecy | FC d'Annecy
+France	Football Bourg-en-Bresse Péronnas | FC Bourg-Péronnas
+France	Guingamp | EA Guingamp
+France	Montpellier | HSC Montpellier | Montpellier HSC
+France	US Quevilly-Rouen | Quevilly - Rouen Métropole | Quevilly Rouen Métropole
+France	Vannes Olympique Club | OC Vannes | Vannes OC
 Greece	AO Chania − Kissamikos | AO Chania Kissamikos
 Greece	Aittitos Spata | PAO Aittitos Spaton
 Greece	Iraklis Psachna | Iraklis Psachnon
@@ -111,7 +152,9 @@ Greece	Niki Volos | GS Niki Volou
 Greece	Olympiacos Volos | AS Olympiacos Volos 1937
 Greece	Rodos | AS Rhodos
 Greece	Vyzas | AGS Vyzas Megaron
+Greece	Sparta | Sparti | AO Sparti | AE Sparti | AO Spartis
 Holland	HFC Haarlem | Haarlem
+Holland	Jong Utrecht | Jong FC Utrecht
 Italy	AlbinoLeffe | UC AlbinoLeffe
 Italy	Ancona | Ancona 1905 | Ancona Calcio
 Italy	Arezzo | Atletico Arezzo
@@ -121,21 +164,28 @@ Italy	Gallipoli | Gallipoli 1909 | Gallipoli Calcio | Gallipoli Football 1909
 Italy	Nocerina | ASD Nocerina 1910 | Nocerina 1910 | Nocerina Calcio
 Italy	Palermo | SSD Palermo
 Italy	Portogruaro | Portogruaro Calcio
-Italy	Treviso | ACD Treviso
-Italy	Varese | Varese Calcio
+Italy	Treviso | ACD Treviso | Treviso FBC 1993
+Italy	Cosenza | Nuova Cosenza
+Italy	Padova | Biancoscudati Padova
+Italy	Varese | ASD Città di Varese | Varese Calcio
 Japan	FC Mito Holly Hock | Mito HollyHock
 Japan	Kagoshima United | Kagoshima
 Northern Ireland	Newry Town | Newry City | Newry City AFC | Newry City FC
+Northern Ireland	Queen's University | Queen's University Belfast
 Norway	Bærum | Baerum SK
 Norway	Florø | Florö IL
-Norway	Lyn | FK Lyn
+Norway	Lyn | FK Lyn | Lyn Oslo
 Norway	Løv-Ham | IL Løv/Ham
 Norway	Nybergsund | Nybergsund IL
 Norway	Sandnes Ulf | Ulf-Sandes
-Norway	Stjørdals-Blink | IL Stjørdals-Blink
+Norway	Stjørdals-Blink | IL Stjørdals-Blink | Stjørdals-Blink Fotball
 Norway	Ullensaker/Kisa | Ull/Kisa | Ullensaker-Kisa | Ullensaker/Kisa IL
 Norway	Åsane | Åsane IL
 Norway	Øygarden | Øygarden FK
+Norway	Arendal | Arendal Fotball
+Norway	Asker | Asker Fotball
+Norway	Elverum | Elverum Fotball
+Norway	Odd Grenland | Odds BK
 Poland	ŁKS Łomża | LKS 1926 Lomza
 Poland	Śląsk Wrocław | Slask Wroclaw | WKS Slask Wroclaw
 Poland	Świt Nowy Dwór Mazowiecki | Lukullus/Swit Nowy Dwór | MKS Swit Nowy Dwor Mazowiecki
@@ -181,6 +231,13 @@ Poland	Tur Turek | MKS Tur Turek
 Poland	Warta Poznań | KS Warta Poznan
 Poland	Wisła Kraków | TS Wisla Krakow | TS Wisla Kraków
 Poland	Wisła Puławy | Wisla Pulawy
+Poland	GKS Bełchatów | GKS Belchatów
+Poland	GKS Katowice | GKS Katowice SSA
+Poland	Lech Poznań | KKS Lech Poznañ
+Poland	Motor Lublin | LKP Motor Lublin
+Poland	GKS Belchatów | GKS BOT Belchatów | PGE GKS BelchatOw | PGE GKS Belchatow | PGE GKS Belchatów
+Poland	Stal Rzeszów | ZKS Stal Rzeszów
+Poland	Zaglebie Lubin | KGHM Zaglebie Lubin | SSA Zaglebie Lubin
 Portugal	Carregado | AD Carregado
 Portugal	Chaves | GD Chaves
 Portugal	Estoril | Estoril Praia | GD Estoril Praia | Estoril Praia Futebol
@@ -189,37 +246,50 @@ Portugal	Feirense | CD Feirense
 Portugal	Felgueiras | Futebol Clube de Felgueiras 1932
 Portugal	Freamunde | SC Freamunde
 Portugal	Leixões | Leixões SC
-Portugal	Marco | AD Marco 09
+Portugal	Marco | AD Marco 09 | Associação Desportiva de Marco de Canaveses 09
 Portugal	Nacional | CD Nacional
 Portugal	Naval 1º Maio | Naval 1º de Maio
 Portugal	Olivais e Moscavide | C.D. Olivais e Moscavide | CD Olivais e Moscavide
 Portugal	Ovarense | AD Ovarense
-Portugal	Portimonense | Portimonense SC
+Portugal	Portimonense | Portimonense SC | Portimonense Futebol SAD
 Portugal	Santa Clara | CD Santa Clara
 Portugal	Sporting da Covilhã | SC Covilhã
 Portugal	Tondela | CD Tondela
 Portugal	Vitória de Guimarães | Vitória Guimarães SC
+Portugal	Boavista | Boavista Porto FC
 Republic of Ireland	Galway | Galway United FC
 Republic of Ireland	Salthill Devon | Salthill Devon Football Club
+Republic of Ireland	Wexford | Wexford Youths F.C.
 Russia	Mashuk-KMV | Mashuk Pyatigorsk
 Russia	SKA Rostov-on-Don | SKVO Rostov-on-Don
 Russia	Yenisey Krasnoyarsk | Metallurg Krasnoyarsk
+Russia	Krasnodar | FC Krasnodar | FK Krasnodar
+Russia	Krasnodar-2 | FC Krasnodar 2 | FK Krasnodar-2
+Russia	Spartak Nizhny Novgorod | Spartak Nizhniy Novgorod
 South Korea	Busan IPark | Busan | Busan IPark FC | Busan lPark
-South Korea	Daejeon Citizen | Daejon Citizen | Daejeon Citizen FC | Taejon Citizen
+South Korea	Daejeon Citizen | Daejeon Hana Citizen | Daejon Citizen | Daejeon Citizen FC | Taejon Citizen
 South Korea	Gwangju Sangmu | Sangju Sangmu FC | Sangju Sangmu
 South Korea	Jeju United | Jeju | Jeju SK
 South Korea	Jeonnam Dragons | Jeonnam Dragons FC
 South Korea	Seongnam | Seongnam FC | Songnam Ilhwa Chunma
 South Korea	Suwon | Suwon Samsung Bluewings FC | Suwon Samsung Bluewings
+South Korea	Ulsan | Ulsan Hyundai | Ulsan HD FC
+Spain	Numancia | C.D. Numancia de Soria
 Sweden	Falkenberg | Falkenbergs FF
 Sweden	Halmstad | Halmstad BK | Halmstads BK
 Sweden	IF Limhamn Bunkeflo | Limhamn Bunkeflo
 Sweden	Jönköping Södra | Jönköpings Södra IF
+Sweden	AIK | Allmänna Idrottsklubben
+Sweden	Ljungskile | Panos Ljungskile SK
+Sweden	Nordic United | United IK Nordic
 Turkey	Bucaspor | 1928 Bucaspor | Bucaspor 1928
-Turkey	Konyaspor | 1922 Konyaspor
 Turkey	Yozgatspor | Yozgatspor 1959 FK
+Turkey	Iğdır | 76 Igdir Belediye Spor
 United States	Houston Dynamo | Houston Dynamo FC
 Wales	Barry Town | Barry Town United | Barry Town United FC
 Wales	Flint Town United | Fflint Town United
 Wales	Llanelli | Llanelli Town | Llanelli Town AFC
 Wales	Porthmadog | Porthmadog FC
+Wales	Airbus UK | Airbus UK Broughton FC
+Wales	Cefn Druids | Elements Cefn Druids | NEWI Cefn Druids
+Wales	Welshpool Town | Technogroup Welshpool
