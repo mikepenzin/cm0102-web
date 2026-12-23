@@ -1,7 +1,7 @@
 // The rows of tabs in a real browser: Squad Hub's, a player's form's, Saved games', Online's and Settings'. The chosen tab is
 // bold, and no tab moves or changes its width when another one is chosen (each keeps the width of its bold text: index.html,
 // [data-label]); the names stand level, none is cut, and none is out of the window but in a row that scrolls. On a laptop and a phone,
-// in every language, with a font of its own whose bold is a good deal wider: the machine's may have no true bold, and
+// in every language, and as in a browser without :has() (Firefox 115 to 120, which drop a whole rule for it), with a font of its own whose bold is a good deal wider: the machine's may have no true bold, and
 // then nothing would move here that moves for the players.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/tabs-check.mjs [screenshot folder]
@@ -18,6 +18,12 @@ const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 const site = await startDemoSite({ appDir, features: [] }), browser = await chromium.launch(), save = [...await squadSave()];
 const ME = { auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, early: { legend: true, features: {} },
   user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
+// The page as a browser that does not know :has() has it: every rule with it in its selector is gone, the rest of its list too.
+const withoutHas = (p) => p.evaluate(() => {
+  const drop = (all) => { let n = 0; for (let i = all.cssRules.length - 1; i >= 0; i--) { const r = all.cssRules[i]; if (r.selectorText?.includes(':has(')) { all.deleteRule(i); n++; } else if (r.cssRules?.length && !r.selectorText) n += drop(r); } return n; };
+  return [...document.styleSheets].reduce((n, s) => n + drop(s), 0);
+});
+
 const ROWS = [
   ['Saved games', '#saves .tabs', 5, (p) => p.evaluate(() => { document.getElementById('saves-open').click(); for (const id of ['careers', 'tactics', 'sets', 'uf-training', 'uf-searches', 'uf-printouts']) document.getElementById(id).hidden = false; })],
   ['Online', '#online .tabs', 4, (p) => p.evaluate(() => document.getElementById('online').showModal())],
@@ -29,7 +35,7 @@ const ROWS = [
   }],
   ["a player's form", '#editor-form .ed-ftabs', 2, async (p) => { await p.locator('#editor-results .ed-row').first().click(); await p.waitForSelector('#editor-form .ed-ftabs'); }],
 ];
-const visit = async (label, dev, lang) => {
+const visit = async (label, dev, lang, has = true) => {
   const ctx = await browser.newContext(dev);
   ctx.setDefaultTimeout(15000);
   try {
@@ -42,6 +48,7 @@ const visit = async (label, dev, lang) => {
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Turin.sav', new Uint8Array(b)), save);
     const wider = await widerBold(p);
     if (!wider) check(`${label}, ${lang}: the font of the check has a wider bold`, false);
+    if (!has && !await withoutHas(p)) check(`${label}, ${lang}: there were rules with :has()`, false);
     const bad = [];
     for (const [name, row, least, open] of ROWS) {
       await open(p);
@@ -54,6 +61,7 @@ const visit = async (label, dev, lang) => {
   } catch (e) { check(`${label}, ${lang}: ran to its end`, false, e.message.split('\n').slice(0, 5).join(' | ')); } finally { await ctx.close(); }
 };
 for (let i = 0; i < LANGS.length; i += 5) await Promise.all(LANGS.slice(i, i + 5).flatMap((l) => [visit('laptop', { viewport: { width: 1280, height: 800 } }, l), visit('phone', devices['iPhone 15'], l)]));
+await Promise.all(['pt', 'de'].flatMap((l) => [visit('laptop without :has()', { viewport: { width: 1280, height: 800 } }, l, false), visit('phone without :has()', devices['iPhone 15'], l, false)]));
 await browser.close();
 await site.close();
 console.log(ok ? 'tabs check: all ok' : 'tabs check: FAILED');
