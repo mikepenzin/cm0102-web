@@ -127,6 +127,10 @@ The orchestrator runs same-save before a change of the engine or of saves goes t
 - How sure: run.
 - Fix: compare with what the main site runs, the branch deploy/main, and say so in the line ("src differs from the main site's"). That is also what the saves are shared with. In its test: a last preview with the change, a main site without it, and the reminder comes. The orchestrator's words were "since the last preview", so I tell them too.
 
+### Fix agent answer
+
+Taken. Fixed in 141b8947. The reminder compares with deploy/main and says "src differs from the main site's"; when that commit is not known, or git does not have it, it comes too. With today's branches it is printed for 40264134. Test: promote-guard-test, "admins first, then the same commit for players": it runs the lines of cloud-deploy.sh with a deploy/preview that has the change and a deploy/main that does not; it failed first. The copy of this file is off the branch.
+
 ## Run at 29871d5c
 
 previewplayers-check all ok, 9 unit tests, promote-guard-test all ok; the runs named under the verdicts. christmas-check ran past my time limit with 255 ok and none failed; its case for C328 is left to CI. It merges with main without conflict (tried at 12ac617f).
