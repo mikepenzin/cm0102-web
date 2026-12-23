@@ -115,9 +115,11 @@ const opening = (dev, label) => visit(label, dev, me('legend', false), async (p)
   await there(p, SQUAD);
   await p.click('#editor-tab-players');
   const { steps, moved } = await p.evaluate(() => new Promise((done) => {
-    const steps = [], el = document.getElementById('editor-planner');
-    let moved = 0, left = 90;
-    new PerformanceObserver((list) => { for (const e of list.getEntries()) moved += e.value; }).observe({ type: 'layout-shift' });
+    const steps = [], moved = [], el = document.getElementById('editor-planner');
+    let left = 90;
+    const at = (r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(' ');
+    const name = (n) => { const e = n?.nodeType === 3 ? n.parentElement : n; return e ? `${e.nodeName.toLowerCase()}${e.id ? `#${e.id}` : ''} "${e.textContent.trim().slice(0, 30)}"` : 'gone'; };
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) for (const x of e.sources) moved.push(`${steps.at(-1) ?? 'before'}: ${name(x.node)} from ${at(x.previousRect)} to ${at(x.currentRect)}`); }).observe({ type: 'layout-shift' });
     const look = () => {
       const now = el.querySelector('.player') ? 'positions' : el.querySelector('#planner-gaps') ? 'gaps' : el.querySelector('header') && el.querySelector('[role=status]') ? 'reading' : '';
       if (now && now !== steps.at(-1)) steps.push(now);
@@ -127,7 +129,7 @@ const opening = (dev, label) => visit(label, dev, me('legend', false), async (p)
     requestAnimationFrame(look);
   }));
   check(`${label}: the frame at once, then the gaps, then the positions`, steps.join() === 'reading,gaps,positions', steps);
-  check(`${label}: nothing on screen moves`, moved === 0, String(moved));
+  check(`${label}: nothing on screen moves`, moved.length === 0, moved);
 });
 
 const others = () => visit('before the day', LAPTOP, me('free', true), async (p, { account }) => {
