@@ -6,7 +6,7 @@ Usage:
     python3 tests/smoke/patch_rules_run.py <cm0102_recomp> <game folder> <check> [--days n] [--save <save>]
         [--jobs n] [--keep <folder>] [--before <program>]
 
-Checks (CHECKS below): substitutes, squads, signings, nations, manager, marking, tactics, season, locked, before, old, match, online,
+Checks (CHECKS below): substitutes, squads, euro-button, signings, nations, manager, marking, tactics, season, locked, before, old, match, online,
 online-rules, or all. Each check starts its games at the same time (--jobs, 3 by default) as
 new games (the steps of the smoke run, Arsenal, -seed 1, the test clock), plays --days game days on holiday and reads
 the log. --save adds a game loaded from that save: an old save has the rule off, whatever settings.txt says.
@@ -141,6 +141,25 @@ def squads(o):
         ("on: national squads of 30 are picked", sizes[30] > 0 and max(sizes, default=0) == 30, sum(sizes.values())),
         ("on: the save keeps the rules", "bosman_rules.dat" in g["squads-on"].parts, ""),
     ]
+
+
+BUTTON = re.compile(r"euro button club (\d+) could (\d+) stage (\d) before (\d+) out (\d+) in (\d+) end (\d+)")
+
+
+def euro_button(o):
+    """The human's button Auto-pick on the registration screen, with 30 players for European cups (C400), for every
+    computer's club that has registered 30 by 1 September: it fills the squad at each registration, however many were in it."""
+    g = play_all(o, {"button": dict(options={"european_squad_30": "on"}, days=52, env={"RECOMP_TEST_EURO_BUTTON": "1"},
+                                    nations=("England", "Italy", "Spain"))})
+    ends_at = collections.defaultdict(collections.Counter)
+    for m in BUTTON.finditer(g["button"].log):
+        club, could, stage, was, out, new, end = map(int, m.groups())
+        if could >= 30:                     # with fewer to choose from it fills what it can
+            ends_at[stage, was][end] += 1
+    print(f"     clubs by the number registered after the button: { {k: dict(v) for k, v in ends_at.items()} }")
+    want = {(1, 0): 30, (2, 20): 30, (2, 25): 30, **{(3, n): min(n + 2, 30) for n in (23, 25, 26, 27, 28, 29, 30)}}
+    return ends(g) + [(f"registration {s} with {n} registered: the button leaves {w}", set(ends_at[s, n]) == {w},
+                       dict(ends_at[s, n])) for (s, n), w in want.items()]
 
 
 def answers(log):
@@ -515,7 +534,7 @@ def online_rules(o):
     return rows
 
 
-CHECKS = {"substitutes": substitutes, "squads": squads, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
+CHECKS = {"substitutes": substitutes, "squads": squads, "euro-button": euro_button, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
           "tactics": tactics, "season": season, "locked": locked, "before": before,
           "old": old, "match": match, "online": online, "online-rules": online_rules}
 

@@ -6,10 +6,12 @@
  * eligible.
  * - A human's club: send_euro_registration_news 0x85b020 puts the most players of the stage into the news, and the
  *   registration screen takes it from there. The four 25s of the news read rt_euro_squad (tools/recomp/squad_rules.py).
+ *   At the third the button first marks up to two registered players who are not in its best 25 with 4 (0x85ace2).
  * - A computer's club, and the human's own button for it: select_euro_registered_players 0x85aae0 picks 11 and 14 by
  *   position from masks on its stack, which have no room for more. The wrap below adds the best players left. */
 #include "win.h"
 #include "rules.h"
+#include "patch_rules_test.h"
 #include "../rt.h"
 
 #include <stdio.h>
@@ -54,13 +56,16 @@ static int can_register(uint32_t staff)
     return !rt_unwinding && (!loan || rt_ai_loan_euro(loan));
 }
 
+/* already: those registered before this pick (a 4 of an earlier press goes back to 2, 0x85abd5; a 1 is a choice not
+ * confirmed yet). Else those who will be registered: a 4 is out when the human confirms (0x47ae2f). */
 static int registered(uint32_t squad, int already)
 {
     int n = 0;
     for (uint32_t i = 0; i < SQUAD_ROOM; i++) {
         uint32_t p = rd32(g_mem, squad + 4 * i);
         uint8_t state = p ? g_mem[p + EURO_STATE] : 0;
-        if (p && rd32(g_mem, p) < rd32(g_mem, STAFF_COUNT) && state && !(state & 0x18) && !(already && state == 1)) n++;
+        if (p && rd32(g_mem, p) < rd32(g_mem, STAFF_COUNT) && state && !(state & 0x18) &&
+            state != (already ? 1 : 4)) n++;
     }
     return n;
 }
@@ -108,4 +113,9 @@ RT_WRAP(0085aae0, euro_players)
     if (getenv("RECOMP_SQUAD_RULES_LOG"))
         fprintf(stderr, "recomp: european squad: club %u stage %d: %d before, %d registered\n", rd32(g_mem, club), stage,
                 before, have + added);
+    if (stage == 2 && !auto_pick) patch_rules_test_euro(club);
+    if (!rt_unwinding) {                             /* the test only calls and puts back */
+        cpu = done;
+        cpu.eax = (cpu.eax & 0xffffff00u) | ((cpu.eax + (uint32_t)added) & 0xffu);
+    }
 }

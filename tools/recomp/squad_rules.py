@@ -3,7 +3,7 @@
 
 SQUAD_MANAGER::send_euro_registration_news 0x85b020 counts the players registered so far ([esp + 0xe]) and puts the
 most players of the stage ([esp + 0xf]) into the news: 25, and in stage 3 two more than now, up to 25. With 25
-registered before stage 3 it sends nothing. The news text 0x85b190 tells how many may be added (0x85b502).
+registered it sends nothing in stages 1 and 2 (0x85b0a2); in stage 3 it always does. The news text 0x85b190 tells how many may be added (0x85b502).
 
 NationalTeams::select_squad 0x76c120 compares the squad's size with 26 (0x76c769) and 24 (0x76c859) and lays out the
 places for it, 23 for any other size.
