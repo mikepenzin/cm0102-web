@@ -1,0 +1,68 @@
+/* A look at the Home or Away table does not change who plays.
+ *
+ * The table screen sorts the league's own rows in place for the view that is chosen: 0x491e4c writes the view (0 overall,
+ * 1 home, 2 away) to the league's +0xad, and 0x491e52 calls the sort League::sort_table 0x6827d0. The next match day of
+ * the league sorts the rows back (League::update_for_date 0x6847c0: 0x68493c writes 0, then +0x94), but only while the
+ * league is not complete (+0xdd, 0x68492e). The original's promotion chain goes by the status byte of a row (+0x37), which
+ * moves with it. The play-offs of this program take clubs by their row, some of them days after the league's last match,
+ * because they wait for the division above (season_playoffs.c build_cross, build_tie, build_over). After a look at the Away
+ * table in those days, the 2nd, 3rd and 4th of that view played.
+ *
+ * Each row holds its place in the league at +4: the sort writes it only for the overall view (0x682ac7..0x682aee). So the
+ * rows go back by that byte, with no sort. It is done where a table is used next: before the league's daily update, which
+ * makes the play-offs, and before the season change. A save made with a view open holds the rows in the view's order, but
+ * the loaded league is sorted again (seen in a game: the Championship of May 2016, saved with its Away table open).
+ *
+ * Only in a season game (season_game_changes): the base game stays as the original (Q152). A game in which nobody looks
+ * at a Home or Away table has +0xad 0 everywhere, and nothing happens. */
+#include "win.h"
+#include "season_names.h"
+#include "season_table_view.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define COMP_OBJECTS 0x00adadfcu
+#define COMP_SLOTS 0x00adadf8u
+#define COMP_RECORD 4u
+#define COMP_CLUBS 0x3eu                /* s16 */
+#define COMP_VIEW 0xadu                 /* of a League; a Cup has the pointer of its ties here */
+#define COMP_TABLE 0xb1u
+#define ROW_SIZE 0x3bu
+#define ROW_PLACE 4u
+#define MAX_ROWS 64
+
+static int readable(uint32_t p) { return rt_readable(p); }
+
+int season_table_view_restore(uint32_t league)
+{
+    if (!readable(league)) return 0;
+    uint32_t view = rd32(g_mem, league + COMP_VIEW);
+    if ((view != 1 && view != 2) || !season_game_changes()) return 0;
+    uint32_t table = rd32(g_mem, league + COMP_TABLE);
+    int n = (int16_t)rd16(g_mem, league + COMP_CLUBS);
+    if (!readable(table) || n < 2 || n > MAX_ROWS) return 0;
+    static uint8_t sorted[MAX_ROWS * ROW_SIZE];
+    uint8_t seen[MAX_ROWS] = {0};
+    for (int i = 0; i < n; i++) {
+        const uint8_t *row = g_mem + table + (uint32_t)i * ROW_SIZE;
+        int place = (int8_t)row[ROW_PLACE];
+        if (place < 0 || place >= n || seen[place]) return 0;      /* never sorted overall: no order to go back to */
+        seen[place] = 1;
+        memcpy(sorted + (uint32_t)place * ROW_SIZE, row, ROW_SIZE);
+    }
+    memcpy(g_mem + table, sorted, (size_t)n * ROW_SIZE);
+    wr32(g_mem, league + COMP_VIEW, 0);
+    uint32_t rec = rd32(g_mem, league + COMP_RECORD);
+    fprintf(stderr, "recomp: table view: %.50s: the rows are back in the league's order\n",
+            readable(rec) ? win_str(rec + 4) : "?");
+    return 1;
+}
+
+void season_table_view_restore_all(void)
+{
+    uint32_t objects = rd32(g_mem, COMP_OBJECTS);
+    int slots = (int32_t)rd32(g_mem, COMP_SLOTS);
+    for (int i = 0; readable(objects) && i < slots; i++)
+        season_table_view_restore(rd32(g_mem, objects + 4u * (uint32_t)i));
+}

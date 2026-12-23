@@ -602,6 +602,11 @@ if(NOT WIN32)
     add_executable(season_level_ties_test tests/seasons/test_season_level_ties.c src/recomp_rt/win/season_level_ties.c)
     target_include_directories(season_level_ties_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_level_ties COMMAND season_level_ties_test)
+    # A look at the Home or Away table leaves the rows in the league's order for the play-offs and the save.
+    add_executable(season_table_view_test tests/recomp/heap_top_stub.c tests/seasons/test_season_table_view.c
+        src/recomp_rt/win/season_table_view.c)
+    target_include_directories(season_table_view_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_table_view COMMAND season_table_view_test)
     # The cups of Britain and Ireland follow the divisions (0.7.2 league sizes, slice 4, D14): the Irish Cup, the
     # Welsh League Cup and the FA Cup take every club of a larger division, and the counts of the League Cup and the
     # Scottish cups.
@@ -865,7 +870,7 @@ if(NOT WIN32)
     add_executable(season_part_test tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
         src/recomp_rt/win/season_change.c src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_years.c
         src/recomp_rt/win/season_stage_plan.c src/recomp_rt/win/season_tie_legs.c
-        src/recomp_rt/win/caps_wide.c src/recomp_rt/win/season_intl_marks.c
+        src/recomp_rt/win/caps_wide.c src/recomp_rt/win/season_table_view.c src/recomp_rt/win/season_intl_marks.c
         src/recomp_rt/win/season_nl_rules.c src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_part_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME season_part COMMAND season_part_test)
