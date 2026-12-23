@@ -30,9 +30,9 @@ New games with all nations on the native engine, both builds, stopped at the fir
 | these three with changing rules off | not run | made |
 
 **Nothing changes where nothing was wrong.** Each data set in its own season (2001, 2005, 2010, 2012, 2014, 2017, 2020, 2021, 2023,
-2025, 2026), both builds: the same end on each. For 2010, 2017, 2020 and 2021 the logs and season reports were compared too:
-no other club move, only four memory addresses shifted by 16 bytes in 2010 and 2017 (the new function takes 4 bytes of the
-runtime's memory). To be sure that this changes no career: the September 2010 data in 2010, all nations, changing rules on,
+2025, 2026), both builds: the same end on each. The club moves in the logs are the same on each, and so are the season
+reports, but for a few memory addresses that lie 16 bytes further on (the new function takes 4 bytes of the runtime's
+memory). To be sure that this changes no career: the September 2010 data in 2010, all nations, changing rules on,
 10 days, saved with both builds: the two files are byte for byte the same.
 
 **Starts that the author did not try**, on the branch: 2026 data in 2008, 2012, 2013, 2020 and 2023; 2024 in 2011; 2021 in 2007 (the
