@@ -1,8 +1,8 @@
 # Euro qualifying: every European nation enters (22 December 2026)
 
 From the patch list (docs/features/patcher/rules-competitions), as a change of our own; nothing of the patcher is
-copied. The owner's decision of 22 December 2026: with changing rules on, every European nation may enter, as in World
-Cup qualifying.
+copied. Part of the owner's "Implement all patches features" of 22
+December 2026. With changing rules on, every European nation may enter, as in World Cup qualifying.
 
 ## What the original does (3.9.68)
 

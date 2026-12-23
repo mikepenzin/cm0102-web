@@ -179,6 +179,10 @@ if(NOT WIN32)
         src/recomp_rt/win/fitness_keepers.c)
     target_include_directories(match_rules_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME match_rules COMMAND match_rules_test)
+    # Substitutes (rule option): which competition gets which counts.
+    add_executable(substitutes_rule_test tests/rules/test_substitutes_rule.c src/recomp_rt/win/substitutes_rule.c)
+    target_include_directories(substitutes_rule_test PRIVATE src/recomp_rt/win)
+    add_test(NAME substitutes_rule COMMAND substitutes_rule_test)
     # No foreign player limits (0.8.0 slice 7): the calls it acts on.
     add_executable(foreign_limits_test tests/rules/test_foreign_limits.c)
     target_include_directories(foreign_limits_test PRIVATE src/recomp_rt/win)

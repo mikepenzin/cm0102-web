@@ -98,6 +98,36 @@ const GROUPS = () => [
     ['squad_size_limit', t('Squad size limit'), t('Your club only; a new game takes it and keeps it'),
       [['off', '50'], ['60', '60'], ['75', '75']], 'squad-size-limit'],
   ]],
+  // Rule options (src/recomp_rt/win/rules_list.h): a new game takes them and keeps them.
+  [t('Rules of a new game'), [
+    // The bench and the substitutes used, over the counts of the competition; it only adds (src/recomp_rt/win/substitutes_rule.c).
+    ['substitutes', t('Substitutes'), t("Only adds to a competition's own numbers, 7 in every competition; a new game takes it and keeps it"),
+      [['off', t('Off')], ['7', t('7 on the bench')], ['9_5', t('9 on the bench, 5 used')], ['9_5_not_england', t('9 and 5, not in England')], ['england', t('9 and 5 in England')], ['brazil', t('9 on the bench in Brazil')], ['italy', t('9 and 5 in Italy')], ['french_finals', t('9 and 5 in the French finals')], ['libertadores', t('9 in the Copa Libertadores')]], 'substitutes'],
+    // A club registers 30 players for the three European club cups, not 25 (src/recomp_rt/win/european_squad.c).
+    ['european_squad_30', t('30 players for European cups'), t('Off: 25, as the original; a new game takes it and keeps it'),
+      null, 'european-squad-30'],
+    // The most players of a national squad: 30, and 26 at a finals or for the B squad (src/recomp_rt/win/national_squads.c).
+    ['bigger_national_squads', t('Bigger national squads'), t('30 players, 26 at a finals; a new game takes it and keeps it'),
+      null, 'national-squads'],
+    // Without the original's test at a bid of a Basque club (src/recomp_rt/win/basque_clubs.c).
+    ['basque_clubs_any_player', t('Basque clubs sign any player'), t('Not only Basque players; a new game takes it and keeps it'),
+      null, 'basque-any-player'],
+    // The foreign limits of no country, of the EU, or of one country (src/recomp_rt/win/foreign_limits.c).
+    ['no_foreign_limits_in', t('No foreign limits in'), t('The leagues of one country, or of the EU; a new game takes it and keeps it'),
+      [['off', t('No country')], ['eu', t('The EU')], ['england', t('England')], ['poland', t('Poland')], ['portugal', t('Portugal')], ['turkey', t('Turkey')], ['usa', t('USA')]], 'foreign-limits-in'],
+    // No nation's rules stop the end of a loan (src/recomp_rt/win/loans_end.c).
+    ['loans_end_any_time', t('Loans can be ended at any time'), t('Off: France, Germany and three more have rules; a new game takes it and keeps it'),
+      null, 'loans-end'],
+    // The tactics screen without With Ball, Without Ball, Load and the presets (tools/recomp/restricted_tactics.py).
+    ['restricted_tactics', t('Restricted tactics'), t('No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it'),
+      null, 'restricted-tactics'],
+    // The potential of a human manager at the first club (src/recomp_rt/win/manager_options.c).
+    ['manager_potential_200', t("Your manager's potential is 200"), t('A better manager than the original normally gives you (up to 200, by chance); a new game takes it and keeps it'),
+      null, 'manager-potential-200'],
+    // The most that marking and positioning count in the match engine (src/recomp_rt/win/creativity_marking.c).
+    ['marking_limit', t('Limit of marking and positioning'), t('In the match engine; a new game takes it and keeps it'),
+      [['off', t('Off')], ['100', '100'], ['75', '75']], 'marking-limit'],
+  ]],
 ];
 
 // module(): the engine's Module; running(): the game runs (its options are read from settings.txt by then); log.
