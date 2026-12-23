@@ -1056,12 +1056,17 @@ onLanguage(drawBehind);
 // once the account is one it is for (the server says: a Club Legend, an admin, or anyone while it is for every signed-in
 // player), the page starts again; any other account stays at the box, with no reload, and reads its own words.
 function showPreviewGate(answer) {
+  let saves = false;
+  const getSaves = () => downloadAllHere('the preview\'s box').then((said) => { if (said.length) toast(said.join(' '), { kind: 'bad', ms: 12000 }); })
+    .catch((e) => { log(`page: the preview's box: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); });
+  const box = () => overlay(() => previewGateHtml(answer, { saves }), '', { 'preview-signin': () => account.open(), 'preview-saves': getSaves });
   const draw = () => {
     log(`page: the preview is for ${{ admins: 'admins', players: 'signed-in players' }[answer.for] ?? 'Club Legends'} (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
     status(() => previewGateHead(answer));
-    overlay(() => previewGateHtml(answer), '', { 'preview-signin': () => account.open() });
+    box();
   };
   draw();
+  countHere().then((n) => { if (n && n.saves + n.older + n.sets > 0) { saves = true; box(); } }).catch(() => {});
   account.onAccountChange(async () => {
     const r = await fetch('/files.json').catch(() => null);
     if (r?.ok) { location.reload(); return; }

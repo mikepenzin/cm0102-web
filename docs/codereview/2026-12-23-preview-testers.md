@@ -30,7 +30,7 @@
 
 ### Fix agent answer
 
-Taken, the smallest fix. Fixed in 2526c2e4. The note now says: "Without Cloud Saves, what you save here stays in this browser, and you can't get at it once the test ends: download the saves you want to keep, in Saved games." "Play a test career here, not your real one." is a line of its own, for everyone. Both in ten languages, and in Help. `web/deploy/README.md` says to tell the players before the test ends. The box still offers no download. Test: previewplayers-check, "the note before the game" and "Help keeps it"; both failed first.
+Taken, in two steps (the box's download came at the orchestrator's word). The note now says: "Without Cloud Saves, what you save here stays only in this browser, at this address: before the test ends, download the saves you want to keep, in Saved games." "Play a test career here, not your real one." is a line of its own, for everyone. The box of a player shut out now says "Saves made here are still in this browser." with Download all, when there are any: the move card's own zip (`downloadAllHere`), no engine. It is on every form of the preview's box, the Club Legends' too. After `--stop-preview` nobody gets at the box; `web/deploy/README.md` says to leave the preview on `--admins` for a while first. Ten languages. Tests: previewplayers-check, "the note before the game" and the three "C326" lines (the box offers it, the zip holds the save byte for byte, no saves no button); the note's, the box's and the zip's failed first.
 
 ## C327: when the store doesn't answer, the player reads that the engine is not built
 

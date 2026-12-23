@@ -1116,7 +1116,8 @@ has its row in "Features and their checks" as every other key.
 - Every answer of the preview, whoever it is for, says `X-Robots-Tag: noindex, nofollow`; robots.txt stays open, as a
   crawler kept off a page never reads that.
 - The preview's game is for a signed-in Club Legend or admin (`files.json`, `/engine/`, `/game/` answer the others 403
-  `{ preview: true, signedIn, main }`, and the page shows its box with Sign in and Back to the main site).
+  `{ preview: true, signedIn, main }`, and the page shows its box with Sign in and Back to the main site, and Download
+  all when this browser keeps saves made there: `countHere`, `downloadAllHere`, no engine needed, review C326).
 - On the main site, while a preview of a newer release runs (`/api/me` `preview: { url, game, since }`), Settings,
   Account offers a Club Legend Open the preview with the Early access badge; everyone else sees the locked line.
 - Each cloud save keeps the release that made it (metadata `game`; `files.json` `game`). The main site's list marks a

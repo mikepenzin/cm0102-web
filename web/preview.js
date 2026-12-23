@@ -29,10 +29,11 @@ export function previewOfferHtml(me) {
 
 // The preview site's box for a player it is not for (files.json's 403 answer: { for, signedIn, main }). for: 'admins'
 // while the preview is the owner's beta (a preview of the main site's own release, preview.mjs audience); 'players' while
-// every signed-in player may play there: the box is for the signed out only.
+// every signed-in player may play there: the box is for the signed out only. saves: this browser keeps saves made here,
+// and the box gives them (Download all), as Saved games is not there without the game (review C326).
 export const previewGateHead = (answer) => ({ admins: t('This is a test version of the site, for admins only.'), players: t('This is a test version of the site') }[answer?.for]
   ?? t('This is the preview of the next update, for Club Legends.'));
-export function previewGateHtml(answer) {
+export function previewGateHtml(answer, { saves = false } = {}) {
   const main = safeUrl(answer?.main) ?? 'https://cm0102.app';
   const line = answer?.for === 'players' ? `${t('Sign in with your Google account to play here.')} ${t('You see changes here before everyone gets them, and some may not work yet.')}`
     : answer?.for === 'admins'
@@ -42,7 +43,9 @@ export function previewGateHtml(answer) {
   return `<div class="preview-gate" data-preview="gate"><p><b>${esc(previewGateHead(answer))}</b></p>
     <p class="small">${esc(line)}</p>
     <div class="row">${answer?.signedIn ? '' : `<button class="primary" id="preview-signin">${esc(t('Sign in'))}</button>`}
-      <a class="button" id="preview-main" href="${esc(main)}">${esc(t('Back to the main site'))}</a></div></div>`;
+      <a class="button" id="preview-main" href="${esc(main)}">${esc(t('Back to the main site'))}</a></div>${saves ? `
+    <p class="small">${esc(t('Saves made here are still in this browser.'))}</p>
+    <div class="row"><button id="preview-saves">${esc(t('Download all'))}</button></div>` : ''}</div>`;
 }
 
 // What a player reads on a preview that every signed-in player may play (files.json testSite): before the game, once in
@@ -50,7 +53,7 @@ export function previewGateHtml(answer) {
 export const testSiteNoteHtml = () => [t('You see changes here before everyone gets them, and some may not work yet.'),
   t('Play a test career here, not your real one.'),
   t('With Cloud Saves, your saves here are the same ones as on the main site. A save you make or play on here goes there too, and one you delete here is gone from the cloud.'),
-  t("Without Cloud Saves, what you save here stays in this browser, and you can't get at it once the test ends: download the saves you want to keep, in Saved games."),
+  t('Without Cloud Saves, what you save here stays only in this browser, at this address: before the test ends, download the saves you want to keep, in Saved games.'),
   t('If something goes wrong, open Help and press Send to the developer.')].map((s) => `<p class="small">${esc(s)}</p>`).join('');
 export const testSiteBoxHtml = () => `<div class="preview-gate" data-preview="testsite"><p><b>${esc(t('This is a test version of the site'))}</b></p>
     ${testSiteNoteHtml()}

@@ -3,9 +3,10 @@
 // of an admin's for a player, the admin with no note, shut again (--admins); the note in the ten languages on a phone.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/previewplayers-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
+import { zipEntries, zipRead } from '../zip.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
@@ -35,7 +36,7 @@ async function signIn(p, email) {
 const STATE = () => (document.querySelector('[data-preview="testsite"]') ? 'note' : document.querySelector('[data-preview="gate"]') ? 'gate' : document.getElementById('go') || window.__fake ? 'game' : null);
 const state = async (p) => (await p.waitForFunction(STATE, null, { timeout: 20000 })).jsonValue();
 const overlay = async (p) => (await p.textContent('#overlay')).replace(/\s+/g, ' ').trim();
-const NOTE = /some may not work yet\. ?Play a test career here, not your real one\. ?With Cloud Saves.*same ones as on the main site.*goes there too.*Without Cloud Saves, what you save here stays in this browser, and you can't get at it once the test ends: download the saves you want to keep, in Saved games\..*open Help and press Send to the developer/;
+const NOTE = /some may not work yet\. ?Play a test career here, not your real one\. ?With Cloud Saves.*same ones as on the main site.*goes there too.*Without Cloud Saves, what you save here stays only in this browser, at this address: before the test ends, download the saves you want to keep, in Saved games\..*open Help and press Send to the developer/;
 
 try {
   // ---- Signed out: the box, no game file. ----
@@ -114,9 +115,31 @@ try {
   }
 
   // ---- For admins only again: the player is out at the next load, the admin in. ----
+  // C326: the saves of this browser, by the box itself; none to give, no button.
   audience = 'admins';
+  await p.goto(`${BASE}/privacy`);                      // a page of the site with no game open: the user folder's storage, as the game leaves it
+  await p.evaluate(() => new Promise((ok, bad) => {
+    const r = indexedDB.open('/user', 21);
+    r.onupgradeneeded = () => { const s = r.result.createObjectStore('FILE_DATA'); s.createIndex('timestamp', 'timestamp', { unique: false }); };
+    r.onerror = () => bad(r.error);
+    r.onsuccess = () => {
+      const x = r.result.transaction(['FILE_DATA'], 'readwrite');
+      x.objectStore('FILE_DATA').put({ timestamp: new Date(), mode: 0o100666, contents: new Uint8Array(1000).fill(7) }, '/user/Test career.sav');
+      x.oncomplete = () => { r.result.close(); ok(); };
+    };
+  }));
   await p.goto(BASE);
   check('--admins again: the player\'s box at the next load', await state(p) === 'gate' && /for admins only/.test(await overlay(p)) && await p.locator('#preview-signin').count() === 0, await overlay(p));
+  await p.locator('#preview-saves').waitFor({ timeout: 10000 }).catch(() => {});
+  check('C326: the box of a player shut out offers the saves of this browser', await p.locator('#preview-saves').count() === 1 && /Saves made here are still in this browser\./.test(await overlay(p)), await overlay(p));
+  await shot(p, 'gate-saves');
+  const [got] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#preview-saves')]);
+  const zip = new Uint8Array(readFileSync(await got.path())), saved = zipEntries(zip).find((e) => e.name === 'Test career.sav'), bytes = saved && await zipRead(zip, saved);
+  check('C326: the zip holds the save, whole', bytes?.length === 1000 && bytes.every((b) => b === 7), zipEntries(zip).map((e) => e.name).join(', '));
+  const none = await visitor(null);
+  await state(none.p);
+  await none.p.waitForTimeout(1500);
+  check('C326: a browser with no saves: no button', await none.p.locator('#preview-saves').count() === 0);
   await admin.p.reload();
   check('--admins again: the admin plays on', await state(admin.p) === 'game');
 } catch (err) {
