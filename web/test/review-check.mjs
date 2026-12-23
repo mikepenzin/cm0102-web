@@ -350,7 +350,7 @@ try {
       if (n === 2) await shot(p, 'leagues-review');
       await p.click('[data-review-back="seasons"]');
     }
-    const line = 'This club played in two leagues this year. The facts about players, signings and sales are for the whole year, both leagues.';
+    const line = 'This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.';
     check('two leagues a year: each has its own review, and says whose the players\' facts are', JSON.stringify(seen) === JSON.stringify([['Paulista', line, ''], ['Brasileiro', line, '']]), JSON.stringify(seen));
     check('two leagues a year: no page errors', errors.length === 0, errors.join(' | '));
     await c.close();

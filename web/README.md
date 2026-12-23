@@ -2986,6 +2986,16 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   or ahead of the clock is no real one, and the look's day counts. An imported save has the time of the import, one from
   Cloud Saves the time it was saved at. A merge keeps the earliest day, so this can move a season from the later year's
   story to the earlier one.
+- **Brazil: a state championship and the national league in one year** (seasonrules.js; `was`, `older`). Every season that the
+  page of 22 December shows keeps the key it has there, and the career its key too (`seasonKeyOf`, `identityOf`): a state
+  championship of May 2002 that it kept as `2001/<club>` stays there. So nothing kept moves, that page finds its own, and no
+  career is there twice. Only the facts have the right year (2002; `placed` and `rightPlaces` put a kept one's right). A
+  state championship which that page left out has the key `<year>/<club>/s1`, and counts no later than the seasons after it
+  (`dayFor`, in a merge too). A whole read of either league has `h: 3` and wins over that page's whole facts, which have the
+  matches and cups of both leagues (`halved`); the cups go to the season they belong to. A page or server from before keeps every
+  entry and drops `h`. The story counts one season per year and club, with the titles of both leagues.
+  **Needs the owner before the main site:** a career in Brazil that began with a state championship shows one season fewer in
+  "Your year": a manager with the state championship of May 2002 and the national league of December 2002 has 2 seasons today and 1 then.
 - **Another place an older page gave a season** (`q` on an entry; career.js `wasPos`): Poland's autumn group, or December's
   place for a manager who came to an Argentine club in January. That page keeps the same season with the other place, so
   `mergeLedgers` takes an entry with the place `q` for the same season, with this one's place and the earliest day
@@ -3000,7 +3010,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   year's card is unchanged: it still reads the saves.
 - **Privacy:** only what the card already reads, on the player's device or in their own cloud saves (privacy.html,
   "Your year card").
-- Checks: `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
+- Checks: `test/ledger-brazil.test.js` (Brazil's two leagues a year, beside the page of 22 December), `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
   before beside it), `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
   the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
   kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,

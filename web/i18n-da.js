@@ -1203,6 +1203,7 @@ export default {
   "Not certain: the players in the save have {found} league goals, the club scored {total}.": "Ikke sikkert: spillerne i det gemte spil har {found} ligamål, klubben scorede {total}.",
   "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Nogle af sæsonens spillere er måske ikke længere i det gemte spil (spillet fjerner spillere, der er stoppet), så sæsonens spiller og det største køb og salg er ikke sikre.",
   "This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.": "Denne liga har to tabeller pr. sæson. Oplysningerne om spillere, køb og salg gælder hele sæsonen, begge halvdele.",
+  "This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.": "Denne klub spillede i to ligaer det år. Oplysningerne om spillere, køb og salg gælder hele året, begge ligaer.",
   "{n} point clear of {club}": {"one":"{n} point foran {club}","other":"{n} point foran {club}"},
   "{n} point behind {club}": {"one":"{n} point efter {club}","other":"{n} point efter {club}"},
   "More for {name}": "Mere for {name}",
