@@ -502,7 +502,7 @@ const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves:
   await until(p, () => document.querySelectorAll('#careers .sea').length === 4);
   const years = await p.locator('#careers .sea .year').allInnerTexts(), opened = [];
   check('a season for each half, by its name', years.map((y) => y.trim()).join(' | ') === '2002/03, second half | 2002/03, first half | 2001/02, second half | 2001/02, first half', years);
-  check('each half has its button', (await p.locator('#careers .sea .review').count()) === 4);
+  check('each half has its button', await until(p, () => document.querySelectorAll('#careers .sea .review').length === 4), await p.locator('#careers .sea .review').count());   // they come once the saves here are read
   for (let i = 0; i < 4; i++) opened.push(await review(i));
   check('and it opens that half', opened.join(' | ') === 'Leeds 2002/03 (May 2003), 4 | Leeds 2002/03 (December 2002), 3 | Leeds 2001/02 (May 2002), 2 | Leeds 2001/02 (December 2001), 1', opened);
   // Only a save of the first winter is left: it doesn't know yet that December's finish is a half.
@@ -513,7 +513,7 @@ const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves:
   await p.click('#tab-careers');
   await p.locator('#careers .car', { hasText: 'Mike Testa' }).locator('.act button').first().click();
   await until(p, () => document.querySelectorAll('#careers .sea .review').length === 1);
-  check('a save of the first winter opens the same half as its season', (await p.locator('#careers .sea .review').count()) === 1 && (await review(3)) === 'Leeds 2001/02, 1', await text(p, '#careers'));
+  check('a save of the first winter opens the same half as its season', await until(p, () => document.querySelectorAll('#careers .sea .review').length === 1) && (await review(3)) === 'Leeds 2001/02, 1', await text(p, '#careers'));
 });
 
 // Three at a time: each part has its own browser context.
