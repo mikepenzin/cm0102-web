@@ -54,12 +54,19 @@ are played at once. So a nation added in December gets a short season; one added
 
 Refused, with a reason and no file:
 
-- A career whose start season is not 2001, and one with changing rules from 1 July 2002 on. A new game makes the clubs and
+- A career whose start season or first day is not of 2001, and one with changing rules from 1 July 2002 on. A new game makes the clubs and
   league sizes of such a season for the nations it starts with, so an added Serie A had the 18 clubs of 2001 in 2005.
 - Nations with a calendar-year season (Finland, Japan, Norway, Russia, South Korea, Sweden, United States) after 2001: their
   constructors take the year of the career's first day (0xdd6eca, for example 0x83816f) and would play years behind.
 - The United States from 26 July 2001: the MLS All-Star teams get their players on one day only (0x90a900), and after it the
   match stops the game (0x90d4c1). Saves of 25 and 28 July played through; 31 July, December and June stopped.
+
+- A damaged save: every part that is read must have the size that `index.dat` counts for it, `general.dat` 4,007 + 79 for
+  each person + 10 for each team, `awards.dat` and `discipline.dat` (writer 0x555dd0) must end to the byte. The game stops at
+  the load of a save with a short table (0x767d3c), and the tool would hide it by writing a count of its own.
+- A database that is not the career's own: fewer than 95% of the career's clubs have their name under their id. That refuses
+  November 2007 (90%) and October 2024 (13%), not October 2003 or September 2005 (99%): **the page must know the career's
+  data set** and pass that one.
 
 ## Known differences from a game started with the nation
 

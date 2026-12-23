@@ -51,6 +51,21 @@ test('the data sets in a zip: one per folder with the 20 files; junk and half se
   await assert.rejects(dataSetsInZip(await writeZip([{ name: 'x/staff.dat', data: files['staff.dat'] }]), 'x'), /no folder of the zip holds/);
 });
 
+test('a zip that is a file gives its data sets without the rest of it being read (review C416: Download all, saves and all, on a phone)', async () => {
+  const files = fakeDataSet(), save = new Uint8Array(3 << 20).map((_, i) => (i * 7919) >>> 5);
+  const zip = await writeZip([{ name: 'Leeds.sav', data: save }, ...Object.entries(files).map(([f, data]) => ({ name: `Databases/My edit/${f}`, data }))]);
+  let read = 0;
+  class Counted extends Blob {
+    slice(...a) { const part = new Counted([super.slice(...a)]); return part; }
+    async arrayBuffer() { read += this.size; return super.arrayBuffer(); }
+    stream() { read += this.size; return super.stream(); }
+  }
+  const [set] = await dataSetsInZip(new Counted([zip]), 'x');
+  assert.equal(set.name, 'My edit');
+  assert.deepEqual(set.files['index.dat'], files['index.dat']);
+  assert.ok(read < save.length, `${read} bytes read, of a zip with a save of ${save.length}`);
+});
+
 test('names, and the choice for the next new game', async () => {
   assert.equal(cleanName(' a/b:c* '), 'a b c');
   assert.equal(cleanName('...'), 'Data set');

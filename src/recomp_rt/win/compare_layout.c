@@ -111,6 +111,12 @@ void compare_fit_name(const char *first, const char *second, const char *common,
     compare_fit(second, box, width, ctx, out, size);
 }
 
+int compare_fit_font(int font, int least, int box, int (*width)(int font, void *ctx), void *ctx)
+{
+    while (font > least && width(font, ctx) > box) font--;
+    return font;
+}
+
 void compare_fit_heading(const char *full1, const char *first1, const char *second1, const char *common1,
                          const char *full2, const char *first2, const char *second2, const char *common2, int box,
                          CompareWidth width, void *ctx, char *out, size_t size)

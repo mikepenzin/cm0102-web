@@ -78,6 +78,17 @@ describe('openScreen', () => {
     expect(document.querySelectorAll('#cm-ask-title, .cdk-overlay-container').length).toBe(0);
   });
 
+  it('asked twice while the question\'s box still loads: one box, and the second is a no', async () => {
+    const off = await openScreen('late', host, page);
+    const first = Late.asks(), second = Late.asks();
+    expect(await second).toBe(false);
+    await wait();
+    expect(document.querySelectorAll('#cm-ask-title').length).toBe(1);
+    document.querySelector<HTMLElement>('#cm-ask-yes')!.click();
+    expect(await first).toBe(true);
+    off();
+  });
+
   it('a screen closed while it loaded is not made', async () => {
     const made = Late.made;
     const off = await openScreen('late', host, page, undefined, () => true);
