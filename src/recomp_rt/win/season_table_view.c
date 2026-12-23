@@ -10,8 +10,9 @@
  *
  * Each row holds its place in the league at +4: the sort writes it only for the overall view (0x682ac7..0x682aee). So the
  * rows go back by that byte, with no sort. It is done where a table is used next: before the league's daily update, which
- * makes the play-offs, and before the season change. A save made with a view open holds the rows in the view's order, but
- * the loaded league is sorted again (seen in a game: the Championship of May 2016, saved with its Away table open).
+ * makes the play-offs, and before the season change. A save made with a view open holds the rows in the view's order
+ * (0x6896ff) but not the view, and the load League::load 0x687b10 does not sort: so a loaded league, and a loaded group
+ * (League_Stage::load_from_file 0x68b720), goes back by that byte whatever the view says (C288).
  *
  * Only in a season game (season_game_changes): the base game stays as the original (Q152). A game in which nobody looks
  * at a Home or Away table has +0xad 0 everywhere, and nothing happens. */
@@ -34,30 +35,42 @@
 
 static int readable(uint32_t p) { return rt_readable(p); }
 
-int season_table_view_restore(uint32_t league)
+static int rows_back(uint32_t league)
 {
-    if (!readable(league)) return 0;
-    uint32_t view = rd32(g_mem, league + COMP_VIEW);
-    if ((view != 1 && view != 2) || !season_game_changes()) return 0;
+    if (!season_game_changes()) return 0;
     uint32_t table = rd32(g_mem, league + COMP_TABLE);
     int n = (int16_t)rd16(g_mem, league + COMP_CLUBS);
     if (!readable(table) || n < 2 || n > MAX_ROWS) return 0;
     static uint8_t sorted[MAX_ROWS * ROW_SIZE];
     uint8_t seen[MAX_ROWS] = {0};
+    int moved = 0;
     for (int i = 0; i < n; i++) {
         const uint8_t *row = g_mem + table + (uint32_t)i * ROW_SIZE;
         int place = (int8_t)row[ROW_PLACE];
         if (place < 0 || place >= n || seen[place]) return 0;      /* never sorted overall: no order to go back to */
         seen[place] = 1;
+        moved |= place != i;
         memcpy(sorted + (uint32_t)place * ROW_SIZE, row, ROW_SIZE);
     }
+    if (!moved) return 0;
     memcpy(g_mem + table, sorted, (size_t)n * ROW_SIZE);
-    wr32(g_mem, league + COMP_VIEW, 0);
     uint32_t rec = rd32(g_mem, league + COMP_RECORD);
     fprintf(stderr, "recomp: table view: %.50s: the rows are back in the league's order\n",
             readable(rec) ? win_str(rec + 4) : "?");
     return 1;
 }
+
+int season_table_view_restore(uint32_t league)
+{
+    if (!readable(league)) return 0;
+    uint32_t view = rd32(g_mem, league + COMP_VIEW);
+    if ((view != 1 && view != 2) || !season_game_changes()) return 0;
+    int moved = rows_back(league);
+    wr32(g_mem, league + COMP_VIEW, 0);
+    return moved;
+}
+
+int season_table_view_loaded(uint32_t league) { return readable(league) ? rows_back(league) : 0; }
 
 void season_table_view_restore_all(void)
 {
@@ -68,8 +81,8 @@ void season_table_view_restore_all(void)
 }
 
 /* The first update after a table screen restores every league, not only its own: a play-off can read the rows of the division
- * above (season_bel_second_po.c), whose own update may come later that day. A load frees the leagues and sorts the new ones,
- * so the flag needs no place in the save. */
+ * above (season_bel_second_po.c), whose own update may come later that day. A load puts its rows back itself, so
+ * the flag needs no place in the save. */
 static int shown;
 
 void season_table_view_shown(void) { shown = 1; }

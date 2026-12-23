@@ -3,6 +3,8 @@
  * - the base game, the overall view, a league that was never sorted and a Cup (its +0xad is a pointer) stay as they are.
  * - the first update of any league after a table screen restores all leagues: a play-off can read the rows of a division
  *   whose own update comes later that day.
+ * - a loaded league or group: the save has the rows in the view's order and not the view (+0xad 0). They go back; rows that
+ *   are in order are not written.
  * ctest season_table_view. */
 #include "win.h"
 #include "season_names.h"
@@ -88,7 +90,19 @@ int main(void)
     season_table_view_update(LEAGUE);
     CHECK(in_order(g_mem + TABLE), "a league outside the game's list (a group) keeps the view");
 
+    make(0);
+    CHECK(season_table_view_loaded(LEAGUE) == 1 && in_order(g_mem + TABLE), "a loaded league keeps the view of the save");
+    CHECK(season_table_view_loaded(LEAGUE) == 0 && in_order(g_mem + TABLE), "a loaded league in order is written");
+    make(0);
+    g_mem[TABLE + ROW * 3 + 4] = 0;
+    CHECK(!season_table_view_loaded(LEAGUE) && g_mem[TABLE + ROW * 3 + 8] == 0x45, "a loaded league with a place twice changes");
+    make(0);
+    wr16(g_mem, LEAGUE + 0x3e, 0);
+    CHECK(!season_table_view_loaded(LEAGUE), "a loaded league of no rows");
+
     season_game = 0;
+    make(0);
+    CHECK(!season_table_view_loaded(LEAGUE) && same_as_view(), "the base game changes at a load");
     make(2);
     CHECK(!season_table_view_restore(LEAGUE) && same_as_view(), "the base game changes");
     season_game = 1;
