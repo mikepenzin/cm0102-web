@@ -79,8 +79,13 @@ member's last byte; when no place or more than one fits, no ban is shown. On the
 
 `RulingBody::is_player_banned` 0x7e85b0 is the reader followed. A slot does not say which body it means in the file, so the
 planner takes the body whose entry at that number is his, and shows none when two are. On the save 2 of the players are
-banned, one match each. Slot 3, a ban by the international body (`RbInternational` 0x7df180), is served in his national
-team's matches (`serve_international_bans` 0x557120) and is not shown.
+banned, one match each.
+
+Slot 3 is the international body (`RbInternational` 0x7df180, kind 3, number 0). Its ordinary bans are served in his national
+team's matches (`serve_international_bans` 0x557120) and are not shown. A world-wide one is: an assault on the referee
+(`Discipline::handle_referee_assault` 0x55e300, offence 0x0c) gives 90 or 180 days (0x55e3e9, 0x55e423) to body 0 with bit 2 of
+ban +0x13 (0x55e448, 0x55e47e), and `Discipline::is_player_banned` 0x55d270 asks body 0 before every match for bans with
+that bit (0x55d2b8..0x55d2c1, 0x7e86c2). No other caller that makes a ban of days was looked for.
 
 A ban can hold for some competitions only (its four scope bytes, +0x0c): the planner says he has a ban, not in which match.
 

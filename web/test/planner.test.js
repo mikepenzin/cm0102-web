@@ -82,7 +82,7 @@ function disciplineDat(staff, { bodies = [], slots = [], bans = [] }) {
   for (const [id, s, j] of slots) { people[id * 29 + s * 5] = 1; people.writeInt32LE(j, id * 29 + s * 5 + 1); }
   const body = (list) => { const b = Buffer.alloc(4 + list.length * 14 + 2 + 0x70, 0x20); b.writeInt32LE(list.length, 0);
     list.forEach(([id, ban], j) => { b.writeInt32LE(id, 4 + j * 14); b.writeInt16LE(ban, 4 + j * 14 + 6); }); b.writeUInt16LE(1, 4 + list.length * 14); return b; };
-  const ban = ({ matches = -1, served = 0, days = -1, start = day(2001, 9, 1) }) => { const b = Buffer.alloc(20); b.writeInt8(matches, 0); b.writeInt8(served, 1); b.writeInt16LE(days, 2); writeDate(b, 4, start); return b; };
+  const ban = ({ matches = -1, served = 0, days = -1, start = day(2001, 9, 1), flags = 0 }) => { const b = Buffer.alloc(20); b.writeInt8(matches, 0); b.writeInt8(served, 1); b.writeInt16LE(days, 2); writeDate(b, 4, start); b[0x13] = flags; return b; };
   const n = (v) => { const b = Buffer.alloc(2); b.writeInt16LE(v, 0); return b; };
   return Buffer.concat([people, ...bodies.map(body), n(bans.length), ...bans.map(ban), n(1), Buffer.alloc(8), n(0)]);
 }
@@ -103,6 +103,11 @@ test('a ban: matches left, a day, one to come; national-team bans are not shown'
   assert.deepEqual(banOf(bans, 3, today), { matches: 2, from: day(2001, 9, 20) });
   assert.equal(banOf(bans, 4, today), null, 'from the matches of his national team only');
   assert.equal(banOf(bans, 5, today), null, 'an entry with no ban');
+});
+
+test('a world-wide ban, by the international body, holds in his club too', () => {
+  const b = disciplineDat(3, { bodies: [[[2, -1], [1, 0]]], slots: [[1, 3, 1]], bans: [{ days: 90, flags: 2 }] });
+  assert.deepEqual(banOf(readBans(b, 3), 1, day(2001, 9, 10)), { until: day(2001, 11, 30) });
 });
 
 test('a discipline.dat that does not read to its last byte shows no ban', () => {
@@ -144,6 +149,13 @@ test('the squad of a saved game: age, contract, first team or reserves, a loan i
 });
 
 const P = (name, group, o = {}) => ({ row: 0, name, age: 25, ability: 100, places: [group, ...(o.also ?? [])].map((g) => ({ group: g, rating: 20, side: 20 })), end: null, ends: null, reserve: false, loan: null, injury: null, ban: null, ...o });
+test('without the ability number the order does not give it away', () => {
+  const list = [P('B', 'lb', { ability: 180 }), P('A', 'lb', { ability: 90 }), P('D', 'cb', { also: ['rb'], ability: 170 }), P('C', 'cb', { also: ['rb'], ability: 80 })];
+  const { groups: g, gaps } = plan(list, { ability: false });
+  assert.deepEqual(g.find((x) => x.key === 'lb').players.map((p) => p.name), ['A', 'B']);
+  assert.equal(gaps.find((x) => x.group === 'rb').player, 'C');
+});
+
 const gapsOf = (list) => Object.fromEntries(plan(list).gaps.map(({ group, ...g }) => [group, g]));
 
 test('the plan: best place, the reserves after the first team, then loans out, then cover', () => {
@@ -160,6 +172,9 @@ test('the gaps, one a group, the worst first, of the first team', () => {
   assert.deepEqual(gapsOf([P('A', 'lb'), P('Kid', 'lb', { age: 16, reserve: true })]).lb, { gap: 'one', player: 'A' });
   assert.deepEqual(gapsOf([P('A', 'lb', { age: 31 }), P('B', 'cb', { also: ['lb'], age: 30 })]).lb, { gap: 'old' });
   assert.equal(gapsOf([P('A', 'lb', { age: 31 }), P('B', 'cb', { also: ['lb'], age: 29 })]).lb, undefined, 'cover counts');
+  assert.deepEqual(gapsOf([P('B', 'cb', { also: ['lb'] })]).lb, { gap: 'cover', player: 'B', others: 0 }, 'nobody has it as his best place');
+  assert.deepEqual(gapsOf([P('B', 'cb', { also: ['lb'] }), P('C', 'cb', { also: ['lb'], ability: 120 }), P('Away', 'lb', { loan: { out: true } }), P('Kid', 'lb', { reserve: true })]).lb,
+    { gap: 'cover', player: 'C', others: 1 }, 'the best of those who can cover; one away or in the reserves does not fill it');
   assert.deepEqual(gapsOf([P('A', 'lb', { ends: 'this' }), P('B', 'lb', { ends: 'this' })]).lb, { gap: 'leaving' });
   assert.equal(gapsOf([P('A', 'lb', { age: 33 }), P('B', 'lb', { age: 20, loan: { in: true } })]).lb, undefined, 'a player here on loan is one of them');
   assert.deepEqual(gapsOf([P('A', 'lb', { ends: 'this' }), P('B', 'lb', { loan: { in: true } })]).lb, { gap: 'leaving' }, 'but he goes back');

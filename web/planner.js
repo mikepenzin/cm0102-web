@@ -77,7 +77,7 @@ export function injuryOf(b, staffCount, id, today) {
 
 // ---- Bans (discipline.dat) ----
 
-const PERSON = 29, SLOT = 5, ENTRY = 14, CASE = 0x70, BAN = 20, BODIES = 43, INTERNATIONAL = 3;
+const PERSON = 29, SLOT = 5, ENTRY = 14, CASE = 0x70, BAN = 20, BODIES = 43, INTERNATIONAL = 3, WORLD = 2;
 // Discipline::save 0x555dd0 writes the persons, then the ruling bodies the game has (up to 43) with no number of them, then
 // the bans, the nations and what is held back. So the end of the bodies is where the rest fits the member to its last
 // byte; null when no place or more than one fits (then no ban is shown).
@@ -108,19 +108,20 @@ export function readBans(b, staffCount) {
 }
 // A player's ban from his club's matches: { matches } still to serve, { until } a day, either with { from } when it starts
 // later; null for none. The slots of his record are the domestic bodies (0, 1), the continental (2) and the international
-// one (3: a ban from his national team's matches only, not shown). A slot names an entry of a ruling body, the entry him and
+// one (3): its ban counts when it is world-wide (ban +0x13 bit 2, 90 or 180 days for an assault on the referee,
+// Discipline::handle_referee_assault 0x55e448); without the bit it is from his national team's matches only (0x7e86c2). A slot names an entry of a ruling body, the entry him and
 // his ban (RulingBody::is_player_banned 0x7e85b0); which body it is the save does not say, so it is the one whose entry
 // at that place is his, and none when two are.
 export function banOf(bans, id, today) {
   if (!bans || id >= bans.staffCount) return null;
   const { b, dv } = bans, found = [];
-  for (let slot = 0; slot < INTERNATIONAL; slot++) {
+  for (let slot = 0; slot <= INTERNATIONAL; slot++) {
     const s = id * PERSON + slot * SLOT, j = dv.getInt32(s + 1, true);
     if (b[s] === 0xff || j < 0) continue;
     const his = bans.bodies.filter((r) => j < r.n && dv.getInt32(r.at + j * ENTRY, true) === id);
     if (his.length !== 1) continue;
     const k = dv.getInt16(his[0].at + j * ENTRY + 6, true), o = bans.at + k * BAN;
-    if (k < 0 || k >= bans.n) continue;
+    if (k < 0 || k >= bans.n || (slot === INTERNATIONAL && !(b[o + 0x13] & WORLD))) continue;
     const start = readDate(b, o + 4), length = dv.getInt16(o + 2, true), later = start && days(start) > days(today) ? { from: start } : {};
     if (length === -1) {
       const left = dv.getInt8(o) - dv.getInt8(o + 1);
@@ -168,25 +169,28 @@ export function squadOf(game, club) {
 
 // The squad under its positions, and the gaps. groups: [{ key, players: [{ ...player, rating, cover, best }] }], first those
 // whose best place it is (the first team, the reserves, those out on loan), then the cover (cover: true; best: the group
-// where he stands) in the same order, each by ability. gaps: at most one a group, of the first team, [{ group, gap, player? }]:
+// where he stands) in the same order, each by ability. gaps: at most one a group, of the first team, [{ group, gap, player?, others? }]:
 // - none: nobody of the players here can play there; one: only one can (player: his name);
+// - cover: it is nobody's best place, but player can cover, and others more;
 // - leaving: every player there has a contract that ends this season, or is here on loan;
 // - old: no player there is under 30.
 // Those out on loan are not here, but count for the last two: they come back.
-export function plan(squad) {
+// ability: false (the game's option Show attributes as: Hidden): by name instead, for the order would give it away.
+export function plan(squad, { ability = true } = {}) {
   const groups = GROUPS.map(({ key }) => {
     const players = squad.flatMap((p) => {
       const at = p.places.findIndex((x) => x.group === key);
       return at < 0 ? [] : [{ ...p, rating: p.places[at].rating, cover: at > 0, best: p.places[0].group }];
     });
     const order = (p) => (p.cover ? 3 : 0) + (p.loan?.out ? 2 : p.reserve ? 1 : 0);
-    players.sort((a, b) => order(a) - order(b) || b.ability - a.ability || a.name.localeCompare(b.name) || a.row - b.row);
+    players.sort((a, b) => order(a) - order(b) || (ability ? b.ability - a.ability : 0) || a.name.localeCompare(b.name) || a.row - b.row);
     return { key, players };
   });
   const gaps = [];
   for (const { key, players } of groups) {
     const first = players.filter((p) => !p.reserve), here = first.filter((p) => !p.loan?.out);
     if (!here.length) gaps.push({ group: key, gap: 'none' });
+    else if (here[0].cover) gaps.push({ group: key, gap: 'cover', player: here[0].name, others: here.length - 1 });
     else if (here.length === 1) gaps.push({ group: key, gap: 'one', player: here[0].name });
     else if (first.every((p) => p.loan?.in || p.ends === 'this')) gaps.push({ group: key, gap: 'leaving' });
     else if (!first.some((p) => p.age < YOUNG)) gaps.push({ group: key, gap: 'old' });
