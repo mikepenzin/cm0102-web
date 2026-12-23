@@ -2,7 +2,7 @@
 
 Reviewed 23 December 2026 against main 40264134 (the branch's base).
 
-**Verdict: ready to merge after C439, or with C439 answered.** No fault for a player found. One low finding, on a missing test.
+**Verdict: ready to merge at 7d784279.** No fault for a player found. The one finding, C439 (a missing test), is fixed.
 
 ## Findings
 
@@ -17,6 +17,13 @@ of the fill order can bring the error box back and no check would say so. Sure: 
 What is needed: the nation, the two competitions, the count of `rus_prm` in the test's class count, and the case.
 
 ### Fix agent answer
+
+Taken. `test_nothing_below` in `tests/seasons/test_season_clubs_short.c`: a Premier Division of rank 1 with 14 clubs, one zone of rank 3 with 12, count 16,
+start 2008. It ends with 16, the zone's two best first teams go up and "West II" stays. With `season_clubs.c` of 40264134 it fails (14, not 16). The F146 line of the
+faults file names it. No game code changed.
+
+**Fixed.** 7d784279: the test passes there and fails with `season_clubs.c` of 40264134 in four of its five lines (run by me both ways). Only the test, the faults line and this
+file changed since 158bda84.
 
 ## Fill group 8, looked at hardest
 
