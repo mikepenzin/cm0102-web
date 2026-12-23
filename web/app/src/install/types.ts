@@ -11,5 +11,5 @@ export interface InstallPart {
   readonly host: string;
   saves(): Promise<Saves | null>;              // null: the storage did not answer
   size(): Promise<string | null>;              // the game files: '467 MB'
-  downloadAll(): Promise<string[]>;            // the names of the files left out: the storage no longer has them
+  downloadAll(): Promise<string[]>;            // what is missing from the zip and why, as sentences; none: all is in it
 }

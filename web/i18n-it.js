@@ -2129,4 +2129,6 @@ export default {
   "Full screen, and it starts without a connection once it has run.": "Schermo intero, e si avvia senza connessione dopo essere stato eseguito una volta.",
   "A window of its own, and it starts without a connection once it has run.": "Una finestra tutta sua, e si avvia senza connessione dopo essere stato eseguito una volta.",
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "I tuoi salvataggi restano: Safari elimina i file di un sito dopo 7 giorni senza visite, ma non quelli di un'app.",
+  "The browser's storage did not answer: saves that are only there may be missing from the zip.": "La memoria del browser non ha risposto: nello zip potrebbero mancare salvataggi che sono solo lì.",
+  "{n} zips were made, each with its number in the name: check that all of them arrived.": "Sono stati creati {n} zip, ognuno con il suo numero nel nome: controlla che siano arrivati tutti.",
 };

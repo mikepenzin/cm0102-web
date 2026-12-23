@@ -32,7 +32,7 @@ interface Step { text: string; more?: string; picture?: Picture }
               @if (files()) {
                 <div class="row"><button type="button" id="install-download" [disabled]="busy()" (click)="download()">{{ busy() ? t('Making the zip…') : t('Download all') }}</button>
                   <span class="small">{{ tn(saves()!.saves, { one: '{n} save', other: '{n} saves' }) }}</span></div>
-                @if (left().length) { <p class="warn" id="install-left-out" role="alert">{{ t("Left out, because the browser's storage no longer has them: {names}.", { names: left().join(', ') }) }}</p> }
+                @if (left().length) { <p class="warn" id="install-left-out" role="alert">{{ left().join(' ') }}</p> }
                 @if (account.me()?.user?.cloud) { <p class="small">{{ t('Those marked In the cloud also come when you sign in there.') }}</p> }
               }
             </section>

@@ -2129,4 +2129,6 @@ export default {
   "Full screen, and it starts without a connection once it has run.": "Fuld skærm, og det starter uden forbindelse, når det har kørt én gang.",
   "A window of its own, and it starts without a connection once it has run.": "Sit eget vindue, og det starter uden forbindelse, når det har kørt én gang.",
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Dine gemte spil bliver: Safari sletter et websteds filer efter 7 dage uden besøg, men ikke en apps.",
+  "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Browserens lager svarede ikke: gemte spil, der kun er dér, mangler måske i zip-filen.",
+  "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer blev lavet, hver med sit nummer i navnet: tjek, at de alle er kommet.",
 };

@@ -60,13 +60,14 @@ const marked = () => {
 };
 
 // A page of a new context. browser: a key of BROWSERS; who: of ME; saves: names to put into the browser's storage (sets: data sets);
-// inApp: the installed app; table: this language's table is the English between DE: and :ED; prompt: the browser can ask (window.__asked counts, window.__answer is its answer).
-export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], gone = [], path = '/', inApp = false, prompt = false, lang = 'en', table = null, scale, ctx = null } = {}) {
+// inApp: the installed app; table: this language's table is the English between DE: and :ED; noStorage: the browser refuses IndexedDB; prompt: the browser can ask (window.__asked counts, window.__answer is its answer).
+export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], gone = [], noStorage = false, path = '/', inApp = false, prompt = false, lang = 'en', table = null, scale, ctx = null } = {}) {
   const made = ctx ?? await b.newContext({ ...BROWSERS[browser], ...(scale ? { deviceScaleFactor: scale } : {}) });
   made.setDefaultTimeout(10000);
   await made.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME[who]) }));
   if (table) await made.route(`**/i18n-${table}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body: marked() }));
-  await made.addInitScript(({ l, app, ask }) => {
+  await made.addInitScript(({ l, app, ask, refuse }) => {
+    if (refuse) IDBFactory.prototype.open = () => { throw new DOMException('refused', 'UnknownError'); };
     try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999-12-31'], ['cm0102-draw-seen', '1'], ['cm0102-lang', l]]) localStorage.setItem(k, v); } catch { /* none */ }
     if (app) Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: () => true });
     window.__asked = 0;
@@ -78,7 +79,7 @@ export async function openPage(b, site, { browser = 'iphone', who = 'legend', sa
     };
     // As the browser does, before the page's modules: when the document is there and nothing of them has run.
     if (ask) document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') window.__early = window.__offer(); }, { once: true });
-  }, { l: lang, app: inApp, ask: prompt });
+  }, { l: lang, app: inApp, ask: prompt, refuse: noStorage });
   const p = await made.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(String(e)));
   await p.goto(site.BASE + path);
