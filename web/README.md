@@ -2046,7 +2046,9 @@ files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if 
 must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
-tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
+tactics, pictures, the year ledger, the careers of the Career diary, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note;
+Cloud Saves again after a deletion removes it too, so when they end once more the account is told and gets its two weeks
+again (review C236). A draw winner's
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
 no reminder sent goes to this rule instead). So do the cloud saves of the Christmas week ("Christmas 2026" below). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
@@ -2057,7 +2059,7 @@ Upload in Saved games takes them back). The email: `drawmail.js` `cloudEndMail`
 
 **The 30-day backup** (the owner, 13 December 2026). Every deletion of an account's cloud files (this rule, the draw prize,
 the Christmas week: cloud.mjs `dropCloudFiles`) first copies them on the store to `backup/<id>/<deleted at>/<their own keys>`
-(saves, data sets, pictures, tactics, the year ledger; unfinished uploads are only deleted), where no page, sync or API of
+(saves, data sets, pictures, tactics, the year ledger, the careers of the Career diary; unfinished uploads are only deleted), where no page, sync or API of
 the account looks. `purgeBackups` (each hour, the main site, server.mjs) removes a backup 30 days on, with a log line of the id
 and a count. The admin page (People, an account's details, **Cloud backups**) lists them by date and restores one
 (`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, and an account
@@ -2067,6 +2069,19 @@ reports success (`eraseBackups`; a failed removal means the account is not delet
 The deletion's forget steps include the backups (`deletionSteps`, so a cleanup left by a restart erases them), the hourly sweep
 erases the backups of an account that is gone (deleted before this), and a restore is refused for an account that is gone. privacy.html says "Deleted cloud saves may stay in our backups for up to 30 days".
 The browser's own saves are never touched by any of it (`test/cloudsync.test.js`).
+
+**The careers of the Career diary** (`careerfiles.mjs`; the design's slice S0, `docs/superpowers/specs/2026-12-22-career-diary-design.md`:
+the live site deletes, counts, backs up and restores them before the preview writes the first one, as both share one store).
+A career is one object, `careers/<id>/<career id>.json`, its body the career's record itself (no wrapper, unlike the year
+ledger's). One taken out of the diary stays as a small record with `gone` above `life`: it goes with the account's other
+files, but is no file of the player's: it counts nowhere, and an account with nothing else gets no email. Delete Account
+erases them at once and empties `careers/<id>/` once more after the account's record is gone (`deletionSteps`, server.mjs:
+one that went up meanwhile; review C237). A record that
+cannot be read as JSON counts as a career; a store that fails counts as nothing decided (tried the next hour). While the
+account has careers, the goodbye, the reminder of a draw prize and the Christmas email name them, and Account counts them
+(`user.kept.careers`) and downloads them as one file, `Careers.json` (`GET /api/careers?file=1`: the player's own export,
+signed in, with or without Cloud Saves; a damaged one is in it as its text). With none, every email, `/api/me` and Account
+are as before, word for word (`test/careerfiles.test.js`, `test/cloud-check.mjs`).
 
 ## Christmas 2026
 

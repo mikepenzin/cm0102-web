@@ -31,6 +31,13 @@ test('Delete Account without the draw and Christmas modules: the entry and the r
   assert.deepEqual([failed, [...s3.m.keys()]], [[], ['draw/entries/8.json']]);
 });
 
+test('every step at once on a server without the modules: the careers, the draw entry and the Christmas record', async () => {
+  const calls = [], cloud = Object.fromEntries(['eraseBackups', 'eraseDeleted', 'eraseCareers'].map((n) => [n, async (sub) => { calls.push(`${n} ${sub}`); }]));
+  const s3 = memStore({ ...data(), ...noteOf(['draw', 'christmas', 'backups', 'deletions', 'careers']) });
+  await forgetLeftovers(s3, deletionSteps({ s3, cloud }), quiet);
+  assert.deepEqual([calls.sort(), [...s3.m.keys()]], [['eraseBackups 7', 'eraseCareers 7', 'eraseDeleted 7'], ['draw/entries/8.json']]);
+});
+
 test('with the modules there, their own forget runs', async () => {
   const calls = [], m = (n) => ({ forget: async (sub) => { calls.push(`${n} ${sub}`); } });
   await forgetAccount('7', deletionSteps({ s3: memStore(), draw: m('draw'), christmas: m('christmas') }), quiet);
