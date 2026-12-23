@@ -160,6 +160,14 @@ the privacy page says that it is removed there. Run, with an erase that fails: w
 **How sure:** certain (run).
 **Fix:** let `forgetDiary` go on when `forget` throws (log it), or have `forget` only stop the diary and leave the erasing to `eraseDiary`. A check with an erase that fails, with the game running, beside "Delete account, at the start box".
 
+### Fix agent answer
+
+Fixed on `claude/diary-screens` (b38036eb), your second way.
+
+- `diary.forget()` only stops the diary of the page; it writes and erases nothing. `eraseDiary` alone erases, notes the account first and tells the other tabs. The log has the failure.
+- Check, failing before: careers-check "Delete account, the browser refuses": the game runs, the erase fails, it is noted, and the next visit erases it.
+- Found with it: careers-check looked for a screen's own error on the console, but it stands in the page's log (`#log`). It reads the log now, and there is none in any part. "No save is read" for a locked player is now seen in the browser's diary itself.
+
 ## C319: CI is red on this head: the seven tabs in French take three rows there
 
 **Where:** web/test/userfiles-check.mjs:211 ("phone (fr): in two rows, whichever is selected: 3,3,3,3,3,3,3"); web/index.html, the tabs' rule for up to 480 px.
@@ -167,6 +175,12 @@ the privacy page says that it is removed there. Run, with an erase that fails: w
 **Severity:** P3 for a player; to be green before the merge.
 **How sure:** certain (the log of the run on 951ab0d3); which phones get three rows I don't know.
 **Fix:** a little less room between the French labels or shorter ones, so that it fits with room to spare, or a check that asks for what must be true on every machine (nothing cut, and no jump: the same number of rows whichever tab is selected).
+
+### Fix agent answer
+
+Fixed on `claude/diary-screens` (d9f3304c): on a phone the French tabs are 12 px. userfiles-check asks for two rows in all ten languages, also with letters a tenth wider; it failed in French before.
+
+scout-check, line 449: a race in the check. It could type into the search box of the save opened before, as the page replaced it. It waits for the new one now.
 
 ## Small points of the second look (no answer needed)
 

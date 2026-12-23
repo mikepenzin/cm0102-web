@@ -54,6 +54,20 @@ England; Brazil and Turkey's third level, which come later.
 - That also mends main's present code beside this one: there, three Argentine clubs whose manager came in January get two careers, and Boca Juniors, River Plate and Independiente
   Rivadavia one cup too many. Nobody runs that code yet. So **main should not be deployed before this branch is in it.**
 
+### Fix agent answer
+
+Fixed in 02253058. An entry now keeps `q`, the place an older page gave that season, when it is another: Poland's autumn group, or December's place
+for a manager who came in January (`wasPos`, now also on a second half alone). The merge takes an entry with that place for the same season: one
+career, this page's place, the earliest day, and the players and whole facts of whichever has them. I used the place and not `w` alone: `w` names only the
+first season, and another career of that name with a third place must stay its own (a test has it).
+
+Croatia's row of your table was a second fault: the live page keeps "2002 running" as a career when no finish is written yet. An entry with running seasons only,
+all of them in a career of that name that began earlier, is no longer counted beside it. It stays in the ledger.
+
+Tests, red before the fix (`unwritten.test.js`, "first visit: ..."): the cloud begins with the live page's ledger, the browser is empty, the winter save has no
+table; light and whole, the same day and an earlier one, with and without Season review, then three rounds beside the old module. Also random made-up careers beside deploy/main's
+code on one cloud: 3,204 with no difference from a fresh browser's counts, and all settle; the code before had 264 wrong of 1,296.
+
 ## C275: in the first winter, last season's title still makes a club of Argentina's second division champions
 
 - Where: web/career.js `olderTitle`: `if (... || !row ...) return false`.
@@ -64,6 +78,14 @@ England; Brazil and Turkey's third level, which come later.
 - Severity: P3: two clubs of the usual database. The live page has it too. How sure: run.
 - Fix: with no table, the title is the database's when all the club's matches of that league were since the summer (the diary's reader drops it there).
 
+### Fix agent answer
+
+Fixed in f7014ee9, as you propose: with no table, the title is the database's when all the club's matches of that league were since the summer. A league played since
+the spring keeps its title. The same winter hid a cup too: with no table the save's first year was unknown, so the database's lost final could take the place of the
+cup won in the autumn. With no table the first year is now the year of the save's date. Tests in `halves.test.js`, red first.
+
+A wrong title already kept in a year ledger stays, by the orchestrator's decision (design, "Found on the way", point 9).
+
 ## Small points (no answer needed)
 
 1. A season this page is the first to see (May in Argentina, Croatia's unwritten ones) gets the day of that look. Whoever opens it only after New Year has them in the story of 2027, not
@@ -71,6 +93,11 @@ England; Brazil and Turkey's third level, which come later.
 2. While the live page runs beside it, an Argentine career there shows each half as a season (2 become 4). It loses nothing.
 3. The share picture in Spanish: "TEMPORADA 2001/02 (DICIEMBRE DE 2001)" runs into a manager's name of 30 letters. Up to about 25 it fits.
 4. "⚽ Ricardo Díaz hat 16 Tore geschossen. (2001/02)": the bracket after the full stop looks odd in every language.
+
+### Fix agent answer to point 1
+
+By the orchestrator's decision (db520b3b): a season that a look finds new has the day its save file was last written, when that is before the look. Never later than the
+look; a date before 2026 or ahead of the clock does not count; an imported save has the time of the import. `yearledger.test.js`, "a save first looked at after New Year".
 
 ## What was asked
 
