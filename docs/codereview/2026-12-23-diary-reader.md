@@ -191,3 +191,15 @@ in web/diarybook.js (`seasonName` there, `settled` here: both stay); 114 of its 
 Fixed on `claude/diary-winter-words` (d79e9ce6). The look keeps with the save which finished seasons wait for their table (`waits`), and the question adds: "The game has not written the final table of 2002/03 yet, so that season is not in Careers and goes with the save." In the first winter it says only that. It is left out when another save here has the season too, waiting or kept, and for a removed career. The empty screen now says that a career comes when its first season ends "and the game has written the final table". Tests: "C276: a season that waits…" in `diarybook.test.js`, "a season without its final table" in careers-check; the unit test failed before.
 
 Not taken: a line in the list for a career that is there already. It needs one more thing to ask of the diary; the loss is what mattered here.
+
+### Reviewer verdict (23 December 2026): Fixed (claude/diary-winter-words 641a4eba), but for C280
+
+Run on the screens with the same real saves: River Plate on 12 January 2003 is told that 2002/03 goes with the save, in the first winter that 2001/02 does; nothing of it in May or July. England and Argentina alone in January, on a phone in German: right. Without the line in the list: accepted.
+
+## C280: Delete says nothing of the season when another career began at the same club
+
+- Where: web/diarybook.js `finishOf` and `waitsWith` (claude/diary-winter-words 641a4eba). A finish is compared by place in the game, year, day, club and league. Those are the same in every career at that club: not a word of the place in the table or the matches.
+- Run in the test's own device: an old career of the club is kept; a new one, 9th, has its first season waiting. `keepWhole('new.sav')` gives `{ state: 'none' }`, without `waits`. The same with two new careers in two saves, 1st and 9th.
+- So: a player who starts River Plate again and deletes that save in January isn't told that its season goes.
+- Severity: P3. How sure: run (a unit run, not the browser).
+- Fix: compare what tells two careers apart: the league position and the results key of the season (`rk`, read at the look), as for two endings of a season.
