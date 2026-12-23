@@ -1,7 +1,7 @@
 // The pictures of the trophies (trophyart.js): a file of their own in the build, fetched once the screen stands, so that the first
 // opening does not wait for them. Until they are there, and when they can't be had, the screens show the names in words.
 import { signal } from '@angular/core';
-import type { Career, Named, Season } from './types';
+import type { Art, Career, Named, Season } from './types';
 
 const pictures = signal<typeof import('./trophyart.js') | null>(null);
 let asked = false;
@@ -36,3 +36,5 @@ export function cabinetOf(c: Career): Shelf[] {
   }
   return [...all.values()].sort((a, b) => a.rank - b.rank || b.n - a.n);
 }
+// What the shared picture (web/diarycard.js) draws its trophies with; null: without them, as long as they are not there.
+export const forPicture = (): Art | null => { const m = pictures(); return m && { trophyOf: m.trophyOf, paint: m.paint, shelves: cabinetOf }; };

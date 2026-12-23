@@ -1,4 +1,4 @@
-import { setLanguage } from '/i18n.js';
+import { language, setLanguage } from '/i18n.js';
 import { createDiary } from '/diarybook.js';
 import { createDiaryStore } from '/diarystore.js';
 import { createLookQueue } from '/lookqueue.js';
@@ -28,14 +28,14 @@ async function screen({ who = 'acc', careers = madeUp(), tweak = {} as Tweak, pr
   };
   const real = createDiary({ FS, dir: '/user', store, queue: createLookQueue(), fetch: async () => new Response('{"off":true}', { status: 404 }) } as never) as unknown as Diary & { setAccount(id: string | null, o?: object): Promise<unknown> };
   void real.setAccount(who === 'guest' ? null : who);
-  const { says, facts, ...own } = tweak, opened: ReviewOf[] = [], reads: string[] = [];
+  const { says, facts, ...own } = tweak, opened: ReviewOf[] = [], reads: string[] = [], sends: (() => boolean)[] = [];
   const diary: Diary = Object.create(real, Object.getOwnPropertyDescriptors({
     readPeople: async (id: string) => { reads.push(id); return { read: 0, stopped: false }; },
     status: () => ({ ...real.status(), ...says }),
     career: (id: string) => { const c = real.career(id); return c && facts ? facts(c) : c; },
     ...own,
   }));
-  const share: Share = { draw: () => {}, text: (c) => `${c.name}'s career`, send: async () => {}, save: async () => {}, copy: async () => {} };
+  const share: Share = { draw: () => {}, text: (c) => `${c.name}'s career`, key: (c) => JSON.stringify([language(), c.seasons]), send: async (_, how) => { sends.push(how.still); }, save: async () => {}, copy: async () => {} };
   const page = Object.defineProperty(fakePage(), 'careers', { value: { diary, share, openReview: (r: ReviewOf) => { opened.push(r); } } });
   page.account = { user: { email: 'tom@example.com' } } as never;
   prepare(page);
@@ -47,7 +47,7 @@ async function screen({ who = 'acc', careers = madeUp(), tweak = {} as Tweak, pr
   const press = async (name: string, at: ParentNode = document) => { const b = button(name, at); if (!b) throw new Error(`no button ${name}`); b.click(); await shown(); };
   const open = async (n = 0) => { el.querySelectorAll<HTMLElement>('.car')[n].querySelector<HTMLElement>('.act button')!.click(); await shown(); };
   const type = async (what: string) => { const a = el.querySelector('textarea')!; a.value = what; a.dispatchEvent(new Event('input')); await shown(); };
-  return { f, el, page, real, opened, reads, shown, button, press, open, type, careers };
+  return { f, el, page, real, opened, reads, sends, shown, button, press, open, type, careers };
 }
 
 describe('the Careers screen', () => {
@@ -139,6 +139,23 @@ describe('the Careers screen', () => {
     s.el.querySelector<HTMLElement>('#cd-tab-hall')!.click();
     await s.shown();
     expect(text(s.el.querySelector('cd-hall'))).toMatch(/2001: (players not read|the save went)/);
+  });
+
+  it('a link that comes late is not for a picture that has changed since, though its words are the same', async () => {
+    let cup = 'FA Cup';
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x, i) => (x.gap || i ? x : { ...x, results: { value: { w: 1, d: 0, l: 0, over: true, cups: [{ id: 5, name: cup }] } } })) }) } });
+    await s.open();
+    s.el.querySelector<HTMLElement>('#cd-share')!.click();
+    await s.shown();
+    await s.press('Share', s.el.querySelector('cd-picture')!);
+    expect(s.sends[0]()).toBe(true);
+    cup = 'League Cup';
+    s.f.componentInstance['changed']();
+    await s.shown();
+    expect(s.sends[0]()).toBe(false);
+    await s.press('Share', s.el.querySelector('cd-picture')!);
+    await setLanguage('de', { keep: false });
+    expect(s.sends[1]()).toBe(false);
   });
 
   it('C314, C267: what a career in the list still needs of its save', async () => {

@@ -111,7 +111,7 @@ export function drawPicture(canvas, r) {
   // The trophies won, in a gold pill.
   let y = 330;
   const won = r.trophies.filter((x) => x.won).map((x) => x.compName);
-  if (won.length) y = pictureTrophies(ground, won.join(' · '), y);
+  if (won.length) y = pictureTrophies(ground, won.join(' · '), y).y;
   // Three numbers: the top scorer's goals, the player of the season's rating, the biggest win.
   const stats = [
     r.topScorer && [String(r.topScorer.goals), t('Goals: {name}', { name: r.topScorer.name }) + wholeSeason(r)],
