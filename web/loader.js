@@ -430,7 +430,7 @@ async function moveStep(info) {
     return;
   }
   // The old address.
-  const goThere = () => { leaving = true; location.href = to; };
+  const goThere = () => leaveStored(() => { location.href = to; }, 15000);     // asks over a save that only this tab has
   const later = () => { try { localStorage.setItem(MOVE_LATER_KEY, String(Date.now())); } catch { /* storage off */ } card.hidden = true; };
   const movedOn = noted(MOVED_KEY);
   const what = await inventory().catch(() => null);
@@ -526,7 +526,7 @@ let report = null, saveInPlay = () => null;          // Send to the developer (r
 // title and detail: texts as english() and shown() take them; the statistics and the report get their English.
 // quiet: a stop that is no error to look at (a save the game refused, endtext.js): no error report goes, and the box
 // has no Send to the developer.
-// stay: the box adds where the saves are (savesLine).
+// The box says where the saves are, once, beside its buttons (savesLine). stay: the report's text says it too.
 function fail(title, detail, { quiet = false, stay = false } = {}) {
   visit.end();                                       // the page stopped and says why: not a sudden stop
   stopped = true;                                    // no game to wait for: the cards show with the error box (cards.js)
@@ -568,10 +568,10 @@ function fail(title, detail, { quiet = false, stay = false } = {}) {
   } else tell();
   const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
     t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${inApp ? t('Close the app and open it again') : t('Close this tab and open the game in a new one')}</b>` })} ${
-    t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${savesLineHtml()}</p>` : '');
-  overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}${stay ? ` ${savesLineHtml()}` : ''}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}${
+    t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')}</p>` : '');
+  overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}${
     outOfMemory ? `<pre class="small" id="fail-late" style="white-space:pre-wrap;margin:-8px 0 14px"${late ? '' : ' hidden'}>${esc(late)}</pre>` : ''}
-    <div class="row">${outOfMemory && !inApp ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory && !inApp ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
+    <div class="row">${outOfMemory && !inApp ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory && !inApp ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${savesLineHtml()}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
     // Out of memory: the game in a new tab, from the click. A tab that window.open makes runs in this tab's process in
     // WebKit, noopener or not (measured; the owner's iPhone: the new tab was refused the same way), so the new tab
@@ -714,7 +714,7 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 
 // ---- The account and the cloud saves (account.js). ----
 
-const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = !keeper.atRisk().length; } });
+const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = !keeper.atRisk().length; }, notKept: () => notKeptLine() });
 // After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
@@ -845,7 +845,7 @@ async function startCloud(FS, { replace, onStep }) {
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
   cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
-    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves });
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves, notKept: notKeptLine });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
   cloud.onChange(drawElsewhere);
@@ -962,7 +962,7 @@ onLanguage(drawPreviewOffer);
 // The cloud sync paused for a reload (account.js paused): the site runs another release than the one this page loaded.
 // The bar's button and a line in Saved games, each with Reload; the saves here go on as they are (play, save, load,
 // Download), and what is not in the cloud goes after the reload. A toast once.
-const pausedText = (p) => t('The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.', { release: p.game ?? '?' });
+const pausedText = (p) => notKeptLine() ?? t('The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.', { release: p.game ?? '?' });
 let pausedToast = false;
 function drawPaused() {
   const p = cloud && !cloud.stopped ? cloud.paused : null;
@@ -1667,6 +1667,7 @@ function drawNotKept() {
   card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row"><button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
   for (const el of document.querySelectorAll('[data-saves-line]')) el.textContent = savesLine();
   markSavesButton();
+  if (cloud) drawPaused();
   savesRedraw?.();
 }
 onLanguage(drawNotKept);
@@ -1676,7 +1677,7 @@ const notKeptLine = () => {
   const names = keeper.list().map((r) => r.name);
   return names.length ? t('NOT saved in this browser: {names}. Download before you close this tab.', { names: names.join(', ') }) : null;
 };
-const savesLine = () => notKeptLine() ?? t('Your saves stay in this browser.');
+const savesLine = () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : t('Your saves stay in this browser.'));
 const savesLineHtml = () => `<span data-saves-line>${esc(savesLine())}</span>`;
 document.addEventListener('click', (e) => {
   const el = e.target instanceof Element ? e.target : null;
@@ -1692,25 +1693,27 @@ document.addEventListener('click', (e) => {
 // game's stack ends, so the old page's memory is freed. A save that would be lost with the page (not in the storage, the
 // cloud, nor downloaded) stops it: the player downloads it, or goes on without it.
 function leaveStored(go, ms) {
-  let asked = false, gone = false;
+  let asked = false, gone = false, stays = false;
   const leave = () => {
     const end = () => { if (gone) return; gone = true; leaving = true; go(); };
     within(letEngineGo(), 10000).then(end, end);
   };
-  const next = () => { if (asked) return; asked = true; goWhenKept(leave); };
+  const next = () => { if (asked) return; asked = true; goWhenKept(leave, () => { stays = true; }); };
   // A storage that ends after ms: the page goes by itself then, when nothing is at risk any more.
-  const stored = () => (asked && !keeper.atRisk().length ? leave() : next());
+  const stored = () => { if (!stays) (asked && !keeper.atRisk().length ? leave : next)(); };
   storeEverything().then(stored, stored);
   setTimeout(() => { if (!asked) log('page: the storage did not answer in time'); next(); }, ms);
 }
-function goWhenKept(go) {
+// With a game in play the player can also stay in it (onStay).
+function goWhenKept(go, onStay = () => {}) {
   const lost = keeper.atRisk();
   if (!lost.length) { leaving = true; go(); return; }
   log(`page: ${lost.length} saves are only in this tab: the player is asked before the page goes`);
   showNotKept(false);
-  status(() => t('NOT saved in this browser'));
-  overlay(() => `${keptHtml(lost, { t, esc })}<div class="row"><button id="loss-go">${esc(t('Go on anyway'))}</button></div>`, '',
-    { 'loss-go': () => { leaving = true; go(); } });
+  const plays = running;
+  if (!plays) status(() => t('NOT saved in this browser'));
+  overlay(() => `${keptHtml(lost, { t, esc })}<div class="row"><button id="loss-go">${esc(t('Go on anyway'))}</button>${plays ? `<button id="loss-stay">${esc(t('Stay here this time'))}</button>` : ''}</div>`, '',
+    { 'loss-go': () => { leaving = true; go(); }, 'loss-stay': () => { onStay(); overlay(''); drawNotKept(); } });
 }
 
 // Little room left in the browser for saves (saves.js, lowOnSpace): the Saved games button gets a mark, and the player
@@ -1779,7 +1782,8 @@ function writeFolder(FS) {
       syncAgain = true;
     } else if (err) {
       log(`page: the user folder was not saved: ${err}`);
-      if (!folderWrote(err)) toast(t('The save did not reach this browser\'s storage'), { kind: 'bad', ms: 6000 });
+      // With the vault on, this folder holds no save: the vault's rounds tell of those (review C410).
+      if (!folderWrote(err)) toast(vault?.active ? t('Your settings and tactics did not reach this browser\'s storage') : t('The save did not reach this browser\'s storage'), { kind: 'bad', ms: 6000 });
     } else { reopened = false; folderWrote(null); }
     if (syncAgain) { syncAgain = false; sync(); }
   });

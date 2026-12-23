@@ -108,6 +108,23 @@ try {
     check('blocked: never "Saved in this browser"', !(await toasts(p)).includes(SAID), (await toasts(p)).join(' | '));
     check('blocked: signed out, nothing about Cloud Saves', !/Cloud Saves/.test(said ?? ''));
     if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.screenshot({ path: join(SHOTS, 'notkept-phone.png') }); await p.setViewportSize({ width: 1200, height: 800 }); }
+    // The boxes that end a game (C408), each on a page of its own: the engine stops itself, and the game ends with an error.
+    for (const [name, stop] of [['the engine stops', () => window.Module.onAbort('a test')], ['an error ends the game', () => window.__fakeEnd(['recomp: a test'], 3)]]) {
+      const e = await ctx.newPage();
+      await e.goto(BASE);
+      await e.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake || document.getElementById('turn-here'), null, { timeout: 30000 });
+      if (await e.locator('#turn-here').isVisible().catch(() => false)) await e.click('#turn-here');
+      await start(e);
+      await save(e, 'Ended.sav', 4);
+      await card(e);
+      await e.click(`${CARD} [data-notkept-close]`);
+      await e.evaluate(stop);
+      await e.waitForSelector('#fail-again', { timeout: 10000 }).catch(() => {});
+      const said = await e.textContent('#overlay');
+      check(`blocked, ${name}: the box says the save is NOT saved, once, and never that saves stay`, (said.match(/NOT saved in this browser/g) ?? []).length === 1 && !/saves stay in this browser/i.test(said), said);
+      if (SHOTS) await e.screenshot({ path: join(SHOTS, `notkept-${name.split(' ')[1]}.png`) });
+      await e.close();
+    }
     // Restart Game: the page does not load again over a save that only this tab has.
     await p.evaluate(() => { window.__sameTab = true; window.Module.rtRestart(); });
     await p.waitForSelector('#loss-go', { timeout: 10000 }).catch(() => {});
@@ -127,9 +144,46 @@ try {
     check('blocked, the old address: the browser does refuse the data', await refuses(p));
     const up = await p.waitForSelector('#go', { timeout: 20000 }).then(() => true, () => false);
     check('blocked, the old address: the start box comes', up, up ? '' : await bodyText(p));
-    if (up) { await start(p); check('blocked, the old address: the card names the new address', /We've moved to/.test(await p.textContent('#move-card'))); }
+    if (up) { await start(p); check('blocked, the old address: the card names the new address', /We've moved to/.test(await p.textContent('#move-card')));
+      // Go to the new address over a save that only this tab has (C409).
+      await save(p, 'Left behind.sav', 6);
+      await card(p);
+      await p.click(`${CARD} [data-notkept-close]`);
+      const go = async () => { await p.click('#move-there', { timeout: 5000 }).catch(() => {}); await p.waitForSelector('#loss-go', { timeout: 8000 }).catch(() => {}); };
+      const here = () => new URL(p.url()).origin === moved.BASE;
+      await go();
+      check('blocked, the old address: "Go to" asks first, with the download', here() && await p.locator('#overlay [data-notkept-download="Left behind.sav"]').count() === 1, p.url());
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, 'notkept-move.png') });
+      await p.click('#loss-stay', { timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      check('blocked, the old address: the player can stay, and the game goes on', here() && await p.locator('#loss-go').count() === 0 && await p.locator('#overlay').isHidden().catch(() => false));
+      await go();
+      await Promise.all([p.waitForURL((u) => u.origin !== moved.BASE, { timeout: 15000 }).catch(() => {}), p.click('#loss-go', { timeout: 5000 }).catch(() => {})]);
+      check('blocked, the old address: or go on without it', !here(), p.url());
+    }
     await ctx.close();
     await moved.close?.();
+  }
+  // The vault on (C410): the folder then has no saves, so its write that fails is told of the settings, not of a save. The
+  // stand-in engine has no reads to hook, so the page's own vault is only marked active, its rounds with nothing to do.
+  {
+    const ctx = await browser.newContext(), p = await ctx.newPage();
+    await ctx.route(/\/vault\.js(\?|$)/, async (r) => {
+      const res = await r.fetch(), body = await res.text();
+      await r.fulfill({ response: res, body: `${body.replace('export function createVault(', 'function createVaultReal(')}
+export function createVault(...a) { const v = createVaultReal(...a); window.__vault = v; return v; }` });
+    });
+    await p.addInitScript(() => { window.__toasts = []; addEventListener('DOMContentLoaded', () => new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) window.__toasts.push(n.textContent); }).observe(document.getElementById('toasts'), { childList: true })); });
+    await p.goto(BASE);
+    await start(p);
+    const marked = await p.evaluate(() => { const v = window.__vault; if (!v) return false; v.persist = async () => ({ files: 0, bytes: 0 }); v.active = true; window.__toasts.length = 0; return true; });
+    check('the vault on: the check could mark it', marked);
+    await breakStore(p, 'QuotaExceededError');
+    await p.evaluate(() => window.Module.FS.writeFile('/user/settings.txt', 'a = 1'));
+    await p.waitForFunction(() => window.__toasts.some((x) => /did not reach/.test(x)), null, { timeout: 15000 }).catch(() => {});
+    const said = (await toasts(p)).join(' | ');
+    check('the vault on: a failed write of the folder names the settings, never a save', /Your settings and tactics did not reach/.test(said) && !/The save did not reach/.test(said), said);
+    await ctx.close();
   }
   // 5. A member: whether Cloud Saves has it, and no question once it does.
   {
@@ -155,6 +209,13 @@ try {
     const then = await q.textContent(CARD).catch(() => null);
     check('a member: and once it does, that it has it', /Away\.sav.*In Cloud Saves/s.test(then ?? '') && /comes back/.test(then), then);
     if (SHOTS) await q.screenshot({ path: join(SHOTS, 'notkept-cloud.png') });
+    // Delete account: the cloud has the only stored copy, so the question does not say that the saves here stay.
+    let asked = '';
+    q.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
+    await q.click('#account-open');
+    await q.click('#account-delete', { timeout: 8000 }).catch(() => {});
+    await q.click('#delete-confirm', { timeout: 8000 }).catch(() => {});
+    check('a member: Delete account says that the save is NOT in this browser', /Delete your account.*NOT saved in this browser: Away\.sav/.test(asked) && !/browser stay/.test(asked), asked);
     await ctx.close();
   }
 } catch (e) { check('the check ran to its end', false, e.stack); }
