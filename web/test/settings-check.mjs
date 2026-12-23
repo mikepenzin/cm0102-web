@@ -16,6 +16,7 @@ const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 
+const GUIDES = process.env.CM_YOUTUBE_URL = 'https://www.youtube.com/@CM0102inBrowser';
 const site = await startDemoSite({ adminToken: 'an-admin-token-of-16-chars-x' });
 const browser = await chromium.launch();
 try {
@@ -30,6 +31,9 @@ try {
   // Help is help only.
   check('Help has no Language, Colours or Statistics any more', await p.locator('#help #help-lang, #help #help-colours, #help #help-stats').count() === 0);
   check('Help points to Settings', await p.locator('#help #help-settings').count() === 1);
+  await p.waitForSelector('#help-videos:not([hidden])', { state: 'attached' });
+  check('Help has the video guides, with their link', (await p.$eval('#help-videos', (e) => e.textContent.replace(/\s+/g, ' ').trim())) === 'New here? Watch our video guides on YouTube.'
+    && await p.getAttribute('#help-videos a', 'href') === GUIDES);
   // Before the game starts.
   await p.click('#settings-open');
   await p.waitForSelector('#account[open]');

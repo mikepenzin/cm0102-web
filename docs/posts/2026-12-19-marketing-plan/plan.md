@@ -83,9 +83,9 @@ Tags: cm 01/02 join online game, championship manager 01/02 multiplayer, cm0102 
 Title: `CM 01/02 online: no friends? Find a game in Open games`
 
 ```
-Click Online, then Open games to see games other players have listed, and join one. My games keeps the games you hosted and joined, so you can host or join again with the same code.
+Click Online, then Open games to see games other players have listed, and join one. My games keeps the games you hosted and joined, so you can host or join again, mostly with the same code.
 
-When you host, your game is listed by default; untick it to keep it to friends. Open games and My games are Club Legends first until 30 December, then for everyone.
+When you host, your game is listed by default; untick it to keep it to friends. A career with other human managers is not listed unless you tick it. If your career was listed before and you now host it unlisted, it gets a new code: send your friends the new invite. Open games and My games are Club Legends first until 30 December, then for everyone.
 
 Play: https://cm0102.app
 
@@ -187,7 +187,7 @@ Read on 19 December 2026.
 3. The editor video's description says "Editor, at the top of the page", and the film shows that button; it is Squad Hub now. This film is outdated on screen too, so it needs a new recording (video 8).
 4. Both videos' tags include "cm 01/02 2025 database"; the Library now goes to 2026 (October 2026 Data Update). 26 databases is still right.
 5. The GitHub fork's About link is `https://cm0102-web.fly.dev/`; the site is `https://cm0102.app`. The README's line "The current release is 0.8.0. It is the last planned feature release" is the original's text; the base of this fork is 0.8.1 (`docs/web-port/bosman-base.txt`). The owner decides whether either changes.
-6. The site's Help line says "Two short videos show how to play here and how to edit a saved game". It stays true until the third video is public, then it needs the plural words changed (a text for the page, ten languages: skill `web-languages`, so not mine to edit here).
+6. The site's Help line says "Two short videos show how to play here and how to edit a saved game". Changed on `claude/video-words` (23 December 2026) to "New here? Watch our video guides on YouTube.", which stays true with any number of videos.
 7. The site's page text has no stale old-domain or "no online play" claim. Its Christmas line ends 1 January.
 
 Not reachable: Reddit (the fetch tool refuses reddit.com), the champman0102 forum (not tried: the owner's account side), the channel's public page (returned only page chrome). So any link in the Reddit post of the original author, or on the forum, is not checked.

@@ -113,7 +113,7 @@ Before the game?: Yes (loader.js:703, module level). Report, answers, reports an
 | "Answers to your reports": date, developer's text, unseen marked; opening Help marks seen; toast once a visit | statistics id or signed in, has answers | answers.js:30-69 |
 | "Your reports" with badge: "Loading…", "Nothing sent lately.", "Your reports did not come: open Help again to try.", rows (date, text or "Sent without a note", status, ", with an answer above"), or locked line | my-reports; hidden with no id and no account; asked on each open | myreports.js:32-73 |
 | How-to text (mouse, keys, tactics drag, Mac Control-click) | always | index.html:1571-1573 |
-| "the video guides on YouTube"; "buy me a coffee" | site has them | loader.js:3093-3105 |
+| "Watch our video guides on YouTube"; "buy me a coffee" | site has them | loader.js:3093-3105 |
 | "On a touch screen" table (8 gestures + "› in full screen") | always | index.html:1578-1589 |
 | Pinch row: text + badge, or locked line (Sign in closes Help, opens Account) | by pinch-zoom | loader.js:807-826 |
 | "Your saved games" text + storage warning | warning set late in start | index.html:1590-1593; loader.js:3199 |
