@@ -6,7 +6,7 @@ Reviewed 23 December 2026, 0ad45afa against c6731c18 (cloud-stall, on main by no
 
 **Verdict: not ready. C423 loses the very version that the branch promises to keep.**
 
-### C423 (high): when the store's answer to the write is lost, the kept version is deleted, and it is gone everywhere
+### C423 (high): when the store's answer to the write is lost, the kept version is deleted, and it is gone at the phone's next start
 
 `web/cloud.mjs`, `writeOver`: `finally { if (!done) await s3.delete(copy) }`. `done` is only true when the write ran to its
 end. An error does not say that the write did not happen: the store can have the new version and the server only miss the
@@ -15,14 +15,15 @@ answer, or fail at a step after it. Then the cloud has the new version and the c
 Run with the branch's own two devices (twodevices.mjs): the phone's evening is version 2, the laptop's later save is version
 3. One single failure, then every sync runs again without any:
 
-| One failure | Way | Left in the cloud and on both devices |
+| One failure | Way | Left in the cloud |
 | --- | --- | --- |
 | `head` after the write (`placed`) | direct | version 3, twice; no kept copy |
 | the answer of the copy to the save's place is lost | direct | the same |
 | the delete of the upload after the write | direct | the same |
 | the answer of the put is lost | through the server | the same |
 
-Version 2 is gone in all four, from the phone too: its next sync brought version 3. The player is told "Career.sav was also
+In all four version 2 is then only on the phone, and only while the game stays open there: a sync in play replaces no save.
+The sync at the phone's next start of the game (`replace: true`) puts version 3 over it, and version 2 is gone. The player is told "Career.sav was also
 saved on another device. That version is kept as Career (other device).sav", and that file is their own version 3 (C424).
 
 Asked: delete the copy only when it is certain that nothing was written over: `write` came back with a refusal (409, 422,
@@ -78,7 +79,7 @@ The other writers to `saves/<id>/` outside a save's turn, looked for at the orch
 
 ### What was run
 
-My own seven cases on 0ad45afa: the four of C423, the two of C424, and a device whose sync state was cleared. CI is green on
+My own six cases on 0ad45afa: the four of C423, with the phone's sync in play and at a start, and the two of C424. CI is green on
 0ad45afa, page-check and cloud-check with it, so the full suites were not repeated.
 
 ## claude/replaced-version-menu 9f86856e
