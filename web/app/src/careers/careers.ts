@@ -40,7 +40,7 @@ export class Careers {
   private readonly list = viewChild(List);
 
   protected readonly locked = computed(() => this.account.access('career-diary').state === 'locked');
-  private readonly player = computed(() => this.account.me()?.user?.email ?? '');
+  private readonly player = computed(() => this.account.me()?.user?.id ?? '');
   // Another player: the career that was open is not theirs.
   private readonly at = linkedSignal<string, string | null>({ source: this.player, computation: () => null });
   protected readonly rows = computed(() => (this.kept(), this.diary.list()));

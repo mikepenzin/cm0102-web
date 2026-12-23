@@ -173,7 +173,7 @@ describe('the Careers screen', () => {
   it('another player: the open career goes', async () => {
     const s = await screen({ careers: { ...madeUp(), files: [] } });
     await s.open();
-    s.page.account = { user: { email: 'ann@example.com' } } as never;
+    s.page.account = { user: { id: 'other', email: 'ann@example.com' } } as never;
     void s.real.setAccount('other');
     s.page.changed();
     await s.shown();

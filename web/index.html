@@ -537,6 +537,7 @@
   @media (max-width: 560px), (max-height: 480px) {
     #saves[open][data-tab="careers"] { overflow: auto; overscroll-behavior: contain; padding-bottom: 0; scroll-padding: 56px 0 84px; }
     #saves[data-tab="careers"] > .dlg-body { flex: none; overflow: visible; }
+    #saves[data-tab="careers"] > .tabs { position: relative; z-index: 2; }    /* its line over the career's name, which sticks with some room above it */
     #saves[data-tab="careers"] > .dlg-foot { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding-bottom: 14px; }
     /* A note being typed, the on-screen keyboard open (careers/keyboard.ts): the room is the note's. */
     #saves[data-typing] { scroll-padding-bottom: 12px; }
