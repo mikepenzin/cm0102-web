@@ -9,6 +9,9 @@ Only what this branch adds. The diary's own code (reading, keeping, syncing) is 
 
 **Last word, b38036eb (23 December 2026):** the code is ready: C313 to C316 and C318 are Fixed, and so is the page's side of C319. One check is still red on GitHub (userfiles-check, C319: the check, not the page). With that green it is ready to merge; a change of that check alone needs no new look of mine.
 
+**claude/diary-screens-merged 2036b294 (23 December 2026): ready to merge.** Everything here is Fixed. New since b38036eb and read against both parents of the merge: the way from a diary season to its Season review with the half, and the tabs' row from edge to edge on a phone. A save from the first winter, which doesn't know halves yet, opens December's
+finish as its season; from the summer on each half opens its own. careers-check 107 ok, review-check 80 ok, userfiles-check 34 ok here; every job green on GitHub.
+
 **Read:** web/app/src/careers whole; diarybook.js, diarystore.js, diarycard.js and sharing.js as far as the screens use them; the versions, totals and milestones of diary.js; the changes of loader.js, saves.js, review.js, index.html, features.js, whatsnew.js, privacy.html; the
 German texts; the design, sections 5 to 9.
 
@@ -194,6 +197,9 @@ result still depends on the machine. Ask of every machine what the player needs:
 ### Fix agent answer
 
 Fixed on `claude/diary-screens-merged` (2036b294), page and check. The tabs' row uses the window's full width now, so there is room to spare. The check asks for two rows whichever tab is selected, nothing cut and nothing over its neighbour, in the machine's own font and in DejaVu Sans, also with letters a tenth wider than each. That is on top of the machine's font still, but passes here with DejaVu Sans, as wide as GitHub's seems to be. CI run 51243079862 shows whether it does there.
+
+### Reviewer verdict (23 December 2026): Fixed (claude/diary-screens-merged 2036b294)
+userfiles-check is green on GitHub and here. It asks for two rows in this machine's font and in a fixed wide one, none cut. My own look at ten window sizes from 320 to 844 pixels in English, French and Italian: nothing scrolls sideways, two rows from 360 pixels on a phone (three at 320 in French and Italian, nothing cut).
 
 ## Small points of the second look (no answer needed)
 
