@@ -478,7 +478,7 @@ const saveLink = (blob, name) => {
 
 // The first byte is read before the link is made: a save the browser can no longer read (vault.js, unreadable) says so
 // here, rather than giving the player an empty or broken file.
-async function download(FS, f) {
+export async function download(FS, f) {
   const blob = await readBlob(FS, f.path);
   await blob.slice(0, 1).arrayBuffer();
   saveLink(new Blob([blob], { type: 'application/octet-stream' }), f.name);
@@ -527,9 +527,11 @@ const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" s
 // a save with no finished season shows its button dimmed.
 // pc: Download for the PC game (pcsave.js), or null: { access() (loader.js featureAccess('plain-pc-download')),
 // signIn() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
-// in its place. Returns redraw(): the list again (a change of account).
+// in its place. where(): a line in place of "Your saves stay in this browser", while that is not so (loader.js), or null.
+// Returns redraw(): the list again (a change of account).
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
-  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false }) {
+  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false,
+  where = () => null }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -554,7 +556,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   function render() {
     shown = listSaves(FS);
     const c = cloud();
-    document.getElementById('saves-where').textContent = tx(c ? { key: 'Your saves are in this browser and in the cloud.' } : { key: 'Your saves stay in this browser.' });
+    document.getElementById('saves-where').textContent = where() ?? tx(c ? { key: 'Your saves are in this browser and in the cloud.' } : { key: 'Your saves stay in this browser.' });
     document.getElementById('saves-risk').textContent = storageWarning(Boolean(c), t);
     const p = promo(), box = document.getElementById('saves-promo');
     box.hidden = !p;

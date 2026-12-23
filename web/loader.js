@@ -8,7 +8,7 @@
 import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -34,6 +34,7 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
+import { createKeeper, keptHtml, storageOpens } from './notkept.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
@@ -362,6 +363,8 @@ const MOVE_LATER_KEY = 'cm0102-move-later';
 let moving = 0;                                        // the move here is writing the saves (refusedAtStart waits)
 let moveShown = false;                                 // this load showed the move's result: no automatic reload (refusedAtStart)
 const HOME_HINT_KEY = 'cm0102-home-hint-seen';
+// A browser that blocks the site's data refuses localStorage itself (review C272: the old address did not start).
+const noted = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 // An iPhone or iPad Home Screen app (navigator.standalone, which only iOS and iPadOS set): its storage is its own, apart
 // from Safari's (WebKit, Safari 17.2), so Move my saves, which opens the new address in Safari, would not reach a new
 // icon. Its saves go by hand: Download all to Files, Upload a save in the new icon. An installed app on Android or a
@@ -390,7 +393,7 @@ async function moveStep(info) {
   if (phase === 'new') {
     if (new URLSearchParams(location.search).get('move') !== '1') {
       // A new Home Screen icon with nothing in it yet: the saves are in the old icon, and come by hand. Said once.
-      if (!homeScreenApp() || localStorage.getItem(HOME_HINT_KEY)) return;
+      if (!homeScreenApp() || noted(HOME_HINT_KEY)) return;
       const what = await inventory().catch(() => null);
       if (!what || what.saves + what.older + what.sets > 0) return;
       const old = new URL(info.move.from[0]).host;
@@ -411,7 +414,7 @@ async function moveStep(info) {
         onProgress: ({ done, total }) => { const p = $('move-progress'); if (p) p.textContent = t('{done} of {total}', { done, total }); } })
         .finally(() => { moving--; });
       log(`page: the move: ${JSON.stringify(summary)}`);
-      const kept = localStorage.getItem(LANG_KEY);
+      const kept = noted(LANG_KEY);
       if (kept && kept !== language()) setLanguage(kept);
       fetch('/api/stats/moved', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
         body: JSON.stringify({ saves: summary.saves, sets: summary.sets }) }).catch(() => {});
@@ -429,10 +432,10 @@ async function moveStep(info) {
   // The old address.
   const goThere = () => { leaving = true; location.href = to; };
   const later = () => { try { localStorage.setItem(MOVE_LATER_KEY, String(Date.now())); } catch { /* storage off */ } card.hidden = true; };
-  const movedOn = localStorage.getItem(MOVED_KEY);
+  const movedOn = noted(MOVED_KEY);
   const what = await inventory().catch(() => null);
   const has = what && (what.saves + what.older + what.sets + what.tactics + what.other) > 0;
-  const laterAt = Number(localStorage.getItem(MOVE_LATER_KEY) ?? 0);
+  const laterAt = Number(noted(MOVE_LATER_KEY) ?? 0);
   const until = phase === 'notice' ? esc(t('This address works until {date}.', { date: stops })) : esc(t('The game no longer runs at this address.'));
   const home = homeScreenApp();
   const ask = () => show(() => home ? `<p><b>${esc(t('We\'ve moved to {host}', { host }))}</b> ${esc(t('You play from a Home Screen icon. It keeps its saves apart from Safari, so they cannot move by themselves to a new icon: bring them over by hand.'))} ${until}</p>
@@ -477,7 +480,7 @@ async function moveStep(info) {
   // The address where the game no longer runs, and the new one that opens by itself: the card at once (cards.js); the
   // notice of a move waits for the game, as the other cards.
   if (phase === 'moveOnly') card.dataset.now = '1';
-  if (movedOn && !home && phase === 'notice' && sessionStorage.getItem('cm0102-move-stay') !== '1') {
+  if (movedOn && !home && phase === 'notice' && tabStorage?.getItem('cm0102-move-stay') !== '1') {
     // Moved before: the new address opens by itself, with a way to stay this once.
     card.dataset.now = '1';
     show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(t('Opening it…'))}</p>
@@ -523,11 +526,12 @@ let report = null, saveInPlay = () => null;          // Send to the developer (r
 // title and detail: texts as english() and shown() take them; the statistics and the report get their English.
 // quiet: a stop that is no error to look at (a save the game refused, endtext.js): no error report goes, and the box
 // has no Send to the developer.
-function fail(title, detail, { quiet = false } = {}) {
+// stay: the box adds where the saves are (savesLine).
+function fail(title, detail, { quiet = false, stay = false } = {}) {
   visit.end();                                       // the page stopped and says why: not a sudden stop
   stopped = true;                                    // no game to wait for: the cards show with the error box (cards.js)
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
-  const titleEn = english(title), detailEn = english(detail);
+  const titleEn = english(title), detailEn = `${english(detail)}${stay && !keeper.list().length ? ' Your saves stay in this browser.' : ''}`;
   status(() => shown(title));
   if (quiet) log(`page: ${titleEn}: ${detailEn}`);
   const last = lines.slice(-8).join('\n');
@@ -564,8 +568,8 @@ function fail(title, detail, { quiet = false } = {}) {
   } else tell();
   const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
     t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${inApp ? t('Close the app and open it again') : t('Close this tab and open the game in a new one')}</b>` })} ${
-    t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
-  overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}${
+    t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${savesLineHtml()}</p>` : '');
+  overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}${stay ? ` ${savesLineHtml()}` : ''}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}${
     outOfMemory ? `<pre class="small" id="fail-late" style="white-space:pre-wrap;margin:-8px 0 14px"${late ? '' : ' hidden'}>${esc(late)}</pre>` : ''}
     <div class="row">${outOfMemory && !inApp ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory && !inApp ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
@@ -582,11 +586,10 @@ function fail(title, detail, { quiet = false } = {}) {
     },
     // The way on: the page loads again, after the user folder went to the browser's storage.
     'fail-again': () => {
-      running = false; leaving = true;
+      running = false;
       // Out of memory: through the hop, for a fresh process (a reload keeps the old one), where the site has one.
       const go = () => { if (!(outOfMemory && hopNow('Start again, out of memory'))) location.reload(); };
-      storeEverything().then(() => letEngineGo()).then(go, go);
-      setTimeout(go, 15000);                             // a storage that does not answer
+      leaveStored(go, 15000);                            // at most: a storage that does not answer
     },
   });
   const shownBox = overlayNow;                          // this box, for the line that comes after it (above)
@@ -644,7 +647,7 @@ function savesTabKeys(e) {
 }
 addEventListener('keydown', savesTabKeys, true);
 guardKeys();
-guardLeave(() => (running || storing) && !leaving);
+guardLeave(() => (running || storing || keeper.atRisk().length) && !leaving);
 const canvas = $('canvas');
 const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), canvas, chip: $('type-chip'), isTouch: TOUCH });
 // The Right click button (touch devices): the next tap on the game is a click of the right button. A long press does
@@ -711,7 +714,7 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 
 // ---- The account and the cloud saves (account.js). ----
 
-const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
+const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = !keeper.atRisk().length; } });
 // After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
@@ -843,6 +846,7 @@ async function startCloud(FS, { replace, onStep }) {
   cloud.onChange(drawBehind);
   cloud.onChange(drawElsewhere);
   cloud.onChange(drawPaused);
+  cloud.onChange(() => keeper.refresh());
   setSync = createSetSync({ FS, root: SAVE_DIR, sync, log, toast, account: me.user.email });   // runs once the game is up
   tacticSync = createTacticSync({ FS, sync, log, account: me.user.email });
   tacticSync.run();                                     // the tactics of the other devices, before the game lists them
@@ -969,8 +973,7 @@ function drawPaused() {
 function reloadForSync() {
   if (running && !confirm(t('Reload the page now? The game in play closes: what you did since your last save is lost.'))) return;
   log('page: reloaded for the cloud sync (the site runs another release)');
-  leaving = true;
-  location.reload();
+  goWhenKept(() => location.reload());
 }
 $('saves-reload').addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reloadForSync(); });
 onLanguage(drawPaused);
@@ -1535,7 +1538,7 @@ let storing = 0;
 // of it would remove from IndexedDB every file it lacks (IDBFS's reconcile): a hand-over while a tab was still starting
 // did that (a review, 14 November 2026). After a read that failed it stays false: nothing of this visit is written
 // there, so the stored files stay.
-let folderRead = false;
+let folderRead = false, readError = null;
 function storeEverything() {
   const FS = window.Module?.FS;
   if (!FS || handedOver) return Promise.resolve();
@@ -1548,29 +1551,100 @@ function storeEverything() {
 }
 function storeAll(FS) {
   const vaultDone = vault?.active ? vaultRound({ force: true }) : null;
-  const folderDone = !folderRead ? null : new Promise((done) => FS.syncfs(false, (err) => {
-    if (err && closedStorage(err) && forgetUserStorage()) {
-      FS.syncfs(false, (again) => { if (again) log(`page: the user folder was not saved: ${again}`); done(); });
-      return;
-    }
-    if (err) log(`page: the user folder was not saved: ${err}`);
-    done();
-  }));
+  const ended = (err) => { if (err) log(`page: the user folder was not saved: ${err}`); folderWrote(err); };
+  const folderDone = !folderRead ? folderWrote(readError) : storeFolder(FS).then((err) => {
+    if (err && closedStorage(err) && forgetUserStorage()) return storeFolder(FS).then(ended);
+    return ended(err);
+  });
   return Promise.all([vaultDone, folderDone]);
+}
+// One write of the user folder into IndexedDB: null, or its error. The saves as they were when it began are then in the
+// storage (folderHas), a save written meanwhile is not.
+let folderHas = new Map();
+function storeFolder(FS) {
+  const was = new Map(listSaves(FS).saves.map((f) => [f.name, `${f.size}:${+f.mtime}`]));
+  return new Promise((done) => FS.syncfs(false, (err) => { if (!err) folderHas = was; done(err || null); }));
+}
+
+// The saves this browser has kept, and the ones it has not (notkept.js; web/README.md, "Saves the browser does not
+// keep"): "Saved in this browser" only once the write went through, else the card with the download.
+const keeper = createKeeper({
+  saves: () => (window.Module?.FS ? listSaves(window.Module.FS).saves : []),
+  stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
+  inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
+  onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); },
+  onChange: () => drawNotKept(),
+});
+// A write of the user folder ended. With the vault on, the saves are the vault's: its rounds say how they stand.
+const folderWrote = (err) => (vault?.active ? false : keeper.wrote(err));
+let notKeptClosed = '';                                // the failure whose card the player closed
+// The tour waits while the card shows (index.html .notkept): it is over the page, and covered the card.
+const showNotKept = (on) => { $('notkept-card').hidden = !on; document.body.classList.toggle('notkept', on); };
+function drawNotKept() {
+  const rows = keeper.list(), card = $('notkept-card');
+  if (rows.length) log(`page: ${rows.length} saves are not in the browser's storage (${rows[0].why})`);
+  showNotKept(rows.length > 0 && notKeptClosed !== keeper.key());
+  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row"><button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
+  for (const el of document.querySelectorAll('[data-saves-line]')) el.textContent = savesLine();
+  markSavesButton();
+  savesRedraw?.();
+}
+onLanguage(drawNotKept);
+let savesRedraw = null;                                // Saved games' list again, once it is mounted
+// Where the saves are, for Saved games and the boxes that end a game.
+const notKeptLine = () => {
+  const names = keeper.list().map((r) => r.name);
+  return names.length ? t('NOT saved in this browser: {names}. Download before you close this tab.', { names: names.join(', ') }) : null;
+};
+const savesLine = () => notKeptLine() ?? t('Your saves stay in this browser.');
+const savesLineHtml = () => `<span data-saves-line>${esc(savesLine())}</span>`;
+document.addEventListener('click', (e) => {
+  const el = e.target instanceof Element ? e.target : null;
+  if (el?.closest('[data-notkept-close]')) { notKeptClosed = keeper.key(); drawNotKept(); return; }
+  const name = el?.closest('[data-notkept-download]')?.dataset.notkeptDownload;
+  if (!name) return;
+  downloadSave(window.Module.FS, { name, path: `${SAVE_DIR}/${name}` }).then(() => keeper.downloaded(name), (err) => {
+    log(`page: the download of a save that was not stored failed: ${err?.message ?? err}`);
+    toast(t('Not downloaded: {why}', { why: err?.key ? t(err.key, err.vars) : err?.message ?? String(err) }), { kind: 'bad' });
+  });
+});
+// The page goes on its own (Restart Game, Start again, a new version …): the saves are stored first, at most ms, and the
+// game's stack ends, so the old page's memory is freed. A save that would be lost with the page (not in the storage, the
+// cloud, nor downloaded) stops it: the player downloads it, or goes on without it.
+function leaveStored(go, ms) {
+  let asked = false, gone = false;
+  const leave = () => {
+    const end = () => { if (gone) return; gone = true; leaving = true; go(); };
+    within(letEngineGo(), 10000).then(end, end);
+  };
+  const next = () => { if (asked) return; asked = true; goWhenKept(leave); };
+  // A storage that ends after ms: the page goes by itself then, when nothing is at risk any more.
+  const stored = () => (asked && !keeper.atRisk().length ? leave() : next());
+  storeEverything().then(stored, stored);
+  setTimeout(() => { if (!asked) log('page: the storage did not answer in time'); next(); }, ms);
+}
+function goWhenKept(go) {
+  const lost = keeper.atRisk();
+  if (!lost.length) { leaving = true; go(); return; }
+  log(`page: ${lost.length} saves are only in this tab: the player is asked before the page goes`);
+  showNotKept(false);
+  status(() => t('NOT saved in this browser'));
+  overlay(() => `${keptHtml(lost, { t, esc })}<div class="row"><button id="loss-go">${esc(t('Go on anyway'))}</button></div>`, '',
+    { 'loss-go': () => { leaving = true; go(); } });
 }
 
 // Little room left in the browser for saves (saves.js, lowOnSpace): the Saved games button gets a mark, and the player
 // is told once a visit, before a save fails for it. Checked at the start and after each save.
 let toldLowSpace = false, lowSpace = false;
-const lowSpaceTitle = () => { $('saves-open').title = lowSpace ? t('Little room left in this browser for saves') : ''; };
+const lowSpaceTitle = () => { $('saves-open').title = notKeptLine() ?? (lowSpace ? t('Little room left in this browser for saves') : ''); };
+const markSavesButton = () => { $('saves-open').classList.toggle('low', lowSpace || keeper.list().length > 0); lowSpaceTitle(); };
 onLanguage(() => { if (lowSpace) lowSpaceTitle(); });
 function checkSpace() {
   const FS = window.Module?.FS;
   if (!FS) return;
   spaceState(FS).then((sp) => {
-    $('saves-open').classList.toggle('low', sp.low);
     lowSpace = sp.low;
-    lowSpaceTitle();
+    markSavesButton();
     if (sp.low && !toldLowSpace) {
       toldLowSpace = true;
       log(`page: little room left for saves: ${sp.estimate.quota - sp.estimate.usage} bytes allowed, the largest save has ${sp.biggest}`);
@@ -1584,16 +1658,19 @@ function checkSpace() {
 let vaultFailing = false;
 async function vaultRound(options) {
   if (!(await stillMine())) { stopHere(false); return undefined; }
+  const before = keeper.list().length > 0;
   return vault.persist(options).then(() => {
+    keeper.wrote();
     if (!vaultFailing) return;
     vaultFailing = false;
     log('page: the vault stores again');
-    toast(t('Your saves are in this browser\'s storage again'));
+    if (!before) toast(t('Your saves are in this browser\'s storage again'));
   }, (e) => {
     log(`page: the vault: ${e?.name ?? 'Error'}: ${e?.message ?? e}`);
+    const told = keeper.wrote(e);                      // a save: the card says so, with its download
     if (vaultFailing) return;
     vaultFailing = true;
-    toast(/Quota/i.test(e?.name ?? '')
+    if (!told) toast(/Quota/i.test(e?.name ?? '')
       ? t('A save did not reach this browser\'s storage: the disk, or the room the browser gives this site, is full. It stays in this tab: keep the tab open and Download the save.')
       : t('A save did not reach this browser\'s storage. It stays in this tab: keep the tab open and Download the save.'), { kind: 'bad', ms: 15000 });
   });
@@ -1603,7 +1680,8 @@ async function vaultRound(options) {
 let syncing = false, syncAgain = false, reopened = false;
 function sync() {
   const FS = window.Module?.FS;
-  if (!FS || handedOver || !folderRead) return;
+  if (!FS || handedOver) return;
+  if (!folderRead) { if (readError) folderWrote(readError); return; }   // the folder was not read: nothing goes there
   if (vault?.active) vaultRound();
   if (syncing) { syncAgain = true; return; }
   syncing = true;
@@ -1613,7 +1691,7 @@ function sync() {
   });
 }
 function writeFolder(FS) {
-  FS.syncfs(false, (err) => {
+  storeFolder(FS).then((err) => {
     syncing = false;
     if (err && !reopened && closedStorage(err) && forgetUserStorage()) {
       reopened = true;                                 // once per failing run: a second failure is reported
@@ -1621,8 +1699,8 @@ function writeFolder(FS) {
       syncAgain = true;
     } else if (err) {
       log(`page: the user folder was not saved: ${err}`);
-      toast(t('The save did not reach this browser\'s storage'), { kind: 'bad', ms: 6000 });
-    } else reopened = false;
+      if (!folderWrote(err)) toast(t('The save did not reach this browser\'s storage'), { kind: 'bad', ms: 6000 });
+    } else { reopened = false; folderWrote(null); }
     if (syncAgain) { syncAgain = false; sync(); }
   });
 }
@@ -1920,11 +1998,7 @@ async function reloadForEditor(name) {
     return;
   }
   log(`page: data set ${name}: the saves go to the browser's storage, then the page loads again with the editor on its own`);
-  let gone = false;
-  const go = () => { if (gone) return; gone = true; leaving = true; location.reload(); };
-  const letGo = () => letEngineGo().then(go, go);
-  storeEverything().then(letGo, letGo);
-  setTimeout(() => { if (!gone) log('page: the storage did not answer in a minute; the page loads again'); go(); }, 60000);
+  leaveStored(() => location.reload(), 60000);
 }
 // The editor on its own: back to the game, as Restart Game (the user folder stored first; no game ran, so nothing to
 // end). The note was taken off at the start: the page starts the game.
@@ -1932,10 +2006,7 @@ function gameAgain() {
   log('page: the editor on its own: back to the game');
   try { $('editor').close(); } catch { /* not open */ }
   overlay(() => `<h1>${t('Starting the game…')}</h1><p>${t('Your saves go to this browser\'s storage first.')}</p>`);
-  let gone = false;
-  const go = () => { if (gone) return; gone = true; leaving = true; location.reload(); };
-  storeEverything().then(go, go);
-  setTimeout(go, 60000);
+  leaveStored(() => location.reload(), 60000);
 }
 // The visit of the editor on its own has started: the data set opens (Squad Hub's start when it is gone), and behind the
 // editor a box says the game is not running, with the way back to it.
@@ -2079,11 +2150,7 @@ function runEngine(files, info) {
       overlay(() => `<h1>${t('Restarting…')}</h1><p>${t('Your saves go to this browser\'s storage first.')}</p>`);
       // Not before the saves are stored: a large save on a phone can take longer than the 8 s this once allowed, and
       // the reload then lost it. A minute is the most the page waits for a storage that does not answer.
-      let gone = false;
-      const go = () => { if (gone) return; gone = true; leaving = true; location.reload(); };
-      const letGo = () => letEngineGo().then(go, go);    // the game's stack ends first, so the old page's memory is freed
-      storeEverything().then(letGo, letGo);
-      setTimeout(() => { if (!gone) log('page: Restart Game: the storage did not answer in a minute; the page loads again'); go(); }, 60000);
+      leaveStored(() => location.reload(), 60000);
     },
     print: log,
     printErr: log,
@@ -2145,6 +2212,7 @@ function runEngine(files, info) {
       dlNote({ phase: 'user folder' }, true);
       prepareVault(savesInVault(info.chosen, hooked)).then(noteStored).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
         if (err) log(`page: the user folder was not read (${err}): nothing of this visit is written to it, so the stored files stay`);
+        if (err) readError = err;
         else folderRead = true;
         const read = folderBytes(FS, '/user');
         dlNote({ readFiles: read.files, readBytes: read.bytes }, true);
@@ -2233,7 +2301,7 @@ function runEngine(files, info) {
         M.chooseAsync = true;                            // datasets.js: ccall's async form
       }
       // A save file that was added or changed, and has stayed the same for 2 seconds (the game finished writing it),
-      // goes to IndexedDB at once, not at the next 15-second write.
+      // goes to IndexedDB at once, not at the next 15-second write. Whether it got there: keeper, after each write.
       // A save that the cloud sync wrote is not a save of the game: the watcher takes it as seen.
       // settings.txt changed (the game's Options box, or a change from Settings made): to the browser's storage at once,
       // and its options kept for the player (gameoptions.js).
@@ -2247,13 +2315,13 @@ function runEngine(files, info) {
         try { optionStore.keep(optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' }))); } catch { /* none */ }
       }, 2000);
       let lastSaves = savesSignature(FS), seen = lastSaves;
-      watcher = { rebase() { lastSaves = seen = savesSignature(FS); } };
+      watcher = { rebase() { lastSaves = seen = savesSignature(FS); keeper.fromCloud(); } };
+      keeper.start();
       setInterval(() => {
         if (handedOver) return;
         if (vault?.active) vaultRound();
         const now = savesSignature(FS);
         if (now !== lastSaves && now === seen) {
-          if (now.length >= lastSaves.length) { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); }
           checkSpace();
           lastSaves = now;
           sync();
@@ -2320,11 +2388,12 @@ function runEngine(files, info) {
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       const savesPanel = mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
-        review, t, tn, onLanguage,
+        review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
         userFiles: () => featureAccess('user-files').state !== 'locked' });
+      savesRedraw = () => savesPanel.redraw();
       account.onAccountChange(() => savesPanel.redraw());
       mountTacticsPanel({ FS, sync, log, cloud: () => tacticSync });
       // Training, Searches and Printouts of Saved games (userfiles.js): early access 'user-files'.
@@ -2348,7 +2417,7 @@ function runEngine(files, info) {
         game: () => t('Load the new version now? The game in play closes: what you did since your last save is lost.'),
       };
       $('update').onclick = async () => {
-        if (!running) { leaving = true; location.reload(); return; }
+        if (!running) { goWhenKept(() => location.reload()); return; }
         // An engine without rt_web_in_game (before Play) cannot say: it asks, as for a game in play.
         const inGame = typeof M._rt_web_in_game === 'function' ? M._rt_web_in_game() : true;
         const hosting = Boolean(online?.hosting());
@@ -2430,7 +2499,7 @@ function runEngine(files, info) {
         overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Your saves go to this browser\'s storage…')}</p>`);
         stored.finally(() => {
           status(() => t('The game ended'));
-          overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Reload the page to play again. Your saves stay in this browser.')}</p>`);
+          overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Reload the page to play again.')} ${savesLineHtml()}</p>`);
         });
       } else if (lines.slice(-20).some((l) => MEMORY_FATAL.test(l))) {
         memoryRefused(lines.slice(-20).map((l) => MEMORY_FATAL.exec(l)).filter(Boolean).pop()[1]);
@@ -2452,14 +2521,14 @@ function runEngine(files, info) {
       } else if (gameFileUnread(lines)) {
         const g = gameFileUnread(lines);
         fail({ key: 'A game file could not be read' }, g.full
-          ? { key: 'The game file {path} could not be read, and the disk or the browser\'s room for this site is full. Free some space, then load the page again. Your saves stay in this browser.', vars: { path: g.path } }
-          : { key: 'The game file {path} could not be read from the browser\'s cache or the server. Load the page again. Your saves stay in this browser.', vars: { path: g.path } });
+          ? { key: 'The game file {path} could not be read, and the disk or the browser\'s room for this site is full. Free some space, then load the page again.', vars: { path: g.path } }
+          : { key: 'The game file {path} could not be read from the browser\'s cache or the server. Load the page again.', vars: { path: g.path } }, { stay: true });
       } else {
         const box = fatalBox();
         fail({ key: 'The game ended with code {code}', vars: { code } }, box
-          ? { key: 'The game stopped on an error of its own: "{text}" (at {site}). Send to the developer, with the save you loaded, so it can be looked at. Your saves stay in this browser.',
+          ? { key: 'The game stopped on an error of its own: "{text}" (at {site}). Send to the developer, with the save you loaded, so it can be looked at.',
             vars: { text: box.text, site: box.site } }
-          : { key: 'Help, Engine log says why. Your saves stay in this browser.' });
+          : { key: 'Help, Engine log says why.' }, { stay: true });
       }
     },
     // The engine stopped itself (Emscripten's abort: a C abort(), an assert, a runtime check). A bare abort() comes
@@ -2521,6 +2590,9 @@ function memoryRefused(error) {
 }
 
 // Each problem and warning is a text as english() and shown() take them: the log and the statistics get the English.
+// The browser refused to open a database for the page at the start (notkept.js storageOpens).
+let storageRefused = false;
+const NO_STORAGE = { key: 'This browser keeps no data for the page (a private window?): saves are lost when the tab closes.' };
 async function requirements(info) {
   const problems = [], warnings = [];
   if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiate !== 'function') {
@@ -2540,7 +2612,8 @@ async function requirements(info) {
   if (memory.error !== null) problems.push(memoryProblem(memory.error));
   log(`page: the memory check (${ENGINE_NEED_MB} MB at the engine's start, ${memory.how === 'light' ? 'the light check of an iPhone or iPad'
     : memory.how === 'worker' ? 'in a worker, ended at once' : 'in the page'}): ${memory.error === null ? 'given' : memory.error}`);
-  if (typeof indexedDB === 'undefined') warnings.push({ key: 'This browser keeps no data for the page (a private window?): saves are lost when the tab closes.' });
+  storageRefused = !await storageOpens();
+  if (storageRefused) { log('page: this browser refuses to keep data for the site: saves would be lost with the tab'); warnings.push(NO_STORAGE); }
   return { problems, warnings };
 }
 
@@ -2714,10 +2787,11 @@ async function stopHere(store) {
   turnRelease = null;
   for (const id of ['saves-open', 'editor-open', 'kbd-open', 'right-click']) if ($(id)) $(id).hidden = true;   // they would change nothing stored
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  showNotKept(false);                                  // the box names them
   overlay(() => `<h1>${t('The game moved to another tab')}</h1><p>${store ? t('It runs in the other tab now, with your saves.')
     : t('Another tab took it without waiting for this one: what this tab had not put in the browser\'s storage yet is not there.')}
-    ${t('You can close this one.')}</p>
-    <div class="row"><button class="primary" id="turn-back">${t('Play here')}</button></div>`, '', { 'turn-back': () => { leaving = true; location.reload(); } });
+    ${keeper.atRisk().length ? '' : t('You can close this one.')}</p>${keeper.atRisk().length ? keptHtml(keeper.atRisk(), { t, esc }) : ''}
+    <div class="row"><button class="primary" id="turn-back">${t('Play here')}</button></div>`, '', { 'turn-back': () => goWhenKept(() => location.reload()) });
 }
 turnChannel?.addEventListener('message', (e) => { if (e.data?.type === 'take' && turnRelease) stopHere(true); });
 
@@ -2841,7 +2915,7 @@ function mountOnline(info) {
       vaultRound({ force: true }).then(() => log(`page: online: the save ${vaultFailing ? 'did not reach' : 'is in'} the browser's storage, ${Math.round(performance.now() - from)} ms`));
     },
     // Join from Settings: the saves go to the browser's storage, then the page loads the invite.
-    restartTo: (url) => { running = false; leaving = true; const go = () => { location.href = url; }; storeEverything().then(() => letEngineGo()).then(go, go); setTimeout(go, 15000); } });
+    restartTo: (url) => { running = false; leaveStored(() => { location.href = url; }, 15000); } });
 }
 
 async function start() {
@@ -2991,8 +3065,8 @@ async function start() {
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });
-  $('help-storage').textContent = ` ${storageWarning(false, t)}`;
-  onLanguage(() => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; });
+  $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(false, t)}`;
+  onLanguage(() => { $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(false, t)}`; });
   const toGet = info.totalBytes - have;
   const hintItem = () => (iphoneHint
     ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
@@ -3006,8 +3080,8 @@ async function start() {
     await new Promise((r) => {
       overlay(() => `${yearChip()}<h1>${t('CM 01/02, in your browser')}</h1>
       <p>${introSize({ toGet, have, t, mb })} ${t('The game then runs in this tab, on your device.')} ${t('Nothing is installed.')}</p>
-      <p class="small">${t('Your saved games stay in this browser too.')} ${
-        t('Saved games downloads them, one by one or all at once, so you keep copies: a browser may delete a site\'s data by itself.')}</p>
+      ${storageRefused ? '' : `<p class="small">${t('Your saved games stay in this browser too.')} ${
+        t('Saved games downloads them, one by one or all at once, so you keep copies: a browser may delete a site\'s data by itself.')}</p>`}
       ${warnings.length || iphoneHint ? `<ul>${hintItem()}${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>

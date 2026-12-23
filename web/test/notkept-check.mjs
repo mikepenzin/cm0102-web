@@ -37,7 +37,7 @@ const open = async (ctx, url = BASE) => {
   p.on('pageerror', (e) => check('no page error', false, e.message));
   await p.addInitScript(() => {
     window.__toasts = [];
-    addEventListener('DOMContentLoaded', () => new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.textContent) window.__toasts.push(n.textContent); })
+    addEventListener('DOMContentLoaded', () => new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.textContent) { window.__toasts.push(n.textContent); if (n.textContent === 'Saved in this browser') window.__saidAfter ??= window.__storeDoneAt ?? 'before any write ended'; } })
       .observe(document.getElementById('toasts'), { childList: true }));
   });
   await p.goto(url);
@@ -65,11 +65,11 @@ try {
   {
     const ctx = await browser.newContext({ acceptDownloads: true }), p = await open(ctx);
     await start(p);
-    await p.evaluate(() => { window.__slowStore = 4000; window.__toasts.length = 0; });
+    await p.evaluate(() => { window.__slowStore = 4000; window.__toasts.length = 0; delete window.__storeDoneAt; delete window.__saidAfter; window.__savedAt = Date.now(); });
     await save(p, 'Kept.sav');
     await p.waitForFunction((s) => window.__toasts.includes(s), SAID, { timeout: 25000 }).catch(() => {});
-    const late = await p.evaluate(() => ({ said: window.__toasts.includes('Saved in this browser'), done: window.__storeDoneAt ? Date.now() - window.__storeDoneAt : null }));
-    check('kept: the message comes, and only after the write ended', late.said && late.done !== null && late.done < 1500, JSON.stringify(late));
+    const late = await p.evaluate(() => ({ after: window.__saidAfter, wrote: window.__saidAfter - window.__savedAt }));
+    check('kept: the message comes, and only after the write ended', typeof late.after === 'number' && late.wrote >= 4000, JSON.stringify(late));
     check('kept: no card', await p.locator(CARD).isHidden());
     // 2. The same browser, its room full: not saved, said so, with the download; then room again.
     await p.evaluate(() => { window.__slowStore = 5; window.__toasts.length = 0; });
@@ -77,6 +77,7 @@ try {
     await save(p, 'Full.sav', 9);
     const said = await card(p);
     check('full: the card says it is NOT saved, names the save and the reason', /NOT saved in this browser/.test(said ?? '') && /Full\.sav/.test(said) && /is full/.test(said) && !/Kept\.sav/.test(said), said);
+    check('full: nothing covers its buttons (the tour of a first visit once did)', await p.evaluate(() => [...document.querySelectorAll('#notkept-card button')].every((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; })));
     check('full: never "Saved in this browser"', !(await toasts(p)).includes(SAID), (await toasts(p)).join(' | '));
     if (SHOTS) await p.screenshot({ path: join(SHOTS, 'notkept-full.png') });
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.click(`${CARD} [data-notkept-download]`, { timeout: 5000 }).catch(() => {})]);
@@ -144,7 +145,8 @@ try {
     await breakStore(q, 'UnknownError');
     let hold = true;
     await ctx.route('**/api/saves/**', async (r) => { while (hold) await new Promise((ok) => setTimeout(ok, 100)); await r.continue().catch(() => {}); });
-    await save(q, 'Away.sav', 5);
+    // A real save's header: the server takes nothing else.
+    await q.evaluate(() => { const FS = window.Module.FS, b = FS.readFile('/user/Harbour City 2001-07-14.sav').slice(); b[b.length - 1] = 1; FS.writeFile('/user/Away.sav', b); });
     const first = await card(q);
     check('a member: the card says that Cloud Saves does not have it', /Away\.sav.*Not in Cloud Saves/.test(first ?? ''), first);
     hold = false;
