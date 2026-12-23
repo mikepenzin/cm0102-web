@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC). "Your reports" in Help, Club Legends first. Against claude/error-causes d7a0b5f2, which it stands on.
 
-**Verdict:** ready to merge after C260, a small fix. Nothing on the server's side.
+**Verdict:** ready to merge at 5fcdb7b4 (C260 fixed; first look at 12c2633b).
 
 **Read:** the whole diff, with every new text in the nine tables; answers.js, modal.js. **Run:** the unit tests of myreports, causestate, features, early, i18n and whatsnew (51,
 pass); myreports-check whole (all ok); Help in Chromium with and without the dialog's `toggle` event. **Not run:** the full `npm test`, a real iPhone.
@@ -19,6 +19,15 @@ pass); myreports-check whole (all ok); Help in Chromium with and without the dia
   myreports-check with the event stopped.
 - The live site has the same in answers.js: on those browsers an answer read in Help is not marked as seen, so the dot on Help stays. One
   fix in `openModal` serves both.
+
+### Reviewer verdict (23 December 2026): Fixed
+
+Read at 5fcdb7b4; the fix is inside the merge commit, so I compared that with a plain merge of its two parents. `openModal` tells the dialog's parts itself, and all three parts of Help use it (Your reports, the answers, the line
+about pinching), so the answers' dot is mended on the older browsers too. Help is opened in two places, both with `openModal`. The merge kept every file of both lists of server.mjs, and the storage fix is in.
+
+**Run:** 111 unit tests (pass); myreports-check whole, with its new steps without the event (all ok); tour-check, whatsnew-check and focus-check (all ok).
+
+**The branch at 5fcdb7b4: ready to merge.**
 
 ## Small points (no answer needed)
 
