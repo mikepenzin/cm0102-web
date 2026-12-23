@@ -45,6 +45,10 @@ ones today. I tried a sample Angular screen of ours in Chrome 94 to 113, Firefox
 and 16: it worked in all of them. So probably nobody loses anything, but Angular does not promise it, and it has not been
 tried on a real old iPhone.
 
+**Without a connection.** Windows that moved still open, also for players who have data saving on: the page fetches their files in
+the background once a game is running (about 100 kB once, then a few kB a window, beside a game of 467 MB). One small gap stays: a player who loses the
+connection on their very first visit, before that is done, gets such a window only when the connection is back.
+
 **What I need you to decide** (section 8 has the reasons):
 
 1. **The order**, with the stop after Squad Hub. I recommend yes.
@@ -159,10 +163,10 @@ window, a step is live before the next one starts. The old drawing goes in the s
 
 | Step | Size, risk | What it is | Checks besides section 7's | What the player gains |
 |---|---|---|---|---|
-| **0. Preparation** | middle, low | The stack; the size check for tabs (section 6); a failure on an old browser says so (section 5); `screen-dump.mjs`; the counts of section 5; the owner's iPhone test | app, careers | nothing |
+| **0. Preparation** | middle, low | The stack; the size check for tabs (section 6); a failure on an old browser says so (section 5); the files of moved windows also with data saving on (section 6); `screen-dump.mjs`; the counts of section 5; the owner's iPhone test | app, careers | nothing |
 | **1. Season review** | small, low | review.js:136-333. `feeText` and `SITE` go to a plain file, because the year story imports them (yearcard.js:16); so does what Saves asks to dim its button | review, careers, early, christmas | nothing; the trial tells us the real cost |
 | **2. Squad Hub's state** | middle, middle | `hub.js`: the open file, the changes, Save, the messages. A form handler per tab. Drawing unchanged | editor, scout, ownclub, early | nothing |
-| **3. Clubs** | small, middle | list and panel, 17 rows of the list; the tab that depends least on the others | scout, editor | nothing |
+| **3. Clubs** | small, middle | list and panel, 17 rows of the list; the tab that depends least on the others | scout (editor-check never opens this tab) | nothing |
 | **4. Progress between saves** (new) | middle, low | a tab for an open save (`docs/features/ideas/progress-between-saves/`). Reads only. Makes the shared table | its own; memory with two saves | **who grew, who fell** |
 | **5. Scout and shortlist** | middle, middle | the list moves; the player's form beside it stays plain until step 8 | scout, early | nothing |
 | **6. Staff** | middle, middle | with the inner tabs the player's form will use too | scout, editor | nothing |
@@ -272,12 +276,19 @@ engine has 896 MB. More screens add their code, some tenths of a MB each. The re
 today. **Progress between saves has two saves open at once, and that is the one step where an iPhone could run out:** it must read one, keep
 the few numbers it needs, let it go, and then read the other. Nothing of this is measured on a real iPhone yet, hence the owner's test.
 
-**Without a connection and after an update.** Plain windows are in the page's copy from the first game. Angular files join it 15 s after a
-game is there, in the background, but not with data saving on (loader.js:1565-1590). After an update only files that changed are fetched
-again. A tab older than the server still opens what it kept; what it did not keep gives "The site has a newer
-version…" and New version (appscreens.js:15). So for a window that moved there is a **small new gap: in the first seconds of the first
-visit, or with data saving, it needs the connection.** For Season review and Squad Hub that is fair. For the Saves
-tab it is not, which is why it comes last or never.
+**Without a connection and after an update.** Plain windows are in the page's copy from the first start. The files in `/app/` join it in the
+background, 15 s after a game is there (loader.js:1565-1590). After an update only files that changed are fetched, and the page's copy stays at the
+older release until they are here (`appFilesTaken`, loader.js:1531). A tab older than the server opens what it kept; for what it did not keep it
+says "The site has a newer version…" and offers New version (appscreens.js:15).
+
+*With data saving on nothing is fetched today* (loader.js:1575), and the copy moves on without the files. For Careers, a new screen, that is fair.
+For a window that moved it would take away something players have: without a connection it would open only if they had opened it before, and
+again after each update that changed it. **So the files of a window that moved are fetched with data saving on too** (the orchestrator, 23 December
+2026; review C321): after the game's own files, never before the game has started, and the copy waits for them as it does without data saving. New
+screens stay as they are now. It is built in step 0, with a check: data saving on, a game, no connection, and the window opens; the same after an update.
+
+What stays is a **small gap on the very first visit**: from the start of the game until 15 s after a game is there, a window that moved needs the
+connection. The Saves tab can't have that gap, since its Download is the way out for a save that is not stored; so it comes last or never.
 
 ## 7. How nothing is lost
 
@@ -295,12 +306,12 @@ asks for. For each step:
    removed.
 7. The preview for at least a day, then everyone. A row that is gone or different is a finding, or it is under "Needs the owner".
 
-**Seen while reading, and not to be copied or lost without a word.** These are from the code, not tried; each is a small fix of its own on
-the plain page, before its window moves:
+**Seen while reading, and not to be copied by a move.** All were tried in the browser or read in the text since, and are true. The first three are
+fixed on the branch `claude/dead-sign-in`; the last is still to do:
 
 - "Sign in" on a locked line does nothing in the Online window and on Squad Hub's Staff and Clubs tabs: no handler
   (early.js:29-31; editor.js:464, 615).
-- Two elements have the id `editor-clubs` (index.html:1463 and 1468), so the Club field of a data set's player probably shows no
+- Two elements have the id `editor-clubs` (index.html:1463 and 1468), so the Club field of a data set's player shows no
   suggestions (editor.js:232, 1072).
 - The arrow keys in Squad Hub also count the hidden tabs (editor.js:1320).
 - An upload that is refused says "Data sets below"; the tab is called Databases (upload.js:57, 108, 112).
