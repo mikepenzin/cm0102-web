@@ -3,8 +3,7 @@
 23 December 2026 (UTC), by the fourth reviewer (findings from C400). With changing rules on: every European nation enters Euro qualifying, and the Polish
 Cup's rounds follow the season. Against origin/main (30b37853).
 
-**Verdict:** the code is ready to merge. C401 needs a choice by the orchestrator before the preview gets it: it comes from the preview and the live site running
-different engines on the same cloud saves, and no line of this branch can mend it.
+**Verdict (23 December 2026): ready to merge.** C401 is Accepted. The head 29b606df adds only the played games of 2019, 2024 and 2026 to a note; the review holds for it.
 
 **Read:** the whole diff and both notes; season_cup_engine.c and season_cup_phases.c where the Polish Cup goes through them; in the original 0x57f600,
 0x57d9d0 and its three callers, 0x57dab0, 0x57fd80 to 0x57ff71, 0x5210f0 (what a cup saves), 0x51f890, 0x5d5cc6 (the season change), 0x7c8040.
@@ -44,6 +43,11 @@ linker's warning on both: "relocation against `season_comp_class_count' in read-
 - Fix: an engine that is already out cannot learn it, so it is a matter of the deploy: put this engine on the live site together with the preview or soon after it, and until then no admin
   carries a Polish career of 2004/05 from the preview to the live site. The Euro qualifying has no such problem (the table above).
 
+### Reviewer verdict (23 December 2026): Accepted
+
+On the orchestrator's decision, which takes the deploy way above: the branch goes to the preview; the owner is told not to carry a Polish career of 2004/05 with changing rules from the preview to
+the main site; and this engine goes to the main site in one step with the preview's. It holds as long as that step is made: until then the case stays as described.
+
 ## Points looked at, no finding
 
 - **Old saves, Euro qualifying.** The pool is made once, on the draw day, and freed after it; nothing of it is saved. Before the draw: the new pool. After: the drawn groups, which a save holds as stages. All three callers
@@ -57,5 +61,5 @@ linker's warning on both: "relocation against `season_comp_class_count' in read-
 
 ## What can a player no longer see or do after it?
 
-With changing rules on the Polish Cup loses second legs in most seasons (2002/03 on in the round of 16, 2006/07 on in the final, 2018/19 on in all). That is the owner's
-decision of 22 December, as the note says. Nothing else goes.
+With changing rules on the Polish Cup loses second legs in most seasons (2002/03 on in the round of 16, 2006/07 on in the final, 2018/19 on in all). The note
+calls it the owner's decision of 22 December; the orchestrator says it is part of "Implement all patches features" of that day, not a decision of its own, and puts it to the owner before the main site. Nothing else goes.
