@@ -22,6 +22,10 @@ export const build = CM_BUILD;                         // what built this file: 
 
 let app: Promise<ApplicationRef> | null = null;        // one application, made at the first opening and kept
 
+// The page's thread, which the game and its sound share, gets a turn: without it, making and first drawing a screen are one
+// long stop, a third longer than its longest part (web/test/app-measure.mjs).
+const turn = () => new Promise<void>((r) => setTimeout(r));
+
 // Draws the screen of that name in host and gives back the call that takes it away. data: what belongs to this opening,
 // for a screen that declares it (readonly data = input.required<…>()). ended: closed meanwhile, so it is not made at all.
 export async function openScreen(name: string, host: HTMLElement, page: Page, data?: unknown, ended: () => boolean = () => false): Promise<() => void> {
@@ -29,6 +33,7 @@ export async function openScreen(name: string, host: HTMLElement, page: Page, da
   if (!load) throw new Error(`no Angular screen is called ${name}`);
   app ??= start(page).catch((err) => { app = null; throw err; });
   const [ref, screen] = await Promise.all([app, load()]);
+  await turn();
   if (ended()) return () => {};
   const el = document.createElement('div');
   el.className = 'cm-app';                             // around the component, not on it: its menus and questions come in here too
@@ -37,6 +42,8 @@ export async function openScreen(name: string, host: HTMLElement, page: Page, da
   try {
     c = createComponent(screen, { environmentInjector: ref.injector });    // no hostElement: it would lose the component's own styles
     if (data !== undefined) c.setInput('data', data);
+    await turn();
+    if (ended()) { off(); return () => {}; }
     el.append(c.location.nativeElement);
     host.append(el);
     mount(el);

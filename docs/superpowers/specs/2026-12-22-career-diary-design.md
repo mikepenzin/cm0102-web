@@ -863,5 +863,23 @@ splits inside a slice, names of functions not listed here.
 7. **A trophy can be shown in the wrong season** (C230). Fixed in `career.js` at the start of S2.
 8. **Season review of an Argentine season** shows the December finish only, and counts the matches from January to December,
    so from the second season on two different halves are added together (`Career.seasons` and `windowOf`).
+9. **A year ledger can hold a cup nobody won:** until C264 the first season got the database's trophies of the year the game
+   began. Season review leaves them out now; one that a ledger already has stays there, as a kept cup is only moved, never
+   dropped. The orchestrator's call of 23 December 2026: leave it. How it could be dropped surely, **not built**:
+   - Only in a whole read of the career's own save (the same mark; every league match of the season there), and only in the
+     save's first season.
+   - The save has a row of that competition in its first year (`databaseYear`) with the club in it, and no row with the club
+     in the season's other year.
+   - The club has no match in that competition in that year against the row's other finalist. This is the proof: whoever wins
+     a final in the game has played it. `isFinal` saying no is not enough: a match of two other clubs soon after a real
+     final gives the same answer.
+   - With any of these missing (the save gone, matches missing) the cup stays.
+   - How: `trophies` names such cups beside those it gives; `settle` takes them out as it takes a moved one, without a season
+     to move to, and puts the name in `v`, so that an older page's copy does not bring it back. `v` has won cups only: a lost
+     final would come back from an older page and be dropped again at the next whole read, so either `v` learns them or they
+     stay.
+   - Tests it needs: a real cup of the first autumn stays, also with another tie soon after its final; the same cup won in
+     spring stays; beside the page of 22 December it settles.
+   - A picture or a year story already shared keeps the cup.
 
-1 to 3 and 6 are read from the code, 4 and 5 measured on stand-in saves.
+1 to 3 and 6 are read from the code, 4 and 5 measured on stand-in saves; 9 was seen in real saves (the review's C264).

@@ -31,7 +31,14 @@
 // league match (full) moves such a cup to its season (settle). t on an entry: 2, its trophies are placed by today's rule;
 // 1, read since, but not with every match. v: the trophies moved away from it, so that an older page's copy does not bring
 // one back. o: 1, a save of this career (its mark) has this season, so it is the career's own; without it, it may be another
-// career's of that name, kept before the marks. A page from before keeps the facts and drops t, v and o.
+// career's of that name, kept before the marks. q: the place an older page gave this season, when it is another (career.js
+// wasPos), so that a merge knows that page's entry for the same one. A page from before keeps the facts and drops t, v, o, q.
+// w on a career: the key and mark an older page has it under, as it did not see its first season (career.js older).
+//
+// A league with two tables a season (Argentina; career.js halves): the first half keeps the season's key, the second has
+// "<year>/<club>/2" when the first is the manager's too. A page from before 23 December 2026 kept one entry, with
+// December's finish and the matches of that calendar year. h on an entry: 1 or 2, read whole as that half; it wins over an
+// entry of the same season without h (halved), which keeps the older day and players, and whose cups move as above.
 
 export const LEDGER_VERSION = 1;
 export const FIRST_YEAR = 2026;              // the ledger began in December 2026: its story counts every season before 2027
@@ -44,7 +51,7 @@ export const emptyLedger = () => ({ v: LEDGER_VERSION, careers: {} });
 export const careerKey = (manager, first) => `${manager}|${first}`;
 const MARK = /^[0-9a-f]{8}$/, SPLIT = /~([0-9a-f]{8})$/;
 export const baseOf = (k) => k.replace(SPLIT, '');
-export const seasonKey = (year, clubName) => `${year}/${clubName}`;
+export const seasonKey = (year, clubName, second = false) => `${year}/${clubName}${second ? '/2' : ''}`;
 
 const str = (x) => (typeof x === 'string' ? x.slice(0, NAME) : '');
 const int = (x, max = 1e10) => (Number.isFinite(Number(x)) ? Math.max(-max, Math.min(max, Math.round(Number(x)))) : 0);
@@ -71,33 +78,77 @@ export function factsOf(r) {
   };
 }
 
-// The key of a career ({ manager, first, mark, pos: its first season's place, 0 not known, row: the club's row of its final
-// table or null }) in a ledger. An entry kept before the marks is the career's, unless its first season ended in another
-// place, or its matches (not fewer than the league's) cannot hold the row.
-export function keyIn(ledger, { manager, first, mark = null, pos = 0, row = null }) {
+// The key of a career ({ manager, first, mark, pos: its first season's place, 0 not known, wasPos: career.js, row: the club's
+// row of its final table or null, older: career.js }) in a ledger. An entry kept before the marks is the career's, unless its first season ended
+// in another place, or its matches (not fewer than the league's) cannot hold the row.
+export function keyIn(ledger, { manager, first, mark = null, pos = 0, wasPos = 0, row = null, older = null }) {
   const base = careerKey(manager, first);
   if (!mark) return base;
   const split = `${base}~${mark}`, c = ledger.careers[base];
   if (ledger.careers[split]) return split;
-  if (!c || c.m === mark) return base;
+  if (!c || c.m === mark || (older?.first === first && older.mark && c.m === older.mark)) return base;
   const was = c.s[first]?.f;
-  return c.m || (was?.pos && pos && was.pos !== pos) || (row && was?.record && was.record.p >= row.p && more(row, was.record) < 0) ? split : base;
+  return c.m || (was?.pos && pos && was.pos !== pos && was.pos !== wasPos) || (row && was?.record && was.record.p >= row.p && more(row, was.record) < 0) ? split : base;
 }
 
-// The careers' marks put on the entries that have none yet, and o on their seasons. Returns the number put.
+// The careers' marks put on the entries that have none yet, and o on their seasons; and for a career that begins before the
+// one a page of before kept (career.js older), w: that one's key. Returns the number put.
 export function claim(ledger, careers) {
   let n = 0;
   for (const c of careers) {
     const k = keyIn(ledger, c), e = ledger.careers[k];
     if (!c.mark || !e) continue;
-    if (!e.m && !SPLIT.test(k)) { e.m = c.mark; n++; }
+    n += rightPlaces(e, c);
+    if (e.m !== c.mark && !SPLIT.test(k)) { e.m = c.mark; n++; }
     for (const s of c.seasons ?? []) {
-      const sk = seasonKey(s.year, s.clubName), was = e.s[sk];
-      if (!s.running && was && !was.o && !another({ pos: s.pos, compName: s.compName }, was.f)) { e.s[sk] = { ...was, o: 1 }; n++; }
+      const sk = seasonKey(s.year, s.clubName, s.second), was = e.s[sk];
+      if (!s.running && was && !was.o && !another({ f: { pos: s.pos, compName: s.compName }, h: s.half }, was)) { e.s[sk] = { ...was, o: 1 }; n++; }
     }
+    if (c.older?.mark) n += takeOver(ledger, e, k, `${c.older.first}~${c.older.mark}`);
   }
   return n;
 }
+
+// A season for which an older page gives another place (career.js wasPos: Poland's autumn group, December's of a manager who
+// came in January) gets that one as q, so that a merge knows that page's entry for the same season; and one kept with the
+// place of Poland's autumn the final table's. Returns the number changed.
+function rightPlaces(e, c) {
+  let n = 0;
+  for (const s of c.seasons ?? []) {
+    const sk = seasonKey(s.year, s.clubName, s.second), was = e.s[sk];
+    if (s.running || !was || !s.wasPos || s.wasPos === s.pos || (was.f.compName && was.f.compName !== s.compName)) continue;
+    const next = { ...was, ...placeBefore(s.wasPos), f: s.unwritten && was.f.pos === s.wasPos ? { ...was.f, pos: s.pos } : was.f };
+    if (!sameLedger(next, was)) { e.s[sk] = next; n++; }
+  }
+  return n;
+}
+
+// The entry under w ("<first season>~<mark>") is an older page's of the same career, which has fewer seasons: the career c (key
+// k) takes over the days and what that page had read. It stays, as an older page would write it again; careersOfYear counts
+// a season that both have once (olderOf).
+function takeOver(ledger, c, k, w) {
+  let n = 0;
+  if (c.w !== w) { c.w = w; n++; }
+  for (const was of olderOf(ledger, k)) {
+    for (const [sk, e] of Object.entries(c.s)) {
+      const o = was.s[sk];
+      if (!o || another(e, o)) continue;
+      const both = join(o, e), one = both && !both.ask.length ? both.e : e.p === 1 && o.p !== 1 ? { ...o, d: e.d } : e;
+      const next = { ...one, d: [e.d, o.d].sort()[0], ...(e.o ? { o: 1 } : {}) };
+      if (!sameLedger(next, e)) { c.s[sk] = next; n++; }
+    }
+    // What was finished before a season that page saw was finished by then.
+    const days = Object.entries(c.s).sort(([p], [q]) => byTime(partsOfKey(q), partsOfKey(p)));
+    days.reduce((day, [sk, e]) => { if (e.d > day) { c.s[sk] = { ...e, d: day }; n++; } return c.s[sk].d; }, '9999');
+  }
+  return n;
+}
+const olderOf = (ledger, k) => {
+  const w = ledger.careers[k]?.w, cut = w?.lastIndexOf('~') ?? -1;
+  if (cut < 0) return [];
+  const base = `${k.slice(0, k.indexOf('|'))}|${w.slice(0, cut)}`, mark = w.slice(cut + 1), b = ledger.careers[base];
+  return [b && (!b.m || b.m === mark) ? b : null, ledger.careers[`${base}~${mark}`]].filter((x) => x && x !== ledger.careers[k]);
+};
 
 // For a ledger from before the marks, once: a career that was mixed into another's entry takes the earlier day which that
 // entry has for the same season, so that a season seen in an earlier year never counts in this one.
@@ -112,6 +163,8 @@ export function takeOldDays(ledger) {
 
 // A ledger as the page and the cloud keep it: anything else dropped (a wrong field, a bad day, a key too long), and
 // within the limits (the careers and seasons seen first kept). Throws only for what is not a ledger at all.
+// q of an entry: the place an older page gave the season, when it is another.
+const placeBefore = (...q) => { const p = q.map((x) => int(x, 999)).find((x) => x > 0); return p ? { q: p } : {}; };
 const movedOf = (...lists) => {
   const v = [...new Set(lists.flatMap((x) => (Array.isArray(x) ? x : [])).filter((c) => typeof c === 'string' && c && c.length <= 100))].sort().slice(0, 10);
   return v.length ? { v } : {};
@@ -127,11 +180,12 @@ export function cleanLedger(x) {
     const s = {}, r = {};
     for (const [sk, e] of Object.entries(obj(c.s) ? c.s : {})) {
       if (seasons >= MAX_SEASONS || sk.length > 100 || !obj(e) || !DAY.test(e.d)) continue;
-      s[sk] = { d: e.d, f: factsOf(e.f), ...(e.p === 1 ? { p: 1 } : e.t === 1 || e.t === 2 ? { t: e.t } : {}), ...(e.o === 1 ? { o: 1 } : {}), ...movedOf(e.v) };
+      s[sk] = { d: e.d, f: factsOf(e.f), ...(e.p === 1 ? { p: 1 } : e.t === 1 || e.t === 2 ? { t: e.t } : {}),
+        ...(e.p !== 1 && (e.h === 1 || e.h === 2) ? { h: e.h } : {}), ...(e.o === 1 ? { o: 1 } : {}), ...placeBefore(e.q), ...movedOf(e.v) };
       seasons++;
     }
     for (const [sk, d] of Object.entries(obj(c.r) ? c.r : {})) if (sk.length <= 100 && DAY.test(d) && Object.keys(r).length < 100) r[sk] = d;
-    if (Object.keys(s).length || Object.keys(r).length) out.careers[k] = { s, r, ...(MARK.test(c.m) ? { m: c.m } : {}) };
+    if (Object.keys(s).length || Object.keys(r).length) out.careers[k] = { s, r, ...(MARK.test(c.m) ? { m: c.m } : {}), ...(typeof c.w === 'string' && c.w.length <= 120 && SPLIT.test(c.w) ? { w: c.w } : {}) };
   }
   return out;
 }
@@ -151,14 +205,17 @@ function more(x, y) {
 // (a light read has neither). loose: a place not known counts as the same.
 const sameSeason = (x, y, loose = false) => (x.pos === y.pos || (loose && !(x.pos && y.pos))) && (!x.compName || !y.compName || x.compName === y.compName)
   && (!x.record || !y.record || Object.keys(x.record).every((k) => x.record[k] === y.record[k]));
-// Whether the facts of one season key are surely of two seasons (two careers with one name, or a season played again):
-// another place or league, or matches of which neither can be an early read of the other.
-const another = (x, y) => Boolean((x.pos && y.pos && x.pos !== y.pos) || (x.compName && y.compName && x.compName !== y.compName)
+// Whether two entries of one season key are surely of two seasons (two careers with one name, or a season played again): another
+// place (an entry from before the halves has December's, so not against a second half) or league, or matches of which neither
+// can be an early read of the other.
+const another = ({ f: x, h, q }, { f: y, h: g, q: r }) => Boolean((x.pos && y.pos && x.pos !== y.pos && x.pos !== r && y.pos !== q && (h === g || (h !== 2 && g !== 2))) || (x.compName && y.compName && x.compName !== y.compName)
   || (x.record && y.record && more(x.record, y.record) < 0 && more(y.record, x.record) < 0));
+// Whether two entries are of one season, one of them perhaps from before the halves.
+const oneSeason = (x, y) => sameSeason(x.f, y.f) || (Boolean(x.h) !== Boolean(y.h) && x.p !== 1 && y.p !== 1 && halved(x.h ? x : y, x.h ? y : x) !== null);
 // The other careers of the same name and first club as the one under key k.
 const apart = (ledger, k) => Object.entries(ledger.careers).filter(([x]) => x !== k && baseOf(x) === baseOf(k)).map(([, c]) => c);
 // Whether the season kept under k is another career's, which has it in its own entry with the same facts.
-export const isOthers = (ledger, k, sk) => { const e = ledger.careers[k]?.s[sk]; return Boolean(e?.f.record) && apart(ledger, k).some((o) => o.s[sk]?.f.record && sameSeason(o.s[sk].f, e.f)); };
+export const isOthers = (ledger, k, sk) => { const e = ledger.careers[k]?.s[sk]; return Boolean(e?.f.record) && apart(ledger, k).some((o) => o.s[sk]?.f.record && oneSeason(o.s[sk], e)); };
 const best = (x, y, by) => (!x || !y ? x ?? y : by(y) > by(x) ? y : x);
 const hasCup = (list, x) => list.some((y) => y.compName === x.compName && y.won === x.won);
 
@@ -167,11 +224,11 @@ const hasCup = (list, x) => list.some((y) => y.compName === x.compName && y.won 
 // later one. ask: the trophies of the older rule that today's does not have there; they stay in f until settle finds
 // them in their season. older: whose they are, x or y.
 function join(x, y) {
-  if (x.p === 1 || y.p === 1 || !sameSeason({ ...x.f, record: null }, { ...y.f, record: null }, true)) return null;
+  if (x.p !== 1 && y.p !== 1 && Boolean(x.h) !== Boolean(y.h)) return halved(x.h ? x : y, x.h ? y : x);
+  if (x.p === 1 || y.p === 1 || x.h !== y.h || !sameSeason({ ...x.f, record: null }, { ...y.f, record: null }, true)) return null;
   const n = !x.f.record ? (y.f.record ? 1 : -1) : more(x.f.record, y.f.record);        // y's matches: more 1, the same 0
   const fewer = n < 0 && more(y.f.record, x.f.record) > 0;                              // or fewer
   if (n < 0 && !fewer) return null;
-  const theirs = (e, o) => (e.t ? e.f.trophies : e.f.trophies.filter((z) => !(z.won && o.v?.includes(z.compName))));   // not one moved away
   const f = { ...x.f }, a = theirs(x, y), b = theirs(y, x);
   if (n > 0 || fewer) {
     const [late, early] = fewer ? [x.f, y.f] : [y.f, x.f];
@@ -192,38 +249,66 @@ function join(x, y) {
   else if (n === 0) { t = Math.max(x.t ?? 0, y.t ?? 0); f.trophies = a; }
   else { const all = [...a, ...b.filter((z) => !hasCup(a, z))]; f.trophies = all.filter((z) => z.won || !all.some((w) => w.won && w.compName === z.compName)); }
   f.trophies = [...f.trophies].sort((p, q) => q.won - p.won);
-  return { e: { d: x.d < y.d ? x.d : y.d, f, ...(t ? { t } : {}), ...(x.o || y.o ? { o: 1 } : {}), ...movedOf(x.v, y.v) }, ask, older: now === a ? y : x };
+  return { e: { d: x.d < y.d ? x.d : y.d, f, ...(t ? { t } : {}), ...(x.o || y.o ? { o: 1 } : {}), ...(x.h ? { h: x.h } : {}), ...placeBefore(x.q, y.q), ...movedOf(x.v, y.v) }, ask, older: now === a ? y : x };
+}
+
+const theirs = (e, o) => (e.t ? e.f.trophies : e.f.trophies.filter((z) => !(z.won && o.v?.includes(z.compName))));   // e's, not one moved away from o
+
+// The same of an entry read whole as a half (h) and one of the season from before the halves, or an early read of the half.
+// null when the older one is not surely of this season: one's matches must hold the other's.
+function halved(half, was) {
+  const x = half.f, y = was.f;
+  if ((x.compName && y.compName && x.compName !== y.compName) || (half.h === 1 && x.pos && y.pos && x.pos !== y.pos)) return null;
+  if (y.record && more(x.record, y.record) < 0 && more(y.record, x.record) < 0) return null;
+  const ask = theirs(was, half).filter((z) => !hasCup(x.trophies, z));
+  const f = { ...x, trophies: [...x.trophies, ...ask].sort((p, q) => q.won - p.won), playerOfSeason: y.playerOfSeason ?? x.playerOfSeason,
+    topScorer: best(y.topScorer, x.topScorer, (p) => p.goals ?? 0), signing: best(y.signing, x.signing, (p) => p.fee ?? 0), sale: best(y.sale, x.sale, (p) => p.fee ?? 0) };
+  return { e: { d: half.d < was.d ? half.d : was.d, f, ...(half.t ? { t: half.t } : {}), h: half.h, ...(half.o || was.o ? { o: 1 } : {}), ...placeBefore(half.q, was.q), ...movedOf(half.v, was.v) }, ask, older: was };
 }
 
 // The trophies asked about by join, [[season key, ask, had]] of a career's seasons s (had: the seasons as the older reading
-// had them). Each goes from there only for a season that gains it: the one before or after at the same club, or the next
-// one along seasons in a row that had it and have it. A season gains one once, so two cups never become one. Else it
-// stays, and the season is asked again another time. sure: Map of season key -> the competitions whose finals the read has all
-// placed, as a function: a cup of these that no season gains, but the one before or after has, was kept twice and goes
-// (review C259).
+// had them). Each goes from there only for a season that gains it: one of the year before or after at the same club (or the
+// other half), or the next one along seasons in a row that had it and have it. A season gains one once, so two cups never
+// become one. Else it stays, and the season is asked again another time.
+// sure: Map of season key -> the competitions whose finals the read has all placed, as a function: a cup of these that no
+// season gains, but the one before or after has, was kept twice and goes (review C259).
 function settle(s, asked, sure = new Map()) {
   const gained = new Set(), stays = new Map(asked.map(([sk, ask]) => [sk, ask]));
-  const today = (k, x) => s[k]?.t === 2 && hasCup(s[k].f.trophies, x) && !(stays.has(k) && hasCup(stays.get(k), x));
-  for (const [sk, ask, had] of [...asked].sort(([p], [q]) => (p < q ? -1 : 1))) {
-    const cut = sk.indexOf('/'), club = sk.slice(cut), moved = [];
+  const placed = new Set(Object.keys(s).filter((k) => s[k].t === 2));        // before a season that keeps one loses its t
+  const today = (k, x) => placed.has(k) && hasCup(s[k].f.trophies, x) && !(stays.has(k) && hasCup(stays.get(k), x));
+  const inTime = Object.keys(s).map(partsOfKey).sort(byTime);
+  for (const [sk, ask, had] of [...asked].sort(([p], [q]) => byTime(partsOfKey(p), partsOfKey(q)))) {
+    const from = partsOfKey(sk), moved = [], club = inTime.filter((k) => k.club === from.club), i = club.findIndex((k) => k.key === sk);
     for (const x of ask) {
-      const year = Number(sk.slice(0, cut)), count = moved.length;
+      let to = null;
       for (const step of [-1, 1]) {
-        let y = year + step;
-        while (today(`${y}${club}`, x) && had[`${y}${club}`] && hasCup(had[`${y}${club}`].f.trophies, x)) y += step;
-        const id = `${y}${club}|${x.compName}|${x.won}`;
-        if (today(`${y}${club}`, x) && !gained.has(id)) { gained.add(id); moved.push(x); break; }
+        for (let j = i + step, last = from.year; !to && club[j] && Math.abs(club[j].year - last) <= 1; j += step) {
+          const { key, year } = club[j];
+          if (!today(key, x)) continue;
+          if (had[key] && hasCup(had[key].f.trophies, x)) last = year;
+          else if (!gained.has(`${key}|${x.compName}|${x.won}`)) to = key;
+          else break;
+        }
+        if (to) break;
       }
-      if (moved.length === count && sure.get(sk)?.(x.compName) && [year - 1, year + 1].some((y) => today(`${y}${club}`, x))) moved.push(x);
+      if (to) { gained.add(`${to}|${x.compName}|${x.won}`); moved.push(x); }
+      else if (sure.get(sk)?.(x.compName) && [club[i - 1], club[i + 1]].some((n) => n && Math.abs(n.year - from.year) <= 1 && today(n.key, x))) moved.push(x);
     }
     const e = s[sk];
     s[sk] = { ...e, f: { ...e.f, trophies: e.f.trophies.filter((x) => !hasCup(moved, x)) }, ...movedOf(e.v, moved.filter((x) => x.won).map((x) => x.compName)) };
     if (moved.length < ask.length) delete s[sk].t;
   }
 }
+// A season's key as { key, year, club, half: 2 a second half }, and their order in time.
+const partsOfKey = (key) => { const cut = key.indexOf('/'), two = key.endsWith('/2'); return { key, year: Number(key.slice(0, cut)), club: key.slice(cut + 1, two ? -2 : undefined), half: two ? 2 : 1 }; };
+const byTime = (a, b) => a.year - b.year || a.half - b.half || (a.key < b.key ? -1 : 1);
 
-// Whether a whole read could tell more of a season than its entry e has: games, the season's matches in the save now.
-export const wantsRead = (e, games = 0) => !e || e.p === 1 || !e.f.record || !e.t || games > e.f.record.p;
+// Whether a whole read could tell more of a season than its entry e has: games, the season's matches in the save now;
+// half: the half it is (career.js), and the entry may be from before the halves.
+export const wantsRead = (e, games = 0, half = 0) => !e || e.p === 1 || !e.f.record || !e.t || games > e.f.record.p || (half > 0 && !e.h && e.t === 2);
+
+// An entry with the place that o knows an older page gave this season (q): the same season, with o's place.
+const placed = (e, o) => (o.q && !e.q && e.f.pos === o.q && !another(e, o) ? { ...e, f: { ...e.f, pos: o.f.pos }, q: o.q } : e);
 
 // Two ledgers (two devices, or this browser's and the cloud's) as one: per season the earliest day wins, with its facts
 // (on the same day, a's); whole facts of one season, one read later than the other, are joined. Where the two gave one key to
@@ -238,7 +323,7 @@ export function mergeLedgers(a, b) {
     if (has(`${k}~${m}`)) return `${k}~${m}`;
     const other = [a, b].map((l) => l?.careers?.[k]?.m).find((x) => x && x !== m), first = k.slice(k.indexOf('|') + 1);
     const [x, y] = [a, b].map((l) => l?.careers?.[k]);
-    if (x && y && Boolean(x.m) !== Boolean(y.m) && x.s?.[first] && y.s?.[first] && another(x.s[first].f, y.s[first].f)) return `${k}~${m}`;
+    if (x && y && Boolean(x.m) !== Boolean(y.m) && x.s?.[first] && y.s?.[first] && another(x.s[first], y.s[first])) return `${k}~${m}`;
     return other && other < m && !has(`${k}~${other}`) ? `${k}~${m}` : k;
   };
   const asked = new Map(), from = new Map(), sure = (e) => (e.o ? (e.t === 2 ? 2 : 1) : 0);  // from: the seasons an entry came with, of its own ledger
@@ -246,20 +331,21 @@ export function mergeLedgers(a, b) {
     for (const [there, c] of Object.entries(l?.careers ?? {})) {
       const mine = keyFor(there, c.m), o1 = out.careers[mine] ??= { s: {}, r: {} };
       if (c.m && mine === there) o1.m = c.m;
+      if (c.w && !o1.w) o1.w = c.w;
       for (const [sk, e] of Object.entries(c.s ?? {})) {
         const k = e.o ? mine : there, o = out.careers[k] ??= { s: {}, r: {} };
         const was = o.s[sk];
         if (!was) { o.s[sk] = e; from.set(e, c.s); continue; }
-        const first = e.d < was.d ? e : was, other = first === e ? was : e, both = join(first, other);
+        const mineNow = placed(e, was), wasNow = placed(was, e), first = e.d < was.d ? mineNow : wasNow, other = first === mineNow ? wasNow : mineNow, both = join(first, other);
         if (both) {
           o.s[sk] = both.e;
-          if (both.ask.length) asked.set(k, [...(asked.get(k) ?? []), [sk, both.ask, both.older === e ? c.s : from.get(was) ?? {}]]);
+          if (both.ask.length) asked.set(k, [...(asked.get(k) ?? []), [sk, both.ask, both.older === mineNow ? c.s : from.get(was) ?? {}]]);
           continue;
         }
         // A finished season never changes: the earliest day, with the facts of the career's own, or of whichever has them whole.
         // A page from before takes the whole facts, always: so light ones give way here too, or the two would never settle.
-        if (first.p === other.p && sure(first) !== sure(other) && another(first.f, other.f)) o.s[sk] = sure(first) > sure(other) ? first : { ...other, d: first.d };
-        else o.s[sk] = { ...(first.p === 1 && other.p !== 1 ? { ...other, d: first.d } : first), ...((first.o || other.o) && !another(first.f, other.f) ? { o: 1 } : {}) };
+        if (first.p === other.p && sure(first) !== sure(other) && another(first, other)) o.s[sk] = sure(first) > sure(other) ? first : { ...other, d: first.d };
+        else o.s[sk] = { ...(first.p === 1 && other.p !== 1 ? { ...other, d: first.d } : first), ...(another(first, other) ? {} : { ...(first.o || other.o ? { o: 1 } : {}), ...placeBefore(first.q, other.q) }) };
       }
       for (const [sk, d] of Object.entries(c.r ?? {})) if (!o1.r[sk] || d < o1.r[sk]) o1.r[sk] = d;
     }
@@ -278,7 +364,7 @@ export function unseen(ledger, careers) {
   for (const c of careers) {
     const k = keyIn(ledger, c), known = ledger.careers[k];
     for (const s of c.seasons) {
-      const sk = seasonKey(s.year, s.clubName);
+      const sk = seasonKey(s.year, s.clubName, s.second);
       if (s.running) { if (!known?.r?.[sk]) runs.push({ career: k, key: sk }); }
       else if (!known?.s?.[sk]) finished.push({ career: k, key: sk, id: c.id, year: s.year, season: s });
     }
@@ -293,7 +379,7 @@ export function record(ledger, { seasons = [], runs = [] }, day) {
   let added = 0;
   for (const s of seasons) {
     const c = ledger.careers[s.career] ??= { s: {}, r: {} };
-    if (!c.s[s.key]) { c.s[s.key] = { d: day, f: factsOf(s.facts), ...(s.partial ? { p: 1 } : {}) }; added++; }
+    if (!c.s[s.key]) { c.s[s.key] = { d: dayFor(c, s.key, day), f: factsOf(s.facts), ...(s.partial ? { p: 1 } : {}) }; added++; }
   }
   for (const s of runs) {
     const c = ledger.careers[s.career] ??= { s: {}, r: {} };
@@ -302,40 +388,52 @@ export function record(ledger, { seasons = [], runs = [] }, day) {
   return added;
 }
 
+// The day of a season first seen on day: a second half that a page from before the halves passed over was finished before the
+// seasons after it, so its day is no later than theirs.
+function dayFor(c, key, day) {
+  const me = partsOfKey(key);
+  if (me.half < 2) return day;
+  const later = [...Object.entries(c.s).map(([k, e]) => [k, e.d]), ...Object.entries(c.r)].filter(([k]) => partsOfKey(k).year > me.year).map(([, d]) => d);
+  return [day, ...later].sort()[0];
+}
+
 // The whole facts of seasons a player's own open read (the year card's careers, careersOf's shape: [{ manager, first,
 // seasons: [review or { running }] }]): a season recorded light gets them and keeps its day; one not recorded yet is
 // recorded on day with them; one with whole facts gets what is new (join). Returns the number changed.
 export function fill(ledger, careers, day) {
   let changed = 0;
   for (const c of careers) {
-    let k = keyIn(ledger, { pos: c.seasons.at(-1)?.pos, ...c });
+    let k = keyIn(ledger, { ...placeOf(c), ...c });
+    if (c.mark && ledger.careers[k]) changed += rightPlaces(ledger.careers[k], c);
+    const read = (r) => { const whole = Boolean(r.full && c.mark); return { f: factsOf(r), t: whole ? 2 : 1, ...(whole && r.half ? { h: r.half } : {}), ...(c.mark ? { o: 1, ...placeBefore(r.wasPos !== r.pos && r.wasPos) } : {}) }; };   // a cup moves only in a career surely the same, a half read in full
     // The kept entry turns out to be another career's: it stays, with no mark, and this one gets its own.
-    const start = c.seasons.find((r) => !r.running && seasonKey(r.year, r.clubName) === c.first), kept = ledger.careers[k];
-    if (c.mark && start?.full && kept && !SPLIT.test(k) && kept.s[c.first] && another(kept.s[c.first].f, factsOf(start))) { delete kept.m; k = `${k}~${c.mark}`; }
+    const start = c.seasons.find((r) => !r.running && seasonKey(r.year, r.clubName, r.second) === c.first), kept = ledger.careers[k];
+    if (c.mark && start?.full && kept && !SPLIT.test(k) && kept.s[c.first] && another(kept.s[c.first], read(start))) { delete kept.m; k = `${k}~${c.mark}`; }
     const asked = [], before = new Map(), sure = new Map(), had = { ...ledger.careers[k]?.s };
+    // The latest first, so that a second half passed over finds the days of the seasons after it.
     for (const r of c.seasons) {
       if (r.running) continue;
-      const sk = seasonKey(r.year, r.clubName), e = ledger.careers[k]?.s?.[sk];
-      const now = { d: e?.d ?? day, f: factsOf(r), t: r.full && c.mark ? 2 : 1, ...(c.mark ? { o: 1 } : {}) };        // a cup moves only in a career surely the same
+      const sk = seasonKey(r.year, r.clubName, r.second), e = ledger.careers[k]?.s?.[sk], now = { d: e?.d ?? day, ...read(r) };
       sure.set(sk, (name) => now.t === 2 && !r.unplaced?.includes(name));
-      if (e && now.t === 2 && isOthers(ledger, k, sk) && !sameSeason(e.f, now.f)) { ledger.careers[k].s[sk] = now; changed++; continue; }
+      if (e && now.t === 2 && isOthers(ledger, k, sk) && !oneSeason(e, now)) { ledger.careers[k].s[sk] = now; changed++; continue; }
       if (e && e.p !== 1) {
         // A read with fewer matches than the kept one, or of another season, changes nothing (t: it was read).
-        const both = !e.f.record || more(e.f.record, now.f.record) >= 0 ? join(e, now) : null;
+        const both = !e.f.record || (now.h && !e.h) || more(e.f.record, now.f.record) >= 0 ? join(e, now) : null;
         before.set(sk, e);
-        ledger.careers[k].s[sk] = both ? { ...both.e, t: both.e.t ?? 1 } : { ...e, t: e.t ?? 1 };
+        ledger.careers[k].s[sk] = both ? { ...both.e, t: both.e.t ?? 1 } : { ...e, t: r.half && !e.h ? 1 : e.t ?? 1 };
         if (both?.ask.length) asked.push([sk, both.ask, had]);
         continue;
       }
       if (!e) record(ledger, { seasons: [{ career: k, key: sk, facts: r }] }, day);
-      ledger.careers[k].s[sk] = now;
+      ledger.careers[k].s[sk] = { ...now, d: ledger.careers[k].s[sk].d };
       changed++;
     }
     if (asked.length) settle(ledger.careers[k].s, asked, sure);
     for (const [sk, e] of before) changed += !sameLedger(e, ledger.careers[k].s[sk]);
   }
-  return changed + claim(ledger, careers.map((c) => ({ pos: c.seasons.at(-1)?.pos, ...c })));
+  return changed + claim(ledger, careers.map((c) => ({ ...placeOf(c), ...c })));
 }
+const placeOf = (c) => ({ pos: c.seasons.at(-1)?.pos, wasPos: c.seasons.at(-1)?.wasPos });
 
 // Whether a day belongs to a year's story: the first year (the ledger's start) takes every day up to its end, as
 // "before"; a later year only its own days.
@@ -353,14 +451,20 @@ function wholeOf(ledger, k, sk) {
 // seen finished in that year (their facts), and as running those first seen running in it and not finished in it.
 export function careersOfYear(ledger, year) {
   const out = [];
+  const owned = new Map();                            // an older page's entry -> the careers that took it over (claim)
+  for (const k of Object.keys(ledger.careers)) for (const was of olderOf(ledger, k)) owned.set(was, [...(owned.get(was) ?? []), ledger.careers[k]]);
+  // An entry with running seasons only, all of which another career of that name has that began earlier: a page from before
+  // looked at that career when no finish of it was written (Croatia, career.js unwritten), so it is that one.
+  const began = (k, c, first) => !Object.keys(c.s).length && Object.entries(ledger.careers).some(([x, o]) => o !== c && x.slice(0, x.indexOf('|')) === k.slice(0, k.indexOf('|'))
+    && Object.keys(o.s).some((sk) => partsOfKey(sk).year < partsOfKey(first).year) && Object.keys(c.r).every((sk) => o.s[sk] || o.r[sk]));
   for (const [k, c] of Object.entries(ledger.careers)) {
     // What an entry holds of another career of that name, which has it itself, counts there, once: any season of an entry with
     // no mark, else one that is not surely its own (o).
-    const others = apart(ledger, k), at = k.indexOf('|'), first = baseOf(k).slice(at + 1), marked = c.m || SPLIT.test(k);
-    const there = (sk, e) => others.some((o) => o.s[sk] && (marked ? !e.o && o.s[sk].o && sameSeason(o.s[sk].f, e.f) : !another(o.s[sk].f, e.f)));
+    const owners = owned.get(c) ?? [], others = apart(ledger, k), at = k.indexOf('|'), first = baseOf(k).slice(at + 1), marked = c.m || SPLIT.test(k);
+    const there = (sk, e) => owners.some((o) => o.s[sk] && !another(o.s[sk], e)) || others.some((o) => o.s[sk] && (marked ? !e.o && o.s[sk].o && oneSeason(o.s[sk], e) : !another(o.s[sk], e)));
     const finished = Object.entries(c.s).filter(([sk, e]) => inYear(e.d, year) && !there(sk, e));
-    const running = Object.entries(c.r).filter(([sk, d]) => inYear(d, year) && !finished.some(([fk]) => fk === sk) && (marked || !others.some((o) => o.r[sk] || o.s[sk])));
-    if (!finished.length && !running.length) continue;
+    const running = Object.entries(c.r).filter(([sk, d]) => inYear(d, year) && !finished.some(([fk]) => fk === sk) && (marked || !others.some((o) => o.r[sk] || o.s[sk])) && !owners.some((o) => o.r[sk] || o.s[sk]));
+    if (!finished.length && (!running.length || began(k, c, first))) continue;
     out.push({ manager: k.slice(0, at), first, mark: k, seasons: [
       ...running.map(([sk]) => ({ running: true, year: Number(sk.slice(0, sk.indexOf('/'))), clubName: sk.slice(sk.indexOf('/') + 1) })),
       ...finished.map(([sk, e]) => (e.p === 1 ? wholeOf(ledger, k, sk) ?? { ...e.f, partial: true } : e.f)).sort((a, b) => b.year - a.year)] });
