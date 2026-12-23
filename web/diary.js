@@ -364,7 +364,7 @@ export function careerView(rec, chosen = null) {
   path.forEach((key, i) => {
     const s = rec.s[key], r = resultsOn(rec, key, path[i + 1]);
     for (let y = prev ? prev.y + 1 : s.y; y < s.y && y <= prev.y + GAP; y++) {
-      strip.push({ year: y, gap: true });
+      strip.push({ year: y, label: seasonName(y), gap: true });
       seasons.push({ gap: true, year: y, label: seasonName(y) });
     }
     // The titles and cups, and the milestones they and the matches make.
@@ -410,9 +410,9 @@ export function careerView(rec, chosen = null) {
     const results = Boolean(r.unread || r.again);
     const more = !first && !s.ppl?.done;
     if (more || results) wants.push({ key, year: s.y, people: more, results, read: s.ppl?.g ?? 0, from: putAway(s) });
-    const note = rec.n[key];
-    strip.push({ year: s.y, half: s.h ?? null, pos: s.pos, champions: title, moved: Boolean(prev) && !same });
-    seasons.push({ key, year: s.y, label: s.fin[0] === s.y && s.fin[1] < 170 ? String(s.y) : seasonName(s.y), half: s.h ?? null, fin: s.fin, early: Boolean(!first && s.ppl && !s.ppl.done), club: comp(s.club), comp: comp(s.comp), pos: s.pos,
+    const note = rec.n[key], label = s.fin[0] === s.y && s.fin[1] < 170 ? String(s.y) : seasonName(s.y);
+    strip.push({ year: s.y, label, half: s.h ?? null, pos: s.pos, champions: title, moved: Boolean(prev) && !same });
+    seasons.push({ key, year: s.y, label, half: s.h ?? null, fin: s.fin, early: Boolean(!first && s.ppl && !s.ppl.done), club: comp(s.club), comp: comp(s.comp), pos: s.pos,
       champions: title,
       league: s.lg ? { p: s.lg[0], w: s.lg[1], d: s.lg[2], l: s.lg[3], gf: s.lg[4], ga: s.lg[5], pts: s.lg[6] } : null,
       results: r.res ? { value: { w: r.res.rec[0], d: r.res.rec[1], l: r.res.rec[2], gf: r.res.rec[3], ga: r.res.rec[4], over: r.over,

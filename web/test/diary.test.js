@@ -74,6 +74,7 @@ test('diary: another club, a year out, a club managed twice', () => {
   const v = careerView(rec);
   assert.deepEqual(v.clubs.map((c) => [c.name, c.from, c.to]), [['Leeds United', 2001, 2003], ['Real Betis', 2004, 2005], ['Leeds United', 2005, 2006]]);
   assert.deepEqual(v.strip.map((x) => (x.gap ? 'gap' : `${x.pos}${x.moved ? ' moved' : ''}`)), ['5', '3', 'gap', '9 moved', '5 moved']);
+  assert.deepEqual(v.strip.map((x) => x.label), v.seasons.map((s) => s.label).reverse(), 'each box has its season\'s name, a year with none finished too');
   assert.deepEqual(v.seasons.map((s) => [s.label, Boolean(s.gap)]), [['2005/06', false], ['2004/05', false], ['2003/04', true], ['2002/03', false], ['2001/02', false]]);
 });
 
@@ -444,6 +445,7 @@ test('diary: Brazil: a season that ends in May of its own year has that year for
   let rec = see(null, [state, national]); for (const s of [state, national]) rec = addPeople(rec, k(s), who).rec;
   const v = careerView(rec);
   assert.deepEqual(v.seasons.map((s) => [s.label, s.topScorer.unsure]), [['2002/03', 'goals'], ['2002', 'goals']]);
+  assert.deepEqual(v.strip.map((x) => x.label), ['2002', '2002/03']);
   assert.equal(v.hall.goals[0].goals, 58, 'counted once');
   // Two halves of a state, and the national league after them: the records are of all three.
   const h1 = season(2002, { fin: [2002, 72], gf: 20, seed: 5, half: 1 }), h2 = season(2002, { fin: [2002, 120], gf: 40, seed: 6, half: 2 });
