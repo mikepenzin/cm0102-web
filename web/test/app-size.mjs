@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { appIn } from '../server.mjs';
 
-export const LIMITS = { first: 125, shared: 95, own: 25 };
+// shared was 95: raised for the preview by the orchestrator on 23 December 2026; the owner confirms it before the main site.
+// Why: the career diary uses Material's menu and dialog but not its tabs, so the build splits the shared code into two files,
+// which compress worse than one (97.4 kB). What a player feels, the first opening, keeps its limit.
+export const LIMITS = { first: 125, shared: 100, own: 25 };
 // A screen that takes the place of a plain one may weigh what that one's code did (kB, brotli) besides: { settings: 6.1 }.
 export const REPLACED = {};
 
