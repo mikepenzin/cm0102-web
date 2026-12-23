@@ -277,7 +277,7 @@ try {
     await p.click('#review .rv-seasons li:nth-child(2) button');
     const line = await last('#review [data-unsure]'), note = await last('#review [data-unsure-players]');
     check('an old season with players gone: the top scorer stays, marked not certain with the goals found, and the facts about players too',
-      /Del Piero, 20 goals/.test(await p.textContent('#review-body')) && /Not certain: .* 20 league goals, the table has 70\./.test(line) && /are not certain\.$/.test(note), `${line} | ${note}`);
+      /Del Piero, 20 goals/.test(await p.textContent('#review-body')) && /Not certain: .* 20 league goals, the club scored 70\./.test(line) && /are not certain\.$/.test(note), `${line} | ${note}`);
     await shot(p, 'unsure');
     await p.click('#review-close');
     await p.evaluate((b) => window.Module.FS.writeFile('/user/All there 2002-06-30.sav', new Uint8Array(b)), Array.from(await careerSave({ gf: 21 })));

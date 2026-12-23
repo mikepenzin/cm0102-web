@@ -1110,8 +1110,9 @@ and the season's shout (Champions!, Runners-up!, the trophies), with a few lines
 text). Read only: the save never changes.
 
 The game removes retired players from the save (0x7a59e0, docs/research/2026-11-26-condition-retirement-fields.md), so an
-old season's squad can be incomplete. `Career.unsureOf` compares the players' league goals with the club's in the final
-table: up to 3 more in the table are own goals; with more, the review says under the facts that the player of the season
+old season's squad can be incomplete. `Career.unsureOf` compares the players' league goals with the club's in its
+matches of that league, when the save has them all (play-off goals are a player's league goals, and not in the table;
+review C263), else in the final table: up to 3 more of the club's are own goals; with more, the review says under the facts that the player of the season
 and the biggest signing and sale are not certain, and beside the top scorer, when a player who is gone could have scored
 as many, how many of the goals were found. The names stay. The picture and the text give only numbers that are true
 ("scored 20 goals"), so they are as before.

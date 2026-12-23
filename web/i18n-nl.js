@@ -1196,7 +1196,7 @@ export default {
   "{n} point": {"one":"{n} punt","other":"{n} punten"},
   "{name}, {n} goal": {"one":"{name}, {n} goal","other":"{name}, {n} goals"},
   "{n} league game": {"one":"{n} competitieduel","other":"{n} competitieduels"},
-  "Not certain: the players in the save have {found} league goals, the table has {total}.": "Niet zeker: de spelers in de savegame hebben {found} competitiedoelpunten, de stand heeft er {total}.",
+  "Not certain: the players in the save have {found} league goals, the club scored {total}.": "Niet zeker: de spelers in de savegame hebben {found} competitiedoelpunten, de club scoorde er {total}.",
   "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Sommige spelers van dit seizoen staan misschien niet meer in de savegame (het spel verwijdert gestopte spelers), dus de speler van het seizoen en de duurste aankoop en verkoop zijn niet zeker.",
   "{n} point clear of {club}": {"one":"{n} punt voor op {club}","other":"{n} punten voor op {club}"},
   "{n} point behind {club}": {"one":"{n} punt achter {club}","other":"{n} punten achter {club}"},

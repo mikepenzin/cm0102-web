@@ -1196,7 +1196,7 @@ export default {
   "{n} point": {"one":"{n} point","other":"{n} point"},
   "{name}, {n} goal": {"one":"{name}, {n} mål","other":"{name}, {n} mål"},
   "{n} league game": {"one":"{n} ligakamp","other":"{n} ligakampe"},
-  "Not certain: the players in the save have {found} league goals, the table has {total}.": "Ikke sikkert: spillerne i det gemte spil har {found} ligamål, tabellen har {total}.",
+  "Not certain: the players in the save have {found} league goals, the club scored {total}.": "Ikke sikkert: spillerne i det gemte spil har {found} ligamål, klubben scorede {total}.",
   "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Nogle af sæsonens spillere er måske ikke længere i det gemte spil (spillet fjerner spillere, der er stoppet), så sæsonens spiller og det største køb og salg er ikke sikre.",
   "{n} point clear of {club}": {"one":"{n} point foran {club}","other":"{n} point foran {club}"},
   "{n} point behind {club}": {"one":"{n} point efter {club}","other":"{n} point efter {club}"},

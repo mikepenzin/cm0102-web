@@ -206,7 +206,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     if (r.topScorer) {
       facts.push(fact(t('Top scorer'), esc(tn(r.topScorer.goals, { one: '{name}, {n} goal', other: '{name}, {n} goals' }, { name: r.topScorer.name })),
         esc([tn(r.topScorer.apps, { one: '{n} league game', other: '{n} league games' }), r.topScorer.mom ? t('Man of the match: {n}', { n: r.topScorer.mom }) : ''].filter(Boolean).join(' · '))
-          + (r.unsure?.scorer ? `<div data-unsure>${esc(t('Not certain: the players in the save have {found} league goals, the table has {total}.', r.unsure))}</div>` : '')));
+          + (r.unsure?.scorer ? `<div data-unsure>${esc(t('Not certain: the players in the save have {found} league goals, the club scored {total}.', r.unsure))}</div>` : '')));
     }
     if (r.playerOfSeason) {
       facts.push(fact(t('Player of the season'), esc(`${r.playerOfSeason.name}, ${ratingText(r.playerOfSeason.rating)}`),
