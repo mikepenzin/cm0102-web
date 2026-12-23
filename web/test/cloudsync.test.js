@@ -467,3 +467,27 @@ test('a version sent from memory and stored after all is an ordinary one again',
     assert.equal(saves()['Career.sav'].older, undefined);
   } finally { useVault(null); }
 });
+
+test('the note itself was not stored, and there is no room: the newer one in the cloud is not lost to a save played on from the older', async () => {
+  // The state is still the one of the older version: the cloud's looks like another device's.
+  const { FS, v1, sync, saves } = visit2({ state: { older: undefined, etag: '"E1"', size: fakeSaveBytes(50).length, mtime: 1000 } });
+  let room = false;
+  useVault({ active: true, stores: () => true, dropped: () => {}, persist: async () => ({}), older: async () => null,
+    adoptStream: async (path, stream, mtime) => {
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (!room) throw new DOMException('no room', 'QuotaExceededError');
+      FS.writeFile(path, bytes); FS.utime(path, mtime, mtime);
+      return null;
+    } });
+  try {
+    await sync.run({ replace: true });
+    assert.deepEqual([...FS.readFile('/user/Career.sav')], [...v1]);
+    await sync.run({ replace: false });
+    assert.ok(saves()['Career.sav'].older, 'noted, and still so after another sync');
+    FS.writeFile('/user/Career.sav', fakeSaveBytes(55)); FS.utime('/user/Career.sav', 9000, 9000);
+    room = true;
+    const jobs = await sync.run({ replace: false });
+    const job = jobs.find((j) => j.name === 'Career.sav');
+    assert.deepEqual([job.do, job.over], ['up', true], 'over it, and the server keeps that one');
+  } finally { useVault(null); }
+});
