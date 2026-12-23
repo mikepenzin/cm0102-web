@@ -742,6 +742,11 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   restart then stops, so it never removes the new account's data. The account's own record is checked too: once
   `accounts/<id>.json` is there, no retry round starts, no record of what is left is written back (a round of the other
   machine that ends after the sign-in), and a start drops such a record unrun.
+  The preview makes no draw and no Christmas module, but its Delete account erases the entry and the Christmas record
+  too (`deletionSteps` with `s3`), and either server finishes a cleanup the other left. A step the server does not know
+  (a newer server's) stays in the note, and holds up a new sign-in there; so a step's name, once shipped, is not
+  dropped or renamed. Before 22 December 2026 a start skipped such a step and removed the note: the preview's for
+  `draw` and `christmas`, the main site's for `christmas`.
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines
@@ -2059,6 +2064,9 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   the admin's Draw tab shows them with the winner's level now (paying or not).
 - **A test email.** `fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [reminder]"` sends the winner's
   email (or the reminder) as a draw would, "[Test]" in its subject, by Resend with the app's key.
+- **An entry whose account is deleted** (one deleted on the preview before 22 December 2026 stayed) is marked "account
+  deleted" in the admin's Draw tab, with a count and Remove (`remove-entry`: the server looks the account up again and
+  removes only the entry of one that is gone). When the accounts cannot be read, none is marked, and the tab says so.
 - **The admin's Draw tab.** On / Paused, Skip a month, Draw now (a finished month from the first one on), past draws,
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
