@@ -3362,6 +3362,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   icon's shortcuts (signed out, without a connection, beside a game in this or another tab). `test/install-site.mjs` is
   its page; `test/install-shots.mjs` makes the picture of `docs/shots/install-app`; units: `test/install.test.js`,
   `app/src/install/install.spec.ts`.
+- `node web/test/oldbrowsers-check.mjs --install <folder>` once, then `NODE_PATH=$(npm root -g) node
+  web/test/oldbrowsers-check.mjs <folder>`: each Angular screen in Chrome 109 and Firefox 115, the oldest we hold to. A new
+  screen gets a case there, or the check fails.
+- `NODE_PATH=$(npm root -g) node web/test/screen-dump.mjs <review|hub> <file>`, and later the same with `--against`: all that a
+  player sees and can press in a window, by level, early access, device and with or without a game, before and after it
+  moves to Angular. Not in CI: it compares two versions.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
