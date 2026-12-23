@@ -133,7 +133,51 @@ fail at the list and at the head before the copy.
 My own six cases on 0ad45afa: the four of C423, with the phone's sync in play and at a start, and the two of C424. CI is green on
 0ad45afa, page-check and cloud-check with it, so the full suites were not repeated.
 
-## claude/replaced-version-menu 9f86856e
+## Second look: replaced-version-kept 6570a9c3 and replaced-version-menu 9af916a9
 
-Not reviewed in full: its author is changing it. C426 is its open finding too (`bringBack`, which a player can press, so
-it weighs more there), and C423 and C424 come in from the branch below it. The verdict comes on the new head.
+**replaced-version-kept 6570a9c3: ready to merge.** C423, C424 and C426 are **Fixed**. C425 waits for the owner's word.
+**replaced-version-menu 9af916a9: not ready, one finding left, C427.** It is small.
+
+### What was run
+
+The stand-in store does the work and its answer is lost (connection cut, or a 503), below the client's own retries, on
+9af916a9, which holds the other branch. Once, and three times in a row (all tries of one request), at every request in
+turn, straight to the store and through the server:
+
+| What | Requests met | Version 2 or 3 lost | Own save called the other device's | Player not told |
+| --- | --- | --- | --- | --- |
+| the later save goes up over the other | 11, eight rows | 0 | 0 | one place, when all three tries fail |
+| the player brings the version back | 27, eight rows | 0 | 0, and none twice | 0 |
+
+The one place where the player is not told is the one that the author names under C424; the version is kept, and on the menu
+branch it is in the menu. Accepted.
+
+Tigris's own page on renames, read for this: `If-None-Match: *` is checked in the rename's transaction, the new key has the
+same content, ETag and metadata, the source is the bare key, and a retry after a rename that went through gives 404. The code
+fits all four. Not run against the real bucket: after the deploy, look for the server's line "the store moves a file only to
+a free name when asked".
+
+CI is green on both heads, so the suites were not repeated.
+
+**Still open, accepted:** the author's order of requests with two servers (the preview beside the main site): an upload of
+exactly "<name> (other device).sav" that looked before the version came back goes over it. It needs both sites and that
+very name within one or two requests.
+
+### C427 (medium, menu branch): the advice for a full cloud can delete the version it wants to save
+
+`web/saves.js`, the message for `got.full`: "The cloud holds 30 saves at most, so the other device's version of Career.sav was
+not brought back. It stays kept for now: remove a save from the cloud, then try again." `web/cloud.mjs`, DELETE of a save:
+its replaced versions go with it at once.
+
+The case: the cloud holds 30 saves. The player presses Bring back, gets this message and removes a save from the cloud. The
+nearest one is Career.sav itself, the row they are in: its button says "Remove from the cloud; it stays here", so it looks
+harmless. The other device's version is then deleted for good, and the next try says that it "was brought back already, or its
+30 days are over", which is neither. Run on 9af916a9: `{ full: 30 }` with one kept; after Remove none kept, then `{ gone: true }`.
+
+Remove deletes it without a word when the cloud is not full, too.
+
+Asked: Remove from the cloud, which keeps the save in the browser, leaves the replaced versions to their 30 days; only Delete
+(`deleted=1`) takes them. If they are to go with Remove as well, say so before it happens, and let the message say "remove
+another save". The comment at DELETE and the tests ("gone ... with Remove from the cloud and Delete at once") say that it was
+meant this way, so the owner may want to choose.
+Sure: yes, run.
