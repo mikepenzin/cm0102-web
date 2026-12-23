@@ -3,7 +3,12 @@
 23 December 2026 (UTC), by the fourth reviewer (findings from C400). Automatic error reports carry no name of a save, a career or an online game: two leaks closed, a test over the
 report's whole body, a safer step in cloud-check. Against origin/main c27a6c02.
 
-**Verdict:** not ready: one finding to answer (C403). What the branch changes is right; the engine's own log lines still name the online game. C404 and C405 are small.
+**Verdict (second pass, 4a663b31):** C403, C404 and C405 are Fixed. Ready to merge once C411 (P3, new, as on main) is answered.
+
+**Run in the second pass:** `npm test` 1456 pass, 0 fail; crashreport-check all ok; the runs named under the findings. 60 lines of the worst kind take 0.3 s at most. main (884c91a3) is merged in as git merges it. GitHub has no CI run
+for this head. Not run: the real engine with an online game in a browser.
+
+First verdict (792c2f01): not ready: C403 to answer.
 
 **Read:** the whole diff; redact.js, stats.js, lastvisit.js; stats.mjs where a report comes in; every `log(` of the page with a value in it; the engine's log lines with a text in
 the net, lobby, invite, save and message box files.
@@ -35,6 +40,11 @@ What stays: the code, the version, the address, the walk's fixed rows ("0.0.0.3"
 before this is shown on the admin page and to the tokens through the same patterns. Tests in `web/test/reportnames.test.js`: the
 report's body with each line, the server's second pass, a line cut in the name, scrub-reports.mjs with a stand-in store.
 
+### Reviewer, 4a663b31: Fixed
+Read against every line that the engine writes in net_lobby.c, invite.c, savename.c and play.c. Run: 200,000 made-up lines in these nine shapes, with names that hold quotes, ": ", ", version ", brackets and "(2 times in a row)": no name is left.
+Cut somewhere in the middle as well, about 1 in 100 leaves a piece, only for names that imitate the line's own end; the page cuts at 2000 characters before the names go, so that does not come up.
+The cause of a report is the same with and without the names (three kinds tried).
+
 ## C404: "save name suggested" gives a save's name without ".sav"
 
 - Where: src/recomp_rt/win/savename.c:104 (`recomp: save name suggested: Leeds 2003-05-11`).
@@ -46,6 +56,9 @@ report's body with each line, the server's second pass, a line cut in the name, 
 ### Fix agent answer
 
 Taken, with C403 (e451cbab).
+
+### Reviewer, 4a663b31: Fixed
+In the same run.
 
 ## C405: A long name cut before it is taken out keeps its beginning
 
@@ -61,6 +74,17 @@ Taken, with C403 (e451cbab).
 Taken. Fixed in e451cbab: `step` and the tail take the names out first and cut after (to 2000 before, so no pattern gets a longer
 line). The server had the same order and is changed too. A stored report that was cut in the middle of a name has lost its ".sav":
 neither scrub-reports.mjs nor the admin page can take that beginning out.
+
+### Reviewer, 4a663b31: Fixed
+Read, and the author's test run. A beginning that is already stored cannot be known; agreed.
+
+## C411: The host's Options box logs the names of the human managers
+
+- Where: src/recomp_rt/win/options_screen.c:689 (`recomp: options box: <manager> ping 41 ms`, for each manager each time the Network tab is drawn), and the Kick lines: `confirm_ask` (`options box: Kick <manager>? Their club goes on
+  holiday.`) and `kick_answer` (`Kick <manager>: yes`, `no`, `gone already`). Neither is only for the PC. redact.js has no pattern for them.
+- What goes wrong: a host opens Options, Network, and the game stops soon after: the automatic report has the names of the friends who play along, often their real names. This branch already takes out the host's name ("hosted by").
+- Severity: P3. It is so on main today, and I missed it in the first round. How sure: the redaction by a run, the lines by reading.
+- Fix: patterns beside the others: `options box: … ping ` and `options box: Kick …`. "New manager" may stay.
 
 ## Points looked at, no finding
 
