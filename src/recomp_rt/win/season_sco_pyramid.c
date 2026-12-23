@@ -8,7 +8,7 @@
  * outside the league the next season. 2019/20 had none. The game holds neither league, so two Scottish clubs with no
  * division play for them (season_sco_pyramid_plan.c picks them).
  *
- * How. League Two (ScoThird, vtable 0x96f824's class; set_up_rules 0x7f4f20) is a plain league, and its one stage of a
+ * How. League Two (ScoThird, vtable 0x96f770, set_up_rules 0x7f4f20) is a plain league, and its one stage of a
  * season is the play-off with League One (season_playoffs.c, cross_rules and build_cross). With this play-off a season
  * has two stages, both made on the same day, so they are played side by side as in real life: stage 0 the play-off with
  * League One, stage 1 a Cup_Stage of two rounds of one tie (3 clubs: 2 in round 1, 1 new in round 2; the round table as
