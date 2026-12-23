@@ -21,6 +21,7 @@ const args = process.argv.slice(2), [window_, file] = args.filter((a) => !a.star
 
 const button = (p, box, name, n = 0) => p.locator(box).getByRole('button', { name, exact: true }).nth(n).click();
 const tab = (p, box, name) => p.locator(box).getByRole('tab', { name, exact: true }).click();
+const typed = async (box, value) => { await box.fill(value); await box.press('Enter'); };
 const fromSaves = async (p, name, which) => {
   await p.click('#saves-open');
   const row = p.locator('#saves-list tr', { hasText: name });
@@ -60,6 +61,17 @@ const WINDOWS = {
       ['Clubs', (p, box) => tab(p, box, 'Clubs')],
       ['Clubs, a search', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search a club' }).fill('Juv')],
       ['a club', (p, box) => p.locator(box).getByRole('button', { name: /Juventus/ }).first().click()],
+      ['a value of the club', (p, box) => typed(p.locator(box).getByRole('spinbutton', { name: 'Reputation', exact: true }), '4321')],
+      ['a value over its highest', (p, box) => typed(p.locator(box).getByRole('spinbutton', { name: 'Training facilities', exact: true }), '25')],
+      ['money', (p, box) => typed(p.locator(box).getByRole('textbox', { name: 'Bank balance', exact: true }), '-1234567')],
+      ['a tick', (p, box) => p.locator(box).getByRole('checkbox', { name: 'Public limited company', exact: true }).click()],
+      ['a choice', (p, box) => p.locator(box).getByRole('combobox', { name: 'Bankrupt', exact: true }).selectOption('Receivers in')],
+      ['a rival that is no club', (p, box) => typed(p.locator(box).getByPlaceholder('None').last(), 'zzz')],
+      ['in German, the club open', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('de', { keep: false }))],
+      ['in English again', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('en', { keep: false }))],
+      ['back to the clubs', async (p, box, phone) => { if (phone) await button(p, box, '← Clubs'); }],
+      ['a club that is not there', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search a club' }).fill('zzz')],
+      ['Players, and the clubs again', async (p, box) => { await tab(p, box, 'Players'); await tab(p, box, 'Clubs'); }],
     ],
   },
 };

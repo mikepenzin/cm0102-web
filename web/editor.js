@@ -7,11 +7,11 @@
 // What is open, its changes and the writing are hub.js's; this file draws them. A tab whose button has data-screen is an
 // Angular screen of that name (web/app/src/hub/), in its panel, for as long as the tab is shown and the file is open.
 import { openModal } from './modal.js';
-import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, clubFinances, clubInfo, managerAttributes, managerName as ownManagerName, nonPlayers, writeClub, writeManagerAttributes, writeManagerName } from './savedit.js';
+import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, managerAttributes, managerName as ownManagerName, nonPlayers, writeManagerAttributes, writeManagerName } from './savedit.js';
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES } from './dataset.js';
 import { listSaves, readBytes, saveLink } from './saves.js';
 import { fold, playerName, reason } from './hub.js';
-import { GROUPS, attributeNames, groupNames, moneyText, positionNames } from './playerwords.js';
+import { GROUPS, attributeNames, band, groupNames, moneyText, positionNames } from './playerwords.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
 import { freeCut, presetFilters, scout, scoutPrices, sheetFile } from './scout.js';
@@ -52,7 +52,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   leagueAccess = () => ({ state: 'open', locked: '', badge: '' }), worthAccess = () => ({ state: 'open', locked: '', badge: '' }), exportAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
@@ -202,8 +201,8 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     nationsOf = leaguesOf = null;
     form.onchange = form.oninput = form.onclick = null;
     form.innerHTML = '';
-    managersBox.onclick = null; managersBox.innerHTML = clubsBox.innerHTML = '';
-    current = null; clubShown = null; staffShown = null;
+    managersBox.onclick = null; managersBox.innerHTML = '';
+    current = null; staffShown = null;
   }
   function showHome() {
     onActivity(null);
@@ -319,14 +318,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // The list of the tab shown.
   const redrawList = () => {
     if (!hub.model || screenOf(pane)) return;
-    ({ players: results, scout: runScout, managers: drawManagers, clubs: drawClubs, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
+    ({ players: results, scout: runScout, managers: drawManagers, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
   };
   // The list, and the panel of a tab that has its own.
   const drawPane = () => (pane === 'ownclub' ? ownClub.draw() : pane === 'ownplayer' ? ownPlayer.draw() : redrawList());
 
-  // ---- Clubs (savedit.js clubFinances; docs/research/2026-11-26-club-finances.md): a club's finances, which the game
-  // shows for the player's own club only: a member's, as the Scout's potential; features.js 'club-finances'. Read only. ----
-  const clubsBox = $('editor-clubs');
   // Create club (ownclub.js; features.js 'own-club'): a data set's tab.
   const ownBox = $('editor-ownclub');
   const ownClub = mountOwnClub({ box: ownBox, form, body, model: () => (hub.kind === 'set' ? hub.model : null), access: ownClubAccess,
@@ -338,14 +334,14 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const playerBox = $('editor-ownplayer');
   const ownPlayer = mountOwnPlayer({ box: playerBox, form, body, model: () => (hub.kind === 'set' ? hub.model : null), access: ownClubAccess,
     showNew: () => show(null), showPlayer: (row) => show(row), invite, joining });
-  let clubShown = null, staffShown = null, typedClubs = '', typedStaff = '', staffJob = '';
+  let staffShown = null, typedStaff = '', staffJob = '';
   const money = (n) => amountText(n, language());
   // A box's number; a money box's as parseAmount reads it (a Swedish or Norwegian minus sign stays a sign).
   const toNum = (i) => (i.dataset.money !== undefined ? parseAmount(i.value) : Number(i.value));
   // Focused: the plain digits, all selected, so what is typed replaces them (the caret is not left after a changed value).
   form.addEventListener('focusin', (e) => { const i = e.target; if (i.dataset?.money !== undefined) { i.value = String(toNum(i)); i.select(); } });
   form.addEventListener('focusout', (e) => { const i = e.target; if (i.dataset?.money !== undefined && i.value.trim() !== '' && Number.isFinite(toNum(i))) i.value = money(toNum(i)); });
-  // The right-hand panel with a club's or a manager's details (the Clubs and Managers tabs): on a phone the panel alone,
+  // The right-hand panel with a manager's details (the Managers tab): on a phone the panel alone,
   // its link back to the list.
   function detailPanel(html) {
     form.onchange = null; form.oninput = null;      // not the player form's any more
@@ -354,117 +350,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     const back = form.querySelector('.ed-back');
     if (back) back.onclick = () => { body.classList.remove('detail'); form.innerHTML = ''; };
   }
-  async function drawClubs() {
-    if (hub.kind !== 'save' || !hub.model) return;
-    const acc = clubAccess();
-    if (acc.state === 'locked') { clubsBox.innerHTML = acc.locked; return; }
-    if (access() !== 'full') {
-      clubsBox.innerHTML = `<p class="small">${esc(t('A member sees any club\'s finances here: its balance, its wage bill, and this year\'s and last year\'s money in and out, which the game shows for your own club only.'))}</p>
-        <p><button type="button" id="clubs-invite" class="primary">${esc(t('Become a member'))}</button></p>`;
-      $('clubs-invite').onclick = () => invite();
-      return;
-    }
-    const m = hub.model;
-    try { await m.file.load(['finance.dat', 'stadium.dat', 'city.dat', 'colour.dat', 'nonplayer.dat']); } catch { /* none: no figures */ }
-    if (hub.model !== m || pane !== 'clubs') return;
-    if (!m.file.has('finance.dat')) { clubsBox.innerHTML = `<p class="small">${esc(t('This save holds no club finances.'))}</p>`; return; }
-    clubsBox.innerHTML = `<p class="small">${esc(t('Any club of this save: what the game keeps of it, and its finances, which the game shows for your own club only. Each value can be changed.'))}${acc.badge}</p>
-      <input id="clubs-search" type="search" placeholder="${esc(t('Search a club'))}" aria-label="${esc(t('Search a club'))}" autocomplete="off" spellcheck="false">
-      <div id="clubs-results"></div>`;
-    const input = $('clubs-search');
-    if (typedClubs) { input.value = typedClubs; listClubs(typedClubs); }    // drawn again (the account checked, the language): what was typed stays
-    input.oninput = () => { typedClubs = input.value; listClubs(input.value); };
-    $('clubs-results').onclick = (e) => { const b = e.target.closest('[data-club]'); if (b) showClub(Number(b.dataset.club)); };
-    if (clubShown !== null) showClub(clubShown);
-  }
-  function listClubs(text) {
-    const words = fold(text).split(/\s+/).filter(Boolean), out = $('clubs-results');
-    if (!words.length) { out.innerHTML = ''; return; }
-    const hit = [...hub.model.clubs].filter(([, n]) => words.every((w) => fold(n).includes(w))).sort((a, b) => a[1].localeCompare(b[1])).slice(0, 20);
-    out.innerHTML = hit.length ? hit.map(([id, n]) => `<button type="button" class="ed-row" data-club="${id}"><b data-raw>${esc(n)}</b></button>`).join('')
-      : `<p class="small">${esc(t('No club of that name.'))}</p>`;
-  }
-  // A club in the right-hand panel, as a player's (a phone: the panel alone, with its way back to the list): what the
-  // GK Save Game Editor changes of a club (docs/research/2026-11-26-club-editor-fields.md), in its groups, then the
-  // finances. A change is written at once (writeClub) and counts as a change of the save.
-  const DAYS = () => [t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday'), t('Sunday')];
-  const STATUS = () => ({ 1: t('Professional'), 2: t('Semi-professional'), 3: t('Amateur') });
-  const BANKRUPT = () => [t('No'), t('Receivers in'), t('Still in debt')];
-  let picks = new Map();                              // the labels of the last people or clubs offered → id
-  // The choices for a person's or a club's box: the first 20 that hold every word typed.
+  // The names offered in a box for a person or a club: the first 20 that hold every word typed.
+  let picks = new Map();                              // the labels of the last ones offered → id
   function offer(kind, text) {
     picks = hub.offers(kind, text);
     $('club-picks').innerHTML = [...picks.keys()].map((l) => `<option value="${esc(l)}">`).join('');
-  }
-  function showClub(id) {
-    const { model } = hub;
-    clubShown = id;
-    const c = clubInfo(model, id, { colours: true }), f = clubFinances(model, id);
-    current = null;
-    for (const b of clubsBox.querySelectorAll('[data-club]')) b.classList.toggle('on', Number(b.dataset.club) === id);
-    const name = c?.name ?? model.clubs.get(id) ?? '';
-    const head = `<div class="ed-title"><button class="link ed-back" type="button">${esc(t('← Clubs'))}</button><div class="ed-name"><h3 data-raw>${esc(name)}</h3></div></div>`;
-    if (!c) { detailPanel(head); return; }
-    // The one field system (index.html, "The fields"): money and counts above 255 are .big; ticks go in .ticks.
-    const num = (key, value, min, max, label) => `<label${max > 255 ? ' class="big"' : ''}><span>${esc(label)}</span><input type="number" inputmode="numeric" min="${min}" max="${max}" step="1" data-cf="${key}" value="${value}"${max === 20 ? ` data-band="${band(value)}"` : ''}></label>`;
-    const tick = (key, on, label, off = false) => `<label><input type="checkbox" data-cf="${key}"${on ? ' checked' : ''}${off ? ' disabled' : ''}><span>${esc(label)}</span></label>`;
-    const pick = (key, opts, value, label) => `<label class="choice"><span>${esc(label)}</span><select data-cf="${key}">${opts.map(([v, l]) => `<option value="${v}"${Number(v) === value ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-    const who = (key, ids, label, kind) => `<div class="pref"><h5>${esc(label)}</h5>${ids.map((x, n) => `<input type="text" list="club-picks" data-pick="${key}:${n}" data-kind="${kind}"
-      value="${esc(kind === 'club' ? (x >= 0 ? hub.clubLabel(x) : '') : hub.personLabel(x))}" placeholder="${esc(t('None'))}" autocomplete="off" spellcheck="false" data-raw>`).join('')}</div>`;
-    const swatch = (cid) => { const k = c.colours[cid]; return k ? `rgb(${k.rgb.join(',')})` : 'transparent'; };
-    const kit = (key, label) => `<label><span>${esc(label)}</span><select data-kit="${key}"><option value="-1">${esc(t('None'))}</option>${c.colours.map((k) =>
-      `<option value="${k.id}"${k.id === c.kit[key] ? ' selected' : ''} data-raw>${esc(k.name)}</option>`).join('')}</select><i class="swatch" style="background:${swatch(c.kit[key])}"></i></label>`;
-    const st = c.stadium;
-    detailPanel(`${head}<datalist id="club-picks"></datalist>
-      <section><h4>${esc(t('General'))}</h4>
-        <table class="fin"><tr><td>${esc(t('Nation'))}</td><td data-raw>${esc(c.nation || '–')}</td></tr></table>
-        <div class="ed-grid">${pick('status', Object.entries(STATUS()), c.status, t('Professional status'))}${num('training', c.training, 1, 20, t('Training facilities'))}
-          ${num('reputation', c.reputation, 1, 10000, t('Reputation'))}${num('euroSeeding', c.euroSeeding, -1, 127, t('Euro seeding'))}</div>
-        <div class="ticks">${tick('plc', c.plc, t('Public limited company'))}${tick('linked', c.linked, t('Has a linked club'), true)}</div></section>
-      <section><h4>${esc(t('Preferences'))}</h4><div class="prefs">${who('favourites', c.favourites, t('Favourite players and staff'), 'person')}
-        ${who('disliked', c.disliked, t('Disliked players and staff'), 'person')}${who('rivals', c.rivals, t('Rival clubs'), 'club')}</div></section>
-      <section><h4>${esc(t('Kits'))}</h4><div class="ed-grid kits">${kit('homeText', t('Home text'))}${kit('homeBack', t('Home shirt'))}${kit('awayText', t('Away text'))}
-        ${kit('awayBack', t('Away shirt'))}${kit('thirdText', t('Third text'))}${kit('thirdBack', t('Third shirt'))}</div></section>
-      ${f ? `<section><h4>${esc(t('Finances'))}</h4>
-        <table class="fin"><tr><td>${esc(t('Top wage a week'))}</td><td>${esc(money(f.topWage))}</td></tr></table>
-        <div class="ed-grid">${cash('balance', f.balance, t('Bank balance'), 'data-cf="balance"')}${cash('wageLimit', f.wageLimit, t('Highest wage allowed'), 'data-cf="wageLimit"')}
-          ${pick('bankrupt', BANKRUPT().map((l, k) => [k, l]), f.bankrupt, t('Bankrupt'))}</div>
-        <p class="small">${esc(t('The game works out the transfer budget from the balance: a larger balance, a larger budget. It works out the highest wage allowed and bankruptcy again in its own finance runs.'))}</p></section>` : `<p class="small">${esc(t('The game keeps no finances for this club.'))}</p>`}
-      <section><h4>${esc(t('Stadium'))}</h4>
-        ${st ? `<table class="fin"><tr><td>${esc(t('Stadium'))}</td><td data-raw>${esc(st.name)}</td></tr>${st.city ? `<tr><td>${esc(t('City'))}</td><td data-raw>${esc(st.city.name)}</td></tr>` : ''}</table>` : ''}
-        <div class="ed-grid">${st ? `${num('capacity', st.capacity, 0, 250000, t('Capacity'))}${num('seating', st.seating, 0, 250000, t('Seating'))}${num('expansion', st.expansion, 0, 250000, t('Expansion'))}` : ''}
-          ${st?.city ? num('attraction', st.city.attraction, 0, 20, t('City attraction')) : ''}
-          ${num('attendance', c.attendance, 0, 250000, t('Average attendance'))}${num('minAttendance', c.minAttendance, 0, 250000, t('Minimum attendance'))}
-          ${num('maxAttendance', c.maxAttendance, 0, 250000, t('Maximum attendance'))}${pick('matchDay', [...DAYS().map((d, k) => [k, d]), [255, t('None')]], c.matchDay, t('Home match day'))}</div>
-        <div class="ticks">${tick('owns', c.owns, t('Club owns stadium'))}${st ? `${tick('roof', st.roof, t('Retractable roof'))}${tick('heating', st.heating, t('Undersoil heating'))}` : ''}</div>
-        ${st ? `<p class="small">${esc(t('A stadium and its city can be shared: a change here changes them for every club that plays there.'))}</p>` : ''}</section>`);
-    form.oninput = (e) => { const i = e.target.closest('[data-pick]'); if (i && !picks.has(i.value.trim())) offer(i.dataset.kind, i.value); };   // a choice made keeps its list
-    form.onchange = (e) => {
-      const i = e.target.closest('[data-cf], [data-kit], [data-pick]');
-      if (!i) return;
-      let patch;
-      if (i.dataset.kit) patch = { kit: { [i.dataset.kit]: Number(i.value) } };
-      else if (i.dataset.pick) {
-        const [key, n] = i.dataset.pick.split(':'), now = [...c[key]];
-        const v = i.value.trim(), got = v ? picks.get(v) : -1;
-        if (got === undefined) { say(() => t('{name} was not changed: {why}', { name, why: t('pick a name from the list') }), true); return; }
-        now[Number(n)] = got;
-        patch = { [key]: now };
-      } else patch = { [i.dataset.cf]: i.type === 'checkbox' ? i.checked : toNum(i) };
-      try { writeClub(model, id, patch); } catch (err) { say(() => t('{name} was not changed: {why}', { name, why: reason(err) }), true); showClub(id); return; }
-      hub.change(`club:${id}`);
-      showClub(id);
-      say(() => t('{name} changed. Save the game file to keep the changes.', { name }));
-    };
-    if (!f) return;
-    const v = (key, n) => `<td data-fin="${key}"${n < 0 ? ' class="neg"' : ''}>${esc(money(n))}</td>`;
-    const LINES = [['sold', t('Players sold')], ['prize', t('Prize money')], ['tv', t('TV money')], ['bought', t('Players bought')],
-      ['wages', t('Wages')], ['bonuses', t('Bonuses')], ['signOn', t('Signing-on fees')], ['otherCosts', t('Other costs')], ['fines', t('League fines')]];
-    form.insertAdjacentHTML('beforeend', `<section class="fin">
-      <table><tr><td>${esc(t('Bank balance'))}</td>${v('balance', f.balance)}</tr><tr><td>${esc(t('Wage bill a week'))}</td>${v('wageBill', f.wageBill)}</tr>
-        <tr><td>${esc(t('Top wage a week'))}</td>${v('topWage', f.topWage)}</tr></table>
-      <table><tr><th></th><th>${esc(t('This year'))}</th><th>${esc(t('Last year'))}</th></tr>
-        ${LINES.map(([k, label]) => `<tr><td>${esc(label)}</td>${v(`thisYear.${k}`, f.thisYear[k])}${v(`lastYear.${k}`, f.lastYear[k])}</tr>`).join('')}</table></section>`);
   }
 
   // ---- Managers (savedit.js managerAttributes; docs/research/2026-11-26-manager-attributes.md): each human manager of a
@@ -660,7 +550,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     if (which !== pane) {
       form.onchange = null; form.oninput = null;
       form.innerHTML = '';
-      current = null; clubShown = null; staffShown = null; typedClubs = ''; typedStaff = ''; staffJob = '';
+      current = null; staffShown = null; typedStaff = ''; staffJob = '';
       body.classList.remove('detail');
     }
     pane = which;
@@ -674,7 +564,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     if (!players) { leagueLocked.hidden = true; list.innerHTML = ''; }     // no list of players in the page behind another tab
     if (pane !== 'scout') found.innerHTML = '';
     for (const b of tabs.querySelectorAll('[data-pane]')) panelOf(b.dataset.pane).hidden = b.dataset.pane !== pane;
-    body.classList.toggle('wide', Boolean(screen));   // an Angular tab has the whole width
+    body.classList.toggle('wide', Boolean(screen) && buttonOf(pane).dataset.beside === undefined);   // an Angular tab has the whole width, or a panel beside its list
     if (pane === 'scout') drawFilters();
     if (!show || !hub.model) return;
     if (screen) { screenOn = panelOf(pane); screens.open(screen, { host: screenOn }); return; }
@@ -1069,12 +959,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     return hub.clubs.find((c) => clubLabel(c) === s) ?? hub.clubs.find((c) => c.name === s) ?? undefined;
   }
 
-  // A rating's band, for its colour: the game's 1-20 scale; 0 (random in a data set) none.
-  function band(v) {
-    const n = Number(v);
-    return !(n > 0) ? 'none' : n <= 5 ? 'low' : n <= 10 ? 'mid' : n <= 15 ? 'good' : 'high';
-  }
-
   // After a change of a shown player: the fields the game shows otherwise (a relative attribute at a new ability)
   // take the value it shows; the name and club in the head follow; Undo shows.
   function refresh(row) {
@@ -1174,7 +1058,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   nationBox.onchange = () => { if (hub.model && pane === 'players') results(); };
   leagueBox.onchange = () => { if (!hub.model || pane !== 'players') return; drawClubChoices(); results(); };
   clubBox.onchange = () => { if (hub.model && pane === 'players') results(); };
-  for (const box of [leagueLocked, managersBox, clubsBox]) box.addEventListener('click', (e) => {     // the locked line (early.js)
+  for (const box of [leagueLocked, managersBox]) box.addEventListener('click', (e) => {     // the locked line (early.js)
     if (e.target.closest('[data-early-signin]')) invite();
     else if (e.target.closest('.early-join')) joining();
   });
@@ -1297,7 +1181,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   function formInWords() {
     const detail = body.classList.contains('detail'), member = staffShown;
     if (pane === 'managers') { drawManagers().then(() => { if (detail && member && staffShown === member) showManager(member.id, member.name); }); return; }
-    if (!detail || pane === 'clubs') { redrawList(); return; }                 // drawClubs shows its club again
+    if (!detail) { redrawList(); return; }
     const typed = [...form.querySelectorAll('[data-f]')].map((i) => [i.dataset.f, i.value]);
     if (current !== null || pane === 'players') show(current); else if (pane === 'ownclub') ownClub.draw(); else ownPlayer.draw();
     for (const [k, v] of typed) {

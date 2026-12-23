@@ -1,8 +1,7 @@
 // What the page hands to the Squad planner (loader.js, plannerPart).
-export interface PlannerPart {
-  member(): boolean;                              // whether this account has it: the switch of Membership is there alone
-  inviteKind(): 'signin' | 'member' | 'free' | 'none';      // the invitation's button for who has not (scout.js)
-  invite(): void;
+import type { MembershipPart } from './types';
+
+export interface PlannerPart extends MembershipPart {
   ability(): boolean;                             // false with the game's option Show attributes as: Hidden
 }
 // What web/planner.js gives the Squad planner: facts and keys, no words.

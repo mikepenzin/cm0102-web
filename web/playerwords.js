@@ -25,3 +25,9 @@ export const attributeNames = () => ({
   'Natural Fitness': t('Natural Fitness'), 'One On Ones': t('One On Ones'), Penalties: t('Penalties'), 'Right Foot': t('Right Foot'),
   'Throw Ins': t('Throw Ins'), Versatility: t('Versatility'),
 });
+
+// A rating's band, for its colour: the game's 1-20 scale; 0 (random in a data set) none.
+export function band(v) {
+  const n = Number(v);
+  return !(n > 0) ? 'none' : n <= 5 ? 'low' : n <= 10 ? 'mid' : n <= 15 ? 'good' : 'high';
+}

@@ -38,7 +38,7 @@ for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(
 copyFileSync(join(HERE, 'fake-emscripten.js'), join(build, 'cm0102_recomp.js'));
 writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
 writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
-const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv') });
+const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), appDir: join(HERE, '../app/dist-check') });     // the Angular tabs: node web/build-app.mjs --check
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 
@@ -363,7 +363,7 @@ try {
     await ctx.close();
   }
 
-  // ---- Clubs (savedit.js clubFinances): a club's finances, a member's ----
+  // ---- Clubs (web/app/src/hub/hub-clubs.ts, savedit.js clubFinances): a club's finances, a member's ----
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.member);
@@ -405,6 +405,7 @@ try {
     await p.fill('#editor-form [data-cf="capacity"]', '70000');
     await p.locator('#editor-form [data-cf="capacity"]').dispatchEvent('change');
     await p.fill('#editor-form [data-pick="rivals:0"]', 'ital');
+    await p.waitForSelector('#club-picks option', { state: 'attached', timeout: 10000 }).catch(() => {});
     check('Clubs: a rival\'s box offers the clubs that match', (await p.$$eval('#club-picks option', (o) => o.map((x) => x.value))).join() === 'Italy (Italy)',
       await p.$$eval('#club-picks option', (o) => o.map((x) => x.value).join()));
     await p.fill('#editor-form [data-pick="rivals:0"]', 'Italy (Italy)');
