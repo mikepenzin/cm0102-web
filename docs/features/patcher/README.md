@@ -30,6 +30,8 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 | [all-jobs-in-one-place](all-jobs-in-one-place/README.md) | option `all_jobs_together`: Job Information lists the open and insecure jobs of every chosen nation on each nation's page, and on International with the national sides (asked for as "AllJobsTogether") |
 | [chairman-attributes](chairman-attributes/README.md) | option `chairman_attributes`: a chairman's Profile tab shows his seven chairman lines (a forum patch, not in the patcher's repository) |
 
+Not in the patcher, asked for as if it were (23 December 2026): players who get unhappy when their asking price is raised. No patch does it under any name; the option `no_price_complaints` is our own (docs/research/2026-12-23-asking-price.md).
+
 ## A screen only (the kind of the earlier options)
 
 | Folder | What it does |

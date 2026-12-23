@@ -29,6 +29,7 @@ This release makes days pass faster with the same game, plays the new MLS format
 - The option `clear_future_line` draws the Future line that names a team mate like the other lines, without its darker band. Off by default. Squads tab of the Options box.
 - The option `tactics_positions` shows each player's positions in every view of the tactics screen, not only in Position(s) and Condition. Off by default. Squads tab of the Options box.
 - The option `middle_scores` puts the two scores at the top of the match screens side by side in the middle. Off by default. Squads tab of the Options box.
+- The option `no_price_complaints` stops the players of your club getting upset about the asking price you set for them. Off by default. Squads tab of the Options box.
 - The column of hidden attributes on the player profile no longer takes words from the names of the other attributes in languages other than English.
 
 ### Known limits

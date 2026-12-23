@@ -93,6 +93,9 @@ const GROUPS = () => [
     // be changed (src/recomp_rt/win/contract_back.c).
     ['contract_back', t('Contract back'), t('Change a contract offer before the player answers, or the squad status he turned down'), null, 'contract-back'],
     ['more_offer_amounts', t('More offer amounts'), t('Bids up to 175m, and a longer list for an asking price'), null, 'more-offer-amounts'],
+    // An unsettled player of a human's club no longer complains about an asking price far above his value
+    // (src/recomp_rt/win/price_complaints.c).
+    ['no_price_complaints', t('No price complaints'), t('Your players accept any asking price you set'), null, 'no-price-complaints'],
     // A rule option of a new game (rules_list.h squad_size_limit; off is the original's 50): your club's squad may
     // hold more players (src/recomp_rt/win/squad_size.c).
     ['squad_size_limit', t('Squad size limit'), t('Your club only; a new game takes it and keeps it'),
