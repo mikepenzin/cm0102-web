@@ -12,7 +12,13 @@
  * RECOMP_SAVE_RAISED=<n>, with RECOMP_SAVE_AFTER_DAYS (testrun.c): after samesave.sav, the ids of the national teams'
  * records (the last 2 * [0xae2350] of the [0xae235c] club rows at [0xae23b4], 0x53b900) go up by n in memory and the
  * game is saved again as raised.sav. The two files differ where the save holds such an id: tools/research/merge_leagues
- * reads those places from them. The program ends then, so no day is played with the raised ids. */
+ * reads those places from them. The program ends then, so no day is played with the raised ids.
+ *
+ * RECOMP_SAVE_MAP=1: beside each save of these runs a text file <save>.map says which code wrote which bytes: "P <name>"
+ * for each part that the save opens (zopen 0x9326e0) and each file that it writes with the C library (fopen 0x945b00,
+ * later packed whole, 0x933610), then a line for each write to it: the address after the call, size, count. So a reader
+ * of a part needs no guess where a list of it starts. "H <handle>" before a write to another part than the last line's;
+ * "S <offset> <whence>" is an fseek 0x946a22 or fsetpos 0x946c06 in it (a count that is written again after its list). */
 #include "win.h"
 
 #include <stdio.h>
@@ -33,6 +39,86 @@
 #define CLUBS 0xae23b4u
 #define CLUB_ROWS 0xae235cu
 #define CLUB_SIZE 0x245u
+
+#define ZIPDIR_FIRST 0x9326e0u     /* zipdir.cpp: its own fwrites are the packed bytes of the archive */
+#define ZIPDIR_LAST 0x933a00u
+
+static FILE *map;
+static uint32_t map_open;          /* the part or file of the last line */
+
+void leagues_run_map(const char *save)
+{
+    if (map) fclose(map);
+    map = NULL;
+    map_open = 0;
+    const char *v = save ? getenv("RECOMP_SAVE_MAP") : NULL;
+    if (!v || strcmp(v, "1")) return;
+    char name[1200];
+    snprintf(name, sizeof name, "%s/%s.map", win_user_dir, save);
+    map = fopen(name, "w");
+}
+
+/* zopen or fopen gave the handle for the name. */
+void leagues_run_opened(uint32_t handle, const char *name)
+{
+    if (!map || !handle) return;
+    const char *base = name;
+    for (const char *p = name; *p; p++)
+        if (*p == '\\' || *p == '/') base = p + 1;
+    fprintf(map, "P %x %s\n", handle, base);
+    map_open = handle;
+}
+
+static void map_to(uint32_t handle)
+{
+    if (handle != map_open) fprintf(map, "H %x\n", handle);
+    map_open = handle;
+}
+
+/* At the start of zwrite and fwrite, both cdecl (data, size, count, handle). */
+void leagues_run_wrote(void)
+{
+    if (!map) return;
+    uint32_t from = rd32(g_mem, cpu.esp), handle = rt_arg(3);
+    if (from >= ZIPDIR_FIRST && from < ZIPDIR_LAST) return;
+    map_to(handle);
+    fprintf(map, "%x %u %u\n", from, rt_arg(1), rt_arg(2));
+}
+
+void o_00945b00(void);
+
+/* fopen, cdecl (path, mode) */
+RT_WRAP(00945b00, crt_fopen)
+{
+    uint32_t path = rt_arg(0), mode = rt_arg(1);
+    o_00945b00();
+    if (map && !rt_unwinding && strpbrk(win_str(mode), "wa+")) leagues_run_opened(cpu.eax, win_str(path));
+}
+
+void o_00946a22(void);
+
+/* fseek, cdecl (file, offset, whence) */
+RT_WRAP(00946a22, crt_fseek)
+{
+    uint32_t from = rd32(g_mem, cpu.esp);
+    if (map && (from < ZIPDIR_FIRST || from >= ZIPDIR_LAST)) {
+        map_to(rt_arg(0));
+        fprintf(map, "S %d %u\n", (int)rt_arg(1), rt_arg(2));
+    }
+    o_00946a22();
+}
+
+void o_00946c06(void);
+
+/* fsetpos, cdecl (file, position of 8 bytes) */
+RT_WRAP(00946c06, crt_fsetpos)
+{
+    if (map) {
+        map_to(rt_arg(0));
+        fprintf(map, "S %d 0\n", (int)rd32(g_mem, rt_arg(1)));
+    }
+    o_00946c06();
+}
 
 static const char *donor(void)
 {

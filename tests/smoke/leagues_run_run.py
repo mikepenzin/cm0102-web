@@ -29,7 +29,7 @@ nations, staff = bytes(s.get("nation.dat")), bytes(s.get("staff.dat"))
 width = 290
 check("Holland and France alone are selected", [i for i in range(len(nations) // width) if nations[i * width + 0x11c] & 7] == [70, 84])
 check("no manager", not any(staff[len(staff) - 110 * k + 0x5f] for k in range(1, 17)))
-check("the engine names no fault", not [x for x in er.log_faults(log) if "CD Not Required" not in x])
+check("the engine names no fault", not er.log_faults(log))
 check("the season part has the leagues' forms", len(bytes(s.get("bosman_season.dat"))) > 16)
 for ids in ("9999", "84,84", "84x", "1"):
     folder, log = donor(ids)

@@ -1606,7 +1606,7 @@ static void file_step(void)
 }
 
 RT_WRAP(00945bfe, crt_fread) { file_step(); o_00945bfe(); }
-RT_WRAP(00945ce6, crt_fwrite) { file_step(); o_00945ce6(); }
+RT_WRAP(00945ce6, crt_fwrite) { leagues_run_wrote(); file_step(); o_00945ce6(); }
 
 static void print_sleep_count(void) { fprintf(stderr, "recomp: idle sleeps %llu\n", (unsigned long long)sleep_count); }
 

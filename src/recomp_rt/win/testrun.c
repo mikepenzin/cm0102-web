@@ -62,7 +62,10 @@ uint32_t testrun_save(const char *name)
     char path[512];
     snprintf(path, sizeof path, "%s%s", (const char *)(g_mem + rd32(g_mem, GAME_OPTIONS) + 0xf), name);
     uint32_t args[2] = {rt_alloc_str(path), 0x16};
-    return rt_callback(SAVE_GAME, 2, args);
+    leagues_run_map(name);
+    uint32_t r = rt_callback(SAVE_GAME, 2, args);
+    leagues_run_map(NULL);
+    return r;
 }
 
 void testrun_end(void)
@@ -149,6 +152,7 @@ RT_WRAP(00932e10, save_write)
 {
     if (save_after >= 0 && rd32(g_mem, cpu.esp) == rt_site_index_pad && rt_arg(1) == 0x1cc)
         memset(g_mem + rt_arg(0), 0, 0x1cc);
+    leagues_run_wrote();
     o_00932e10();
 }
 
@@ -159,8 +163,9 @@ void o_009326e0(void);
  * the file whole. Unused rows are heap bytes too: they get zeros. */
 RT_WRAP(009326e0, save_open)
 {
-    uint32_t write = rt_arg(2);
+    uint32_t name = rt_arg(1), write = rt_arg(2);
     o_009326e0();
+    if (!rt_unwinding && write) leagues_run_opened(cpu.eax, win_str(name));
     if (rt_unwinding || save_after < 0 || write != 1 || !cpu.eax) return;
     uint32_t count = rd32(g_mem, cpu.eax + 0x21), table = cpu.eax + 0x25;
     for (uint32_t row = 0; row < 1000; row++) {

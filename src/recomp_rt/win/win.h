@@ -205,6 +205,9 @@ void testrun_end(void);                        /* the end of a test run: exit co
 void leagues_run_select(void);                 /* leagues_run.c: the two runs of "add leagues to a career" */
 void leagues_run_created(void);
 void leagues_run_raised(void);
+void leagues_run_map(const char *save);         /* RECOMP_SAVE_MAP: starts the map of a save, NULL ends it */
+void leagues_run_opened(uint32_t handle, const char *name);
+void leagues_run_wrote(void);
 void holiday_next_turn(void);                  /* at each human turn, before the original */
 /* The Bosman Edition Options box (options_screen.c). */
 uint32_t options_screen_build_fn(void);        /* the build function of the box, for the wait state "options" */
