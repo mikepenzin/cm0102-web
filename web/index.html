@@ -1119,8 +1119,8 @@
     .ed-body { grid-template-columns: 1fr; }
     .ed-body.detail .ed-list { display: none; } .ed-body:not(.detail) .ed-form { display: none; }
     .ed-title .ed-back { display: inline-flex; }
-    /* A phone: one short head (no title, the file's name on one line, small buttons), and one way back: from a
-       player, the form's own "← Players"; the Editor's start is a step further. */
+    /* A phone: one short head (the file's name on one line, small buttons), and one way back: from a player, the
+       form's own "← Players"; the Editor's start is a step further. */
     .ed-head { flex-wrap: nowrap; }
     .ed-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
     .ed-head .spacer { display: none; }
@@ -1130,6 +1130,15 @@
     .ed-attrs .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
     /* The Scout on a phone: the filters and the matches scroll as one, so the matches have the height. */
     #editor-scout:not([hidden]) { overflow: auto; } #scout-results { overflow: visible; flex: none; }   /* its own height: the pane scrolls */
+  }
+  /* A phone upright, a file open: no room for all on one line. First the way back, Save and Close; under them the file's
+     name, whole, with Season review or Back to the game. Sideways one line has room, and the players need the height. */
+  @media (max-width: 560px) {
+    #editor:has(.ed-body:not([hidden])) .ed-head { flex-wrap: wrap; row-gap: 4px; }
+    #editor:has(.ed-body:not([hidden])) .ed-head::before { content: ''; order: 1; flex: 0 0 100%; }   /* the line break */
+    #editor:has(.ed-body:not([hidden])) .ed-head h2 { order: 2; flex: 1 1 45%; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+    #editor:has(.ed-body:not([hidden])) .ed-head :is(#editor-review, #editor-back-game) { order: 2; margin-left: auto; }
+    #editor:has(.ed-body:not([hidden])) .ed-head .spacer { display: block; }
   }
   .promo .link { color: var(--accent); }
   details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
