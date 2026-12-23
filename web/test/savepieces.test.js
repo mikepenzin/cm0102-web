@@ -227,6 +227,8 @@ test('reader: Poland: the place in the autumn\'s group is no finish; the season 
   };
   assert.deepEqual(await of(), [[2001, [2002, 169], 1, true, [2, 0, 0]]]);
   for (const date of [[2001, 340], [2002, 40], [2002, 160]]) assert.deepEqual(await of({ date, tables: hundred(LEEDS, LIGA1, 2001, { pos: 2 }), trophies: [] }), [], 'not over');
+  // In the first winter the save has no league table at all, and the finish is there.
+  assert.deepEqual(await of({ date: [2001, 340], tables: [], trophies: [], without: ['club league history.tmp'] }), []);
   // The title of May is not the next autumn's; one who left in the winter has no season there.
   const two = { date: [2003, 200], tables: [...hundred(LEEDS, LIGA1, 2001), ...hundred(LEEDS, LIGA1, 2002, { pos: 3 })], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [autumn, [2002, 307, LEEDS, LIGA1, 1]], jobs: [start] }] };
   assert.deepEqual((await of(two)).map((s) => s.slice(0, 4)), [[2001, [2002, 169], 1, true], [2002, [2003, 169], 3, false]]);

@@ -286,7 +286,7 @@ export class SaveReader {
   // are written after the first two, for only a table's own rounds are asked (0x689b3d) and the last groups are too small
   // (+0xa9 not above 8, 0x689b78): the place in the autumn's group, no finish at all. Such a season is the table's too.
   async unwritten() {
-    if (!this.humans.length || !['nation.dat', 'club_comp.dat', 'club history.dat', 'club league history.tmp'].every((n) => this.file.has(n))) return;
+    if (!this.humans.length || !this.file.has('nation.dat') || !this.file.has('club_comp.dat')) return;
     const nations = new Map(), leagues = new Set(), phased = new Set();
     await this.rows('nation.dat', NATION, (dv, b, o) => { const name = latin1(b, o + 4, 51); if (name === 'Croatia' || PHASED.has(name)) nations.set(dv.getInt32(o, true), name); });
     if (nations.size) await this.rows('club_comp.dat', COMP, (dv, _, o) => {
@@ -296,7 +296,7 @@ export class SaveReader {
     });
     for (const p of this.humans) p.seasons = p.seasons.filter((s) => s.fin[0] !== s.y || !phased.has(s.comp));
     const people = this.humans.filter((p) => p.jobs?.some((j) => j.taken));
-    if (!leagues.size || !people.length) return;
+    if (!leagues.size || !people.length || !this.file.has('club league history.tmp')) return;       // none in a save's first winter
     const index = await this.whole('club history.dat'), iv = dvOf(index), tables = new Map();
     const clubs = [...new Set(people.flatMap((p) => p.jobs.map((j) => j.club)))].filter((c) => c >= 0 && 12 + c * 16 <= index.length);
     const of = (o) => clubs.map((c) => iv.getInt32(o + c * 16, true));
