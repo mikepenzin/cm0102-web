@@ -7,7 +7,7 @@ side in the middle, and the game plays the same.
 A check to run by hand, not a ctest: the way to the match of 24.7.01 from start.sav and the match played with Kick Off are
 those of quick_result_option_run.py --match, with the option off and on, four games side by side, a few minutes.
 Two of them give pictures of the match screen before kick off and at full time and save the game the day after: the same
-save on and off. The other two open the match again from the club's screen (Last Match). On the pictures the light box of
+save on and off, but for smoke_run.LAYOUT_PARTS (now and then a run saves another transfer.dat, with the option off too). The other two open the match again from the club's screen (Last Match). On the pictures the light box of
 the away score is at the right end off, and in the middle on.
 """
 import argparse
@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import quick_result_option_run as match_run  # noqa: E402
+from smoke_run import LAYOUT_PARTS  # noqa: E402
 
 # Classic x of the middle of each score box; the corner of the box is light where no digit is.
 OFF, ON = (419, 765), (421, 469)
@@ -70,7 +71,7 @@ def main():
             ok = got is not None and (got[0][1], got[1][1]) == (want[0][1], want[1][1])
             checks.append((f"{v}, {when}: the away score is {'at the right end' if v == 'off' else 'in the middle'}", ok, str(got)))
     differ = match_run.differing_parts(off.saved, on.saved) if off.saved and on.saved else ["no save"]
-    checks.append(("the save after the match is the same on and off", not differ, ", ".join(differ)))
+    checks.append(("the save after the match is the same on and off (memory layout parts aside)", set(differ) <= set(LAYOUT_PARTS), ", ".join(differ)))
     for name, ok, note in checks:
         print(f"{'ok  ' if ok else 'FAIL'} {name}{': ' + note if note and not ok else ''}")
     print(f"pictures, saves and logs in {out}")

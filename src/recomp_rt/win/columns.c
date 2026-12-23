@@ -36,6 +36,7 @@
  * See docs/research/2026-10-14-columns-and-colours-inventory.md. */
 #include "win.h"
 #include "attr_display.h"
+#include "compare_layout.h"
 #include "options.h"
 #include "own_screen.h"
 #include "screen_text.h"
@@ -231,12 +232,15 @@ static int tactics_condition_view(void)
  * the width of 7 and 8 too (0x89c7fb); views 7 and up (the instructions) have a heading and buttons in column 5, which
  * takes the width of 6 to 8 (0x89c7d5); view 6 (match rating) has the cells described above. The positions go before the
  * value: in the empty column 5 or a new column. The original changes its weights before it makes the area, so these
- * are the final ones. View 1 (positions) has its own column. */
+ * are the final ones: each set adds up to the 330 classic pixels of the list, so a weight is a width. A word wider than its
+ * cell is not drawn. The widest usual positions ("DM/AM RLC") are 67 wide and the longest names 154; Form is a text like
+ * "7-8-6-10-7". View 1 (positions) has its own column. */
 static const uint8_t value_move[9] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
-static const uint8_t value_weights[10] = {14, 1, 5, 1, 56, 1, 23, 25, 0, 0};
+static const uint8_t value_weights[10] = {31, 3, 10, 0, 166, 1, 72, 47, 0, 0};
+static const uint8_t form_weights[10] = {31, 3, 10, 0, 160, 1, 60, 65, 0, 0};
 static const uint8_t instruction_move[9] = {0, 1, 2, 3, 4, 6, 7, 8, 9};
-static const uint8_t instruction_weights[10] = {13, 1, 4, 0, 48, 22, 38, 0, 0, 0};
-static const uint8_t rating_weights[10] = {12, 1, 4, 0, 45, 11, 17, 22, 8, 6};
+static const uint8_t instruction_weights[10] = {31, 3, 10, 0, 118, 70, 98, 0, 0, 0};
+static const uint8_t rating_weights[10] = {31, 3, 10, 0, 109, 26, 40, 72, 21, 18};
 static int tactics_column = -1;                 /* the positions column of the view being built, or -1 */
 
 static void tactics_other_view(void)
@@ -247,7 +251,7 @@ static void tactics_other_view(void)
     cols.columns = 9;
     cols.new_columns = 10;
     cols.move = view == 6 ? condition_move : view < 6 ? value_move : instruction_move;
-    cols.weights = view == 6 ? rating_weights : view < 6 ? value_weights : instruction_weights;
+    cols.weights = view == 6 ? rating_weights : view == 4 ? form_weights : view < 6 ? value_weights : instruction_weights;
     tactics_column = view == 6 ? TACTICS_POSITIONS : view < 6 ? 6 : 5;
 }
 
@@ -307,10 +311,46 @@ static int tactics_count, tactics_building;
 /* The name of a player with a name button (0x89e3eb, every view): row argument 6, the caller's index at [esp + 0x10] and
  * tactics object at [esp + 0x1c], 18 arguments above (foreign.c reads the same). */
 extern const uint32_t rt_site_tactics_name;
+#define TEXT_WIDTH 0x5e5ad0u     /* cdecl (font, text): the width in screen pixels */
+#define TACTICS_LIST 330u        /* the list's width in classic pixels */
+
+static uint32_t tactics_text;                   /* room of the runtime for a name */
+static int tactics_name_width(const char *s, void *font)
+{
+    win_put_str(tactics_text, s, 128);
+    uint32_t a[2] = {*(uint32_t *)font, tactics_text};
+    return (int32_t)rt_callback(TEXT_WIDTH, 2, a);
+}
+
+/* With tactics_positions on, a name wider than its column is shortened as the comparison does it ("J. Hasselbaink"): the
+ * text engine would leave out the words that do not fit, "Jimmy Floyd" (review C320). The name is argument 13 and its font
+ * argument 11; the game's own text stays as it is. */
+static void tactics_fit_name(uint32_t staff)
+{
+    if (!staff || !cols.weights) return;
+    if (!tactics_text) tactics_text = win_static_alloc(128);
+    uint32_t sum = 0, font = rt_arg(11);
+    for (int i = 0; i < cols.new_columns; i++) sum += cols.weights[i];
+    int box = (int)(TACTICS_LIST * cols.weights[4] / sum * rt_screen_w / 800u) - 4;
+    char full[128], out[128], part[3][64];
+    snprintf(full, sizeof full, "%s", win_str(rt_arg(13)));
+    if (tactics_name_width(full, &font) <= box) return;
+    for (uint32_t i = 0; i < 3; i++) {          /* the first, second and common name */
+        uint32_t at = rd32(g_mem, staff + 4 + 4 * i);
+        snprintf(part[i], sizeof part[i], "%s", at ? win_str(at) : "");
+    }
+    compare_fit_name(part[0], part[1], part[2], box, tactics_name_width, &font, out, sizeof out);
+    win_put_str(tactics_text, out, 128);
+    wr32(g_mem, cpu.esp + 4 + 4 * 13, tactics_text);
+}
+
 static void tactics_name_row(void)
 {
-    if (!tactics_building || tactics_column < 0 || rd32(g_mem, cpu.esp) != rt_site_tactics_name || tactics_count >= 24) return;
+    if (!tactics_building || rd32(g_mem, cpu.esp) != rt_site_tactics_name) return;
     uint32_t frame = cpu.esp + 4 + 18 * 4;
+    uint32_t a2[2] = {(uint32_t)(int32_t)(int8_t)rd8(g_mem, frame + 0x10), 0};
+    if (tactics_positions()) tactics_fit_name(call_this(0x8ab480u, rd32(g_mem, frame + 0x1c), 2, a2));
+    if (tactics_column < 0 || tactics_count >= 24) return;
     TacticsRow *r = &tactics_rows[tactics_count++];
     r->row = (int)rt_arg(6);
     r->index = (int8_t)rd8(g_mem, frame + 0x10);

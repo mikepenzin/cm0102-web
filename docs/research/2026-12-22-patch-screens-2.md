@@ -19,8 +19,11 @@ The tactics screen 0x899ea0 (`tactics_screen_build`) draws the player list of it
 
 So the positions were missing in Goals, Form, Average Rating, the 13 instructions, and in classic mode in Match Rating.
 With the option on the runtime (columns.c, `tactics_other_view`) gives those lists 10 columns and puts the positions before
-the value, in the way and the colours of the Condition view. The list is 330 classic pixels wide: names keep 130 or more,
-the widest positions ("D/DM RC") 58. Every row is caught at its name (0x89e3eb, as foreign.c does), because the status
+the value, in the way and the colours of the Condition view. The list is 330 classic pixels wide and the weights
+add up to that: names have 166 in Goals and Average Rating, 160 in Form, 118 in the instructions and 109 in Match Rating;
+the longest names measure 154, the widest usual positions ("DM/AM RLC") 67. A name that does not fit is shortened as the
+comparison does it ("Van Bronckhorst"), in Condition too: the text engine leaves out the words that do not fit (0x5e5ad0
+measures), and "Giovanni Van" was what classic mode showed (review C320). Every row is caught at its name (0x89e3eb, as foreign.c does), because the status
 call that the older columns use runs in views 2 and 6 only. Condition has the positions with `match_columns` off too.
 
 **The same game.** More labels on a screen move the game's memory blocks. After the same clicks and two days the saves with
@@ -45,8 +48,10 @@ Each screen makes its top of 0x803fd0 (box: x1, y1, x2, y2, style, colour, text 
 | away name | 0x71921e, link 0x719248 | 0x71ba5c, 0x71ba84 | 446,10 to 790,70, left | 494,10 to 790,70, centred |
 | aggregate | 0x719329 | 0x71bb3c | 451,55 to 740,65 | 499,55 to 785,65 |
 
-The names have as much room as beside the original's score boxes. The runtime (scoreboard.c) changes the places at these
-14 calls and nothing else, so the boxes keep their order, texts and fonts, and the save after a match is the same byte for
+The names have as much room as beside the original's score boxes. A past match writes the clubs' long names; in the original
+the end of "San Jose Earthquakes" (328 classic pixels in font 7) goes on under the score. Here it takes the largest font that
+fits, 5 for that name (review C320). The runtime (scoreboard.c) changes the places and that font at these
+14 calls and nothing else, so the boxes keep their order and texts, and the save after a match is the same byte for
 byte. Colours are the original's.
 
 ## The hidden attributes' names (a fix of our own option, no new option)
@@ -87,3 +92,4 @@ column in widescreen, English and German; the past match in classic.
 
 One of six classic runs of middle_scores_run.py saved another transfer.dat, a part that depends on the memory layout
 (LAYOUT_PARTS): a run with the option off, on a busy machine. The other five saves, two off and three on, are equal.
+In widescreen it came three times in ten, once with the option off in the build before C320. The check allows those parts.
