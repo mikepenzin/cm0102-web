@@ -561,6 +561,9 @@ longest stop, so read them as give or take a tenth. "Another screen" is from tha
 
 Times are not a CI gate, because CI machines differ too much from run to run. The author runs the script with today's Settings in the same run and gives both numbers in the handoff.
 
+**The first opening is at its limit, not proven within 600 ms** (23 December 2026; taken so for the preview by the orchestrator). The sample screen's medians on one machine that day went from 565 to 855 ms, the last two runs of nine visits
+gave 628 each, and the code of the day before measured the same beside it. The longest stop is within its 400 ms since the page gets a turn before a screen is made and before it is drawn: 332 ms on average in five runs, 438 without.
+
 **When a screen misses it:** it is not merged. First its Material parts are swapped for ours (the table above says what each costs), then its rare parts are loaded on demand. If it
 still misses, the screen stays plain. The limit is only raised by the owner.
 
