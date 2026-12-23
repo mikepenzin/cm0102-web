@@ -147,3 +147,20 @@ export function inviteKind(me) {
   if (me.offer?.free && !me.user) return 'free';
   return me.user ? 'member' : 'signin';
 }
+
+// ---- Export to a spreadsheet: the rows on the screen as a CSV file ----
+
+// Excel splits a CSV file at the list separator of the computer's region: a semicolon where numbers have a decimal comma.
+// The browser's own language says it best (the page's language can be another one).
+export const listSeparator = (locale) => (new Intl.NumberFormat(locale).format(1.5).includes(',') ? ';' : ',');
+// rows: arrays of numbers and texts, the first one the heads. The mark at the start tells Excel that the file is UTF-8. A
+// name comes from the save, which can be anybody's: a text that a spreadsheet would read as a formula (= + - @ at the start
+// of a cell, or after what another region splits at) gets an apostrophe before it.
+export function csvText(rows, sep) {
+  const cell = (v) => {
+    if (typeof v === 'number') return String(v);
+    const text = String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/(^|[,;])( *)([=+\-@])/g, "$1$2'$3");
+    return /[",;]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  return `\ufeff${rows.map((r) => r.map(cell).join(sep)).join('\r\n')}\r\n`;
+}

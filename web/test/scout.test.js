@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveGame } from '../savedit.js';
-import { scoutIndex, scoutPrices, scoutUpdate, scout, scoutAccess, keptAccess, freeCut, inviteKind, WONDERKIDS, presetFilters } from '../scout.js';
+import { csvText, listSeparator, scoutIndex, scoutPrices, scoutUpdate, scout, scoutAccess, keptAccess, freeCut, inviteKind, WONDERKIDS, presetFilters } from '../scout.js';
 import { fakeSaveGame } from './fakes.mjs';
 
 // A player of the fake save: born on 1 January of the year that gives this age on the save's date (14 July 2001).
@@ -170,4 +170,23 @@ test('value for money: an edited player is priced again; a save with nobody at a
   const alone = await open([P('Free', 22, 110, 140, { club: -1 })]);
   const [only] = scout(scoutPrices(scoutIndex(alone), alone), { ...NONE, order: 'worth' }).rows;
   assert.equal(only.saves, -(only.value + 52 * only.wage), 'nobody to compare him with: the usual cost is 0');
+});
+
+test('csvText: UTF-8 with its mark, one line a row, numbers as numbers, a text that could be a formula made harmless', () => {
+  const csv = (sep, ...rows) => csvText(rows, sep);
+  assert.equal(csv(';', ['Name', 'Âge'], ['José Ñandú', 21]), '\ufeffName;Âge\r\nJosé Ñandú;21\r\n');
+  assert.equal(csv(',', ['a "b"', -5]), '\ufeff"a ""b""",-5\r\n', 'quotes doubled; a negative number stays a number');
+  for (const bad of ['=1+1', '+1', '-1', '@SUM(A1)', '  =1+1']) assert.match(csv(';', [bad]), /^\ufeff *'[=+\-@]/, bad);
+  assert.equal(csv(';', ['\t=1\r\n=2']), "\ufeff '=1  =2\r\n", 'no tab and no new line in a cell');
+  assert.equal(csv(';', ['Smith-Jones']), '\ufeffSmith-Jones\r\n', 'a hyphen inside a name stays');
+  // Opened with the other separator, a piece of a name must not start a cell as a formula either.
+  assert.equal(csv(';', ['a,=1+1']), '\ufeff"a,\'=1+1"\r\n');
+  assert.equal(csv(',', ['a;=1+1']), '\ufeff"a;\'=1+1"\r\n');
+  assert.equal(csv(';', [undefined, null, '']), '\ufeff;;\r\n');
+});
+
+test('listSeparator: what Excel splits at in the ten languages: a semicolon where a number has a decimal comma', () => {
+  assert.equal(listSeparator('en-GB'), ',');
+  assert.equal(listSeparator('en-US'), ',');
+  for (const l of ['es-ES', 'pt-BR', 'pt-PT', 'it-IT', 'fr-FR', 'de-DE', 'nl-NL', 'da-DK', 'nb-NO', 'sv-SE']) assert.equal(listSeparator(l), ';', l);
 });

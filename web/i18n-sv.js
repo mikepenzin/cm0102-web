@@ -2190,4 +2190,9 @@ export default {
   "{amount} below the usual": "{amount} under det vanliga",
   "{amount} above the usual": "{amount} över det vanliga",
   "The Scout puts first the players who cost least for their ability.": "Scouten visar först de spelare som kostar minst för sin nivå.",
+  "Export to a spreadsheet": "Exportera till ett kalkylark",
+  "Value (£)": "Värde (£)",
+  "Wage a week (£)": "Lön i veckan (£)",
+  "Below the usual (£)": "Under det vanliga (£)",
+  "The Scout's list as a file for Excel and other spreadsheets.": "Scoutens lista som en fil för Excel och andra kalkylprogram.",
 };

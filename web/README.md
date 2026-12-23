@@ -1182,6 +1182,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `scout-request` | Squad Hub, Scout: the Scout button after the star, + Scout on a player | CI | `test/scout-check.mjs` ("each row has a Scout button after the star", "the panel, for Mike: + Scout") |
 | `nationality` | Squad Hub: the Players list's Nationality list, the Scout's Nationality filter | CI | `test/scout-check.mjs` ("Players: a Nationality list", "Scout: Nationality France finds only the French players") |
 | `value-for-money` | Squad Hub, Scout: Sort by, Value for money, and Value up to | CI | `test/scout-check.mjs` ("value for money") |
+| `scout-export` | Squad Hub, Scout: Export to a spreadsheet | CI | `test/scout-check.mjs` ("export") |
 | `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
 | `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
@@ -1389,6 +1390,12 @@ weeks of his contract's wage; what is usual is the median cost of the players of
 save. The row shows the value, the wage and how far below or above the usual he is, and Value up to leaves out who is valued
 higher. The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
 early for a player, the locked line shows in the place of the choice, and the order stays by potential.
+
+**Export to a spreadsheet** (`exportShown` in `editor.js`, `csvText` in `scout.js`; features.js `scout-export`, Club Legends first).
+The button over the rows saves them as a CSV file: the rows on the screen and what each shows, so a free player's file has the three rows
+that player sees. The file is UTF-8 with its mark, and its separator is the one that Excel uses in the region of the browser's own
+language (`navigator.language`): a semicolon where numbers have a decimal comma. A name in a save can be anybody's, so a text that a
+spreadsheet would read as a formula gets an apostrophe before it.
 
 **Presets.** Wonderkids (`scout.js`, `WONDERKIDS`): 19 or younger with potential 180 or more, the other filters cleared
 (John Locke's School search of CM 01/02).

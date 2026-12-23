@@ -2190,4 +2190,9 @@ export default {
   "{amount} below the usual": "{amount} menos de lo habitual",
   "{amount} above the usual": "{amount} más de lo habitual",
   "The Scout puts first the players who cost least for their ability.": "El Ojeador pone primero a los jugadores que menos cuestan para su habilidad.",
+  "Export to a spreadsheet": "Exportar a una hoja de cálculo",
+  "Value (£)": "Valor (£)",
+  "Wage a week (£)": "Sueldo por semana (£)",
+  "Below the usual (£)": "Por debajo de lo habitual (£)",
+  "The Scout's list as a file for Excel and other spreadsheets.": "La lista del Ojeador en un archivo para Excel y otras hojas de cálculo.",
 };

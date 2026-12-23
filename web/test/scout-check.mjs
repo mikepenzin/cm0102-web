@@ -4,7 +4,7 @@
 // Scout tab on a data set. /api/me is played by Playwright routes.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/scout-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -678,6 +678,47 @@ try {
     check('value for money, open to everyone, a free player on a phone: the best three, no badge, nothing sticks out', await firstIs(q, 'Gaspard Scoutson') && (await rowNames(q)).length === 3
       && await q.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 0 && await q.evaluate(() => document.getElementById('editor-scout').scrollWidth <= document.getElementById('editor-scout').clientWidth + 1));
     await shot(q, 'value-for-money-phone');
+    await c.close();
+  }
+  // ---- Export to a spreadsheet ('scout-export'): the rows on the screen, no more; its early access. ----
+  {
+    const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), GO = '#scout-export';
+    const exported = async (p) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click(GO)]); return { name: d.suggestedFilename(), text: readFileSync(await d.path(), 'utf8') }; };
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-GB' });
+    const p = await editorOn(ctx, { ...ME.member, early: { legend: true, features: { 'scout-export': day } } });
+    await scoutTab(p);
+    check('export, a Club Legend: the button with the badge', await p.isVisible(GO) && await p.locator('.scout-export .early-badge').count() === 1);
+    const all = await exported(p), lines = all.text.trimEnd().split('\r\n');
+    check('export: a CSV file named after the save, UTF-8 with its mark', all.name === 'Scouting 2001-07-29 Scout.csv' && all.text.startsWith('\ufeff'), all.name);
+    check('export: the heads and the ten rows in their order, as on the screen', lines[0] === '\ufeffName,Age,Club,Position,Ability,Potential' && lines.length === 11
+      && lines[1].startsWith('Aurelio Scoutson,18,') && lines[1].endsWith(',120,190'), lines.slice(0, 2).join(' | '));
+    await p.selectOption('#scout-filters [data-attr="0"]', 'Finishing');
+    await p.fill('#scout-filters [data-min="0"]', String(MIN));
+    await p.waitForFunction((n) => document.querySelectorAll('#scout-results .ed-row').length === n, fifteenPlus, { timeout: 8000 }).catch(() => {});
+    const some = (await exported(p)).text.trimEnd().split('\r\n');
+    check('export: a filter leaves its rows out, and its attribute has a column', some.length === fifteenPlus + 1 && some[0].includes(',Finishing,'), some[0]);
+    await p.selectOption('#scout-filters [data-k="order"]', 'worth');
+    await p.waitForFunction(() => /the usual/.test(document.getElementById('scout-results').textContent), null, { timeout: 8000 }).catch(() => {});
+    check('export: with Value for money its three columns', (await exported(p)).text.includes('Value (£),Wage a week (£),Below the usual (£)'));
+    await p.fill('#scout-filters [data-k="paMin"]', '200');
+    check('export: nothing found, no button', await p.waitForSelector(GO, { state: 'detached', timeout: 8000 }).then(() => true, () => false));
+    await ctx.close();
+    for (const [label, me, out] of [['a member who is no Club Legend', ME.member, false], ['signed out', ME.out, true]]) {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+      const q = await editorOn(c, { ...me, early: { legend: false, features: { 'scout-export': day } } });
+      await scoutTab(q);
+      check(`export, early, ${label}: the locked line, no button`, await q.isVisible('#scout-export-locked .early-locked') && await q.locator(GO).count() === 0);
+      check(`export, early, ${label}: ${out ? '' : 'no '}Sign in on it`, await q.locator('#scout-export-locked [data-early-signin]').count() === (out ? 1 : 0));
+      await c.close();
+    }
+    const c = await browser.newContext({ ...devices['iPhone 15'], locale: 'de-DE' });
+    const q = await editorOn(c, ME.free);
+    await scoutTab(q);
+    await q.waitForSelector(GO, { timeout: 8000 }).catch(() => {});
+    const three = (await exported(q)).text.trimEnd().split('\r\n');
+    check('export, open to everyone, a free player on a German phone: the three rows shown, no more, split at semicolons', three.length === 4 && three[1].startsWith('Aurelio Scoutson;18;')
+      && await q.locator('.scout-export .early-badge').count() === 0, three.join(' | '));
+    await shot(q, 'export-phone');
     await c.close();
   }
   // ---- The locked lines of Staff and Clubs: their Sign in opens the account, as the other tabs' do. ----
