@@ -142,8 +142,9 @@ void o_00586fa0(void);
 RT_WRAP(004bfa30, label_round_name) { with_comp(rt_arg(0), o_004bfa30); }
 /* comp_screens_draw_league_table_tab, cdecl (comp, top, bottom) */
 void table_gd_end(void);
-void season_table_view_shown(void);     /* season_table_view.c: the build can sort the league's rows for a view */
-RT_WRAP(00491380, table_tab_round_name) { with_comp(rt_arg(0), o_00491380); table_gd_end(); season_table_view_shown(); }   /* the GD column's area ends with the build (table_gd.c) */
+void season_table_view_before(uint32_t league);     /* season_table_view.c: the build sorts the league's rows for a view */
+void season_table_view_after(void);
+RT_WRAP(00491380, table_tab_round_name) { season_table_view_before(rt_arg(0)); with_comp(rt_arg(0), o_00491380); table_gd_end(); season_table_view_after(); }   /* the GD column's area ends with the build (table_gd.c) */
 /* The cup views read a cup's round table through +0x45 (not 0 once the draw is made) and +0xa3 (the table: a Cup,
  * docs/research/2026-10-17-cup-round-record.md). The Friendly competition (Friendly::Friendly 0x5c1f80 sets vtable
  * 0x96ae7c at 0x5c1fee) is no cup, but a click on "Friendly" in a fixture list opens its screen, and its first view is

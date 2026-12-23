@@ -29,7 +29,6 @@
 #include "season_comps.h"
 #include "season.h"
 #include "season_change.h"
-#include "season_table_view.h"
 #include "patch_rules_test.h"
 #include "season_club_chain_game.h"
 #include "news_text.h"
@@ -938,7 +937,6 @@ void season_move_daily(void);           /* season_calendar_move_game.c: the cale
 
 RT_WRAP(005d5ae0, season_update_pass)
 {
-    season_table_view_restore_all();
     season_friendly_dates_day();
     if (rt_unwinding) return;
     season_move_daily();        /* 0.7.4 slice 6: the update day of a long season's last year */

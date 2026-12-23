@@ -1,8 +1,7 @@
 /* A look at the Home or Away table (src/recomp_rt/win/season_table_view.c), on a small league in memory. The checks:
- * - after a view the rows are in the league's order again, whole rows, and the view is overall;
- * - the base game, the overall view, a league that was never sorted and a Cup (its +0xad is a pointer) stay as they are.
- * - the first update of any league after a table screen restores all leagues: a play-off can read the rows of a division
- *   whose own update comes later that day.
+ * - after the build of a table screen that sorted for a view, the rows are as before it, whole rows, and the view is overall;
+ *   with a head-to-head rule too, whose sort writes over the places;
+ * - the base game, the overall view and a table that the build replaced stay as they are.
  * - a loaded league or group: the save has the rows in the view's order and not the view (+0xad 0). They go back; rows that
  *   are in order are not written, nor a league whose places no sort has written.
  * - a league with a head-to-head rule: the sort of a view writes the head-to-head ranks (n down to 1) over the places, so the
@@ -81,30 +80,48 @@ static int same_as_view(void)
     return 1;
 }
 
+static void league_order(void)
+{
+    make(0);
+    for (int i = 0; i < N; i++) {
+        uint32_t row = TABLE + ROW * (uint32_t)i;
+        memset(g_mem + row, 0x40 + i, ROW);
+        g_mem[row + 4] = (uint8_t)i;
+        g_mem[row + 0x11] = 5;
+    }
+}
+
+/* The build of the table screen for a view, as 0x491e4c and the sort 0x491e52 leave the league. */
+static void screen(int view, int ranks)
+{
+    league_order();
+    season_table_view_before(LEAGUE);
+    make((uint32_t)view);
+    if (view && ranks) for (int i = 0; i < N; i++) g_mem[TABLE + ROW * (uint32_t)i + 4] = (uint8_t)(N - i);
+    season_table_view_after();
+}
+
 int main(void)
 {
     g_mem = calloc(1, MEM);
     if (!g_mem) return 2;
-    make(2);
-    CHECK(season_table_view_restore(LEAGUE) == 1 && in_order(g_mem + TABLE), "the away view stays in the rows");
-    CHECK(rd32(g_mem, LEAGUE + 0xad) == 0, "the view stays");
-    make(1);
-    wr32(g_mem, 0xadadfcu, OBJECTS);
-    wr32(g_mem, 0xadadf8u, 3);
-    wr32(g_mem, OBJECTS + 8, LEAGUE);
-    season_table_view_restore_all();
-    CHECK(in_order(g_mem + TABLE), "the home view stays in the rows of a league of the game");
-
-    make(1);
-    wr32(g_mem, 0xadadfcu, OBJECTS);
-    wr32(g_mem, 0xadadf8u, 3);
-    wr32(g_mem, OBJECTS + 8, LEAGUE);
-    season_table_view_shown();
-    season_table_view_update(OTHER);
-    CHECK(in_order(g_mem + TABLE), "another league's update leaves the view in the rows");
-    make(2);
-    season_table_view_update(LEAGUE);
-    CHECK(in_order(g_mem + TABLE), "a league outside the game's list (a group) keeps the view");
+    for (int view = 0; view <= 2; view++)
+        for (int ranks = 0; ranks < 2; ranks++) {
+            screen(view, ranks);
+            CHECK(view ? in_order(g_mem + TABLE) : same_as_view(), "view %d, ranks %d: the rows after the table screen", view, ranks);
+            CHECK(rd32(g_mem, LEAGUE + 0xad) == 0, "view %d stays", view);
+        }
+    screen(2, 0);
+    wr32(g_mem, LEAGUE + 0xad, 2);
+    g_mem[TABLE] = 0x77;
+    season_table_view_after();
+    CHECK(g_mem[TABLE] == 0x77, "the rows go back twice");
+    league_order();
+    season_table_view_before(LEAGUE);
+    wr32(g_mem, LEAGUE + 0xb1, TABLE + 0x800);
+    wr32(g_mem, LEAGUE + 0xad, 2);
+    season_table_view_after();
+    CHECK(g_mem[TABLE + 0x800] == 0, "the rows go to another table");
 
     make(0);
     CHECK(season_table_view_loaded(LEAGUE) == 1 && in_order(g_mem + TABLE), "a loaded league keeps the view of the save");
@@ -129,12 +146,11 @@ int main(void)
     CHECK(!season_table_view_loaded(LEAGUE), "a loaded league of no rows");
 
     /* A head-to-head rule (0x682b30, from 0x682877): ranks 10, 10, 10, 7, ... in place of the places. */
-    for (int how = 0; how < 3; how++) {         /* the running game, a loaded league, a loaded group */
-        make(how ? 0 : 2);
+    for (int how = 0; how < 2; how++) {         /* a loaded league, a loaded group */
+        make(0);
         g_mem[LEAGUE + 0xc6] = 4;
         for (int i = 0; i < N; i++) g_mem[TABLE + ROW * (uint32_t)i + 4] = i < 3 ? N : (uint8_t)(N - i);
-        int moved = how == 0 ? season_table_view_restore(LEAGUE) : how == 1 ? season_table_view_loaded(LEAGUE)
-                                                                          : season_table_view_loaded_group(LEAGUE);
+        int moved = how ? season_table_view_loaded_group(LEAGUE) : season_table_view_loaded(LEAGUE);
         CHECK(moved == 1 && in_order(g_mem + TABLE) && !sorts, "head to head %d: the view stays in the rows", how);
     }
     /* No places after each match (a loaded group): the game's own sort, and never after a split, whose order is the place. */
@@ -149,16 +165,11 @@ int main(void)
     season_game = 0;
     make(0);
     CHECK(!season_table_view_loaded(LEAGUE) && same_as_view(), "the base game changes at a load");
+    league_order();
+    season_table_view_before(LEAGUE);
     make(2);
-    CHECK(!season_table_view_restore(LEAGUE) && same_as_view(), "the base game changes");
-    season_game = 1;
-    make(0);
-    CHECK(!season_table_view_restore(LEAGUE) && same_as_view(), "an overall table changes");
-    make(0x51234);
-    CHECK(!season_table_view_restore(LEAGUE) && same_as_view(), "a Cup changes");
-    make(2);
-    for (int i = 0; i < N; i++) g_mem[TABLE + ROW * (uint32_t)i + 4] = 0;
-    CHECK(!season_table_view_restore(LEAGUE) && g_mem[TABLE + ROW * 3] == 0x45, "a table with no places changes");
+    season_table_view_after();
+    CHECK(same_as_view() && rd32(g_mem, LEAGUE + 0xad) == 2, "the base game changes");
 
     if (failures) return fprintf(stderr, "season_table_view: %d failures\n", failures), 1;
     printf("season_table_view: ok\n");
