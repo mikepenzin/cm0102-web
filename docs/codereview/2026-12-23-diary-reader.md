@@ -123,3 +123,27 @@ After play-offs the players have more league goals than the table (all ten Engli
 ## What can a player no longer see or do after it?
 
 Nothing; the page doesn't use it yet.
+
+# In the game's winter saves (23 December 2026)
+
+Main 3f66e51a, the reader as claude/diary-screens 951ab0d3 shows it. My earlier saves were from May to August. These are of 13 January, 12 February, 29 March and 28 May 2002, and 12 January 2003: the game's own engine, one database, one start.
+
+## C276: a manager in Argentina gets his career twice, and every winter another version of it
+
+- Where: web/diary.js `seasonMark` (the mark is made from the league's final table), web/savepieces.js `marks()` (a finished season with no table yet is given all the same).
+- What goes wrong: the game writes the finish in December, the league's final table only in spring. In the saves of 13 January, 12 February and 29 March the table is missing, on 28 May it is there. The mark changes with it, and with the mark the
+  season's key and the career's id.
+- Run, River Plate, one save written over again as a player does it, on the screens:
+  - **First winter:** read in January, then in May: two careers in the list. The first says "Its save is not on this device. The diary keeps this career." and stays. A note written on it in the winter stays there (read, not run).
+  - **Second winter:** read in January 2003, then in the summer: "This career has 2 versions." I expect one more for each winter in which the game is saved.
+- All 42 Argentine clubs of the first winter and all 44 of the second. In my other saves every finish has its table, but for Poland's Second Division, below.
+- In the first winter the same read is wrong in three more ways, which go with it:
+  - River Plate has "33 won, 5 drawn, 6 lost" for a half with 23, 5 and 4: the Libertadores matches of spring 2001 count, from before the game began.
+  - It is 1st and no title is shown.
+  - Olimpo says "Players not read yet" also after it was opened.
+- **With only England and Argentina in the game** the save has no `club league history.tmp` at all in January, and `marks()` throws. The list says in red "World.sav could not be read". The save is sound.
+- Severity: P2. Every manager in Argentina who saves between December and spring. A career that is not there twice can't be put together again by the player, only removed. It is in main, but nobody has the diary yet: **before the preview gives it to anyone.** How sure: run.
+- Fix: a finished season with no table waits: it is not given while the date is before day 170 of the year after its first year, and no missing file is an error. After that day it is given without a table. **Not "never without a table":** Poland's Second Division had its finish on
+  day 144 of 2002 and still no table on 25 October, so those seasons would never come in.
+  A save deleted in the winter then takes the half-season with it: the question before the delete should say so, as for the players.
+- A test: a finish of December with no table, then the same with one, gives one career with the same key; and a save without the file is read.

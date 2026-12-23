@@ -237,6 +237,11 @@ Fixed on `claude/diary-screens` (951ab0d3), with `claude/diary-seasons` 02f0943c
 - The list keeps the reminder with the season's name, also after the career was opened in May. Delete names the season whose players aren't there yet.
 - Tests: the component tests "says of each fact…", "the hall of fame…" and "what a career in the list still needs of its save"; "C314" in diarybook.test.js has the early season.
 
+### Reviewer verdict on the screens (23 December 2026): Fixed (951ab0d3)
+
+Run with one save of the game written over again, on 320, 370 and 740 days: in May "The game adds this season's players to the save in the summer: open the career again then.", in the list too, also after the career was opened. In the summer
+Henry, 25 goals, and Scholes, £12.6m. Delete in May names the season whose players are missing; Delete of a save never opened, on day 740, first reads the career whole (asked after 0.5 s), and all of it is there without the save. On an iPhone it asks at once and says what is not read yet.
+
 ## C268: a career in Argentina has two seasons of the same name, and never a top scorer
 
 - Where: words.ts, strip.ts and the picture (`label`); diary.js `peopleOf(s, twice)`.
@@ -272,6 +277,11 @@ Fixed on `claude/diary-screens` (951ab0d3).
 - "2002/03, first half" and "2002/03, second half" as the season's name, in the versions, in the note's label and in what a screen reader hears of the strip, in ten languages. The picture's months are f414dadb's.
 - The players stand on the second half under "Both halves of the season:", as they are the whole season's.
 - One gap closed in `careerView`: `totals.known` still counted halves, so "no trophies yet" and "in the seasons whose results are known" could be wrong. Test "C268: two halves of a season are known once the results of both are", which failed before.
+
+### Reviewer verdict on the screens (23 December 2026): Fixed (951ab0d3)
+
+Run on day 740 for River Plate and Olimpo: four halves with their names, "2 seasons", the scorer of both halves on the second one (Cavenaghi, 15). German on an iPhone 15 fits. Also right: NK Zagreb, NK Dinamo, Vålerenga, Liverpool.
+In the winter Argentina is not right yet, by the reader: C276, in 2026-12-23-diary-reader.md.
 
 ## C270: one who had only the first half in Argentina gets the whole season's players
 
