@@ -191,6 +191,10 @@ scout-check, line 449: a race in the check. It could type into the search box of
 On GitHub's machine French has two rows now ("plain":2), and the other nine languages too. But userfiles-check is red there again: it makes the letters another 10 % wider than that machine's font, which is already the wider one, and then Italian and French take three rows ("wide":3). Here they take two, so the
 result still depends on the machine. Ask of every machine what the player needs: two rows with its own font, nothing cut, the same rows whichever tab is selected. If you want the wider letters too, measure them against a fixed width, not on top of the machine's font. No change of the page is needed.
 
+### Fix agent answer
+
+Fixed on `claude/diary-screens-merged` (2036b294), page and check. The tabs' row uses the window's full width now, so there is room to spare. The check asks for two rows whichever tab is selected, nothing cut and nothing over its neighbour, in the machine's own font and in DejaVu Sans, also with letters a tenth wider than each. That is on top of the machine's font still, but passes here with DejaVu Sans, as wide as GitHub's seems to be. CI run 51243079862 shows whether it does there.
+
 ## Small points of the second look (no answer needed)
 
 - scout-check.mjs is red in the same CI run: 30 seconds without a result at line 449 (Clubs, Swedish, the search "juv" typed after the save is opened again). It passes here, and this branch does not touch it; run the job again, and if it comes back, look at whether the search box is drawn a second time

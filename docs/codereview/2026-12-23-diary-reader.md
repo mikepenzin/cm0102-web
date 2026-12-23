@@ -185,3 +185,9 @@ in web/diarybook.js (`seasonName` there, `settled` here: both stay); 114 of its 
 - When: Argentina from December to spring; other leagues with play-offs from the last round to the final (by the author's reading of the original).
 - Severity: P3: a loss that can't be undone, after a text that says otherwise, but only for who deletes in those weeks. How sure: run.
 - Fix: the look keeps with the save which seasons wait, and the question names them ("without its season 2002/03: ..."), as for the players. The same line in the list would tell a player why the season isn't there yet.
+
+### Fix agent answer
+
+Fixed on `claude/diary-winter-words` (d79e9ce6). The look keeps with the save which finished seasons wait for their table (`waits`), and the question adds: "The game has not written the final table of 2002/03 yet, so that season is not in Careers and goes with the save." In the first winter it says only that. It is left out when another save here has the season too, waiting or kept, and for a removed career. The empty screen now says that a career comes when its first season ends "and the game has written the final table". Tests: "C276: a season that waits…" in `diarybook.test.js`, "a season without its final table" in careers-check; the unit test failed before.
+
+Not taken: a line in the list for a career that is there already. It needs one more thing to ask of the diary; the loss is what mattered here.
