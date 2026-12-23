@@ -38,6 +38,13 @@ discipline to their last byte (the writer 0x555dd0: one more body, then lists of
 zeros. Your case (500 of 987 rows) is refused. Eleven real saves are still read; for the seven that take leagues the output
 is byte for byte that of 510ac9b6.
 
+**Fixed.** All my damaged saves again on 0f50c8fd (each part halved, one byte short, empty, all zeros, all 0xff, and the file
+cut at eight places): every wrong size of the parts that the tool reads is refused with a key, none gives a raw error any
+more, no part is marked as changed, the input stays. One cut is still taken: the last byte of the whole file, which belongs to
+`fifa_transfer_rules.zip`, a part the tool only passes on; what the game says to that file was not run.
+The new sizes refuse no healthy save: 92 of my own (some of them copies; base data and seven other data sets, rules on and
+off, two managers, online) went through, and none was refused for its size.
+
 ### C421 (medium, for the page's step): the wrong database is accepted, and the save can stop the game
 
 `addLeagues(file, names, database)` trusts that the database is the one the career was made from. Nothing checks it.
@@ -65,6 +72,9 @@ a key. Test first, with 2% of the clubs renamed still accepted. I have only the 
 2003 and 2005 pass, as you say: the page must pass the career's own data set. That is written at `addLeagues` and in the
 study, as a condition of the page's step.
 
+**Fixed.** Run with the real databases: 2007, 2010, 2024 and 2026 are refused for the base career, 2003 and 2005 pass as written
+above. A career is not refused with its own data set: tried with 2005, 2007, 2014, 2019, 2024 and 2026.
+
 ### C422 (low): the start year is taken as 2001 when the save has no `bosman_season.dat`
 
 `careerOf`: `start: bosman?.getInt32(8, true) ?? DATA_SEASON`. A game of this edition that starts later always has the
@@ -76,6 +86,17 @@ already: refuse when it is not 2001. Seen with a changed year in a save of mine,
 
 Fixed in eaadc63f: a first day outside 2001 is refused, with or without `bosman_season.dat`. Test first. The comment at
 `MAX_NATIONS` now says that 15 is the tool's own choice.
+
+**Fixed.** Read, and run with a wrong first day (0 and -1).
+
+## Second look, 0f50c8fd
+
+**Verdict: ready to merge.** C420, C421 and C422 are fixed; no new finding. `npm test` 1588 pass, 0 fail, 7 skipped. There is
+no CI run on 0f50c8fd. The engine runs were not repeated: the plain case still gives a save, and the merge itself has not changed.
+
+For the page's step, no finding: the size and award checks come before the check of the start year. A healthy career that
+starts in 2025 is so told that "the awards of the saved game do not read as the game writes them", which sounds like
+damage; the true reason is that it does not start in 2001. Asking for the year first would give the right words.
 
 ## What holds
 
