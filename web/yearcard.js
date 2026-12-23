@@ -14,6 +14,7 @@
 import { openModal } from './modal.js';
 import { openCareer } from './career.js';
 import { feeText, SITE } from './review.js';
+import { identityOf } from './yearledger.js';
 import { listSaves } from './saves.js';
 import { cardOn } from './christmas.js';
 import { language, onLanguage, t, tn } from './i18n.js';
@@ -613,11 +614,10 @@ export function careersOf(career) {
     const seasons = career.seasons(m.id);
     if (!seasons.length) continue;
     const reviewed = seasons.map((s) => {
-      if (s.running) return { running: true, year: s.year, clubName: s.clubName };
-      try { return career.review(m.id, s.year, s.club, s.half); } catch { return { year: s.year, clubName: s.clubName, trophies: [], ...(s.second ? { second: true } : {}) }; }
+      if (s.running) return { running: true, year: s.year, clubName: s.clubName, ...(s.was ? { was: s.was } : {}) };
+      try { return career.review(m.id, s.year, s.club, s.half, s.n ?? 1); } catch { return { ...Object.fromEntries(['year', 'clubName', 'second', 'n', 'spring', 'was'].filter((k) => s[k] !== undefined).map((k) => [k, s[k]])), trophies: [] }; }
     });
-    const first = seasons.at(-1);
-    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, older: career.older?.(m.id) ?? null, seasons: reviewed });
+    out.push({ manager: m.name, ...identityOf(career, m.id, seasons), seasons: reviewed });
   }
   return out;
 }
