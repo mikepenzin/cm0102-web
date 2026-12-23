@@ -21,6 +21,23 @@
 - How sure: run, on t0's start.sav.
 - Fix: a tie is not a gap. `cover` only when nobody there has the position as one of his best (`rating` equal to `places[0].rating`): "nobody first" goes from 245 lines to 22 over those 116 clubs (dm 6, am 12, lm 2, rm 1, rb 1). And for `dm` and `st` take the side they are played on, the centre, so that `TIES` decides: then Vieira stands under Defensive midfielders. A test with DM 20, M 20, C 20.
 
+### Fix agent answer
+
+Fixed in 42ae1f16 (claude/squad-planner), tests first: three failed before the fix.
+
+- `placesOf`: dm, st and a sweeper take the centre as their side, so `TIES` decides. Vieira, Hamann and Cristiano Zanetti now
+  stand under Defensive midfielders. In my July 2001 save 433 of the 679 players with DM as their highest rating stand there.
+- `cover` only when nobody here plays there as well as in his best place. One difference from the proposal: where a position has a
+  side, the side must be equal too, not only the rating. By the rating alone, M 20, centre 20, left 16 would fill the left of midfield,
+  and the 16 is why he is only cover there.
+- Clubs with 24 players or more: "nobody first" goes from 304 lines to 81 (193 clubs, July 2001) and from 604 to 79 (272 clubs, February
+  2002). By the rating alone they would be 50 and 52.
+- The position's own section agrees with the gap: "Nobody plays here first" stands there only when it is so.
+- An older test had AM L before the attacker for AM 20, F 20, centre 20, left 20. He is equal in all, so it is now the middle before
+  the sides, as `TIES` says.
+- Tests: `planner.test.js` (DM 20, M 20, C 20; a place as good as the best; a tie is not a gap), `hub-planner.spec.ts` (the section and
+  the gap line).
+
 ## Small points (no answer needed)
 
 - The number beside a position's name counts those out on loan too ("Right backs 2": one of them plays at Beveren).
