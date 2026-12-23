@@ -104,7 +104,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.free);
-    check('a saved game in the Editor: tabs Players, Scout, Managers and Clubs', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,managers,clubs');
+    check('a saved game in the Editor: tabs Players, Scout, Planner, Managers and Clubs', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,planner,managers,clubs');
     await scoutTab(p);
     const shown = await rowNames(p), html = await pageHtml(p);
     check('free: the first 3 by potential, in full', shown.join() === NAMES.slice(0, 3).join(), shown.join());
