@@ -151,6 +151,7 @@ const open = () => inPage('open to everyone', LAPTOP, { who: 'open' }, async (p)
 const phone = () => inPage('a phone', PHONE, { stored: true }, async (p) => {
   await p.tap('#editor-tab-progress');
   check('a phone: the players', /32 players compared/.test(await says(p, '#editor-progress .tot', /32/)), await text(p, '#editor-progress'));
+  check('the choices have their names for a screen reader', (await Promise.all(['Then', 'Now', 'Players', 'Sort by'].map((n) => p.locator('#editor-progress').getByRole('combobox', { name: n, exact: true }).count()))).every((n) => n === 1));
   await p.tap('pg-row .line >> nth=0');
   check('a tap opens a player', /10 → 13/.test(await says(p, 'pg-row .details', /→/)));
   const out = await wider(p);
