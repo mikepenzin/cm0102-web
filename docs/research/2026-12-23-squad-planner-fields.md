@@ -17,7 +17,6 @@ Checked on a disposable new game (Italy, Juventus, a made-up manager, 29 July 20
 | Main contract and loan | contract.dat, by the rows of general.dat's staff state (+0x00, +0x04); club +0x04, end +0x2d | `readMore`; `2026-11-26-condition-retirement-fields.md`, "Loan Contract" |
 | First team or reserves | staff +0x5e bits 1 and 2 | `readMore` (Club Main, Club Reserve); `2026-11-26-player-editor-fields.md` |
 | The game's date | general.dat +0xf85 | `shortlist.js` |
-| The human managers and their clubs | the last 16 staff rows, +0x5f set; club +0x39 | `humanManagers`, `managerName` |
 
 ## Loans: which club a row names
 

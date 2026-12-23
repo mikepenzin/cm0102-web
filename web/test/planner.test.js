@@ -2,7 +2,7 @@
 // the save keeps them, the squad of a small saved game (test/fakes.mjs), and the gaps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { banOf, endsIn, GROUPS, injuryOf, managersOf, placesOf, plan, readBans, squadOf } from '../planner.js';
+import { banOf, endsIn, GROUPS, injuryOf, placesOf, plan, readBans, squadOf } from '../planner.js';
 import { SaveGame, writeDate } from '../savedit.js';
 import { fakeSaveGame } from './fakes.mjs';
 
@@ -133,7 +133,6 @@ test('the squad of a saved game: age, contract, first team or reserves, a loan i
   for (let i = 0; i < players.length; i++) dv.setInt32(4007 + i * 79 + 4, i === 2 ? 5 : i === 3 ? 6 : -1, true);
   game.staff.b[1 * 110 + 0x5e] = 2;
 
-  assert.deepEqual(managersOf(game), [{ id: 6, name: 'Klaus Kastelmann', club: 0, clubName: 'Juventus' }]);
   const by = Object.fromEntries(squadOf(game, 0).map((p) => [p.name, p]));
   assert.deepEqual(Object.keys(by), ['An Own', 'A Reserve', 'Gone Away', 'Come Here']);
   const own = by['An Own'];

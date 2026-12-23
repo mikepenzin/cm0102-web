@@ -1,7 +1,7 @@
 // The Squad planner of Squad Hub: a club's squad of a saved game by position and side, and its gaps. It only reads.
 // Every field and its address: docs/research/2026-12-23-squad-planner-fields.md. It runs in the page and in Node (the
 // tests), uses no DOM and makes no text: groups, signs and gaps are keys, the tab has their words.
-import { contractClubs, clubNationName, humanManagers, managerName, readDate, STAFF_SIZE } from './savedit.js';
+import { clubNationName, contractClubs, readDate, STAFF_SIZE } from './savedit.js';
 import { SUMMER } from './seasonrules.js';
 
 // The save's members it reads beside the tables (SaveGame.open reads those).
@@ -138,15 +138,6 @@ export function banOf(bans, id, today) {
 // ---- The squad ----
 
 export const loadMembers = (game) => game.file.load(MEMBERS);
-
-// The clubs of the save's human managers, one line a manager with a club: [{ id, name, club, clubName }].
-export function managersOf(game) {
-  const s = game.staff;
-  return humanManagers(game).map((row) => {
-    const { first, second } = managerName(game, row), club = s.dv.getInt32(row * STAFF_SIZE + 0x39, true);
-    return { id: s.dv.getInt32(row * STAFF_SIZE, true), name: `${first} ${second}`.trim(), club, clubName: game.clubs.get(club) ?? '' };
-  }).filter((m) => m.clubName);
-}
 
 export const gameDate = (game) => readDate(game.file.read('general.dat'), GAME_DATE);
 
