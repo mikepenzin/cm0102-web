@@ -36,6 +36,25 @@ shows there. It is being made; what it gives is added here, and a finding from i
   should also win over facts that aren't its own. In `careersOfYear`, the first season of an entry with no mark is left out too when an own entry has the same one.
   Tests: the two runs above, both ways round, then the pairs at random.
 
+### Fix agent answer
+
+Fixed in 97de52cb. Tests that failed first: "C258: ..." (four) in `web/test/yearledger.test.js`, with both of your runs, both ways round.
+
+- `mergeLedgers`: a career with a mark goes to its own key when it meets an entry with no mark whose first season is surely another
+  (`another`: place, league, or matches that cannot hold each other). The entry with no mark stays whole, so nothing of the other career is lost when its save is gone.
+- New field `o: 1` on a season: a save of that career has it. Of two seasons that are surely two, the career's own whole one stays, with the earlier
+  day. What an entry holds without `o` stays under the old key when its career moves away.
+- `keyIn` also compares the club's league row with the kept matches, so two careers with the same first place are told apart at the first look.
+- A whole read of a career takes the place of facts another career has as its own (`isOthers`); Season review reads such a season again.
+- `careersOfYear`: the first season of an entry with no mark is left out too, and so are its running seasons.
+
+Your run is now a random test of mine (two careers, three devices, main's module or this one on each, both servers, light looks, whole reads,
+upgrades; at the end each save read whole). With e3a0f254, 3,912 of 10,211 went wrong. Now 15 of 67,718 do: 14 with a cup too many and 1 with a season too
+many, none missing. In the ones I looked at both careers have the same first place and one's matches can hold the other's; I left those, as nothing in the ledger tells them apart.
+
+What main's code does with `o`: its server and page drop it, as `m`, `t` and `v`; the browser puts it back. 6,964 random pairs beside main's module settle.
+A light entry never wins over whole facts, even when it is the career's own: main's page always takes the whole ones, and the two would write back and forth for ever.
+
 ## C259: a cup that main's page has kept in two seasons stays in both, however often the save is read
 
 - Where: web/yearledger.js `settle` (the walk along seasons that `had` the cup), and the test "the season before had its own already".
@@ -49,6 +68,18 @@ shows there. It is being made; what it gives is added here, and a finding from i
 - Severity: P3 (nothing shows the ledger yet; a later story would count such a cup twice). How sure: run.
 - Fix: a cup asked about goes when both seasons are read whole by today's rule (`t` 2, the same records, the same mark), this read has it in the season before and
   not here. If this season had won it too, its row would be the newer of the two in the save. The test named above then expects [2001].
+
+### Fix agent answer
+
+Fixed in 97de52cb, with one condition more than you name. Tests that failed first: "C259: ..." in `web/test/yearledger.test.js`, and "a review names the cups whose finals are
+not all placed ..." in `web/test/career.test.js` for the condition.
+
+The cup goes when both seasons are placed by today's rule (`t` 2), the season before or after has it, this whole read does not have it here, **and** the save places every
+final of the club in that cup in those years by a match of its own (`Career.unplaced`). Without that it was not sure: two wins of one cup over the same club in one calendar
+year (March and November) are both given to the first final by `finalRun`, and a cup whose matches are gone from the save is given to none; the second cup would have been a
+real one. In those cases both stay. `v` keeps an older page's copy from bringing the cup back.
+
+The test you name now expects [2001], and [2001, 2002] when a final is not placed. 68,686 random reads: no cup gone altogether, no day moved.
 
 ## Small points (no answer needed)
 
