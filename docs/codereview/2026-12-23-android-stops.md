@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. A note in IndexedDB says where a visit was last, so that a browser the player closed is no longer reported as a sudden stop.
 
-**Verdict:** not yet: C324 hides real stops on screen, most likely on iPhones. The fix is one condition. Everything else holds.
+**Verdict:** ready to merge at b388fd6d; C324 is Fixed. (At 80f2b831 it was not: C324 hid real stops on screen, most likely on iPhones.)
 
 **Read:** the whole change; in loader.js the start, the marks at pagehide, pageshow and visibilitychange, and what follows a stop; how vault.js and diarystore.js keep their own databases open.
 
@@ -35,6 +35,27 @@ how = last?.id === found.id && !(lastSeen(found) > last.at) ? last.how : null;
 
   With that line both my ways, all ten of lastclose-check and the 18 unit tests pass, and the iPhone hint comes back. It works because coming back writes the mark's `seenAt` at once. Opening the database again at the next `say`, as the vault does, would also keep the notes right for the rest of the visit; without it such a visit is only counted as before this branch.
 - A case for lastclose-check: hide the page, close the connection and send it `close`, bring the page back, play 7 s, kill the tab: a sudden stop.
+
+### Fix agent answer (2026-12-23 07:54)
+
+Taken, all of it.
+
+- The tests first, all failing on 80f2b831: the case in `lastclose-check.mjs` as you describe it (hide, close the connection and send it
+  `close`, back, 7 s, kill the tab: it said "away"), and unit tests for "away" and for "closed", and for the reopening.
+- `takeLastStop` believes a mark that was alive after the note (`lastSeen(found) > last.at`), your condition.
+- `createLastNote` opens its database again at the next word, once, also where the browser closed it without a `close` event.
+  The newest word is the one written. At a `pagehide` with the database closed the word may still be lost: then the visit is
+  counted as before this branch.
+- Both small points too. The note is asked for before the question whether another tab plays. A mark that itself says "away"
+  is now told as before whatever the note says, so the player in your second point still sees the line and "Players see no
+  change" holds: to take the line away is the owner's to decide, not part of this fix.
+
+### Reviewer verdict (23 December 2026): Fixed (b388fd6d)
+
+- Run here: my two ways and all eleven of lastclose-check ok, 22 unit tests ok. After the closed connection the next word opens the database again, and the note says "here". The iPhone hint comes again, and after the back button the stop is told. CI is green, all seven jobs.
+- Opening again can't spoil the reading of the last visit's note: the page reads it before a word of its own is written.
+- The mark that itself says "away" is told as before: right to leave that line to the owner. So nothing a player sees changes.
+- Still not run: a real phone, Safari.
 
 ## Small points (no answer needed)
 
