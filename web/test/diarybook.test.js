@@ -94,7 +94,7 @@ test('a look: a career from a save, kept in the browser, and there again at the 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id);
   assert.deepEqual([c.name, c.totals.seasons, c.save, c.seasons.map((s) => s.year)], ['Tom Hartley', 3, 'hartley.sav', [2003, 2002, 2001]]);
-  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id });
+  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id, half: null });
   assert.equal(d.diary.status().cloud, 'off');
   const again = await device({ idb: d.idb }).start();
   assert.equal(again.diary.career(only(again).id).totals.cups, 1);
@@ -747,6 +747,15 @@ test('Season review opens for both of two leagues finished in one season at two 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id), got = c.seasons.filter((s) => s.year === 2002).map((s) => [s.club.id, s.review?.club ?? null]);
   assert.deepEqual(got.reverse(), [[77, 77], [b.club[0], b.club[0]], [b.club[0], null]]);
+});
+
+test('Season review opens for each half of a season in a league with two tables, and for a second half alone', async () => {
+  const half = (y, h) => ({ ...season(y, { half: h, fin: h === 1 ? [y, 349] : [y + 1, 131], seed: h }) });
+  const d = await device().start();
+  d.put('a.sav', [half(2001, 2), half(2002, 1), half(2002, 2)]);
+  await d.diary.refresh();
+  const c = d.diary.career(only(d).id);
+  assert.deepEqual(c.seasons.map((s) => [s.year, s.half, s.review?.year, s.review?.half]).reverse(), [[2001, 2, 2001, 2], [2002, 1, 2002, 1], [2002, 2, 2002, 2]]);
 });
 
 // Forty careers cost a slow phone a third of the tab's opening, when all are worked out before the first is drawn.

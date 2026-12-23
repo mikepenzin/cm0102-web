@@ -2386,7 +2386,7 @@ function runEngine(files, info) {
       diary = createDiary({ FS, dir: SAVE_DIR, log, saving: () => crumbs.saving(), phone: () => appleMobile() !== null, running: () => running,
         allowed: () => (account.me ? !diaryLocked() : diaryWho() !== null),
         channel: typeof BroadcastChannel === 'function' ? new BroadcastChannel('cm0102-diary') : null });
-      careersPart = { diary, share: createCareerShare({ log, toast }), openReview: ({ save, place, year, club }) => review.open(save, { place, year, club }) };
+      careersPart = { diary, share: createCareerShare({ log, toast }), openReview: ({ save, place, year, club, half }) => review.open(save, { place, year, club, half }) };
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);

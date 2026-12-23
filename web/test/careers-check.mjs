@@ -4,7 +4,7 @@
 // and sixty seasons without sideways scrolling. careers-site.mjs has the page, diarybook-fake.mjs the made-up careers.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/careers-check.mjs
-import { builtSave } from './career-fake.mjs';
+import { builtSave, halves } from './career-fake.mjs';
 import { chromium, cloudOf, ME, devices, openCareer, openPage, openTab, startSite, toGame, writeSaves } from './careers-site.mjs';
 import { long, madeUp, removed } from './diarybook-fake.mjs';
 
@@ -353,8 +353,39 @@ const two = () => inPage(LAPTOP, { label: 'two clubs in one season', saves: { 'T
   check('Season review\'s own list too', clubs.slice().sort().join() === rows.slice().sort().join(), clubs);
 });
 
+// Argentina: two tables a season. Each half has its own Season review; half i (from 0) has a biggest win of 1 + i to 0.
+const [late, early] = await Promise.all([[2, 1, 3, 2], [2]].map((pos) => builtSave(halves({ pos }))));
+const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves: { 'Late.sav': late, 'Early.sav': early } }, async ({ p }) => {
+  p.on('dialog', (d) => d.accept().catch(() => {}));
+  const review = async (i) => {
+    await p.locator('#careers .sea').nth(i).locator('.review').click();
+    await p.waitForSelector('#review[open] .rv-big');
+    const seen = `${(await text(p, '#review .rv-big')).trim()}, ${/Biggest win\s*(\d+)/i.exec(await text(p, '#review .rv-facts'))?.[1]}`;
+    await p.keyboard.press('Escape');
+    await until(p, () => !document.querySelector('#review[open]'));
+    return seen;
+  };
+  await openTab(p);
+  await p.locator('#careers .car', { hasText: 'Mike Testa' }).locator('.act button').first().click();
+  await until(p, () => document.querySelectorAll('#careers .sea').length === 4);
+  const years = await p.locator('#careers .sea .year').allInnerTexts(), opened = [];
+  check('a season for each half, by its name', years.map((y) => y.trim()).join(' | ') === '2002/03, second half | 2002/03, first half | 2001/02, second half | 2001/02, first half', years);
+  check('each half has its button', (await p.locator('#careers .sea .review').count()) === 4);
+  for (let i = 0; i < 4; i++) opened.push(await review(i));
+  check('and it opens that half', opened.join(' | ') === 'Leeds 2002/03 (May 2003), 4 | Leeds 2002/03 (December 2002), 3 | Leeds 2001/02 (May 2002), 2 | Leeds 2001/02 (December 2001), 1', opened);
+  // Only a save of the first winter is left: it doesn't know yet that December's finish is a half.
+  await p.click('#tab-saves');
+  await p.click('#saves-list tr:has-text("Late.sav") button[data-more]');
+  await p.locator('#saves-list tr:has-text("Late.sav") button', { hasText: 'Delete' }).click();
+  await until(p, () => !/Late\.sav/.test(document.getElementById('saves-list').textContent));
+  await p.click('#tab-careers');
+  await p.locator('#careers .car', { hasText: 'Mike Testa' }).locator('.act button').first().click();
+  await until(p, () => document.querySelectorAll('#careers .sea .review').length === 1);
+  check('a save of the first winter opens the same half as its season', (await p.locator('#careers .sea .review').count()) === 1 && (await review(3)) === 'Leeds 2001/02, 1', await text(p, '#careers'));
+});
+
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, two, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+const parts = [legend, save, two, twoHalves, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();

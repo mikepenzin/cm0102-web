@@ -620,7 +620,7 @@ in one row must fit in ten languages, or wrap as they do now on a phone.
 ```js
 mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining, openReview, share, toast })
 // -> { show(), hide(), destroy() }   nothing is asked before closing: a note being written is already kept (section 5)
-// openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career, { still, onLink }), save(career), copy(career) }
+// openReview({ save, place, year, club, half }); share (S5): { draw(canvas, career), text(career), send(career, { still, onLink }), save(career), copy(career) }
 //   = createCareerShare({ log, toast }) of diarycard.js. still(): the player still sees this picture, else a link that comes
 //   late is not used; onLink(url): write text(career) again, it has the link now
 // diary (diarybook.js). Everything that answers at once answers from what is kept; after await diary.ready.
@@ -690,7 +690,7 @@ season = { key, year, label, half, fin, early, club: { id, name }, comp: { id, n
   draft: { t, stale, lost } | null,  // a note being written; stale: the note has changed since it was begun; lost: 'full' or
                                    //   'failed' when the browser did not write it, else absent
   save,                            // a save here that has this season, or null: then unread facts went with the save
-  review: { save, place, year } | null }                   // what openReview takes; null: no Season review button
+  review: { save, place, year, club, half } | null }       // what openReview takes; each half has its own; null: no Season review button
 hall: { games, goals, rating: [{ name, club, games, goals, rating }], early: [year], incomplete: [year], unread: [year] }
 best: { name, goals } | null       // the career's best scorer, null while not certain
 ```
@@ -862,7 +862,7 @@ leagues in one season (both are in the unit tests), and an iPhone.
 30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
     the panel keeps to what is left above the on-screen keyboard, with Save note in view.
 31. **The seven tabs of Saved games take two rows on a phone** (13 px, closer together, each still 44 px high and at least 44
-    wide; 12 px in French, whose names are the longest), in all ten languages from 390 px, also in a font a tenth wider. All stay in view: a row that
+    wide; 12 px in French, whose names are the longest), in all ten languages from 390 px, also in a font a tenth wider than an iPhone's. All stay in view: a row that
     scrolls would hide the last ones.
 
 32. **Delete account erases the diary's store itself** (C313, `eraseDiary` of `diarystore.js`), so also at the start box, in a
@@ -874,7 +874,8 @@ leagues in one season (both are in the unit tests), and an iPhone.
     removed again, with its seasons' codes, and stays under "Bring back a career".
 35. **Players still to come** (C267): "The game adds this season's players to the save in the summer: open the career again
     then." in the season, the hall and the list, in place of "not certain" and "no longer in the save".
-36. **A half has its name** (C268): "2001/02, first half". The players stand under "Both halves of the season:".
+36. **A half has its name** (C268): "2001/02, first half". The players stand under "Both halves of the season:". Each half
+    opens its own Season review; a save of the first winter doesn't know halves yet and shows December's as the season.
 37. **While the saves are being read** no career says that its save is not on this device: that isn't known yet.
 38. **The first opening is over its limit of 600 ms with many careers**: iPhone 15 emulated, the processor slowed four times,
     six visits each, middle value 640 ms with 41 careers (570 to 840) and 510 with 3 (396 to 641). Again: about 160 and 80 ms
@@ -898,5 +899,23 @@ splits inside a slice, names of functions not listed here.
 7. **A trophy can be shown in the wrong season** (C230). Fixed in `career.js` at the start of S2.
 8. **Season review of an Argentine season** shows the December finish only, and counts the matches from January to December,
    so from the second season on two different halves are added together (`Career.seasons` and `windowOf`).
+9. **A year ledger can hold a cup nobody won:** until C264 the first season got the database's trophies of the year the game
+   began. Season review leaves them out now; one that a ledger already has stays there, as a kept cup is only moved, never
+   dropped. The orchestrator's call of 23 December 2026: leave it. How it could be dropped surely, **not built**:
+   - Only in a whole read of the career's own save (the same mark; every league match of the season there), and only in the
+     save's first season.
+   - The save has a row of that competition in its first year (`databaseYear`) with the club in it, and no row with the club
+     in the season's other year.
+   - The club has no match in that competition in that year against the row's other finalist. This is the proof: whoever wins
+     a final in the game has played it. `isFinal` saying no is not enough: a match of two other clubs soon after a real
+     final gives the same answer.
+   - With any of these missing (the save gone, matches missing) the cup stays.
+   - How: `trophies` names such cups beside those it gives; `settle` takes them out as it takes a moved one, without a season
+     to move to, and puts the name in `v`, so that an older page's copy does not bring it back. `v` has won cups only: a lost
+     final would come back from an older page and be dropped again at the next whole read, so either `v` learns them or they
+     stay.
+   - Tests it needs: a real cup of the first autumn stays, also with another tie soon after its final; the same cup won in
+     spring stays; beside the page of 22 December it settles.
+   - A picture or a year story already shared keeps the cup.
 
-1 to 3 and 6 are read from the code, 4 and 5 measured on stand-in saves.
+1 to 3 and 6 are read from the code, 4 and 5 measured on stand-in saves; 9 was seen in real saves (the review's C264).

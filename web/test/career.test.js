@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openSeasons } from '../career.js';
-import { CUP, FINISHES, JUVE, LEAGUE, MANAGER, OTHER, RIVAL, careerSave } from './career-fake.mjs';
+import { builtSave, CUP, FINISHES, JUVE, LEAGUE, MANAGER, OTHER, RIVAL, careerSave } from './career-fake.mjs';
 import { Career, partsOf, seasonOf, seasonText } from '../career.js';
 import { SaveGame } from '../savedit.js';
 
@@ -244,4 +244,48 @@ test('review: ordinal places, the rows of a long table, the text to copy', async
   assert.equal(shareText(plain).split('\n')[0], 'Leeds United finished 5th in the Premier League 2006/07 with 86 points.');
   assert.equal(headline(plain), '');
   assert.equal(headline({ ...plain, pos: 2 }), 'Runners-up!');
+});
+
+// ---- A new game's first season (C264), and players who moved (C265) ----
+const [YORK, LEEDS, BURY, DERBY] = [0, 2, 3, 4], [PREM, LC, FA, SUPER, LIGA] = [70, 71, 72, 73, 74];
+async function firstSeason({ finish = [2002, 130, LEEDS, PREM, 2], ...more } = {}) {
+  const tables = [YORK, LEEDS, BURY, DERBY].map((club, i) => [2001, finish[3], club, club === LEEDS ? finish[4] : i + 1, 3, 1, 1, 1, 9, 4, 4]);
+  const c = new Career(new SaveGame(await builtSave({ date: [2002, 200], clubs: ['York', 'Italy', 'Leeds', 'Bury', 'Derby'],
+    comps: [[PREM, 'Premier'], [LC, 'League Cup'], [FA, 'FA Cup'], [SUPER, 'Shield'], [LIGA, 'Liga']], tables,
+    managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [finish] }], ...more })));
+  return c.review(c.managers().find((m) => m.name === 'Tom Hartley').id, 2001);
+}
+const cupsOf = (r) => r.trophies.map((x) => `${x.compName} ${x.won ? 'won' : 'lost'}`).sort();
+
+test('career: a cup of the year before the game began, left in the autumn: not won, and no lost final (C264)', async () => {
+  const trophies = [[LC, 2001, LEEDS, DERBY], [FA, 2001, DERBY, LEEDS]];
+  for (const [why, matches] of [
+    ['out against another club', [[LC, YORK, LEEDS, 1, 0, 2001, 300], [FA, LEEDS, YORK, 0, 1, 2001, 330]]],
+    ['out against the club of that final', [[LC, DERBY, LEEDS, 0, 1, 2001, 280], [LC, DERBY, LEEDS, 0, 0, 2001, 300], [FA, LEEDS, DERBY, 0, 1, 2001, 330], [FA, YORK, BURY, 1, 0, 2001, 333], [LC, YORK, BURY, 1, 0, 2001, 330]]]]) {
+    const r = await firstSeason({ trophies, matches });
+    assert.deepEqual([cupsOf(r), r.unplaced], [[], []], why);
+  }
+});
+
+test('career: a final played in the autumn the game begins stays, and so does a cup of the spring (C264)', async () => {
+  const matches = [[SUPER, LEEDS, DERBY, 1, 0, 2001, 224], [LC, LEEDS, BURY, 2, 0, 2001, 270], [LC, YORK, DERBY, 0, 2, 2001, 277], [LC, DERBY, LEEDS, 1, 0, 2001, 300], [LC, LEEDS, DERBY, 2, 0, 2001, 307],
+    [FA, LEEDS, YORK, 1, 0, 2002, 90], [FA, LEEDS, BURY, 1, 0, 2002, 130]];
+  assert.deepEqual(cupsOf(await firstSeason({ matches, trophies: [[SUPER, 2001, LEEDS, DERBY], [LC, 2001, LEEDS, DERBY], [FA, 2002, LEEDS, BURY]] })), ['FA Cup won', 'League Cup won', 'Shield won']);
+  assert.deepEqual(cupsOf(await firstSeason({ matches: matches.slice(5, 6), trophies: [[FA, 2002, LEEDS, BURY]] })), ['FA Cup won'], 'the next year: the only run, as before');
+});
+
+test('career: a league with a winter break: the title of the year before the game is not the first season\'s (C264)', async () => {
+  const matches = [[LIGA, LEEDS, DERBY, 2, 0, 2001, 220], [LIGA, LEEDS, YORK, 1, 0, 2001, 340], [LIGA, BURY, LEEDS, 0, 1, 2002, 55], [LIGA, LEEDS, BURY, 1, 0, 2002, 128]];
+  for (const [first, second] of [[LEEDS, DERBY], [DERBY, LEEDS], [LEEDS, YORK]]) {
+    assert.deepEqual(cupsOf(await firstSeason({ finish: [2002, 130, LEEDS, LIGA, 3], matches, trophies: [[LIGA, 2001, first, second], [LIGA, 2002, YORK, BURY]] })), []);
+  }
+});
+
+test('career: a player with two records of one season at the club (sold, or back from a loan) has both (C265)', async () => {
+  const L = 2, r = await firstSeason({ players: [
+    { first: 'Idris', second: 'Sold', records: [[2001, LEEDS, L, 20, 9, 160, 3, 5000000], [2001, LEEDS, L, 8, 5, 48, 1], [2001, YORK, L, 4, 1, 30, 0]] },
+    { first: 'Lars', second: 'Loaned', records: [[2001, LEEDS, L, 12, 2, 84, 0], [2001, YORK, L, 5, 5, 40, 2], [2001, LEEDS, L, 0, 0, 0, 0]] },
+    { first: 'Per', second: 'Stayed', records: [[2001, LEEDS, L, 30, 10, 210, 2]] }] });
+  assert.deepEqual(r.topScorer, { name: 'Idris Sold', apps: 28, goals: 14, mom: 4, rating: 7.43 });
+  assert.deepEqual([r.playerOfSeason.name, r.unsure.found], ['Idris Sold', 26]);
 });
