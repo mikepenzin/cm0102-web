@@ -74,3 +74,10 @@ gets the original's screen, whatever the host chose; the guest's own choice does
   and on, and the saves.
 - `tests/smoke/hidden_names_run.py` (start.sav): two profiles in ten languages.
 - `tests/options`, the on and off runs of `tests/smoke/smoke_run.py`, `web/test/settings-check.mjs`.
+
+Looked at by hand (start.sav): the tactics screen during a match (the positions stand beside Match Rating); the second leg
+of a Champions Cup tie, whose "Agg 0-1" stays under the away name, clear of the scores; the profile with the hidden
+column in widescreen, English and German; the past match in classic.
+
+One of six classic runs of middle_scores_run.py saved another transfer.dat, a part that depends on the memory layout
+(LAYOUT_PARTS): a run with the option off, on a busy machine. The other five saves, two off and three on, are equal.
