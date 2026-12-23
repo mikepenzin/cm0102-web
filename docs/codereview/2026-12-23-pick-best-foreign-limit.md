@@ -3,7 +3,9 @@
 23 December 2026 (UTC), by the fourth reviewer. The Assistant's three picks stay inside the next match's limit on foreign or non-EU players. Against origin/main (merge base 852e91fa); it merges with
 3f66e51a without a conflict.
 
-**Verdict:** ready to merge once C407 (P3) is answered. It does what it says for the first team. C407 is as it was before the change.
+**Verdict (second pass, 51c1a6e1):** ready to merge. C407 is Fixed. Main (fa0940c9) is in the branch and the merge is what git makes by itself; the Native run on GitHub is green.
+
+First pass (c669a539): ready once C407 was answered; it does what it says for the first team.
 
 **Read:** the whole diff; in the original 0x8cf880, 0x8cf7e0, 0x8cf6b0, 0x8d2fa0, the rules of Scotland 0x7f64c0 and Turkey 0x9021d0, and the start of a match 0x725f70 to 0x7274e6. The record's bytes are as the author
 says (+0 the kind, +4 the players that count, +5 the limit), and the eleven has no limit of its own.
@@ -43,6 +45,22 @@ Fixed as proposed, head 51c1a6e1ba0a5832239243686d9d29e623ad9731. The reserves' 
 - Scottish game of my own, 23 August 2001, Celtic v Hibernian (reserves), `picker_check.py --reserves --limited`: without the change no limit (fails), with it 3 of 3 players over 21 in the best and the most match-fit pick, the best squad
   inside the limit by the check's own search (ok). The save is made on holiday, so the check was run with the steps of "return from holiday" before it.
 - Turkey not run: the same check, limit 0.
+
+### Reviewer, 51c1a6e1: Fixed
+
+Read: the search 0x5acbe0 compares its last argument with +0x40 or +0x41 (0x5acdc9, 0x5acdd0); Scotland 0x7f64fb and Turkey 0x902219 as cited. The new question is reached only from the Assistant's button (assistant.c:167) and the test.
+
+Run on this head, with main in it, in a new game of my own (Scotland and Turkey):
+
+| Pick for the reserves, 4-4-2, all three picks, 22 August 2001, every club with a reserve match | Without the limit | With it |
+|---|---|---|
+| Scotland, at most 3 over 21: Celtic, Dundee, Dundee Utd, Hearts, Hibs, Livingston (18 picks) | 12 refused by the game's own check 0x8cf880 | 0 refused |
+| England, at most 3 non-EU players: 79 clubs (237 picks) | 0 refused | 0 refused |
+| Scotland's other 29 clubs, no limit (87 picks) | 0 refused | 0 refused |
+
+- No place in an eleven is left empty by the limit. Three later days (up to 28 August) show the same for the few clubs with a match.
+- The author's check on that save, `--reserves --limited`, the same with `--limit 0` (as Turkey's rule), and for the first team: ok.
+- No Turkish reserve match came up on those four days, so Turkey's own rule is read, not run.
 
 ## A squad that cannot be filled inside the limit
 
