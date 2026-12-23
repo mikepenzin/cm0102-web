@@ -11,6 +11,7 @@
  * ones: the widget create scales them (display.c). */
 #include "win.h"
 #include "options.h"
+#include "own_screen.h"
 
 #include <stdio.h>
 
@@ -38,7 +39,7 @@ static void move(const Place *p, int n)
     uint32_t ret = rd32(g_mem, cpu.esp), at = cpu.esp + 4;
     for (int i = 0; i < n; i++, p++) {
         if (ret != *p->match && ret != *p->past) continue;
-        if (!options_bool(OPT_MIDDLE_SCORES)) return;
+        if (!options_bool(OPT_MIDDLE_SCORES) || !own_screen()) return;
         wr32(g_mem, at, (uint32_t)p->x1);
         wr32(g_mem, at + 4, (uint32_t)p->y1);
         wr32(g_mem, at + 8, (uint32_t)p->x2);

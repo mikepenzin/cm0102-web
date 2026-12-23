@@ -62,6 +62,11 @@ A value is a number of two digits except in the 3rd column, so the names now get
 the places. Dutch "Uithoudingsvermogen" stays away, but the
 original does not draw it either, with three columns. `tests/smoke/hidden_names_run.py` looks for a value without a name.
 
+## Online
+
+The host builds the screens of its guests. Both options act on a screen of this computer only (own_screen.h), so a guest
+gets the original's screen, whatever the host chose; the guest's own choice does nothing either.
+
 ## Checks
 
 - `tests/smoke/tactics_positions_run.py` (start.sav): five views, off and on, and the saves.

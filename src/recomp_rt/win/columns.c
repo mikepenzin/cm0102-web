@@ -36,6 +36,7 @@
  * See docs/research/2026-10-14-columns-and-colours-inventory.md. */
 #include "win.h"
 #include "options.h"
+#include "own_screen.h"
 #include "screen_text.h"
 #include "attr_scheme.h"
 
@@ -204,9 +205,11 @@ static const uint8_t condition_move[9] = {0, 1, 2, 3, 4, 5, 6, 8, 9};
 static const uint8_t condition_weights[10] = {14, 1, 5, 1, 52, 10, 14, 26, 13, 7};
 static const uint8_t condition_weights_classic[10] = {12, 1, 4, 0, 45, 11, 17, 22, 13, 1};
 
+static int tactics_positions(void) { return options_bool(OPT_TACTICS_POSITIONS) && own_screen(); }
+
 static int tactics_condition_view(void)
 {
-    if ((!options_bool(OPT_MATCH_COLUMNS) && !options_bool(OPT_TACTICS_POSITIONS)) || (int8_t)node_slot(10) != 2) return 0;
+    if ((!options_bool(OPT_MATCH_COLUMNS) && !tactics_positions()) || (int8_t)node_slot(10) != 2) return 0;
     cols.pending = 1;
     cols.columns = 9;
     cols.move = condition_move;
@@ -231,7 +234,7 @@ static int tactics_column = -1;                 /* the positions column of the v
 static void tactics_other_view(void)
 {
     int view = (int8_t)node_slot(10);
-    if (!options_bool(OPT_TACTICS_POSITIONS) || view < 3) return;
+    if (!tactics_positions() || view < 3) return;
     cols.pending = 1;
     cols.columns = 9;
     cols.new_columns = 10;
