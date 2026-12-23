@@ -215,7 +215,7 @@ In a season game with Changing rules on, the game plays more of the real play-of
 
 - A 2003 start gives the American place of the 2005 Copa Sudamericana to Real Salt Lake, which is wrong.
 - Brazil: only the eight state championships above play forms by season, and of their 208 rows 125 are not exact (see above).
-- A play-off against a division that the game does not hold is not played, and the place goes to a club with no division. This covers Scottish League Two, the Segunda Divisão B tie with the Açores champion, Polish third-tier play-offs, the K League 1 relegation play-off, the J2 22nd against the JFL runner-up in 2012, and others (rows P02, P25, P38, P45, P46, P48, P52, P54, P56, P58, P60, P61, P69, X13 and X18).
+- A play-off against a division that the game does not hold is not played, and the place goes to a club with no division. This covers the Segunda Divisão B tie with the Açores champion, Polish third-tier play-offs, the K League 1 relegation play-off, the J2 22nd against the JFL runner-up in 2012, and others (rows P25, P38, P45, P46, P48, P52, P54, P56, P58, P60, P61, P69, X13 and X18).
 - K League splits play one table where the database holds too few Korean clubs.
 - Seasons of 2019/20 that were cut short play in full, then take the real end rules.
 - Leagues hold fewer clubs than in real life only where the missing clubs are absent from the database by name: the K League, the Portuguese third tier, Série C, the Danish 2nd Divisions and the Turkish third tier. In the Portuguese 2007/08 season 21 of 60 clubs go down, against 20 of 55 in real life.

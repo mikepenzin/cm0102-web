@@ -22,7 +22,7 @@
 | [attribute-masking-off](attribute-masking-off/README.md) | 1 | 1 | 0 | 0 | 0 |
 | **Total** | **71** | **41** | **24** | **6** | **0** |
 
-`rules-competitions` is not in the count: 25 single patches and 273 more in the Saturn and year folders, most of them for other programs or later databases. Two of the single ones are certain: `PolishFACupRemove2ndLegs` and `Include SanMarino in Euro Qualifiers (Tapani)` are done ([its README](rules-competitions/README.md), Done). The others were not compared with the rules table one by one.
+`rules-competitions` is not in the count above: its 25 single patches and the 273 of the Saturn and year folders have [their own part](#rules-competitions) below.
 
 ## Each patch
 
@@ -99,3 +99,37 @@
 | private-bids | ShowPrivateBids | left out | the original itself: `hide_private_bids` off |
 | first-name-only | RemoveSecondNameRequirement | already there | for everyone, no option (first_name.c) |
 | attribute-masking-off | AttributeMaskingOffByDefault | already there | `no_attribute_masking` |
+
+## rules-competitions
+
+23 December 2026. **Of the 25 single patches 14 are in the game, 11 are left out with a reason.** Compared by the addresses or bytes of each patch against our code and the rules table; no patched exe was played. "In the game" mostly means in a game with a later start season or with `changing_rules` on; the Asian Cup's sides and the Euro's filled places hold in every game.
+
+| Patch | State | Where, or why not |
+|---|---|---|
+| IncreasePromotionToDivision3To2Places | already there | the rows of `eng_conf` and `eng_third`: 2 up and down from 2002/03, the second by the play-off; 1 in 2001/02, as in real life |
+| Tapani_Relegation_Patch | in the game | Northern Ireland, Japan, Wales and Russia go down by the rules row of the season (`season_sizes.c`, `season_sizes_nir.c`, `season_rus_second.c`). Scotland since 23 December 2026: the 10th of League Two plays the winner of two clubs with no division, from 2014/15, in a new game with changing rules on (`season_sco_pyramid.c`, spec Q284, Q337, [note](../../research/2026-12-23-scottish-pyramid-play-off.md)). The patch sends the last club down every year (0x7f4f71) |
+| WalesPatch | already there | relegation from the Welsh Premier by the row (`lone_exchange`); the Welsh Premier Cup stops in the seasons it was not held (`season_kind_cup_breaks.c`); no foreign limit, as the rows of Wales say (`season_nation_table.c`) |
+| PolishFACupRemove2ndLegs | built 22 December 2026 | [note](../../research/2026-12-22-polish-cup.md) |
+| Australia to Asia V2 | already there | from 1 January 2006 (`season_intl.c`) |
+| Asia Cup add only reputable teams | already there | the best sides by reputation, in every game (`rt_intl_cup_asian_pick`, `season_intl_cups.c`) |
+| World Cup first year add reputable teams | already there | free places go to the default nations, then by reputation (`season_intl.c`, the wrap of 0x92f230) |
+| Include SanMarino in Euro Qualifiers (Tapani) | built 22 December 2026 | [note](../../research/2026-12-22-euro-qualifying-pool.md) |
+| Replace Northern Ireland With Austria | left out | takes a nation away; only if the owner asks |
+| SwapNationalLeagueNorthForSouthernPremierOnSaturn | left out | for the Saturn exe with the Conference North only |
+| Saturn_v8_2019_PointsDeduction | left out | outcomes of one season, not rules (Q272) |
+| 3.9.68 to Saturn 9 - FA Cup Changes | already there | replays by season (`season_cups_table.c`) and the Conference clubs of the season (`season_cup_sizes_uk.c`); its round dates and prize money are those of Saturn 9 and are not taken |
+| Yugoslavia_To_Serbia | already there | nations are renamed by date (`season_intl.c`) |
+| Northern Ireland and Interamerican Renaming Fix | left out | repairs what the renaming of the patcher itself breaks |
+| EPLFixtureFixes | left out | television dates for the Saturn v9 exe only |
+| SaturnPatchUpdateEuroBidsHostsFor2019 | already there | the hosts of each finals, 2004 to 2028 (`season_intl_table.c`) |
+| SaturnPatchUpdateWCHostsFor2019 | already there | the hosts of each finals, 2002 to 2030 (`season_intl_table.c`) |
+| chinapatch | left out | takes South Korea away; only if the owner asks |
+| englishleaguenorthpatch | left out | takes Wales away and adds a tier (Q331) |
+| englishleaguenorthpatchrelegation | left out | needs the patch above |
+| englishleaguenorthawards | left out | needs the Conference North |
+| englishleaguesouthawards | left out | needs a Conference South |
+| transferwindowpatch | already there | windows by season for the nations with dates in the research (`season_kind_nation.c`, `season_nation_table.c`); the others keep the original's |
+| tapanieurofix | already there | takes out doubles and fills the 16 places before the seeding (`euro_finals.c`), as the patch does |
+| fixworldcuppre2000 | left out | for data before 2000; the first season here is 2001/02 |
+
+The 273 patches of the Saturn and year folders were not compared one by one. As a group they turn the exe of 2001/02 step by step into one fixed later season (Saturn v1 to v9, about 2017 to 2019, then 2020 to 2026): league sizes, cup formats, hosts, substitutes, transfer windows, fixture dates, awards and club names, most of them on top of an exe that is already patched. The rules table does that work season by season.
