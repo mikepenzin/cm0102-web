@@ -56,7 +56,9 @@ try {
   const names = screensIn(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../app/src/screens.ts'), 'utf8'));
   check('each screen of screens.ts has a case here', names.every((n) => n in CASES), names.filter((n) => !(n in CASES)));
   for (const { name, pack, kind, version } of OLD) {
-    const b = await packed(pack)[kind].launch();
+    // Firefox's own walls around a page need what CI's Ubuntu no longer gives a program without its profile (user namespaces),
+    // and one of 2023 then ends each page as it opens. Not what is checked here.
+    const b = await packed(pack)[kind].launch({ env: { ...process.env, MOZ_DISABLE_CONTENT_SANDBOX: '1' } });
     check(`${name} is the one`, version.test(b.version()), b.version());
     for (const [screen, open] of Object.entries(CASES)) {
       try {
