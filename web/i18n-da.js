@@ -1979,4 +1979,7 @@ export default {
   "Cups and matches: in the {n} season whose results are known": {"one":"Pokaler og kampe: i den {n} sæson, hvis resultater kendes","other":"Pokaler og kampe: i de {n} sæsoner, hvis resultater kendes"},
   "Top scorer: {name}, {n} goal": {"one":"Topscorer: {name}, {n} mål","other":"Topscorer: {name}, {n} mål"},
   "This career has {n} version.": {"one":"Denne karriere har {n} version.","other":"Denne karriere har {n} versioner."},
+  "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Der er en nyere version af siden, og denne skærm kræver den. Luk den, og tryk på Ny version øverst: dine gemte spil lagres først.",
+  "This screen did not load. Check the connection, close it and open it again.": "Denne skærm blev ikke indlæst. Tjek forbindelsen, luk den, og åbn den igen.",
+  "This screen needs a newer browser. The game works as before.": "Denne skærm kræver en nyere browser. Spillet virker som før.",
 };

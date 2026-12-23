@@ -1979,4 +1979,7 @@ export default {
   "Cups and matches: in the {n} season whose results are known": {"one":"Pokale und Spiele: in der {n} Saison, deren Ergebnisse bekannt sind","other":"Pokale und Spiele: in den {n} Saisons, deren Ergebnisse bekannt sind"},
   "Top scorer: {name}, {n} goal": {"one":"Torschützenkönig: {name}, {n} Tor","other":"Torschützenkönig: {name}, {n} Tore"},
   "This career has {n} version.": {"one":"Diese Karriere hat {n} Version.","other":"Diese Karriere hat {n} Versionen."},
+  "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Es gibt eine neuere Version der Seite, und dieses Fenster braucht sie. Schließe es und drücke oben Neue Version: Deine Spielstände werden vorher gesichert.",
+  "This screen did not load. Check the connection, close it and open it again.": "Dieses Fenster wurde nicht geladen. Prüfe die Verbindung, schließe es und öffne es noch einmal.",
+  "This screen needs a newer browser. The game works as before.": "Dieses Fenster braucht einen neueren Browser. Das Spiel läuft wie bisher.",
 };

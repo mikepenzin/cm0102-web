@@ -91,6 +91,12 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(ENGINES).then((c) => c.match(e.request)).then((r) => r ?? kept(e.request, null)).then((r) => r ?? fetch(e.request)));
     return;
   }
+  // A script of an Angular screen: its name holds a hash of its contents, so one kept with any release is the right one
+  // (a tab of the release before, whose files the server no longer has).
+  if (/^\/app\/[\w.-]+\.js$/.test(url.pathname)) {
+    e.respondWith(caches.match(e.request, { ignoreVary: true }).then((r) => r ?? fetch(e.request)));
+    return;
+  }
   e.respondWith(file(e.request, e.clientId));
 });
 

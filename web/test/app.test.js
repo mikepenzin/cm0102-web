@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp, nodeFits } from '../build-app.mjs';
 import { appIn, createApp } from '../server.mjs';
+import { budgetOf, sizesOf } from './app-size.mjs';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const APP = join(WEB, 'app');
@@ -247,4 +248,23 @@ test('nothing of web/app is tracked that a build makes', () => {
   const ignored = readFileSync(join(WEB, '..', '.gitignore'), 'utf8').split('\n');
   for (const p of ['web/app/node_modules/', 'web/app/.angular/', 'web/app/dist/', 'web/app/dist-check/']) assert.ok(ignored.includes(p), p);
   assert.ok(existsSync(join(APP, '.npmrc')));
+});
+
+// ---- The budget (web/test/app-size.mjs). ----
+
+test('the size of a screen: what its first opening fetches, what is shared, what is its own', () => {
+  const kb = { 'main-AAAAAAA1.js': 1, 'angular.js': 60, 'tabs.js': 20, 'a-AAAAAAA1.js': 5, 'a-part.js': 3, 'a-rare.js': 40, 'b-AAAAAAA1.js': 30 };
+  const code = {
+    'main-AAAAAAA1.js': 'import{x as y}from"./angular.js";const s={a:()=>import("./a-AAAAAAA1.js"),b:()=>import(`./b-AAAAAAA1.js`)}',
+    'angular.js': 'import*as i from"/i18n.js";', 'tabs.js': 'import"./angular.js";', 'a-part.js': '', 'a-rare.js': 'import"./angular.js"',
+    'a-AAAAAAA1.js': 'import{a}from"./angular.js";import{b}from"./tabs.js";import{c}from"./a-part.js";const r=()=>import("./a-rare.js")',
+    'b-AAAAAAA1.js': 'import{b}from"./tabs.js";"from \'./nowhere.js\'"',
+  };
+  const two = sizesOf(code, 'main-AAAAAAA1.js', (f) => kb[f]);
+  assert.deepEqual(two, { shared: 81, screens: [{ name: 'a', first: 89, own: 8 }, { name: 'b', first: 111, own: 30 }] });
+  assert.deepEqual(budgetOf(two).filter(([, n, limit]) => n > limit), [["b's own files", 30, 25]]);
+  assert.deepEqual(budgetOf(two, { b: 6 }).filter(([, n, limit]) => n > limit), [], 'b takes the place of a plain screen of 6 kB');
+  // One screen: only its first opening counts.
+  code['main-AAAAAAA1.js'] = 'import"./angular.js";import("./a-AAAAAAA1.js")';
+  assert.deepEqual(budgetOf(sizesOf(code, 'main-AAAAAAA1.js', (f) => kb[f])), [['the first opening of a', 89, 125]]);
 });

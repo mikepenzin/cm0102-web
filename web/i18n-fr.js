@@ -1979,4 +1979,7 @@ export default {
   "Cups and matches: in the {n} season whose results are known": {"one":"Coupes et matchs : dans la {n} saison dont les résultats sont connus","many":"Coupes et matchs : dans les {n} saisons dont les résultats sont connus","other":"Coupes et matchs : dans les {n} saisons dont les résultats sont connus"},
   "Top scorer: {name}, {n} goal": {"one":"Meilleur buteur : {name}, {n} but","many":"Meilleur buteur : {name}, {n} buts","other":"Meilleur buteur : {name}, {n} buts"},
   "This career has {n} version.": {"one":"Cette carrière a {n} version.","many":"Cette carrière a {n} versions.","other":"Cette carrière a {n} versions."},
+  "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Le site a une version plus récente, et cet écran en a besoin. Fermez-le et appuyez sur Nouvelle version en haut : vos sauvegardes sont d'abord stockées.",
+  "This screen did not load. Check the connection, close it and open it again.": "Cet écran ne s'est pas chargé. Vérifiez la connexion, fermez-le et ouvrez-le à nouveau.",
+  "This screen needs a newer browser. The game works as before.": "Cet écran nécessite un navigateur plus récent. Le jeu fonctionne comme avant.",
 };

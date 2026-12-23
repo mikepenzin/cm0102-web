@@ -1,0 +1,64 @@
+// The size of the Angular screens against their budget (docs/superpowers/specs/2026-12-22-angular-foundation-design.md,
+// "The budget"), in kB of brotli at quality 11, as web/deploy/stage.mjs compresses them. CI runs it; the builds first:
+// node web/build-app.mjs && node web/build-app.mjs --check && node web/test/app-size.mjs
+//
+// A screen that misses a limit is not merged: first its Material parts give way to the page's own, then its rare parts
+// are loaded when they are needed. Only the owner raises a limit.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants } from 'node:zlib';
+import { appIn } from '../server.mjs';
+
+export const LIMITS = { first: 125, shared: 95, own: 25 };
+// A screen that takes the place of a plain one may weigh what that one's code did (kB, brotli) besides: { settings: 6.1 }.
+export const REPLACED = {};
+
+// code: the build's scripts, { name: text }, main: the entry. Read from the scripts themselves: browser-stats.json names
+// some files as they were before the build's last step. weigh(file): its kB. Per screen what its first opening fetches
+// (first) and the files that are its alone (own); shared: the entry with what it imports, and what more than one screen
+// imports.
+export function sizesOf(code, main, weigh) {
+  const named = (file, form) => [...code[file].matchAll(form)].map((m) => m[1]).filter((f) => f in code);
+  // A file with all it imports at once; what it loads later (import()) is not part of its opening.
+  const withImports = (file, seen = new Set()) => {
+    if (seen.has(file)) return seen;
+    seen.add(file);
+    for (const f of named(file, /\b(?:from|import)\s*["']\.\/([\w.-]+)["']/g)) withImports(f, seen);
+    return seen;
+  };
+  const sum = (files) => [...files].reduce((n, f) => n + weigh(f), 0);
+  const start = withImports(main);
+  const screens = named(main, /\bimport\(\s*["'`]\.\/([\w.-]+)["'`]/g).map((f) => ({ name: f.replace(/-[\w-]{8}\.js$/, ''), files: withImports(f) }));
+  const users = (f) => screens.filter((s) => s.files.has(f)).length;
+  const shared = new Set([...start, ...screens.flatMap((s) => [...s.files].filter((f) => users(f) > 1))]);
+  return { shared: sum(shared), screens: screens.map(({ name, files }) => ({ name, first: sum(new Set([...start, ...files])), own: sum([...files].filter((f) => !shared.has(f))) })) };
+}
+
+// The lines [what, kB, limit]. With one screen the split into shared and own says nothing (Material's parts are in that
+// screen's own file), so those two limits hold from the second screen on.
+export function budgetOf({ shared, screens }, replaced = REPLACED) {
+  const lines = screens.map((s) => [`the first opening of ${s.name}`, s.first, LIMITS.first]);
+  if (screens.length > 1) {
+    lines.push(['what all screens share', shared, LIMITS.shared]);
+    for (const s of screens) lines.push([`${s.name}'s own files`, s.own, LIMITS.own + (replaced[s.name] ?? 0)]);
+  }
+  return lines;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  let ok = true;
+  for (const build of ['dist', 'dist-check']) {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '../app', build), { main, files } = appIn(dir);
+    if (!main) { console.error(`FAIL ${build} is not built: node web/build-app.mjs${build === 'dist' ? '' : ' --check'}`); process.exit(1); }
+    const sizes = sizesOf(Object.fromEntries(files.map((f) => [f, readFileSync(join(dir, f), 'utf8')])), main,
+      (f) => brotliCompressSync(readFileSync(join(dir, f)), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length / 1000);
+    for (const [what, kb, limit] of budgetOf(sizes)) {
+      console.log(`${kb <= limit ? 'ok  ' : 'FAIL'} ${build}: ${what}: ${kb.toFixed(1)} kB of ${limit}`);
+      ok &&= kb <= limit;
+    }
+    if (!sizes.screens.length) console.log(`     ${build}: no screen yet; the shared code alone: ${sizes.shared.toFixed(1)} kB`);
+  }
+  console.log(ok ? 'app-size check: all ok' : 'app-size check: FAILED');
+  process.exit(ok ? 0 : 1);
+}
