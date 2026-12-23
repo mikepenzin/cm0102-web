@@ -44,6 +44,8 @@ const HISTORY = 'reports/history.json';           // the last states of each rep
 const CAUSES = 'reports/causes.json';             // the states of whole causes (setCause, causestate.mjs)
 const VERSIONS = 'reports/versions.json';         // the versions the servers ran, to say what a fix is in (noteVersion)
 const ANSWERS = 'reports/answers.json';           // the developer's answers, by the id of the report's player (setAnswer)
+const NO_MAIL = 'reports/nomail.json';            // the accounts that stopped emails with answers (mailStop)
+const MAIL_CLAIM_MS = 60000;                      // an answer's email on its way: no second one meanwhile
 export const MAX_ANSWER = 2000;                   // characters of an answer
 const ANSWERS_A_PLAYER = 20;                      // answers kept for one id, the newest
 export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
@@ -1028,10 +1030,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   // { key: { text, at, seen } } for the admin's list.
   async function answers(fresh = false) {
     const out = {};
-    for (const list of Object.values(await (fresh ? answersFile.fresh() : answersFile.read()))) for (const { key, text, at, seen } of list) out[key] = { text, at, seen };
+    for (const list of Object.values(await (fresh ? answersFile.fresh() : answersFile.read()))) for (const { key, text, at, seen, emailed } of list) out[key] = { text, at, seen, ...(emailed ? { emailed } : {}) };
     return out;
   }
-  // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again.
+  // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again; the same one stays as it is.
+  // emailed: when an email with it went last (answermail.mjs).
   async function setAnswer(key, textIn, by) {
     const t = String(textIn ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
     if (t.length > MAX_ANSWER) return { error: `an answer may have ${MAX_ANSWER} characters at most`, status: 400 };
@@ -1045,16 +1048,42 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (!/^g:[0-9A-Za-z_-]{1,64}$/.test(String(id)) && !(String(id).startsWith('a:') && ANON.test(String(id).slice(2)))) {
       return { error: 'this report has no player id: an answer cannot reach anyone', status: 400 };
     }
-    const at = new Date(now()).toISOString();
+    let entry = null;
     const done = await answersFile.change((all) => {
-      const list = (all[id] ?? []).filter((a) => a.key !== key);
-      if (t) list.push({ key, text: t, at, seen: false, by: String(by ?? '') });
+      const had = (all[id] ?? []).find((a) => a.key === key), list = (all[id] ?? []).filter((a) => a.key !== key);
+      entry = !t ? null : had?.text === t ? had : { key, text: t, at: new Date(now()).toISOString(), seen: false, by: String(by ?? ''), ...(had?.emailed ? { emailed: had.emailed } : {}), ...(had?.mailing ? { mailing: had.mailing } : {}) };
+      if (entry) list.push(entry);
       all[id] = list;
       return true;
     });
     if (!done) return { error: 'the answers could not be read or changed meanwhile; try again', status: 503 };
-    return { key, answer: t ? { text: t, at, seen: false } : null };
+    return { key, answer: entry && { text: entry.text, at: entry.at, seen: entry.seen, ...(entry.emailed ? { emailed: entry.emailed } : {}) } };
   }
+  // The email of an answer (answermail.mjs). mailClaim: the answer to send, marked as on its way, so two presses or two servers
+  // send one; null when it is gone or on its way. mailDone: the mark goes; sent: with the time, which it returns.
+  const changeAnswer = async (key, fn) => {
+    let out = null;
+    const done = await answersFile.change((all) => {
+      const a = Object.values(all).flat().find((x) => x.key === key);
+      out = a ? fn(a) : null;
+      return out !== null;
+    });
+    return done ? out : null;
+  };
+  const mailClaim = (key) => changeAnswer(key, (a) => (now() - Date.parse(a.mailing ?? 0) < MAIL_CLAIM_MS ? null : (a.mailing = new Date(now()).toISOString(), { text: a.text })));
+  const mailDone = async (key, sent) => {
+    const at = new Date(now()).toISOString();
+    if (await changeAnswer(key, (a) => { delete a.mailing; if (sent) a.emailed = at; return true; }) === null && sent) log('stats: an answer went by email, but that was not written down');
+    return at;
+  };
+  const noMailFile = sharedFile({ store, key: NO_MAIL, name: 'who stopped emails with answers', log, now });
+  // Read fresh before each email: a stop counts at once. Not read: as stopped, for no email goes on a guess.
+  const mailStopped = async (sub) => { try { return Object.hasOwn(await noMailFile.fresh(), `g:${sub}`); } catch { return true; } };
+  const mailStop = (sub, stop) => noMailFile.change((all) => {
+    if (Object.hasOwn(all, `g:${sub}`) === stop) return false;
+    if (stop) all[`g:${sub}`] = new Date(now()).toISOString(); else delete all[`g:${sub}`];
+    return true;
+  });
   // The answers of these ids (the page's own: its account, its browser), the newest first.
   async function answersOf(ids) {
     const all = await answersFile.read(), out = [];
@@ -1085,6 +1114,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await ready;
     const id = `g:${sub}`;
     await answersFile.change((all) => { if (!Object.hasOwn(all, id)) return false; delete all[id]; return true; }).catch(() => {});
+    await mailStop(sub, false).catch(() => {});
     delete data.people[id];
     for (const p of Object.values(data.people)) if (p.account === id) delete p.account;
     dirty = true;
@@ -1247,7 +1277,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, personReports, answers, setAnswer, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, personReports, answers, setAnswer, mailClaim, mailDone, mailStop, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

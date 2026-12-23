@@ -229,3 +229,32 @@ export function christmasMail(t, { until, email, careers = 0, onlyCareers = fals
       button2: joinUrl && joinUrl !== site ? { label: t('Become a member'), href: joinUrl } : null, sign, footer, preheader: body }),
   };
 }
+
+// The developer's answer to a report (answermail.mjs), sent by an admin's own click. sent: the player sent the report (else the
+// page did, after an error); said: the player's words, or the error's; on: the report's day. The answer is as written.
+export function answerMail(t, { on, sent, said, answer, helpUrl, stopUrl, site, contact }) {
+  const title = t('An answer to your report'), lead = sent ? t('On {date} you sent this report:', { date: on }) : t('On {date} the game stopped, and this report came:', { date: on });
+  const says = t('The developer answers:'), again = t('The answer is in Help too, when you are signed in.');
+  const ask = contact ? t('Questions or ideas? Just reply to this email.') : '', sign = t('The CM 01/02 Web team');
+  const footer = t('You get this email because of a report from your account on {site}.', { site }), stop = t('Stop emails with answers');
+  const lines = answer.split(/\n+/).filter((l) => l.trim());
+  return {
+    subject: title,
+    text: [title, `${lead}${said ? `\n${said}` : ''}`, `${says}\n${answer}`, `${again}\n${helpUrl}`, ask, sign, footer, `${stop}: ${stopUrl}`].filter(Boolean).join('\n\n'),
+    html: card({ emblem: '💬', title, lead, box: said ? { title: t('Your report'), text: said } : null, after: [says, ...lines], button: { label: t('Open Help'), href: helpUrl },
+      note: [again, ask].filter(Boolean).join(' '), sign, footer, preheader: lines[0], stop: { label: stop, href: stopUrl } }),
+  };
+}
+// The page of that email's stop link: asks, stops at a press (a mail scanner opens links), and can start them again.
+// state: 'ask', 'stopped', 'started' or 'old' (the link is not good).
+export function answerStopPage(t, { state, action, lang = 'en' }) {
+  const button = (on, label) => `<form method="post" action="${esc(action)}"><input type="hidden" name="on" value="${on}"><button>${esc(label)}</button></form>`;
+  const [title, text, press] = { ask: [t('Stop emails with answers?'), t('Answers to your reports stay in Help, when you are signed in.'), button(0, t('Stop these emails'))],
+    stopped: [t('Stopped: no more emails with answers.'), t('Answers to your reports stay in Help, when you are signed in.'), button(1, t('Send them again'))],
+    started: [t('Answers to your reports come by email again.'), '', button(0, t('Stop these emails'))],
+    old: [t('This link is not good any more.'), t('Answers to your reports stay in Help, when you are signed in.'), ''] }[state];
+  return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CM 01/02 Web</title><style>
+body{margin:0;background:${C.page};color:${C.text};font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}main{max-width:480px;margin:12vh auto;padding:0 20px}
+p{color:${C.muted}}button{font:inherit;font-weight:600;padding:10px 20px;border-radius:10px;border:0;background:${C.accent};color:#06140c;cursor:pointer}a{color:${C.accent}}</style></head>
+<body><main><h1>${esc(title)}</h1>${text ? `<p>${esc(text)}</p>` : ''}${press}<p><a href="/">CM 01/02 Web</a></p></main></body></html>`;
+}

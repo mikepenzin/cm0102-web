@@ -155,6 +155,8 @@
   .reports .message a { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .reports .note { font-size: 12px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
   .reports .answered { font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; white-space: pre-wrap; border-left: 3px solid var(--accent); padding-left: 6px; }
+  .reports .answer-box label { display: inline-flex; align-items: center; gap: 6px; }
+  .reports .answer-box input[type=checkbox] { min-height: 0; width: 16px; height: 16px; margin: 0; padding: 0; }
   .reports .answer-box textarea { width: 100%; min-height: 70px; box-sizing: border-box; font: inherit; }
   .reports .actions { white-space: nowrap; text-align: right; }
   .linkish { background: none; border: 0; padding: 0; min-height: 0; color: inherit; text-align: left; text-decoration: underline dotted var(--line2); text-underline-offset: 3px;
@@ -284,7 +286,7 @@
     <a href="#insights" data-tab="insights">Insights</a>
     <a href="#people" data-tab="people">People<span class="count" id="n-people"></span></a>
     <a href="#members" data-tab="members">Members<span class="count" id="n-members"></span></a>
-    <a href="#errors" data-tab="errors">Error<span class="long"> report</span>s<span class="count" id="n-errors"></span></a>
+    <a href="#errors" data-tab="errors">Error<span class="long"> report</span>s<span class="count" id="n-errors"></span><span class="count alert" id="n-waiting" title="Sent by players, not answered" hidden></span></a>
     <a href="#library" data-tab="library">Library<span class="count" id="n-library"></span></a>
     <a href="#backgrounds" data-tab="backgrounds">Backgrounds<span class="count" id="n-backgrounds"></span></a>
     <a href="#early" data-tab="early">Early access<span class="count" id="n-early"></span></a>
@@ -523,6 +525,9 @@ function renderAll(at = data.at) {
   $('n-people').textContent = num(data.totals.people);
   const week = data.reports.filter(isOpen).filter((r) => Date.parse(r.at) >= Date.now() - 7 * DAY_MS).length;
   $('n-errors').textContent = week || '';
+  const waiting = data.reports.filter(isWaiting).length;
+  $('n-waiting').hidden = !waiting;
+  $('n-waiting').textContent = `${waiting} to answer`;
   $('n-errors').className = `count${data.reports.filter(isOpen).some((r) => Date.parse(r.at) >= Date.now() - DAY_MS) ? ' alert' : ''}`;
   for (const tab of ['overview', 'insights', 'people', 'errors']) redraw(tab);
   if (coffee) redraw('members');
@@ -936,9 +941,11 @@ function renderPeople() {
 DRAW.people = renderPeople;
 
 // ---- Error reports ----
-let errState = { kind: 'all', state: 'open', cause: null, msg: null, ckind: '', engine: '', who: null, text: '', shown: 25, answering: null, draft: null, allCauses: false, setting: null };
+let errState = { kind: 'all', state: 'open', cause: null, msg: null, ckind: '', engine: '', who: null, text: '', shown: 25, answering: null, draft: null, mail: null, note: '', allCauses: false, setting: null };
 // A report's state, set here or with the support token (PUT /api/admin/errors): open until someone sets another.
 const isOpen = (r) => (r.state ?? 'open') === 'open';
+// Sent by a player who can be answered, and not answered. "No need to fix" says that none is needed.
+const isWaiting = (r) => Boolean(r.sent) && !r.answer && answerable(r) && r.state !== 'notneeded';
 const STATES = [['open', 'Open'], ['fixed', 'Fixed'], ['nofix', 'No fix'], ['notneeded', 'No need to fix'], ['feature', 'Feature request'], ['claude', 'Ask Claude']];
 $('pick-state').innerHTML = STATES.map(([k, label]) => `<option value="${k}"${k === 'fixed' ? ' selected' : ''}>${label}</option>`).join('');
 // The causes of some of the reports, the most reports first (the overview's; the Errors tab has the server's data.causes).
@@ -977,7 +984,7 @@ function showErrorsOf(id) {
   go('errors');
 }
 $('err-filter').oninput = (e) => { errState.text = e.target.value; errState.shown = 25; renderErrors(); };
-$('err-kinds').onclick = (e) => { const b = e.target.closest('[data-ek]'); if (b) { errState.kind = b.dataset.ek; errState.shown = 25; renderErrors(); } };
+$('err-kinds').onclick = (e) => { const b = e.target.closest('[data-ek]'); if (b) { errState.kind = b.dataset.ek; if (errState.kind === 'waiting') errState.state = 'all'; errState.shown = 25; renderErrors(); } };
 $('err-active').onclick = (e) => { const b = e.target.closest('[data-clear]'); if (b) { errState[b.dataset.clear] = null; renderErrors(); } };
 for (const [id, field] of [['err-ckind', 'ckind'], ['err-engine', 'engine']]) $(id).onchange = (e) => { errState[field] = e.target.value; errState.shown = 25; renderErrors(); };
 $('groups-more').onclick = () => { errState.allCauses = !errState.allCauses; renderErrors(); };
@@ -985,6 +992,8 @@ $('groups').onclick = (e) => {
   const of = (attr) => e.target.closest(`[${attr}]`)?.getAttribute(attr);
   const show = of('data-group');
   if (show) { errState.cause = errState.cause === show ? null : show; errState.setting = null; errState.shown = 25; renderErrors(); return; }
+  const wait = of('data-cause-waiting');
+  if (wait) { errState = { ...errState, cause: wait, kind: 'waiting', state: 'all', shown: 25 }; renderErrors(); return; }
   const set = of('data-cause-open');
   if (set) { errState.setting = errState.setting?.id === set ? null : { id: set, state: 'fixed', fixedIn: 'next', note: '' }; renderErrors(); return; }
   if (of('data-cause-save')) saveCause();
@@ -1058,7 +1067,7 @@ $('reports').onchange = async (e) => {
   if (pick) { pick.checked ? picked.add(pick.dataset.pick) : picked.delete(pick.dataset.pick); $('pick-msg').hidden = true; renderPicked(); return; }
   const sel = e.target.closest('[data-state]');
   if (!sel) return;
-  await changeState(sel, data.reports[Number(sel.dataset.state)], renderErrors);
+  await changeState(sel, data.reports[Number(sel.dataset.state)], renderErrors, errState);
 };
 // The selection: reports ticked in the list, set to one state together. It is kept by report key, so it stays through
 // the minute's refresh, a filter and "Show more"; a report that left the page's list leaves it.
@@ -1089,20 +1098,34 @@ $('pick-set').onclick = async () => {
 };
 $('errors-more').onclick = () => { errState.shown += 25; renderErrors(); };
 // What the admin types in an answer box stays when the list is drawn again (the page refreshes each minute).
-$('reports').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) errState.draft = e.target.value; });
+$('reports').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) errState.draft = e.target.value; if (e.target.closest('[data-answer-mail]')) errState.mail = e.target.checked; });
 // The developer's answer to a report (PUT /api/admin/report-answer): the player whose id the report carries sees it in
 // Help on the page's next start. A report with no id (a:unknown) can't be answered.
+// The ready answer for a fixed report, to be edited and saved by hand: the version of its cause's fix, when that is known.
+function readyAnswer(r) {
+  const fix = (data.causes ?? []).find((c) => c.id === r.cause?.id)?.history.findLast((h) => !h.auto && h.state === 'fixed')?.fix;
+  const live = fix && !fix.next && fix.live && !r.soon ? new Date(fix.live).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  return `The fault you reported is fixed ${live ? `in the version of ${live}` : fix ? 'in the next version of the site' : 'now'}. Your save should go on from there. If it does not, please send a new report with the save.`;
+}
 const answerable = (r) => /^g:/.test(r.id ?? '') || /^a:[0-9a-f-]{36}$/.test(r.id ?? '');
 // box: the table body it stands in; state: { answering, draft } of its list; draw: draws the list again.
 async function saveAnswer(r, i, text, box, state, draw) {
+  const email = Boolean(text.trim()) && Boolean(box.querySelector(`[data-answer-mail="${i}"]`)?.checked);
   const buttons = (on) => { for (const b of box.querySelectorAll(`[data-answer-save="${i}"], [data-answer-remove="${i}"]`)) b.disabled = !on; };
   buttons(false);
   try {
-    const res = await fetch('/api/admin/report-answer', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ key: r.key, text }) });
+    const res = await fetch('/api/admin/report-answer', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ key: r.key, text, ...(email ? { email } : {}) }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
     for (const x of [r, data.reports.find((y) => y.key === r.key)]) if (x) { if (body.answer) x.answer = body.answer; else delete x.answer; }
-    state.answering = null; state.draft = null;
+    // Saved, and the email did not go: the box stays, with why, to try again.
+    if (body.mail?.error) {
+      state.draft = text; state.mail = true; state.note = `The answer is saved. The email was not sent: ${body.mail.error}.`;
+      draw();
+      buttons(true);
+      return;
+    }
+    state.answering = null; state.draft = null; state.mail = null; state.note = '';
     draw();
   } catch (err) {
     const note = box.querySelector(`[data-answer-note="${i}"]`);
@@ -1118,17 +1141,30 @@ function reportClick(e, list, state, draw) {
   const cp = at('copy');
   if (cp) { copy(fullReport(list[cp[1]]).then((f) => (f ? reportText(f) : Promise.reject(new Error('not in the store')))), cp[0]); return true; }
   const ans = at('answer');
-  if (ans) { const r = list[ans[1]]; state.answering = state.answering === r.key ? null : r.key; state.draft = null; draw(); return true; }
+  if (ans) { const r = list[ans[1]]; state.answering = state.answering === r.key ? null : r.key; state.draft = null; state.mail = null; state.note = ''; draw(); return true; }
+  const ready = at('answer-ready');
+  if (ready) { state.draft = readyAnswer(list[ready[1]]); draw(); return true; }
   const save = at('answer-save'), remove = at('answer-remove'), i = (save ?? remove)?.[1];
   if (i === undefined) return false;
   saveAnswer(list[i], i, save ? box.querySelector(`[data-answer-text="${i}"]`).value : '', box, state, draw);
   return true;
 }
-async function changeState(sel, r, draw) {
+// What the admin typed and ticked in an answer box, again in one that was built anew.
+function keepTyped(tbody, state) {
+  const text = tbody.querySelector('[data-answer-text]'), mail = tbody.querySelector('[data-answer-mail]'), note = tbody.querySelector('[data-answer-note]');
+  if (text && state.draft !== null && text.value !== state.draft) text.value = state.draft;
+  if (mail && typeof state.mail === 'boolean') mail.checked = state.mail;
+  if (note && state.note) note.textContent = state.note;
+}
+async function changeState(sel, r, draw, state) {
   const was = r.state ?? 'open';
   sel.disabled = true;
   const { failed } = await saveStates([r.key], sel.value);
-  if (failed.length) { sel.value = was; alert(`The state was not saved: ${failed[0].error}`); } else { r.state = sel.value; delete r.back; delete r.again; }
+  if (failed.length) { sel.value = was; alert(`The state was not saved: ${failed[0].error}`); } else {
+    r.state = sel.value; delete r.back; delete r.again;
+    // Fixed, and the player waits: the ready answer is offered in the box; it goes only when the admin saves it.
+    if (sel.value === 'fixed' && isWaiting(r) && !state.answering) { state.answering = r.key; state.draft = readyAnswer(r); state.mail = null; state.note = ''; }
+  }
   sel.disabled = false;
   draw();
 }
@@ -1145,7 +1181,7 @@ const PERSON_FILES = 20000, PERSON_PAUSE = 250;      // files read, then it asks
 let person = null;                       // { id, list, looked, read, failed, before, from, running, why, shown, answering, draft, sentOnly }
 function openAllReports(id) {
   if (person) person.running = false;
-  person = { id, list: [], looked: 0, read: 0, failed: 0, before: '', from: null, running: false, why: '', shown: 50, answering: null, draft: null, sentOnly: false };
+  person = { id, list: [], looked: 0, read: 0, failed: 0, before: '', from: null, running: false, why: '', shown: 50, answering: null, draft: null, mail: null, note: '', sentOnly: false };
   $('person-title').textContent = `All reports of ${whoOf(id)}`;
   $('person-sent').checked = false;
   $('person-reports').showModal();
@@ -1185,20 +1221,19 @@ function renderPerson() {
   const list = p.list.map((r, i) => [r, i]).filter(([r]) => !p.sentOnly || r.sent), page = list.slice(0, p.shown);
   setRows($('person-rows'), page.length ? page.flatMap(([r, i]) => reportRows(r, i, p.answering === r.key, false))
     : [['!none', `<tr><td colspan="5" class="empty">${p.running ? 'None so far.' : p.sentOnly && n ? 'None sent by the player.' : 'No reports.'}</td></tr>`]]);
-  const box = p.draft === null ? null : $('person-rows').querySelector('[data-answer-text]');
-  if (box && box.value !== p.draft) box.value = p.draft;
+  keepTyped($('person-rows'), p);
   setHtml($('person-more'), list.length > page.length ? `<button>Show ${Math.min(50, list.length - page.length)} more</button>` : '');
 }
 $('person-stop').onclick = () => { person.running = false; person.why = ''; renderPerson(); };
 $('person-on').onclick = () => { if (!person.running) findReports(person); };
 $('person-sent').onchange = (e) => { person.sentOnly = e.target.checked; renderPerson(); };
 $('person-more').onclick = (e) => { if (e.target.closest('button')) { person.shown += 50; renderPerson(); } };
-$('person-rows').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) person.draft = e.target.value; });
+$('person-rows').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) person.draft = e.target.value; if (e.target.closest('[data-answer-mail]')) person.mail = e.target.checked; });
 $('person-rows').onclick = (e) => {
   if (reportClick(e, person.list, person, renderPerson)) return;
   if (e.target.closest('[data-who]')) $('person-reports').close();
 };
-$('person-rows').onchange = (e) => { const sel = e.target.closest('[data-state]'); if (sel) changeState(sel, person.list[Number(sel.dataset.state)], renderPerson); };
+$('person-rows').onchange = (e) => { const sel = e.target.closest('[data-state]'); if (sel) changeState(sel, person.list[Number(sel.dataset.state)], renderPerson, person); };
 $('person-x').onclick = () => $('person-reports').close();
 $('person-reports').addEventListener('close', () => { if (person) person.running = false; person = null; renderErrors(); });
 
@@ -1221,6 +1256,7 @@ const historyHtml = (list) => list.slice().reverse().map((h) => `<li>${esc(when(
   : `${esc(stateLabel(h.state))}${esc(fixText(h.fix))}${h.by ? ` · ${esc(h.by)}` : ''}`}</li>`).join('');
 function causeHtml(c) {
   const set = errState.setting?.id === c.id ? errState.setting : null, open = errState.cause === c.id;
+  const waiting = data.reports.filter((r) => r.cause?.id === c.id && isWaiting(r)).length;
   const states = c.state ? stateLabel(c.state) : Object.entries(c.states).map(([k, n]) => `${stateLabel(k)} ${n}`).join(', ');
   return `<div data-cause="${c.id}"><button class="group" data-group="${c.id}" aria-pressed="${open}">
     <span class="times">×${num(c.n)}</span><span class="text"><div title="${esc(c.label)}">${backTag(c)}${esc(c.label)}</div><div class="small muted">${esc(states)} · last ${esc(ago(c.last))} · first ${
@@ -1231,6 +1267,7 @@ function causeHtml(c) {
         set.state === 'fixed' ? `<label class="muted">in <select class="small" data-cause-fix aria-label="Fixed in">${[['next', 'the next version of the live site'], ...['live', 'preview'].flatMap((on) => (data.versions ?? []).filter((v) => v.runs?.includes(on)).map((v) => [on, `what ${on === 'live' ? 'the site' : 'the preview'} runs now: ${versionName(v)}`])),
           ['', 'no version said'], ...(data.versions ?? []).filter((v) => !v.runs).map((v) => [v.release, versionName(v)])].map(([k, label]) => `<option value="${k}"${k === set.fixedIn ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>` : ''}
         <button class="small primary" data-cause-save="${c.id}">Set state</button><span class="muted">Its reports, and those that come later.</span><span role="status">${esc(set.note)}</span>` : ''}
+      ${waiting ? `<button class="small" data-cause-waiting="${c.id}">${waiting} sent, not answered: answer them one by one</button>` : ''}
       <span class="muted">${esc(CAUSE_KINDS[c.kind] ?? c.kind)} · ${esc(c.engines.join(', '))}</span>${c.history.length ? `<ul class="cause-history muted" data-cause-history>${historyHtml(c.history)}</ul>` : ''}</div>` : ''}</div>`;
 }
 // A report's rows in a list, i its place there: the report, and its answer box while it is open. pick: with the box to
@@ -1242,7 +1279,7 @@ function reportRows(r, i, answering, pick = true) {
     r.chrome ? `<div class="small" data-chrome-said title="Matched by browser and time, not by the visit: it may be another player's tab">A Chrome crash on the same browser near that time: ${esc(CHROME_SAID[r.chrome] ?? r.chrome)}${
       r.chromeVisibility === 'visible' ? ', the tab was on screen' : r.chromeVisibility === 'hidden' ? ', the tab was in the background' : ''}</div>` : ''}${
     r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}${
-    r.answer ? `<div class="answered" data-answered="${i}"><span class="small muted">Answered ${esc(ago(r.answer.at))} · ${r.answer.seen ? 'seen' : 'not seen yet'}:</span> ${esc(r.answer.text)}</div>` : ''}</td>
+    r.answer ? `<div class="answered" data-answered="${i}"><span class="small muted">Answered ${esc(ago(r.answer.at))} · ${r.answer.seen ? 'seen' : 'not seen yet'}${r.answer.emailed ? ` · <span data-emailed title="${esc(when(r.answer.emailed))}">emailed ${esc(ago(r.answer.emailed))}${r.answer.at > r.answer.emailed ? ', before the last change' : ''}</span>` : ''}:</span> ${esc(r.answer.text)}</div>` : ''}</td>
   <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div>${r.channel === 'preview' ? `<div><span class="warn" data-preview-tag>Preview ${esc(r.game ?? '')}</span></div>` : ''}</td>
   <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${(r.state ?? 'open') === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
     <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button>
@@ -1251,7 +1288,10 @@ function reportRows(r, i, answering, pick = true) {
     <textarea id="answer-text-${pick ? '' : 'p'}${i}" data-answer-text="${i}" maxlength="2000">${esc(r.answer?.text ?? '')}</textarea>
     <p class="small muted">The player sees this text as you write it, in English, in Help on their next visit (their account, or this browser).
       No personal data: no names, emails or saved game names. At most 2000 characters.</p>
-    <p class="row"><button class="small" data-answer-save="${i}">Save answer</button>${r.answer ? ` <button class="small" data-answer-remove="${i}">Remove the answer</button>` : ''}
+    ${/^g:/.test(r.id ?? '') ? `<p class="small"><label><input type="checkbox" data-answer-mail="${i}"${data.answerMail ? (r.sent && !r.answer ? ' checked' : '') : ' disabled'}> Also send it by email</label>
+      <span class="muted">${data.answerMail ? `One email, when you press Save answer${r.answer ? ': tick it to send this text' : ''}.` : 'This server sends no emails.'}</span></p>`
+    : '<p class="small muted">Sent signed out: no email, the answer shows in Help in that browser.</p>'}
+    <p class="row"><button class="small" data-answer-save="${i}">Save answer</button>${(r.state ?? 'open') === 'fixed' ? ` <button class="small" data-answer-ready="${i}">Use the ready answer</button>` : ''}${r.answer ? ` <button class="small" data-answer-remove="${i}">Remove the answer</button>` : ''}
       <span class="small" data-answer-note="${i}" role="status"></span></p></td></tr>`]] : [])];
 }
 function renderErrors() {
@@ -1287,9 +1327,13 @@ function renderErrors() {
   setHtml($('err-states'), [...STATES, ['all', 'Any state']].map(([k, label]) =>
     `<button class="chip" data-es="${k}" aria-pressed="${errState.state === k}">${label}<span class="n">${byText.filter((r) => inChip(r, k)).length}</span></button>`).join(''));
   const byState = byText.filter((r) => inChip(r, errState.state));
-  setHtml($('err-kinds'), [['all', 'All'], ['sent', 'Sent by the player']].map(([k, label]) =>
-    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${byState.filter((r) => k === 'all' || r.sent).length}</span></button>`).join(''));
-  const list = byState.filter((r) => errState.kind === 'all' || r.sent);
+  // "Sent, not answered" counts every state, and choosing it shows every state: the number on the tab. The oldest first.
+  const ofKind = (r, k) => k === 'all' || (k === 'waiting' ? isWaiting(r) : r.sent);
+  setHtml($('err-kinds'), [['all', 'All'], ['sent', 'Sent by the player'], ['waiting', 'Sent, not answered']].map(([k, label]) =>
+    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${(k === 'waiting' ? byText : byState).filter((r) => ofKind(r, k)).length}</span></button>`).join(''));
+  const oldest = errState.kind === 'waiting';
+  const list = byState.filter((r) => ofKind(r, errState.kind) || (oldest && errState.answering === r.key));
+  if (oldest) list.sort((a, b) => (a.at < b.at ? -1 : 1));
   setHtml($('err-active'), [errState.cause && `<span class="filter-on"><span>Cause: ${esc((data.causes ?? []).find((c) => c.id === errState.cause)?.label ?? 'no longer listed')}</span><button data-clear="cause" aria-label="Clear">×</button></span>`,
     errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
     errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
@@ -1297,7 +1341,7 @@ function renderErrors() {
   const page = list.slice(0, errState.shown);
   shownKeys = page.map((r) => r.key);
   for (const key of picked) if (!all.some((r) => r.key === key)) picked.delete(key);
-  $('errors-status').textContent = all.length ? `${page.length < list.length ? `${page.length} of ` : ''}${list.length} ${list.length === 1 ? 'report' : 'reports'}, the newest first` : '';
+  $('errors-status').textContent = all.length ? `${page.length < list.length ? `${page.length} of ` : ''}${list.length} ${list.length === 1 ? 'report' : 'reports'}, the ${oldest ? 'oldest' : 'newest'} first` : '';
   // A report's row, and the answer box under it as a row of its own (what the admin types there stays in its
   // element while the report's row above is drawn again: its "3 min ago" changes each minute).
   const indexOf = new Map(all.map((r, i) => [r, i]));
@@ -1306,8 +1350,7 @@ function renderErrors() {
     return reportRows(r, i, errState.answering === r.key);
   }) : [['!none', `<tr><td colspan="6" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`]]);
   // An answer box built again (the list moved) gets what the admin had typed.
-  const box = errState.draft === null ? null : $('reports').querySelector('[data-answer-text]');
-  if (box && box.value !== errState.draft) box.value = errState.draft;
+  keepTyped($('reports'), errState);
   renderPicked();
   setHtml($('errors-more'), list.length > page.length ? `<button>Show ${Math.min(25, list.length - page.length)} more</button>` : '');
 }
