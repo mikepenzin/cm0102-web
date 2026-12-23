@@ -1848,7 +1848,7 @@ export default {
   "Waits for step 2: Join from the PC game.": "Wartet auf Schritt 2: Mit dem PC-Spiel beitreten.",
   "Rules of a new game": "Regeln eines neuen Spiels",
   "Substitutes": "Auswechselspieler",
-  "The bench and the substitutes used; a new game takes it and keeps it": "Die Bank und die erlaubten Wechsel; ein neues Spiel übernimmt es und behält es",
+  "Only adds to a competition's own numbers; a new game takes it and keeps it": "Erhöht nur die Zahlen des Wettbewerbs; ein neues Spiel übernimmt es und behält es",
   "7 on the bench": "7 auf der Bank",
   "9 on the bench, 5 used": "9 auf der Bank, 5 Wechsel",
   "9 and 5, not in England": "9 und 5, nicht in England",

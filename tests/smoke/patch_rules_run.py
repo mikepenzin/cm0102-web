@@ -4,9 +4,9 @@ that is played, the match engine on and the manager on holiday, and does nothing
 
 Usage:
     python3 tests/smoke/patch_rules_run.py <cm0102_recomp> <game folder> <check> [--days n] [--save <save>]
-        [--jobs n] [--keep <folder>]
+        [--jobs n] [--keep <folder>] [--before <program>]
 
-Checks (CHECKS below): substitutes, squads, signings, nations, manager, marking, tactics, season, locked, online, or all. Each check starts its games at the same time (--jobs, 3 by default) as
+Checks (CHECKS below): substitutes, squads, signings, nations, manager, marking, tactics, season, locked, before, online, or all. Each check starts its games at the same time (--jobs, 3 by default) as
 new games (the steps of the smoke run, Arsenal, -seed 1, the test clock), plays --days game days on holiday and reads
 the log. --save adds a game loaded from that save: an old save has the rule off, whatever settings.txt says.
 A whole season: --days 360. A minute or two for 60 days, a few minutes for a season.
@@ -268,6 +268,24 @@ def locked(o):
     return ends(g) + [("locked: a new game has no rules part", "bosman_rules.dat" not in g["locked"].parts, "")]
 
 
+def before(o):
+    """A game started before these rules (--before <program>: a build of main without them) with the three older rules
+    that share code with them on: this build plays it as that one does, byte for byte."""
+    if not o["before"]:
+        return [("--before <program> is given", False, "")]
+    on = {"no_foreign_limits": "on", "manager_potential_grows": "on", "creativity_marking_fix": "on"}
+    old = dict(o, program=o["before"])
+    made = play(old, "before-make", on, days=3)
+    save = os.path.join(o["work"], "before-make", "user", smoke_run.SAVE_NAME)
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        a, b = pool.map(lambda x: play(x[0], x[1], {}, save=save, days=20), ((old, "before-old"), (o, "before-new")))
+    kept = set(re.findall(r"loaded game: rule option (\w+) = on", b.log))
+    differ = [k for k in {*a.parts, *b.parts} if a.parts.get(k) != b.parts.get(k)]
+    return ends({"before-make": made, "before-old": a, "before-new": b}) + [
+        ("the old game keeps its three rules", kept == set(on), kept),
+        ("20 days on, both builds write the same save", bool(a.parts) and not differ, differ[:5])]
+
+
 def season(o):
     """Every rule on, with changing rules off and on (--days 360: a whole season)."""
     nations = ("England", "France", "Spain")
@@ -311,7 +329,7 @@ def online(o):
 
 
 CHECKS = {"substitutes": substitutes, "squads": squads, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
-          "tactics": tactics, "season": season, "locked": locked,
+          "tactics": tactics, "season": season, "locked": locked, "before": before,
           "online": online}
 
 
@@ -325,6 +343,7 @@ def main(argv):
     ok = True
     with tempfile.TemporaryDirectory(prefix="cm0102-patch-rules-") as tmp:
         o = dict(program=os.path.abspath(argv[1]), game=os.path.abspath(argv[2]), work=os.path.abspath(keep or tmp),
+                 before=os.path.abspath(arg("--before", "")) if "--before" in argv else None,
                  days=int(arg("--days", 60)), save=os.path.abspath(save) if save else None, jobs=int(arg("--jobs", 3)))
         for name in CHECKS if argv[3] == "all" else [argv[3]]:
             for what, good, detail in CHECKS[name](o):

@@ -1848,7 +1848,7 @@ export default {
   "Waits for step 2: Join from the PC game.": "Wacht op stap 2: Meedoen vanuit het pc-spel.",
   "Rules of a new game": "Regels van een nieuw spel",
   "Substitutes": "Wisselspelers",
-  "The bench and the substitutes used; a new game takes it and keeps it": "De bank en de toegestane wissels; een nieuw spel neemt het over en houdt het",
+  "Only adds to a competition's own numbers; a new game takes it and keeps it": "Verhoogt alleen de aantallen van een competitie; een nieuw spel neemt het over en houdt het",
   "7 on the bench": "7 op de bank",
   "9 on the bench, 5 used": "9 op de bank, 5 wissels",
   "9 and 5, not in England": "9 en 5, niet in Engeland",

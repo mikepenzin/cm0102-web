@@ -90,7 +90,7 @@ const GROUPS = () => [
   // Rule options (src/recomp_rt/win/rules_list.h): a new game takes them and keeps them.
   [t('Rules of a new game'), [
     // The bench and the substitutes used, over the counts of the competition; it only adds (src/recomp_rt/win/substitutes_rule.c).
-    ['substitutes', t('Substitutes'), t('The bench and the substitutes used; a new game takes it and keeps it'),
+    ['substitutes', t('Substitutes'), t("Only adds to a competition's own numbers; a new game takes it and keeps it"),
       [['off', t('Off')], ['7', t('7 on the bench')], ['9_5', t('9 on the bench, 5 used')], ['9_5_not_england', t('9 and 5, not in England')], ['england', t('9 and 5 in England')], ['brazil', t('9 on the bench in Brazil')], ['italy', t('9 and 5 in Italy')], ['french_finals', t('9 and 5 in the French finals')], ['libertadores', t('9 in the Copa Libertadores')]], 'substitutes'],
     // A club registers 30 players for the three European club cups, not 25 (src/recomp_rt/win/european_squad.c).
     ['european_squad_30', t('30 players for European cups'), t('Off: 25, as the original; a new game takes it and keeps it'),

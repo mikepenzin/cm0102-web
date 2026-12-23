@@ -29,7 +29,7 @@ Read in the disassembly of `cm0102.exe` 3.9.68. The ideas are in [the patcher's 
 
 ## Limit of marking and positioning (`marking_limit`, id 64)
 
-`creativity_marking.c`. `MATCH_PLAYER::calc_ratings` 0x6eecb0 stores Positioning (0x6ef644) and Marking (0x6ef6d8) in a byte that 0x6f44a0 reads as signed, so a sum over 127 counts as a negative number. `creativity_marking` (id 60) stops it at 127; this option at 100 or 75, and wins over 127 when both are on. It is for a new game only, never for the game in play.
+`creativity_marking.c`. `MATCH_PLAYER::calc_ratings` 0x6eecb0 stores Positioning (0x6ef644) and Marking (0x6ef6d8) in a byte that 0x6f44a0 reads as signed, so a sum over 127 counts as a negative number. `creativity_marking_fix` (id 60) stops it at 127; this option at 100 or 75, and wins over 127 when both are on. It is for a new game only, never for the game in play.
 
 ## Fitness dates: not a new option
 

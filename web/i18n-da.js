@@ -1848,7 +1848,7 @@ export default {
   "Waits for step 2: Join from the PC game.": "Venter på trin 2: Vær med fra pc-spillet.",
   "Rules of a new game": "Regler for et nyt spil",
   "Substitutes": "Udskiftere",
-  "The bench and the substitutes used; a new game takes it and keeps it": "Bænken og de tilladte udskiftninger; et nyt spil tager det og beholder det",
+  "Only adds to a competition's own numbers; a new game takes it and keeps it": "Lægger kun til turneringens egne tal; et nyt spil tager det og beholder det",
   "7 on the bench": "7 på bænken",
   "9 on the bench, 5 used": "9 på bænken, 5 skift",
   "9 and 5, not in England": "9 og 5, ikke i England",

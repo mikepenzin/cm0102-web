@@ -503,7 +503,7 @@ Creativity), marking and positioning not clamped (two clamps, 75 or 100), handli
 goalkeepers, keepers too strong; and a limit on which tactics the player may use.
 """,
          how="""
-**Built** (22 December 2026): rule options `marking_limit` and `restricted_tactics`; 127 is `creativity_marking`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+**Built** (22 December 2026): rule options `marking_limit` and `restricted_tactics`; 127 is `creativity_marking_fix`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
 
 Every one changes matches. A fix of a real bug of the original could be for everyone, but it changes every result:
 Max's call for a release, with the match checks. Never a switch during a career.
@@ -537,7 +537,7 @@ A club with a B team loads 48 players from the database where a club with a rese
 it 50. European competitions allow 30 registered players; national squads get bigger.
 """,
          how="""
-**Built** (22 December 2026): rule options `european_squad_30` and `bigger_national_squads` (B teams of 50 players: `b_team_50`, there before). [How it works](../../../research/2026-12-22-patch-rules-squads.md).
+**Built** (22 December 2026): rule options `european_squad_30` and `bigger_national_squads` (B teams of 50 players: `b_team_clubs_50`, there before). [How it works](../../../research/2026-12-22-patch-rules-squads.md).
 
 The 48 for B teams may be a bug worth fixing for everyone (it changes which players a new game loads). The others
 are rules of competitions: the rules table.
