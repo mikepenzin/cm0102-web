@@ -53,6 +53,10 @@ export function gameIn(buildDir, root) {
   return null;
 }
 
+// The address in a link that a player shares (shares.mjs, yearlink.mjs): this site's, or '' (the request's). On the
+// preview the main site's: it reads the same store, lets everyone play, and stays when the preview goes (review C328).
+export const shareSite = (channel, env) => String(channel === 'preview' ? env.CM_MAIN_URL ?? 'https://cm0102.app' : env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
+
 // Whether the Christmas week's level is given on this server (cloud.mjs christmasLive): not on a preview with
 // CM_CHRISTMAS_PREVIEW=off, so it stays for whom it is for; one for every signed-in player has the main site's levels.
 export const weekLive = (channel, env) => !(channel === 'preview' && env.CM_CHRISTMAS_PREVIEW === 'off' && env.CM_PREVIEW_FOR !== 'players');

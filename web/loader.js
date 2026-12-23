@@ -3175,7 +3175,13 @@ async function start() {
     if (replay) log(`page: replaying the start as a ${replay} player`);
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin, or for
     // every signed-in player; the others get its box.
-    if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
+    if (r.status === 403 && info?.preview) {
+      // An invite in the address waits in the tab's note: the sign-in comes back to the bare address (review C329).
+      if (new URLSearchParams(location.search).has('join')) takeInvite({ search: location.search, storage: tabStorage });
+      showPreviewGate(info);
+      return;
+    }
+    if (!r.ok) throw new Error(`files.json: HTTP ${r.status}`);      // the preview's store down (503), say: review C327
   }
   catch (e) { tabGameSet(null); appInfoSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;

@@ -37,7 +37,7 @@ import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
 import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
 import { createNotifier } from './notify.mjs';
-import { createPreview, gameIn, weekLive } from './preview.mjs';
+import { createPreview, gameIn, shareSite, weekLive } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
 import { createDraw, entryKey } from './draw.mjs';
@@ -1248,7 +1248,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       || adminEmails.has(String(cloud?.userOf(req)?.email ?? '').toLowerCase()) }) : null;
   // The Season review's share links (shares.mjs): in the same bucket; the links name CM_PUBLIC_URL, else the request's host.
   const shares = store && cloud ? createShares({ s3: store, userOf: (req) => cloud.liveUserOf(req), hasAccount: (sub) => cloud.hasAccount(sub), levelOf: async (user) => (await cloud.planOf(user)).level,
-    early, site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), log: (t) => console.log(t) }) : null;
+    early, site: () => shareSite(channel, process.env), log: (t) => console.log(t) }) : null;
   // Online play's host pass (onlinepass.mjs): with accounts and CM_ONLINE_SECRET, the secret the relay app holds too.
   const onlinePass = cloud && process.env.CM_ONLINE_SECRET ? createOnlinePass({ secret: process.env.CM_ONLINE_SECRET,
     userOf: (req) => cloud.liveUserOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early }) : null;
@@ -1293,7 +1293,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   christmas?.start();
   // A shared year card's link (yearlink.mjs): short links kept in the store 90 days; their sweep on the main site only
   // (the preview shares the bucket).
-  const yearLink = createYearLink({ site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), secret: yearLinkSecret(process.env),
+  const yearLink = createYearLink({ site: () => shareSite(channel, process.env), secret: yearLinkSecret(process.env),
     s3: store, log: (t) => console.log(t) });
   if (!channel && store) yearLink.start();
   const cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, christmas, log: (t) => console.log(t),

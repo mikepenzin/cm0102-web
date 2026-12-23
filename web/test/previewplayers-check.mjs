@@ -35,7 +35,7 @@ async function signIn(p, email) {
 const STATE = () => (document.querySelector('[data-preview="testsite"]') ? 'note' : document.querySelector('[data-preview="gate"]') ? 'gate' : document.getElementById('go') || window.__fake ? 'game' : null);
 const state = async (p) => (await p.waitForFunction(STATE, null, { timeout: 20000 })).jsonValue();
 const overlay = async (p) => (await p.textContent('#overlay')).replace(/\s+/g, ' ').trim();
-const NOTE = /same ones as on the main site.*goes there too.*play a test career, not your real one.*Without Cloud Saves.*open Help and press Send to the developer/;
+const NOTE = /some may not work yet\. ?Play a test career here, not your real one\. ?With Cloud Saves.*same ones as on the main site.*goes there too.*Without Cloud Saves, what you save here stays in this browser, and you can't get at it once the test ends: download the saves you want to keep, in Saved games\..*open Help and press Send to the developer/;
 
 try {
   // ---- Signed out: the box, no game file. ----
@@ -47,6 +47,24 @@ try {
   check('signed out: no game file came', files.length === 0, files[0]);
   check('no search engine lists it', (await out.p.request.get(BASE)).headers()['x-robots-tag'] === 'noindex, nofollow');
   await shot(out.p, 'gate-out');
+  // C329: a friend's invite, opened signed out: the sign-in leaves the page and comes back to the bare address.
+  const friend = await visitor(null);
+  await friend.p.goto(`${BASE}/?join=ABCD2345&via=open`);
+  await state(friend.p);
+  await signIn(friend.p, PLAYER);
+  await state(friend.p);
+  const lines = await friend.p.evaluate(() => JSON.parse(sessionStorage.getItem('cm0102-invite') ?? 'null'));
+  check('C329: an invite opened signed out is still there after the sign-in', lines?.code === 'ABCD2345' && lines?.open === true && !/join=/.test(friend.p.url()), JSON.stringify(lines));
+  await friend.c.close();
+
+  // C327: the server's 503 (the store did not answer): the box says the server does not answer.
+  const down = await visitor(null);
+  await down.p.route('**/files.json', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"the server could not tell your level: try again"}' }));
+  await down.p.reload();
+  await down.p.waitForFunction(() => /not answer|not built/.test(document.getElementById('overlay').textContent), null, { timeout: 20000 });
+  check('C327: the store not answering: The server does not answer', /The server does not answer/.test(await overlay(down.p)) && !/engine/.test(await overlay(down.p)), await overlay(down.p));
+  await down.c.close();
+
   // Signed in at the box (another tab, as the sign-in window does): the page starts again, with the note.
   const q = await out.c.newPage();
   await signIn(q, PLAYER);

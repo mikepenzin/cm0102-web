@@ -48,8 +48,9 @@ export function previewGateHtml(answer) {
 // What a player reads on a preview that every signed-in player may play (files.json testSite): before the game, once in
 // this browser, and in Help at any time.
 export const testSiteNoteHtml = () => [t('You see changes here before everyone gets them, and some may not work yet.'),
-  t('With Cloud Saves, your saves here are the same ones as on the main site. A save you make or play on here goes there too, and one you delete here is gone from the cloud. So play a test career, not your real one.'),
-  t('Without Cloud Saves, what you save here stays in this browser, only on this test version.'),
+  t('Play a test career here, not your real one.'),
+  t('With Cloud Saves, your saves here are the same ones as on the main site. A save you make or play on here goes there too, and one you delete here is gone from the cloud.'),
+  t("Without Cloud Saves, what you save here stays in this browser, and you can't get at it once the test ends: download the saves you want to keep, in Saved games."),
   t('If something goes wrong, open Help and press Send to the developer.')].map((s) => `<p class="small">${esc(s)}</p>`).join('');
 export const testSiteBoxHtml = () => `<div class="preview-gate" data-preview="testsite"><p><b>${esc(t('This is a test version of the site'))}</b></p>
     ${testSiteNoteHtml()}

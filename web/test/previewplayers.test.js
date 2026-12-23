@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createCloud } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
-import { createPreview, weekLive } from '../preview.mjs';
+import { createPreview, shareSite, weekLive } from '../preview.mjs';
 import { createStats } from '../stats.mjs';
 import { createBackgrounds } from '../backgrounds.mjs';
 import { fakeGoogle, fakeS3 } from './fakes.mjs';
@@ -47,6 +47,15 @@ test('Christmas on the preview: CM_CHRISTMAS_PREVIEW=off does not take the week 
   assert.equal(weekLive('preview', {}), true);
   assert.equal(weekLive('preview', { CM_CHRISTMAS_PREVIEW: 'off' }), false, 'for admins, or Club Legends: as before');
   assert.equal(weekLive('preview', { CM_CHRISTMAS_PREVIEW: 'off', CM_PREVIEW_FOR: 'players' }), true, 'the main site\'s levels');
+});
+
+test('C328: a link shared on the preview names the main site, which reads the same store', () => {
+  assert.equal(shareSite(null, { CM_PUBLIC_URL: 'https://cm0102.app/' }), 'https://cm0102.app', 'the main site: its own address');
+  assert.equal(shareSite(null, {}), '', 'no address set: the request\'s');
+  assert.equal(shareSite('preview', { CM_PUBLIC_URL: 'https://preview.cm0102.app' }), 'https://cm0102.app');
+  assert.equal(shareSite('preview', { CM_PUBLIC_URL: 'https://preview.example', CM_MAIN_URL: 'https://main.example/' }), 'https://main.example');
+  const server = readFileSync(join(WEB, 'server.mjs'), 'utf8');
+  assert.equal(server.match(/site: \(\) => shareSite\(channel, process\.env\)/g)?.length, 2, 'Season review\'s and the diary\'s links, and the year card\'s');
 });
 
 const ADMIN = { sub: '7000001', email: 'admin@example.com' }, PLAYER = { sub: '7000002', email: 'player@example.com' },
