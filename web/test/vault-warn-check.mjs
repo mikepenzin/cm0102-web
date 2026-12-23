@@ -39,6 +39,7 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
   await p.click(`${CARD} [data-notkept-close]`);
   await p.waitForTimeout(5000);
   check('Close hides the card, and the next rounds leave it closed', await p.locator(CARD).isHidden());
+  check('nothing says "Saved in this browser" of a save that is not (C297)', !(await p.evaluate(() => window.__toasts.includes('Saved in this browser'))));
   await p.evaluate(() => { window.__older = true; });
   await save('Known.sav', 2);
   await p.waitForSelector(`${CARD}:not([hidden])`, { timeout: 15000 }).catch(() => {});
@@ -53,6 +54,9 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
   await p.evaluate(() => { const v = window.__vault; v.stores = () => true; v.persist = async () => ({ stored: 2, removed: 0 }); window.__toasts.length = 0; });
   const said = await p.waitForFunction(() => window.__toasts.includes("Your saves are in this browser's storage again"), null, { timeout: 40000 }).then(() => true, () => false);
   check('room again: the card goes, and the page says that the saves are stored', said && await p.locator(CARD).isHidden());
+  await p.evaluate(() => { window.__toasts.length = 0; document.querySelector('#saves')?.close(); });
+  await save('Later.sav', 3);
+  check('a save that is stored: "Saved in this browser"', await p.waitForFunction(() => window.__toasts.includes('Saved in this browser'), null, { timeout: 40000 }).then(() => true, () => false));
 } finally { await browser.close(); await site.close?.(); }
 console.log(failed ? 'vault warn check: FAILED' : 'vault warn check: all ok');
 process.exit(failed ? 1 : 0);

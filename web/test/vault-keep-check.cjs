@@ -188,6 +188,25 @@ const WHICH = process.env.BROWSER || 'chromium';
       return [stored, now, then];
     }), [null, { size: 5 * 1048576 + 77, mtime: 1700000000123 }, { size: 5 * 1048576 + 77, mtime: 1700000000123 }]);
 
+    // Review C296: the first file that found no room ended the round, and each round wrote it again from the start.
+    check('a save with no room: the others are stored, it is written again only after a growing wait, and at once when room is made', await run(async () => {
+      const v = await visit({ stable: 0 }), out = [], P = IDBObjectStore.prototype;
+      room(20);
+      v.FS.writeFile('/user/Big.sav', save(1, 12)); v.FS.writeFile('/user/Old.sav', save(1, 3)); await v.round(true);
+      safely(v.FS, '/user/Big.sav', save(2, 12)); v.FS.writeFile('/user/Z.sav', save(3, 2));
+      out.push(await v.round(), await next());
+      let tries = 0; const put = P.put, real = Date.now;
+      P.put = function (value, key) { if (/^~part/.test(String(key)) && value?.blob) tries++; return put.call(this, value, key); };
+      const start = real(); let at = start; Date.now = () => at;
+      const failed = [];
+      for (let i = 0; i < 150; i++) { at = start + 20 + i * 2000; failed.push(await v.round()); }          // 5 minutes of rounds, 2 s each
+      out.push(tries > 0 && tries <= 24, new Set(failed).size === 1 && failed[0]);
+      v.FS.unlink('/user/Old.sav'); v.FS.unlink('/user/Z.sav'); window.most = 40; at += 100;
+      out.push(await v.round(), await next());
+      Date.now = real; P.put = put;
+      return out;
+    }), ['QuotaExceededError', { 'Big.sav': 1, 'Old.sav': 1, 'Z.sav': 3 }, true, 'QuotaExceededError', 'ok', { 'Big.sav': 2 }]);
+
     check('a save the player deletes goes: stored; just saved over; in the page while the engine stopped in a save', await run(async () => {
       const v = await visit(), out = [];
       for (const n of ['A', 'B', 'C']) v.FS.writeFile(`/user/${n}.sav`, save(1));
