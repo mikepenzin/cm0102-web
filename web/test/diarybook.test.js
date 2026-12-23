@@ -577,3 +577,31 @@ test('whether a read would find anything, without one: the seasons of the versio
   await d.diary.remove(id);
   assert.equal(d.diary.toRead(id), 0);
 });
+
+test('the account changes in the tab while the sync of the one before waits: the new one\'s sync comes after it (C261)', async () => {
+  const cloud = server({ id: 'b' }), d = await device({ cloud }).start();
+  await d.diary.setAccount('b', { cloud: true, since: cloud.since });
+  d.put('a.sav', three);
+  await d.diary.refresh();
+  const { id } = only(d), key = keyFor(three[0]);
+  await d.diary.setAccount('b', { cloud: false, since: cloud.since });
+  await d.diary.setNote(id, key, 'Written while nothing is sent');
+  assert.equal(cloud.get(id).n?.[key], undefined);
+  // A signs in; its first request is on its way when B is back.
+  let back = null;
+  cloud.id = 'a';
+  cloud.before = async () => { cloud.before = null; cloud.id = 'b'; back = d.diary.setAccount('b', { cloud: true, since: cloud.since }); await settle(); };
+  await d.diary.setAccount('a', { cloud: true, since: cloud.since });
+  await back; await settle(); await d.diary.idle;
+  assert.deepEqual([d.diary.status().cloud, cloud.get(id).n?.[key]?.t], ['on', 'Written while nothing is sent']);
+});
+
+test('an account deleted here: no look that was still to come writes its diary again', async () => {
+  const d = await device().start();
+  await d.diary.setAccount('gone', { cloud: false });
+  d.put('a.sav', three);
+  await d.diary.refresh();
+  d.diary.soon();
+  await d.diary.forget();
+  assert.deepEqual([d.timers.size, [...d.idb.raw('careers').keys()]], [0, []]);
+});
