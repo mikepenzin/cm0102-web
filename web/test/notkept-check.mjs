@@ -264,6 +264,35 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     check('an engine without the vault got them back: Download all has them, and says nothing of the kind', whole.zip && whole.list && !MISSING.test(whole.note), JSON.stringify(whole));
     await ctx.close();
   }
+  // Firefox asks the player whether the site may keep its storage. Nobody answers: the game starts all the same, and the
+  // question comes with the first save. The answer is in the texts about the saves.
+  {
+    const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0' });
+    await ctx.addInitScript(() => {
+      window.__asked = 0;
+      navigator.storage.persisted = async () => false;
+      navigator.storage.persist = () => { window.__asked++; return new Promise((r) => { window.__answer = r; }); };
+    });
+    const p = await open(ctx);
+    const came = await start(p).then(() => true, () => false), asked = () => p.evaluate(() => window.__asked);
+    check('Firefox: the game starts with the question about the storage not answered', came, (await bodyText(p)).slice(0, 200));
+    if (came) {
+      const before = await p.evaluate(() => (window.__toasts.includes('Saved in this browser') ? 'a save already' : window.__asked));
+      check('Firefox: nothing is asked before a save', before === 0 || before === 'a save already', String(before));
+      await save(p, 'First.sav');
+      await p.waitForFunction(() => window.__asked > 0, null, { timeout: 20000 }).catch(() => {});
+      check('Firefox: the first save asks, once the save is stored', await asked() === 1 && (await toasts(p)).includes(SAID), `${await asked()}`);
+      const risk = async () => { await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.getElementById('saves-open').click(); }); return p.textContent('#saves-risk'); };
+      const was = await risk();
+      await p.evaluate(() => window.__answer(true));
+      await p.waitForFunction(() => /agreed to keep/.test(document.getElementById('saves-risk').textContent), null, { timeout: 5000 }).catch(() => {});
+      check('Firefox: the answer is in Saved games at once, and in Help', /^The browser can delete/.test(was) && /agreed to keep/.test(await p.textContent('#saves-risk')) && /agreed to keep/.test(await p.textContent('#help-storage')), was);
+      await save(p, 'Second.sav', 8);
+      await p.waitForTimeout(6000);
+      check('Firefox: a later save does not ask again', await asked() === 1, `${await asked()}`);
+    }
+    await ctx.close();
+  }
 } catch (e) { check('the check ran to its end', false, e.stack); }
 await browser.close();
 await site.close?.();
