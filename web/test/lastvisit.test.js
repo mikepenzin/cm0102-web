@@ -212,3 +212,44 @@ test('the last lines are kept without the names of saves (scrub: redact.js, revi
   assert.ok(!s.m.get([...s.m.keys()][0]).includes('Leeds'), 'not in the browser\'s storage either');
   assert.deepEqual(mountVisitMark({ storage: s, now: () => 2000 }).takeLastStop().tail, ['page: play [a save]: Ok pressed']);
 });
+
+// The browser killed as a whole (a player swipes Chrome away on an Android phone; docs/research/2026-12-23-android-stops.md):
+// localStorage had not kept the mark's last change, so the mark on disk is one of a visit still on screen. The note
+// (createLastNote) had: it says how that visit went away.
+const noteOf = (id, how) => ({ id, how, at: 5 });
+test('the last note: a mark whose page had closed (pagehide) is no sudden stop, though the storage still has it', () => {
+  const s = store();
+  mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+  assert.equal(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), null);
+  assert.equal(s.m.size, 0, 'the mark is taken off all the same');
+});
+test('the last note: a mark whose page had gone to the background counts as away, and says that the note knew it', () => {
+  const s = store();
+  mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'away')), { step: 'in the game', at: 0, away: true, byNote: true });
+});
+test('the last note: a stop on screen, another visit\'s note and no note change nothing', () => {
+  for (const note of [noteOf('a', 'here'), noteOf('x', 'closed'), noteOf('x', 'away'), null, undefined, 'odd']) {
+    const s = store();
+    mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+    assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(note), { step: 'in the game', at: 0 }, JSON.stringify(note));
+  }
+});
+test('the last note: a visit closed while a cloud save came is told as before (the save stays in the cloud)', () => {
+  const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 0 });
+  a.begin({ step: 'in the game' });
+  a.step('the cloud saves', { cloudFile: 'X' });
+  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), { step: 'the cloud saves', at: 0, cloudFile: 'X' });
+});
+test('the visit says in the note where it is: here, away, back, closed; nothing before it begins or after it ends', () => {
+  const said = [], v = mountVisitMark({ storage: store(), id: 'a', note: { say: (id, how) => said.push(`${id} ${how}`) } });
+  v.away(true); v.away(false); v.end();
+  assert.deepEqual(said, []);
+  v.begin({ step: 'in the game' });
+  v.away(true); v.away(true); v.away(false);
+  v.end({ hide: true });
+  v.away(true);
+  v.resume();
+  v.end(); v.end();
+  assert.deepEqual(said, ['a here', 'a away', 'a here', 'a closed', 'a away', 'a closed']);
+});

@@ -1,0 +1,117 @@
+// How a visit ended, as the next visit tells it (lastvisit.js, createLastNote; docs/research/2026-12-23-android-stops.md):
+// a real Chromium with an Android phone's emulation, the stand-in engine, and the visit ended in each way that a phone
+// ends it. A crash or a kill on screen is a sudden stop; a page that was closed, or was in the background, is not, also
+// when the whole browser is killed at once after it (a player swipes Chrome away: localStorage reaches the disk
+// seconds later, so the mark there still says "on screen").
+//
+//   node web/test/lastclose-check.mjs [a part of a case's name]
+//
+// Its own Chromium for each case, over CDP: Playwright keeps every page visible, and a browser that is killed and
+// started again on the same profile is not its thing. Ends only the processes it started. About 30 s.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startDemoSite } from './demo-site.mjs';
+
+// The browser: the ready one of the cloud sessions, else Playwright's full Chromium (its headless shell has no tabs to hide).
+const CHROME = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium'
+  : createRequire(`${process.env.NODE_PATH ?? ''}/`)('playwright').chromium.executablePath();
+const UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const site = await startDemoSite({ statsMode: 'optout', withLibrary: false });
+let failed = 0;
+const check = (ok, what, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); };
+
+async function launch(dir) {
+  rmSync(join(dir, 'DevToolsActivePort'), { force: true });
+  const p = spawn(CHROME, ['--headless=new', '--no-sandbox', '--no-first-run', '--no-proxy-server', '--remote-debugging-port=0', `--user-data-dir=${dir}`, 'about:blank'], { stdio: 'ignore', detached: true });
+  const kill = () => { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } };
+  try {
+    let at = [];
+    for (let i = 0; i < 150 && !at[1]; i++) { await sleep(100); try { at = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n'); } catch { /* not yet */ } }
+    const ws = new WebSocket(`ws://127.0.0.1:${at[0]}${at[1]}`);
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('no browser')); });
+    let n = 0;
+    const waiting = new Map(), heard = [];
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data), w = waiting.get(m.id);
+      if (!m.id) { for (const f of heard) f(m); return; }
+      waiting.delete(m.id);
+      if (m.error) w.j(new Error(m.error.message)); else w.r(m.result);
+    };
+    const send = (method, params = {}, sessionId = undefined) => new Promise((r, j) => { waiting.set(++n, { r, j }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+    const tab = async (url = null) => {
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      const s = (m, a) => send(m, a, sessionId);
+      await s('Page.enable');
+      await s('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv81', userAgentMetadata: { platform: 'Android', platformVersion: '15', architecture: '', model: 'Phone', mobile: true } });
+      await s('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1, mobile: true });
+      heard.push((m) => { if (m.sessionId === sessionId && m.method === 'Page.javascriptDialogOpening') s('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); });
+      if (url) await s('Page.navigate', { url });
+      const ev = async (expression) => (await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })).result?.value;
+      return { targetId, s, ev, front: () => send('Target.activateTarget', { targetId }) };
+    };
+    const killTabs = async () => { for (const x of (await send('SystemInfo.getProcessInfo')).processInfo) if (x.type === 'renderer') { try { process.kill(x.id, 'SIGKILL'); } catch { /* gone */ } } };
+    return { send, tab, kill, killTabs };
+  } catch (e) { kill(); throw e; }
+}
+const until = async (t, expression, ms = 30000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) { const v = await t.ev(expression).catch(() => null); if (v) return v; }
+  return null;
+};
+const play = async (t) => {
+  const on = await until(t, `(() => { if (document.querySelector('#whatsnew[open]')) document.getElementById('whatsnew-ok')?.click();
+    const go = document.getElementById('go'); if (go && !window.__went) { window.__went = true; go.click(); }
+    return Boolean(window.__fake) && JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.step === 'in the game'; })()`);
+  if (!on) throw new Error('the game did not start');
+  for (const type of ['mousePressed', 'mouseReleased']) await t.s('Input.dispatchMouseEvent', { type, x: 200, y: 600, button: 'left', clickCount: 1 });
+};
+// What the next visit's log says of the last one: 'stop', 'away', or 'nothing'.
+const told = async (t) => {
+  const log = await until(t, `(() => { const l = document.getElementById('log')?.textContent ?? ''; return /already in this browser/.test(l) ? l : null; })()`);
+  if (!log) return 'the next visit did not start';
+  return /the last visit stopped without the page closing/.test(log) ? 'stop' : /the last visit was closed in the background/.test(log) ? 'away' : 'nothing';
+};
+const hide = async (b, t) => { await (await b.tab()).front(); if (!await until(t, 'document.hidden', 5000)) throw new Error('the page is not hidden'); };
+const KEPT = 7000;                                     // a visit this long is on disk (localStorage goes there 5 s after a change)
+
+// [what, how the visit ends (true: the browser goes too), what the next visit says of it]
+const CASES = [
+  ['a reload', async (b, t) => { await t.s('Page.reload'); await sleep(1000); return t; }, 'nothing'],
+  ['the tab closed', async (b, t) => { await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
+  ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
+  ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
+  ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
+  ['the tab killed after it came back from the background', async (b, t) => { await hide(b, t); await sleep(300); await t.front(); await until(t, '!document.hidden', 5000); await sleep(300); await b.killTabs(); await sleep(500); }, 'stop'],
+  ['the whole browser killed on screen', async (b) => { await sleep(KEPT); b.kill(); return true; }, 'stop'],
+  ['the whole browser killed 0.3 s after it went to the background', async (b, t) => { await sleep(KEPT); await hide(b, t); await sleep(300); b.kill(); return true; }, 'away'],
+  // Chrome writes a site's localStorage at most 60 times an hour, and the mark changes every 5 s: after the first write
+  // the next one waits up to a minute.
+  ['the whole browser killed 15 s after it went to the background', async (b, t) => { await sleep(KEPT); await hide(b, t); await sleep(15000); b.kill(); return true; }, 'away'],
+  ['the whole browser killed 0.3 s after the tab closed', async (b, t) => { await sleep(KEPT); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true; }, 'nothing'],
+].filter(([what]) => what.includes(process.argv[2] ?? ''));
+
+async function one([what, end, want]) {
+  const dir = mkdtempSync(join(tmpdir(), 'cm0102-lastclose-'));
+  let b = null;
+  try {
+    b = await launch(dir);
+    const t = await b.tab(site.BASE);
+    await play(t);
+    const r = await end(b, t);
+    if (r === true) { await sleep(300); b = await launch(dir); }
+    const got = await told(r?.ev ? r : await b.tab(site.BASE));
+    check(got === want, `${what}: the next visit says ${want === 'stop' ? 'a sudden stop' : want === 'away' ? 'closed in the background' : 'nothing'}`, got === want ? '' : got);
+  } catch (e) { check(false, what, e.message); } finally {
+    b?.kill();
+    await sleep(200);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+await Promise.all([1, 2, 3].map(async () => { while (CASES.length) await one(CASES.shift()); }));
+await site.close();
+console.log(failed ? `last close check: ${failed} failed` : 'last close check: all ok');
+process.exit(failed ? 1 : 0);
