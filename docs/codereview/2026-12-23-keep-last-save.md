@@ -53,3 +53,84 @@ Date: 23 December 2026 (UTC). The branch is not pushed yet. This is the reviewer
 | Delete in Saved games | goes, as it should, also just after a save over it (run) |
 | Data sets | an edit keeps the old record until the new one is stored (read) |
 | The PC file | nothing is brought back from it by itself; the player uploads it, as above (read) |
+
+---
+
+# Review of the branches: claude/keep-last-save-live @ 0a5878a8 and claude/keep-last-save @ 5f52f3c7
+
+Date: 23 December 2026 (UTC). The live one against ba81dd921, the other against origin/main. `web/vault.js` is the same file in both.
+
+**Verdict: neither is ready. The storage part is right: C292 and C293 are fixed in both. But C295 (P1) must be fixed before either goes out: a member's newest save in Cloud Saves is written over by the older one at the next start. C296 and C297 (P2) belong to the owner's choice that the old version stays where there is no room.**
+
+**Read:** the whole difference of both; the sync's plan and its upload (`account.js`), the engine's save flag (`season.c`, `host/web.c`), every place of the page that deletes or renames a save.
+
+**Run, in Chromium with a real IndexedDB:** my cases A to N of the first review, and three more: records of whole files (older pages made them) renamed by a save with older copies on, two tabs, parts left over. Each with the new page reading what the new one wrote, the page of ba81dd921 reading what the new one wrote (the way back), and the new page reading what that one wrote. A real small disk (700 MB, a save of 40 MB) with 60 MB and with 25 MB free. The page's own cloud sync against a small server with a state. The live page with a storage that refuses. The author's `vault-keep-check.cjs`.
+
+**Not run:** Firefox and Safari's engine, which this machine does not have. At this point the CI job for WebKit was green on 5f52f3c7 and running on 0a5878a8; Firefox was queued on both. WebKit on Linux is not an iPhone: one save on a real iPhone, and one in Firefox, before it goes live.
+
+### Reviewer verdict on C292 and C293 (23 December 2026): Fixed (0a5878a8, 5f52f3c7)
+
+Of 40 saves at random moments, 31 had no stored version for about 2 seconds before; now none. Save Safely off, a round while the file is open, a forced round, a file that changes while it is stored, a full storage: the old version is there each time. The older copies keep their own bytes. A deleted save stays deleted. Both pages read each other's records.
+
+## C295: a new save that is only in Cloud Saves is written over by the old one at the next start
+
+**Where:** `web/account.js` `planSync`, the case "changed here" (`!cloudChanged`), which this change now reaches. Both heads.
+
+**What goes wrong:** a member saves; the browser's storage has no room, so the old version stays there and the new one goes to Cloud Saves. The sync's state (`.cloud-sync.json`) now names the new version. The tab closes. At the next start the browser has the old version, the state the new one, the cloud the new one. The plan sees a file here that is not the one it sent, and a cloud that has not changed, and takes the old file for a change made here: it sends the old version over the new one. The new one is then nowhere. On the main branch no copy is kept either: the server keeps a replaced version only when the page sends `over`, and this job does not.
+
+Today the save is missing from the browser after such a visit, so the sync brings the new one down. The card on main still promises this: "In Cloud Saves: it comes back at the next start."
+
+**Run:** `createCloudSync` of each head, v1 synced, v2 saved and sent, then a new visit:
+
+| The next visit finds | The cloud after its first sync | The browser |
+|---|---|---|
+| no save (today) | v2 | v2 |
+| v1 (this change) | **v1**, "up (changed here)" | v1 |
+
+The same with and without fingerprints.
+
+**Severity:** P1, a lost save: every member whose storage has no room, and any other failure of the storage. **How sure:** certain for the sync; I did not run it in one piece with a full disk and the real server.
+
+**Fix:** the sync must know that the file here is the version before the one it sent. The time alone is not enough of a sign, if a player can put an older file in place on purpose (an upload, an older copy): that must still go up. For example, the state could remember, per save, that the version sent was not in this browser's storage (`vault.stores` false after the upload), clear it once it is stored, and bring the cloud's down at the next start while it is set. The test: v1 synced, v2 sent and not stored, a new visit; the cloud and the browser have v2. The data sets use the same plan (`datasets.js`); please look whether the same can happen there. I did not check that.
+
+## C296: a save with no room blocks the others, and writes without end
+
+**Where:** `web/vault.js` `persist`: the first file that fails ends the round (`throw e`), and the next round, 2 seconds later, writes it again from the start. Both heads.
+
+**What goes wrong:** before, this lasted some seconds, since the old version went and made room. Now it lasts until the player makes room.
+
+- **Another save that would fit is not stored.** The player saves Career.sav (no room), then a small one, Z.sav: Z never gets into the storage, because each round ends at Career.
+- **The disk is written all the time.** Each round writes as many 4 MB parts as fit, then removes them.
+
+**Run:** 25 MB free, a save of 40 MB, a second one of 6 MB after 10 seconds, 60 seconds in all:
+
+| | Rounds that failed | Written | 40 MB save stored | 6 MB save stored |
+|---|---|---|---|---|
+| before | 2 of 30 | 102 MB | yes | yes |
+| now | 28 of 29 | 784 MB | no (the owner's choice) | **no** |
+
+At that rate it is about 45 GB an hour, on a phone or laptop whose disk is full, for as long as the player plays on.
+
+**Severity:** P2. **How sure:** certain.
+
+**Fix:** go on with the other files of the round and report the failure at its end. Try a version that found no room again after a growing wait (up to a minute, say), and at once when something was removed, when the save changed, or when the page is hidden.
+
+## C297: on the live head the page then says "Saved in this browser"
+
+**Where:** `web/loader.js` line 2244 of claude/keep-last-save-live, the watcher's toast. Only the live head: main asks the storage first (C273).
+
+**What goes wrong:** the warning shows for 15 seconds, and after it comes "Saved in this browser", about the save that is not. It is the last word the player gets. The line is older than this change, but until now it came true a few seconds later; now it stays false, and the live site has no card that says otherwise.
+
+**Run:** the live page with a storage that refuses: the save at 2.9 s, the warning at 4.4 s, "Saved in this browser" at 19.4 s.
+
+**Severity:** P2: the owner's condition is that the player is told plainly. **How sure:** certain.
+
+**Fix:** no such toast while the vault has not stored the save (`vaultFailing`, or `vault.stores` false for a save), with a line for it in `vault-warn-check.mjs`.
+
+## For the owner to know (not a finding)
+
+Where there is no room for both versions, the live site has a warning of 15 seconds after each save and no card with Download: the card is not in its code yet. Closing the tab asks while the game runs, on a computer; an iPhone does not ask.
+
+## What can a player no longer see or do after it?
+
+With room for one version only, new saves no longer get into the browser's storage by themselves; before, 4 of 5 did, after 2 to 11 seconds. The owner has decided this, as the orchestrator tells me. Nothing else.
