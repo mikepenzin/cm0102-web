@@ -704,7 +704,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     return `<span>${esc(t('Sort by'))}</span><span class="pair"><select data-k="order" aria-label="${esc(t('Sort by'))}"><option value="">${esc(t('Potential'))}</option>
         <option value="worth"${worthOn() ? ' selected' : ''}>${esc(t('Value for money'))}</option></select>${a.badge}</span>
       ${worthOn() ? `<span></span><span class="small" id="scout-worth-note">${esc(t("His value and a year's wages, against what players of his ability usually cost in this save."))}</span>
-      <span>${esc(t('Value up to'))}</span><span class="pair">£ <input type="number" inputmode="numeric" min="0" class="scout-money" data-k="valueMax" value="${esc(filters.valueMax)}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
+      <span>${esc(t('Value up to'))}</span><span class="pair"><span data-raw>£</span> <input type="number" inputmode="numeric" min="0" class="scout-money" data-k="valueMax" value="${esc(filters.valueMax)}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
   }
   const worthText = (x) => ` · ${esc(t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
     ? t('{amount} below the usual', { amount: moneyText(x.saves) }) : t('{amount} above the usual', { amount: moneyText(-x.saves) }))}</strong>`;
