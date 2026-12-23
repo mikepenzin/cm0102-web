@@ -42,3 +42,13 @@ Nothing goes, apart from C325. A career with a missing year and every other seas
 ## The old code beside the new
 
 Nothing is stored. The key of a career's picture changes only for careers of more than 60 seasons or with a missing year, so sharing one of those again makes a new link.
+
+## Second look, 23 December 2026: 97610fcc
+
+**Verdict:** ready to merge once its CI is green. No finding.
+
+One commit since fc837829, from a report of the owner's. Season review was closed before the file with the trophy pictures had come; when it came, the page drew the trophies of a review that was gone and an error followed. That was there since the pictures came to Season review (claude/diary-trophies), and my reviews of that branch and the ones after it missed it: I had held the file back only with the window open.
+
+Now the page draws them only while the window is open with a review in it, and keeps the pictures for the next opening. Run here: review-check 108 ok, with the new case (the file held back, the review closed, the file let go: no error, and the pictures are there at the next opening).
+
+What can a player no longer see or do after it? Nothing.
