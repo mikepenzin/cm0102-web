@@ -151,12 +151,28 @@ test('reader: a cup of the year before the game, left in the autumn: not won, an
   }
 });
 
+test('reader: a short cup of the first year: its semi-finals days before the final don\'t hide it, another tie of the round does', async () => {
+  const of = async (...more) => (await read(await builtSave(spec({ date: [2002, 200], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2002, 131, LEEDS, PREM, 5]] }], tables: hundred(LEEDS, PREM, 2001, { pos: 5 }),
+    trophies: [[LC, 2001, LEEDS, DERBY]], matches: [[LC, LEEDS, DERBY, 2, 1, 2001, 210], ...more] })))).look.places[0].seasons[0].res.won.map(([c]) => c);
+  assert.deepEqual(await of([LC, LEEDS, YORK, 2, 0, 2001, 207], [LC, BETIS, DERBY, 0, 1, 2001, 206]), [LC]);
+  assert.deepEqual(await of([LC, BETIS, YORK, 0, 1, 2001, 206]), [], 'a round of more than one tie');
+  assert.deepEqual(await of([LC, LEEDS, YORK, 0, 1, 2001, 240]), [], 'the winner went on');
+});
+
 test('reader: a final played in the autumn the game begins: won, also right after it', async () => {
   const matches = [[SUPER, LEEDS, DERBY, 1, 0, 2001, 224], [LIGA, LEEDS, YORK, 1, 0, 2001, 100], [LC, LEEDS, BURY, 2, 0, 2001, 270], [LC, YORK, DERBY, 0, 2, 2001, 277], [LC, DERBY, LEEDS, 1, 0, 2001, 300], [LC, LEEDS, DERBY, 2, 0, 2001, 307]];
   for (const date of [[2001, 320], [2002, 200]]) {
     const { look } = await read(await builtSave(firstYear({ date, trophies: [[SUPER, 2001, LEEDS, DERBY], [LC, 2001, LEEDS, DERBY]], matches }, [2001, 310, LEEDS, LIGA, 2])));
     assert.deepEqual(cupsOf(look), [[[SUPER, LC], []]], date.join('/'));
   }
+});
+
+// No league table in the save yet: the season of the first finish is the save's first.
+test('reader: the first winter, before any league table: a cup of the database is not this season\'s', async () => {
+  const of = async (more, finish = [2001, 310, LEEDS, LIGA, 2]) => cupsOf((await read(await builtSave(firstYear({ date: [2002, 13], tables: [], matches: [[LIGA, LEEDS, YORK, 1, 0, 2001, 100], [LC, LEEDS, DERBY, 0, 2, 2001, 300]], ...more }, finish)))).look);
+  assert.deepEqual(await of({ trophies: [[LC, 2001, LEEDS, BURY], [LC, 2001, DERBY, LEEDS]] }), [[[], [LC]]], 'the final lost, and the older one won');
+  assert.deepEqual(await of({ trophies: [[LC, 2001, LEEDS, BURY]] }), [[[], []]], 'only the older one');
+  assert.deepEqual(await of({ trophies: [[LC, 2001, DERBY, LEEDS]], matches: [[LIGA, LEEDS, YORK, 1, 0, 2001, 100], [LC, LEEDS, DERBY, 0, 2, 2001, 300], [LC, YORK, BURY, 1, 0, 2001, 303]] }), [[[], []]], 'no final: others played on');
 });
 
 test('reader: a league with a winter break: the title of the year before the game is not the first season\'s', async () => {
@@ -370,6 +386,52 @@ test('a league of two tables a season: each half its own table, matches and titl
   // In January: one half so far. The title of 2001, before the game's first match, is not his.
   assert.deepEqual((await of({ ...halves({ pos: [2], titles: [[2002, YORK, LEEDS]], managers: [[2001, 349]] }), date: [2002, 10] })).map((s) => [s[1], s[4]]), [[2, false]]);
 });
+// Brazil's state championships end in May, and their table and title name that same year; the national league follows from August.
+test('reader: Brazil: a state championship belongs to the year it ends in, before the national league of that year', async () => {
+  const STATE = 83, NATIONAL = 84, CUP = 85;
+  const one = (more = {}) => spec({ comps: [...COMPS, [STATE, 'Campeonato Paulista', 1], [NATIONAL, 'Campeonato Brasileiro', 1], [CUP, 'Copa do Brasil', 1]], nations: ['England', 'Brazil'], date: [2003, 20],
+    managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2001, 139, LEEDS, STATE, 2], [2001, 311, LEEDS, NATIONAL, 3], [2002, 116, LEEDS, STATE, 1], [2002, 311, LEEDS, NATIONAL, 1]] }],
+    tables: [...hundred(LEEDS, STATE, 2001, { pos: 2, row: [15, 9, 3, 3, 28, 9, 30] }), ...hundred(LEEDS, NATIONAL, 2001, { pos: 3, row: [1, 1, 0, 0, 1, 0, 3] }), ...hundred(LEEDS, STATE, 2002, { row: [22, 18, 2, 2, 48, 18, 56] }), ...hundred(LEEDS, NATIONAL, 2002)],
+    trophies: [[STATE, 2001, YORK, LEEDS], [NATIONAL, 2001, LEEDS, DERBY], [STATE, 2002, LEEDS, YORK], [CUP, 2002, LEEDS, BETIS], [NATIONAL, 2002, YORK, LEEDS]],
+    matches: [[STATE, LEEDS, YORK, 1, 1, 2001, 100], [NATIONAL, LEEDS, YORK, 1, 0, 2001, 300], [NATIONAL, LEEDS, DERBY, 2, 0, 2001, 338], [STATE, LEEDS, YORK, 4, 0, 2002, 110], [CUP, LEEDS, BETIS, 2, 0, 2002, 190], [NATIONAL, YORK, LEEDS, 3, 0, 2002, 338]], ...more });
+  const { look } = await read(await builtSave(one()));
+  assert.deepEqual(look.places[0].seasons.map((s) => [s.y, s.fin[1], s.pos, s.lg[0], s.champ, s.res.rec.slice(0, 3), s.res.won.map(([c]) => c)]), [
+    [2001, 139, 2, 15, false, [0, 1, 0], []], [2001, 311, 3, 1, true, [2, 0, 0], [NATIONAL]],
+    [2002, 116, 1, 22, true, [1, 0, 0], [STATE]], [2002, 311, 1, 38, false, [1, 0, 1], [CUP]]]);
+  // The first season's title without its final is the database's, as before.
+  const lost = await read(await builtSave(one({ matches: [[NATIONAL, LEEDS, YORK, 1, 0, 2001, 300]] })));
+  assert.equal(lost.look.places[0].seasons[1].champ, false);
+  // Another nation's league that ends in May names the year before.
+  assert.deepEqual((await read(await builtSave(one({ nations: ['England', 'Spain'] })))).look.places[0].seasons.filter((s) => s.fin[1] === 116).map((s) => s.y), [2001]);
+});
+
+test('reader: Brazil: a state with two tables in one spring: two halves, one title', async () => {
+  const STATE = 83, put = (finishes, date = [2002, 200]) => spec({ comps: [...COMPS, [STATE, 'Campeonato Pernambucano', 1]], nations: ['England', 'Brazil'], date, managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes }],
+    tables: [...hundred(LEEDS, STATE, 2001), ...hundred(LEEDS, STATE, 2002, { pos: 2, row: [9, 7, 1, 1, 20, 5, 22] }), ...hundred(LEEDS, STATE, 2002, { row: [9, 9, 0, 0, 30, 6, 27] })], trophies: [[STATE, 2002, LEEDS, YORK]],
+    matches: [[STATE, LEEDS, YORK, 1, 0, 2002, 60], [STATE, LEEDS, YORK, 0, 1, 2002, 72], [STATE, LEEDS, YORK, 4, 0, 2002, 110]] });
+  const of = async (...a) => (await read(await builtSave(put(...a)))).look.places[0].seasons.map((s) => [s.y, s.half, s.pos, s.lg[1], s.champ, s.res?.rec.slice(0, 3) ?? null]);
+  const both = [[2002, 72, LEEDS, STATE, 2], [2002, 120, LEEDS, STATE, 1]];
+  assert.deepEqual(await of(both), [[2002, 1, 2, 7, false, [1, 0, 1]], [2002, 2, 1, 9, true, [1, 0, 0]]]);
+  assert.deepEqual(await of([both[0]]), [[2002, 1, 2, 7, false, [1, 0, 1]]]);
+  assert.deepEqual(await of([both[1]]), [[2002, 2, 1, 9, true, null]], 'one who came for the second: when it began is not known');
+  // Bahia's big clubs join in the second table: a finish without a match in the first is no season, and its other matches are the second's.
+  const late = put(both); late.tables[3].splice(4, 7, 0, 0, 0, 0, 0, 0, 0); late.matches = [[FA, LEEDS, YORK, 1, 0, 2002, 50], late.matches[2]];
+  assert.deepEqual((await read(await builtSave(late))).look.places[0].seasons.map((s) => [s.half, s.pos, s.res.rec[0]]), [[2, 1, 2]]);
+});
+
+// Turkey's third level: a classification group's row has the first phase's results in it, but only its own count of matches.
+test('a second table that carries the first one\'s results: its matches are all of them, its goals counted once', async () => {
+  const LIG = 82, side = (y, list) => list.map(([club, pos, ...row]) => [y, LIG, club, pos, ...row]);
+  const one = spec({ comps: [...COMPS, [LIG, 'Second League Category B']], date: [2002, 200], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2001, 342, LEEDS, LIG, 2], [2002, 138, LEEDS, LIG, 1]] }],
+    tables: [...side(2001, [[LEEDS, 2, 2, 1, 0, 1, 3, 2, 3], [DERBY, 1, 2, 1, 1, 0, 4, 2, 4], [YORK, 3, 2, 0, 1, 1, 1, 4, 1]]), ...side(2001, [[LEEDS, 1, 2, 3, 0, 1, 8, 3, 9], [DERBY, 2, 2, 2, 1, 1, 6, 5, 7], [YORK, 3, 2, 0, 2, 2, 2, 8, 2]])],
+    matches: [[LIG, LEEDS, DERBY, 3, 0, 2001, 250], [LIG, YORK, LEEDS, 2, 0, 2001, 300], [LIG, LEEDS, YORK, 3, 1, 2002, 60], [LIG, DERBY, LEEDS, 0, 2, 2002, 100]],
+    players: [{ first: 'A', second: 'B', records: [[2001, LEEDS, 2, 4, 8, 30, 1]] }] });
+  const { r, look } = await read(await builtSave(one)), p = look.places[0];
+  assert.deepEqual(p.seasons.map((s) => [s.half, s.lg.slice(0, 5)]), [[1, [2, 1, 0, 1, 3]], [2, [4, 3, 0, 1, 8]]]);
+  const { people } = await r.read(p.seasons.map((s) => ({ place: p.place, key: keyOf(s.y, s.mark) })));
+  assert.deepEqual(people.map((x) => [x.ppl.all, x.ppl.done]), [[8, 1], [8, 1]]);
+});
+
 test('C276: a career read in January, before its league has a table, and again when it has: one career, one season each', async () => {
   const whole = halves({ pos: [3, 1], titles: [[2002, YORK, BURY], [2002, LEEDS, YORK]] }), first = halves({ pos: [3], titles: [], managers: [[2001, 349]] });
   let rec = null; const kept = [];
