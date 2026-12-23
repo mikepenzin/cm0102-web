@@ -39,6 +39,15 @@ test('halves: a title is the half\'s whose table its winner leads', async () => 
   assert.deepEqual(await of([1, 2], [[2002, BURY, YORK]]), [0, 0]);
 });
 
+// Argentina's second division, played by the game: 25 clubs with 24 matches in December, 24 of them with 14 in May.
+test('halves: a second table counts with fewer matches, and without a club', async () => {
+  const spec = halves({ pos: [2, 1], titles: [[2002, LEEDS, YORK]] });
+  spec.tables = spec.tables.flatMap((row, i) => (i < 6 ? [row] : row[2] === 6 ? [] : [[...row.slice(0, 4), 3, ...(row[2] === LEEDS ? [3, 0, 0, 6, 0] : row.slice(5, 10)), row[10]]]));
+  spec.matches.splice(spec.matches.findIndex((m) => m[5] === 2002), 1);
+  const c = await careerOf(spec);
+  assert.deepEqual(reviews(c).map((r) => [r.half, r.pos, r.row.p, r.table.length, r.record.p, won(r).length]), [[1, 2, 4, 6, 4, 0], [2, 1, 3, 5, 3, 1]]);
+});
+
 test('halves: only December so far, and a manager who came in January', async () => {
   const jan = await careerOf(halves({ pos: [1], titles: [[2002, LEEDS, BURY]] }));
   assert.deepEqual(finished(jan).map((s) => [s.year, s.pos]), [[2001, 1]]);

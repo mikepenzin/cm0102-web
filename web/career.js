@@ -320,12 +320,12 @@ export class Career {
     for (const [key, two] of wants) this._tables.set(key, two.map((rows) => rows.sort((a, b) => a.pos - b.pos)));
   }
 
-  // Whether a league had two tables in a season: a second one with most of the first one's clubs, after as many matches.
+  // Whether a league had two tables in a season: more than one club has a second row. In games played for this (England,
+  // Scotland, Belgium, Poland, Denmark, Italy, Norway, Croatia and more) only Argentina's clubs do, also where a league splits
+  // in spring; its second division has 24 matches, then 14, and one club less.
   doubled(comp, year) {
     this.readTables([[comp, year]]);
-    const [one, two] = this._tables.get(comp * 65536 + year), played = new Map(one.map((r) => [r.club, r.p]));
-    const same = two.filter((r) => played.get(r.club) === r.p).length;
-    return same > 1 && same * 2 > one.length;
+    return this._tables.get(comp * 65536 + year)[1].length > 1;
   }
 
   // Which half of its season a finish ended: 1 the first (in December), 2 the second (in May), 0 none: a whole season, or

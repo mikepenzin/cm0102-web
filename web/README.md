@@ -1186,7 +1186,8 @@ own in the list, the review, the year card and the year ledger, with its own tab
 month it ended in ("2001/02 (December 2001)"). How the save keeps them was seen in saves of the game's own engine (the
 Career diary's design, "Found on the way", 8), not read from its code: the clubs' rows of both halves name the season's
 first year, the first half's first, and a title of either is a row of the year after. `Career.halfOf`: a league had two
-tables in a season when most of its clubs have a second row after as many matches (`doubled`); a December finish of the
+tables in a season when more than one of its clubs has a second row (`doubled`; in games played for this only Argentina's
+have, whose second division plays 24 matches, then 14, with one club less); a December finish of the
 season after such a one is a first half too. The first December of a save cannot be told yet and reads as a whole season.
 The matches of a first half are those from day 170 to 31 December, of a second those from 1 January to day 169. With a
 title for each half the winner is the half's first (`halfTitle`); with one a season (the second division) it is the second
