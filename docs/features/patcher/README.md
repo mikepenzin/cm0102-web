@@ -4,6 +4,8 @@ One folder per patch of Nick's CM0102Patcher (or per group of patches that chang
 
 Nothing of the patcher is copied (no licence). Every function name here is a hint of the function map: read the code and cite the address before a spec or a change relies on it.
 
+**How many are built:** [COUNT.md](COUNT.md), each patch of the rules groups with its option.
+
 ## Already in the Bosman Edition
 
 - SeeAnyTeamsFinancesV2: option `any_club_finances`
