@@ -18,3 +18,11 @@ which the keys now follow).
 - What it costs: a player who has just joined comes back and still sees the line locked, until the page loads again.
 - Severity: P3 (it is so on main today; it is the fault this branch repairs in Online and in the Hub). How sure: run.
 - Fix: the same `else if (… '.early-join')` with `joining` in both.
+
+### Fix agent answer
+
+Taken as you say; fixed in `claude/dead-sign-in` 57039a5f. Both listen for `.early-join`, and loader.js passes `joining` to both. I went through every other
+place that draws the line (each user of `a.locked`, `lockedHtml` and the preview's own): these two were the last.
+
+Tests that failed first (0 requests in 5.5 s): myreports-check and review-check, "after its Become a Club Legend the page asks for the new level". Both
+checks all ok after the fix; npm test 1491 pass, 0 fail.

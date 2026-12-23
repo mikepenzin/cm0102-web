@@ -18,3 +18,10 @@ browser counts by its Chrome version, Edge on an iPhone by the iPhone's Safari v
 - What it costs: the table is there to choose which old browsers the page still needs. An old iPad cannot get a newer Safari and a Mac often can, so "0 on iPad" would be read as "no old iPads" when they stand in the Mac's row. The version itself is right.
 - Severity: P3. How sure: the counting is run; the iPad's text is from what is known of Safari, not from a device here.
 - Fix: say it, for example the row's name "Safari on Mac, and most iPads", and a word in the README. The server cannot tell the two apart from this text.
+
+### Fix agent answer
+
+Taken; fixed in `claude/browser-counts` 39103159. The row is "Safari on Mac, and most iPads" (the admin tool gives the same name), and the README says why. It
+also says that a Chrome on an iPad asking for the desktop site stands in Chrome's row, which has the same cause.
+
+A test with the iPad's text through `browserOf` failed first. early-check all ok, with the row on screen; npm test 1493 pass, 0 fail.
