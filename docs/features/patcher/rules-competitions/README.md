@@ -34,10 +34,13 @@ How a rules change would come in (not as a screen option; the Bosman Edition's o
 
 ## Done
 
-Both only with changing rules on, made from the original's code and the rules table, nothing of the patcher copied:
+All only with changing rules on, made from the original's code and the rules table, nothing of the patcher copied:
 
 - Euro qualifying: every European nation enters ([note](../../../research/2026-12-22-euro-qualifying-pool.md)).
 - The Polish Cup's rounds season by season ([note](../../../research/2026-12-22-polish-cup.md)).
+- Wembley stays closed until 17 March 2007 ([note](../../../research/2026-12-22-wembley-closed.md)).
+- The ground that promotion in Scotland asks for follows the season
+  ([note](../../../research/2026-12-22-scottish-ground-demand.md)).
 
 ## Where it touches the game
 

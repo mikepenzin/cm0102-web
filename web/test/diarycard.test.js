@@ -24,6 +24,11 @@ test('the text: titles, cups, seasons and clubs, one or many, and none', () => {
   assert.equal(careerTitle(viewOf([season(2001)])), 'Tom Hartley, 2001/02');
 });
 
+test('two halves of a season: one season, each box with the month it ended in', () => {
+  const list = [season(2001, { fin: [2001, 349], half: 1 }), season(2001, { fin: [2002, 131], half: 2, seed: 5 }), season(2002, { seed: 6 })], card = cardOf(viewOf(list));
+  assert.deepEqual([card.seasons, card.boxes.map((b) => b.year)], [2, ['Dec 01', 'May 02', '02/03']]);
+});
+
 test('what is not certain is left out: cups and wins without every result, the best scorer without every player', () => {
   const list = [champions(2001, [FA]), season(2002, { seed: 2, res: results(21, { won: [LC] }) })];
   assert.deepEqual([cardOf(viewOf(list)).cups, cardOf(viewOf(list)).wins], [2, 46]);

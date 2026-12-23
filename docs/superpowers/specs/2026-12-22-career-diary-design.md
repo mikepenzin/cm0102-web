@@ -144,6 +144,7 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
     now: RES,                           // read before the season was settled (below); dropped once res has one
     res: { 'a1b2c3d4': RES },           // settled: one entry, or more if the days after the league were replayed
     pr,                                 // which entry of up's res this season follows
+    h: 1,                               // or 2: a half of a league with two tables a season
     none: 1,                            // settled, and the fixtures were already gone: no results to be had
     ppl: { g, done, all, p: [[statsIndex, name, apps, goals, ratingSum, mom]],         // every player with a league game
            in: [name, fee, from], out: [name, fee, to] },                          // absent: not read yet
@@ -814,6 +815,25 @@ leagues in one season (both are in the unit tests), and an iPhone.
 
 The inside of the worker's messages, the exact spacing on the screens, loading placeholders under half a second, file
 splits inside a slice, names of functions not listed here.
+19. **A season whose finish the game never wrote** (C266, found in real saves). `League::check_complete` (0x689ad0) writes the
+    managers' finishes (`add_league_finish_records` 0x86a070) only with the league's flag +0xe6 at 0. Croatia's three
+    leagues begin a season with 1 (0x51497e, 0x515e80, 0x516f9e) and put it back only when no two neighbours of the table
+    are level on points (0x514da8, 0x516238, 0x517358), so most seasons there have a final table and no finish. The reader
+    takes such a season from the table, for Croatia's leagues only, when the manager's last job entry (kind 150,
+    0x869aa0: 1 is taken) before April is that club's and none follows until the season's end. One who changes jobs in those
+    weeks has a gap. Its finish has the last day of a season (169), the same in every save.
+20. **Players read too early** (C267). The game puts the players' records away in the summer. Until `ppl.done`, the view says
+    `early` (a season, and the hall's years) and not `incomplete`, and `needsPeople` is true again once a save newer
+    than that read is here, of the summer after the season or later (`wants[].from`; C271).
+21. **Two halves are one season** (C268): `half` on each (kept as `h`), `totals.seasons` counts them once, and the season's
+    players stand on the second half, held against the goals of both. The first has none, also
+    when it is alone in the career: the records go on to May, after the manager had left (C270).
+22. **A finish that is none** (found in a test game with the leagues that split). Poland's first division plays two groups of
+    eight to November and two more to May (0x7c9450, 0x7c9b60). The game writes the finishes after the first two only
+    (0x689b3d, 0x689b78): the place in the autumn's group. The reader drops it and takes the season from the final table,
+    under the conditions of point 19 (C266). In any other league, a place of the autumn that the final table doesn't have
+    gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
+    rules keep one table and finish once, at the end.
 
 ## Found on the way (today's features, not part of this work)
 
