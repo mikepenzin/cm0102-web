@@ -11,7 +11,7 @@ Read in the disassembly of `cm0102.exe` 3.9.68. Code: `src/recomp_rt/win/europea
 
 The patch changes the news alone, so only human clubs gained. Here the computer's clubs register 30 too: after the original's pick, the best players left by current ability are added, with the original's own test of who may be registered (0x85ab61 to 0x85aba5). In stage 1 a computer's club goes up to 25, so stage 2 has five left, as in the original.
 
-In stage 3 the original first takes up to two players who are not in its best 25 out of the squad (0x85ace2 to 0x85ad4a). A computer's club loses them at once; the button marks them with 4, and they go when the human confirms (0x47ae2f). The rule fills the places of those two and two more, up to 30 (C400).
+In stage 3 the original first takes up to two players who are not in its best 25 out of the squad (0x85ace2 to 0x85ad4a). A computer's club loses them at once; the button marks them with 4, and they go when the human confirms (0x47ae2f). The rule fills the places of those two and two more, up to 30 (C400). When fewer can come in, the best of the marked players stay registered, so nobody goes out for no one (C406).
 
 ## Bigger national squads (`bigger_national_squads`, id 44)
 
@@ -29,4 +29,4 @@ The rule O304 (`season_national_fill.c`) still makes up an under-21 squad to 22,
 
 ## Proof
 
-`tests/smoke/patch_rules_run.py squads` plays 65 days, past 1 September and the first qualifiers. `RECOMP_SQUAD_RULES_LOG=1` prints the lines. `euro-button` presses Auto-pick (`RECOMP_TEST_EURO_BUTTON=1`) for each computer's club with 30 registered, at the three registrations, from 0, 20 and 25, and 23 to 30 registered players.
+`tests/smoke/patch_rules_run.py squads` plays 65 days, past 1 September and the first qualifiers. `RECOMP_SQUAD_RULES_LOG=1` prints the lines. `euro-button` presses Auto-pick (`RECOMP_TEST_EURO_BUTTON=1`) for each computer's club with 30 registered, at the three registrations, from 0, 20 and 25, and 23 to 30 registered players, the third also with nobody else to register and with one other.

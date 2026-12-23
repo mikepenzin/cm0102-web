@@ -94,18 +94,20 @@ RT_WRAP(0085aae0, euro_players)
     rt_callback(0x541f90u, 3, a);
     if (rt_unwinding) return;
     int target = euro_squad_target(stage, auto_pick, before), have = registered(squad, 0), added = 0;
+    int back = 0;                    /* nobody else to register: a 4 goes back to 2, not out for no one (C406) */
     while (have + added < target) {
         uint32_t best = 0;
         int most = -1;
         for (uint32_t i = 0; i < SQUAD_ROOM && !rt_unwinding; i++) {
             uint32_t p = rd32(g_mem, squad + 4 * i);
-            if (!p || !can_register(p)) continue;
+            if (!p || (back ? rd32(g_mem, p) >= rd32(g_mem, STAFF_COUNT) || g_mem[p + EURO_STATE] != 4 : !can_register(p))) continue;
             int ability = (int16_t)rd16(g_mem, rd32(g_mem, p + PLAYER_DATA) + 5u);
             if (ability > most) most = ability, best = p;
         }
         if (rt_unwinding) return;
-        if (!best) break;
-        g_mem[best + EURO_STATE] = auto_pick ? 1 : 2;       /* 0x85ada3 */
+        if (!best && back++) break;
+        if (!best) continue;
+        g_mem[best + EURO_STATE] = auto_pick && !back ? 1 : 2;       /* 0x85ada3 */
         added++;
     }
     cpu = done;

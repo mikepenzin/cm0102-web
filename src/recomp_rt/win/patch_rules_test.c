@@ -111,7 +111,8 @@ void patch_rules_test(void)
 
 /* The button Auto-pick of the registration screen (0x47b182 to 0x47b1b1) for this club, at the first registration with
  * nobody registered, at the second with 20 and 25, and at the third with 23 to 30; "end" is what OK leaves (0x47ae1c: 1
- * becomes 2, 4 becomes 0). The states go back afterwards. */
+ * becomes 2, 4 becomes 0). The third also with nobody else to register and with one other ("others" 0 and 1, -1 for the
+ * club's own players): the rest are not eligible then (0x10). The states go back afterwards. */
 void patch_rules_test_euro(uint32_t club)
 {
     static int busy;
@@ -129,10 +130,16 @@ void patch_rules_test_euro(uint32_t club)
         was[i] = squad[i] ? g_mem[squad[i] + EURO_STATE] : 0;
         if (was[i] == 2) can++;
     }
-    for (unsigned k = 0; k < sizeof cases / sizeof *cases && !rt_unwinding; k++) {
-        if (can < cases[k].before) continue;
+    for (unsigned j = 0; j < 3 * sizeof cases / sizeof *cases && !rt_unwinding; j++) {
+        unsigned k = j % (sizeof cases / sizeof *cases);
+        int others = (int)(j / (sizeof cases / sizeof *cases)) - 1, left = others;
+        if (can < cases[k].before || (others >= 0 && cases[k].stage != 3)) continue;
         for (int i = 0, n = 0; i < 50; i++)
             if (squad[i] && !(was[i] & 0x18)) g_mem[squad[i] + EURO_STATE] = was[i] == 2 && n++ < cases[k].before ? 2 : 0;
+        for (int want = 2; others >= 0 && want >= 0; want -= 2)      /* the one other: a player who can register */
+            for (int i = 0; i < 50; i++)
+                if (squad[i] && was[i] == want && !g_mem[squad[i] + EURO_STATE] && left-- <= 0)
+                    g_mem[squad[i] + EURO_STATE] = 0x10;
         uint32_t a[3] = {club, (uint32_t)cases[k].stage, 1};
         call_this(EURO_PLAYERS, rd32(g_mem, SQUAD_MANAGER_AT), 3, a);
         if (rt_unwinding) return;
@@ -141,8 +148,8 @@ void patch_rules_test_euro(uint32_t club)
             uint8_t s = squad[i] ? g_mem[squad[i] + EURO_STATE] : 0;
             kept += s == 2, in += s == 1, out += s == 4;
         }
-        fprintf(stderr, "recomp: patch rules test: euro button club %u could %d stage %d before %d out %d in %d end %d\n",
-                rd32(g_mem, club), can, cases[k].stage, cases[k].before, out, in, kept + in);
+        fprintf(stderr, "recomp: patch rules test: euro button club %u could %d stage %d others %d before %d out %d in %d end %d\n",
+                rd32(g_mem, club), can, cases[k].stage, others, cases[k].before, out, in, kept + in);
     }
     for (int i = 0; i < 50; i++)
         if (squad[i]) g_mem[squad[i] + EURO_STATE] = was[i];

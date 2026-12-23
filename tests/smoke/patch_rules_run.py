@@ -143,23 +143,27 @@ def squads(o):
     ]
 
 
-BUTTON = re.compile(r"euro button club (\d+) could (\d+) stage (\d) before (\d+) out (\d+) in (\d+) end (\d+)")
+BUTTON = re.compile(r"euro button club (\d+) could (\d+) stage (\d) others (-?\d+) before (\d+) out (\d+) in (\d+) end (\d+)")
 
 
 def euro_button(o):
     """The human's button Auto-pick on the registration screen, with 30 players for European cups (C400), for every
-    computer's club that has registered 30 by 1 September: it fills the squad at each registration, however many were in it."""
+    computer's club that has registered 30 by 1 September: it fills the squad at each registration, however many were in it. With nobody else to register, or one other, it takes
+    nobody out for no one (C406)."""
     g = play_all(o, {"button": dict(options={"european_squad_30": "on"}, days=52, env={"RECOMP_TEST_EURO_BUTTON": "1"},
                                     nations=("England", "Italy", "Spain"))})
     ends_at = collections.defaultdict(collections.Counter)
     for m in BUTTON.finditer(g["button"].log):
-        club, could, stage, was, out, new, end = map(int, m.groups())
+        club, could, stage, others, was, out, new, end = map(int, m.groups())
         if could >= 30:                     # with fewer to choose from it fills what it can
-            ends_at[stage, was][end] += 1
+            ends_at[stage, was, others][end] += 1
     print(f"     clubs by the number registered after the button: { {k: dict(v) for k, v in ends_at.items()} }")
     want = {(1, 0): 30, (2, 20): 30, (2, 25): 30, **{(3, n): min(n + 2, 30) for n in (23, 25, 26, 27, 28, 29, 30)}}
-    return ends(g) + [(f"registration {s} with {n} registered: the button leaves {w}", set(ends_at[s, n]) == {w},
-                       dict(ends_at[s, n])) for (s, n), w in want.items()]
+    want = {(s, n, -1): w for (s, n), w in want.items()}
+    want.update({(3, n, more): min(n + more, 30) for n in (23, 25, 26, 27, 28, 29, 30) for more in (0, 1)})
+    return ends(g) + [(f"registration {s} with {n} registered{'' if more < 0 else f' and {more} other(s)'}: the button "
+                       f"leaves {w}", set(ends_at[s, n, more]) == {w}, dict(ends_at[s, n, more]))
+                      for (s, n, more), w in want.items()]
 
 
 def answers(log):
