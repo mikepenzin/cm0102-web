@@ -658,7 +658,7 @@ diary.setAccount(id|null, { cloud, since })   // once /api/me has answered, and 
 diary.soon()                                  // at the start and after each save: a look 45 s later
 diary.refresh(); diary.sync()                 // a look now; the account's copy now
 diary.forget()                                // Delete account: the page holds and writes nothing of it any more; eraseDiary erases it
-diary.keepWhole(name)                         // before Delete of a save -> { state, n, seasons } (diarybook.js)
+diary.keepWhole(name)                         // before Delete of a save -> { state, n, seasons, waits } (diarybook.js)
 ```
 
 **What the screens get**
@@ -867,7 +867,9 @@ leagues in one season (both are in the unit tests), and an iPhone.
     question says what is true after that: "Its career stays in Careers." only when nothing goes; else that the last
     season's players come only in the summer, that seasons are not read yet ("open the career in Careers first": a phone
     with the game running reads nothing heavy by itself), or that the save could not be read. A season that another save
-    here still has is not counted as lost. It waits 20 seconds at most, and not at all while the game saves.
+    here still has is not counted as lost. It waits 20 seconds at most, and not at all while the game saves. A finished
+    season that waits for its final table (point 23, C276) is named too (`waits`): it goes with the save. The empty screen says that
+    a career comes when the first season is over and its table is written.
 29. **The list is drawn in steps:** five careers at once, the rest a few at a time, and a career's row is worked out when it is
     drawn (`ids()` and `row(id)` in place of `list()`), so that forty don't hold an iPhone up.
 30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
