@@ -1412,8 +1412,8 @@ Tests: `test/planner.test.js`, `app/src/hub/hub-planner.spec.ts`, `test/planner-
 
 ## Injuries and bans
 
-The second view of Squad Hub's tab Planner (`app/src/hub/hub-planner-tab.ts` has the two choices; Squad comes first, and the tab
-remembers the view while a file is open): the injured and the banned of the manager's club, and of the club it plays next, with the
+The second view of Squad Hub's tab Planner (`app/src/hub/hub-planner-tab.ts` has the two choices; Squad comes first, but
+for a player who has this view and not the squad this one does, with Squad and its invitation beside it; the tab remembers the view chosen while a file is open): the injured and the banned of the manager's club, and of the club it plays next, with the
 reason and how long it still takes. features.js `injuries-bans`, Club Legends first, then everyone's: only the view
 Squad is a part of Membership. It reads and changes nothing.
 
@@ -3451,6 +3451,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   Squad planner with a made-up squad: the badge, the signs, the gaps, a player's form and a change not saved yet, the
   reserves, the keyboard; the locked line, the invitation of Membership; Show attributes as: Hidden; a manager without a
   club; a phone; no English outside the tables, and four languages on a phone.
+- `NODE_PATH=$(npm root -g) node web/test/tabs-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the rows of
+  tabs of Squad Hub, a player's form, Saved games, Online and Settings: no tab moves when another is chosen, no name is cut or out of line, on a
+  laptop and a phone, in every language, with a font whose bold is wider.
 - `NODE_PATH=$(npm root -g) node web/test/unavailable-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:
