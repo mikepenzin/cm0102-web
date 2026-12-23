@@ -99,6 +99,7 @@
 #include "net_core.h"
 #include "net_errors.h"
 #include "rules.h"
+#include "substitutes_rule.h"
 #include "season.h"
 #include "../host.h"
 
@@ -822,12 +823,28 @@ static void rule_text(const RuleRow *r, int n, char *out, int room)
 {
     rule_word(r, n, out, room);
     if (r->id == RULE_SQUAD_LIMIT && n == 0) snprintf(out, (size_t)room, "50");   /* off: the original's 50 */
+    if (r->id == RULE_SUBSTITUTES && n > 0 && n <= SUBS_LIBERTADORES) {          /* the bench + the substitutes used */
+        static const char *const counts[] = {"7", "9+5", "No Eng", "Eng", "Bra", "Ita", "Fra", "Lib"};
+        snprintf(out, (size_t)room, "%s", counts[n - 1]);
+        return;
+    }
+    if (r->id == RULE_FOREIGN_LIMITS_LIFTED && (!strcmp(out, "eu") || !strcmp(out, "usa")))
+        for (char *c = out; *c; c++) *c = (char)(*c - 'a' + 'A');
     if (out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 'a' + 'A');
     if (strchr(out, '.')) {
         char number[16];
         snprintf(number, sizeof number, "%.15s", out);
         snprintf(out, (size_t)room, "x %s", number);
     }
+}
+
+/* The label of a row. The cell of a value holds 7 letters, so the label says what the short words of Substitutes mean. */
+static const char *rule_label(const RuleRow *r, int word)
+{
+    static const char *const subs[] = {"Substitutes: 7 named", "Substitutes: 9 named, 5 used", "Substitutes: 9 and 5, not in England",
+        "Substitutes: 9 and 5 in England", "Substitutes: 9 named in Brazil", "Substitutes: 9 and 5 in Italy",
+        "Substitutes: 9 and 5, French finals", "Substitutes: 9, Copa Libertadores"};
+    return r->id == RULE_SUBSTITUTES && word > 0 && word <= SUBS_LIBERTADORES ? subs[word - 1] : r->label;
 }
 
 /* The Rules tab (see the head of this file). */
@@ -839,18 +856,18 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         box_text(ROW_X1 + 4, 198, row_x2, 218, 1, 0, 1, 1, light, "They are set on the host's computer.");
         return;
     }
-    int game = season_game_on(), open = rules_open(), now_open = this_game_open();
+    int game = season_game_on(), tab_open = rules_open(), now_open = this_game_open();
     const char *head = game && now_open ? "This game: grey is fixed, a button changes it. Right: next new game."
                        : game ? "Grey: this game, fixed. Buttons: your next new game."
-                       : open ? "For your next new game. A game keeps its rules from start to end."
-                              : "Setup Game sets the rules of a new game.";
+                       : tab_open ? "For your next new game. A game keeps its rules from start to end."
+                                  : "Setup Game sets the rules of a new game.";
     if (failed_rule) head = "Not saved: settings.txt cannot be written";
     box_text(ROW_X1 + 4, 174, row_x2, 194, 1, 0, 1, 1, failed_rule ? colour16(TEXT_YELLOW) : light, head);
     /* In a running game a column more: the game's own value, in grey. Then the default of the next new game. */
     int c1 = game ? 2 : 1;
     int a = area_rows(ROW_X1, 198, row_x2, 505, c1 + 3, game ? weights_game : weights_new, RULE_LINES, 1, 0);
     uint32_t yellow = colour16(TEXT_YELLOW), c[4] = {0x70, 0x80, 0x70, 0};
-    uint32_t grey = call(COLOUR, 4, c) & 0xffff, ink = open ? light : grey, now_ink = open ? yellow : grey;
+    uint32_t grey = call(COLOUR, 4, c) & 0xffff;
     int line = 0, heading = -1;
     for (int i = 0; i < rule_row_count; i++) {
         const RuleRow *r = &rule_rows[i];
@@ -858,6 +875,11 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             heading = r->heading;
             line_label(a, 0, line++, 1, 0, 1, 3, yellow, rule_headings[heading]);
         }
+        /* A rule in early access, not for this player yet (options_lock): grey and fixed, not a button that does
+         * nothing. A new game takes its default. */
+        int open = tab_open && !options_locked(r->option);
+        uint32_t ink = open ? light : grey, now_ink = open ? yellow : grey;
+        if (open != tab_open) fprintf(stderr, "recomp: options box: rule %s fixed (early access)\n", r->key);
         int word = rule_next_word(r), words = rule_words(r);
         char s[24];
         if (game) {
@@ -866,7 +888,7 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             if (now_open && rule_game_can_turn(r, !gw)) line_button_id(a, 1, line, green, s, RULE_GAME_ID, i, !gw);
             else line_label(a, 1, line, 1, 0, 0xc, 2, grey, s);
         }
-        line_label(a, 0, line, 1, 0, 1, 2, ink, r->label);
+        line_label(a, 0, line, 1, 0, 1, 2, ink, rule_label(r, word));
         if (words == 2) {
             for (int v = 0; v < 2; v++) {               /* On, then Off, as the other tabs */
                 int w = !v;

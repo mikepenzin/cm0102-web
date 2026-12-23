@@ -3,16 +3,18 @@
 // each finished season the first time it sees it, with the day. Cheap: a save not changed since its last look is
 // skipped; a changed one is read light (its managers and seasons, a few MB, as the Saved games row reads it), and only
 // a save with a season the ledger has not seen is opened whole and only those seasons are reviewed (career.js review).
-// One look at a time, never during a save: the page calls soon() after a save, which waits a while first.
+// One look at a time (in turn with the Career diary's, lookqueue.js), never during a save: the page calls soon() after a
+// save, which waits a while first.
 //
 // Where it is kept: in this browser (localStorage, as the page's other small records: it survives reloads; clearing
 // the browser's data for the site starts it again from that day), and for an account with Cloud Saves in the cloud too
 // (/api/yearledger, cloud.mjs: one record per account), merged both ways, per season the earliest day winning, so every
 // device of the account tells the same year.
 import { openSeasons } from './career.js';
+import { lookQueue } from './lookqueue.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
-import { careerKey, careersOfYear, cleanLedger, dayOf, emptyLedger, fill as fillFacts, mergeLedgers, record, sameLedger, seasonKey, unseen } from './yearledger.js';
+import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, FIRST_YEAR, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
 
 export const LEDGER_KEY = 'cm0102-year-ledger';
 const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
@@ -34,15 +36,16 @@ export function accountGate({ current, apply }) {
   };
 }
 
-// The careers of a light Career (career.js openSeasons): [{ id, manager, first, seasons }], as careersOf (yearcard.js)
-// keys them.
+// The careers of a light Career (career.js openSeasons): [{ id, manager, first, mark, pos, seasons }], as careersOf
+// (yearcard.js) keys them.
 function careersIn(career) {
   const out = [];
   for (const m of career.managers()) {
     const seasons = career.seasons(m.id);
     if (!seasons.length) continue;
     const first = seasons.at(-1);
-    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, seasons });
+    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos,
+      wasPos: first.wasPos ?? 0, row: first.running ? null : career.leagueRowOf?.(first) ?? null, older: career.older?.(m.id) ?? null, seasons });
   }
   return out;
 }
@@ -59,28 +62,37 @@ function careersIn(career) {
 // December 2026). A change of account (setAccount) starts a new epoch: whatever was on its way under the account before
 // (a look, a read or a write of the cloud) is dropped when it comes back, and every request names the account the page
 // means (x-cm-account), so a switch in another tab, whose cookie this tab's requests carry at once, is refused (403).
+// giveWay(): lets the page draw and answer between two parts of a long fill (fillFrom).
 export function createYearLedger({ FS, readBlob, dir, storage = null, log = () => {}, now = () => Date.now(), account = null,
-  openLight = openSeasons, fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
-  saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }) } = {}) {
-  // What is kept here, per account: { ledger, looked: { save name: "size:mtime" } } (looked: this device's, never sent).
+  openLight = (blob) => openSeasons(blob, { marks: true }), fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
+  saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), queue = lookQueue,
+  giveWay = () => new Promise((r) => { setTimeout(r); }) } = {}) {
+  // What is kept here, per account: { ledger, looked: { save name: "size:mtime" }, marks: { saves, cloud } } (looked and
+  // marks: this device's, never sent). marks: whether this browser has, since the careers have marks (yearledger.js),
+  // looked at every save once and merged once with the cloud: until then each save is read again, and a career told
+  // apart from another takes the days it had in that one's entry (takeOldDays).
   const keyOf = (id) => (id ? `${LEDGER_KEY}:${id}` : LEDGER_KEY);
   const read = (key) => {
     try {
       const x = JSON.parse(storage?.getItem(key) ?? 'null');
-      if (x) return { key, ledger: cleanLedger(x.ledger), looked: x.looked && typeof x.looked === 'object' ? x.looked : {} };
+      if (x) return { key, ledger: cleanLedger(x.ledger), looked: x.marks?.saves && x.looked && typeof x.looked === 'object' ? x.looked : {}, marks: { saves: x.marks?.saves === true, cloud: x.marks?.cloud === true } };
     } catch { /* none, or not a ledger: from today */ }
-    return { key, ledger: emptyLedger(), looked: {} };
+    return { key, ledger: emptyLedger(), looked: {}, marks: { saves: false, cloud: false } };
   };
   account = account || null;
   let kept = read(keyOf(account)), epoch = 0, chain = Promise.resolve(), cloudOn = false, cloudBehind = false, timer = null;
-  const keep = (k = kept) => { try { storage?.setItem(k.key, JSON.stringify({ ledger: k.ledger, looked: k.looked })); } catch { /* not kept: this tab only */ } };
+  const keep = (k = kept) => { try { storage?.setItem(k.key, JSON.stringify({ ledger: k.ledger, looked: k.looked, marks: k.marks })); } catch { /* not kept: this tab only */ } };
+
+  // The day of what a look finds new in a save: the day the save was last written, when that is before the look (a save of
+  // December looked at in January is December's). A date from before the ledger's first year is no real one.
+  const seenDay = (mtime, day) => { const d = mtime >= Date.UTC(FIRST_YEAR) && mtime < now() ? dayOf(mtime) : day; return d < day ? d : day; };
 
   // One look at the saves. Returns the number of seasons recorded.
   async function look() {
     const fs = typeof FS === 'function' ? FS() : FS;
     if (!fs) return 0;
     const k = kept, day = dayOf(now());        // the account's record when the look began: it writes only there
-    let added = 0;
+    let added = 0, all = true;
     const names = new Set();
     for (const f of listSaves(fs).saves) {
       names.add(f.name);
@@ -88,17 +100,20 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
       if (k.looked[f.name] === sig) continue;
       let blob;
       try { blob = await readBlob(fs, `${dir}/${f.name}`); }
-      catch (err) { log(`page: year ledger: ${f.name} not read: ${err?.message}`); continue; }   // tried again next time
+      catch (err) { log(`page: year ledger: ${f.name} not read: ${err?.message}`); all = false; continue; }   // tried again next time
       try {
         const careers = careersIn(await openLight(blob));
         const { finished, runs } = unseen(k.ledger, careers);
         // Light only (review C96): the season's day and what the light read has; its whole facts come with fill.
         const seasons = finished.map((s) => ({ career: s.career, key: s.key, facts: s.season, partial: true }));
-        added += record(k.ledger, { seasons, runs }, day);
+        added += record(k.ledger, { seasons, runs }, seenDay(+f.mtime, day));
+        if (claim(k.ledger, careers)) cloudBehind = true;          // (o on the new seasons too)
       } catch (err) { log(`page: year ledger: ${f.name}: no career read: ${err?.message}`); }   // no saved game of a career: not again
       k.looked[f.name] = sig;
     }
     for (const n of Object.keys(k.looked)) if (!names.has(n)) delete k.looked[n];
+    if (!k.marks.saves) takeOldDays(k.ledger);
+    if (all) k.marks.saves = true;
     keep(k);
     if (added) log(`page: year ledger: ${added} season(s) recorded`);
     return added;
@@ -120,8 +135,9 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
       if (there.account !== id) { log('page: year ledger: the cloud answered for another account: nothing merged'); return; }
       let theirs;
       try { theirs = cleanLedger(there.ledger ?? emptyLedger()); } catch { theirs = emptyLedger(); }
-      const merged = mergeLedgers(theirs, k.ledger);
-      if (!sameLedger(merged, k.ledger)) { k.ledger = merged; keep(k); }
+      const merged = mergeLedgers(theirs, k.ledger), first = !k.marks.cloud;
+      if (first) { takeOldDays(merged); k.marks.cloud = true; }
+      if (first || !sameLedger(merged, k.ledger)) { k.ledger = merged; keep(k); }
       if (!sameLedger(merged, theirs)) {
         const put = await fetch('/api/yearledger', { method: 'PUT', body: JSON.stringify({ ledger: merged }), signal: AbortSignal.timeout(TIMEOUT_MS),
           headers: { 'content-type': 'application/json', 'x-cm': '1', 'x-base-etag': there.etag ?? 'none', 'x-cm-account': id } });
@@ -143,9 +159,13 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
   }
   function run({ cloud = false } = {}) {
     chain = chain.then(async () => {
-      if (!(await notSaving())) { log('page: year ledger: the game kept saving; the next look tries again'); return; }
-      const mine = epoch;
-      const added = await look().catch((e) => { log(`page: year ledger: ${e?.message ?? e}`); return 0; });
+      let mine = epoch;
+      const added = await queue.run(async () => {
+        if (!(await notSaving())) return null;
+        mine = epoch;
+        return look();
+      }).catch((e) => { log(`page: year ledger: ${e?.message ?? e}`); return 0; });
+      if (added === null) { log('page: year ledger: the game kept saving; the next look tries again'); return; }
       if (mine === epoch && cloudOn && (cloud || added || cloudBehind)) {
         await syncCloud().catch((e) => { cloudBehind = true; log(`page: year ledger: cloud: ${e?.message ?? e}`); });
       }
@@ -153,14 +173,15 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     return chain;
   }
 
-  // A change of the ledger by the page's own reading, after the looks before it; kept, and to the cloud when on.
+  // A change of the ledger by the page's own reading, after the looks before it; kept, and to the cloud when on. fn(k,
+  // gone) changes k, the account's record when it began, and returns the number changed; gone(): the account is another now.
   function change(fn) {
     chain = chain.then(async () => {
       let n = 0;
-      const mine = epoch;
-      try { n = fn(); } catch (e) { log(`page: year ledger: fill: ${e?.message ?? e}`); }
+      const mine = epoch, k = kept;
+      try { n = await fn(k, () => mine !== epoch); } catch (e) { log(`page: year ledger: fill: ${e?.message ?? e}`); }
       if (!n) return;
-      keep();
+      keep(k);
       log(`page: year ledger: the facts of ${n} season(s) filled`);
       if (mine === epoch && cloudOn) await syncCloud().catch((e) => { cloudBehind = true; log(`page: year ledger: cloud: ${e?.message ?? e}`); });
     });
@@ -174,12 +195,25 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     soon() { if (timer) clearTimer(timer); timer = setTimer(() => { timer = null; run(); }, AFTER_SAVE_MS); },
     // The whole facts of the seasons a player's own open read (review C96): the year card's careers (careersOf), and
     // a Season review's career (fillFrom: only its seasons without them reviewed). After the looks before it.
-    fill: (careers) => change(() => fillFacts(kept.ledger, careers, dayOf(now()))),
-    fillFrom: (career) => change(() => {
-      const want = careersIn(career).map((c) => ({ manager: c.manager, first: c.first, seasons: c.seasons.filter((x) => !x.running)
-        .filter((x) => { const e = kept.ledger.careers[careerKey(c.manager, c.first)]?.s?.[seasonKey(x.year, x.clubName)]; return !e || e.p === 1; })
-        .map((x) => { try { return career.review(c.id, x.year); } catch { return null; } }).filter(Boolean) }));
-      return fillFacts(kept.ledger, want, dayOf(now()));
+    fill: (careers) => change((k) => fillFacts(k.ledger, careers, dayOf(now()))),
+    // A career of many seasons on a big save takes seconds: the players of all its seasons are read in one pass, in
+    // slices, then one season at a time, giving way to the page between them. A change of account stops it; the seasons
+    // done stay in the ledger they were read for.
+    fillFrom: (career) => change(async (k, gone) => {
+      const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
+        .filter((x) => { const key = keyIn(k.ledger, c), sk = seasonKey(x.year, x.clubName, x.second); return wantsRead(k.ledger.careers[key]?.s?.[sk], career.gamesOf?.(x), x.half) || isOthers(k.ledger, key, sk); })
+        .map((x) => ({ c, x })));
+      const read = [];
+      if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }
+      for (const { c, x } of want) {
+        if (gone()) break;
+        try {
+          const r = career.review(c.id, x.year, x.club, x.half), was = read.find((y) => y.id === c.id);
+          if (was) was.seasons.push(r); else read.push({ ...c, seasons: [r] });
+        } catch { /* no facts: it stays light */ }
+        await giveWay();
+      }
+      return fillFacts(k.ledger, read, dayOf(now()));         // together: a cup can move from one season to another
     }),
     // The account signed in (its id, or null signed out), and whether it has Cloud Saves: another account than before
     // takes its own ledger and drops what was on its way; with Cloud Saves, the ledger syncs now.

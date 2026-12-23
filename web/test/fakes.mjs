@@ -262,7 +262,7 @@ function prefsDat(n) {
 export async function fakeSaveGame(players = [
   { first: 'Alessandro', second: 'Del Piero', ca: 181, pa: 190, gk: 1, born: [1974, 11, 9], club: 0, fill: 15 },
   { first: 'Gianluigi', second: 'Buffon', ca: 187, pa: 194, gk: 20, born: [1978, 1, 28], club: 0, fill: 12 },
-], { managers = null, requests = [], finance = null, contracts = false, prefs = false, extra = [] } = {}) {
+], { managers = null, requests = [], finance = null, contracts = false, prefs = false, extra = [], replace = {} } = {}) {
   const { encodeRuns, writeDate } = await import('../savedit.js');
   const names = (list) => { const b = Buffer.alloc(list.length * 60); list.forEach((n, i) => { b.write(n, i * 60, 'latin1'); b.writeInt32LE(i, i * 60 + 0x33); b.writeInt32LE(-1, i * 60 + 0x37); b[i * 60 + 0x3b] = 1; }); return b; };
   const first = ['', ...players.map((p) => p.first), 'Marcello'], second = ['', ...players.map((p) => p.second), 'Lippi'];
@@ -371,7 +371,7 @@ export async function fakeSaveGame(players = [
   const comps = Buffer.alloc(2 * 107); comps.writeInt32LE(0, 0); comps.write('Italian Serie A', 4, 'latin1'); comps.writeInt32LE(1, 107); comps.write('Italian Serie B', 111, 'latin1');
   const tables = [['first_names.dat', 13, names(first)], ['second_names.dat', 14, names(second)], ['common_names.dat', 15, names(common)],
     ['club.dat', 0, club], ['nat_club.dat', 1, natClub], ['nation.dat', 4, nation], ['staff.dat', 6, staff], ['player.dat', 10, player],
-    ['club_comp.dat', 12, comps]];
+    ['club_comp.dat', 12, comps]].map(([n, id, b]) => [n, id, replace[n] ?? b]);   // replace: { table file: its rows } (career-fake.mjs builtSave)
   const sizes = { 13: 60, 14: 60, 15: 60, 0: 581, 1: 581, 4: 290, 6: 110, 10: 70, 12: 107 };
   const index = Buffer.alloc(8 + 22 * 0x43 + 0x1cc, 0xcc);           // the save writes stack bytes after the entries
   index.writeInt32LE(127, 0); index.writeInt32LE(16, 4);
@@ -399,7 +399,7 @@ export async function fakeSaveGame(players = [
   }
   const replaced = new Set(extra.map(([name]) => name));   // an extra member takes the place of one of the same name
   const members = [['continent.dat', Buffer.from('stays as it is, byte for byte')], ...tables.map((t) => [t[0], t[2]]).filter(([n]) => !replaced.has(n)),
-    ['index.dat', index], ['general.dat', general], ...(scoutManager ? [['scout_manager.dat', scoutManager], ['nonplayer.dat', nonPlayer]] : []),
+    ['index.dat', index], ['general.dat', replace['general.dat'] ?? general], ...(scoutManager ? [['scout_manager.dat', scoutManager], ['nonplayer.dat', nonPlayer]] : []),
     ...(contracts ? [['contract.dat', contractDat(players.length, writeDate)], ['injury.dat', injury]] : []),
     ...(prefs ? [['preferences.dat', prefsDat(players.length)]] : []),
     ...(finance ? [['finance.dat', financeDat(finance)], ['stadium.dat', stadiumDat()], ['city.dat', cityDat()], ['colour.dat', colourDat()]] : []),
