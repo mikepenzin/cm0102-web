@@ -254,8 +254,8 @@ if [[ $preview -eq 1 ]]; then
   pgame="$(git show "$head:docs/web-port/bosman-base.txt" 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
   web/deploy/preview-audience.sh "$audience" "$pgame" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("game") or "")' "$work/files.json")"
   if [[ "$audience" == players ]]; then       # players share cloud saves with the main site: same-save-check first
-    last=""; git fetch -q origin deploy/preview 2>/dev/null && last="$(git rev-parse FETCH_HEAD)"
-    web/deploy/same-save-reminder.sh "$last" "$head"
+    live=""; if git fetch -q origin deploy/main 2>/dev/null; then live="$(git rev-parse FETCH_HEAD)"; fi
+    web/deploy/same-save-reminder.sh "$live" "$head"
   fi
 fi
 # A Bosman Edition update goes to the preview first (web/deploy/README.md, Preview).

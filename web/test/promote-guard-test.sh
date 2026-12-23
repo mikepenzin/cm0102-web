@@ -51,16 +51,21 @@ expect_aud 1 '--players on a Bosman update: refused' players 0.8.2 0.8.1
 expect_aud 1 '--players on a Bosman update, 0.8.10 after 0.8.9: refused' players 0.8.10 0.8.9
 expect_aud 1 '--players with a release not known: refused' players 0.8.1 ""
 expect_aud 1 '--players with a release that is no number: refused' players x 0.8.1
-# The reminder before --players (same-save-reminder.sh): printed when src changed since the last preview; never a stop.
+# The reminder before --players (same-save-reminder.sh): printed when src is not the main site's; never a stop.
 rem="$(dirname "$guard")/same-save-reminder.sh"
-expect_rem() { # expect_rem <words, or empty for none> <name> <last preview> <commit>
+expect_rem() { # expect_rem <words, or empty for none> <name> <the main site's commit> <commit>
   local out; out="$("$rem" "$3" "$4" 2>&1)"; local got=$?
   if [[ $got -eq 0 && ( ( -z "$1" && -z "$out" ) || ( -n "$1" && "$out" == *"$1"* ) ) ]]; then echo "ok $2"; else echo "FAIL $2 (exit $got: $out)"; fails=1; fi
 }
-r0="$(git rev-parse HEAD)"; echo c > page.js && git commit -qam page && r1="$(git rev-parse HEAD)"
+r0="$(git rev-parse HEAD)"; echo c > page.js && git add -A && git commit -qm page && r1="$(git rev-parse HEAD)"
 mkdir -p src && echo x > src/save.c && git add -A && git commit -qm engine && r2="$(git rev-parse HEAD)"
 expect_rem '' 'a change of the page only: no reminder' "$r0" "$r1"
-expect_rem 'src changed since the last preview' 'a change of src: the reminder, and no stop' "$r1" "$r2"
-expect_rem 'not known' 'no last preview: the reminder' "" "$r2"
-expect_rem 'src changed' 'a last preview that git does not have: the reminder' 0123456789012345678901234567890123456789 "$r2"
+expect_rem "src differs from the main site's" 'a change of src: the reminder, and no stop' "$r1" "$r2"
+expect_rem 'not known' 'the main site not known: the reminder' "" "$r2"
+expect_rem 'src differs' 'a main site commit that git does not have: the reminder' 0123456789012345678901234567890123456789 "$r2"
+# The deploy's own lines (review C330): the admins' preview already runs the commit, the main site does not.
+git init -q --bare "$t/origin.git" && git remote add origin "$t/origin.git" && git -c push.negotiate=false push -q origin "$r1:refs/heads/deploy/main" "$r2:refs/heads/deploy/preview"
+lines="$(sed -n '/if \[\[ "$audience" == players \]\]; then/,/^  fi$/p' "$(dirname "$guard")/cloud-deploy.sh" | sed "s#web/deploy/same-save-reminder.sh#$rem#")"
+out="$(audience=players head="$r2" bash -euo pipefail -c "$lines" 2>&1)"
+if [[ "$out" == *"src differs from the main site's"* ]]; then echo "ok admins first, then the same commit for players: the reminder"; else echo "FAIL admins first, then the same commit for players (${out:-nothing})"; fails=1; fi
 [[ $fails -eq 0 ]] && echo "promote-guard test: all ok" || { echo "promote-guard test: FAILED"; exit 1; }

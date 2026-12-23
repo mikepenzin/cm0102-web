@@ -174,7 +174,7 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
   **What it means:** players share their cloud saves between two builds of one release, which review d refuses for
   `--legends`; a fault in the beta's engine can reach a save the main site then loads. The page
   tells each player before the first game to play a test career. So a change of the engine or of the save goes there only
-  after `same-save-check`; the deploy prints a reminder when `src` changed since the last preview
+  after `same-save-check`; the deploy prints a reminder when `src` differs from the main site's
   (`same-save-reminder.sh`; it stops nothing). Refused for a newer release (`preview-audience.sh`, and the server): a Bosman update goes to
   Club Legends first. **Before the test ends**, tell its players: a player without Cloud Saves has the saves made there
   only in their browser, under the preview's address (the note before the game says so; review C326). Back on
