@@ -45,9 +45,9 @@ Nothing is stored. The key of a career's picture changes only for careers of mor
 
 ## Second look, 23 December 2026: 97610fcc
 
-**Verdict:** ready to merge once its CI is green. No finding.
+**Verdict:** ready to merge, CI is green. No finding.
 
-One commit since fc837829, from a report of the owner's. Season review was closed before the file with the trophy pictures had come; when it came, the page drew the trophies of a review that was gone and an error followed. That was there since the pictures came to Season review (claude/diary-trophies), and my reviews of that branch and the ones after it missed it: I had held the file back only with the window open.
+One commit since fc837829, from a report of the owner's. Season review was closed before the file with the trophy pictures had come; when it came, the page drew the trophies of a review that was gone and an error followed. It came with the pictures in Season review (claude/review-table-phone, c7ce3fb7), which I passed without a finding: I didn't try closing the window before the file came.
 
 Now the page draws them only while the window is open with a review in it, and keeps the pictures for the next opening. Run here: review-check 108 ok, with the new case (the file held back, the review closed, the file let go: no error, and the pictures are there at the next opening).
 

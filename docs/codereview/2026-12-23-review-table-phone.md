@@ -26,3 +26,7 @@
 ## The old code beside the new
 
 Nothing is stored and no save is changed.
+
+## Missed in this review
+
+Closing Season review before the file with the trophy pictures had come gave an error when it came. The owner reported it; it is fixed in claude/diary-small-points, 97610fcc.

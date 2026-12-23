@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. A light review: words in Help and in Open games, and the text of a video.
 
-**Verdict:** ready to merge once its CI is green. No finding.
+**Verdict:** ready to merge, CI is green. No finding.
 
 **Read:** the whole change, all ten languages; the code behind each claim:
 - "A career with other human managers is listed only when you tick it": onlineui.js:317 lists by default only a career with one human manager at most. A tick lasts until that game closes (online.js:873 and 903), so one from an earlier game doesn't list such a career.
