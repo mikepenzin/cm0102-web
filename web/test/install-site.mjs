@@ -29,6 +29,7 @@ const MAC = 'Macintosh; Intel Mac OS X 10_15_7', LAPTOP = { viewport: { width: 1
 export const IPHONE = { ...devices['iPhone 15'], userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1' };
 export const BROWSERS = {
   iphone: IPHONE,
+  iphoneSideways: { ...IPHONE, viewport: { width: 734, height: 343 } },
   iphone18: { ...devices['iPhone 15'], userAgent: IPHONE.userAgent.replace('Version/26.1', 'Version/18.5') },
   iphoneChrome: { ...devices['iPhone 15'], userAgent: IPHONE.userAgent.replace('Version/26.1', 'CriOS/143.0') },
   iphoneInApp: { ...devices['iPhone 15'], userAgent: IPHONE.userAgent.replace(/ Version.*$/, ' Mobile/15E148') },

@@ -1181,6 +1181,7 @@
     #app:not(.fs) #bar .brand, #app:not(.fs) #bar #status, #app:not(.fs) #bar button span, #app:not(.fs) #bar a.coffee span { display: none; }
     #app:not(.fs) #bar button, #app:not(.fs) #bar a.coffee { flex: none; width: 42px; height: 36px; padding: 0; justify-content: center; }
     #app:not(.fs) #stage { min-width: 0; }
+    #browser-tip { right: calc(71px + env(safe-area-inset-right)); }   /* the bar's 55 px and the tip's own 16: no button under it */
     #year-pill { display: none; }
   }
   /* ... and on a touch screen, kept off the top edge: iOS keeps it for its own swipe (Notification Centre) and a tap

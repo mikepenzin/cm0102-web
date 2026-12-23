@@ -2146,6 +2146,8 @@ so where there is nothing to press (installed already, Firefox on a computer, an
 - **The saves come first.** On iOS, iPadOS and in Safari on a Mac the installed app has a storage of its own, so saves
   do not come along. The sheet says so before the steps, counts what this browser has, and has Download all; Cloud Saves'
   players hear that those saves come by themselves. In Chrome, Edge and Firefox on Android the app shares the browser's storage.
+- With a phone on its side the bar is a column at the right, and the browser tip ends before it: no button is covered
+  (before, the tip lay over two or three until it was closed; for every player).
 - Inside the app nothing of it shows (`inAppWindow`; a browser's own full screen is not the app).
 - **The icon's shortcuts** (`shortcuts` in the manifest: `/?open=continue`, `online`, `saves`). Any site can link to them, so
   each only opens a window, once the game runs in that tab and no other window is open; Continue asks, with the save's name

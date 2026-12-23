@@ -133,6 +133,17 @@ const scenes = [
     check(`${browser}: its own steps`, { iphoneChrome: /Tap Share, at the right end of the address/, iphoneInApp: /cannot install it\. Open 127\.0\.0\.1:\d+ in Safari/, iphone18: /Tap Share, at the bottom of the screen/ }[browser].test(t), t);
     check(`${browser}: the sheet fits`, await fits(p, 'install'));
   })),
+  scene('an iPhone sideways', { browser: 'iphoneSideways' }, async ({ p }) => {
+    await toGame(p);
+    await p.waitForSelector('#browser-tip:not([hidden]) .install-go');
+    const under = await p.evaluate(() => {
+      const t = document.getElementById('browser-tip').getBoundingClientRect();
+      return [...document.querySelectorAll('#bar > *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom; }).map((e) => e.id);
+    });
+    check('a phone on its side: the tip with its button covers no button of the bar', under.length === 0, under);
+    await openSteps(p);
+    check('and the sheet fits', await fits(p, 'install'));
+  }),
   // The texts: every one through the table (its German is the English between DE: and :ED), and the real tables fit a phone.
   ...['iphone', 'mac', 'chrome'].map((browser) => scene(`${browser}, another language`, { browser, saves: TWO, sets: ['My set'], lang: 'de', table: 'de' }, async ({ p }) => {
     await toGame(p);
