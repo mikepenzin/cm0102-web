@@ -73,9 +73,8 @@ p:empty { margin: 0; }
 .seasons > :first-child { border-top: 0; }
 .year { margin: 0; font-size: inherit; font-weight: 650; line-height: inherit; text-transform: none; letter-spacing: normal; color: var(--text); font-variant-numeric: tabular-nums; }
 .fin { font-weight: 600; }
-.won { color: var(--warn); font-weight: 600;
-  &:has(.cup) { display: flex; flex-wrap: wrap; margin: 0 -8px; }
-}
+.won { color: var(--warn); font-weight: 600; }
+p.won:has(.cup) { display: flex; flex-wrap: wrap; margin-left: -6px; }      // the first picture under the words above it
 .mile { color: var(--accent); }
 .facts { color: var(--muted); font-size: 13px; }
 .sea .main { grid-column: 2; grid-row: 1; }
@@ -89,7 +88,7 @@ canvas { display: block; width: 100%; height: auto; border-radius: var(--r); bor
 .post { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 @media (hover: hover) and (pointer: fine) { .cd-views [role=tab]:hover { background: none; color: var(--text); } }
-@media (pointer: coarse) { .cd-views [role=tab] { height: 44px; } .cup { height: 44px; min-width: 44px; } .won:has(.cup) { margin: 0 -10px; } }
+@media (pointer: coarse) { .cd-views [role=tab] { height: 44px; } .cup { height: 44px; min-width: 44px; } p.won:has(.cup) { margin-left: -8px; } }
 @media (max-width: 560px) {
   .car { padding: 10px 2px; }
   .act { grid-row: 1; }

@@ -261,8 +261,10 @@ const tapped = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPh
   const cup = p.locator('#careers .won .cup').first(), box = await cup.boundingBox(), said = () => p.locator('.cd-tip').allInnerTexts().then((l) => l.join('|'));
   check('iPhone: a trophy is large enough for a finger', box.width >= 44 && box.height >= 44, box);
   await cup.tap();
-  const at = await p.locator('.cd-tip').boundingBox();
-  check('iPhone: a tap shows its name, inside the window', (await said()) === 'Spanish Cup' && at.x >= 0 && at.x + at.width <= 393, [await said(), at]);
+  const at = await p.locator('.cd-tip').boundingBox(), panel = await p.locator('#saves').boundingBox();
+  const under = await p.evaluate(() => { const w = document.querySelector('#careers .won:has(.cup)'), x = (e) => e.getBoundingClientRect().left; return x(w.querySelector('img')) - x(w.parentElement.querySelector('.fin')); });
+  check('iPhone: the first trophy stands under the words above it', Math.abs(under) <= 3, under);
+  check('iPhone: a tap shows its name, inside the panel', (await said()) === 'Spanish Cup' && at.x >= panel.x && at.x + at.width <= panel.x + panel.width, [await said(), at, panel]);
   await p.locator('#careers .won .cup').nth(1).tap();
   check('iPhone: a tap on another shows that one only', (await said()) !== 'Spanish Cup' && !(await said()).includes('|'), await said());
   await p.locator('#careers .fin').first().tap();
