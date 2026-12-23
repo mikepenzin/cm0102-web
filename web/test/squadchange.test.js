@@ -1,0 +1,135 @@
+// Progress between saves: the reader (squadread.js) and the comparison (squadchange.js), on saves made by fakes.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeSaveGame } from './fakes.mjs';
+import { ATTRIBUTES } from '../savedit.js';
+import { SquadReader, squadReaderOf } from '../squadread.js';
+import { changes, daysBetween, otherCareer, pairs, rowsOf, samePerson, SHOWN } from '../squadchange.js';
+
+const P = (first, second, more = {}) => ({ first, second, ca: 150, pa: 170, gk: 1, born: [1975, 3, 4], club: 0, fill: 12, ...more });
+const SQUAD = [
+  P('Alessandro', 'Del Piero', { pa: 190, born: [1974, 11, 9] }),
+  P('Gianluigi', 'Buffon', { pa: 194, gk: 20, born: [1978, 1, 28] }),
+  P('Paolo', 'Montero', { pa: 160, born: [1971, 9, 3] }),
+  P('Lilian', 'Thuram', { pa: 180, born: [1972, 1, 1], club: 1 }),
+  P('Ciro', 'Ferrara', { pa: 165, born: [1967, 2, 11] }),
+];
+const MANAGERS = [{ first: 'Test', second: 'Boss', club: 0, shortlist: [3, 0], removed: [1] }];
+const saveOf = async (players = SQUAD, how = {}) => new Blob([await fakeSaveGame(players, { managers: MANAGERS, contracts: true, ...how })]);
+const open = async (players, how) => SquadReader.open(await saveOf(players, how));
+const alter = (list) => SQUAD.map((p, i) => ({ ...p, ...(list[i] ?? {}) }));
+async function compare(olderList, newerList, scope = { club: 0 }) {
+  const a = await open(olderList), b = await open(newerList), fa = await a.facts(), fb = await b.facts();
+  const rows = rowsOf(fa, fb, scope), was = await a.people(rows), now = await b.people(rows);
+  return { fa, fb, rows, list: changes(was, now, scope) };
+}
+
+test('the reader: the date, the managers, the lists, a number a person, the clubs', async () => {
+  const r = await open();
+  assert.deepEqual(await r.peek(), { date: { year: 2001, month: 7, day: 14 }, managers: [{ place: 1, name: 'Test Boss', clubName: 'A Club' }] });
+  const f = await r.facts();
+  assert.deepEqual(f.managers, [{ place: 1, name: 'Test Boss', club: 0, list: [0, 3] }], 'a player taken off the list is not on it');
+  assert.equal(f.who.length, 8);
+  assert.deepEqual([...f.pa], [190, 194, 160, 180, 165, -1, -1, -1]);
+  assert.deepEqual([...f.club.subarray(0, 5)], [0, 0, 0, 1, 0]);
+  assert.deepEqual(f.clubs, [[0, 'Juventus'], [1, 'Italy']]);
+  assert.equal(new Set(f.who.subarray(0, 6)).size, 6);
+});
+
+test('the reader: a player as the game shows him', async () => {
+  const [del, , , , , coach] = await (await open()).people([0, 1, 2, 3, 4, 5]);
+  const { attrs, positions, ...rest } = del;
+  assert.deepEqual(rest, { row: 0, name: 'Alessandro Del Piero', club: 0, born: { year: 1974, month: 11, day: 9 }, retired: false, age: 26, value: 4000000, wage: 0, contract: null, loan: -1, pos: del.pos });
+  assert.equal(attrs.length, ATTRIBUTES.length);
+  assert.equal(attrs[0], 12);
+  assert.equal(positions.length, 12);
+  assert.ok(!('ca' in del) && !('pa' in del), 'the abilities do not leave the reader');
+  assert.equal(coach.out, true);
+  const [buffon] = await (await open()).people([1]);
+  assert.equal(buffon.loan, 1, 'his loan contract is with Italy');
+});
+
+test('records that no piece holds whole are read whole', async () => {
+  const r = await open();
+  const all = await r.whole('general.dat'), dv = new DataView(all.buffer, all.byteOffset), got = [];
+  await r.spaced('general.dat', 4007, 79, 8, (v, b, o, k) => got.push([k, v.getInt32(o, true), (b[o + 0x0b] >> 4) & 3]));
+  assert.deepEqual(got, Array.from({ length: 8 }, (_, k) => [k, dv.getInt32(4007 + k * 79, true), (all[4007 + k * 79 + 0x0b] >> 4) & 3]));
+});
+
+test('one career: attributes, value and age up and down', async () => {
+  const { fa, fb, list } = await compare(SQUAD, alter({ 0: { fill: 14 }, 2: { fill: 11 } }));
+  assert.equal(otherCareer(fa, fb), null);
+  const by = Object.fromEntries(list.map((x) => [x.name, x]));
+  assert.deepEqual(Object.keys(by).sort(), ['Alessandro Del Piero', 'Ciro Ferrara', 'Gianluigi Buffon', 'Paolo Montero']);
+  assert.ok(list.every((x) => x.status === 'stayed'));
+  const up = by['Alessandro Del Piero'].diff, down = by['Paolo Montero'].diff, same = by['Ciro Ferrara'].diff;
+  assert.equal(up.attrs[0], 2);
+  assert.ok(up.sum > 0 && up.up >= up.sum);
+  assert.ok(down.sum < 0 && down.attrs[0] === -1);
+  assert.deepEqual([same.up, same.down, same.sum], [0, 0, 0]);
+});
+
+test('only the attributes the game shows are counted', () => {
+  assert.equal(SHOWN.length, 31);
+  assert.ok(SHOWN.every((k) => ATTRIBUTES[k].group !== 'Hidden'));
+  const person = (attrs) => ({ row: 1, name: 'A B', born: null, club: 0, attrs, value: 0, wage: 0, age: 20, pos: 'D C', retired: false });
+  const flat = ATTRIBUTES.map(() => 10), hidden = ATTRIBUTES.map((a) => (a.group === 'Hidden' ? 15 : 10));
+  const [x] = changes([person(flat)], [person(hidden)], { club: 0 });
+  assert.deepEqual([x.diff.up, x.diff.down, x.diff.sum], [0, 0, 0]);
+});
+
+test('joined, left, released', async () => {
+  const { list } = await compare(SQUAD, alter({ 3: { club: 0 }, 2: { club: 1 }, 0: { club: -1 } }));
+  const of = (name) => list.find((x) => x.name === name);
+  assert.deepEqual([of('Lilian Thuram').status, of('Lilian Thuram').from], ['joined', 1]);
+  assert.deepEqual([of('Paolo Montero').status, of('Paolo Montero').to], ['left', 1]);
+  assert.deepEqual([of('Alessandro Del Piero').status, of('Alessandro Del Piero').to], ['left', -1]);
+  assert.ok(of('Paolo Montero').diff, 'who left is still compared');
+});
+
+test('a number given to a youth player is another person', async () => {
+  // Ferrara retired, and the game gave his number, his potential and most of his attributes to a boy of the same club.
+  const { fa, fb, list } = await compare(SQUAD, alter({ 4: { first: 'Marco', second: 'Rossi', born: [1984, 5, 6] } }));
+  assert.equal(otherCareer(fa, fb), null);
+  const both = list.filter((x) => x.row === 4);
+  assert.deepEqual(both.map((x) => [x.name, x.status, Boolean(x.was), Boolean(x.now), x.diff]), [['Ciro Ferrara', 'retired', true, false, undefined], ['Marco Rossi', 'new', false, true, undefined]]);
+});
+
+test('a youth player with the very name of the one before him is another person; an edited birth date is not', async () => {
+  const boy = await compare(SQUAD, alter({ 4: { born: [1984, 5, 6] } }));
+  assert.deepEqual(boy.list.filter((x) => x.row === 4).map((x) => x.status), ['retired', 'new']);
+  const edited = await compare(SQUAD, alter({ 4: { born: [1966, 2, 11] } }));
+  assert.deepEqual(edited.list.filter((x) => x.row === 4).map((x) => x.status), ['stayed']);
+  assert.equal(samePerson({ name: 'A', born: { year: 1980, month: 1, day: 1 } }, { name: 'B', born: { year: 1980, month: 1, day: 1 } }), false);
+});
+
+test('a Short List: the players of the newer list, then and now', async () => {
+  const { list, rows } = await compare(SQUAD, alter({ 3: { fill: 13 }, 0: { first: 'New', second: 'Boy', born: [1985, 1, 1] } }), { list: [3, 0, 3, 999] });
+  assert.deepEqual(rows, [0, 3]);
+  assert.deepEqual(list.map((x) => [x.name, x.status]), [['New Boy', 'new'], ['Lilian Thuram', 'stayed']]);
+});
+
+test('two games of one data set, and two data sets', async () => {
+  const a = await (await open()).facts();
+  assert.equal(otherCareer(a, await (await open(SQUAD.map((p) => ({ ...p, pa: p.pa + 3 })))).facts()), 'career');
+  assert.equal(otherCareer(a, await (await open(SQUAD.map((p) => ({ ...p, second: `${p.second}x` })))).facts()), 'data');
+  assert.equal(otherCareer(a, await (await open(SQUAD.slice(1))).facts()), 'data');
+});
+
+test('the pair to start with', () => {
+  const at = (path, year, month, day, manager = 'Test Boss') => ({ path, date: { year, month, day }, manager });
+  const now = at('/now', 2003, 7, 1), last = at('/last', 2002, 7, 10), near = at('/near', 2003, 6, 1), first = at('/first', 2001, 7, 14), other = at('/other', 2002, 7, 1, 'Else Who');
+  assert.equal(daysBetween(last.date, now.date), 356);
+  assert.deepEqual(pairs([near, first, other, last, now], '/now'), [{ older: '/last', newer: '/now' }, { older: '/near', newer: '/now' }, { older: '/first', newer: '/now' }]);
+  assert.deepEqual(pairs([first, last, near], '/first'), [{ older: '/first', newer: '/last' }, { older: '/first', newer: '/near' }]);
+  assert.deepEqual(pairs([now, other], '/now'), []);
+  assert.deepEqual(pairs([now, at('/copy', 2003, 7, 1)], '/now'), [], 'the same day tells nothing');
+  assert.deepEqual(pairs([now], '/gone'), []);
+});
+
+test('squadReaderOf without workers reads in the page', async () => {
+  const r = squadReaderOf(await saveOf(), { makeWorker: () => null });
+  assert.equal((await r.peek()).date.year, 2001);
+  assert.equal((await r.facts()).who.length, 8);
+  r.end();
+});
