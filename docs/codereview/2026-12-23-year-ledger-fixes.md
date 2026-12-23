@@ -129,6 +129,11 @@ clubs and for Norway's first division; what is left outside Argentina lacks four
 - Severity: P3. The live site says nothing about certainty yet, so no player loses by it. It need not hold this branch. How sure: run.
 - Fix, in claude/review-two-halves, which merges the same lines: for a half, `scored` over the matches of both halves, when both are there, and else null (`wholeGoals` there has the table's side). The diary's reader does it so (`allGoals`, claude/diary-seasons).
 
+### Fix agent answer
+
+Fixed on `claude/review-two-halves` (in 2a0a02e9; head 77cffbd8). A half's players are compared with the league goals of both of the season's tables (`wholeGoals`), and with nothing while one of the two is not there; never with one half's matches.
+Test: `halves.test.js`, "the players' records are the whole season's": 4 and 8 goals, a player left with 5 (more than the first half's 4): "not certain" in both halves, 5 found of 12. I have no real save here, so River Plate itself is not run.
+
 ## C264: a cup from before the game began is given to the manager's first season (also on the live site today)
 
 - Where: web/career.js `finalRun` (`?? ended.at(-1)`).
@@ -137,6 +142,14 @@ clubs and for Norway's first division; what is left outside Argentina lacks four
 - The year ledger keeps such a cup, and its story would count it.
 - Severity: P2 (a trophy nobody won, on the picture players share). How sure: run, with the code of deploy/main and of this branch. **Not made by this branch, so it need not hold it**; claude/review-two-halves changes the same lines and is a good place.
 - Fix: as C262.
+
+### Fix agent answer
+
+Fixed on `claude/review-two-halves` (4335bbe5; head 77cffbd8), with the rule of the diary's reader (C262). In the save's first year a trophy counts only with its final among the club's matches: against the other finalist, and with no match of two other clubs in that competition from 6 days
+before it to 60 days after. The way out over the last match (`?? ended.at(-1)`) is gone for that year. Tests that failed first: `career.test.js`, the first season's (database cups, lost finals, a final still to come).
+
+- 56,302 seasons of random careers with database rows in them: trophies, lost finals, records and top scorers as in the diary's reader (59ac1281), but for 4 of an impossible save my generator makes (a title of 2002 in a December of 2001).
+- **Not mended:** such a cup that a year ledger has already kept stays there. "A cup is moved, never lost" is the rule so far; dropping it is asked of the orchestrator, not built.
 
 ## C265: a player sold or back from a loan is missing from Season review (also on the live site today)
 
@@ -147,6 +160,10 @@ clubs and for Norway's first division; what is left outside Argentina lacks four
 - It also makes `unsureOf` count goals as missing that are there.
 - Severity: P3. How sure: run. **Not made by this branch.** savepieces.js adds the records up and is right.
 - Fix: add up games, goals, rating points and man of the match over a season's League records at the club.
+
+### Fix agent answer
+
+Fixed on `claude/review-two-halves` (d38549da; head 77cffbd8): games, goals, rating points and man of the match are added up over a season's League records at the club. Test that failed first: `career.test.js`, a player sold, and one back from a loan. In the random careers above, a third of the players have a second record; every top scorer is the diary reader's.
 
 ## Small points (no answer needed)
 
