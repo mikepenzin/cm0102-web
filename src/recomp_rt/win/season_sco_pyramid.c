@@ -25,8 +25,8 @@
  * drops out of the English Conference. The person goes on without a club and can take another job.
  *
  * Only in a game with GAME_MARK_SCO_PYRAMID: a new game with changing rules on. A game made before goes on without it.
- * Test switch: RECOMP_TEST_SCO_PYRAMID=out or stay makes the 10th lose or win on paper at the season change; =human puts a
- * person's club of League Two in 10th place before the play-off, and it loses. */
+ * Test switch: RECOMP_TEST_SCO_PYRAMID=out or stay makes the 10th lose or win on paper at the season change; =human has a
+ * person's club of League Two play it in place of the 10th, and lose. */
 #include "win.h"
 #include "game_marks.h"
 #include "season.h"
@@ -108,12 +108,19 @@ void season_sco_pyramid_created(void)
     game_marks_drop(GAME_MARK_SCO_PYRAMID);
 }
 
-/* The row of League Two's last club in a finished table, or 0. */
-static uint32_t last_row(uint32_t league)
+/* A row's place in the table is not the club's place in the league: the table screen sorts the rows in place for its Home
+ * and Away views (0x491e4c writes the view to +0xad, 0x491e52 calls the sort 0x6827d0), and only the next match day of a
+ * league that is not complete sorts them back (0x68492e, 0x68493c). So the 10th is found by the status byte that
+ * League::update_positions_and_status 0x684cd0 gave its row (2, the place of +0xc0), and a club's row by the club. */
+static uint32_t row_where(uint32_t league, uint32_t club, int status)
 {
     uint32_t table = rd32(g_mem, league + COMP_TABLE);
     int n = (int16_t)rd16(g_mem, league + COMP_CLUBS);
-    return readable(table) && n > 0 && n <= 64 ? table + (uint32_t)(n - 1) * ROW_SIZE : 0;
+    for (int i = 0; readable(table) && i < n && i < 64; i++) {
+        uint32_t row = table + (uint32_t)i * ROW_SIZE;
+        if (club ? rd32(g_mem, row) == club : g_mem[row + ROW_STATUS] == status) return row;
+    }
+    return 0;
 }
 
 int season_sco_pyramid_season(uint32_t league, int season)
@@ -133,17 +140,25 @@ int season_sco_pyramid_marked(uint32_t league)
 int season_sco_pyramid_rules(uint32_t league, int season)
 {
     if (!season_sco_pyramid_season(league, season)) return 1;
-    /* cross_rules has just set the count to 1. A new array each season, as season_uk_po.c: the old one stays in the
-     * heap (8 bytes), because the class can read it once more. */
-    uint32_t arr = season_sizes_game_malloc(4u * SCO_PYRAMID_STAGES);
-    if (!arr) return 1;
-    wr32(g_mem, league + COMP_STAGES, arr);
-    memset(g_mem + arr, 0, 4u * SCO_PYRAMID_STAGES);
-    wr32(g_mem, league + COMP_STAGE_NOW, 0xffffffffu);
     g_mem[league + DOWN_PLAYOFF] = 1;
     fprintf(stderr, "recomp: sco pyramid: %d: the last club of League Two plays the winner of two clubs with no division\n",
             season);
-    return SCO_PYRAMID_STAGES;
+    return 1;
+}
+
+/* The season's second stage, once the play-off with League One is stage 0. Until then the count stays 1: a save of the
+ * season goes on in an engine without this play-off (its season_playoffs.c builds the play-off with League One only at a
+ * count of 1, and with 2 the league never ended). A new array, as season_uk_po.c: the old one stays in the heap (4 bytes),
+ * because the class can read it once more. */
+static int second_stage(uint32_t league)
+{
+    uint32_t old = rd32(g_mem, league + COMP_STAGES), arr = season_sizes_game_malloc(4u * SCO_PYRAMID_STAGES);
+    if (!arr || !readable(old)) return 0;
+    wr32(g_mem, arr, rd32(g_mem, old));
+    wr32(g_mem, arr + 4u * STAGE, 0);
+    wr32(g_mem, league + COMP_STAGES, arr);
+    wr32(g_mem, league + COMP_STAGE_COUNT, SCO_PYRAMID_STAGES);
+    return 1;
 }
 
 /* ---- The stage ---- */
@@ -226,41 +241,41 @@ static uint32_t make_stage(uint32_t league, const uint32_t *out, int k, uint32_t
     return stage;
 }
 
-/* RECOMP_TEST_SCO_PYRAMID=human: a person's club changes rows with the 10th, and each place keeps its status byte. */
-static void test_human_last(uint32_t league)
+/* RECOMP_TEST_SCO_PYRAMID=human: the row of a person's club in place of the 10th's; the two change their status bytes. Not a
+ * club of the play-off with League One (status 1), which is made already. */
+static uint32_t test_human_row(uint32_t league, uint32_t row)
 {
     const char *v = getenv("RECOMP_TEST_SCO_PYRAMID");
-    uint32_t last = v && !strcmp(v, "human") ? last_row(league) : 0;
+    uint32_t table = rd32(g_mem, league + COMP_TABLE);
     int n = (int16_t)rd16(g_mem, league + COMP_CLUBS);
-    for (int i = 0; last && i < n - 1; i++) {
-        uint32_t row = last - (uint32_t)(n - 1 - i) * ROW_SIZE;
-        if (!season_sizes_is_human(rd32(g_mem, row))) continue;
-        for (uint32_t b = 0; b < ROW_SIZE; b++) {
-            uint8_t x = g_mem[row + b];
-            if (b == ROW_STATUS) continue;
-            g_mem[row + b] = g_mem[last + b];
-            g_mem[last + b] = x;
-        }
-        return;
+    for (int i = 0; v && !strcmp(v, "human") && i < n && i < 64; i++) {
+        uint32_t own = table + (uint32_t)i * ROW_SIZE;
+        if (!season_sizes_is_human(rd32(g_mem, own)) || g_mem[own + ROW_STATUS]) continue;
+        g_mem[own + ROW_STATUS] = ST_PLAYOFF_DOWN;
+        g_mem[row + ROW_STATUS] = 0;
+        return own;
     }
+    return row;
 }
 
 void season_sco_pyramid_build(uint32_t league)
 {
-    if (!season_sco_pyramid_marked(league) || (int32_t)rd32(g_mem, league + COMP_STAGE_NOW) != 0) return;
-    test_human_last(league);
-    if (rt_unwinding) return;
-    uint32_t row = last_row(league), tenth = row ? rd32(g_mem, row) : 0, out[2] = {0, 0};
+    if (!is_third(league) || (int32_t)rd32(g_mem, league + COMP_STAGE_NOW) != 0 || g_mem[league + DOWN_PLAYOFF] != 1 ||
+        !season_sco_pyramid_season(league, edition(league))) return;
+    uint32_t row = row_where(league, 0, ST_PLAYOFF_DOWN), out[2] = {0, 0};
+    if (row) row = test_human_row(league, row);
+    uint32_t tenth = row ? rd32(g_mem, row) : 0;
     int k = readable(tenth) ? pick(league, out) : 0;
     if (rt_unwinding) return;
-    if (k && make_stage(league, out, k, tenth)) {
+    if (k && second_stage(league) && make_stage(league, out, k, tenth)) {
         fprintf(stderr, "recomp: sco pyramid: %d: drawn\t%.50s\t%.50s\t%.50s\tday %d of %d\n", edition(league),
                 name_of(out[0]), k == 2 ? name_of(out[1]) : "-", name_of(tenth), (int16_t)rd16(g_mem, GAME_DATE),
                 (int16_t)rd16(g_mem, GAME_DATE + 2));
         return;
     }
     if (rt_unwinding) return;
-    fprintf(stderr, "recomp: sco pyramid: %d: no play-off (%d clubs with no division)\n", edition(league), k);
+    fprintf(stderr, "recomp: sco pyramid: %d: no play-off (%d clubs with no division, the 10th %.50s)\n", edition(league), k,
+            name_of(tenth));
     wr32(g_mem, league + COMP_STAGE_COUNT, 1);           /* the season has the play-off with League One alone */
 }
 
@@ -272,12 +287,24 @@ static uint32_t stage_of(uint32_t league)
     return readable(s) && rd32(g_mem, s) == CUP_STAGE_VTABLE ? s : 0;
 }
 
+/* League Two's club in the stage's own list: the one whose division is League Two (the others have none), or 0. */
+static uint32_t tenth_of(uint32_t league, uint32_t stage)
+{
+    uint32_t list = stage ? rd32(g_mem, stage + CUP_LIST) : 0, rec = rd32(g_mem, league + COMP_RECORD);
+    int n = stage ? (int16_t)rd16(g_mem, stage + COMP_CLUBS) : 0;
+    for (int i = 0; readable(list) && i < n && i < CLUBS; i++) {
+        uint32_t c = rd32(g_mem, list + 6u * (uint32_t)i);
+        if (readable(c) && rd32(g_mem, c + CLUB_DIVISION) == rec) return c;
+    }
+    return 0;
+}
+
 int season_sco_pyramid_result(uint32_t league, uint32_t club, int code, int stage)
 {
     if (stage != STAGE || !season_sco_pyramid_marked(league)) return 0;
-    uint32_t row = last_row(league), tenth = row ? rd32(g_mem, row) : 0;
+    uint32_t tenth = tenth_of(league, stage_of(league)), row = tenth ? row_where(league, tenth, 0) : 0;
     if (code == 1 && tenth) {
-        if (club != tenth) g_mem[row + ROW_STATUS] = ST_DOWN;
+        if (club != tenth && row) g_mem[row + ROW_STATUS] = ST_DOWN;
         fprintf(stderr, "recomp: sco pyramid: %d: final\t%.50s\t%.50s %s\tday %d of %d\n", edition(league), name_of(club),
                 name_of(tenth), club == tenth ? "stays" : "goes out", (int16_t)rd16(g_mem, GAME_DATE),
                 (int16_t)rd16(g_mem, GAME_DATE + 2));
@@ -336,9 +363,9 @@ static uint32_t test_winner(uint32_t stage, uint32_t tenth, uint32_t won)
 
 void season_sco_pyramid_exchange(uint32_t lower)
 {
-    uint32_t stage = is_third(lower) ? stage_of(lower) : 0, row = stage ? last_row(lower) : 0;
-    if (!row || season_change_is_creating()) return;
-    uint32_t tenth = rd32(g_mem, row), rec = rd32(g_mem, lower + COMP_RECORD), won = winner(stage);
+    uint32_t stage = is_third(lower) ? stage_of(lower) : 0;
+    if (!stage || season_change_is_creating()) return;
+    uint32_t tenth = tenth_of(lower, stage), rec = rd32(g_mem, lower + COMP_RECORD), won = winner(stage);
     if (won) won = test_winner(stage, tenth, won);
     if (!readable(won) || !readable(tenth) || !readable(rec)) {
         fprintf(stderr, "recomp: sco pyramid: %d: the play-off has no winner, %.50s stays\n", edition(lower), name_of(tenth));
@@ -348,10 +375,7 @@ void season_sco_pyramid_exchange(uint32_t lower)
     told.moved = won != tenth;
     snprintf(told.in, sizeof told.in, "%.50s", name_of(won));
     snprintf(told.out, sizeof told.out, "%.50s", name_of(tenth));
-    if (won == tenth || rd32(g_mem, tenth + CLUB_DIVISION) != rec) {
-        told.moved = 0;
-        return;
-    }
+    if (won == tenth) return;
     /* The club that goes out takes the other's old place: no division, or the spare division of the later databases
      * ("A Lower Division", which counts as no division: Q279). */
     uint32_t from = rd32(g_mem, won + CLUB_DIVISION), down[3] = {tenth, from, 1}, up[3] = {won, rec, 1};

@@ -1125,9 +1125,10 @@ int season_playoffs_advance(uint32_t obj)
 {
     if (season_ladder_advance(obj)) return 1;            /* 0.7.4 slice 2: a plain league with a ladder */
     if (cross_marked(obj)) {
-        if ((int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) == -1 && readable(rd32(g_mem, obj + COMP_STAGES)))
+        if ((int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) == -1 && readable(rd32(g_mem, obj + COMP_STAGES))) {
             build_cross(obj);
-        if (!rt_unwinding) season_sco_pyramid_build(obj);     /* League Two: the 10th's play-off, on the same day */
+            if (!rt_unwinding) season_sco_pyramid_build(obj);     /* League Two: the 10th's play-off, on the same day */
+        }
         return 1;
     }
     if (!marked(obj)) return 0;
@@ -1883,7 +1884,7 @@ static int cross_rules(uint32_t obj)
                 season_change_file(upper));
         return 1;
     }
-    /* From 2014/15 League Two has a second stage, its 10th's play-off with a club from outside the league. */
+    /* From 2014/15 the 10th of League Two plays a club from outside the league, in a second stage made at the draw. */
     if (!strcmp(file, "sco_third")) wr32(g_mem, obj + COMP_STAGE_COUNT, (uint32_t)season_sco_pyramid_rules(obj, season));
     g_mem[obj + UP] = 1;
     g_mem[obj + UP_PLAYOFF] = CROSS_LOWER;

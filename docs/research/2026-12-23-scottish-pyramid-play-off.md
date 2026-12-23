@@ -53,6 +53,8 @@ outcomes). 2019/20 has none (rules row sco-149).
 | 0x7f4f20, 0x7f4fb0 | ScoThird: `set_up_rules` writes 0 to the play-off places +0xbf, +0xc0 and +0xc1; `start_new_season` frees the stages 0 to +0x30 first |
 | 0x6847c0 | `League::update_for_date` updates every stage up to +0x30 each day (0x6848e5) and ends when all are complete (0x6849aa) |
 | 0x688e4b, 0x6891c0 | a load makes room for +0x2c stages; the save holds them |
+| 0x491e4c, 0x491e52, 0x6827d0 | the table screen writes the chosen view (overall, home, away) to +0xad and sorts the league's own rows in place. Only the next match day of a league that is not complete sorts them back (0x68492e, 0x68493c), so in the play-off a row's place in the table says nothing about the club |
+| 0x684cd0 | `League::update_positions_and_status` gives the 10th's row status 2 (+0x37) from the league's own order, and the status moves with the row. The code finds the 10th by it, and later by the play-off's own list |
 | 0x522e00 | `Cup_Stage::Cup_Stage`: the 8th argument is the stage's place |
 | 0x51f751 | bit 4 of a round's +0xf: no away goals |
 | 0x576c50 | the English result handler gives a winner status 0, a promotion. A result of this stage never reaches it |
@@ -79,3 +81,8 @@ The 2014 run was played before the squads counted in the draw of the clubs.
   between the final and the season change loads, and the clubs change places.
 - **Same save.** Rules off, a new game over a whole season: all 123 parts equal to main's. A game made by main with changing
   rules on, saved in spring 2015 and played past the season change: all 126 parts equal, and its 10th stays.
+- **The Away Record open in the play-off** (May 2015, Queen's Park 10th, Arbroath last in that view), then on past the season
+  change, the 10th made to lose: Queen's Park goes out. The first build sent Arbroath out (review finding C285).
+- **A save opened by an engine without this play-off.** The second stage is made at the draw; until then League Two is as main
+  makes it (one stage). A save of April 2015 went on in main's program: play-off with League One, season change, 2015/16. The
+  mark is lost there, so the 10th stays from then on. A save from the three weeks of the play-off goes on there too (C286).
