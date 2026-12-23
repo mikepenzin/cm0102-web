@@ -7,7 +7,7 @@ Date: 23 December 2026 (UTC).
 **Read:** all of the diff; the parts of career.js, savepieces.js, seasonrules.js and yearbook.js that it uses.
 
 **Run:**
-- 38 real saves, 2001 to 2017, of games with Argentina, Austria, Brazil, Poland and others, one with all leagues: every club of the save with a manager of its own who is there now, every third of them with another club first, some with no club or no job entry. 120,000 managers, 124,000 seasons. `openSeasons` against `light()` through a structured clone: seasons with their names, mark, the older key, and the league row of every finished season. None differs. The saves' own managers through `openLight`: the same;
+- 38 real saves, 2001 to 2017, of games with Argentina, Austria, Brazil, Poland and others, one with all leagues: every club of the save with a manager of its own who is there now, every third of them with another club first, some with no club or no job entry. 129,537 managers, 127,154 seasons with the running ones. `openSeasons` against `light()` through a structured clone: seasons with their names, mark, the older key, and the league row of every finished season. None differs. The saves' own managers through `openLight`: the same;
 - Chromium with the real worker, four of these saves (one with all leagues): the same as the whole read in the page, in 0.15 to 0.25 s;
 - the worker's file not to be had (503): the page reads by itself, the same answer;
 - the page of this branch with the worker of the live site (C287);
