@@ -9,7 +9,7 @@ First look (5d47ec1c): **not yet. One finding, C291 (P3): a youngster the game h
 **Read:** all of the diff. Of the original: the Contract tab 0x87cd90, the assessment 0x83cb40 and its callers (0x83a227, 0x83a730, 0x84ad7a), its day loop 0x5cdcc3, every write of the contract's byte +0x4f, 0x600a50, 0x600c90, 0x8cca10, 0x4cf5a0, 0x4cf720, 0x85e960, 0x7a6f10, 0x461506 to 0x4615d6.
 
 **Run:**
-- a count over nine saves of 2002 from four games with different leagues: what the row shows, and what the club says of the same player in the next save of the same game;
+- a count over nine saves of 2002 from three games with different leagues: what the row shows, and what the club says of the same player in the next save of the same game;
 - the game itself on a save of 29 March 2002: Robbie Carroll of Manchester United (C291);
 - the author's `squad_facilities_run.py --languages`: ten languages, classic and widescreen, all with room;
 - `guest_profile_run.py --host-squad` (a host and three joiners): PASS; with both options on at the host, a guest gets the original's Contract tab and General Info;
