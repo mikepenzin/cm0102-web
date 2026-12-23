@@ -6,14 +6,17 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createAdminMcp, UNTRUSTED_WARNING, markUntrusted } from '../admin-mcp.mjs';
 
+const etagOf = (b) => createHash('md5').update(b).digest('hex');
 export async function fixture(t, extra = {}) {
   const db = new Map(),
     store = {
       getBuffer: async (k) => db.get(k),
+      getWithEtag: async (k) => (db.has(k) ? { body: db.get(k), etag: etagOf(db.get(k)) } : null),
       put: async (k, b, o) => {
         if (o?.ifAbsent && db.has(k)) return null;
+        if (o?.ifMatch && !(db.has(k) && etagOf(db.get(k)) === o.ifMatch)) return null;
         db.set(k, b);
-        return 'ok';
+        return etagOf(b);
       },
     };
   const user = { sub: '11', email: 'admin@example.org' },
@@ -1930,4 +1933,21 @@ test('C225 every string a report or beat sender sets stays under untrusted in al
   assert.equal(seen.size, 14);
   // The marker did reach the answers (under untrusted), so the check above is not empty.
   assert.match(JSON.stringify(await f.call('report', { key: sent.key })), new RegExp(M + ' where'));
+});
+test('every write tool names what it holds; tools and requests that write one record hold the same', async () => {
+  const { actions } = await import('../admin-actions.mjs');
+  const all = actions(async () => ({}));
+  for (const [name, action] of Object.entries(all)) {
+    const held = action.target({ id: 'g:1', sub: '1', member: 'm', key: 'k', kind: 'feature' });
+    assert.ok(held.length && held.every((x) => typeof x === 'string' && !x.includes('undefined')), name);
+  }
+  const of = (name, a = {}) => all[name].target(a);
+  assert.deepEqual(of('gift', { id: 'g:1' }), of('restore', { sub: '1' }));
+  assert.ok(of('link_member', { id: 'g:1', member: 'm' }).includes(of('gift', { id: 'g:1' })[0]));
+  assert.ok(of('link_member', { id: 'g:2', member: 'm' }).some((x) => of('link_member', { id: 'g:1', member: 'm' }).includes(x)));
+  assert.notDeepEqual(of('gift', { id: 'g:1' }), of('gift', { id: 'g:2' }));
+  assert.deepEqual(of('draw_action', { action: 'draw' }), of('draw_action', { action: 'pause' }));
+  assert.deepEqual(of('set_states', { keys: ['a'] }), of('set_states', { keys: ['a', 'b'] }));
+  assert.deepEqual(of('opening', { kind: 'database', key: 'x' }), of('database', { action: 'edit', id: 'x' }));
+  assert.deepEqual(of('background', { action: 'upload', id: 's' }), of('background', { action: 'publish', id: 's' }));
 });
