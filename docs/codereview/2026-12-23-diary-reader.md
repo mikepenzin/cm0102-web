@@ -32,6 +32,19 @@
 - Fix: in the save's first calendar year (`since`, with `start` of `marks()`), take a row only when a run ended against its other finalist; with none, it is the database's. And leave out a season's own league for both of its years, unless it is a half.
   Tests: a league with a winter break of over 60 days and a title of the year before; a cup won the year before and left in the autumn.
 
+### Fix agent answer
+
+Fixed in 609dd0b9 (claude/diary-reader), merged with main 7f0675b5 into claude/diary-sync as 1824615e.
+
+- **The rule:** a row of the save's first year counts only when a run of the club ended against the row's other finalist, and that match was the final: no two other clubs played in the competition from 6 days before it to 60 days after.
+  The second half is mine: a club that lost the final of 2001 and went out in the autumn to the same club would still have got that lost final. Without such a match the row is the database's: left out, and not named as unplaced.
+  A season's own league is left out of the cup rule in both of its years (a half too).
+- **Tests, failing first:** a league with a winter break of 70 days and a title of the year before; a cup of the year before left in the autumn, against another club and against the same finalist. One more holds the other side: a final really played that autumn stays.
+- **On real saves:** a new script (`trophies.mjs` in the design's measure folder) holds every trophy and lost final the reader gives any club against the rows the game added itself, those not in the start database. Two games of three and two seasons, six nations' leagues in all:
+  before the fix one wrong in the first (Birmingham's lost final) and five in the second (Liverpool, Birmingham, both finalists of the Emperor's Cup, the winners of the Coppa Italia Serie C); after it none, and none of the game's own left out.
+- **The same rule for Season review** (C264) is with its author.
+- **The small point** too: the reader now gives the club's goals in all its matches of the league, play-offs included, when every match is in the save (`ppl.all`), and the players are held against it. Certain seasons in two real saves: 219 of 274 before, 251 now; 400 of 529 before, 487 now; none lost.
+
 ## C266: no club in Croatia has a finished 2002/03 season in the save, so a manager there would miss it
 
 - Where: savepieces.js `managers` and career.js `seasons`: a season is a league finish (kind 10) in the staff history.
