@@ -34,7 +34,7 @@ const EXAMPLE_JPEGS = [
 // movedScreens: the screens that stand for windows of the page (appfiles.mjs MOVED).
 // preview: { admin, audience() }: the site as the preview (CM_CHANNEL=preview), for whom audience() says; admin: an email.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
-export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
+export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -87,7 +87,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
   }
   const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early });
   // The version this server runs, for the fixes of the error reports' causes: made-up names.
-  const stats = createStats({ store: statsStore(null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
+  const stats = createStats({ store: statsStore(keepStats ? s3 : null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
   await stats.noteVersion();
   const mails = [];
   const news = (await import('../server.mjs')).newsLinks('v'.repeat(40));          // the draw's news stop links, as the server makes them
