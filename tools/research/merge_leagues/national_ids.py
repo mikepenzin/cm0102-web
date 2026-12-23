@@ -21,13 +21,19 @@ I = lambda b, o: struct.unpack_from("<i", b, o)[0]
 
 
 # What --left finds in careers of 2001 to 2026 and is no team: {address: {column: what}}.
+UNSET = "a row that its club has never filled: leftovers of another row, out of step with this one's columns"
 COUNTED = {
-    **dict.fromkeys((0x4ac921, 0x4ac9aa), dict.fromkeys((68, 144, 175, 550, 613), "a match's attendance, six bytes after its second team")),
-    **dict.fromkeys((0x5ac1ec, 0x5ac22d), {8: "the match's own number, one higher each", 35: "bytes that all rows share", 45: "bytes that all rows share"}),
+    **dict.fromkeys((0x4ac921, 0x4ac9aa), {**dict.fromkeys((68, 144, 175, 550, 613), "a match's attendance, six bytes after its second team"),
+                                           72: "a crowd, up to 72,459", 429: "goes to 40,291 in a game of 2,512 teams"}),
+    **dict.fromkeys((0x452220, 0x4523c2), {**dict.fromkeys((55, 57, 125, 265, 344, 532, 633, 681), UNSET), 852: "a person: the player of a fee record (0x448550: +24)"}),
+    0x4dc7f2: {12: "money, the wage offered"}, 0x54db0f: {22: "letters of a ground's name"},
+    0x524079: {90: "the number 9 at +91"}, 0x7adb33: {0: "a person (a retired player), 6,940 in a game of 3,363 teams"},
+    0x59b427: dict.fromkeys((123, 242, 276, 344), "money; in a national team's row, which has no finances, leftovers"),
+    **dict.fromkeys((0x5ac1ec, 0x5ac22d), {8: "the match's own number, one higher each", 35: "bytes that all rows share", 45: "bytes that all rows share", 15: "the number 34 at +16"}),
     **dict.fromkeys((0x5804d6, 0x91af59), {8: "the match's own number, one higher each", 51: "bytes that all rows share"}),
     0x4dc54f: dict.fromkeys((11, 54), "money, whole thousands"), 0x54e5f2: {118: "money, whole thousands", 403: "a person (0xbf to 0x1da)"},
     0x54e73f: dict.fromkeys((7, 77), "one byte of a name's number, 30"), 0x83b53a: {5: "a reputation, whole hundreds"}, 0x87004b: {193: "money, whole thousands"},
-    0x68ccac: {21: "the same number in every row"}, 0x68eabd: {34: "money, bytes 2 to 4 of a number at +33"}}
+    0x68ccac: {21: "the same number in every row", 15: "the number 34 at +16", 59: "bytes of a memory address"}, 0x68eabd: {34: "money, bytes 2 to 4 of a number at +33"}}
 
 
 class Unknown(Exception):

@@ -332,15 +332,23 @@ test('the start year comes from the first day too', () => {
 });
 
 test('what is known to refuse a career is said before any work: the managers, the count of nations, the dates', () => {
-  const key = (options, names = ['Holland']) => careerAgainst(new SaveFile(career(options).bytes), names)?.message ?? null;
+  const key = (options, names = ['Holland']) => careerAgainst(new SaveFile(career({ season: [2001, 1], ...options }).bytes), names)?.message ?? null;
   assert.equal(key(), null);
   assert.equal(key({ managers: [0, 3] }), 'leagues can be added only to a career with one manager, and this one has 2');
   assert.equal(key({ managers: [] }), 'leagues can be added only to a career with one manager, and this one has 0');
   assert.equal(key({ managers: [-1] }), 'leagues can be added only while the manager of the career has a club');
   assert.equal(key({ nationalTeam: 2100 }), 'leagues cannot be added while the manager of the career has a national team');
   assert.match(key({}, ['England']), /in this career already/);
+  assert.equal(key({ season: null }, ['Wales']), 'in a career without changing rules, only the leagues of France and Holland can be added so far');
+  assert.equal(key({ season: [2005, 0], first: [194, 2005], today: [194, 2005] }), 'leagues can be added to a career without changing rules only when it starts in 2001, and this one starts in 2005');
+  assert.equal(key({ season: [2005, 1], first: [194, 2005], today: [194, 2005] }, ['Wales']), null);
   assert.match(key({}, ['United States']), /cannot be added to a career/);
   assert.match(key({ first: [194, 2025], today: [194, 2025] }, ['South Korea', 'Holland']) ?? 'none', /none/);
   assert.match(key({ today: [220, 2001] }, ['South Korea']), /before 1 August/);
   assert.match(key({}, Object.keys(NATIONS).slice(0, 15)), /15 nations at most|no leagues of/);
+});
+
+test('Turkey is found in the 2026 data too, which call it Türkiye', () => {
+  const file = { read: () => { const b = Buffer.alloc(290); b.writeInt32LE(192, 0); b.write('Türkiye', 4, 'latin1'); return new Uint8Array(b); } };
+  assert.deepEqual([...nationsOf(file)].map(([name, n]) => [name, n.id]), [['Turkey', 192]]);
 });

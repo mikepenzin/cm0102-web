@@ -1,9 +1,10 @@
-"""check_round.py <new.sav> <new.sav loaded and saved once by the engine (run.py ... 0)>: does the engine read every part
+"""check_round.py <new.sav> <new.sav loaded and saved once by the engine (run.py ... 0)> <donor.sav>: does the engine read every part
 of the new save as it was written? A plain career comes back byte for byte. In a career with added leagues only these may
 differ: memory addresses (some rows hold them: 0x70000000 and up, 0x30000000 and up in the browser), and the parts that the added nations' matches of days
 gone by go into at the load (fixtures, club_dates.tmp, tactics.dat), the names of the leagues in general.dat, the running
 places in index.dat, the order of the rows of the two histories (one list in the game), and club +0x64 (professional or not), which the engine
-sets at every load. Anything else was put in a wrong place: this found
+sets at every load. In 2001 the load itself moves the added nations' clubs to that season's divisions (Turkey, Spain, Belgium,
+Germany: the constructors that make them), so there a club's division (+0x57 to +0x63) may differ if it is the donor's. Anything else was put in a wrong place: this found
 the club fines table (Fine::load 0x5a5180), which stands after a list that is empty on the first day only. A table that is
 too short is not seen at once: the game writes past its end, and stops weeks later or never. Exit code 1 on a fault."""
 import struct
@@ -12,7 +13,7 @@ import sys
 import numpy as np
 import savio
 
-new, back = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
+new, back, donor = (savio.Save(p) for p in sys.argv[1:4])
 PLAYED = ("fixtures_2", "club_dates.tmp", "tactics.dat")
 HISTORY = ("nation_comp_history.dat", "club_comp_history.dat")
 rows = lambda b: [b[i + 4:i + 26] for i in range(0, len(b) - 25, 26)]
@@ -63,6 +64,11 @@ for m in new.members:
     if m.name == "club.dat":     # Turkey's lower clubs: the group of the third tier (+0x60, 33 to 37), drawn again (0x8fe580)
         turkey = lambda p: p % 581 == 0x60 and struct.unpack_from("<i", clubs, p - 0x60 + 0x53)[0] == 192 and all(33 <= b[p] <= 37 for b in (x, y))
         d = [p for p in d if not turkey(int(p))]
+    if m.name == "club.dat" and struct.unpack_from("<h", new.get("general.dat"), 3946)[0] == 2001:
+        at = {x: i for i, x in enumerate(savio.club_numbers(donor, new)) if x >= 0}; index = bytes(new.get("index.dat")); theirs = bytes(donor.get("club.dat"))
+        def moved(p):
+            i = at.get(struct.unpack_from("<i", index, 1947 + 4 * (p // 581))[0], -1); return i >= 0 and theirs[i * 581 + p % 581] == y[p]
+        d = [p for p in d if not (0x57 <= p % 581 < 0x64 and moved(int(p)))]
     if m.name in HISTORY:                          # one list in the game, cut in two by count: any order, either file
         if history(new) == history(back):
             continue
