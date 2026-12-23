@@ -1980,8 +1980,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         const key = saveKey(user.sub, name);
         await inTurn(key, async () => {
           await s3.delete(key);
-          // Its replaced versions go with it, at once: no backup is kept of a save that the player removes.
-          for (const o of await replacedOf(user.sub).catch(() => [])) if (o.key.endsWith(`/${key}`)) await s3.delete(o.key).catch(() => {});
+          // Delete takes its replaced versions with it, at once; Remove from the cloud leaves them their 30 days, to be
+          // brought back (the orchestrator, 23 December 2026, review C427).
+          if (url.searchParams.get('deleted') === '1') for (const o of await replacedOf(user.sub).catch(() => [])) if (o.key.endsWith(`/${key}`)) await s3.delete(o.key).catch(() => {});
         });
         if (url.searchParams.get('deleted') === '1') await markDeleted(user.sub, name);
         send(res, 204);

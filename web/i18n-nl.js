@@ -5,6 +5,8 @@ export default {
   "{size} packed; the cloud takes {most}": "{size} ingepakt; de cloud neemt maximaal {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} is ook op een ander apparaat opgeslagen. Die versie is bewaard als {other}.",
   "{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.": "{name} is eerder ook op een ander apparaat opgeslagen. Het latere spel, van dit apparaat, is bewaard. Je kunt het andere 30 dagen lang terughalen: Savegames, ⋯ naast het spel.",
+  "What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.": "Wat van een ander apparaat is bewaard, kun je de rest van de 30 dagen nog terughalen: ⋯ naast het spel.",
+  "What is kept from another device goes too.": "Wat van een ander apparaat is bewaard, wordt ook verwijderd.",
   "Bring back the other device's version ({date}, {time})": "Versie van het andere apparaat terughalen ({date}, {time})",
   "Bringing back the other device's version of {name}…": "De versie van {name} van het andere apparaat wordt teruggehaald…",
   "{name} of the other device is back as {other}, beside the later save.": "{name} van het andere apparaat is terug als {other}, naast het latere spel.",

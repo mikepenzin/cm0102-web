@@ -5,6 +5,8 @@ export default {
   "{size} packed; the cloud takes {most}": "{size} pakket; skyen tager {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} blev også gemt på en anden enhed. Den version beholdes som {other}.",
   "{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.": "{name} blev også gemt på en anden enhed, tidligere. Det seneste gemte spil, fra denne enhed, blev beholdt. Du kan hente det andet tilbage i 30 dage: Gemte spil, ⋯ ud for spillet.",
+  "What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.": "Det, der er gemt fra en anden enhed, kan stadig hentes tilbage i resten af de 30 dage: ⋯ ud for spillet.",
+  "What is kept from another device goes too.": "Det, der er gemt fra en anden enhed, slettes også.",
   "Bring back the other device's version ({date}, {time})": "Hent den anden enheds version tilbage ({date}, {time})",
   "Bringing back the other device's version of {name}…": "Henter den anden enheds version af {name} tilbage…",
   "{name} of the other device is back as {other}, beside the later save.": "{name} fra den anden enhed er tilbage som {other}, ved siden af det seneste gemte spil.",

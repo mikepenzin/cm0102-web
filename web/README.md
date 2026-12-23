@@ -790,7 +790,9 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   are kept, as below. When the write fails, the copy goes only if the store answered with an error and still has the version
   of before: an answer that is lost says nothing, and one copy too many costs nothing. A page whose answer was lost sends
   the file again and is refused (409): it knows its own upload by the fingerprint and records it (`account.js` settled).
-  These copies go with the save (Remove from the cloud, Delete), with the account, and after 30 days.
+  These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
+  from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
+  the other version back.
   When the cloud's is the newer, both are kept, nothing is lost: the other
   device's version as "<name> (other device).sav", in both places. A player asked for it (21 November 2026): "if the
   browser's version is newer than the cloud's, use it and update the cloud".

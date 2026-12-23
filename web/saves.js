@@ -520,6 +520,8 @@ export async function download(FS, f) {
 const unreadableSaves = () => (lostRef?.unreadable?.() ?? []).filter((x) => /^\/user\/[^/]+\.sav$/i.test(x.key))
   .map((x) => ({ key: x.key, name: x.key.slice(x.key.lastIndexOf('/') + 1), size: x.size, mtime: new Date(x.mtime) }));
 
+// Beside Remove, and after it, when the server keeps a version of the save from another device (account.js replaced).
+const STILL_KEPT = { key: 'What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.' };
 const CLOUD = { cloud: { key: 'In the cloud' }, up: { key: 'Saving…' }, later: { key: 'Goes up soon' }, here: { key: 'Only here' },
   waiting: { key: 'Not yet' }, big: { key: 'Too large for the cloud' } };
 
@@ -611,7 +613,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (p) { box.firstChild.textContent = `${p} `; box.querySelector('button').onclick = openPromo; }
     const state = (f) => {
       const st = c.status(f.name, f);
-      return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
+      return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }) + (c.replaced?.(f.name)?.length ? `. ${tx(STILL_KEPT)}` : ''))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
     };
     const row = (f, i, kind) => `<tr><td>${esc(f.name)}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
       ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
@@ -795,7 +797,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const name = r.dataset.remove;
       if (cloud().paused) { pausedSay(name, false); return; }
       r.disabled = true;
-      try { await cloud().remove(name); say({ key: '{name} is no longer in the cloud. It stays in this browser.', vars: { name } }); log(`page: ${name} removed from the cloud`); }
+      try { await cloud().remove(name); say([{ key: '{name} is no longer in the cloud. It stays in this browser.', vars: { name } }, cloud()?.replaced?.(name)?.length ? STILL_KEPT : null]); log(`page: ${name} removed from the cloud`); }
       catch (err) { if (err?.paused) pausedSay(name, false); else say({ key: '{name} was not removed: {why}', vars: { name, why: errText(err) } }, true); }
       render();
       return;
@@ -823,7 +825,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (d) {
       const backup = d.dataset.delete === 'backup', f = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
       const inCloud = !backup && cloud()?.status(f.name, f) === 'cloud';
-      if (inCloud && cloud().paused) { pausedSay(f.name, true); return; }
+      // The versions of it from another device that the cloud keeps (30 days) go with it, also when the save itself is only here.
+      const others = !backup && Boolean(cloud()?.replaced?.(f.name)?.length);
+      if ((inCloud || others) && cloud().paused) { pausedSay(f.name, true); return; }
       // A save goes with its older copies: nothing else would ever use them.
       const copies = backup ? [] : copiesOf(FS, f.name), n = copies.length;
       const ask = backup ? { key: 'Delete this older copy of {name}? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } }
@@ -845,9 +849,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         if (document.activeElement === document.body) d.focus();
         if (!dialog.open) return;                              // closed meanwhile: no question out of nowhere
       }
-      if (!confirm(tx(ask) + (career?.length ? `\n\n${career.map(tx).join(' ')}` : ''))) return;
+      const more = [others ? { key: 'What is kept from another device goes too.' } : null, ...(career ?? [])].filter(Boolean);
+      if (!confirm(tx(ask) + (more.length ? `\n\n${more.map(tx).join(' ')}` : ''))) return;
       try {
-        if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
+        if (inCloud || others) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         FS.unlink(f.path);
         for (const c of copies) { try { FS.unlink(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
         sync();
