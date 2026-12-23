@@ -41,12 +41,26 @@ CI on 6186f0ac is green.
 
 **Other nations (asked by the orchestrator, 23 December 2026):** only Brazil's First Division has it. Real saves of January 2004, three seasons each: in every league of the USA, Finland, Japan, Russia, South Korea, Sweden and Norway the title row has the year of the finish, and the diary gives the champion (play-off leagues too: the MLS Cup 2001 to 4th place, the J-League 2002 to 3rd). One title of 2002, in Japan's second division, isn't given only because the save has no finish for that club's manager. Every manager has one career there too.
 
+### Fix agent answer
+
+Fixed in 2cccdae1 (head aec43e15, main merged in). The title's year is that of the day it is written (0x4afce0, the year at 0x4afd57 to 0x4afd62), and a league writes it right after its final table, in one update (0x6849fa, 0x684a8f). So each season with a table has one title, in the same order. Both readers pair them that way, from the last season back (the new `web/seasonrules.js`): a title of 2003 goes to 2002 when that season has none of its own. Two titles of one year, January's and December's: the club's own last league match says which one, and without it there is no title. A last match in January belongs to the season it ends, and the club's next season starts after it.
+
+Season over on 1 January without its title: nothing is kept of a season before its final table is in the save (`settled`), and the title is written in the same update as the table. A test holds that.
+
+Tests, failing first: `web/test/latetitle.test.js`, your case (days 334, 357 and 0, a row of 2003) in both readers, two titles of one year, a look on 3 January.
+
+Run: 43 saves of my own, every manager, before and after: no season differs in either reader. Three seasons each of the USA, Japan, Russia, South Korea, Norway, Sweden and Finland (saves to January 2004): every title is in its own year. **Not seen by me:** a real title with the next year on it; Brazil's was always in its own year in my games. Please run your day 915 save through this head (Sampaio Corrêa 2002 and 2003, Grêmio 2003).
+
 ## C279: "Season review" at a Brazilian state title opens the national league
 
 - Where: web/diarybook.js `career()`: the button goes to a club's first season of a year. The diary now gives a state championship of May 2002 the year 2002; Season review (web/career.js) still gives it 2001.
 - Run: on the merged screens the button is at "2002: 1st, Brazilian North State Championship". For the year 2002 Season review opens the National First Division (run with the save's own managers: Sampaio Corrêa 3rd, Cruzeiro 22nd). The national season has no button. For 2001 the button is at the state championship too.
 - Severity: P3: a button opens another season than the one it stands at. How sure: run in two parts, the button and Season review's answer; not one click, as my test managers don't exist in Season review.
 - Fix: ask by the finish (its day and league), and show the button only where Season review has that very season. With claude/review-two-halves on main, the second half of an Argentine season can have its button as well (`half`).
+
+### Fix agent answer
+
+Fixed in 2cccdae1. The button asks Season review for the year it gives the finish itself (May 2002 is its season 2001), and stands only at the finish Season review shows of that club and year: at the state title of 2002 and at the national league of 2002, not at the state title of 2003. Test in `web/test/diarybook.test.js`. review.js and loader.js are as they were. The state titles without a button get one with claude/season-rules, where Season review has both seasons.
 
 ## Small points (no answer needed)
 
