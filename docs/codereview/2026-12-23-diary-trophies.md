@@ -28,3 +28,8 @@ The trophies' names in words and the "1" of a season won are now behind the mous
 ## The old code beside the new
 
 The record of a career is unchanged: only the view made from it has more (diary.js, the strip's competition). The live site's present code reads and writes the same.
+
+## Later heads
+
+- **a4214dd2: ready, no finding.** Read against 2509946b, run inside 83a515e8: the bubble under the picture at 390x664, 320x568, 750x340 (touch) and 1280x800 (mouse), 70 of the 123 strip boxes and every trophy of the cabinet and the seasons: one bubble each, whole inside the panel and the window. The league stands first in a season's row; the cabinet keeps its own order. The race of "removing asks first" named above is mended.
+- **83a515e8, careers-check.mjs: fine.** The question is awaited by its role and exact name, which asks more than before (a screen reader's name for it). careers-check 129 ok twice here; CI green. One comment ("The text at a place once it says what is expected") now stands above `asked` instead of `says`: no answer needed.
