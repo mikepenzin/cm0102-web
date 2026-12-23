@@ -3,7 +3,7 @@
 
 Usage:
     python3 tests/smoke/guest_profile_run.py <cm0102_recomp> <game folder> [--shots <folder>] [--slow k]
-        [--no-masking] [--junk-low-page] [--host-attributes stars|hidden] [--host-amounts]
+        [--no-masking] [--junk-low-page] [--host-attributes stars|hidden] [--host-amounts] [--host-squad]
 
 --no-masking makes the host's game with the rule option "No attribute masking" on (settings.txt): every manager sees
 every attribute, and so does a guest with no manager. Check 3 then asks for no hidden attribute, and check 5 for the
@@ -13,6 +13,8 @@ check 9 then asks that the attributes in the screens the host builds for the gue
 because the choice is the host's own (attr_display.c).
 --host-amounts gives the host more_offer_amounts, a choice that holds for every manager (check 10): in the game join2 opens
 the list of amounts of a bid for Michael Owen.
+--host-squad gives the host any_squad_status and facilities_number, choices of its own screens (check 11): in the game
+join2 opens General Info of Southampton, and the Contract tab of a player of its squad.
 --junk-low-page gives the host RECOMP_TEST_LOW_PAGE=1: the bytes the compare dialog reads for a slot with no manager
 (guest 0x24..0x3c, see guest_profile.c) hold other values, as a stray write could leave them, and the checks must pass.
 The host also gets RECOMP_GUARD=1 (rt.c), so a read past the browser build's memory stops it, as it would the page.
@@ -67,6 +69,7 @@ Checks:
     7 in the game, join2's left bar item Compare two chosen players (0x434) gives the dialog, and Okay closes it
       (the picture is the dialog of 6; the screen under it may change by itself)
     10 with --host-amounts, join2's list of a bid has the 23 amounts of the option, not the original's 20
+    11 with --host-squad, join2's Contract tab has no row Squad Status and its General Info no number
     8 a guest with no manager has no manager's section on its left bar (the joiner's screen log), so no item 0x434
 """
 import os
@@ -121,7 +124,16 @@ def bid_steps(n, t):
             f"{t + 33000} click 519 220", f"{t + 37000} dump {{d}}/join{n}-14-bid.bmp"]
 
 
-def join_steps(n, address, take_back=False, bid=False):
+def squad_steps(n, t):
+    """In the game: Find, Club, Southampton, General Info; then a player of its squad, his Contract tab. In a game of
+    one computer both options show there (its league runs, so the club is assessed, any_squad_status.c). About 50 s."""
+    return [f"{t} click 45 300", f"{t + 3000} click 122 311", f"{t + 9000} type Southampton", f"{t + 11500} press return",
+            f"{t + 18000} click 180 208", f"{t + 24000} click 720 97", f"{t + 29000} dump {{d}}/join{n}-14-club.bmp",
+            f"{t + 30000} click 168 97", f"{t + 35000} click 225 264", f"{t + 41000} click 445 97",
+            f"{t + 46000} dump {{d}}/join{n}-15-contract.bmp"]
+
+
+def join_steps(n, address, take_back=False, bid=False, squad=False):
     """A joiner that arrives on Manager Status with no manager, opens a player of the host's club and asks to compare.
     With take_back it then resumes the manager on holiday (the second row, password pw) and does the same again."""
     steps = nr.START + [
@@ -179,6 +191,9 @@ def join_steps(n, address, take_back=False, bid=False):
         if bid:
             steps += bid_steps(n, t)
             t += 39000
+        if squad:
+            steps += squad_steps(n, t)
+            t += 60000
     steps += [f"{t + 1000} quit"]
     return steps
 
@@ -193,7 +208,7 @@ def main(argv):
         print(__doc__)
         return 2
     program, game = os.path.abspath(args[0]), os.path.abspath(args[1])
-    shots, slow, no_masking, junk, shown_as, amounts = None, 1.0, False, False, None, False
+    shots, slow, no_masking, junk, shown_as, amounts, squad = None, 1.0, False, False, None, False, False
     rest = args[2:]
     while rest:
         k = rest.pop(0)
@@ -205,6 +220,9 @@ def main(argv):
             continue
         if k == "--host-amounts":
             amounts = True
+            continue
+        if k == "--host-squad":
+            squad = True
             continue
         v = rest.pop(0) if rest else None
         if k == "--shots" and v:
@@ -235,6 +253,8 @@ def main(argv):
             env = {"RECOMP_TEST_LOW_PAGE": "1", "RECOMP_GUARD": "1"} if junk and name == "host" else {}
             if amounts and name == "host":
                 settings.append("more_offer_amounts = on")
+            if squad and name == "host":
+                settings += ["any_squad_status = on", "facilities_number = on"]
             if shown_as and name == "host":
                 settings.append(f"attribute_display = {shown_as}")
                 env["RECOMP_COLOUR_LOG"] = "1"      # a line for each attribute; the host itself opens no profile
@@ -244,7 +264,7 @@ def main(argv):
             return p
 
         # The host clicks Finish on Manager Status after join2's Finish, and stays in the game until join2 is done.
-        host = start("host", dr.host_steps(FINISH_MS)[:-1] + [f"{190000 if amounts else 150000} quit"])
+        host = start("host", dr.host_steps(FINISH_MS)[:-1] + [f"{150000 + 40000 * amounts + 60000 * squad} quit"])
         host_log = os.path.join(shots, "host-stderr.txt")
         try:
             ready = nr.wait_for(host_log, f"screen {dr.STATUS_BUILD}", host, 300 * slow)
@@ -254,7 +274,7 @@ def main(argv):
                 p1.wait(timeout=240 * slow)
                 time.sleep(4 * slow)
                 h_before = len(text(host_log))
-                p2 = start("join2", join_steps(2, address, take_back=True, bid=amounts))
+                p2 = start("join2", join_steps(2, address, take_back=True, bid=amounts, squad=squad))
                 # join3 joins once join2 has its first profile, while join2's manager is still on holiday
                 nr.wait_for(os.path.join(shots, "join2-stderr.txt"), "join2-3-profile", p2, 150 * slow)
                 p3 = start("join3", join_steps(3, address))
@@ -333,6 +353,15 @@ def main(argv):
         if amounts:
             rows = round(green_rows(Image.open(os.path.join(shots, "join2-14-bid.bmp")).convert("RGB"), (390, 0, 505, 600)) / 21)
             check(rows == 23, f"10 the host has more offer amounts on, and join2's list of a bid is as long: {rows} of 23 amounts")
+        if squad:
+            opened = shown("join2-13-okay", "join2-14-club", TITLE), shown("join2-14-club", "join2-15-contract", TITLE)
+            said = [l for l in after.splitlines() if "recomp: squad status" in l or "recomp: training facilities" in l]
+            # The open tab has a yellow frame: a stand-in player's Contract tab does not open, and would prove nothing.
+            tab = Image.open(os.path.join(shots, "join2-15-contract.bmp")).convert("RGB").crop((380, 78, 510, 82)).getdata()
+            framed = sum(r > 200 and g > 200 and b < 90 for r, g, b in tab) > 100
+            check(min(opened) > 0.05 and framed and not said,
+                  f"11 the host shows every squad status and the facilities as a number, and join2's General Info and Contract "
+                  f"tab are the original's ({opened[0]:.0%} and {opened[1]:.0%} of the title changed; {said[:2]})")
         bars = [l.split("left bar ", 1)[1] for l in text(os.path.join(shots, "join3-stderr.txt")).splitlines()
                 if "left bar " in l]
         in_game = [l for l in text(os.path.join(shots, "join2-stderr.txt")).splitlines()

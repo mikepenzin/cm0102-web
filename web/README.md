@@ -1162,6 +1162,8 @@ refactor) fails its check, **where that check runs**:
   workflow's matrix.
 - **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
   hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
+- **By hand** too: `test/squad-facilities-check.mjs` (the same needs, and node): the squad status of a computer club's player and a
+  club's training facilities out of 20, off and on, with the real engine.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -1205,6 +1207,8 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `clear-future-line` | Settings, Patches row; the game: the Future line that names a team mate has no darker band | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases future` (start.sav) |
 | `more-offer-amounts` | Settings, Patches row; the game: the amounts of a bid go up to 175 million, and the Asking Price list has them too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases amounts` (start.sav) |
 | `no-price-complaints` | Settings, Patches row (group Transfers); the game: an unsettled player's Transfer tab no longer says that the club's valuation of him is unrealistic | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/price_complaints_run.py` ("squad on: nobody is upset about it", "screen: his Transfer tab has the line about the valuation off, and not on"; start.sav) |
+| `any-squad-status` | Settings, Patches row (group Squads); the game: the Contract tab of a computer club's player has the row Squad Status | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_facilities_run.py` ("on: the row Squad Status shows for each status", start.sav); `test/squad-facilities-check.mjs` ("on: the row Squad Status says what the save has", the real engine in the page) |
+| `facilities-number` | Settings, Patches row (group Squads); the game: a club's General Info has its training facilities out of 20 after the words | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_facilities_run.py` ("on: each club has its number after the words", start.sav); `test/squad-facilities-check.mjs` ("on: the club has its number", the real engine in the page) |
 | `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
 | `tactics-positions` | Settings, Patches row (group Game); the game: the tactics screen shows each player's position in every entry of its View menu | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/tactics_positions_run.py` ("the first eleven's positions on, none off"; start.sav) |
@@ -1905,6 +1909,9 @@ Compare without asking (`compare-without-asking`, docs/research/2026-12-22-patch
 Show attributes as (`attribute-display`: Numbers, Stars or Hidden),
 Clear Future line (`clear-future-line`),
 More offer amounts (`more-offer-amounts`, in the group Transfers),
+Squad status of every player (`any-squad-status`) and Training facilities as a number (`facilities-number`), both in the group
+Squads (the Contract tab of a computer club's player, and a club's General Info,
+docs/research/2026-12-23-squad-status-and-facilities.md; in an online game both show on the host's own screens only),
 No price complaints (`no-price-complaints`, in the group Transfers: a human's players no longer get upset about their asking
 price, docs/research/2026-12-23-asking-price.md; it changes the game's decisions, and in an online game the host's setting
 holds for every manager),
