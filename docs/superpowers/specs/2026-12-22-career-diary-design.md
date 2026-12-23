@@ -621,11 +621,13 @@ in one row must fit in ten languages, or wrap as they do now on a phone.
 ```js
 mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining, openReview, share, toast })
 // -> { show(), hide(), destroy() }   nothing is asked before closing: a note being written is already kept (section 5)
-// openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career, { still, onLink }), save(career), copy(career) }
+// openReview({ save, place, year, club, half }); share (S5): { draw(canvas, career), text(career), send(career, { still, onLink }), save(career), copy(career) }
 //   = createCareerShare({ log, toast }) of diarycard.js. still(): the player still sees this picture, else a link that comes
 //   late is not used; onLink(url): write text(career) again, it has the link now
 // diary (diarybook.js). Everything that answers at once answers from what is kept; after await diary.ready.
-diary.list()                                  // [row], last played first
+diary.ids()                                   // [id], last played first
+diary.row(id)                                 // what the list shows of one, worked out when asked
+diary.list()                                  // [row], last played first: every id's row
 diary.career(id, tip?)                        // the career, or null (removed, or another account's)
 diary.choose(id, tip)                         // the version to show, remembered on this device
 diary.mustAsk()                               // true on an iPhone or iPad with the game running: show the button, don't call
@@ -645,7 +647,7 @@ diary.status()                                // { kept: true|false, since, read
                                               //     Cloud Saves) | 'unavailable' (the server's switch is off),
                                               //   full: null|'career'|'careers'|'account' }
 // why, a code and never a text: 'saving' (the game is saving: again later), 'unreadable' (this save), 'newer' (a newer page
-// wrote this career: reload), 'gone' (the career or season is no longer here), 'notKept' (this browser did not write it;
+// wrote this career: reload), 'gone' (the career or season is no longer here), 'notKept' (this browser did not write it), 'noRoom' (its storage is full;
 // a draft stays). i18n-strings.mjs reads every key: '…' in web/*.js as a text, so codes have another name.
 diary.onChange(fn)                            // -> stop()
 
@@ -655,24 +657,26 @@ diary.setAccount(id|null, { cloud, since })   // once /api/me has answered, and 
                                               //   shown, looked at or written before the first call
 diary.soon()                                  // at the start and after each save: a look 45 s later
 diary.refresh(); diary.sync()                 // a look now; the account's copy now
-diary.forget()                                // Delete account: this account's diary goes from this browser
+diary.forget()                                // Delete account: the page holds and writes nothing of it any more; eraseDiary erases it
+diary.keepWhole(name)                         // before Delete of a save -> { state, n, seasons } (diarybook.js)
 ```
 
 **What the screens get**
 
 ```js
-// a row of list()
-{ id, name, at, newer, clubs, strip, totals, versions, save, needsPeople }
+// row(id)
+{ id, name, at, newer, clubs, strip, totals, versions, save, needsPeople, needsResults, early }
 //   at: the file time of its newest save; newer: a record of a newer page ("Reload the page to change this career", no
-//   note, no removal); versions: how many; save: the name of a save here that has it, or null; needsPeople: "Open it once"
+//   note, no removal); versions: how many; save: the name of a save here that has it, or null; needsPeople: "Open it once";
+//   needsResults: a season's results are not read either; early: [year] whose players no save here has before the summer
 // career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
-{ tip, versions: [{ tip, label, club, seasons, save, shown }], seasons, hall, best }
+{ tip, versions: [{ tip, label, half, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
-strip:  [{ year, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
+strip:  [{ year, half, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
 totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
                                  //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
 seasons: [season | { gap: true, year, label }]                             // newest first
-season = { key, year, label, club: { id, name }, comp: { id, name }, pos,
+season = { key, year, label, half, fin, early, club: { id, name }, comp: { id, name }, pos,
   champions,                       // true or false (`champ`)
   league: { p, w, d, l, gf, ga, pts } | null,
   results: { value: { w, d, l, gf, ga, over, cups: [{ id, name }], lost: [{ id, name }], biggestWin, worstDefeat } }
@@ -684,10 +688,11 @@ season = { key, year, label, club: { id, name }, comp: { id, name }, pos,
   signing: { value: { name, fee, from } } | …, sale: { value: { name, fee, to } } | …,     // null: there was none
   milestones: [{ kind: 'title' } | { kind: 'cup' } | { kind: 'trophies', n } | { kind: 'wins', n } | { kind: 'years', n, club }],
   note: { text, at, others: [{ id, text, at }] } | null,       // text '' with others: deleted here, written elsewhere
-  draft: { t, stale } | null,      // a note being written; stale: the note has changed since it was begun
+  draft: { t, stale, lost } | null,  // a note being written; stale: the note has changed since it was begun; lost: 'full' or
+                                   //   'failed' when the browser did not write it, else absent
   save,                            // a save here that has this season, or null: then unread facts went with the save
-  review: { save, place, year } | null }                   // what openReview takes; null: no Season review button
-hall: { games, goals, rating: [{ name, club, games, goals, rating }], incomplete: [year], unread: [year] }
+  review: { save, place, year, club, half } | null }       // what openReview takes; each half has its own; null: no Season review button
+hall: { games, goals, rating: [{ name, club, games, goals, rating }], early: [year], incomplete: [year], unread: [year] }
 best: { name, goals } | null       // the career's best scorer, null while not certain
 ```
 
@@ -812,27 +817,23 @@ leagues in one season (both are in the unit tests), and an iPhone.
 18. **Until `features.js` knows `career-diary`,** the routes are a Club Legend's only, so that a server deployed before S6
     opens nothing to everyone.
 
-### Left to the builder
-
-The inside of the worker's messages, the exact spacing on the screens, loading placeholders under half a second, file
-splits inside a slice, names of functions not listed here.
-19. **A season whose finish the game never wrote** (C266, found in real saves). `League::check_complete` (0x689ad0) writes the
+18a. **A season whose finish the game never wrote** (C266, found in real saves). `League::check_complete` (0x689ad0) writes the
     managers' finishes (`add_league_finish_records` 0x86a070) only with the league's flag +0xe6 at 0. Croatia's three
     leagues begin a season with 1 (0x51497e, 0x515e80, 0x516f9e) and put it back only when no two neighbours of the table
     are level on points (0x514da8, 0x516238, 0x517358), so most seasons there have a final table and no finish. The reader
     takes such a season from the table, for Croatia's leagues only, when the manager's last job entry (kind 150,
     0x869aa0: 1 is taken) before April is that club's and none follows until the season's end. One who changes jobs in those
     weeks has a gap. Its finish has the last day of a season (169), the same in every save.
-20. **Players read too early** (C267). The game puts the players' records away in the summer. Until `ppl.done`, the view says
+18b. **Players read too early** (C267). The game puts the players' records away in the summer. Until `ppl.done`, the view says
     `early` (a season, and the hall's years) and not `incomplete`, and `needsPeople` is true again once a save newer
     than that read is here, of the summer after the season or later (`wants[].from`; C271).
-21. **Two halves are one season** (C268): `half` on each (kept as `h`), `totals.seasons` counts them once, and the season's
+18c. **Two halves are one season** (C268): `half` on each (kept as `h`), `totals.seasons` counts them once, and the season's
     players stand on the second half, held against the goals of both. The first has none, also
     when it is alone in the career: the records go on to May, after the manager had left (C270).
-22. **A finish that is none** (found in a test game with the leagues that split). Poland's first division plays two groups of
+18d. **A finish that is none** (found in a test game with the leagues that split). Poland's first division plays two groups of
     eight to November and two more to May (0x7c9450, 0x7c9b60). The game writes the finishes after the first two only
     (0x689b3d, 0x689b78): the place in the autumn's group. The reader drops it and takes the season from the final table,
-    under the conditions of point 19 (C266). In any other league, a place of the autumn that the final table doesn't have
+    under the conditions of point 18a (C266). In any other league, a place of the autumn that the final table doesn't have
     gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
     rules keep one table and finish once, at the end.
 23. **A finish before its table** (C276, found in real saves). The finish is written when the league's own table is complete
@@ -845,6 +846,56 @@ splits inside a slice, names of functions not listed here.
     is (Poland's second division, in some games). In the first winter there may be no part `club league history.tmp`:
     that is no table yet, not a broken save. Other marks: Croatia's and Poland's seasons without a finish are made from
     the table itself, so they can't be early.
+
+**The screens (S4 and S6):**
+
+19. **No `mountCareers`.** The Angular foundation came with its own way in: the screen is `careers` of `web/app/src/screens.ts`,
+    opened in the tab's panel, and what it needs of the page is `page.careers` (`{ diary, share, openReview }`).
+20. **The menus are Material's, the question before removing is the frame's** (`ask.ts`), a small window with the mockup's words,
+    its button red. The career's two tabs are plain buttons with the page's look.
+21. **Milestones are fixed texts** ("First league title", "100th win", "Ten seasons in a row at {club}"): a number put into one
+    text can't be right in all ten languages.
+22. **"Read before the season was over" goes before "may have changed since"** when both are true: it says more.
+23. **"Top scorer: not certain" stands alone** when the club's goals are not known, or more were found than the table has.
+24. **The hall of fame tells "not read yet" from "the save went before the diary read the players".** The first can still come.
+25. **A note over 500 characters is never cut.** It says how many are too many, and Save note waits.
+26. **Stop asks again:** the seasons read so far stay, and "Read them" comes back.
+27. **Nobody known yet and no answer of the server:** the tab says that the careers show once the page knows whether the player is
+    signed in. Offline later, it is the diary of the last visit's player (`cm0102-diary-who`). A second, empty diary would
+    otherwise look like a loss.
+28. **Delete of a save reads its career whole first** (C314, `keepWhole`), as opening it in Careers does, then asks. The
+    question says what is true after that: "Its career stays in Careers." only when nothing goes; else that the last
+    season's players come only in the summer, that seasons are not read yet ("open the career in Careers first": a phone
+    with the game running reads nothing heavy by itself), or that the save could not be read. A season that another save
+    here still has is not counted as lost. It waits 20 seconds at most, and not at all while the game saves.
+29. **The list is drawn in steps:** five careers at once, the rest a few at a time, and a career's row is worked out when it is
+    drawn (`ids()` and `row(id)` in place of `list()`), so that forty don't hold an iPhone up.
+30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
+    the panel keeps to what is left above the on-screen keyboard, with Save note in view.
+31. **The seven tabs of Saved games take two rows on a phone** (13 px, closer together, each still 44 px high and at least
+    44 wide; 12 px in French, whose names are the longest), in all ten languages from 390 px, also in a wide font (DejaVu
+    Sans) with letters a tenth wider. The row goes from edge to edge of the window for it. All stay in view: a row that
+    scrolls sideways would hide the last ones.
+32. **Delete account erases the diary's store itself** (C313, `eraseDiary` of `diarystore.js`), so also at the start box, in a
+    tab beside the game and after a failed start. The other tab's diary goes back to before the first `setAccount` and
+    writes nothing. What the browser could not erase is noted in `cm0102-diary-gone` and erased at the next visit.
+33. **A draft the browser had no room for** has `lost` (C315): the box keeps the text, says that it is not kept, and why. A
+    draft is cut at 20,000 characters, and the box takes no more than that.
+34. **A career being brought back** is in no list until its first season is there (C316); when its save can't be read, it is
+    removed again, with its seasons' codes, and stays under "Bring back a career".
+35. **Players still to come** (C267): "The game adds this season's players to the save in the summer: open the career again
+    then." in the season, the hall and the list, in place of "not certain" and "no longer in the save".
+36. **A half has its name** (C268): "2001/02, first half". The players stand under "Both halves of the season:". Each half
+    opens its own Season review; a save of the first winter doesn't know halves yet and shows December's as the season.
+37. **While the saves are being read** no career says that its save is not on this device: that isn't known yet.
+38. **The first opening is over its limit of 600 ms with many careers**: iPhone 15 emulated, the processor slowed four times,
+    six visits each, middle value 640 ms with 41 careers (570 to 840) and 510 with 3 (396 to 641). Again: about 160 and 80 ms
+    (limit 200). Longest stop 346 ms (limit 400). The orchestrator took this for the preview (23 December 2026).
+
+### Left to the builder
+
+The inside of the worker's messages, the exact spacing on the screens, loading placeholders under half a second, file
+splits inside a slice, names of functions not listed here.
 
 ## Found on the way (today's features, not part of this work)
 

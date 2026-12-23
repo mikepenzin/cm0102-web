@@ -1,6 +1,7 @@
 // For the component tests (*.spec.ts): a stand-in of what the page hands over (page.ts), and a screen drawn with it.
 import { ErrorHandler, type Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import type { CareersPart } from './careers/types';
 import { MATERIAL } from './in-screen';
 import { PAGE, type FeatureAccess, type Me, type Page } from './page';
 
@@ -25,6 +26,7 @@ export function fakePage(): FakePage {
     access: (key) => page.features[key] ?? { state: 'open', badge: '', locked: '' },
     signIn: () => { page.calls.push('signIn'); },
     joining: () => { page.calls.push('joining'); },
+    get careers(): CareersPart { throw new Error('a test of the Careers screen gives its own'); },
   };
   return page;
 }

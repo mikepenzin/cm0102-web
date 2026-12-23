@@ -528,8 +528,22 @@ const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" s
 // pc: Download for the PC game (pcsave.js), or null: { access() (loader.js featureAccess('plain-pc-download')),
 // signIn() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
 // in its place. Returns redraw(): the list again (a change of account).
+// What Delete's question says of the save's career: { state, n, seasons } of diarybook.js keepWhole; null says nothing.
+export function careerGoes({ state, n, seasons } = {}) {
+  switch (state) {
+    case 'whole': return { key: 'Its career stays in Careers.' };
+    case 'early': return { key: 'Its career stays in Careers, but without its players of {season}: the game adds them to the save only in the summer.', vars: { season: seasons.join(', ') } };
+    case 'part': return { key: 'Careers has only a part of its career: the results or players of {n} season are not read yet and go with the save. To keep them, open the career in Careers first.',
+      other: 'Careers has only a part of its career: the results or players of {n} seasons are not read yet and go with the save. To keep them, open the career in Careers first.', n };
+    case 'unread': return { key: 'Careers has not read this save since it last changed. To keep its career, open Careers first.' };
+    case 'bad': return { key: 'Careers could not read this save. What Careers does not show of its career goes with it.' };
+    case 'full': return { key: 'Your diary in Careers is full, so a part of its career goes with the save.' };
+    default: return null;
+  }
+}
+
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
-  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false }) {
+  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, keepCareer = () => null }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -755,7 +769,21 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
           : inCloud ? { key: 'Delete {name} here and in the cloud? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } }
             : n ? { key: 'Delete {name} with its older copies ({n})? This cannot be undone; Download keeps a copy first.', vars: { name: f.name, n } }
               : { key: 'Delete {name}? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } };
-      if (!confirm(tx(ask))) return;
+      // keepCareer(name): the Career diary reads the save's career whole first, and says what would still go (diarybook.js
+      // keepWhole); null without a diary.
+      const kept = backup ? null : keepCareer(f.name);
+      let career = null;
+      if (kept) {
+        d.disabled = true;
+        const slow = setTimeout(() => say({ key: 'Reading the career of {name} into Careers first…', vars: { name: f.name } }), 300);
+        try { career = careerGoes(await kept); } catch (err) { log(`page: the career of ${f.name} before its delete: ${err.message}`); }
+        clearTimeout(slow);
+        d.disabled = false;
+        if (said?.m?.key === 'Reading the career of {name} into Careers first…') say('');
+        if (document.activeElement === document.body) d.focus();
+        if (!dialog.open) return;                              // closed meanwhile: no question out of nowhere
+      }
+      if (!confirm(tx(ask) + (career ? `\n\n${tx(career)}` : ''))) return;
       try {
         if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         FS.unlink(f.path);
