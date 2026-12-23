@@ -100,7 +100,7 @@ export function hostAccess(me, key = KEY, phone = null) {
 // online: online.js's (Module.cmOnline). account: account.js's. base(): the site's address for the invite link.
 // restartTo(url): the page stores the saves, then loads url (loader.js).
 // phone: phonehost.js phoneKind's (null on a PC). wakeLock: navigator.wakeLock (tests give their own).
-export function mountOnlineUi({ online, account, joinCode = '', backTo = null, base = () => location.origin, restartTo = (url) => { location.href = url; },
+export function mountOnlineUi({ online, account, install = null, joinCode = '', backTo = null, base = () => location.origin, restartTo = (url) => { location.href = url; },
   isRunning = () => false, confirmFn = (text) => globalThis.confirm(text),
   toast = () => {}, storage = browserStorage(), phone = null, wakeLock = globalThis.navigator?.wakeLock, log = () => {}, onSaved = () => {},
   fetchFn = (...a) => globalThis.fetch(...a), onPageKey = null }) {
@@ -981,7 +981,8 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     tip.innerHTML = `<button type="button" class="x" id="browser-tip-close" aria-label="${esc(t('Close'))}">×</button>
       <p class="small">${esc(t('You\'re in the browser. Have CM01/02 on your Home Screen? Open it there: full screen, with your saves.'))}</p>
       ${code ? `<p class="small">${esc(t('There, tap Network Play and enter the code {code}.', { code }))}
-        ${copyIconButton('browser-tip-copy', t('Copy code'))}</p>` : ''}`;
+        ${copyIconButton('browser-tip-copy', t('Copy code'))}</p>` : ''}<div id="browser-tip-install" hidden></div>`;
+    install?.drawInto($('browser-tip-install'));       // Install the game (install.js), for a player who has it; Help has the locked line
     tip.hidden = false;
     $('browser-tip-close').onclick = () => { tip.hidden = true; try { storage?.setItem(TIP_STORE, code || '1'); } catch { /* no storage */ } };
     $('browser-tip-copy')?.addEventListener('click', () => copyCode(code, null, $('browser-tip-copy')));

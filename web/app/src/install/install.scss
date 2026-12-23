@@ -1,0 +1,29 @@
+// The buttons, .row, .small and the headings' type are the page's own (web/index.html).
+:host { display: block; }
+p { margin: 0 0 8px; }
+h3 { margin: 18px 0 8px; }
+.why { margin: 0 0 8px; padding: 0; list-style: none;
+  li { position: relative; padding: 2px 0 2px 24px; }
+  li::before { content: ''; position: absolute; left: 4px; top: 8px; width: 11px; height: 6px; border: solid var(--accent); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+}
+.saves { margin: 14px 0 0; padding: 12px 14px; background: var(--raised); border: 1px solid var(--warn); border-radius: var(--r);
+  h3 { margin-top: 0; }
+  > :last-child { margin-bottom: 0; }
+  button { background: var(--panel); }
+}
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none;
+  li > div { display: flex; gap: 9px; align-items: flex-start; margin-top: 9px; }
+  li:not(.drawn) > div { margin-top: 0; }
+  p { margin: 0; }
+  .small { display: block; margin-top: 3px; }
+}
+.steps + p { margin: 14px 0 0; }
+.n { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; }
+// A phone held upright: the picture beside its step, so the three steps are in view together.
+@media (max-width: 560px) {
+  .steps { grid-template-columns: minmax(0, 1fr);
+    .drawn { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 12px; align-items: center;
+      > div { margin-top: 0; }
+    }
+  }
+}
