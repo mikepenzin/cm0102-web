@@ -306,6 +306,7 @@ const winning = (width) => { const made = madeUp(), all = winner(60); made.caree
   const good = (l) => l.length === 4 && l.every((b, i) => b.whole && b.h >= 44 && b.w >= 44 && b.text === '×60' && b.top === l[0].top && (!i || b.left >= l[i - 1].right));
   await openTab(p);
   await p.waitForSelector('#careers .car .top img');
+  await p.addStyleTag({ content: '.top b { letter-spacing: .12em; }' });      // another machine's letters are a little wider
   check(`${width} px, the list: four trophies with ×60 in one row`, good(await row('#careers .car')), await row('#careers .car'));
   await openCareer(p, all.rec.id);
   const l = await row('cd-career');

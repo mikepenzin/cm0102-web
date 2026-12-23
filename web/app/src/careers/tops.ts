@@ -21,7 +21,7 @@ const FIRST = 4;
     img { flex: none; display: block; width: 28px; height: 28px; }
     b { color: var(--warn); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
     @media (pointer: coarse) { .tops { min-height: 44px; } .top { height: 44px; } }
-    @media (max-width: 380px) { .tops { gap: 3px; } .top { gap: 2px; padding: 0 3px; } img { width: 26px; height: 26px; } b { font-size: 13px; } }
+    @media (max-width: 380px) { .tops { gap: 3px; } .top { gap: 1px; padding: 0 2px; } img { width: 24px; height: 24px; } b { font-size: 12px; } }
   `,
   host: { 'data-raw': '' },
   template: `
