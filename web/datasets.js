@@ -3,9 +3,9 @@
 // download, the upload of a zip (one or more data sets) or of the 20 files, Delete, the choice for the next new game,
 // and the sync with the cloud for an account with Cloud Saves (the same rules as the saves, account.js).
 import { DATA_SET_FILES, DataSet } from './dataset.js';
-import { otherDeviceName, planSync } from './account.js';
+import { planSync } from './account.js';
 import { writeZip, zipBlobEntries, zipBlobEntry, zipEntries, zipRead } from './zip.js';
-import { readView } from './saves.js';
+import { otherDeviceName, readView } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { t } from './i18n.js';
 

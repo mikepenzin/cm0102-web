@@ -790,6 +790,11 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   are kept, as below. When the write fails, the copy goes only if the store answered with an error and still has the version
   of before: an answer that is lost says nothing, and one copy too many costs nothing. A page whose answer was lost sends
   the file again and is refused (409): it knows its own upload by the fingerprint and records it (`account.js` settled).
+  An upload takes its place only over the version that the server looked at, or where there was none (`writeSave`: If-Match or
+  If-None-Match on the PUT, or on the store's rename of a direct upload), so two servers of one store do not write over each
+  other's saves; refused, the page keeps both. Tigris promises this between regions only for a single-region or multi-region
+  bucket; for a global one within a region (the log line of `renameHonours` names the bucket's location). Data sets have the
+  turn only.
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
   from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
   the other version back.
@@ -2374,8 +2379,8 @@ the account looks. `purgeBackups` (each hour, the main site, server.mjs) removes
 and a count. The admin page (People, an account's details, **Cloud backups**) lists them by date and restores one
 (`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, also not one that is uploaded at that
 moment (`moveFree`: the turn of the file's key, and the store's rename with `If-None-Match: *`, which holds between two servers
-too; the server first tries on scratch keys whether the store honours it, `renameHonoursAbsent`, and copies in the turn
-when it does not: then an upload through another server between a look and the copy after it would be written over;
+too; the server first tries on scratch keys whether the store honours it, `renameHonours`, and copies in the turn when it
+does not: then an upload through another server between a look and the copy after it would be written over;
 `test/restorerace.test.js`), and an account
 with no Cloud Saves meets the normal rules again (told first, two weeks). The account's own deletion (`DELETE /api/account`)
 is a real, immediate erasure: no backup, and every backup of an earlier deletion (`backup/<id>/`) goes with it before it
