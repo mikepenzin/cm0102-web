@@ -10,6 +10,7 @@ import { appDir, seen, toGame } from './app-site.mjs';
 import { chromium, devices } from './careers-site.mjs';
 import { startDemoSite } from './demo-site.mjs';
 import { squadSave } from './planner-fake.mjs';
+import { look, widerBold } from './tabs.mjs';
 
 const shots = process.argv[2], LANGS = ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
 let ok = true;
@@ -17,35 +18,6 @@ const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 const site = await startDemoSite({ appDir, features: [] }), browser = await chromium.launch(), save = [...await squadSave()];
 const ME = { auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, early: { legend: true, features: {} },
   user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
-const FACES = 'local("Inter"), local("Inter Regular"), local("Liberation Sans"), local("DejaVu Sans"), local("Arial")';
-const FONT = `@font-face { font-family: Tabs; font-weight: 400; src: ${FACES}; } @font-face { font-family: Tabs; font-weight: 600; src: ${FACES}; size-adjust: 108%; }
-  [role="tab"] { font-family: Tabs !important; transition: none !important; }`;
-
-// Each tab of the row chosen in turn, as the page marks it: what moved, whose name is cut, who is out of the window.
-const look = (p, row) => p.evaluate((row) => {
-  const box = document.querySelector(row), tabs = [...box.querySelectorAll('[role=tab]')].filter((b) => b.offsetParent), was = tabs.map((b) => b.getAttribute('aria-selected'));
-  const dlg = box.closest('dialog').getBoundingClientRect(), scrolls = /auto|scroll/.test(getComputedStyle(box).overflowX), range = document.createRange();
-  const at = () => { const a = tabs[0].getBoundingClientRect(); return tabs.map((b) => { const r = b.getBoundingClientRect(); return [r.x - a.x, r.y - a.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(' '); }); };
-  const moved = new Set(), cut = new Set(), bold = new Set();
-  let first = null;
-  tabs.forEach((on, i) => {
-    tabs.forEach((b) => b.setAttribute('aria-selected', String(b === on)));
-    const now = at();
-    first ??= now;
-    now.forEach((x, k) => { if (x !== first[k]) moved.add(`${tabs[k].textContent.trim()}: ${first[k]} -> ${x}`); });
-    range.selectNodeContents(on);
-    const words = range.getBoundingClientRect(), r = on.getBoundingClientRect();
-    if (words.left < r.left - 0.5 || words.right > r.right + 0.5 || words.top < r.top || words.bottom > r.bottom) cut.add(on.textContent.trim());
-    if (!scrolls && (r.left < dlg.left - 1 || r.right > dlg.right + 1)) cut.add(`${on.textContent.trim()} is out of the window`);
-    bold.add(Number(getComputedStyle(on).fontWeight) >= 600 || parseFloat(getComputedStyle(on).webkitTextStrokeWidth) > 0);       // an outline: Saved games on a phone
-  });
-  // The names of one line of the row stand level, by the middle of their text.
-  const middles = tabs.map((b) => { range.selectNodeContents(b); const r = range.getBoundingClientRect(), y = b.getBoundingClientRect(); return [Math.round(y.top), (r.top + r.bottom) / 2, b.textContent.trim()]; });
-  const uneven = middles.filter(([top, y]) => middles.some(([t, z]) => t === top && Math.abs(y - z) > 1.5)).map((x) => x[2]);
-  tabs.forEach((b, i) => b.setAttribute('aria-selected', was[i]));
-  return { tabs: tabs.length, moved: [...moved].slice(0, 4), cut: [...cut], uneven, bold: bold.size === 1 && bold.has(true) };
-}, row);
-
 const ROWS = [
   ['Saved games', '#saves .tabs', 5, (p) => p.evaluate(() => { document.getElementById('saves-open').click(); for (const id of ['careers', 'tactics', 'sets', 'uf-training', 'uf-searches', 'uf-printouts']) document.getElementById(id).hidden = false; })],
   ['Online', '#online .tabs', 4, (p) => p.evaluate(() => document.getElementById('online').showModal())],
@@ -68,9 +40,8 @@ const visit = async (label, dev, lang) => {
     await toGame(p);
     await p.waitForSelector('#editor-open:not([hidden])', { state: 'attached' });
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Turin.sav', new Uint8Array(b)), save);
-    await p.addStyleTag({ content: FONT });
-    const wider = await p.evaluate(async () => { await Promise.all([document.fonts.load('400 14px Tabs'), document.fonts.load('600 14px Tabs')]); const c = document.createElement('canvas').getContext('2d'); return ['400', '600'].map((w) => { c.font = `${w} 14px Tabs`; return c.measureText('Players').width; }); });
-    if (!(wider[1] > wider[0] * 1.05)) check(`${label}, ${lang}: the font of the check has a wider bold`, false, wider);
+    const wider = await widerBold(p);
+    if (!wider) check(`${label}, ${lang}: the font of the check has a wider bold`, false);
     const bad = [];
     for (const [name, row, least, open] of ROWS) {
       await open(p);

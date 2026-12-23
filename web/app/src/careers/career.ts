@@ -88,8 +88,8 @@ import * as w from './words';
 
     <div class="cd-views">
       <div class="views" role="tablist" [attr.aria-label]="t('Career')" (keydown)="keys($event)">
-        <button type="button" role="tab" id="cd-tab-seasons" aria-controls="cd-seasons" [attr.aria-selected]="!hall()" [tabIndex]="hall() ? -1 : 0" (click)="hall.set(false)">{{ t('Seasons') }}</button>
-        <button type="button" role="tab" id="cd-tab-hall" aria-controls="cd-hall" [attr.aria-selected]="hall()" [tabIndex]="hall() ? 0 : -1" (click)="hall.set(true)">{{ t('Hall of fame') }}</button>
+        <button type="button" role="tab" id="cd-tab-seasons" aria-controls="cd-seasons" [attr.data-label]="t('Seasons')" [attr.aria-selected]="!hall()" [tabIndex]="hall() ? -1 : 0" (click)="hall.set(false)">{{ t('Seasons') }}</button>
+        <button type="button" role="tab" id="cd-tab-hall" aria-controls="cd-hall" [attr.data-label]="t('Hall of fame')" [attr.aria-selected]="hall()" [tabIndex]="hall() ? 0 : -1" (click)="hall.set(true)">{{ t('Hall of fame') }}</button>
       </div>
       <span class="acts">
         @if (some()) { <button type="button" class="primary" id="cd-share" (click)="sharing.set(true)">{{ t('Share') }}</button> }
