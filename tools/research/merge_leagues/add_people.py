@@ -9,7 +9,7 @@ get = lambda s, n: bytearray(s.get(n)); NATIONS = {int(x) for x in sys.argv[4:]}
 ac, dc = get(A, 'club.dat'), get(D, 'club.dat'); CA, CD = len(ac) // 581, len(dc) // 581; TA, TD = CA + NT, CD + NT
 ia, idd = get(A, 'index.dat'), get(D, 'index.dat')
 there = {I(ia, 1947 + 4 * i): i for i in range(CA)}
-club_of = {i: there[I(idd, 1947 + 4 * i)] for i in range(CD) if I(idd, 1947 + 4 * i) in there}
+club_of = {i: there[x] for i, x in enumerate(savio.club_numbers(D, A)) if x in there}
 club_of.update({CD + k: CA + k for k in range(NT)})
 club = lambda v: club_of.get(v, -1)
 as_, ds = get(A, 'staff.dat'), get(D, 'staff.dat'); SA, SD = len(as_) // 110, len(ds) // 110
@@ -86,7 +86,13 @@ after('general.dat', 4007 + 79 * SH, grow, 4003)
 # injury_history.tmp at +20 and +24; the injury at +14), and those tables stay the career's. New people start with none.
 after('discipline.dat', 29 * SH, [b'\xff' * 28 + b'\0'] * K)
 for n in ('awol.dat', 'dispute.dat'): after(n, 4 + SH, [b'\0'] * K, 0)
-after('fog.dat', 9 + 9 * SH, [D.get('fog.dat')[9 + 9 * i:18 + 9 * i] for i in new])
+# Attribute masking: level 0 on today's date. Each game day the engine raises a level to what that manager knows of that
+# person (0x5b0260, 0x5b06e0), so the first day after the load sets it, for the career's own manager.
+from check_masking import managers, maps
+if managers(bytes(as_)) != [ME]: sys.exit(f'a career with one manager only: here {len(managers(bytes(as_)))}')
+fog, day = get(A, 'fog.dat'), bytes(get(A, 'general.dat')[3944:3952])
+for o in reversed(maps(bytes(fog), SA)): fog[o + 4 + 9 * SH:o + 4 + 9 * SH] = (b'\0' + day) * K
+A.put('fog.dat', fog)
 dinj = get(D, 'injury.dat'); after('injury.dat', 31 * SH, [dinj[31 * i:31 * i + 14] + b'\xff' * 14 + dinj[31 * i + 28:31 * i + 31] for i in new])
 NPD = len(D.get('nonplayer.dat')) // 68; dsr = get(D, 'staff records.dat')       # a row of 210 for each non-player, then 16 more
 rec = [dsr[210 * k:210 * k + 210] for _, k in sub['nonplayer.dat']]; print('non-player records not empty', sum(any(r) for r in rec), 'of', len(rec))

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveFile, encodeRuns, tablesOf } from '../savedit.js';
-import { dateAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies } from '../addleagues.js';
+import { dateAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies, selection } from '../addleagues.js';
 
 // The end of discipline.dat (0x555dd0): the last body, which no nation has, then three counted lists of 20, 8 and 10 bytes a row.
 const TAIL = Buffer.concat([Buffer.alloc(6), Buffer.from([1, 0]), Buffer.alloc(20, 7), Buffer.from([2, 0]), Buffer.alloc(16, 8), Buffer.from([0, 0])]);
@@ -256,9 +256,41 @@ test('a date that leaves too few days for the matches of a nation is refused, wh
   for (const name of ['Holland', 'Spain', 'England', 'Italy', 'Turkey', 'Scotland']) assert.equal(on(name, 352, 2003), null, name);
 });
 
+// Turkey's third tier plays its groups from August to December only in 2005/06 to 2009/10 and in the original's own form
+// (src/recomp_rt/win/season_tur_b_plan.c). Added on 19 October 2005 or 18 October 2008 a club played twice on a day, on 16
+// November 2005 12 matches in a week; 11 September 2005 and 8 September 2008 were right. In 2003 its groups play to April.
+test('Turkey is refused from October to December in the seasons whose third tier ends in the winter', () => {
+  const on = (day, year, rules = true) => dateAgainst('Turkey', { day, year }, { day: 194, year: 2001 }, rules), autumn = 'the leagues of {nation} cannot be added from October to December of this season';
+  for (const [day, year] of [[291, 2005], [319, 2005], [291, 2008], [273, 2009], [300, 2006], [300, 2001]]) assert.equal(on(day, year), autumn, `${day} ${year}`);
+  for (const [day, year] of [[253, 2005], [251, 2008], [20, 2006], [294, 2003], [354, 2003], [320, 2004], [300, 2012]]) assert.equal(on(day, year), null, `${day} ${year}`);
+  assert.equal(on(300, 2003, false), autumn, 'without changing rules every season has the original form');
+});
+
 test('a second game as the source of the clubs does not open the dates', () => {
   const c = career({ today: [252, 2003], season: [2001, 1] });
   assert.throws(() => addLeagues(new SaveFile(c.bytes), ['South Korea'], c.database, { source: { year: 2003, sizes: new Map() } }), (e) => /1 August/.test(e.key));
+});
+
+// Denmark's third tier in 2008/09: 7 of its 17 clubs have no squad in the donor (a new game of that season) either.
+test('with a second game as the source, a league needs the squads that it has there', () => {
+  const c = career({ squads: 3, today: [252, 2003], season: [2001, 1] }), sizes = new Map(NATIONS.Holland.leagues);
+  const add = (full) => addLeagues(new SaveFile(c.bytes), ['Holland'], c.database, { source: { year: 2003, sizes, full: new Map(NATIONS.Holland.leagues.map(([id]) => [id, full])) } });
+  assert.deepEqual(add(0).nations, ['Holland'], 'no squads there either');
+  assert.throws(() => add(4), (e) => /no players for the leagues/.test(e.key));
+  // Croatia's second division is one league in 2008/09: a division that no club of the donor plays in.
+  assert.deepEqual(addLeagues(new SaveFile(c.bytes), ['Holland'], c.database, { source: { year: 2003, sizes: new Map(), full: new Map() } }).nations, ['Holland']);
+});
+
+// Australia moves to Asia on 1 January 2006. A game with changing rules that starts by 2005/06 keeps its Oceania body all the
+// same (src/recomp_rt/win/season_intl.c rt_discipline_oceania_body); without it the load stopped (ruling_body 116).
+test('Australia in Asia has the rule body of Oceania in a career that began before the move, with changing rules', () => {
+  const oceania = (season, adding = ['Australia'], byte = 0) => {
+    const file = new SaveFile(career({ season }).bytes), nation = file.read('nation.dat');
+    nation.fill(0, 2 * 290 + 4, 2 * 290 + 30); nation.set(Buffer.from('Australia'), 2 * 290 + 4); nation[2 * 290 + 0x11c] = byte;   // was South Korea, in Asia
+    return selection(file, nationsOf(file), new Set(adding))('Oceania');
+  };
+  assert.deepEqual([oceania([2001, 1]), oceania([2005, 1]), oceania([2006, 1]), oceania([2001, 0]), oceania([2001, 1], [])], [true, true, false, false, false]);
+  assert.equal(oceania([2001, 1], [], 2), true, 'a career that has Australia already');
 });
 
 // C420: a part shorter than its count in index.dat. The game refuses such a save at the load (0x767d3c for the past

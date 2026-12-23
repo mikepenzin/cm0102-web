@@ -10,7 +10,7 @@ ONE=1: the clicks leave one nation (England off, another on), so the steps stay 
 import os, sys, shutil, tempfile
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 sys.path.insert(0, os.path.join(R, "tests", "fixtures")); sys.path.insert(0, os.path.join(R, "tests", "smoke"))
-import fixtures, smoke_run
+import fixtures, smoke_run, engine_runs
 DUMP=os.environ.get("MKDUMP")
 prog, game, out = sys.argv[1:4]; clicks=[]; sets=[("changing_rules","off")]
 a=sys.argv[4:]
@@ -34,7 +34,7 @@ if clicks and not os.environ.get("ONE"):
 steps=[s+" 1500000" if s in ("wait typing","wait first-news") else s for s in steps]
 work=tempfile.mkdtemp(prefix="mk-",dir=os.path.dirname(out)); user=os.path.join(work,"user"); os.makedirs(user)
 fixtures.write_settings(user,"classic",sets)
-r,took=fixtures.run(prog,game,"classic",user,smoke_run.scaled_steps("classic",work,steps),{"RECOMP_SAVE_AFTER_DAYS":"0"},2400)
+r,took=fixtures.run(prog,game,"classic",user,smoke_run.scaled_steps("classic",work,steps),{"RECOMP_SAVE_AFTER_DAYS":"0","RECOMP_RULES_TABLE":engine_runs.rules_table(prog)},2400)
 save=os.path.join(user,smoke_run.SAVE_NAME)
 if not os.path.exists(save): print(r.stderr[-3000:]); print("FAIL code",r.returncode); sys.exit(1)
 shutil.copyfile(save,out); print("saved",out,round(took),"s")
