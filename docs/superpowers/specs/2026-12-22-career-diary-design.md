@@ -857,7 +857,7 @@ leagues in one season (both are in the unit tests), and an iPhone.
     season's players come only in the summer, that seasons are not read yet ("open the career in Careers first": a phone
     with the game running reads nothing heavy by itself), or that the save could not be read. A season that another save
     here still has is not counted as lost. It waits 20 seconds at most, and not at all while the game saves.
-29. **The list is drawn in steps:** six careers at once, the rest a few at a time, and a career's row is worked out when it is
+29. **The list is drawn in steps:** five careers at once, the rest a few at a time, and a career's row is worked out when it is
     drawn (`ids()` and `row(id)` in place of `list()`), so that forty don't hold an iPhone up.
 30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
     the panel keeps to what is left above the on-screen keyboard, with Save note in view.

@@ -8,7 +8,7 @@ import { Strip } from './strip';
 import { whyOf, type Diary, type ListRow, type Status, type Why } from './types';
 import * as w from './words';
 
-const FIRST = 6, STEP = 6;
+const FIRST = 5, STEP = 6;
 
 @Component({
   selector: 'cd-list',
