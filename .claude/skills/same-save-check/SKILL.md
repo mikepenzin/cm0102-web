@@ -11,7 +11,7 @@ Rule (Q152): no feature may change the game's decisions while the player makes t
 
 Run from the repo with `G=/Users/max/Projects/cm0102/clean-3968`:
 
-- `python3 tests/smoke/smoke_run.py build/cm0102_recomp $G --same-save --save start.sav` (load start.sav, holiday, save 14 days later)
+- `python3 tests/smoke/smoke_run.py build/cm0102_recomp $G --same-save --save start.sav` (load start.sav, holiday, save 14 days later). Give the bare name, with the folder in `FIXTURES_DIR`: with a path, `history-q48-off` fails, because the script knows its accepted rows by the name `start.sav`
 - the same with `--save prematch.sav`
 - `--same-save` without `--save` (a new game)
 - `--match` (prematch.sav, the Basel friendly, widescreen)

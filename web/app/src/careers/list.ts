@@ -68,7 +68,7 @@ const FIRST = 5, STEP = 6;
       <p class="small cd-looking" role="status">{{ s.looking ? w.reading(s.looking.done, s.looking.of) : t('Reading your saves…') }}</p>
     } @else if (!ids().length) {
       <p class="cd-none">{{ t('No careers yet') }}</p>
-      <p>{{ t('A career comes in by itself when its first season ends, a little after you save the game.') }}</p>
+      <p>{{ t('A career comes in by itself when its first season ends and the game has written the final table, a little after you save the game.') }}</p>
       <p class="small">{{ t('Have a save from the PC game? Upload it under Saves, and its finished seasons come in too.') }}</p>
     }
 

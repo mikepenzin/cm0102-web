@@ -107,9 +107,12 @@ const WEB = path.resolve(__dirname, '..');
         out.whole = { all, largest: Math.max(0, ...reads) };
         vault.settle(node);
         // A new version of the save (the game opens it to write it anew, O_TRUNC): the old pieces are not served.
+        out.stores = [vault.stores(name)];
         vault.openForGame(node, 577);
         FS.writeFile(name, make(3));
+        out.stores.push(vault.stores(name));
         await vault.persist();
+        out.stores.push(vault.stores(name), vault.stores('/user/None.sav'));
         const w2 = vault.openForGame(FS.lookupPath(name).node, 0);
         if (w2) await w2;
         out.newVersion = await read(0, 1000, 3);
@@ -479,6 +482,8 @@ const WEB = path.resolve(__dirname, '..');
     const MB = 1 << 20, SIZE = 18 * MB + 123;
     check('no error', !r.error, r.error ?? '');
     // One byte is read at the open, to see that the browser can still read the record (an unreadable one fails the open).
+    check('stores: a save is in the vault, not its newer version until the round stored it, nor a file that is not there',
+      JSON.stringify(r.stores) === '[true,false,true,false]', JSON.stringify(r.stores));
     check('a save opened to be read: nothing is loaded from the storage but one byte', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && JSON.stringify(r.opened.storageReads) === '[1]', JSON.stringify(r.opened));
     check('its header (270 KB) comes with one piece of at most 4 MB, not the whole 18 MB',
       r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + 1, JSON.stringify([r.header, r.afterHeader]));

@@ -3,7 +3,7 @@
 
 Usage:
     python3 tests/smoke/picker_check.py <cm0102_recomp> <game folder> <save>|new:<row> [--dir <fixtures folder>]
-        [--expect SLOT=Name]... [--never SLOT=Name]... [--keep <file>]
+        [--expect SLOT=Name]... [--never SLOT=Name]... [--keep <file>] [--limited] [--limit <n>] [--reserves]
 
 The run copies the save (from the fixtures folder, tests/fixtures/fixtures.py) into a new empty user folder
 and loads it. With new:<row> in place of a save, the run plays a new game (the smoke run's steps, England, 3.9.68)
@@ -21,6 +21,11 @@ Checks for each pick:
       fit / 20. The dump holds it as the sum of the key attributes x fit x 60 / their count, an integer;
       the table shows it divided by 1200.
     - no player with a fit below 10 plays while a free player, of any group, has 10 or more there (Q142)
+    - the squad keeps the limit of the next match on foreign, non-EU or older players (the dump's "limit" line, from the
+      game's own check 0x8cf880, and "counted" per candidate), and is the best inside it; with --limited a save
+      whose next match has no such limit, or where it changes nothing, fails;
+      --limit n plays that match's limit as n;
+      --reserves checks the picks for the reserves
     - no player is picked twice, and the subs come from the players left over
     - --expect DR=Warner: a slot of that label holds the player (full name or surname); --never: no such
       slot does. SAVE_CHECKS adds the checks of yeovil.sav and start.sav.
@@ -118,7 +123,7 @@ def parse(path):
     for line in open(path, encoding="latin-1"):
         f = line.rstrip("\n").split("\t")
         if f[0] == "pick":
-            cur = picks[int(f[1])] = {"masks": [int(m, 16) for m in f[2].split()], "cands": [], "team": []}
+            cur = picks[int(f[1])] = {"masks": [int(m, 16) for m in f[2].split()], "cands": [], "team": [], "limit": -1}
         elif f[0] == "cand":
             # cand, index, name, ratings (player data +0x0f to +0x19, hex), the 31 shown attributes, ability,
             # age, condition, first, fits..., values... (one per slot; -1: cannot)
@@ -130,6 +135,10 @@ def parse(path):
         elif f[0] == "staff":
             # staff, candidate index, staff id, staff count
             cur["cands"][int(f[1])].update(id=int(f[2]), count=int(f[3]))
+        elif f[0] == "counted":
+            cur["cands"][int(f[1])]["counted"] = 1
+        elif f[0] == "limit":
+            cur["limit"] = int(f[1])
         elif f[0] == "team":
             cur["team"] = [int(x) for x in f[1].split()]
         elif f[0] == "picked":
@@ -152,30 +161,32 @@ def add(a, b):
     return tuple(x + y for x, y in zip(a, b))
 
 
-def best_total(cands, slots, used):
-    """The best total of filling slots with the candidates not in used: a search over the subsets of
-    slots taken after each candidate (dynamic programming), independent of the runtime's method."""
+def best_total(cands, slots, used, limit=-1):
+    """The best total of filling slots with the candidates not in used, at most limit of them counted (-1: any number):
+    a search over the subsets of slots taken after each candidate (dynamic programming), independent of the runtime's
+    method."""
     n = len(slots)
     full = (1 << n) - 1
-    best = {0: (0, 0, 0, 0)}
+    best = {(0, 0): (0, 0, 0, 0)}          # (slots taken, counted players in them)
     for i, c in enumerate(cands):
         if i in used:
             continue
         nxt = dict(best)
-        for taken, total in best.items():
+        for (taken, counted), total in best.items():
+            more = counted + (c.get("counted", 0) if limit >= 0 else 0)
             for k, s in enumerate(slots):
-                if taken >> k & 1:
+                if taken >> k & 1 or more > max(limit, 0):
                     continue
                 kk = key(c, s)
                 if kk is None:
                     continue
-                t = taken | 1 << k
+                t = taken | 1 << k, more
                 cand = add(total, kk)
                 if t not in nxt or cand > nxt[t]:
                     nxt[t] = cand
         best = nxt
     result = None
-    for taken, total in best.items():
+    for (taken, _), total in best.items():
         empties = n - bin(taken).count("1")
         t = add(total, tuple(e * empties for e in EMPTY))
         if result is None or t > result:
@@ -191,8 +202,12 @@ def total(cands, team, slots):
     return t
 
 
+def counted_in(pick, slots):
+    return sum(pick["cands"][p].get("counted", 0) for p in (pick["team"][s] for s in slots) if p >= 0)
+
+
 def check_pick(kind, pick, expect, never):
-    masks, cands, team = pick["masks"], pick["cands"], pick["team"]
+    masks, cands, team, limit = pick["masks"], pick["cands"], pick["team"], pick["limit"]
     eleven, subs = list(range(min(11, len(masks)))), list(range(11, len(masks)))
     problems = []
     for c in cands:
@@ -211,11 +226,14 @@ def check_pick(kind, pick, expect, never):
             problems.append(f"{cands[p]['name']} cannot take slot {s} ({label(masks[s])})")
     if problems:
         return problems
-    got, want = total(cands, team, eleven), best_total(cands, eleven, set())
+    got, want = total(cands, team, eleven), best_total(cands, eleven, set(), limit)
     if got != want:
         problems.append(f"eleven total {got}, best possible {want}")
     in_eleven = {team[s] for s in eleven if team[s] >= 0}
-    got, want = total(cands, team, subs), best_total(cands, subs, in_eleven)
+    left = limit - counted_in(pick, eleven) if limit >= 0 else -1
+    if limit >= 0 and counted_in(pick, eleven + subs) > limit:
+        return problems + [f"{counted_in(pick, eleven + subs)} counted players in the squad, the next match allows {limit}"]
+    got, want = total(cands, team, subs), best_total(cands, subs, in_eleven, left)
     if got != want:
         problems.append(f"subs total {got}, best possible from the players left {want}")
     for s in eleven:
@@ -223,7 +241,8 @@ def check_pick(kind, pick, expect, never):
         if p < 0 or cands[p]["fit"][s] >= ABLE:
             continue
         for q, c in enumerate(cands):
-            if q not in in_eleven and c["value"][s] >= 0 and c["fit"][s] >= ABLE:
+            swap = c.get("counted", 0) - cands[p].get("counted", 0)       # counted players that the change adds
+            if q not in in_eleven and c["value"][s] >= 0 and c["fit"][s] >= ABLE and (limit < 0 or swap <= left):
                 problems.append(f"{cands[p]['name']} plays {label(masks[s])} at fit {cands[p]['fit'][s]} "
                                 f"while {c['name']} (fit {c['fit'][s]}) is free")
     if kind == 1:
@@ -252,15 +271,23 @@ def show(kind, pick):
             print(f"  {label(masks[s]):5} (empty)")
             continue
         c = cands[p]
-        print(f"  {label(masks[s]):5} {c['name'][:26]:26} {c['fit'][s]:>3} {c['ability']:>4} {c['value'][s] / 1200:>6.1f}")
+        print(f"{'*' if c.get('counted') else ' '} {label(masks[s]):5} {c['name'][:26]:26} {c['fit'][s]:>3} {c['ability']:>4} {c['value'][s] / 1200:>6.1f}")
 
 
 def main(argv):
     args = argv[1:]
+    env, limited = {}, "--limited" in args
+    args = [a for a in args if a != "--limited"]
     folder, keep, expect, never, rest = fixtures.DEFAULT_DIR, None, [], [], []
     i = 0
     while i < len(args):
-        if args[i] in ("--dir", "--keep"):
+        if args[i] == "--reserves":
+            env["RECOMP_PICK_RESERVES"] = "1"
+            i += 1
+        elif args[i] == "--limit":
+            env["RECOMP_PICK_LIMIT"] = args[i + 1]
+            i += 2
+        elif args[i] in ("--dir", "--keep"):
             if args[i] == "--dir":
                 folder = args[i + 1]
             else:
@@ -296,7 +323,7 @@ def main(argv):
         fixtures.write_settings(user, "classic", [])
         dump = os.path.join(work, "pick.txt")
         steps = smoke_run.scaled_steps("classic", work, load) + ["600000 quit"]
-        r, took = fixtures.run(program, game, "classic", user, steps, {"RECOMP_PICK_CHECK": dump}, 900)
+        r, took = fixtures.run(program, game, "classic", user, steps, {"RECOMP_PICK_CHECK": dump, **env}, 900)
         if not os.path.exists(dump) or r.returncode != 0 or "picker check of club" not in r.stderr:
             print(r.stderr[-2000:])
             print(f"FAIL: no complete pick dump (code {r.returncode})")
@@ -320,6 +347,17 @@ def main(argv):
     if sorted(picks) != [1, 2, 3]:
         print(f"FAIL: picks {sorted(picks)} in the dump")
         failed += 1
+    for kind in sorted(picks):
+        pick = picks[kind]
+        n = len(pick["masks"])
+        inside = counted_in(pick, range(n))
+        free = best_total(pick["cands"], list(range(11)), set())
+        cost = free != total(pick["cands"], pick["team"], list(range(11)))
+        print(f"{KINDS[kind]}: {inside} counted players, the next match allows {pick['limit']}; the best eleven "
+              f"{'gives way to it' if cost else 'fits in it'}")
+        if limited and (pick["limit"] < 0 or sum(c.get("counted", 0) for c in pick["cands"]) <= pick["limit"]):
+            print("FAIL: --limited, and no limit that matters")
+            failed += 1
     if not picked:
         print(f"FAIL: Pick best team stored {picked} players")
         failed += 1

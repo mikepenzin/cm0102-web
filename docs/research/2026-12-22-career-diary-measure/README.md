@@ -47,3 +47,18 @@ the season, and the second 2003 differs. On 11 July the players' records of the 
 whole, no trophy unplaced, 34 titles for 35 league tables (the first half of Argentina's second division has none), each at the
 right club. 88 seasons have more
 league matches than the table (play-offs), none has fewer. This save showed the two tables a season of Argentina.
+
+**Every nation** (23 December 2026), 2001/02, some to 2003, each played by the native engine: England, Scotland, Wales, Northern
+Ireland, Ireland, Belgium, Holland, Germany, France, Spain, Portugal, Italy, Greece, Turkey, Croatia, Poland, Russia, Denmark,
+Norway, Sweden, Finland, Argentina, Brazil, the United States, Japan, South Korea and Australia. For each league: the finishes
+against the final table, the rows a club has in a season, and `trophies.mjs`: 0 wrong. What is special, by nation:
+
+| Nation | What the save has |
+|---|---|
+| Argentina | two tables a season, two titles in the first division |
+| Brazil | state championships with the year they end in; two tables in one spring in two states |
+| Croatia | no finishes when two neighbours of the table are level on points |
+| Poland | 2001/02: finishes after the autumn's groups, none in May |
+| Turkey | third level: two phases, each with a table and a finish |
+
+All others: one row a club and season, and a finish with the final table's place. Not played: a first season after 2001.

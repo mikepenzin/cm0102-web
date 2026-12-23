@@ -292,6 +292,13 @@
   /* The move card (loader.js, moveStep): at the top, in the middle. */
   .move-card { left: 50%; top: 16px; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); max-width: none; z-index: 7; }
 
+  /* A save this browser did not keep (notkept.js): over the other cards and the tour, never held back by them. */
+  .notkept-card { z-index: 9; border-color: var(--bad); }
+  .notkept #tour { display: none; }
+  .notkept-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: min(200px, 30vh); overflow-y: auto; }
+  .notkept-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 0; }
+  .notkept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; } .notkept-list button { flex: none; }
+
   /* The boxes over the game: start, progress, errors. */
   #overlay { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px;
     background: radial-gradient(ellipse at center, rgba(11, 13, 16, .82), rgba(11, 13, 16, .96)); overflow: auto; }
@@ -1084,7 +1091,21 @@
     background: linear-gradient(90deg, var(--line) 0 38%, transparent 38% 44%, var(--line) 44% 70%, transparent 70%) 10px 12px / calc(100% - 20px) 8px no-repeat; }
   .scout-held { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--r); color: var(--text); }
   .scout-held p { margin: 0 0 8px; }
-  #editor-home { overflow: auto; min-height: 0; }
+  /* Squad Hub's start, as the other windows: a long list of saves or databases scrolls on its own, so both headings and
+     the buttons stay in view; the whole start scrolls when even short lists leave it too little room. The sections are
+     no boxes, so that the lists are what shrinks. (flex: dialog > * has none, and the start then ran out of the window.) */
+  #editor-home:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+  #editor-home > section { display: contents; }
+  #editor-home > section > * { flex: none; }
+  #editor-home .ed-files { margin-top: 0; }
+  #editor-home .ed-files > * { flex: none; }
+  #editor-home .ed-files:has(> :nth-child(4)) { flex: 0 1 auto; min-height: 150px; overflow: auto; }   /* at its end the finger moves the start on */
+  /* Too low for that (a phone sideways): the saves and the databases side by side, each scrolls. */
+  @media (max-height: 480px) and (min-width: 560px) {
+    #editor-home:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; overflow: hidden; }
+    #editor-home > section { display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #editor-home .ed-files:has(> :nth-child(4)) { min-height: 0; overflow: visible; }
+  }
   #editor-home .row { flex-wrap: wrap; }
   #editor-new-name { min-width: 0; flex: 1 1 12em; }
   /* No player picked yet: say what the pane is for, not an empty half of the dialog. */
@@ -1135,8 +1156,8 @@
     .ed-body { grid-template-columns: 1fr; }
     .ed-body.detail .ed-list { display: none; } .ed-body:not(.detail) .ed-form { display: none; }
     .ed-title .ed-back { display: inline-flex; }
-    /* A phone: one short head (no title, the file's name on one line, small buttons), and one way back: from a
-       player, the form's own "← Players"; the Editor's start is a step further. */
+    /* A phone: one short head (the file's name on one line, small buttons), and one way back: from a player, the
+       form's own "← Players"; the Editor's start is a step further. */
     .ed-head { flex-wrap: nowrap; }
     .ed-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
     .ed-head .spacer { display: none; }
@@ -1146,6 +1167,15 @@
     .ed-attrs .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
     /* The Scout on a phone: the filters and the matches scroll as one, so the matches have the height. */
     #editor-scout:not([hidden]) { overflow: auto; } #scout-results { overflow: visible; flex: none; }   /* its own height: the pane scrolls */
+  }
+  /* A phone upright, a file open: no room for all on one line. First the way back, Save and Close; under them the file's
+     name, whole, with Season review or Back to the game. Sideways one line has room, and the players need the height. */
+  @media (max-width: 560px) {
+    #editor:has(.ed-body:not([hidden])) .ed-head { flex-wrap: wrap; row-gap: 4px; }
+    #editor:has(.ed-body:not([hidden])) .ed-head::before { content: ''; order: 1; flex: 0 0 100%; }   /* the line break */
+    #editor:has(.ed-body:not([hidden])) .ed-head h2 { order: 2; flex: 1 1 45%; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+    #editor:has(.ed-body:not([hidden])) .ed-head :is(#editor-review, #editor-back-game) { order: 2; margin-left: auto; }
+    #editor:has(.ed-body:not([hidden])) .ed-head .spacer { display: block; }
   }
   .promo .link { color: var(--accent); }
   details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
@@ -1271,6 +1301,7 @@
     </div>
     <div id="draw-card" class="consent-card draw-card" role="dialog" aria-live="polite" hidden></div>
     <div id="move-card" class="consent-card move-card" role="dialog" aria-live="polite" hidden></div>
+    <div id="notkept-card" class="consent-card move-card notkept-card" role="alertdialog" aria-live="assertive" aria-labelledby="notkept-card" hidden></div>
     <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
       <p><b id="stats-notice-title" data-t>Usage statistics and your account</b> <span id="stats-notice-text"></span></p>
       <div class="row"><button id="stats-notice-ok" data-t>OK</button>

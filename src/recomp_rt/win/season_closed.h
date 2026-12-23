@@ -32,7 +32,8 @@ typedef struct {
 const char *season_closed_league(const char *division);
 
 /* 1 when the table decides the clubs of the league in the season. The A-League starts in 2005/06: the National Soccer
- * League of the seasons before keeps the clubs of its database. */
+ * League of the seasons before keeps the clubs of its database. The MLS starts in 2002: the 2001 edition is the
+ * original's form, which takes exactly 12 clubs (UsaMls::create_table 0x908560). */
 int season_closed_active(const char *league, int season);
 
 /* 1 for a club of the league from another nation (New Zealand in the A-League). A database can hold it under that

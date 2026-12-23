@@ -26,13 +26,15 @@ const save = await fakeSaveGame(['Alessandro', 'Gianluigi', 'Pavel', 'Filippo', 
   { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Mike', second: 'Penzin' }] });   // the Scout's stars and "Shortlist for"
 const errors = [], cut = [];
 // The labels whose text does not fit, and the ones out of the window (left or right).
-const SEL = '#bar > button, #bar > a, #bar > button span, #bar > a span, #status, .tabs button, dialog[open] .row button, dialog[open] .row a.button, dialog[open] h2, #tour, #tour button, #type-chip';
+const SEL = '#bar > button, #bar > a, #bar > button span, #bar > a span, #status, .tabs button, dialog[open] .row button, dialog[open] .row a.button, dialog[open] h2, dialog[open] .ed-head button, #tour, #tour button, #type-chip';
 const notFitting = (sel) => [...document.querySelectorAll(sel)].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden').flatMap((el) => {
   const r = el.getBoundingClientRect(), name = `${el.id ? `#${el.id}` : el.tagName.toLowerCase()} "${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
   const out = [];
   // A bar button's box is its icon's when the label is hidden (a phone): its label, the span, is checked for text.
   if (!el.matches('#bar > button, #bar > a') && el.scrollWidth > el.clientWidth + 1 && !/auto|scroll/.test(getComputedStyle(el).overflowX)) out.push(`${name}: text cut (${el.scrollWidth} > ${el.clientWidth})`);
   if (r.left < -1 || r.right > innerWidth + 1) out.push(`${name}: out of the window (${Math.round(r.left)}..${Math.round(r.right)} of ${innerWidth})`);
+  const d = el.closest('.ed-head') && el.closest('dialog').getBoundingClientRect();
+  if (d && (r.left < d.left || r.right > d.right)) out.push(`${name}: over the edge of its window (${Math.round(r.left)}..${Math.round(r.right)} of ${Math.round(d.left)}..${Math.round(d.right)})`);
   return out;
 });
 
