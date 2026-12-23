@@ -3,13 +3,15 @@
 // each finished season the first time it sees it, with the day. Cheap: a save not changed since its last look is
 // skipped; a changed one is read light (its managers and seasons, a few MB, as the Saved games row reads it), and only
 // a save with a season the ledger has not seen is opened whole and only those seasons are reviewed (career.js review).
-// One look at a time, never during a save: the page calls soon() after a save, which waits a while first.
+// One look at a time (in turn with the Career diary's, lookqueue.js), never during a save: the page calls soon() after a
+// save, which waits a while first.
 //
 // Where it is kept: in this browser (localStorage, as the page's other small records: it survives reloads; clearing
 // the browser's data for the site starts it again from that day), and for an account with Cloud Saves in the cloud too
 // (/api/yearledger, cloud.mjs: one record per account), merged both ways, per season the earliest day winning, so every
 // device of the account tells the same year.
 import { openSeasons } from './career.js';
+import { lookQueue } from './lookqueue.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
 import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
@@ -63,7 +65,8 @@ function careersIn(career) {
 // giveWay(): lets the page draw and answer between two parts of a long fill (fillFrom).
 export function createYearLedger({ FS, readBlob, dir, storage = null, log = () => {}, now = () => Date.now(), account = null,
   openLight = (blob) => openSeasons(blob, { marks: true }), fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
-  saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), giveWay = () => new Promise((r) => { setTimeout(r); }) } = {}) {
+  saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), queue = lookQueue,
+  giveWay = () => new Promise((r) => { setTimeout(r); }) } = {}) {
   // What is kept here, per account: { ledger, looked: { save name: "size:mtime" }, marks: { saves, cloud } } (looked and
   // marks: this device's, never sent). marks: whether this browser has, since the careers have marks (yearledger.js),
   // looked at every save once and merged once with the cloud: until then each save is read again, and a career told
@@ -152,9 +155,13 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
   }
   function run({ cloud = false } = {}) {
     chain = chain.then(async () => {
-      if (!(await notSaving())) { log('page: year ledger: the game kept saving; the next look tries again'); return; }
-      const mine = epoch;
-      const added = await look().catch((e) => { log(`page: year ledger: ${e?.message ?? e}`); return 0; });
+      let mine = epoch;
+      const added = await queue.run(async () => {
+        if (!(await notSaving())) return null;
+        mine = epoch;
+        return look();
+      }).catch((e) => { log(`page: year ledger: ${e?.message ?? e}`); return 0; });
+      if (added === null) { log('page: year ledger: the game kept saving; the next look tries again'); return; }
       if (mine === epoch && cloudOn && (cloud || added || cloudBehind)) {
         await syncCloud().catch((e) => { cloudBehind = true; log(`page: year ledger: cloud: ${e?.message ?? e}`); });
       }

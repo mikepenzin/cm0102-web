@@ -309,6 +309,17 @@ RT_WRAP(007ca7a0, cups_pol_lge_cup)
     if (!rt_unwinding) table_made(self, stage, count);
 }
 
+/* The Polish Cup: PolCup 0x7c8040 (slot +0x3c of vtable 0x96e2c0; no table for a stage other than 0xff, 0x7c804a;
+ * slot 10 is Cup's 0x5a8f60). The class plays the round of 16 to the final over two legs (0x7c8328, 0x7c83cb,
+ * 0x7c846c, 0x7c8511), the real cup so only in some seasons (docs/research/rules-0.6.0/pol.tsv). */
+void o_007c8040(void);
+RT_WRAP(007c8040, cups_pol_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_007c8040();
+    if (!rt_unwinding) table_made(self, stage, count);
+}
+
 void o_00592510(void);
 RT_WRAP(00592510, cups_fin_cup)
 {

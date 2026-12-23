@@ -5,13 +5,14 @@ import { openModal } from '../modal.js';
 
 const fake = (open = false) => {
   const calls = [];
-  return { open, tabIndex: 0, calls, showModal() { this.open = true; calls.push('showModal'); }, focus(o) { calls.push(['focus', o?.preventScroll]); } };
+  return { open, tabIndex: 0, calls, showModal() { this.open = true; calls.push('showModal'); }, focus(o) { calls.push(['focus', o?.preventScroll]); },
+    dispatchEvent: (e) => { calls.push(e.type); } };
 };
 
 test('openModal: opens, then the dialog itself takes the focus (tabindex -1), without scrolling', () => {
   const d = fake();
   openModal(d);
-  assert.deepEqual(d.calls, ['showModal', ['focus', true]]);
+  assert.deepEqual(d.calls, ['showModal', ['focus', true], 'cm-opened'], 'and its parts are told (onModal)');
   assert.equal(d.tabIndex, -1);
 });
 

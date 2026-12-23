@@ -1,7 +1,7 @@
 // The state of a cause, the version of its fix, and a cause that opens again (causestate.mjs). Made-up versions only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addVersion, causeRows, fixOf, hasFix, ownState, reportState } from '../causestate.mjs';
+import { addVersion, causeRows, fixLive, fixOf, hasFix, ownState, reportState } from '../causestate.mjs';
 
 const T = Date.parse('2026-12-01T00:00:00Z'), H = 3600e3;
 const iso = (h) => new Date(T + h * H).toISOString();
@@ -158,4 +158,11 @@ test('a fix named by an engine build is in that build wherever it runs', () => {
   assert.equal(hasFix(fix, from(60, { release: rel(6) }), all), 'has', 'another release with the same engine');
   assert.equal(hasFix(fix, from(80, { release: rel(7) }), all), 'has');
   assert.equal(hasFix(fix, from(60, { release: rel(4) }), all), 'lacks', 'an old tab');
+});
+
+test('a fix named by an engine build is live once a live version has that build', () => {
+  const p = V(5, 25, { on: 'preview' }), all = { list: [...list, p] }, fix = fixOf(eng(25), all, null, T).fix;
+  assert.equal(fixLive(fix, all), false);
+  all.list.push(V(6, 50, { e: 25 }));
+  assert.equal(fixLive(fix, all), true);
 });

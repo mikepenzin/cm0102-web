@@ -426,6 +426,15 @@ export async function storedFirst(FS, path) {
   try { await vaultRef.persist({ force: true }); } catch { /* it stays in memory: read from there */ }
 }
 
+// The save's stored copy, a Blob read from the browser's disk (one still in the engine's memory is stored first), or null:
+// it is in memory only, and a read of it would copy it whole (diarybook.js).
+export async function storedBlob(FS, path) {
+  await storedFirst(FS, path);
+  let node = null;
+  try { node = FS.lookupPath(path).node; } catch { return null; }
+  return vaultRef && isAway(node) ? vaultRef.blob(path) : null;
+}
+
 export function readBlobNow(FS, path) {
   let node = null;
   try { node = FS.lookupPath(path).node; } catch { /* not this FS */ }

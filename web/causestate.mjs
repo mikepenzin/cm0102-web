@@ -73,6 +73,12 @@ export function hasFix(named, report, versions) {
   return /^[0-9a-z]{6,10}$/.test(build) && than && parseInt(build, 36) < parseInt(than, 36) ? 'lacks' : 'unknown';
 }
 
+// Whether players on the site have the fix: a version with it was live. A fix with no version said counts as there.
+export function fixLive(fix, versions) {
+  if (!fix) return true;
+  return (versions?.list ?? []).some((v) => v.live != null && (fix.next ? v.live > fix.at : inFix(fix, v))) || (!fix.next && fix.live != null);
+}
+
 // The admin's last decision about a cause, and whether it opened again since.
 export function decisionOf(record) {
   const history = record?.history ?? [], reopened = history.at(-1)?.auto ? history.at(-1) : null;
@@ -91,17 +97,20 @@ export function ownState(entry, list = []) {
   return { own: last, past: list.slice(0, -1) };
 }
 
-// A report's state: the newest decision, its own or its cause's. { state, back?, again? }: back: it came from a version
-// with the fix; again: it came after the fix, and whether its version has it cannot be told.
+// A report's state: the newest decision, its own or its cause's. { state, back?, again?, soon? }: soon: fixed, and the
+// version with the fix is not live yet; back: it came from a version with the fix; again: it came after the fix, and whether
+// its version has it cannot be told.
 export function reportState(report, own, record, versions) {
   const { decision, reopened } = decisionOf(record);
   // own.cause: written for the whole cause: its record says more.
   if (!decision || (own && own.at >= decision.at && !(own.cause && own.at === decision.at))) return { state: own?.state ?? 'open' };
-  if (decision.state !== 'fixed' || report.at <= decision.at) return { state: decision.state };
+  if (decision.state !== 'fixed') return { state: decision.state };
+  const fixed = { state: 'fixed', ...(fixLive(decision.fix, versions) ? {} : { soon: true }) };
+  if (report.at <= decision.at) return fixed;
   const h = hasFix(decision.fix, report, versions);
   if (h === 'has') return { state: 'open', back: true };
-  if (h === 'lacks') return { state: 'fixed' };
-  return reopened && report.at >= reopened.at ? { state: 'open' } : { state: 'fixed', again: true };
+  if (h === 'lacks') return fixed;
+  return reopened && report.at >= reopened.at ? { state: 'open' } : { ...fixed, again: true };
 }
 
 // The causes of the listed reports (rows: each with its state and cause) for the admin: how many, of how many people, when,
