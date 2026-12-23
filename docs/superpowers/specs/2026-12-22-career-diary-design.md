@@ -502,8 +502,8 @@ with no season finished, a small space where the club changes. It has a text for
 phone it wraps. The mouse or a tap shows a box's season, league and place.
 
 **The trophies** (the owner's wish of 23 December 2026, `docs/shots/career-diary/built/trophies/`): what a season won is a row
-of pictures instead of the gold words, the most important first, the league's among them. The mouse, the keyboard or a tap
-shows the name in a bubble (the next tap, Escape or scrolling closes it); a screen reader has the names always. The titles and
+of pictures instead of the gold words: the league's first, then the cups, the most important first. The mouse, the keyboard or a tap
+shows the name in a bubble under it (the next tap, Escape or scrolling closes it); a screen reader has the names always. The titles and
 cups in the totals open the trophy cabinet: each competition once, under its latest name, with how often it was won. Drawn by
 us, no logos. Without the pictures' file the names are there in words, the place in the strip.
 
