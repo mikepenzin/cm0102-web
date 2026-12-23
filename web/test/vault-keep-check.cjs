@@ -3,7 +3,8 @@
 // Chromium, or BROWSER=firefox, BROWSER=webkit (.github/workflows/vault-browsers.yml).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs
 const { createServer } = require('node:http');
-const { readFile } = require('node:fs/promises');
+const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const playwright = require('playwright');
 
@@ -26,11 +27,12 @@ const WHICH = process.env.BROWSER || 'chromium';
     console.log(`${good ? 'ok  ' : 'FAIL'} ${what}: ${JSON.stringify(got)}${good ? '' : `, not ${JSON.stringify(want)}`}`);
     ok &&= good;
   };
-  const browser = await playwright[WHICH].launch();
   try {
     // Each case in a storage of its own. run(kit): kit makes the user folder (as Emscripten's MEMFS) and visits of it.
     const run = async (body, arg) => {
-      const ctx = await browser.newContext();
+      // A profile on the disk: Playwright's usual context is a private window, where WebKit's IndexedDB takes no Blob.
+      const dir = await mkdtemp(join(tmpdir(), 'cm-keep-'));
+      const ctx = await playwright[WHICH].launchPersistentContext(dir);
       const page = await ctx.newPage();
       await page.goto(url);
       await page.evaluate(() => {
@@ -110,7 +112,7 @@ const WHICH = process.env.BROWSER || 'chromium';
         // The game's save, Save Safely on: temp_save_file.sav, the old one deleted, the rename.
         window.safely = (FS, path, data) => { FS.writeFile('/user/temp_save_file.sav', data); if (FS.nodes.has(path)) FS.unlink(path); FS.rename('/user/temp_save_file.sav', path); };
       });
-      try { return await page.evaluate(body, arg); } catch (e) { return `error: ${e.message.split('\n')[0]}`; } finally { await ctx.close(); }
+      try { return await page.evaluate(body, arg); } catch (e) { return `error: ${e.message.split('\n')[0]}`; } finally { await ctx.close(); await rm(dir, { recursive: true, force: true }); }
     };
 
     check('Save Safely on: a round too early for the new file leaves the old one', await run(async () => {
@@ -252,7 +254,6 @@ const WHICH = process.env.BROWSER || 'chromium';
       return out;
     }), ['ok', 1, 'QuotaExceededError', 1, 'QuotaExceededError', 1, true, 25, 'ok', { 'X.sav': 2 }, false, 11]);
   } finally {
-    await browser.close();
     server.close();
   }
   console.log(`${WHICH}: ${ok ? 'vault keep check: all ok' : 'vault keep check: FAILED'}`);
