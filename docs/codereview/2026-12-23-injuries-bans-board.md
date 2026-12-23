@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The difference to claude/squad-planner, on which it stands.
 
-**Verdict:** no finding. Ready once claude/hub-state and claude/squad-planner are in main and CI is green on the merged head; CI has not run on it.
+**Verdict:** at e6c60372: not yet, C339 (P3, one rule of the CSS). At 8d93f055 there was no finding.
 
 **Read:** the whole diff and web/unavailable.js; the original's words for the time left (0x7e5780 to 0x7e5949: the same limits, 1, 6, 9, 14, 28, 40, 365 and 450 days, and the same sums), and the addresses named in the review of the planner.
 
@@ -27,3 +27,20 @@ Nothing. It adds a view, shows no attribute, and says of the next opponent only 
 ## The old code beside the new
 
 It writes nothing.
+
+## Since then: 8d93f055 to e6c60372
+
+**Read:** hub-planner-tab.ts, the CSS of the tabs, i18n.js `apply`, editor.js `tabsHtml`, tabs-check.mjs, the merge of main f2d89afe (one conflict, in i18n-check.mjs).
+
+**Run here:** tabs (20), unavailable (42) and planner (47) checks: all ok. tabs-check once more in the real Chrome 109: all ok, and in the real Firefox 115: C339. editor-check twice, alone: all ok, so the one failure at the author's ("1 left in memory") did not show here; CI is green on this head.
+
+- **Where the Planner opens:** a player with Injuries and bans and without the squad starts with that view, Squad and its invitation beside it. With both locked, Squad first as before. A view that was chosen stays for the file. Nothing is out of reach.
+- A tab that is hidden stays hidden: the page's rule for `[hidden]` is `!important`.
+
+## C339: in Firefox 115 to 120 the names of the Online window's tabs stand out of line
+
+- Where: web/index.html, the rule `[role="tab"][data-label]:has(> span)::before, [role="tab"][data-label] > span { ... }`.
+- What goes wrong: those Firefox versions do not know `:has()` (`CSS.supports('selector(:has(a))')` is false in 115), and a browser drops a whole rule when it does not know one of its selectors. So the part for `> span` is lost too, and the name stands on the bottom of its tab and not in the middle. When a name takes two lines it stands too high: in Portuguese on a laptop "Partidas" is up against the window's title, on a phone "Criar uma partida" is lower than its neighbours.
+- Severity: P3. All names can be read and pressed. Firefox 115 is the oldest we hold to.
+- How sure: run, tabs-check in the real Firefox 115 with its font whose bold is wider: Portuguese fails on the laptop and the phone, the other nine languages pass. With this machine's own font, whose bold is no wider, all pass.
+- Fix: no `:has()`. Two selectors that every browser knows, for example `[role="tab"][data-label] > span, #online .tabs [role="tab"]::before { grid-area: 1 / 1; align-self: center; }`: only Online's tabs have a span. Run with that added: all ten languages pass in Firefox 115, on both sizes. claude/angular-saving brings the two old browsers into CI; tabs-check could run there too.

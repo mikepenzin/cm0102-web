@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The difference to claude/hub-state bcc7d29f, on which it stands.
 
-**Verdict:** not yet: C337 and C338 (both P3). Two careers are told apart, a player is matched right, nothing is written. It cannot merge before claude/hub-state, and CI has not run on it.
+**Verdict:** at 3c4b88b7 C337 and C338 are Fixed, no finding open. It is not the head to merge: claude/injuries-bans-board comes into it first, and that merge gets a look and CI. At fc30043d: not yet, C337 and C338 (both P3).
 
 **Read:** squadread.js, squadchange.js, squadbook.js, squadworker.js, the change of savepieces.js, hub-progress.ts, row.ts, words.ts, loader.js, the research note.
 
@@ -40,6 +40,10 @@ Fixed in ae86eae2, tests first (four failed before the fix); the message became 
   one found lies too many seasons away, the tab opens on that pair and says so.
 - On my test career the number is 9,520 in all six seasons.
 
+### Reviewer verdict (23 December 2026): Fixed (ae86eae2)
+
+Run again with stand-in saves whose other career has another number of people: two, three and six of them, and the right pair is found each time, with 2 saves read. When the numbers are the same (hardly to be met), 3 are tried and the tab says how many were looked at, not that there is none.
+
 ## C338: some youth players are missing from their club after a season
 
 - Where: web/squadread.js, `facts` (`staffOf[d] = row`), and the same in `people` (`byPlayer.set(d, p)`).
@@ -59,6 +63,17 @@ Fixed in ae86eae2, test first (a retired row after the youth player's, both nami
   game, July 2002: 23 rows, 3 players of a club. Now none is left out and each has his attributes, and all six seasons still
   count as one career.
 - README also says now that two saves that went on from one count as one career (your small point).
+
+### Reviewer verdict (23 December 2026): Fixed (ae86eae2)
+
+Run on my career of August 2002: of the 6,832 players of 712 clubs none is missing (10 before), none without attributes, and the career is still one: 6,760 people of 6,760 with the same potential. The other game of the same data is still refused.
+
+## Since fc30043d, besides the two fixes (read at 3c4b88b7)
+
+- **The options in one way** (`gameHas`, loader.js): the running game's value, else the one kept; an option still locked counts as its default. The Planner says the same as before. Progress follows the running game now, and not settings.txt. The checks for hidden attributes and for Show attributes as: Hidden pass.
+- **The merges** of injuries-bans-board 8d93f055 and main 5159e72b keep both sides.
+- **Run here:** progress-check all ok (49), 119 unit tests of the reader and the diary pass; in the browser with the saves of 2001 and 2002: there in 1.4 s, nothing written, memory free after Close.
+- CI is red for one line, in unavailable-check: the bold tab, which injuries-bans-board e6c60372 puts right.
 
 ## Small points (no answer needed)
 
