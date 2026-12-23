@@ -38,13 +38,18 @@ export function accountGate({ current, apply }) {
 }
 
 // The managers and seasons of a save, read a piece at a time in the diary's worker (savepieces.js light): a Career with no more
-// than that. Not in career.js: the build of the Angular screens follows its imports, and a worker there. A reader that breaks off, or gives no answer in limit ms, fails with { broke: true }: no word on the save.
+// than that. Not in career.js: the build of the Angular screens follows its imports, and a worker there.
+// A reader that breaks off, gives no answer in limit ms, or is of another version than the page (its answer lacks something that
+// LightCareer uses) fails with { broke: true }: no word on the save.
+const LIGHT = ['kinds', 'years', 'tables', 'lands', 'clubs', 'comps', 'managers'];
 export async function openLight(blob, { limit = 5 * 60000, ...how } = {}) {
   const reader = readerOf(blob, how);
   let timer = null;
   try {
     const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('the reader gave no answer'), { broke: true })), limit); });
-    return new LightCareer(await Promise.race([reader.light(), late]));
+    const read = await Promise.race([reader.light(), late]);
+    if (!LIGHT.every((k) => read?.[k])) throw Object.assign(new Error('the reader is of another version'), { broke: true });
+    return new LightCareer(read);
   } finally { clearTimeout(timer); reader.end(); }
 }
 

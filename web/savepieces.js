@@ -556,15 +556,18 @@ export class SaveReader {
 
 // ---- Beside the page ----
 
-// The worker's side (diaryworker.js): one save, one call at a time. port: the worker's own global.
+// The worker's side (diaryworker.js): one save, one call at a time. port: the worker's own global. The page can be of another
+// version than this file: a call not known here is an error of the reader's (broke), no word on the save.
+const CALLS = ['look', 'read', 'light'];
 export function serve(port) {
   let reader = null;
   port.onmessage = async ({ data: { n, blob, call, args } }) => {
     try {
+      if (!CALLS.includes(call)) throw Object.assign(new Error('a call of another version'), { broke: true });
       if (blob) reader = SaveReader.open(blob);
       const r = await reader;
-      port.postMessage({ n, value: await (call === 'read' ? r.read(...args) : call === 'light' ? r.light() : r.look(...args)) });
-    } catch (e) { port.postMessage({ n, error: { key: e.key, vars: e.vars, text: String(e.message) } }); }
+      port.postMessage({ n, value: await r[call](...args) });
+    } catch (e) { port.postMessage({ n, error: { key: e.key, vars: e.vars, text: String(e.message), broke: e.broke } }); }
   };
 }
 
@@ -584,7 +587,7 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
     worker.onmessage = ({ data: { n, value, error } }) => {
       const w = waiting.get(n);
       answered = true; waiting.delete(n);
-      if (error) w?.fail(Object.assign(new Error(error.text), error.key ? { key: error.key, vars: error.vars } : {})); else w?.done(value);
+      if (error) w?.fail(Object.assign(new Error(error.text), { ...(error.key ? { key: error.key, vars: error.vars } : {}), ...(error.broke ? { broke: true } : {}) })); else w?.done(value);
     };
     // A worker that never started: its calls are done here. One that broke later (out of memory) is not tried again here.
     worker.onerror = (e) => {

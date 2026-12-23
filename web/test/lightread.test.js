@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openSeasons } from '../career.js';
 import { createYearLedger, LEDGER_KEY, openLight } from '../yearbook.js';
+import { readerOf, SaveReader, serve } from '../savepieces.js';
 import { brazil, builtSave, careerSave, halves } from './career-fake.mjs';
 import { memFS } from './memfs.mjs';
 
@@ -84,4 +85,35 @@ test('the year ledger keeps the same from it as from a whole read; a reader that
   const { l, of } = ledger({ openLight: async () => { asked++; throw Object.assign(new Error('the reader broke off'), { broke: true }); } });
   await l.refresh(); await l.refresh();
   assert.deepEqual([asked, of().looked, of().marks.saves], [6, {}, false]);
+});
+
+// The worker's files are fetched when a look begins: after a rollback, or in a tab that stayed open, they can be of another version.
+test('C287: a worker of another version is no word on the save: it is asked again at the next look', async () => {
+  const bytes = await careerSave(), worker = (answer) => () => { const w = { postMessage: ({ n, call }) => setImmediate(() => w.onmessage({ data: { n, ...answer(call) } })), terminate() {} }; return w; };
+  const light = await (await SaveReader.open(blobOf(bytes))).light();
+  const others = { 'one that answers with look()': () => ({ value: { g: 1, places: [] } }), 'nothing': () => ({ value: undefined }) };
+  for (const k of ['kinds', 'years', 'tables', 'lands', 'clubs', 'comps', 'managers']) others[`one without ${k}`] = () => ({ value: { ...light, [k]: undefined } });
+  for (const [label, answer] of Object.entries(others)) await assert.rejects(openLight(blobOf(bytes), { makeWorker: worker(answer) }), (e) => e.broke === true, label);
+  assert.equal((await openLight(blobOf(bytes), { makeWorker: worker(() => ({ value: light })) })).managers().length, light.managers.length);
+
+  const FS = memFS(), kept = new Map(); FS.writeFile('/user/a.sav', 'x'); FS.utime('/user/a.sav', 0, 1000);
+  let makeWorker = worker(others['one that answers with look()']);
+  const l = createYearLedger({ FS, dir: '/user', storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }, now: () => Date.parse('2026-12-23T12:00:00Z'), readBlob: async () => blobOf(bytes), openLight: (b) => openLight(b, { makeWorker }) });
+  await l.refresh();
+  assert.deepEqual(JSON.parse(kept.get(LEDGER_KEY) ?? '{"looked":{}}').looked, {});
+  makeWorker = () => null;
+  await l.refresh();
+  const { looked, ledger } = JSON.parse(kept.get(LEDGER_KEY));
+  assert.ok(looked['a.sav'] && Object.keys(ledger.careers).length);
+});
+
+test('C287: the worker gives no other answer for a call that it does not know', async () => {
+  const bytes = await careerSave(), port = {}, makeWorker = (rename) => () => { const w = { postMessage: (m) => port.onmessage({ data: { ...m, call: rename(m.call) } }), terminate() {} }; port.postMessage = (data) => w.onmessage({ data }); return w; };
+  serve(port);
+  assert.ok((await openLight(blobOf(bytes), { makeWorker: makeWorker((c) => c) })).managers().length);
+  for (const call of ['later', 'managers', 'constructor']) {
+    const r = readerOf(blobOf(bytes), { makeWorker: makeWorker(() => call) });
+    await assert.rejects(r.light(), (e) => e.broke === true && !e.key, call);
+    r.end();
+  }
 });
