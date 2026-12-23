@@ -62,3 +62,17 @@ the original's own form (0x8ff4c0, five groups of 10) had no clubs. Other later 
 The change: when a group has less than half of its real clubs, the clubs that the data itself has in the third tier fill the groups to
 their real sizes, the highest reputation first. A data set in its own season has 7 of 10 or more, so it is not touched. Played with the
 2025 data from 2009 and the 2023 data from 2002 into the next season: no box.
+
+## The Russian Cup: a top division two clubs short (fixed)
+
+**rus_cup..cpp 78** (0x7e93cf), the data of September 2022 started in 2008/09. This data ranks the Russian Premier and First Division below
+the six zones of the Second Division, so the club moves found no lower division to fill from: the Premier Division had 14 of 16, and
+RusCup::select_entrants 0x7e99a0 wants 48 clubs. The change (season_clubs.c, fill group 8): a division of a fixed count that has
+nothing below it takes the best clubs of the nation's divisions with no list. It also gives the First Division its 22nd club in 2004/05
+with this data, where the game was made before.
+
+## The Brazilian Série C of 2003: 33 clubs (fixed)
+
+**Database..cpp 13471** (0x53b964), the data of 2023 started in 2003/04. The 28 groups of 2003 need 56 clubs. With 33 the season took one
+table, whose 33 rounds have no dates, and so the class's own groups of 7, with empty places. The change (season_bra_third_smaller): with
+32 to 55 clubs this season plays the 16 groups of 2004. Played to the end of 2003 and into 2004: two clubs went up, no box.

@@ -105,6 +105,12 @@ int season_bra_third_sizes(const BraThirdForm *f, int season, int n, int *size)
     return 1;
 }
 
+const BraThirdForm *season_bra_third_smaller(const BraThirdForm *f, int n)
+{
+    const BraThirdForm *next = season_bra_third_form(2003);
+    return f->groups > next->groups && n < f->groups * f->through && n >= next->groups * next->through ? next : NULL;
+}
+
 int season_bra_third_ties(const BraThirdForm *f, const BraThirdPhase *p, int *out)
 {
     /* group * 8 + place - 1, group A 0 to 3 and group B 8 to 11 */
