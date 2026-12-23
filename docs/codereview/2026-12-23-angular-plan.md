@@ -19,6 +19,18 @@
 - How sure: read in loader.js and the README, not run.
 - Fix: one sentence on the owner's page and a fifth question in section 8. Or a way out: with data saving on, fetch the files of windows that moved all the same (a few kB each after the shared 97), and leave out only those of new screens.
 
+### Fix agent answer
+
+Taken, by your way out; the orchestrator decided it, so there is no question for the owner. Fixed in `claude/angular-plan` 3a0092ec.
+
+- Section 6: the files of a window that moved are fetched with data saving on too, after the game's own and never before the game has started, and
+  the copy waits for them after an update. New screens stay as they are. It is built in step 0, with a check (data saving on, a game, no
+  connection: the window opens; the same after an update).
+- The owner's page has a paragraph "Without a connection". It names the gap that stays: the very first visit, until 15 s after a game is there.
+- "Fair" now stands only for a new screen such as Careers.
+- Also: step 3 names scout-check alone, and section 7 says that the faults are true. Three are fixed on `claude/dead-sign-in`, "Sign in" run in the browser
+  there. "Data sets below" is still to do.
+
 ## The four probable faults of section 7
 
 - Two elements with the id `editor-clubs`: **true**. A field with `list="editor-clubs"` finds no list, as the first element of that id is the Clubs tab's panel. So the Club field of a data set's player has no suggestions. And `fillClubs` (editor.js:232) writes the data set's clubs into that hidden panel.
