@@ -677,7 +677,8 @@ the player's words (500 characters; else the error's, with the names taken out),
 English. The answer is saved first and stays: a failed email is said in the box, which stays open to try again; `emailed` is
 kept with the answer and shown in the list. Two presses, or two servers, send one (`mailClaim`). The stop link
 (`/api/report/mail-off`, a sealed token; also a mail app's one click) asks on a GET, stops on a POST and can start them again;
-who stopped is in `reports/nomail.json` by account id until the account goes. The log names neither the address nor the player.
+who stopped is in `reports/nomail.json` by account id until the account goes: Stop in an email of a deleted account writes nothing, and the ids of accounts that a server
+of before deleted are cleared at each server's start and once a day (`tidy`). The log names neither the address nor the player.
 It needs `RESEND_API_KEY`, `CM_PUBLIC_URL` and `CM_SESSION_SECRET` (`CM_MAIL_FROM`, `CM_CONTACT` as for the others); without them the box
 says that the server sends none. Send to the developer says how an answer would come (Help, email, or none: a guest with the
 statistics off). The Errors tab: "Sent, not answered" (every state but No need to fix, the oldest first; its count is on the tab),

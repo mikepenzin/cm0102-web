@@ -20,6 +20,7 @@ async function fixture(t, { lang = 'en', on = true, playSite, contact = 'dev@exa
   const mail = { on, send: async (m) => { await mode.wait; if (mode.fail) { m.onFail(mode.fail); return false; } mails.push(m); return true; } };
   let address = 'player@example.com';
   const cloud = { userOf: (r) => ({ admin: { sub: '1', email: 'boss@example.com' }, player: { sub: '42', email: 'player@example.com' } })[r.headers.cookie] ?? null,
+    hasAccount: async (sub) => { if (mode.unread) throw new Error('the store has a bad moment'); return sub === '42' && Boolean(address); },
     adminIdentity: async (sub) => (sub === '42' && address ? { sub, email: address } : null), directReady: Promise.resolve(false), planOf: async () => null };
   cloud.liveUserOf = async (r) => cloud.userOf(r);
   const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, ...(playSite ? { playSite } : {}), contact, log: say });
@@ -145,6 +146,39 @@ test('the stop link: a GET only asks; a press or a mail app\'s one click stops; 
   assert.ok(!/42/.test(f.store.m.get('reports/nomail.json').toString()), 'nothing of a deleted account stays');
 });
 
+const stops = (f) => Object.keys(JSON.parse(f.store.m.get('reports/nomail.json')?.toString() ?? '{}'));
+test('Stop in an old email of an account that was deleted: the same page, and nothing is written (review C298)', async (t) => {
+  const f = await fixture(t), { key } = await f.report();
+  await f.answer({ key, text: 'Yes', email: true });
+  const link = f.base + /mail-off\S+/.exec(f.mails[0].text)[0].replace(/^/, '/api/report/');
+  const press = async (on = '0') => { const r = await fetch(link, { method: 'POST', body: new URLSearchParams({ on }) }); return [r.status, await r.text()]; };
+  // Whether the account is there cannot be read: the stop is written, so no email goes on a guess.
+  f.mode.unread = true;
+  assert.match((await press())[1], /Stopped/); assert.deepEqual(stops(f), ['g:42']);
+  f.mode.unread = false;
+  await f.stats.forget('42'); f.gone();
+  const [status, page] = await press();
+  assert.equal(status, 200); assert.match(page, /Stopped: no more emails with answers\./);
+  assert.deepEqual(stops(f), []);
+  assert.equal((await press('1'))[0], 200); assert.deepEqual(stops(f), []);
+});
+test('an account deleted by a server that does not know the list: its id goes at the next tidy-up, the others stay (review C298)', async (t) => {
+  const f = await fixture(t);
+  await f.stats.mailStop('42', true); await f.stats.mailStop('43', true);           // 43 is gone
+  f.mode.unread = true;
+  assert.equal(await f.answerMail.tidy(), 0); assert.deepEqual(stops(f), ['g:42', 'g:43'], 'not read: kept');
+  f.mode.unread = false;
+  assert.equal(await f.answerMail.tidy(), 1); assert.deepEqual(stops(f), ['g:42']);
+  assert.equal(await f.answerMail.tidy(), 0);
+  assert.ok(!f.logs.some((l) => /4[23]/.test(l)));
+});
+
+test('the mailer: a service that does not answer in time is given up, and the admin hears that it may have gone', async () => {
+  let why = '';
+  const fetch = (url, { signal }) => new Promise((ok, no) => { const hold = setTimeout(ok, 5000); signal.addEventListener('abort', () => { clearTimeout(hold); no(signal.reason); }); });
+  assert.equal(await createMailer({ apiKey: 'k', fetch }).send({ to: 'a@example.com', subject: 's', text: 't', timeoutMs: 50, onFail: (w) => { why = w; } }), false);
+  assert.match(why, /it may have gone all the same/);
+});
 test('the mailer: the log names no address when told so, also when the service says it back', async () => {
   const logs = [], fetch = async () => new Response('bad address someone@example.com', { status: 422 });
   let why = '';

@@ -1354,6 +1354,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: mailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
     playSite: (r) => (channel === 'preview' && r.channel !== 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
     langOf: async (sub) => { const b = await store?.getBuffer(`draw/entries/${sub}.json`); return (b && JSON.parse(b.toString()).lang) || 'en'; } }) : null;
+  if (answerMail) {
+    const tidy = () => answerMail.tidy().catch((e) => console.log(`answers by email: the stops of deleted accounts not looked for: ${e.message}`));
+    setTimeout(tidy, 90000).unref?.();
+    setInterval(tidy, 86400000).unref?.();
+  }
   console.log(answerMail?.on ? 'answers by email: on (an admin sends each)' : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,

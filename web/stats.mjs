@@ -1085,6 +1085,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   const noMailFile = sharedFile({ store, key: NO_MAIL, name: 'who stopped emails with answers', log, now });
   // Read fresh before each email: a stop counts at once. Not read: as stopped, for no email goes on a guess.
   const mailStopped = async (sub) => { try { return Object.hasOwn(await noMailFile.fresh(), `g:${sub}`); } catch { return true; } };
+  const mailStops = async () => Object.keys(await noMailFile.fresh()).map((id) => id.slice(2));
   const mailStop = (sub, stop) => noMailFile.change((all) => {
     if (Object.hasOwn(all, `g:${sub}`) === stop) return false;
     if (stop) all[`g:${sub}`] = new Date(now()).toISOString(); else delete all[`g:${sub}`];
@@ -1283,7 +1284,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, personReports, answers, setAnswer, mailClaim, mailDone, mailStop, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, personReports, answers, setAnswer, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

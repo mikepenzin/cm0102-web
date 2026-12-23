@@ -1044,7 +1044,7 @@ try {
     await b.close();
 
     // The player: the email's link opens Help on the answer; before a report is sent, the box says how an answer comes.
-    for (const [who, cookie_, want] of [['signed in', freeCookie, /you find the answer in Help, and it comes by email to the address of your account\./], ['signed out', null, /This report does not say who sent it|in Help, in this browser\. Sign in first, and it comes by email too\./]]) {
+    for (const [who, cookie_, want] of [['signed in', freeCookie, /you find the answer in Help, and it can come by email to the address of your account\./], ['signed out', null, /This report does not say who sent it|in Help, in this browser\. Sign in first, and it can come by email too\./]]) {
       const g = await browser.newContext({ viewport: { width: 1200, height: 800 } });
       if (cookie_) await g.addCookies([{ name: 'cm_session', value: cookie_.split('=').slice(1).join('='), url: BASE }]);
       const q = await g.newPage();

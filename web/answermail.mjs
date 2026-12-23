@@ -5,10 +5,11 @@ import { answerMail, answerStopPage } from './drawmail.js';
 import { dayIn, loaded, tOf } from './cloudend.mjs';
 
 const MAX_SAID = 500;                  // of the player's words in the email
+const SEND_MS = 30000;                 // less than the mark "on its way" is good for (stats.mjs MAIL_CLAIM_MS)
 const NO_WORDS = 'No error box: sent from Help';
 
 // stats: reportFile, mailClaim, mailDone, mailStop, mailStopped (stats.mjs). cloud: adminIdentity (the account's address, read
-// fresh). mail: mail.mjs. langOf(sub): the language of the site's emails to the account. links: { token(sub), sub(token) }, the stop link's.
+// fresh), hasAccount. mail: mail.mjs. langOf(sub): the language of the site's emails to the account. links: { token(sub), sub(token) }, the stop link's.
 // site: this site's address, where the stop link goes. playSite(report): where its player plays, for the link to Help: on another
 // site than this one the plain address, as that site may run a version whose page does not know /?help=answers.
 export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', log = () => {} }) {
@@ -32,7 +33,7 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
       const words = r.sent && r.note?.trim() ? r.note.trim() : r.message === NO_WORDS ? '' : withoutNames([r.message ?? ''])[0];
       const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text,
         helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
-      sent = await mail.send({ to: who.email, as: 'the player of a report', ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w) => { why = w; },
+      sent = await mail.send({ to: who.email, as: 'the player of a report', timeoutMs: SEND_MS, ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w) => { why = w; },
         headers: { 'List-Unsubscribe': `<${stopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
     } catch (e) { log(`answer mail: ${e.message}`); }
     const at = await stats.mailDone(key, sent);
@@ -46,8 +47,18 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
     if (!sub) return page(400, 'old');
     if (!post) return page(200, await stats.mailStopped(sub) ? 'stopped' : 'ask');
     const again = post.get('on') === '1';
+    // An account that was deleted (the link outlives it): done, and nothing of it is written again (review C298). Not read: written.
+    if (!await cloud.hasAccount(sub).catch(() => true)) return page(200, again ? 'started' : 'stopped');
     if (!await stats.mailStop(sub, !again)) return page(503, 'ask');
     return page(200, again ? 'started' : 'stopped');
   }
-  return { on, send, stopPage, stopped: (sub) => stats.mailStopped(sub) };
+  // The stops of accounts that are gone: a server of before this list deletes an account without its line here. How many went.
+  async function tidy() {
+    const gone = [];
+    for (const sub of await stats.mailStops()) if (!await cloud.hasAccount(sub).catch(() => true)) gone.push(sub);
+    for (const sub of gone) await stats.mailStop(sub, false);
+    if (gone.length) log(`answers by email: ${gone.length} stop${gone.length > 1 ? 's' : ''} of deleted accounts cleared`);
+    return gone.length;
+  }
+  return { on, send, tidy, stopPage, stopped: (sub) => stats.mailStopped(sub) };
 }

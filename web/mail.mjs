@@ -5,11 +5,11 @@ export function createMailer({ apiKey = null, from = 'CM 01/02 Web <draw@cm0102.
     on: Boolean(apiKey),
     // { to, subject, text, html?, headers? }: true when Resend took it. With html, text is the version for apps without
     // HTML. headers: more of the email's headers (List-Unsubscribe). as: whom the log names in place of the address.
-    // onFail(why): why it was not taken, without the address.
-    async send({ to, subject, text, html, replyTo, headers, as = to, onFail = () => {} }) {
+    // onFail(why): why it was not taken, without the address. timeoutMs: given up after that long.
+    async send({ to, subject, text, html, replyTo, headers, as = to, onFail = () => {}, timeoutMs = 0 }) {
       if (!apiKey) { log(`mail: not sent (no RESEND_API_KEY): "${subject}" to ${as}`); onFail('no key of the mail service'); return false; }
       try {
-        const r = await doFetch('https://api.resend.com/emails', { method: 'POST',
+        const r = await doFetch('https://api.resend.com/emails', { method: 'POST', ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
           headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
           body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(headers ? { headers } : {}) }) });
         if (!r.ok) {
@@ -20,7 +20,7 @@ export function createMailer({ apiKey = null, from = 'CM 01/02 Web <draw@cm0102.
         }
         log(`mail: "${subject}" sent to ${as}`);
         return true;
-      } catch (e) { log(`mail: "${subject}" to ${as} failed: ${e.message}`); onFail('the mail service was not reached'); return false; }
+      } catch (e) { log(`mail: "${subject}" to ${as} failed: ${e.message}`); onFail(e.name === 'TimeoutError' ? 'the mail service did not answer in time, so it may have gone all the same' : 'the mail service was not reached'); return false; }
     },
   };
 }

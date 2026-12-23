@@ -131,9 +131,9 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
 
   function answerWords() {
     const { signedIn = false, anon = false, mail = false } = answerBy();
-    if (signedIn) return mail ? t('If the developer answers, you find the answer in Help, and it comes by email to the address of your account.') : t('If the developer answers, you find the answer in Help when you are signed in.');
+    if (signedIn) return mail ? t('If the developer answers, you find the answer in Help, and it can come by email to the address of your account.') : t('If the developer answers, you find the answer in Help when you are signed in.');
     if (!anon) return t('This report does not say who sent it, so the developer cannot answer you. Sign in first to get an answer.');
-    return mail ? t('If the developer answers, you find the answer in Help, in this browser. Sign in first, and it comes by email too.') : t('If the developer answers, you find the answer in Help, in this browser.');
+    return mail ? t('If the developer answers, you find the answer in Help, in this browser. Sign in first, and it can come by email too.') : t('If the developer answers, you find the answer in Help, in this browser.');
   }
 
   function open({ message = '', where = '', files = [], shown = null } = {}) {
