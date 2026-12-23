@@ -502,6 +502,10 @@ _Avoid_: transparent line
 Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, and the Asking Price list of Set Transfer Status gets the same amounts. Off by default.
 _Avoid_: offer drop-down
 
+**No price complaints**:
+Option `no_price_complaints`: the players of a club a human manages no longer get upset about their asking price. In the original an unsettled player may think the club's valuation of him is unrealistic when the price is far above his value. Off by default. The row is "Any asking price" in the desktop's Options box.
+_Avoid_: valuation patch, happy players
+
 **Contract back**:
 Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. And in any contract talks, while no offer of yours waits for the player's answer, Offer Contract lets you choose the squad status again (the original keeps the first status of the talks, so a player with no interest in it can only be offered it again). Off by default.
 _Avoid_: re-offer, renegotiate, contract edit
