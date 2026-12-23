@@ -2,6 +2,9 @@
 
 Feature · In the game (options, off by default) · size M (a week or two) · folder `autosave-by-date`
 
+**Read first (23 December 2026):** the original has an Auto Save by date already (Game Settings, off by default), which writes over the
+player's save. The design that follows from it: `docs/superpowers/specs/2026-12-23-autosave-by-date-design.md`.
+
 ## What it gives
 
 The game saves itself on the first day of each month (or each week) of game time, to a slot of its own
