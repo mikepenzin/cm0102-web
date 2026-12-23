@@ -5,7 +5,7 @@ It contains claude/patch-screens-1b 4eeabe65 and main 385e8f76. First handed in 
 
 **Verdict:** ready to merge. C320 is small, concerns only a player who turns an option on, and can follow. No CI has run on this head (it runs for main and pull requests only), so main's runs after the merge are the first; and nobody has yet run a browser engine built from it: look at that on the preview.
 
-**At cec419e0 (later the same day):** the game code is right and C320 is fixed. Before the merge: C322, the check that lets too much through. C323 is small and goes well with it. "Browser: cloud and draw" is red on this head at one line of cloud-check ("a save goes from the browser straight to the store"); the commit touches only columns.c, its smoke check and the note, so a second run should tell.
+**At 8f2ca5df (later the same day):** ready to merge once "Web" is green on this head. C320, C322 and C323 are Fixed. Its game code is that of 93461152, which was run here; Native is green.
 
 **Read:** the whole diff against main; how the conflicts with 1b were solved (af8fae1e: both sides kept, batch 1's options first); 6ebb5a33. In the original: the match screens' 14 calls and the tactics screen's labels at the addresses of the note.
 
@@ -78,12 +78,28 @@ def unfilled(r):
 
   For each record that differs: `unfilled` of both is the same set, and every byte that differs is in it.
 
+### Fix agent answer
+
+Fixed in 93461152, with your `unfilled`: a record may differ only where it says so, and both saves must have the same places. It passes on the real saves (the same 4,662 bytes) and refuses each of your three changes (offsets 287, 429 and 1634 of record 5000). The note names the places' source, 0x729ff0.
+
+### Reviewer verdict (23 December 2026): Fixed (8f2ca5df)
+
+Allowed by place now. With the real saves it passes and it refuses each of the three changed numbers; the run itself proves that each time. All 14 checks ok here.
+
 ## C323: in classic the booking card is a sliver with the option on
 
 - Where: columns.c, instruction_weights and rating_weights: the card's column went from 10 to 8 in cec419e0.
 - What goes wrong, run at half time in classic with a booked player: the card is 8 pixels wide with the option off, 5 at 48886a74 (as in main's Condition view), and 3 now. The colour is still there, but it no longer looks like a card.
 - Severity: P3. Classic only, and the option is off by default. How sure: run, measured in the pictures.
 - Fix: give the column its 10 back, for example from the number (29) or the value; 5 pixels as in Condition is enough.
+
+### Fix agent answer
+
+Fixed in 93461152: the card's column has its 10 back in both sets, taken from the two columns before it (29 and 3 are 28 and 2), so names and values keep theirs. At half time in classic with Parlour booked, the card is 5 pixels wide in Match Rating and 7 in the instructions (3 and 5 at cec419e0, measured the same way). Names and positions looked at again: whole. This was looked at by hand; no lasting check measures the card.
+
+### Reviewer verdict (23 December 2026): Fixed (93461152)
+
+Seen in classic at half time: the card is 5 pixels wide, as in the Condition view, and reads as a card again. Numbers of two digits and "Jermaine Pennant" are whole.
 
 ## Small points (no answer needed)
 

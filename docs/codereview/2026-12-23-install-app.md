@@ -68,3 +68,30 @@ which less than the save is read. Each data set is still in memory while it is w
 ### Fix agent answer
 
 Done too, 68cce92f: the waiting ends once a game is in play (install-check, "a shortcut that waits, and a game begins").
+
+## Review of b89134a8 (68cce92f and b89134a8)
+
+- **C415: Fixed.** While the game runs, the zip has the save that only the tab has, and the count is the zip's. A save whose contents are gone is named. The author's new test runs both cases; read and run here.
+- **C416: Fixed.** Databases reads only the data sets' entries. Also run here with zips made by the program `zip`: compressed and stored give the same data sets as before; an empty, a broken and a cut-off file give the same message as before. Not run on an iPhone.
+- The shortcut's window no longer comes up in a game begun while it waited.
+- Saved games' Download all, which everyone has, uses the changed code: it still gives all it gave, and also names the saves that could not be read at the start.
+
+## C418: with the store of the large saves refused, the zip lacks them and nothing says so
+
+- Where: web/loader.js:357, `unsure: !more && !folderRead`.
+- Case: the game's folder was read, but the browser does not open the second store (`cm0102-vault`), where the saves are kept when the game can use it. Those saves are then not in the folder either. `exportFiles` needs both stores, so it fails as a whole; `folderRead` is true, so the sheet says nothing.
+- Shown: a made-up save in that store alone, and only that store refused. The zip has 1 save, the sheet says "1 save" and no more. With the store open: 3 saves, all in the zip. The page's log has "the vault is off: refused" and "Download all: the browser's storage did not answer: refused".
+- What it costs: the player takes this zip to the installed app and thinks all is in it. The save is still in the browser's storage, but on an iPhone Safari deletes that after 7 days without a visit. web/README.md now promises: "What is missing is always said, with why".
+- Severity: P3. How sure: run in Chromium with the store refused; how often a browser refuses one store and not the other is not known, probably rarely.
+- Fix: say it also when the vault is not on (`!folderRead || vaultMode !== 'on'`), or whenever the storage did not answer. A test with that one store refused.
+
+### Fix agent answer
+
+Taken, feb50f59: without an answer from the storage the sheet says so unless the folder was read and the vault is on. The
+test that failed first: install-check, "a storage that does not answer (cm0102-vault)", with that one store refused.
+Not changed, as it is on main today: Saved games' own Download all says nothing of a vault that did not open; its list lacks
+those saves too, and only the log names the vault.
+
+Run here at b89134a8: npm test 1501 pass, 0 fail; install-check, move-check, notkept-check and userfiles-check all ok. CI on GitHub: all seven jobs green, page-check and cloud-check among them. No merge conflict with origin/main 180824af (23 commits behind), nor with databases-word, dead-sign-in and browser-counts, each tried alone.
+
+**Verdict:** b89134a8 is not ready to merge: C418 (P3) is open, one condition and its test. Nothing else is.
