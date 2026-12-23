@@ -8,6 +8,7 @@
 #include "season_rules.h"
 #include "season_arg_cal.h"
 #include "season_sizes.h"
+#include "season_sco_pyramid.h"
 #include "season_closed.h"
 #include "season_closed_step.h"
 #include "season_sizes_rus.h"
@@ -1431,6 +1432,7 @@ RT_WRAP(00689c80, promote_relegate)
         if (exp_down != -1 && exp_down != moved_down) wr32(g_mem, cpu.esp + 4 + 4 * 5, 0xffu);
     }
     o_00689c80();
+    if (!rt_unwinding) season_sco_pyramid_exchange(lower);       /* League Two's 10th and the club that beat it */
 }
 
 /* ---- The size step (0.7.2 league sizes, slice 3, D13 and D18; season_size_step.h) ----
@@ -1713,7 +1715,7 @@ static int pool_division(uint32_t c, uint32_t now)
 
 /* The clubs with no division (or in a spare division) of the nation of record rec that the step may take into it:
  * the same clubs as the pool of size_step_run. */
-static int lone_pool(uint32_t rec)
+int season_sizes_free_clubs(uint32_t rec, uint32_t *out, int max)
 {
     uint32_t table = rd32(g_mem, CLUBS), nation = rd32(g_mem, rec + REC_NATION);
     int count = (int)rd32(g_mem, CLUB_COUNT), national_from = count - 2 * (int)rd32(g_mem, NATION_COUNT), n = 0;
@@ -1721,10 +1723,14 @@ static int lone_pool(uint32_t rec)
     for (int i = 0; readable(table) && i < count && i < national_from && !rt_unwinding; i++) {
         uint32_t c = table + (uint32_t)i * CLUB_SIZE, now = current_division(c);
         if (now && pool_division(c, now)) now = 0;
-        if (!now && rd32(g_mem, c + CLUB_NATION) == nation && up_ok(c, rec)) n++;
+        if (now || rd32(g_mem, c + CLUB_NATION) != nation || !up_ok(c, rec)) continue;
+        if (n < max) out[n] = c;
+        n++;
     }
     return n;
 }
+
+static int lone_pool(uint32_t rec) { return season_sizes_free_clubs(rec, NULL, 0); }
 
 /* Test switch RECOMP_TEST_LONE_HUMAN=1 (tests/seasons/league_size_run.py): the worst club of a lone exchange counts as
  * a club with a human manager. A test switch only. */

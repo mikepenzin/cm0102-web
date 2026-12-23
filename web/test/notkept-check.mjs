@@ -229,6 +229,41 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     check('a member: Delete account says that the save is NOT in this browser', /Delete your account.*NOT saved in this browser: Away\.sav/.test(asked) && !/browser stay/.test(asked), asked);
     await ctx.close();
   }
+  // The saves' own store (vault.js) does not open at the start: Saved games lacks them, and its Download all, a player's
+  // backup, must say so. Not when an engine without the vault got them back into the folder.
+  {
+    const MISSING = /storage did not answer: saves that are only there may be missing from the zip/;
+    const ctx = await browser.newContext({ acceptDownloads: true }), seed = await ctx.newPage();
+    await seed.goto(`${BASE}/privacy`);
+    await seed.evaluate(() => new Promise((ok, bad) => {
+      const r = indexedDB.open('cm0102-vault', 2);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onerror = () => bad(r.error);
+      r.onsuccess = () => { const t = r.result.transaction('files', 'readwrite'); t.objectStore('files').put({ size: 64, mtime: 1000, blob: new Blob([new Uint8Array(64).fill(1)]) }, '/user/Vaulted.sav'); t.oncomplete = () => { r.result.close(); ok(); }; };
+    }));
+    await seed.close();
+    const all = async (p) => {
+      await start(p);
+      await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.getElementById('saves-open').click(); });
+      const list = await p.textContent('#saves-list');
+      const [zip] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), p.evaluate(() => document.getElementById('saves-all').click())]);
+      await p.waitForFunction(() => /Downloaded/.test(document.getElementById('saves-note').textContent), null, { timeout: 10000 }).catch(() => {});
+      return { list: /Vaulted\.sav/.test(list), zip: Boolean(zip), note: await p.textContent('#saves-note') };
+    };
+    const shut = await ctx.newPage();
+    await shut.addInitScript(() => {
+      const { open: real } = IDBFactory.prototype;
+      IDBFactory.prototype.open = function (name, ...a) { if (name === 'cm0102-vault') throw new DOMException('refused', 'UnknownError'); return real.call(this, name, ...a); };
+    });
+    await shut.goto(BASE);
+    const without = await all(shut);
+    check('the saves\' store did not open: Download all gives the others and says that saves may be missing', without.zip && !without.list && MISSING.test(without.note), JSON.stringify(without));
+    await shut.close({ runBeforeUnload: false });
+    await ctx.addInitScript(() => { window.__fsNodes = true; });
+    const back = await open(ctx, `${BASE}/?vault=0`), whole = await all(back);
+    check('an engine without the vault got them back: Download all has them, and says nothing of the kind', whole.zip && whole.list && !MISSING.test(whole.note), JSON.stringify(whole));
+    await ctx.close();
+  }
 } catch (e) { check('the check ran to its end', false, e.stack); }
 await browser.close();
 await site.close?.();

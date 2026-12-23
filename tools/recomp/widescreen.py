@@ -351,6 +351,11 @@ from board_veto import INSNS as BOARD_VETO_INSNS  # noqa: E402
 
 assert not set(BOARD_VETO_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(BOARD_VETO_INSNS)
+# A human's players keep quiet about their asking price with the option no_price_complaints (price_complaints.py).
+from price_complaints import INSNS as PRICE_COMPLAINT_INSNS  # noqa: E402
+
+assert not set(PRICE_COMPLAINT_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(PRICE_COMPLAINT_INSNS)
 
 # A 4th column of hidden attributes on the player profile with the option hidden_attributes in the browser
 # (hidden_attributes.py, groups.c column_mode).

@@ -394,7 +394,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     gamesBody.innerHTML = `${head}<p class="small">${esc(t('Games other players have listed. Tap one to join it: joining is free.'))}</p>
       ${list}
       <p class="row"><button type="button" id="online-games-refresh">${esc(t('Refresh'))}</button></p>
-      <p class="small">${esc(t('Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host a game.'))}</p>`;
+      <p class="small">${esc(t('Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host a game.'))} ${esc(t('A career with other human managers is listed only when you tick it.'))}</p>`;
     $('online-games-refresh').onclick = () => loadGames();
     for (const b of gamesBody.querySelectorAll('.online-game')) b.onclick = () => joinCodeNow(b.dataset.code, { open: true });
   }

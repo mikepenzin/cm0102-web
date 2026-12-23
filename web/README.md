@@ -781,8 +781,19 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   device wrote meanwhile, it reads and merges again. settings.txt stays on each device: it holds what suits that
   device (the picture size, the window).
 - A save changed on two devices since they last synced: when the one in this browser is the newer (its time against
-  the time the cloud's was saved), it goes up over the cloud's and nothing comes down; the store keeps the cloud's
-  earlier versions (the bucket's snapshots). When the cloud's is the newer, both are kept, nothing is lost: the other
+  the time the cloud's was saved), it goes up over the cloud's and nothing comes down. The server keeps the version it
+  goes over for 30 days (`cloud.mjs` keepReplaced: `backup/<id>/<time>/replaced/…`, copied on the store before the write;
+  the newest 3 of a save, 10 of an account), and a message tells the player, who brings it back in Saved games (the save's ⋯ menu,
+  "Bring back the other device's version", `POST /api/saves/<name>?back=<time>`; the list's `replaced` says which there
+  are), beside the later save, as "<name> (other device).sav"; an admin can as well (Cloud backups on the admin page). With
+  the cloud full it stays kept. Data sets have the same rule and no such copy yet (open). Without that copy nothing is written over: both
+  are kept, as below. When the write fails, the copy goes only if the store answered with an error and still has the version
+  of before: an answer that is lost says nothing, and one copy too many costs nothing. A page whose answer was lost sends
+  the file again and is refused (409): it knows its own upload by the fingerprint and records it (`account.js` settled).
+  These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
+  from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
+  the other version back.
+  When the cloud's is the newer, both are kept, nothing is lost: the other
   device's version as "<name> (other device).sav", in both places. A player asked for it (21 November 2026): "if the
   browser's version is newer than the cloud's, use it and update the cloud".
 - A cloud copy that this device sent itself is not a change made elsewhere. An upload can go through after its tab
@@ -1176,6 +1187,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `attribute-display` | Settings, Patches row; the game: attributes as stars, or hidden, on every screen of the game that shows their numbers | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases attributes` (start.sav) |
 | `clear-future-line` | Settings, Patches row; the game: the Future line that names a team mate has no darker band | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases future` (start.sav) |
 | `more-offer-amounts` | Settings, Patches row; the game: the amounts of a bid go up to 175 million, and the Asking Price list has them too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases amounts` (start.sav) |
+| `no-price-complaints` | Settings, Patches row (group Transfers); the game: an unsettled player's Transfer tab no longer says that the club's valuation of him is unrealistic | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/price_complaints_run.py` ("squad on: nobody is upset about it", "screen: his Transfer tab has the line about the valuation off, and not on"; start.sav) |
 | `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
 | `tactics-positions` | Settings, Patches row (group Game); the game: the tactics screen shows each player's position in every entry of its View menu | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/tactics_positions_run.py` ("the first eleven's positions on, none off"; start.sav) |
@@ -1219,7 +1231,9 @@ finished season of its human manager: the trophies won and the finals lost, the 
 the club and its neighbours, the bottom three), the top scorer, the player of the season (the best average league
 rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
 record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
-running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
+running one. The trophies won are pictures, as in Careers (`trophyart.js`, below), a tap or the mouse shows a name (`tips.js`);
+without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
+large letters, it has a line of its own (index.html `.rv-table`). **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
 
@@ -1315,11 +1329,13 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   when its career is opened; on an iPhone or iPad with the game running only after "Read them".
 - **What isn't certain says so** on the screen: results that may have changed since, a top scorer with goals missing, a season
   whose save went before its players were read.
-- **The trophies** are pictures (`web/app/src/careers/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
+- **The trophies** are pictures (`web/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
   plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
   by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
-  nothing. It is a file of its own in the build, fetched once the screen stands (`trophies.ts` beside it); without it the names are there in
-  words. `tips.ts` is the bubble with the name. The shared picture gets them from the screen
+  nothing. It is a file of its own, fetched when first needed (`review.js` `trophyArt`, in Careers `trophies.ts`); without it the names are there in
+  words. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  every season); what a career won comes from the diary (`won`). `web/tips.js` is the bubble with the name: it goes by the press,
+  not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
   `test/trophies-sheet.mjs`.
 - **Season review** opens from a season (`review.js` `open(name, { place, year })`): the diary's `place` counts from the last
@@ -1872,6 +1888,9 @@ Compare without asking (`compare-without-asking`, docs/research/2026-12-22-patch
 Show attributes as (`attribute-display`: Numbers, Stars or Hidden),
 Clear Future line (`clear-future-line`),
 More offer amounts (`more-offer-amounts`, in the group Transfers),
+No price complaints (`no-price-complaints`, in the group Transfers: a human's players no longer get upset about their asking
+price, docs/research/2026-12-23-asking-price.md; it changes the game's decisions, and in an online game the host's setting
+holds for every manager),
 Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
 option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Contract back (`contract-back`, in the group Transfers: change the
 contract offered to a player you are buying before he answers, docs/specs/2026-12-18-contract-back.md), Squad size limit (`squad-size-limit`, in the
@@ -2195,7 +2214,8 @@ so where there is nothing to press (installed already, Firefox on a computer, an
   did not store is only there) and what the storage has beyond it; before the start, the storage alone. The count is of
   what the zip will hold. What is missing is always said, with why: files the storage lost, by name; a storage that did
   not answer; more than one zip, of which a browser can drop one. The move card's Download all does the same, and
-  Saved games' names the saves the browser could no longer read at the start as well.
+  Saved games' names the saves the browser could no longer read at the start as well, and says when the vault did not
+  open (`folderWhole`), whose saves its list lacks too.
   In Chrome and Edge the app uses the same profile, storage included (web.dev, "WebAPKs on
   Android"; Firefox on Android not checked): no such part, only a word to save a game in play before the app is opened.
 - **From Saved games**: under the warning that Safari deletes the saves after 7 days without a visit, the link Install the
@@ -2352,7 +2372,11 @@ the Christmas week: cloud.mjs `dropCloudFiles`) first copies them on the store t
 (saves, data sets, pictures, tactics, the year ledger, the careers of the Career diary; unfinished uploads are only deleted), where no page, sync or API of
 the account looks. `purgeBackups` (each hour, the main site, server.mjs) removes a backup 30 days on, with a log line of the id
 and a count. The admin page (People, an account's details, **Cloud backups**) lists them by date and restores one
-(`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, and an account
+(`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, also not one that is uploaded at that
+moment (`moveFree`: the turn of the file's key, and the store's rename with `If-None-Match: *`, which holds between two servers
+too; the server first tries on scratch keys whether the store honours it, `renameHonoursAbsent`, and copies in the turn
+when it does not: then an upload through another server between a look and the copy after it would be written over;
+`test/restorerace.test.js`), and an account
 with no Cloud Saves meets the normal rules again (told first, two weeks). The account's own deletion (`DELETE /api/account`)
 is a real, immediate erasure: no backup, and every backup of an earlier deletion (`backup/<id>/`) goes with it before it
 reports success (`eraseBackups`; a failed removal means the account is not deleted, and the request can be repeated).
@@ -3075,10 +3099,14 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
   at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
   side.
-- **Cost:** the light read is the Saved games row's (`hasSeasonReview`, now `career.js` `openSeasons`): the save's
-  header, the tables SaveGame reads, `general.dat`, `nonplayer.dat`, `staff records.dat` and `staff history.tmp` (3.0
-  MB compressed in an England game by 2011, docs/research/2026-12-07-save-size.md). Not measured on a 448 MB save (none
-  in this session); the whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
+- **Cost:** the light read is `yearbook.js` `openLight`: `savepieces.js` `light()` reads the managers' finishes and jobs, the
+  final tables of their leagues and the names a piece at a time in the Career diary's worker, and a `Career` without the
+  save makes the seasons, places and marks of them, by the same code as Season review's (compared with a whole read,
+  `openSeasons`, in lightread.test.js, and on 51 real saves with every manager of the game as a person: 31,122 seasons, no
+  difference). A real save of 78 MB: 33 MB more memory at the most and 0.09 s, where the whole read took 63 MB and 0.18 s
+  (Node; in the browser it is the worker's memory, given back when it ends). A reader that breaks off, or gives no answer
+  in five minutes, says nothing of the save: the next look asks again. The Saved games row's check (`hasSeasonReview`)
+  still reads those parts whole. The whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
   fixtures) happens only when the player asks.
 - **Facts read too early, or with a cup in the wrong season:** a season's whole facts are not the last word. A later whole
   read of the same season (same league and place, a record with at least as much in every column) adds what is new: the
@@ -3195,6 +3223,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
+  `test/addleagues.test.js`: adding leagues to a career (`addleagues.js`, not in the page yet;
+  docs/research/2026-12-23-add-leagues-tool.md), on an invented career: which nations it takes and why not, the parts it
+  writes, and that a refusal leaves the saved game as it was.
 - `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
   page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
 - `NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]`, after `node web/build-app.mjs --check`: the sample

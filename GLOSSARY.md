@@ -328,6 +328,10 @@ _Avoid_: franchise league, expansion league
 A tie between a club of an upper division and a club of the division below it, for one place in the upper division, such as J1's 16th against J2's 3rd, the Portuguese tie of the Primeira Liga and the Segunda Liga, or Serie A's 15th against Serie B's 6th in 2003/04 (a row of the play-off ladder with upper_tie, 0.7.4).
 _Avoid_: promotion/relegation play-off (that can be a play-off inside one division), barrage
 
+**Pyramid play-off**:
+The play-off of Scottish League Two's 10th, from 2014/15: two Scottish clubs with no division meet over two legs, for the Highland and Lowland League champions, and the winner meets the 10th over two legs for the place in League Two.
+_Avoid_: cross play-off (both divisions of that one are in the game)
+
 **Play-off over four**:
 A relegation play-off whose winner meets the winner of a play-off of four clubs of the division below, such as in Norway, Ireland, J1 and J2, and Ligue 2 and Ligue 3 (0.7.3).
 _Avoid_: five-club play-off (in docs for players), ladder
@@ -383,6 +387,10 @@ _Avoid_: evolving rules, dynamic seasons
 **Base game**:
 The 2001/02 season with the 3.9.68 data set and changing rules off. It plays as the original.
 _Avoid_: vanilla, classic game
+
+**Add leagues**:
+To make a new saved game from a career with the leagues of more nations in it. The career's own saved game does not change.
+_Avoid_: merge leagues, import leagues, unlock leagues
 
 **Start year**:
 The year in which a game's first season starts, such as 2010 for a game that starts in 2010/11. The base game has 2001.
@@ -501,6 +509,10 @@ _Avoid_: transparent line
 **More offer amounts**:
 Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, and the Asking Price list of Set Transfer Status gets the same amounts. Off by default.
 _Avoid_: offer drop-down
+
+**No price complaints**:
+Option `no_price_complaints`: the players of a club a human manages no longer get upset about their asking price. In the original an unsettled player may think the club's valuation of him is unrealistic when the price is far above his value. Off by default. The row is "Any asking price" in the desktop's Options box.
+_Avoid_: valuation patch, happy players
 
 **Contract back**:
 Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. And in any contract talks, while no offer of yours waits for the player's answer, Offer Contract lets you choose the squad status again (the original keeps the first status of the talks, so a player with no interest in it can only be offered it again). Off by default.

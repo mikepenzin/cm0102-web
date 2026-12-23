@@ -150,6 +150,14 @@ try {
   check('changed on both sides, the save here the newer: it goes up over the cloud\'s, nothing comes down, no second copy',
     cloudBytes(harbour)?.equals(newerHere) && same(await localBytes(a, harbour), newerHere) && getsAfter === getsBefore
       && !(await localNames(a)).some((n) => /other device/.test(n)), `${getsAfter - getsBefore} downloads; ${(await localNames(a)).join(', ')}`);
+  // The version it went over is kept on the server for 30 days, and the player is told which save, which one stayed and how
+  // to get the other back.
+  const replacedKeys = [...s3fake.objects.keys()].filter((k) => k.startsWith('backup/') && k.includes('/replaced/') && k.endsWith(keyOf(harbour)));
+  check('the other device\'s version is kept in the backup, not in the player\'s list', replacedKeys.length === 1, replacedKeys.join(' '));
+  await waitFor('the line of the later save', async () => /was also saved on another device, earlier/.test(await toasts(a)));
+  check('a message says that the later save was kept, and how to get the other one back',
+    /Harbour City 2001-07-14\.sav was also saved on another device, earlier\. The later save, from this device, was kept\. You can bring the other one back for 30 days: Saved games, ⋯ beside the save\./.test(await toasts(a)), await toasts(a));
+  await shot(a, 'replaced-save');
 
   // Two devices at once, the other device's save the newer: another device saves Harbour City (its time a minute ahead),
   // while this one saves it too. Both versions are kept, so neither device's game is lost.
@@ -160,7 +168,7 @@ try {
   await waitFor('both versions', () => cloudBytes(other) !== null && cloudBytes(harbour)?.equals(here));
   check('changed on both sides: this device\'s save under its name, in both places', same(await localBytes(a, harbour), here) && cloudBytes(harbour)?.equals(here));
   check('the other device\'s save as "(other device)", in both places', same(await localBytes(a, other), elsewhere) && cloudBytes(other)?.equals(elsewhere));
-  await waitFor('the message', async () => /was also saved on another device/.test(await toasts(a)));
+  await waitFor('the message', async () => /was also saved on another device\. That version is kept as/.test(await toasts(a)), 30000);   // the line before it stays 15 s
   check('a message names the kept copy', /That version is kept as Harbour City 2001-07-14 \(other device\)\.sav/.test(await toasts(a)), await toasts(a));
   const removedAgain = s3fake.objects.has(keyOf('From iPad.sav'));
   check('the removed save did not go up again', !removedAgain);
@@ -410,6 +418,89 @@ try {
   check('a device that signs in with its own, newer version: it goes up over the cloud\'s, no second copy',
     cloudBytes(harbour)?.equals(Buffer.from(mine)) && same(await localBytes(c, harbour), Buffer.from(mine)) && !cloudBytes(other2)
       && !(await localNames(c)).includes(other2) && cloudBytes(other)?.equals(elsewhere), (await localNames(c)).join(', '));
+
+  // The browser holds a later save than another device's in the cloud when it starts: it goes up while the game starts.
+  // The line of it waits until the start box is gone, which would cover it.
+  const late = fakeSaveBytes(77);
+  await putFromElsewhere(harbour, fakeSaveBytes(78), Date.now() - 3600e3);
+  await c.addInitScript(([path, bytes]) => { window.__userSeedUrls = { [path]: URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes), (x) => x.charCodeAt(0))])) }; },
+    [`/user/${harbour}`, late.toString('base64')]);
+  await c.addInitScript(() => {
+    window.__shown = [];
+    new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('toast'))
+      window.__shown.push({ text: n.textContent, covered: Boolean(document.querySelector('#overlay .box')) }); }).observe(document, { childList: true, subtree: true });
+  });
+  await c.reload();
+  await c.waitForFunction(() => window.__fake || document.querySelector('#go'), null, { timeout: 30000 });
+  if (!await c.evaluate(() => Boolean(window.__fake))) await c.click('#go');
+  await waitFor('the later save up at the start', () => cloudBytes(harbour)?.equals(late), 30000);
+  const lateLine = () => c.evaluate(() => window.__shown.find((x) => /earlier\. The later save/.test(x.text)));
+  await waitFor('its line', lateLine, 30000);
+  check('a later save sent while the game starts: its line shows once the start box is gone', (await lateLine())?.covered === false, JSON.stringify(await c.evaluate(() => window.__shown)));
+
+  // The player's own way back, in the save's ⋯ menu: only for the save that has one; with no connection it says so and
+  // the version stays; then it comes back beside the later save, once, and the item goes.
+  {
+    const menuOf = (name) => `#saves-list tr:has(td:first-child:text-is("${name}"))`;
+    const backOf = (name) => `${menuOf(name)} button[data-back]`;
+    const lateAt = [...s3fake.objects.keys()].filter((k) => k.includes('/replaced/')).sort().at(-1).split('/')[2], lateItem = `${menuOf(harbour)} button[data-back="${lateAt}"]`;
+    const inCloud = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('saves/4000004/')).length;
+    await c.click('#saves-open');
+    await waitFor('the item', async () => (await c.locator(backOf(harbour)).count()) > 0);
+    const items = await c.locator(backOf(harbour)).count();           // this save was gone over before in this check, too: the newest is first
+    check('only the save that a later one went over has the item', (await c.locator('#saves-list button[data-back]').count()) === items && items <= 3, String(items));
+    await c.click(`${menuOf(harbour)} [data-more]`);
+    check('it shows in the menu, with the time of the other device\'s save', await c.isVisible(backOf(harbour))
+      && /^Bring back the other device's version \(.+, .+\)$/.test((await c.textContent(backOf(harbour))).trim()), await c.textContent(backOf(harbour)));
+    await shot(c, 'replaced-menu');
+    const cloudCount = inCloud();
+    await c.context().setOffline(true);
+    await c.click(lateItem);
+    await waitFor('the word of no connection', async () => /The cloud was not reached/.test(await c.textContent('#saves-note')));
+    check('no connection: it says so, and that the version stays kept', /not reached, so the other device's version of Harbour City 2001-07-14\.sav was not brought back\. It stays kept/.test(await c.textContent('#saves-note'))
+      && (await c.locator(backOf(harbour)).count()) === items, await c.textContent('#saves-note'));
+    await c.context().setOffline(false);
+    await c.click(`${menuOf(harbour)} [data-more]`);
+    await c.click(lateItem);
+    await waitFor('the version back', async () => /is back as/.test(await c.textContent('#saves-note')));
+    const backAs = /is back as (.+\.sav), beside the later save\./.exec(await c.textContent('#saves-note'))?.[1];
+    check('it is back beside the later save, in the list and in the cloud, and the later save is as it was',
+      /^Harbour City 2001-07-14 \(other device\).*\.sav$/.test(backAs ?? '') && same(await localBytes(c, backAs), fakeSaveBytes(78)) && cloudBytes(backAs)?.equals(fakeSaveBytes(78))
+        && cloudBytes(harbour)?.equals(late) && (await c.locator(menuOf(backAs)).count()) === 1 && inCloud() === cloudCount + 1, await c.textContent('#saves-note'));
+    check('and its item is gone from the menu', (await c.locator('#saves-list button[data-back]').count()) === items - 1);
+    await shot(c, 'replaced-back');
+    await c.setViewportSize({ width: 320, height: 568 });
+    if (items > 1) { await c.click(`${menuOf(harbour)} [data-more]`); await shot(c, 'replaced-menu-phone'); await c.keyboard.press('Escape'); }
+    await c.setViewportSize({ width: 1200, height: 800 });
+    if (!await c.isVisible('#saves')) await c.click('#saves-open');
+    await c.click('#saves-close');
+
+    // Remove from the cloud leaves the kept version in the menu and says so; Delete takes it, and its question says so.
+    const keptKeys = () => [...s3fake.objects.keys()].filter((k) => k.includes('/replaced/') && k.endsWith(`/${Buffer.from(backAs).toString('base64url')}.gz`));
+    s3fake.objects.set(`backup/4000004/${new Date().toISOString().replace(/[:.]/g, '-')}/replaced/saves/4000004/${Buffer.from(backAs).toString('base64url')}.gz`,
+      { ...[...s3fake.objects].find(([k]) => k.startsWith('saves/4000004/'))[1] });
+    await c.reload();
+    await c.waitForFunction(() => window.__fake || document.querySelector('#go'), null, { timeout: 30000 });
+    if (!await c.evaluate(() => Boolean(window.__fake))) await c.click('#go');
+    await c.waitForFunction(() => window.__fake && !document.querySelector('#overlay .box'), null, { timeout: 30000 });
+    await c.click('#saves-open');
+    await waitFor('the item of the other save', async () => (await c.locator(backOf(backAs)).count()) === 1, 30000);
+    const still = /What is kept from another device can still be brought back for the rest of its 30 days/;
+    check('beside Remove: what is kept from another device stays', still.test(await c.getAttribute(`${menuOf(backAs)} button[data-remove]`, 'title')));
+    await c.click(`${menuOf(backAs)} button[data-remove]`);
+    await waitFor('removed from the cloud', async () => /is no longer in the cloud/.test(await c.textContent('#saves-note')));
+    check('Remove from the cloud: it says so, and the item stays', still.test(await c.textContent('#saves-note')) && keptKeys().length === 1
+      && !cloudBytes(backAs) && (await c.locator(backOf(backAs)).count()) === 1, await c.textContent('#saves-note'));
+    await shot(c, 'replaced-removed');
+    let asked = '';
+    c.once('dialog', (dlg) => { asked = dlg.message(); dlg.accept(); });
+    await c.click(`${menuOf(backAs)} [data-more]`);
+    await c.click(`${menuOf(backAs)} button[data-delete="save"]`);
+    await waitFor('deleted', async () => /is deleted\./.test(await c.textContent('#saves-note')));
+    check('Delete: the question says that it goes too, and it does', /What is kept from another device goes too\./.test(asked) && keptKeys().length === 0
+      && (await c.locator(menuOf(backAs)).count()) === 0, asked);
+    await c.click('#saves-close');
+  }
 
   // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section
   // "Sold as a Buy Me a Coffee membership" below has one), and no script of a payment provider loads. ----

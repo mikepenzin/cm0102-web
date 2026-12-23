@@ -65,25 +65,35 @@ test('the strip: a space where the club or a year changes; every box inside the 
 });
 
 test('the trophies in the picture: one for each season won, a shelf with how often; without every result no cups; none, as before', async () => {
-  const canvasOf = await import('@napi-rs/canvas'), art = await import('../app/src/careers/trophyart.js');
+  const canvasOf = await import('@napi-rs/canvas'), art = await import('../trophyart.js');
   const was = Object.getOwnPropertyDescriptor(globalThis, 'Path2D');
   Object.defineProperty(globalThis, 'Path2D', { value: canvasOf.Path2D, configurable: true, writable: true });
   try {
     const drawn = (list, shelf) => {
-      const painted = [], rec = recOf(list);
-      const pic = drawCareer(canvasOf.createCanvas(1, 1), careerView(rec), shelf && { trophyOf: art.trophyOf, shelves: () => shelf,
+      const painted = [], said = [], rec = recOf(list), canvas = canvasOf.createCanvas(1, 1), c = canvas.getContext('2d'), fill = c.fillText;
+      c.fillText = function (text, ...at) { said.push(text); return fill.call(this, text, ...at); };
+      canvas.getContext = () => c;
+      const pic = drawCareer(canvas, careerView(rec), shelf && { trophyOf: art.trophyOf, shelves: () => shelf,
         paint: (c, trophy, x, y, size) => { painted.push([trophy.key, x, y, size]); art.paint(c, trophy, x, y, size); } });
-      return { painted, bytes: pic.toBuffer('image/png') };
+      return { painted, said, bytes: pic.toBuffer('image/png') };
     };
-    const [prem, fa] = [PREM, FA].map(([id, name]) => ({ id, name })), shelf = [{ comp: prem, league: true, n: 2 }, { comp: fa, league: false, n: 1 }];
+    const [prem, fa] = [PREM, FA].map(([id, name]) => ({ id, name })), shelf = [{ ...prem, league: true, n: 2 }, { ...fa, league: false, n: 1 }];
     const list = [season(2001), champions(2002, [FA]), champions(2003)], all = drawn(list, shelf);
     assert.equal(all.painted.length, 4, 'two on the shelf, two in the strip');
     assert.ok(all.painted.every(([, x, y, size]) => x >= MARGIN - 4 && x + size <= PICTURE.width - MARGIN + 4 && y > 260 && y + size < 520), JSON.stringify(all.painted));
     assert.ok(!all.bytes.equals(drawn(list, null).bytes) && drawn(list, null).painted.length === 0);
     const unread = [list[0], list[1], { ...list[2], res: undefined }];
     assert.ok(!drawn(unread, shelf).painted.some(([key]) => key === art.trophyOf(fa).key), 'cups that are not certain are left out');
-    const many = Array.from({ length: 40 }, (_, i) => ({ comp: { id: 9000 + i, name: `Cup ${i}` }, league: i === 0, n: 88 }));
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: 9000 + i, name: `Cup ${i}`, league: i === 0, n: 88 }));
     assert.ok(drawn(list, many).painted.every(([, x, , size]) => x + size <= PICTURE.width - MARGIN), 'as many as fit');
+    // The league won every season: no strip of the same trophy, the shelf large in its place, all on it.
+    const every = drawn([champions(2001, [FA]), champions(2002)], shelf).painted;
+    assert.equal(every.length, 2);
+    assert.ok(every.every(([, , y, size]) => size > 78 && y > 330 && y + size < 500), JSON.stringify(every));
+    // More seasons than the strip holds: "the last 60 shown" where it stands, not where the trophies are of all of them.
+    const count = (all) => drawn(all, shelf).said.find((x) => /^61 seasons/.test(x)), sixtyOne = Array.from({ length: 61 }, (_, i) => champions(2001 + i));
+    assert.equal(count([season(2001), ...sixtyOne.slice(1)]), '61 seasons, the last 60 shown');
+    assert.equal(count(sixtyOne), '61 seasons');
     // Eight fit; of more, the last words count what is left out, so that all together are the trophies won.
     const eight = drawn(list, many.slice(0, 8).map((x) => ({ ...x, n: 4 }))).painted.filter(([, , y]) => y < 330);
     assert.equal(eight.length, 8);
@@ -95,7 +105,7 @@ test('the trophies in the picture: one for each season won, a shelf with how oft
 
 // A page that shares on a computer: what was sent to the server, what the clipboard has. Each upload gets a link of its own.
 async function sharing(fn) {
-  const canvasOf = await import('@napi-rs/canvas'), art = await import('../app/src/careers/trophyart.js');
+  const canvasOf = await import('@napi-rs/canvas'), art = await import('../trophyart.js');
   const was = Object.fromEntries(['document', 'navigator', 'fetch', 'ClipboardItem', 'Path2D'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   const at = { sent: 0, clip: '', wait: null };
@@ -104,9 +114,7 @@ async function sharing(fn) {
   set('ClipboardItem', class { constructor(x) { this.x = x; } });
   set('navigator', { clipboard: { write: async ([i]) => { at.clip = await (await i.x['text/plain']).text(); }, writeText: async (x) => { at.clip = x; } } });
   set('fetch', async () => { const n = ++at.sent; await at.wait; return new Response(JSON.stringify({ url: `https://cm0102.app/s/${n}` })); });
-  // The screen's shelves (trophies.ts cabinetOf), from the diary's view.
-  const shelves = (view) => { const all = new Map(); for (const x of view.seasons) for (const [comp, league] of [...(x.champions ? [[x.comp, true]] : []), ...(x.results.value?.cups ?? []).map((c) => [c, false])]) { const had = all.get(comp.id); if (had) had.n++; else all.set(comp.id, { comp, league, n: 1 }); } return [...all.values()]; };
-  try { await fn(at, { trophyOf: art.trophyOf, paint: art.paint, shelves }); }
+  try { await fn(at, { trophyOf: art.trophyOf, paint: art.paint, shelves: (view) => view.won }); }
   finally { for (const [k, d] of Object.entries(was)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } }
 }
 

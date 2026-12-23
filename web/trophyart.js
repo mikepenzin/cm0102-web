@@ -206,13 +206,16 @@ export function trophyOf({ id, name = '' }, league = false) {
   const [place, kind] = key.split(':'), state = place === 'bra' && kind === '1' ? STATES.findIndex(([re]) => re.test(name)) : -1;
   return { key: state >= 0 ? `${key}:${state}` : key, mark: kind === '2' ? markOf(name) : '', rank: rankOf(place, kind, state >= 0) };
 }
-const FIRST = ['wcp', 'ucl', 'lib', 'acl', 'cwc', 'icc', 'fic', 'euro'], LEAGUES = ['epl', 'scu', 'lal', 'bun', 'hex', 'ere', 'jl1'], NEXT = ['uel', 'ecw', 'sud', 'uec'], CUPS = ['fac', 'dfb', 'cit', 'cdr', 'cdf', 'knv', 'sfa'];
+// The order of importance: the continent's top cup, the top league, the world's club title, the national cup, then the other
+// cups of a continent, a state's title, the league cups, the lower leagues, the super cups.
+const FIRST = ['wcp', 'ucl', 'lib', 'acl', 'euro'], WORLD = ['cwc', 'icc', 'fic'], LEAGUES = ['epl', 'scu', 'lal', 'bun', 'hex', 'ere', 'jl1'], NEXT = ['uel', 'ecw', 'sud', 'uec'], CUPS = ['fac', 'dfb', 'cit', 'cdr', 'cdf', 'knv', 'sfa'];
 const REGIONS = new Set(['eur', 'sam', 'asi', 'afr', 'nca', 'oce', 'wor', 'ara', 'cis']);
 function rankOf(place, kind, state) {
   if (FIRST.includes(place)) return FIRST.indexOf(place);
   if (LEAGUES.includes(place) || (kind === '1' && !state)) return 10;
-  if (NEXT.includes(place) || (REGIONS.has(place) && kind === 'c')) return 20;
-  if (CUPS.includes(place) || kind === 'c') return 30;
+  if (WORLD.includes(place)) return 20 + WORLD.indexOf(place);
+  if (NEXT.includes(place) || (REGIONS.has(place) && kind === 'c')) return 30;
+  if (CUPS.includes(place) || kind === 'c') return 25;
   if (state) return 35;
   if (kind === 'l' || place === 'lgc' || place === 'slc') return 40;
   return place === 'efl' ? 45 : kind === '2' ? 46 : 50;

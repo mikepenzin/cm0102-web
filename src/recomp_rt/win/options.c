@@ -174,6 +174,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each build of the match screen and of a past match's screen (scoreboard.c). */
     [OPT_MIDDLE_SCORES] = {"middle_scores", KIND_SWITCH, "off", NULL,
         "middle_scores = on puts the two scores at the top of the match screens side by side in the middle, between the names of the teams; off keeps each score at the right end of its team's name, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
+    /* Read each time the game looks at an unsettled player's asking price (price_complaints.c, price_complaints.py). */
+    [OPT_NO_PRICE_COMPLAINTS] = {"no_price_complaints", KIND_SWITCH, "off", NULL,
+        "no_price_complaints = on stops the players of your club getting upset about the asking price you set for them (Thinks the club's valuation of him is unrealistic): in the original an unsettled player does when the price is far above his value. One who complains about it already stops within days. Every other complaint stays, and so does a transfer request already made. off is the original's. This changes the game. In an online game the host's setting holds for every manager."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

@@ -10,7 +10,7 @@
 // No i18n import (errors carry key and vars, as savedit.js), and nothing of the page: it runs in diaryworker.js too.
 import { SaveFile, STAFF_SIZE as STAFF, NAME_SIZE as NAME, CLUB_SIZE as CLUB, tablesOf } from './savedit.js';
 import { FEW_GOALS, keyOf, resultKey, seasonMark } from './diary.js';
-import { at, finalOf, firstSeason, isFinal, kindsOf, NATIONS, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonsOf, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch } from './seasonrules.js';
+import { at, finalOf, firstSeason, isFinal, kindsOf, NATIONS, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonsOf, SUMMER, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch } from './seasonrules.js';
 
 const PIECE = 1 << 20;
 const COMP = 0x6b, HIST = 0x1a, FIXTURE = 0x4f, NONPLAYER = 0x44, MANAGER_RECORD = 0xd2;
@@ -269,12 +269,12 @@ export class SaveReader {
     return this.humans;
   }
 
-  // Their finished seasons (seasonrules.js seasonsOf): from the finishes, and for some leagues from the final tables of the
-  // clubs they managed. Where that is doubtful (Poland's autumn), a season of the diary is left out.
-  async finished() {
-    const nations = new Map(), comps = [], years = new Map();
+  // The leagues with rules of their own (seasonrules.js kindsOf), and the final tables that the clubs the managers had jobs at
+  // stand in, where a season can be without a written finish: { kinds, years: Map(club -> [{ comp, y, pos }]) }.
+  async leagues() {
+    const nations = this.nations = new Map(), comps = [], years = new Map();
     if (this.humans.length && this.file.has('nation.dat') && this.file.has('club_comp.dat')) {
-      await this.rows('nation.dat', NATION, (dv, b, o) => { const name = latin1(b, o + 4, 51); if (NATIONS.includes(name)) nations.set(dv.getInt32(o, true), name); });
+      await this.rows('nation.dat', NATION, (dv, b, o) => { const name = latin1(b, o + 4, 51); if (NATIONS.includes(name) || SUMMER.includes(name)) nations.set(dv.getInt32(o, true), name); });
       if (nations.size) await this.rows('club_comp.dat', COMP, (dv, _, o) => { comps.push([dv.getInt32(o, true), dv.getInt32(o + 0x5d, true)]); });
     }
     const kinds = kindsOf(nations, comps), wanted = new Set(this.humans.filter((p) => p.jobs.some((j) => j.taken)).flatMap((p) => p.jobs.map((j) => j.club)));
@@ -286,18 +286,33 @@ export class SaveReader {
         list.push({ comp: dv.getInt32(o, true), y: dv.getInt16(o + 4, true), pos: dv.getInt8(o + 6) + 1 });
       });
     }
+    return { kinds, years };
+  }
+  // Their finished seasons (seasonrules.js seasonsOf). Where one is doubtful (Poland's autumn), the diary leaves it out.
+  async finished() {
+    const { kinds, years } = await this.leagues();
     for (const p of this.humans) p.seasons = seasonsOf({ finishes: p.finishes, jobs: p.jobs, years, kinds, g: this.g }).filter((s) => !s.doubtful);
   }
 
-  // Each season's final table, its mark, and the club's trophies.
-  // The rules are seasonrules.js's: halves (placeSeasons), and a title that waits for a sign (titleOf: s.doubt).
-  async marks() {
-    if (this.marked) return;
-    await this.managers();
-    await this.finished();
-    const all = this.humans.flatMap((p) => p.seasons), want = new Map();      // league and season -> the rows of its table
-    for (const [comp, y] of tablesFor(all)) want.set(comp * 65536 + y, [[], []]);
-    const tabled = new Map(all.map((s) => [s.comp, new Set()]));      // league -> the seasons it has a table of
+  // What career.js needs for the managers' seasons without their results (openLight), as plain data.
+  async light() {
+    const people = await this.managers(), hasTables = ['club history.dat', 'club league history.tmp'].every((n) => this.file.has(n));
+    const { kinds, years } = await this.leagues();
+    const all = people.flatMap((p) => seasonsOf({ finishes: p.finishes, jobs: p.jobs, years, kinds, g: this.g }));
+    const tables = hasTables ? (await this.leagueTables(all)).want : new Map();
+    await this.loadComps();
+    await this.loadClubs(people.flatMap((p) => [p.club, ...p.finishes.map((f) => f.club), ...p.jobs.map((j) => j.club)]));
+    // lands: the country of each manager's club now, where the rules or a season's name ask for it.
+    const now = new Set(people.map((p) => p.club).filter((c) => c >= 0)), lands = new Map();
+    if (now.size && this.nations.size) for (const n of [0, 1]) await this.rows(this.table(n, CLUB).file, CLUB, (dv, _, o) => { const i = dv.getInt32(o, true); const land = now.has(i) && this.nations.get(dv.getInt32(o + 0x53, true)); if (land) lands.set(i, land); });
+    return { date: this.date, hasTables, kinds, years, tables, lands, clubs: this.clubs, comps: this.comps,
+      managers: people.map((p) => ({ id: p.row, name: p.name, club: p.club, finishes: p.finishes, jobs: p.jobs })) };
+  }
+
+  // The final tables of the leagues of these seasons: { want: Map(league and season -> [the clubs' first rows, their second
+  // rows]), start: the first season of any club's rows, tabled: league -> the seasons it has a table of }.
+  async leagueTables(seasons) {
+    const want = new Map(tablesFor(seasons).map(([comp, y]) => [comp * 65536 + y, [[], []]])), tabled = new Map(seasons.map((s) => [s.comp, new Set()]));
     let start = Infinity;
     if (want.size) {
       const index = await this.whole('club history.dat'), iv = dvOf(index), clubs = Math.max(0, Math.min(iv.getInt32(0, true), Math.floor((index.length - 4 + 8) / 16)));
@@ -314,7 +329,17 @@ export class SaveReader {
         }
       });
     }
-    start = this.start = firstSeason(start, all, this.g);                    // older titles are the database's
+    return { want, start, tabled };
+  }
+
+  // Each season's final table, its mark, and the club's trophies.
+  // The rules are seasonrules.js's: halves (placeSeasons), and a title that waits for a sign (titleOf: s.doubt).
+  async marks() {
+    if (this.marked) return;
+    await this.managers();
+    await this.finished();
+    const all = this.humans.flatMap((p) => p.seasons), { want, start: first, tabled } = await this.leagueTables(all);
+    const start = this.start = firstSeason(first, all, this.g);                    // older titles are the database's
     const mine = new Set(all.map((s) => s.club)), titles = new Map(all.map((s) => [s.comp, []]));    // league -> its titles, any club's
     this.rowsWon = [];
     if (mine.size) {
@@ -531,21 +556,24 @@ export class SaveReader {
 
 // ---- Beside the page ----
 
-// The worker's side (diaryworker.js): one save, one call at a time. port: the worker's own global.
+// The worker's side (diaryworker.js): one save, one call at a time. port: the worker's own global. The page can be of another
+// version than this file: a call not known here is an error of the reader's (broke), no word on the save.
+const CALLS = ['look', 'read', 'light'];
 export function serve(port) {
   let reader = null;
   port.onmessage = async ({ data: { n, blob, call, args } }) => {
     try {
+      if (!CALLS.includes(call)) throw Object.assign(new Error('a call of another version'), { broke: true });
       if (blob) reader = SaveReader.open(blob);
       const r = await reader;
-      port.postMessage({ n, value: await (call === 'read' ? r.read(...args) : r.look(...args)) });
-    } catch (e) { port.postMessage({ n, error: { key: e.key, vars: e.vars, text: String(e.message) } }); }
+      port.postMessage({ n, value: await r[call](...args) });
+    } catch (e) { port.postMessage({ n, error: { key: e.key, vars: e.vars, text: String(e.message), broke: e.broke } }); }
   };
 }
 
 const stopped = () => Object.assign(new Error('stopped'), { stopped: true });
 const moduleWorker = () => (typeof Worker === 'function' ? new Worker(new URL('./diaryworker.js', import.meta.url), { type: 'module' }) : null);
-// A save's reader in a worker of its own: { look, read (SaveReader's), end() }. end ends the worker at once, whatever it
+// A save's reader in a worker of its own: { look, read, light (SaveReader's), end() }. end ends the worker at once, whatever it
 // does: what is asked then fails with { stopped: true }. A browser that has no module workers reads in the page.
 export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
   const waiting = new Map();
@@ -559,7 +587,7 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
     worker.onmessage = ({ data: { n, value, error } }) => {
       const w = waiting.get(n);
       answered = true; waiting.delete(n);
-      if (error) w?.fail(Object.assign(new Error(error.text), error.key ? { key: error.key, vars: error.vars } : {})); else w?.done(value);
+      if (error) w?.fail(Object.assign(new Error(error.text), { ...(error.key ? { key: error.key, vars: error.vars } : {}), ...(error.broke ? { broke: true } : {}) })); else w?.done(value);
     };
     // A worker that never started: its calls are done here. One that broke later (out of memory) is not tried again here.
     worker.onerror = (e) => {
@@ -567,7 +595,7 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
       const calls = [...waiting.values()];
       waiting.clear(); worker?.terminate(); worker = null;
       if (answered) ended = true;
-      for (const w of calls) if (answered) w.fail(new Error('the reader broke off')); else inPage(w.call, w.args).then(w.done, w.fail);
+      for (const w of calls) if (answered) w.fail(Object.assign(new Error('the reader broke off'), { broke: true })); else inPage(w.call, w.args).then(w.done, w.fail);
     };
     worker.onmessageerror = worker.onerror;
   }
@@ -580,7 +608,7 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
       worker.postMessage({ n, call, args, ...(n === 1 ? { blob } : {}) });
     });
   };
-  return { look: ask('look'), read: ask('read'), end() {
+  return { look: ask('look'), read: ask('read'), light: ask('light'), end() {
     ended = true;
     worker?.terminate(); worker = null;
     for (const w of waiting.values()) w.fail(stopped());

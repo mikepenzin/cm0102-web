@@ -80,6 +80,9 @@ export function madeUp({ many = 0 } = {}) {
 }
 export const entryOf = (rec) => ({ rec, etag: null, rev: 1, sent: 0 });
 export const lookedOf = (files, more = {}) => ({ saves: Object.fromEntries(files.map((f) => [f.name, { sig: `${f.size}:${f.at}`, g: 2010200, careers: [{ id: f.of.rec.id, tip: f.of.tip }] }])), ...more });
+// n seasons that won everything: the league and six cups, every year.
+export const winner = (n) => career(Array.from({ length: n }, (_, i) => ({ y: 2001 + i, club: LEEDS, comp: PREM, pos: 1, w: 40, d: 9, l: 5,
+  won: [CL, [325, 'Intercontinental Cup'], FA, LC, [353, 'English Charity Shield'], [329, 'European Super Cup']] })), { name: 'Bartholomew Fitzgerald', seed: 30, at: T0 - 30000 });
 export { career, long, HARTLEY, LINDQVIST, T0 };
 export const removed = (rec) => removeCareer(rec, T0 + 1);
 // Puts it into a store of diarystore.js, under who.

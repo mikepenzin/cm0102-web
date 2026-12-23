@@ -95,6 +95,14 @@
       setTimeout(() => { window.__syncLog.push('store done'); window.__storeDoneAt = Date.now(); cb(null); }, window.__slowStore ?? 5);
     },
   };
+  // window.__fsNodes: the folder has nodes, as the real one: the vault's restore (vault.js materialize) sets a file's dates there.
+  if (window.__fsNodes) {
+    M.FS.lookupPath = (path) => {
+      const f = files.get(path);
+      if (!f) throw enoent(path);
+      return { node: { set mtime(v) { f.mtime = new Date(v); }, set atime(v) { /* not kept */ }, set ctime(v) { /* not kept */ } } };
+    };
+  }
   // As newer Emscripten: IDBFS is an exported runtime method (web/web.cmake), and FS has no filesystems table.
   M.IDBFS = { name: 'IDBFS', dbs: {} };
   M.ENV = {};
@@ -159,7 +167,7 @@
   window.__options = { display: 'widescreen', sharp_picture: 'on', sound: 'on', attribute_colours: 'bosman', condition_colours: 'on',
     foreign_colours: 'on', match_columns: 'on', attribute_groups: 'on', space_to_continue: 'on', shortcuts: 'on', clickable_names: 'on',
     squad_views: 'on', full_player_search: 'off', faster_days: 'on', save_backups: 'on', changing_rules: 'on', online_play: 'on',
-    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', marking_limit: 'off', manager_potential_200: 'off', restricted_tactics: 'off', loans_end_any_time: 'off', no_foreign_limits_in: 'off', basque_clubs_any_player: 'off', bigger_national_squads: 'off', european_squad_30: 'off', substitutes: 'off', remember_window: 'on', save_folder: '', compare_without_asking: 'off', attribute_display: 'numbers', clear_future_line: 'off', more_offer_amounts: 'off', tactics_positions: 'off', middle_scores: 'off' };
+    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', marking_limit: 'off', manager_potential_200: 'off', restricted_tactics: 'off', loans_end_any_time: 'off', no_foreign_limits_in: 'off', basque_clubs_any_player: 'off', bigger_national_squads: 'off', european_squad_30: 'off', substitutes: 'off', remember_window: 'on', save_folder: '', compare_without_asking: 'off', attribute_display: 'numbers', clear_future_line: 'off', more_offer_amounts: 'off', tactics_positions: 'off', middle_scores: 'off', no_price_complaints: 'off' };
   M.ccall = (name, ret, types, args) => {
     if (name === 'rt_web_type') window.__typed.push(['type', args[0]]);
     else if (name === 'rt_web_key') window.__typed.push(['key', args[0]]);

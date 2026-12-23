@@ -49,6 +49,7 @@ const UNTRUSTED_KEYS = {
   overview: reportText,
   insights: { keys: ['name'], under: 'sources' },
   draw: ['name', 'shown'],
+  backups: ['replaced'],                                  // the save names of replaced versions
 };
 // A report object (it has a reports/ key) is treated the other way round: only the fields this server sets stay where
 // they are; every other string, a field added later included, goes under "untrusted" (review C225, re-review).

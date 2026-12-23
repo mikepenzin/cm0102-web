@@ -16,10 +16,10 @@ function turnOff(log, why) {
 }
 
 // url: the API address of the file (/api/saves/<name>); body: the Blob or bytes to send; fields: what the server checks before
-// (rawSize, saved); base: the ETag the change is made on, or 'none'. Resolves to null (send it through the server
+// (rawSize, saved); base: the ETag the change is made on, or 'none'; over: it goes over a version of another device. Resolves to null (send it through the server
 // instead), or to the answer the caller reads as the server's own: the last step's, or the first's when the server
 // refused the upload (409 changed, 507 full, 413, 401...). A store that failed (500 and up) gives its answer: try again.
-export async function upDirect({ url, body, fields = {}, base, signal, log = () => {}, send = fetch }) {
+export async function upDirect({ url, body, fields = {}, base, over = false, signal, log = () => {}, send = fetch }) {
   if (off) return null;
   const ask = await send(`${url}?direct=put`, { method: 'POST', signal, headers: JSON_CHANGE,
     body: JSON.stringify({ ...fields, size: body.size ?? body.byteLength, base }) });
@@ -34,7 +34,7 @@ export async function upDirect({ url, body, fields = {}, base, signal, log = () 
   }
   if (put.status >= 500) return put;
   if (!put.ok) { turnOff(log, `HTTP ${put.status}`); return null; }
-  return send(`${url}?direct=done`, { method: 'POST', signal, headers: JSON_CHANGE, body: JSON.stringify({ key: link.key, base }) });
+  return send(`${url}?direct=done`, { method: 'POST', signal, headers: JSON_CHANGE, body: JSON.stringify({ key: link.key, base, ...(over ? { over } : {}) }) });
 }
 
 // Resolves to null (get it through the server instead), or { response, etag, saved, sha }: response is the store's answer

@@ -262,7 +262,12 @@ function drawOverlay(html, kind) {
   $('overlay').innerHTML = html ? `<div class="box ${kind}">${html}</div>` : '';
   if (aboutText) $('overlay').append(aboutText);
   $('overlay').style.display = html ? '' : 'none';
+  if (!html) for (const [text, opts] of uncovered.splice(0)) toast(text, opts);
 }
+// A message about the player's saves: once the box over the game is gone, as it covers the messages (a sync runs while the
+// game starts, and the line of a save that went over another would be over before the box is).
+const uncovered = [];
+const toastInView = (text, opts) => { if ($('overlay').querySelector('.box')) uncovered.push([text, opts]); else toast(text, opts); };
 function overlay(html, kind = '', on = {}) {
   overlayNow = typeof html === 'function' ? { html, kind } : null;
   overlayOn = on;
@@ -353,10 +358,10 @@ async function filesHere() {
   const FS = folderHere(), { entries, lost } = FS ? await blobsOf(FS, allFiles(FS), log) : { entries: [], lost: [] };
   const stored = exportFiles(indexedDB, { skip: new Set([...entries.map((f) => f.name), ...lost]), lost });
   if (!FS) return { files: await stored, lost };
-  // Without an answer the folder is all there is: whole only when it was read and the vault, where the saves are, is on.
+  // Without an answer the folder is all there is.
   const more = await Promise.race([stored, new Promise((r, no) => { setTimeout(() => no(new Error('no answer in 20 s')), 20000); })])
     .catch((e) => { log(`page: Download all: the browser's storage did not answer: ${e.message}`); return null; });
-  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !(folderRead && vaultMode === 'on') };
+  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !folderWhole() };
 }
 // The same counted, as the zip will have them ({ saves, older, sets }), or null: nothing known.
 async function countHere() {
@@ -955,7 +960,7 @@ async function startCloud(FS, { replace, onStep }) {
   if (!me?.user?.cloud) return null;
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
-  cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
+  cloud = createCloudSync({ FS, sync, log, toast: toastInView, account: me.user.email, onWrote: () => watcher?.rebase(),
     holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves, notKept: notKeptLine });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
@@ -1905,6 +1910,10 @@ function writeFolder(FS) {
 // storage until the game opens one, not in the page's memory. vaultMode: 'on', 'restore' (the vault cannot run here;
 // files that an earlier visit put in it come back into the user folder) or 'off'.
 let vault = null, vaultMode = 'off', vaultOpened = false;
+// The vault's files did not get into the game's folder: it did not open at the start, or they did not come back.
+let vaultAway = false;
+// The folder holds every file that the browser keeps: else Download all says that some may be missing (review C418).
+const folderWhole = () => folderRead && !vaultAway;
 
 async function prepareVault(hooked) {
   if (!vault) return;
@@ -1922,6 +1931,7 @@ async function prepareVault(hooked) {
     log(`page: the vault is off: ${e?.message ?? e}`);
     vault.stop();
     vaultMode = vaultOpened ? 'restore' : 'off';
+    vaultAway = !vaultOpened;
   }
 }
 
@@ -1984,7 +1994,7 @@ async function finishVault(FS) {
       }
       useLost(vault);
       unreadableNotice();
-    } catch (e) { log(`page: the vault's files did not come back: ${e?.message ?? e}`); }
+    } catch (e) { vaultAway = true; log(`page: the vault's files did not come back: ${e?.message ?? e}`); }
   }
 }
 
@@ -2595,7 +2605,7 @@ function runEngine(files, info) {
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       const savesPanel = mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
-        review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
+        whole: folderWhole, review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open(), joining: () => account.waitForLegend() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
