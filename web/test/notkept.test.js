@@ -41,7 +41,7 @@ test('a failed write names the save and why, until it is stored, deleted or rena
   const w = world();
   w.save('A.sav', 2);
   assert.equal(w.k.wrote({ name: 'QuotaExceededError' }), true);
-  assert.deepEqual(w.k.list(), [{ name: 'A.sav', path: '/user/A.sav', why: 'full', cloud: null }]);
+  assert.deepEqual(w.k.list(), [{ name: 'A.sav', path: '/user/A.sav', why: 'full', cloud: null, older: false }]);
   assert.equal(w.changes, 1);
   w.k.wrote({ name: 'QuotaExceededError' });
   assert.equal(w.changes, 1);                          // the same failure again: no redraw

@@ -2389,4 +2389,6 @@ export default {
   "{n} red card": {"one": "{n} espulsione", "many": "{n} espulsioni", "other": "{n} espulsioni"},
   "in {n} day": {"one": "tra {n} giorno", "many": "tra {n} giorni", "other": "tra {n} giorni"},
   "Squad": "Rosa",
+  "The version before it is still in this browser.": "La versione precedente è ancora in questo browser.",
+  "Make room": "Libera spazio",
 };

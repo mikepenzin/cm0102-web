@@ -2389,4 +2389,6 @@ export default {
   "{n} red card": {"one": "{n} rode kaart", "other": "{n} rode kaarten"},
   "in {n} day": {"one": "over {n} dag", "other": "over {n} dagen"},
   "Squad": "Selectie",
+  "The version before it is still in this browser.": "De versie daarvoor staat nog in deze browser.",
+  "Make room": "Ruimte maken",
 };

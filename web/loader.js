@@ -983,13 +983,15 @@ async function startCloud(FS, { replace, onStep }) {
   const came = jobs?.filter((j) => j.do === 'down' && !jobs.failed.includes(j.name)).length ?? 0;
   ledgerAccount(me.user.id, true);                       // the year ledger syncs with the account's (yearbook.js)
   if (jobs === null && !onStep?.signal?.aborted) toast(t('The cloud was not reached: the saves here are used, and go up later'), { kind: 'bad', ms: 7000 });
-  else if (jobs?.failed.length) toast(notYet(jobs.failed), { kind: 'bad', ms: 7000 });
+  else if (jobs?.failed.length) toast(notYet(jobs), { kind: 'bad', ms: 7000 });
   else if (came) toast(tn(came, { one: '{n} saved game came from the cloud', other: '{n} saved games came from the cloud' }));
   return jobs;
 }
 
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
-const notYet = (names) => (names.length === 1
+// One that the browser's storage did not take from the cloud says that instead.
+const notYet = ({ failed: names, notStored = [] }) => (notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+  : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',
     other: '{n} saves are not in the cloud yet: the cloud did not take them this time. They go up in a minute.' }));
@@ -1004,7 +1006,7 @@ function cloudAfterSave(quiet = false, force = false) {
   cloud.run({ replace: false, force }).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
     if (jobs === null) { if (!quiet) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 }); }
-    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs.failed), { kind: 'bad', ms: 6000 }); }
+    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs), { kind: 'bad', ms: 6000 }); }
     else if (jobs.some((j) => j.do !== 'down')) toast(t('Saved to the cloud'));
     else if (jobs.held?.length && !quiet && !heldSaid) {
       heldSaid = true;
@@ -1799,6 +1801,7 @@ const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefus
 const keeper = createKeeper({
   saves: () => (window.Module?.FS ? listSaves(window.Module.FS).saves : []),
   stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
+  older: (f) => Boolean(vault?.active && vault.hasOlder(f.path)),
   inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
   onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); },
   onChange: () => drawNotKept(),
@@ -1812,7 +1815,7 @@ function drawNotKept() {
   const rows = keeper.list(), card = $('notkept-card');
   if (rows.length) log(`page: ${rows.length} saves are not in the browser's storage (${rows[0].why})`);
   showNotKept(rows.length > 0 && notKeptClosed !== keeper.key());
-  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row"><button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
+  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row">${vault?.active && rows[0].why !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
   for (const el of document.querySelectorAll('[data-saves-line]')) el.textContent = savesLine();
   markSavesButton();
   if (cloud) drawPaused();
@@ -1830,6 +1833,7 @@ const savesLineHtml = () => `<span data-saves-line>${esc(savesLine())}</span>`;
 document.addEventListener('click', (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (el?.closest('[data-notkept-close]')) { notKeptClosed = keeper.key(); drawNotKept(); return; }
+  if (el?.closest('[data-notkept-room]')) { $('saves-open').click(); return; }      // what the saves take, each with its Delete
   const name = el?.closest('[data-notkept-download]')?.dataset.notkeptDownload;
   if (!name) return;
   downloadSave(window.Module.FS, { name, path: `${SAVE_DIR}/${name}` }).then(() => keeper.downloaded(name), (err) => {

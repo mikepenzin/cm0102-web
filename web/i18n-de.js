@@ -2389,4 +2389,6 @@ export default {
   "{n} red card": {"one": "{n} Rote Karte", "other": "{n} Rote Karten"},
   "in {n} day": {"one": "in {n} Tag", "other": "in {n} Tagen"},
   "Squad": "Mannschaft",
+  "The version before it is still in this browser.": "Die Version davor ist noch in diesem Browser.",
+  "Make room": "Platz schaffen",
 };

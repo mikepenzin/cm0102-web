@@ -2389,4 +2389,6 @@ export default {
   "{n} red card": {"one": "{n} rött kort", "other": "{n} röda kort"},
   "in {n} day": {"one": "om {n} dag", "other": "om {n} dagar"},
   "Squad": "Trupp",
+  "The version before it is still in this browser.": "Versionen före den finns kvar i den här webbläsaren.",
+  "Make room": "Frigör utrymme",
 };

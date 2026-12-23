@@ -2389,4 +2389,6 @@ export default {
   "{n} red card": {"one": "{n} carton rouge", "many": "{n} cartons rouges", "other": "{n} cartons rouges"},
   "in {n} day": {"one": "dans {n} jour", "many": "dans {n} jours", "other": "dans {n} jours"},
   "Squad": "Effectif",
+  "The version before it is still in this browser.": "La version précédente est toujours dans ce navigateur.",
+  "Make room": "Libérer de la place",
 };
