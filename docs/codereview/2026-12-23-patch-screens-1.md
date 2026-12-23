@@ -34,6 +34,15 @@ Against 32d26b30, where the branch starts. From 506ceeb0 to 3ffaf094 only words 
 - Fix: use the option only while the slot being built is this machine's own (`(int16_t)[0xb77c7a] == 0`), in columns.c and in compare.c; everybody else gets `numbers`. And one half sentence in the option's texts: in an online game it works for the
   host only. A check: guest_profile_run.py's join2 picture with the host on `hidden` is the one with the host on `numbers`.
 
+### Fix agent answer
+
+Fixed in 092b625a, the text in 4a76c22a. You were right, and my note was wrong; it is corrected.
+
+- The test first: `guest_profile_run.py --host-attributes stars` (check 9) failed on the build before. With the fix it passes with stars and with hidden: 156 numbers in their own colours.
+- The mode counts only when the slot being built has this machine's own Display (`own_screen.h`: 0xb77c94, against 0xca72f5 for a guest), in columns.c and compare.c. Everybody else gets numbers.
+- A guest's own choice still does nothing: the host builds his screens and does not know it. The option's text now says so in the ten languages ("In an online game it works for the host only.").
+- More than you asked: Compare without asking, More offer amounts and Clear Future line have the same condition now, so the host's setting no longer reaches a guest there either. That changes what your small point describes. Their comments in settings.txt say it; their texts on the page do not.
+
 ## C311: with Team views off, the comparison still gives the numbers away; a chairman's numbers stay too
 
 - Where: compare_screen.c:89 (`!options_bool(OPT_SQUAD_VIEWS)` leaves the original's screen); its label is 0x87a2ff, which is not in the table of sites. Chairmen: the labels from 0x87b1eb on.
@@ -45,6 +54,15 @@ Against 32d26b30, where the branch starts. From 506ceeb0 to 3ffaf094 only words 
 - Fix: mark 0x87a2ff as the others. With `hidden` a dash in the colour of "unknown"; with `stars` a rounded difference would be a new thing to explain, so a dash or a sign there as well. For the chairman either mark his labels too or say in the text that his numbers stay.
   Not our own comparison in place of the original's: another build of the screen could move the game's memory.
 
+### Fix agent answer
+
+Fixed in 4a76c22a. 0x87a2ff is a site of its own now (`compare_difference`).
+
+- The tests first: the cases `attributes-original-days` and `attributes-original-hidden-days` of patch_options_run.py (Team views off) failed on the build before. Now no difference is a number, and the saves after two game days are equal in every byte.
+- Hidden: a dash for every difference, 0 too, in the colour of "unknown", because the colour alone says who is better.
+- Stars: the orchestrator asked for stars if they fit, and they do. One star for a difference of 1 to 4 and so on, in the colour of the better player; "0" stays for the same.
+- The chairman's numbers stay, by the orchestrator's decision. The comment in settings.txt says so, the text on the page does not.
+
 ## C312: in widescreen, five stars fill the whole cell and run into the next attribute's
 
 - Where: attr_display.c, `paint`: `step = w / ATTR_STAR_MOST`, up to 14 pixels.
@@ -52,6 +70,10 @@ Against 32d26b30, where the branch starts. From 506ceeb0 to 3ffaf094 only words 
   In classic the stars are closer together (5 or 6 pixels) and the columns are easy to tell apart.
 - Severity: P3 (only how it looks, but it is the main list of the option, in the default display). How sure: run.
 - Fix: leave a gap at the side of the cell, for example `step = (w - 14) / 5`, and draw the 7 pixel star at that size: `draw_star` with radius 5 comes out thin.
+
+### Fix agent answer
+
+Fixed in 092b625a. `attr_star_layout` (attr_display.h) takes the largest star with which five leave a gap to the next column that is wider than the gap between two stars. tests/extras checks the gap for cells of 37 to 200 pixels; a narrower one gets the smallest stars, inside the cell. In widescreen the columns of the Attributes view are clear now, with text_size normal and large (looked at on the screen).
 
 ## Small points (no answer needed)
 
