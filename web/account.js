@@ -13,7 +13,7 @@
 // and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
 // fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
 import { openModal } from './modal.js';
-import { SAVE_DIR, heldInCloud, listSaves, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst } from './saves.js';
+import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
@@ -110,10 +110,6 @@ export async function downloadCloudSave(name) {
 export function mainSiteName(name, taken) {
   return saveName(`${name.slice(0, -4)} (main site).sav`, taken);
 }
-// A name for the other device's version of name, free among the names taken (lower case).
-export function otherDeviceName(name, taken) {
-  return saveName(`${name.slice(0, -4)} (other device).sav`, taken);
-}
 
 // A large save goes up at most every BIG_EVERY_MS, and when the tab is left (force): a player who saves a game of
 // 690 MB every few game days would otherwise send it again at each save (about 300 MB packed, minutes on a home
@@ -167,8 +163,7 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
     const localChanged = Boolean(l) && (!e || e.size !== l.size || e.mtime !== l.mtime);
     const isCopyOf = (v) => isTheSame(c, v);
     // The cloud's version already kept here as one of this save's "… (other device)" copies.
-    const copies = `${name.slice(0, -4)} (other device)`.toLowerCase();
-    const keptAs = () => [...local].find(([n, v]) => n.toLowerCase().startsWith(copies) && isCopyOf(v))?.[0] ?? null;
+    const keptAs = () => [...local].find(([n, v]) => isOtherDeviceName(n, name) && isCopyOf(v))?.[0] ?? null;
     if (!l && !c) { forget.push(name); continue; }
     if (c?.newer) {                                               // made on the preview: it stays in the cloud
       if (l && (!e || localChanged) && replace) jobs.push({ do: 'aside', name, why: `the cloud's is of a newer release (${c.game}): the save here goes up as another save` });
@@ -562,7 +557,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     for (const [n, l] of local) {
       if (l.sha || signal?.aborted) continue;
       const needs = (cn, c) => c?.sha && c.rawSize === l.size && state.saves[cn]?.etag !== c.etag;
-      const of = [...cloud].find(([cn, c]) => (cn === n || n.toLowerCase().startsWith(`${cn.slice(0, -4)} (other device)`.toLowerCase())) && needs(cn, c));
+      const of = [...cloud].find(([cn, c]) => (cn === n || isOtherDeviceName(n, cn)) && needs(cn, c));
       if (!of) continue;
       const sha = await printFile(n).catch(() => null);
       if (sha) l.sha = sha;
@@ -729,8 +724,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // One of them back, beside the save, in the cloud and in this browser. { name } its new name, { gone } when it is kept
     // no more, { full: n } when the cloud has no room (it stays kept); throws when the cloud was not reached.
     async bringBack(name, stamp) {
-      const beside = `${name.slice(0, -4)} (other device)`.toLowerCase();
-      const taken = listSaves(FS).saves.map((f) => f.name).filter((n) => n.toLowerCase().startsWith(beside));
+      const taken = listSaves(FS).saves.map((f) => f.name).filter((n) => isOtherDeviceName(n, name));
       const r = await call(`${at(name)}?back=${encodeURIComponent(stamp)}`, { method: 'POST', headers: { ...CHANGE, 'content-type': 'application/json' }, body: JSON.stringify({ taken }) });
       if (r.status === 507) return { full: (await r.json()).max };
       if (!r.ok && r.status !== 404) throw fail(`${name} back`, r);

@@ -884,7 +884,7 @@ test('the S3 store refuses a request with another secret (the stand-in checks si
 });
 
 test('the sync plan: what goes up, what comes down, what is kept twice', async () => {
-  const { planSync, otherDeviceName } = await import('../account.js');
+  const { planSync } = await import('../account.js'), { otherDeviceName } = await import('../saves.js');
   const L = (entries) => new Map(entries.map(([n, size, mtime]) => [n, { size, mtime }]));
   const C = (entries) => new Map(entries.map(([n, etag, rawSize, saved]) => [n, { etag, rawSize, saved }]));
   const kinds = (p) => p.jobs.map((j) => `${j.do} ${j.name}${j.base ? ` ${j.base}` : ''}`).sort();

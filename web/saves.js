@@ -386,6 +386,23 @@ export function saveName(fileName, taken) {
   for (let i = 2; ; i++) if (!taken.has(`${stem} (${i}).sav`.toLowerCase())) return `${stem} (${i}).sav`;
 }
 
+// A name for the other device's version of name, free among the names taken (lower case): "Career (other device).sav"; of a
+// save that has such a name itself, "Career (other device 2).sav" and on.
+const COPY_NAME = / \(other device(?: (\d+))?\)(?: \(\d+\))?$/i;
+export function otherDeviceName(name, taken) {
+  const stem = name.slice(0, -4), m = COPY_NAME.exec(stem);
+  if (!m) return saveName(`${stem} (other device).sav`, taken);
+  for (let i = Number(m[1] ?? 1) + 1; ; i++) {
+    const next = `${stem.slice(0, m.index)} (other device ${i}).sav`;
+    if (!taken.has(next.toLowerCase())) return next;
+  }
+}
+// Whether other may be such a copy of name, by its name alone.
+export function isOtherDeviceName(other, name) {
+  const stem = name.slice(0, -4).toLowerCase(), n = other.toLowerCase(), m = COPY_NAME.exec(stem);
+  return n.startsWith(`${stem} (other device)`) || (Boolean(m) && n !== name.toLowerCase() && n.startsWith(`${stem.slice(0, m.index)} (other device `));
+}
+
 // The bytes of a file of the engine's file system without a copy: a view of the array where the memory file system keeps
 // the file (it can be larger than the file). FS.readFile would first make a copy of the whole file, 75 MB for a big save,
 // at a time when the page's memory can be short. Use the view at once (new Blob copies it); a later write can change

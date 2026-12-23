@@ -11,8 +11,10 @@ const kept = ({ store }) => [...store.objects.keys()].filter((k) => k.startsWith
 const bytesOf = ({ store }, key) => gunzipSync(store.objects.get(key).body);
 
 // Version 3 of the laptop (A) went over version 2 of the phone (B), which is kept.
-async function evening(t, way) {
-  const s = await site(t, way), log = [], a = device('A', log), b = device('B', log);
+async function evening(t, way, rename = 'yes') {
+  const s = await site(t, way);
+  s.store.faults.rename = rename;                                  // before the server asks for it, at the first upload
+  const log = [], a = device('A', log), b = device('B', log);
   a.save(fakeSaveBytes(1), T - 86400e3); await a.run();
   b.save(fakeSaveBytes(1), T - 86400e3); await b.run();
   b.save(fakeSaveBytes(2), T); await b.run();
@@ -26,8 +28,7 @@ const OTHER = 'Career (other device).sav';
 // Until the other's sync is done, or stands behind a turn.
 const stands = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 150))]);
 async function meets(t, way, n, bring, { rename = 'yes' } = {}) {
-  const s = await evening(t, way);
-  s.store.faults.rename = rename;
+  const s = await evening(t, way, rename);
   s.b.save(fakeSaveBytes(9), T + 5 * 3600e3, OTHER);
   let i = 0, at = '', other = null;
   s.watch.seen = async (op, key) => {
@@ -127,12 +128,12 @@ for (const way of ['direct', 'server', 'machines']) {
   });
 }
 // The other way round: the version is brought back after the nth request of the upload of that name.
-for (const way of ['direct', 'server', 'machines'])
-  test(`an upload writes over no version that is brought back while it goes (${way})`, async (t) => {
+for (const [way, rename] of [['direct', 'yes'], ['server', 'yes'], ['machines', 'yes'], ['machines', 'no']])
+  test(`an upload writes over no version that is brought back while it goes (${way}, rename: ${rename})`, async (t) => {
     const lost = [];
     let n = 1;
     for (let reached = true; reached && n < 60; n++) {
-      const s = await evening(t, way);
+      const s = await evening(t, way, rename);
       s.b.save(fakeSaveBytes(9), T + 5 * 3600e3, OTHER);
       let i = 0, at = '', other = null;
       s.watch.seen = async (op, key) => { if (!other && ++i === n) { at = `${op} ${key.replace(USER, 'u').slice(0, 24)}`; other = back(s); await stands(other); } };
@@ -146,9 +147,8 @@ for (const way of ['direct', 'server', 'machines'])
       s.store.close();
     }
     assert.ok(n > 5 && n < 60, `met at each request (${n})`);
-    // Two servers have no turns in common: the upload's own look and its write (cloudrace.test.js has the same gap).
-    assert.deepEqual(lost.filter((x) => way !== 'machines' || !/after (head|list) saves/.test(x)), []);
-    if (way === 'machines') t.diagnostic(`two servers, still open: ${lost.join('; ') || 'none'}`);
+    // Without a rename on a condition: the upload's own look and its write on two servers (cloudrace.test.js has the same gap).
+    assert.deepEqual(lost.filter((x) => rename === 'yes' || !/after (head|list) saves/.test(x)), []);
   });
 const filler = (i) => `saves/${USER}/${Buffer.from(`Full ${i}.sav`).toString('base64url')}.gz`;
 test('the last free place in the cloud is taken after the first look: it says full, and the version stays kept', async (t) => {
