@@ -57,6 +57,13 @@ const scenes = [
     await p.waitForSelector('#browser-tip:not([hidden]) .install-go');
     check('on a phone the browser tip has Install the game with the badge, and its text as before', /You're in the browser\. Have CM01\/02 on your Home Screen\?/.test(await text(p, '#browser-tip'))
       && (await text(p, '#browser-tip-install')) === 'Install the game Early access', await text(p, '#browser-tip'));
+    await p.locator('#saves-open').click();
+    check('Saved games: the link Install the game under the 7 days\' warning, in Safari on an iPhone', /7 days without a visit/.test(await text(p, '#saves-risk')) && (await text(p, '#saves-install')) === 'Install the game Early access', await text(p, '#saves-install'));
+    await p.locator('#saves-install .install-go').click();
+    await p.waitForSelector('#install .cm-app #install-steps');
+    await p.locator('#install-close').click();
+    check('it opens the steps, and Close goes back to Saved games', await until(p, () => !document.getElementById('install').open && document.getElementById('saves').open));
+    await p.locator('#saves-close').click();
     await openHelp(p);
     check('Help has the button under As an app, with the badge', (await text(p, '#help-install')) === 'Install the game Early access', await text(p, '#help-install'));
     await p.locator('#help-close').click();
@@ -84,6 +91,7 @@ const scenes = [
     await p.locator('#help-install .install-go').click();
     await p.waitForSelector('#install #install-steps');
     const t = await text(p, '#install-body');
+    check('no link in Saved games on a Mac, whose Dock WebKit does not name', await p.evaluate(() => document.getElementById('saves-install').hidden));
     check('Safari on a Mac: File, Add to Dock, with the saves first', /open File and choose Add to Dock/.test(t) && /do not come along/.test(t), t);
     check('the sheet fits the laptop', await fits(p, 'install'));
   }),
@@ -92,6 +100,7 @@ const scenes = [
     await p.waitForSelector('#browser-tip:not([hidden])');
     check('a Free player before the day: the tip as before, with no button', (await p.locator('#browser-tip .install-go').count()) === 0 && /Home Screen/.test(await text(p, '#browser-tip')));
     await openHelp(p);
+    check('and no new words in Saved games', await p.evaluate(() => { const e = document.getElementById('saves-install'); return e.hidden && !e.textContent; }));
     check('and the locked line in Help, no button', /Club Legends have it now/.test(await text(p, '#help-install')) && (await p.locator('#help-install .install-go').count()) === 0, await text(p, '#help-install'));
   }),
   scene('Chrome, signed out before the day', { browser: 'chrome', who: 'out', prompt: true, path: '/?open=saves' }, async ({ p }) => {

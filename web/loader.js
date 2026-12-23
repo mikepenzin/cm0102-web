@@ -762,6 +762,9 @@ const installPart = { now: asApp.now, playing, onChange: asApp.onChange, ask: as
   size: async () => { const n = (await appInfo)?.totalBytes; return n ? mb(n) : null; },
   downloadAll: async () => { if (running) await storeEverything(); await downloadAllHere('install'); } };
 asApp.drawInto($('help-install'), { lines: true });
+// Beside "Safari deletes these saves after 7 days without a visit": the way out, where it is one. An app on the Home Screen
+// of an iPhone or iPad is exempt (webkit.org, Tracking Prevention); of a Mac's Dock WebKit does not say so.
+asApp.drawInto($('saves-install'), { only: 'ios-safari', link: true });
 onLanguage(asApp.refresh);
 account.onAccountChange(asApp.refresh);
 asApp.onChange(() => { $('install-badge').innerHTML = featureAccess(INSTALL_KEY).badge; });
