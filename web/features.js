@@ -116,6 +116,9 @@ export const FEATURES = [
   { key: 'pinch-zoom', name: 'Pinch to zoom',
     title: 'Pinch to zoom', where: 'pinch',
     line: 'On a touch screen, pinch the game to zoom in and look around.' },                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table
+  { key: 'my-reports', name: 'Your reports in Help',
+    title: 'Your reports', where: 'my-reports',
+    line: 'What you sent to the developer, and how each report stands.' },                 // Help, under the answers: the reports this player sent, with their state (myreports.js)
   // Everyone's from the first day (everyone: true): no day, no gate, never locked; the line records it and its check.
   { key: 'year-story', name: 'Your 2026 in CM: the year story', everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
   { key: 'year-invite', name: 'Your 2026 in CM: the invite before the game', everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)
