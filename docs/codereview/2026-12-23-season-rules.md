@@ -2,7 +2,7 @@
 
 Date: 23 December 2026 (UTC).
 
-**Verdict: claude/season-rules 948b0799 and claude/ledger-season-rules 20b0a0f5 are ready to merge, once the second one's CI is green. Merge one right after the other, and deploy neither alone, on the preview either** (C282). C281 is Fixed. C283 (P3) can follow. The first look was at 661e1d7f and 327096b4; "Read", "Run" and "What is right" are about those.
+**Verdict: claude/season-rules 27ab1927 and claude/ledger-season-rules 83a16d3a are ready to merge, each once its CI is green. Merge one right after the other, and deploy neither alone, on the preview either** (C282). C281 is Fixed. C283 (P3) can follow. The first look was at 661e1d7f and 327096b4; "Read", "Run" and "What is right" are about those.
 
 **Read:** web/seasonrules.js, the ledger branch's changes to yearledger.js, yearbook.js, yearcard.js, career.js and review.js, the parts of career.js and savepieces.js that ask the rules, the new text in nine languages.
 
@@ -30,6 +30,14 @@ The branch was made before the fix of C278. On the save of January 2004 it gives
 - **C278 is kept.** On the save of January 2004 Sampaio Corrêa are champions of 2002 and Grêmio of 2003, in both readers. Against 661e1d7f, Season review changes in six of 1,289 seasons, all from C278.
 - **The diary is as on aec43e15** on that save, on the Argentine and Norwegian one, and on one with Finland and the USA: no season different. Season review is the same as on aec43e15 on three saves without Brazil (1,522 seasons). The diary and Season review agree on all 1,292 finishes of the Brazilian save.
 - **The button (C279)** asks by the finish's league, and Season review finds its own half and number by it. Read; the author's new careers-check presses all three buttons, and CI is green.
+
+## The last commits (27ab1927 and 83a16d3a, 23 December 2026)
+
+Run with the two merged together in a worktree of mine, as main will have them (83a16d3a does not have 27ab1927 yet; the merge has no conflict).
+
+- **27ab1927** (a half without a match, asked for after the halves are known): the order is right, and only `was` and `older` depend on it. The author's test fails without the change and passes with it. **None of my saves has such a half**, so I could not see it on a real one. On two Brazilian saves nothing else changes: years, places, `was`, `older` and marks are the same for all careers, begun in 2001, January 2002 or January 2003 (up to 458 a run).
+- **83a16d3a** (a season without `h` is asked for again; a national league that lacks a match): careers, seasons, titles and matches are right after the live page's ledger and for 8 rounds beside it, in Brazil at three dates, Turkey and Argentina, but for Atlético Goianiense's matches (under C281). The new question is asked only when the player opens Season review.
+- The six test files of the seasons and the ledger: 117 pass.
 
 ## C282: season-rules without its ledger branch splits Brazilian careers in the year ledger, and it stays so
 
@@ -95,6 +103,7 @@ The 12 careers with only that one autumn: agreed, leave them.
 ## Small points (no answer needed)
 
 - Beside **main's** page (the preview's present code) on one cloud, a Brazilian state title can come back twice for a while: 19 of 166 managers after 8 rounds. The next read puts all but one right (Atlético Paranaense). Only an admin's old tab can do this.
+- A career begun in January 2002, on a new device that first takes the ledger as the live page left it: 3 of 199 managers keep titles that the live page had given them for cups won before they came (Palmeiras 3, by the save 1). The device that read the live page's ledger itself has them right. Before the first look at the save, 61 such careers are there twice; that look puts it right.
 - While the preview runs beside the live site, the live site's own card counts more seasons for a Brazilian career that the preview has read (ABC: 4 becomes 6). Argentina's halves do the same already. It concerns admins' accounts only and ends when everyone has the new page.
 
 ## What can a player no longer see or do after it?
