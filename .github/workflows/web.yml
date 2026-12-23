@@ -131,6 +131,7 @@ jobs:
           if [ "${{ steps.old-cache.outputs.cache-hit }}" != "true" ]; then node web/test/oldbrowsers-check.mjs --install ~/old-browsers; fi
           echo "CM_OLD_BROWSERS=$HOME/old-browsers" >> "$GITHUB_ENV"
           npx --yes playwright@1.63.0 install-deps firefox
+          sudo apt-get install -y libdbus-glib-1-2   # today's Firefox does without it
       # Each check as before: NODE_PATH="$(npm root -g)" node web/test/<check>; its time is in its group's log.
       - name: The checks
         run: |
