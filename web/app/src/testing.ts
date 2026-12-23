@@ -4,6 +4,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { CareersPart } from './careers/types';
 import type { HubPart } from './hub/types';
 import type { InstallPart } from './install/types';
+import type { ReviewPart } from './review/types';
 import { MATERIAL } from './in-screen';
 import { PAGE, type FeatureAccess, type Me, type Page } from './page';
 
@@ -31,6 +32,7 @@ export function fakePage(): FakePage {
     get careers(): CareersPart { throw new Error('a test of the Careers screen gives its own'); },
     get hub(): HubPart { throw new Error('a test of a tab of Squad Hub gives its own'); },
     get install(): InstallPart { throw new Error('a test of the Install screen gives its own'); },
+    get review(): ReviewPart { throw new Error('a test of Season review gives its own'); },
   };
   return page;
 }

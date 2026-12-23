@@ -1,15 +1,15 @@
-// The browser check of the Season review (review.js, career.js, the Saved games row of saves.js): the page with the
+// The browser check of the Season review (web/app/src/review, review.js, career.js, the Saved games row of saves.js): the page with the
 // stand-in engine, two saves in the user folder (one with a career of two seasons, one with none), Saved games, the
 // dimmed button and its line, the ⋯ menu, a season's review, its picture, Squad Hub's button, and the locked line for a
 // player who has it not yet (early access). On a computer and a phone.
-// Needs Playwright: NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]
+// Needs the checks' build, node web/build-app.mjs --check, and Playwright: NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createApp } from '../server.mjs';
+import { appIn, createApp } from '../server.mjs';
 import { fakeDataSet } from './fakes.mjs';
 import { builtSave, CUP, FINISHES, brazil, halves, LEEDS, OTHER, YORK, careerSave } from './career-fake.mjs';
 
@@ -35,7 +35,9 @@ for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(
 copyFileSync(join(HERE, 'fake-emscripten.js'), join(build, 'cm0102_recomp.js'));
 writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
 writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
-const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv') });
+const appDir = join(HERE, '..', 'app', 'dist-check');
+if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
+const server = createApp({ appDir, yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv') });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 
@@ -258,7 +260,7 @@ try {
     await p.waitForTimeout(4000);
     await p.evaluate(() => { Blob.prototype.arrayBuffer = window.__slowRead; });
     check(`${label}: a review closed while it read stays closed, and the late read draws nothing`, !(await p.isVisible('#review[open]'))
-      && !(await p.$('#review .rv-seasons, #review .bad')) && /Reading the saved game/.test(await p.textContent('#review-body')));
+      && (await p.textContent('#review-body')) === '');
     // Squad Hub: the button in its head opens the same review.
     await p.click('#saves-open');
     await p.click(`${JUVE_ROW} button[data-more]`);
@@ -312,6 +314,7 @@ try {
     // Retired players are gone from the save: the made-up save has 20 of Juventus's 70 league goals of 2001/02.
     const last = async (sel) => { const e = await p.$(sel); return e ? (await e.textContent()).replace(/\s+/g, ' ').trim() : null; };
     await p.click('#review .rv-seasons li:nth-child(2) button');
+    await p.waitForSelector('#review .rv-facts');
     const line = await last('#review [data-unsure]'), note = await last('#review [data-unsure-players]');
     check('an old season with players gone: the top scorer stays, marked not certain with the goals found, and the facts about players too',
       /Del Piero, 20 goals/.test(await p.textContent('#review-body')) && /Not certain: .* 20 league goals, the club scored 70\./.test(line) && /are not certain\.$/.test(note), `${line} | ${note}`);
@@ -322,6 +325,7 @@ try {
     await p.click('#saves-list tr:has-text("All there 2002-06-30.sav") button[data-review]');
     await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
     await p.click('#review .rv-seasons li:nth-child(2) button');
+    await p.waitForSelector('#review .rv-facts');
     check('a season whose goals are all there: nothing about certain', /Del Piero, 20 goals/.test(await p.textContent('#review-body'))
       && await last('#review [data-unsure]') === null && await last('#review [data-unsure-players]') === null);
     check('two leagues: no page errors', errors.length === 0, errors.join(' | '));
@@ -344,6 +348,7 @@ try {
     const seen = [];
     for (const h of [1, 2]) {
       await p.click(`#review [data-review-half="${h}"]`);
+      await p.waitForSelector('#review .rv-facts');
       seen.push([await text('#review .rv-head .rv-big'), await text('#review .rv-table tr.me'), /4 games: 4 won/.test(await text('#review .rv-facts')), await text('#review [data-halves]')]);
       if (h === 2) { await shot(p, 'halves-review'); await p.click('[data-review-picture]'); seen.push(await text('#review-text')); await shot(p, 'halves-picture'); await p.click('[data-review-back="review"]'); }
       await p.click('[data-review-back="seasons"]');
@@ -366,6 +371,7 @@ try {
     const text = async (sel) => ((await p.$(sel)) ? (await p.textContent(sel)).replace(/\s+/g, ' ').trim() : ''), seen = [];
     for (const n of [1, 2]) {
       await p.click(`#review [data-review-n="${n}"]`);
+      await p.waitForSelector('#review .rv-facts');
       seen.push([/Campeonato (Paulista|Brasileiro)/.exec(await text('#review'))?.[1], await text('#review [data-leagues]'), await text('#review [data-halves]')]);
       if (n === 2) await shot(p, 'leagues-review');
       await p.click('[data-review-back="seasons"]');

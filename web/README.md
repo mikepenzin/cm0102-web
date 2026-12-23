@@ -1247,14 +1247,15 @@ What's new ("What's new") has no key: it is every player's, not early access (th
 "Help: What's new opens the panel again, Help closed, no card over it", and its cards "never two cards at once".
 ## Season review
 
-A save's **Season review** (Saved games, and Squad Hub's head while a save is open; `review.js`, `career.js`) shows one
+A save's **Season review** (Saved games, and Squad Hub's head while a save is open; the Angular screen `app/src/review`, opened by
+`review.js`, which also has the picture and the texts other parts share; the facts are `career.js`'s) shows one
 finished season of its human manager: the trophies won and the finals lost, the game's own final table (the top five,
 the club and its neighbours, the bottom three), the top scorer, the player of the season (the best average league
 rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
 record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
 running one. The trophies won are pictures, as in Careers (`trophyart.js`, below), a tap or the mouse shows a name (`tips.js`);
 without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
-large letters, it has a line of its own (index.html `.rv-table`). **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
+large letters, it has a line of its own (`review.scss`, `.rv-table`). **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
 
