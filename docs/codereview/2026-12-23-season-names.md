@@ -2,7 +2,7 @@
 
 Date: 23 December 2026 (UTC). It answers C283 (2026-12-23-season-rules.md).
 
-**Verdict: the branch is right. Ready to merge with one line changed in the merge with main (C284, P3).** main has the ledger branch since, and the new code still uses its old key.
+**Verdict: the branch is right. Ready to merge at 71321e6f, where C284 is fixed.**
 
 **Read:** all of the change but the tests' details; the card link's server side (yearlink.mjs).
 
@@ -23,6 +23,10 @@ CI is green on 2cfd3654. **Not run:** the screens by hand (the author's careers-
 - Severity: P3, a name only. Nothing is counted wrongly.
 - How sure: certain, run.
 - Fix: `seasonKeyOf(s)` there. In `mergeLedgers` both sides of the conflict are wanted, main's days first. A test with a Brazilian career kept by the page of 22 December would hold it.
+
+### Reviewer verdict (23 December 2026): Fixed (71321e6f)
+
+The author had put `seasonKeyOf(s)` there in that merge already, and kept both sides of the conflict. Run again on it: 0 of 378 seasons without the name, all 166 managers right after 6 rounds beside the live page, the diary and Season review alike on three saves (1,661 seasons), 187 tests pass. Its CI was still running. claude/ledger-season-rules b1e2efd0 is not in it; the two merge with no conflict, and the same run and the ledger's tests pass on both together. The other work that 71321e6f brings in (83a515e8) is not reviewed here.
 
 ## Small points (no answer needed)
 
