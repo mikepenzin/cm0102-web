@@ -235,8 +235,8 @@ try {
     const failText = await p.textContent('#move-card');
     check('the move fails while the new address plays: said, with Try again and Download all', /The game runs in another tab/.test(failText)
       && await p.locator('#move-card #move-download').count() === 1, failText.slice(0, 300));
-    check('the recovery: the zip by Upload a save for the saves; older copies (backups) one by one under a name of their own; data sets under Data sets',
-      /Upload a save/.test(failText) && /backups/.test(failText) && /name of its own/.test(failText) && /Data sets/.test(failText), failText.slice(0, 600));
+    check('the recovery: the zip by Upload a save for the saves; older copies (backups) one by one under a name of their own; data sets in the tab Databases',
+      /Upload a save/.test(failText) && /backups/.test(failText) && /name of its own/.test(failText) && /in the tab Databases/.test(failText), failText.slice(0, 600));
     await popup.close();
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#move-download')]);
     const path = await dl.path();

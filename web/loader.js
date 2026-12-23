@@ -375,7 +375,7 @@ const noted = (key) => { try { return localStorage.getItem(key); } catch { retur
 const homeScreenApp = () => navigator.standalone === true;
 // How a zip of Download all comes back: Upload a save takes its saves (and tactics), not its older copies (backups/,
 // which would take the name of their save) nor its data sets (Databases/).
-const zipBack = (host) => t('At {host}, upload the zip with Saved games, Upload a save…: it brings your saves. An older copy (the zip\'s folder backups) does not come with them: unzip it and upload it on its own, under a name of its own. A data set (the folder Databases) goes under Data sets.', { host });
+const zipBack = (host) => t('At {host}, upload the zip with Saved games, Upload a save…: it brings your saves. An older copy (the zip\'s folder backups) does not come with them: unzip it and upload it on its own, under a name of its own. A data set (the folder Databases) goes in the tab Databases.', { host });
 // The line of a finished move: what moved, or that everything was there already.
 const movedLine = (s) => (s.saves + s.older + s.sets + (s.tactics ?? 0) + s.other ? t('Moved: {list}.', { list: movedText(s) }) : t('Everything was there already.'));
 function movedText(s) {

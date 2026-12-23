@@ -54,7 +54,7 @@ function kindOf(head, name) {
     return text({ key: 'it is a web page, not a save: the site\'s download link gave its page instead of the file. Open the link, let the save itself download, and upload that' });
   }
   if (SETS.has(base(name).toLowerCase()) || /\.dat$/i.test(name)) {
-    return text({ key: 'it is a file of a data set (the game\'s database), not a saved game: upload the data set\'s .zip, or all its .dat files together, under Data sets below' });
+    return text({ key: 'it is a file of a data set (the game\'s database), not a saved game: upload the data set\'s .zip, or all its .dat files together, in the tab Databases' });
   }
   const plain = head.length > 0 && head.subarray(0, 512).every((c) => c === 9 || c === 10 || c === 13 || (c >= 0x20 && c !== 0x7f) || c >= 0x80);
   if (plain && /[a-z]{3}/i.test(start)) return text({ key: 'it is a text file, not a saved game' });
@@ -105,11 +105,11 @@ export async function sortUpload(file, depth = 0) {
       }
     }
     const setFiles = files.filter((e) => SETS.has(base(e.name).toLowerCase())).length;
-    if (setFiles >= 3 && out.saves.length) note(out, { key: '{name} also holds a data set: upload it under Data sets below to play with it', vars: { name: file.name } });
+    if (setFiles >= 3 && out.saves.length) note(out, { key: '{name} also holds a data set: upload it in the tab Databases to play with it', vars: { name: file.name } });
     if (!out.saves.length && !out.tactics.length && !out.training.length && !out.searches.length) {
       const names = files.slice(0, 5).map((e) => base(e.name)).join(', ');
       refuse(out, text(setFiles >= 3
-        ? { key: 'it holds a data set (the game\'s database), not a saved game: upload it under Data sets below' }
+        ? { key: 'it holds a data set (the game\'s database), not a saved game: upload it in the tab Databases' }
         : files.length > 5 ? { key: 'it holds no saved game: {names} and {n} more', vars: { names, n: files.length - 5 } }
           : { key: 'it holds no saved game: {names}', vars: { names } }));
     }
