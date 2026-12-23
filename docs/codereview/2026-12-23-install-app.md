@@ -85,6 +85,13 @@ Done too, 68cce92f: the waiting ends once a game is in play (install-check, "a s
 - Severity: P3. How sure: run in Chromium with the store refused; how often a browser refuses one store and not the other is not known, probably rarely.
 - Fix: say it also when the vault is not on (`!folderRead || vaultMode !== 'on'`), or whenever the storage did not answer. A test with that one store refused.
 
+### Fix agent answer
+
+Taken, feb50f59: without an answer from the storage the sheet says so unless the folder was read and the vault is on. The
+test that failed first: install-check, "a storage that does not answer (cm0102-vault)", with that one store refused.
+Not changed, as it is on main today: Saved games' own Download all says nothing of a vault that did not open; its list lacks
+those saves too, and only the log names the vault.
+
 Run here at b89134a8: npm test 1501 pass, 0 fail; install-check, move-check, notkept-check and userfiles-check all ok. CI on GitHub: all seven jobs green, page-check and cloud-check among them. No merge conflict with origin/main 180824af (23 commits behind), nor with databases-word, dead-sign-in and browser-counts, each tried alone.
 
 **Verdict:** b89134a8 is not ready to merge: C418 (P3) is open, one condition and its test. Nothing else is.
