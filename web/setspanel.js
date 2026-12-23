@@ -69,7 +69,7 @@ export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () 
     for (const f of zips) {
       say(t('Reading {name}…', { name: f.name }));
       try {
-        for (const set of await dataSetsInZip(new Uint8Array(await f.arrayBuffer()), f.name.replace(/\.zip$/i, ''))) {
+        for (const set of await dataSetsInZip(f, f.name.replace(/\.zip$/i, ''))) {
           const name = uniqueName(set.name, taken());
           writeDataSet(FS, root, name, set.files, { season: LAST_SEASON });
           done.push(name);

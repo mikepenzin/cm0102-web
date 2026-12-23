@@ -1891,6 +1891,9 @@ const NO_CARD = { timeout: 300 };
         row && /This browser can no longer read Legia 2001-06-16\.sav/.test(row.text) && row.remove && !row.play, JSON.stringify(row));
       const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }).catch(() => null), pg.click('#saves-list tr:not(.unreadable) button[data-kind="save"]')]);
       check('the other saves still download', Boolean(dl), dl?.suggestedFilename() ?? 'no download');
+      const [all] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }).catch(() => null), pg.click('#saves-all')]);
+      const said = await pg.waitForFunction(() => /Left out, because the browser's storage no longer has them: Legia 2001-06-16\.sav/.test(document.getElementById('saves-note').textContent), null, { timeout: 10000 }).then(() => true, () => false);
+      check('Download all gives the others and names the one it lacks', all !== null && said, await pg.textContent('#saves-note'));
       await pg.click('#saves-list button[data-forget]');
       await pg.waitForFunction(() => /is removed from this browser/.test(document.getElementById('saves-note').textContent), null, { timeout: 5000 }).catch(() => {});
       const after = await pg.evaluate(() => new Promise((ok) => {

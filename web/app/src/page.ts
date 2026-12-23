@@ -3,11 +3,12 @@
 // is a function. A screen that needs more adds a part of its own here, named after it (page.diary), and loader.js fills it.
 import { ErrorHandler, Injectable, InjectionToken, inject, signal } from '@angular/core';
 import type { CareersPart } from './careers/types';
+import type { InstallPart } from './install/types';
 import { language } from './texts';
 
 // What /api/me answers, as far as a screen reads it (web/account.js).
 export interface Me {
-  user?: { id?: string; email?: string; name?: string } | null;    // another id: another account, not the same one read again
+  user?: { id?: string; email?: string; name?: string; cloud?: boolean } | null;    // another id: another account, not the same one read again
 }
 // loader.js featureAccess: badge and locked are ready HTML (web/early.js, which escapes what it puts in).
 export interface FeatureAccess {
@@ -24,6 +25,7 @@ export interface Page {
   signIn(): void;                                 // opens the account's view of Settings
   joining(): void;                                // the player went to the membership page: the page watches for the change
   readonly careers: CareersPart;                  // the Careers tab of Saved games: the diary, its picture, Season review
+  readonly install: InstallPart;                  // Install the game: the steps, and the saves to bring (web/install.js)
 }
 
 export const PAGE = new InjectionToken<Page>('page');
