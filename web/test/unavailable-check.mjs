@@ -115,8 +115,12 @@ const locked = (who, label, more) => visit(label, LAPTOP, { who }, async (p) => 
 });
 
 const open = () => visit('Open to everyone', LAPTOP, { who: 'open' }, async (p) => {
-  await board(p);
+  await p.click(TAB); await ready(p);
+  check('a Free player, who has not the squad: the Planner opens with the injuries and bans', await p.getAttribute(VIEW, 'aria-pressed') === 'true' && await p.locator('hub-planner').count() === 0);
   check('open to everyone: the lists, no badge', (await rows(p, 0)).length === 4 && await p.locator('#editor-planner cm-hub-unavailable .early-badge').count() === 0);
+  await p.click('#planner-view-squad');
+  await p.waitForSelector('#planner-invite');
+  check('and Squad stays beside it, with the invitation of Membership', /^The Planner is part of Membership/.test((await text(p, '#editor-planner hub-planner')).trim()) && await p.isVisible(VIEW), await text(p, '#editor-planner'));
 });
 
 const phone = (lang) => visit(`Phone ${lang}`, PHONE, { lang, save: two }, async (p) => {

@@ -668,6 +668,17 @@ HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the pa
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
+**All reports of a person (`stats.mjs` `personReports`; 23 December 2026).** The list keeps the last 200 reports (and the last
+200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports looks through the files
+for those that carry the account or one of its browsers, the newest first, with Open, Answer and the state, also for one
+that has left the list. `POST /api/admin/person-reports { id, before }` is one step: at most 400 files read (4 at once, about 4 s), one
+search at a time on the server, then the page asks on from `before`, with a pause, and says how far it got; after 20,000
+files read it stops until Go on. Of a file it reads the first 200 bytes (the id is there) and only the person's own whole. A
+new report's file name ends in a mark of whose it is (`x` and 16 hex digits of the id's hash), so others' are passed without a
+read; the log leaves the mark out. For a signed-in admin's page only: not the admin token, the support token or the MCP. Not
+found: a report sent signed out with the statistics off (it says no person), and automatic ones past a day's limits
+(counted, never kept). Tests: `test/personreports.test.js`, `early-check.mjs`.
+
 **Your reports (`myreports.js`, `stats.mjs` `sentBy`; features.js `my-reports`, Club Legends first; 22 December 2026).**
 Help, under the answers, lists the reports this player sent with Send to the developer, the newest 50 of the last 90
 days: the day, the start of their own words (without a note, the error the box showed), and how each stands: *Received*
@@ -1418,12 +1429,14 @@ Scout): the squad of the human manager's club by position and side, and its gaps
   `planner-words.ts` its sentences.
 - What it takes of the page is `plannerPart` in `loader.js`: `member()` is the one place that makes it a part of Membership
   (`() => true` there gives it to everyone), `ability()` is false with the game's option Show attributes as: Hidden.
-- A player stands under his best position (the highest rating, then the better side), and is cover in every other position
-  from 15, as the Scout counts them. The number is his current ability, the first number of the Players list.
+- A player stands under his best position (the highest rating, then the better side, then the middle of the pitch from the
+  back), and is cover in every other position from 15, as the Scout counts them. The number is his current ability, the first
+  number of the Players list.
 - A season ends on 30 June, and a contract that ends in the July after it counts with it; in a league of one calendar year
   (`seasonrules.js` SUMMER) on 31 December, with the January after.
 - The gaps are the first team's; the reserves show on request, and a player out on loan always. One gap a position, the
-  worst: nobody, nobody first (someone can cover), only one, every contract or loan ends this season, nobody under 30.
+  worst: nobody, nobody first (nobody plays there as well as in his best place, or from 18, but someone can cover), only one,
+  every contract or loan ends this season, nobody under 30.
 - Injuries and bans come from `unavailable.js`. A ban from his national team's matches alone does not count; one by time is
   only "Banned", for the game says how long it takes only roughly.
 - A player opens his form in the tab Players; Back there leads to the Planner again, with him in view.
@@ -1433,8 +1446,8 @@ Tests: `test/planner.test.js`, `app/src/hub/hub-planner.spec.ts`, `test/planner-
 
 ## Injuries and bans
 
-The second view of Squad Hub's tab Planner (`app/src/hub/hub-planner-tab.ts` has the two choices; Squad comes first, and the tab
-remembers the view while a file is open): the injured and the banned of the manager's club, and of the club it plays next, with the
+The second view of Squad Hub's tab Planner (`app/src/hub/hub-planner-tab.ts` has the two choices; Squad comes first, but
+for a player who has this view and not the squad this one does, with Squad and its invitation beside it; the tab remembers the view chosen while a file is open): the injured and the banned of the manager's club, and of the club it plays next, with the
 reason and how long it still takes. features.js `injuries-bans`, Club Legends first, then everyone's: only the view
 Squad is a part of Membership. It reads and changes nothing.
 
@@ -3475,6 +3488,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   Squad planner with a made-up squad: the badge, the signs, the gaps, a player's form and a change not saved yet, the
   reserves, the keyboard; the locked line, the invitation of Membership; Show attributes as: Hidden; a manager without a
   club; a phone; no English outside the tables, and four languages on a phone.
+- `NODE_PATH=$(npm root -g) node web/test/tabs-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the rows of
+  tabs of Squad Hub, a player's form, Saved games, Online and Settings: no tab moves when another is chosen, no name is cut or out of line, on a
+  laptop and a phone, in every language, with a font whose bold is wider.
 - `NODE_PATH=$(npm root -g) node web/test/unavailable-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:

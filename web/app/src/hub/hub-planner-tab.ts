@@ -1,13 +1,14 @@
 // The Planner, a tab of Squad Hub with two views of the manager's club: the squad (hub-planner.ts) and the injuries and
 // bans (hub-unavailable.ts). Each view has its own key in features.js and says itself who has it.
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Account, PAGE } from '../page';
 import { t } from '../texts';
 import { Hub } from './hub';
 import { HubPlanner } from './hub-planner';
 import { HubUnavailable } from './hub-unavailable';
 
 type View = 'squad' | 'unavailable';
-// The view the tab comes back to, after another tab or a player's form; another file starts with the squad.
+// The view the player chose for this file: the tab comes back to it after another tab or a player's form.
 let last = { file: '', view: 'squad' as View };
 
 @Component({
@@ -25,7 +26,16 @@ let last = { file: '', view: 'squad' as View };
 export class HubPlannerTab {
   protected readonly t = t;
   private readonly file = inject(Hub).save().name;
-  protected readonly view = signal<View>(last.file === this.file ? last.view : 'squad');
+  private readonly account = inject(Account);
+  private readonly planner = inject(PAGE).planner;
+  private readonly chosen = signal<View | null>(last.file === this.file ? last.view : null);
+  // Until one is chosen: the squad, but the injuries and bans for a player who has those and not the squad (HubPlanner's open()).
+  private readonly first = computed<View>(() => {
+    this.account.me();
+    const has = (key: string) => this.account.access(key).state !== 'locked';
+    return has('injuries-bans') && !(has('squad-planner') && this.planner.member()) ? 'unavailable' : 'squad';
+  });
+  protected readonly view = computed(() => this.chosen() ?? this.first());
 
-  protected choose(view: View): void { last = { file: this.file, view }; this.view.set(view); }
+  protected choose(view: View): void { last = { file: this.file, view }; this.chosen.set(view); }
 }

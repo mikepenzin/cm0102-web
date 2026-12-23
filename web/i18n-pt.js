@@ -2198,6 +2198,7 @@ export default {
   "Below the usual (£)": "Abaixo do habitual (£)",
   "The Scout's list as a file for Excel and other spreadsheets.": "A lista do Olheiro em um arquivo para o Excel e outras planilhas.",
   "value {value}, wage not known": "valor {value}, salário desconhecido",
+
   "Progress": "Evolução",
   "Who grew and who faded between two saves of your career, and who came and went.": "Quem evoluiu e quem caiu entre dois saves da sua carreira, e quem chegou e quem saiu.",
   "Who grew and who faded between two saves of your career: attributes, value, wage, and who came and went.": "Quem evoluiu e quem caiu entre dois saves da sua carreira: atributos, valor, salário, e quem chegou e quem saiu.",

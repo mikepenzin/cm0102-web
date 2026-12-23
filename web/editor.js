@@ -885,7 +885,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     const shown = tabs.filter(([, , h]) => h && h.trim());
     if (shown.length < 2) return shown.map(([, , h]) => h).join('');
     const on = shown.some(([k]) => k === formTabs[kind_]) ? formTabs[kind_] : shown[0][0];
-    return `<div class="ed-tabs ed-ftabs" role="tablist" data-form="${kind_}">${shown.map(([k, label]) => `<button type="button" role="tab" data-ftab="${k}" aria-selected="${k === on}">${esc(label)}</button>`).join('')}</div>
+    return `<div class="ed-tabs ed-ftabs" role="tablist" data-form="${kind_}">${shown.map(([k, label]) => `<button type="button" role="tab" data-ftab="${k}" data-label="${esc(label)}" aria-selected="${k === on}">${esc(label)}</button>`).join('')}</div>
       ${shown.map(([k, , h]) => `<div class="ed-tab" role="tabpanel" data-tab="${k}"${k === on ? '' : ' hidden'}>${h}</div>`).join('')}`;
   }
   form.addEventListener('click', (e) => {

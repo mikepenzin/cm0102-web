@@ -2198,6 +2198,7 @@ export default {
   "Below the usual (£)": "En dessous de l'habitude (£)",
   "The Scout's list as a file for Excel and other spreadsheets.": "La liste du Recruteur dans un fichier pour Excel et d'autres tableurs.",
   "value {value}, wage not known": "valeur {value}, salaire inconnu",
+
   "Progress": "Progrès",
   "Who grew and who faded between two saves of your career, and who came and went.": "Qui a progressé et qui a baissé entre deux sauvegardes de votre carrière, et qui est arrivé ou parti.",
   "Who grew and who faded between two saves of your career: attributes, value, wage, and who came and went.": "Qui a progressé et qui a baissé entre deux sauvegardes de votre carrière : attributs, valeur, salaire, et qui est arrivé ou parti.",

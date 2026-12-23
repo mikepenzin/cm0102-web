@@ -55,6 +55,16 @@ describe('the Squad planner', () => {
     expect([...el.querySelectorAll('[data-group="cb"] .player i')].map((x) => text(x))).toEqual(['152', '131', '99']);
   });
 
+  it('does not say that nobody plays first where a player is as good as in his best place', async () => {
+    const { el, model, shown, tell } = await screen(), lm = () => text(el.querySelector('[data-group="lm"]'));
+    expect(lm()).toContain('Nobody plays here first');
+    model.player.b[12 * 70 + 0x0f + 9] = 20;                 // Vic Maker: on the left as well as in the centre
+    tell('changes');
+    await shown();
+    expect(lm()).toMatch(/^Left midfielders0 ?Cover: ?Vic Maker$/);
+    expect(text(el.querySelector('[data-gap="lm"]'))).toBe('Left midfielders: only Vic Maker');
+  });
+
   it('says when the save cannot be read, in the page and in its log', async () => {
     const { el, page } = await screen({ managers: async () => { throw new Error('cut off'); } });
     expect(text(el.querySelector('[role="alert"]'))).toBe('The squad of this save could not be read.');

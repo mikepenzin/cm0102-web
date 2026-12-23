@@ -141,6 +141,14 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     }
     if (!o) return error(404, 'NoSuchKey');
     if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
+    const range = req.method === 'GET' && /^bytes=0-(\d+)$/.exec(req.headers.range ?? '');
+    if (range) {
+      if (!o.body.length) return error(416, 'InvalidRange');
+      const part = o.body.subarray(0, Number(range[1]) + 1);
+      res.writeHead(206, { 'Content-Length': part.length, 'Content-Range': `bytes 0-${part.length - 1}/${o.body.length}`, ETag: o.etag });
+      res.end(part);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': o.type ?? 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, ...o.meta, ...corsHeaders });
     res.end(req.method === 'HEAD' ? undefined : o.body);
   }

@@ -2198,6 +2198,7 @@ export default {
   "Below the usual (£)": "Under det sædvanlige (£)",
   "The Scout's list as a file for Excel and other spreadsheets.": "Scoutens liste som en fil til Excel og andre regneark.",
   "value {value}, wage not known": "værdi {value}, løn ukendt",
+
   "Progress": "Udvikling",
   "Who grew and who faded between two saves of your career, and who came and went.": "Hvem der blev bedre og dårligere mellem to gemte spil i din karriere, og hvem der kom og gik.",
   "Who grew and who faded between two saves of your career: attributes, value, wage, and who came and went.": "Hvem der blev bedre og dårligere mellem to gemte spil i din karriere: egenskaber, værdi, løn, og hvem der kom og gik.",
