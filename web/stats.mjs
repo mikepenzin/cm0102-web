@@ -208,14 +208,15 @@ export function browserOf(ua = '') {
 // How many of these browserOf texts are of an older browser, for the choice of what the page may need
 // (docs/features/angular/moving-the-screens.md, section 5): per browser the counts from each version down. Numbers only,
 // and 1 or 2 people are 'fewer than 3'. Not known: what does not tell its engine's version (Chrome on an iPhone gives
-// Chrome's, and iOS decides there; a page on an iPhone's Home Screen gives none).
-const BROWSER_FROM = { 'Chrome, Edge': [119, 109], Firefox: [119, 115], 'Safari on iPhone': [17, 16, 15], 'Safari on iPad': [17, 16, 15], 'Safari on Mac': [17, 16, 15] };
+// Chrome's, and iOS decides there; a page on an iPhone's Home Screen gives none). An iPad's Safari calls itself a Mac unless the player chose the mobile site.
+const MAC = 'Safari on Mac, and most iPads';
+const BROWSER_FROM = { 'Chrome, Edge': [119, 109], Firefox: [119, 115], 'Safari on iPhone': [17, 16, 15], 'Safari on iPad': [17, 16, 15], [MAC]: [17, 16, 15] };
 const UNKNOWN = { chrome: 'Chrome on iPhone and iPad', ios: 'iPhone and iPad: other browsers, apps, the Home Screen', other: 'other browsers' };
 export function browserGroups(browsers) {
   const seen = new Map(), add = (k) => seen.set(k, (seen.get(k) ?? 0) + 1);
   for (const b of browsers) {
     const [, name, version, os] = /^(.+?)(?: (\d+))? · (.+)$/.exec(b ?? '') ?? [], ios = os === 'iPhone' || os === 'iPad';
-    const family = name === 'Safari' ? `Safari on ${os}` : ios ? '' : name === 'Chrome' || name === 'Edge' ? 'Chrome, Edge' : name;
+    const family = name === 'Safari' ? (os === 'Mac' ? MAC : `Safari on ${os}`) : ios ? '' : name === 'Chrome' || name === 'Edge' ? 'Chrome, Edge' : name;
     const from = version && Object.hasOwn(BROWSER_FROM, family) ? BROWSER_FROM[family] : null;
     if (from) add(`${family}:${from.find((v) => Number(version) >= v) ?? 0}`);
     else add(ios ? (name === 'Chrome' ? 'chrome' : 'ios') : 'other');

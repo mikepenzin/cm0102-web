@@ -454,7 +454,8 @@ tab visible and an input in the last 5 minutes), how many saves, older copies an
 with their size, and the browser's language (`navigator.language`, at most 16 characters: the admin page's
 Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
 page needs). Browsers, beside it, counts the same people by the last browser they used, from which version down (`browserGroups`: numbers
-only, 1 or 2 people as "fewer than 3"; the admin tool `overview` has it too). A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
+only, 1 or 2 people as "fewer than 3"; the admin tool `overview` has it too). Most iPads are in the row of the Mac, and a Chrome
+on one in Chrome's: an iPad asks for the desktop site and calls itself a Mac. A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
 An automatic report holds no name of a save or a data set (`redact.js`: the page and the server both take them out).
 Nor the name of an online game, its host or its managers, which the engine's own lines have (`redact.js` ENGINE; a new line of the engine
 with such a name needs its pattern there and in `test/reportnames.test.js`). The names go before a text is cut, on the page

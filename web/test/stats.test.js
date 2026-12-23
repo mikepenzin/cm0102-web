@@ -426,7 +426,10 @@ test('browserGroups: people by browser and version, 1 or 2 never as a number, wh
   assert.deepEqual(of('Firefox'), { '119 and later': 3, '115 to 118': 'fewer than 3', 'before 115': 0 });
   assert.deepEqual(of('Safari on iPhone'), { '17 and later': 4, 16: 3, 15: 'fewer than 3', 'before 15': 3 });
   assert.deepEqual(of('Safari on iPad'), { '17 and later': 0, 16: 3, 15: 0, 'before 15': 0 });
-  assert.deepEqual(of('Safari on Mac'), { '17 and later': 3, 16: 0, 15: 0, 'before 15': 0 });
+  // An iPad's Safari asks for the desktop site and calls itself a Mac: the row says that both are in it (review C414).
+  assert.deepEqual(of('Safari on Mac, and most iPads'), { '17 and later': 3, 16: 0, 15: 0, 'before 15': 0 });
+  const iPad = browserOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Safari/605.1.15');
+  assert.deepEqual(browserGroups([iPad, iPad, iPad]).find((r) => r.family.includes('most iPads')).versions.find((v) => v.name === '16'), { name: '16', people: 3 });
   assert.deepEqual(of('Not known'), { 'Chrome on iPhone and iPad': 4, 'iPhone and iPad: other browsers, apps, the Home Screen': 7, 'other browsers': 5 });
 });
 
