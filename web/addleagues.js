@@ -128,10 +128,11 @@ const joined = (list) => { const out = new Uint8Array(list.reduce((a, x) => a + 
 const put = (file, name, data) => { const m = file.member(name); m.data = data; m.changed = true; };
 
 // The nations of the saved game's table by name: { id, at (its row), byte (the league byte), continent }.
+const NEW_NAMES = { 'Türkiye': 'Turkey' };                  // the 2026 data; the row (id 192) is the same nation
 export function nationsOf(file) {
   const b = file.read('nation.dat'), dv = dvOf(b), out = new Map();
   for (let at = 0; at + NATION_SIZE <= b.length; at += NATION_SIZE)
-    out.set(text(b, at + 4), { id: dv.getInt32(at, true), at, byte: b[at + LEAGUES], continent: dv.getInt32(at + 0x71, true) });
+    out.set(NEW_NAMES[text(b, at + 4)] ?? text(b, at + 4), { id: dv.getInt32(at, true), at, byte: b[at + LEAGUES], continent: dv.getInt32(at + 0x71, true) });
   return out;
 }
 
@@ -345,6 +346,7 @@ const calendarOf = (file) => {
 // The reasons that the saved game alone gives, before a second game is made for these nations: an Error with key and vars, or null.
 // The people of a second game go in before the last 16 rows of staff.dat, the human managers' (0x7654a7; +0x5f is not 0 for one
 // in use), and what the game keeps of a manager by its row was moved and tested for one manager with a club.
+const FIXED_RULES = ['France', 'Holland'];                   // the ones that were built and played in such careers
 export function careerAgainst(file, names) {
   const staff = file.read('staff.dat'), dv = dvOf(staff), managers = [];
   for (let k = 1; k <= HUMANS; k++) { const at = staff.length - k * STAFF_SIZE; if (at >= 0 && staff[at + STAFF_HUMAN]) managers.push([dv.getInt32(at + STAFF_CLUB, true), dv.getInt32(at + STAFF_TEAM, true)]); }
@@ -357,7 +359,10 @@ export function careerAgainst(file, names) {
     if (nations.get(nation).byte) return fail('the leagues of {nation} are in this career already', { nation });
     const date = dateAgainst(nation, today, first, season.rules);
     if (date) return fail(date, { nation });
+    if (!season.rules && !FIXED_RULES.includes(nation)) return fail('in a career without changing rules, only the leagues of France and Holland can be added so far');
   }
+  const start = season.start !== DATA_SEASON ? season.start : first.year;
+  if (!season.rules && start !== DATA_SEASON) return fail('leagues can be added to a career without changing rules only when it starts in 2001, and this one starts in {year}', { year: start });
   return now + names.length > MAX_NATIONS ? fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: now }) : null;
 }
 

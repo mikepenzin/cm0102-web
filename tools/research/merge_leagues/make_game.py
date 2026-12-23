@@ -6,6 +6,7 @@ Germany "390 385"). With a second nation the steps answer Select Start Season (E
 fixtures.ALL_TEAM does. MKDUMP=1 keeps screen dumps in the work folder.
 START="217 285" picks England on Select Start Season when every league is on (--click "592 155", Select All).
 --data: the game is made with that folder of database files (a data set of the library), in that season (2012).
+<out.sav> --print: only prints the steps (web/test/donor-check.mjs clicks them on the page).
 --season: the start season, as the option of the page gives it to the engine.
 ONE=1: the clicks leave one nation (England off, another on), so the steps stay those of a one-nation game."""
 # mk.py <prog> <game> <out.sav> [--click "x y"]... [--set k=v]...  : a new game as fixtures.make, with extra clicks on Select League(s)
@@ -36,6 +37,7 @@ if clicks and not os.environ.get("ONE"):
     steps[k3+1:k3+1]=["wait screen:0x81e8d0","3000 click "+os.environ.get("START","217 177"),"5000 click 705 572"]
     k4=steps.index("1000 click 155 163"); steps[k4:k4+3]=fixtures.ALL_TEAM
 steps=[s+" 1500000" if s in ("wait typing","wait first-news") else s for s in steps]
+if out=="--print": print("; ".join(smoke_run.scaled_steps("widescreen","/tmp",steps))); sys.exit()
 work=tempfile.mkdtemp(prefix="mk-",dir=os.path.dirname(out)); user=os.path.join(work,"user"); os.makedirs(user)
 env={}
 if data: sets.append(engine_runs.add_database(user,data[0])); env["RECOMP_START_SEASON"]=data[1]

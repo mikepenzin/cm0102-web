@@ -5,15 +5,14 @@
 
 ## Answer
 
-**Go for a computer, on the preview, for the 18 nations below. Phones: not decided**, because memory and time on an
-iPhone are not measured; that measurement is the first step of stage 3, and until it passes a phone gets one line that
-says so. **No-go today for 9 nations.** The go holds only with the checks of "What the page checks" built in: a new save
-that fails one is not written.
+**Proposed: go for a computer, on the preview, for the nations and careers of the tables below, with the checks of "What the page
+checks" built in: a new save that fails one is not written. Phones: not decided**, because memory and time on an iPhone are
+not measured; until they are, a phone gets one line that says so. **No-go today for 9 nations.**
 
-An earlier go was withdrawn, and then its evidence once more ("What was run"). Its runs had no error box, but the saves were wrong: numbers copied from the second game
-pointed into the career's own lists. Two things changed: every place is now read from the game's own code, and every
-fault below has a check that failed on the faulty save. Faults were still being found today, the last one in a career I
-had not used before; so expect the preview to find more, and keep the checks in the page for good.
+Two earlier versions of this answer were withdrawn. The first copied numbers that meant something in the second game only. In the second
+the review found national teams' numbers that my table lacked (C429 to C434). A list made by looking for such places was the fault, so
+there is none now: the engine itself says which of its code wrote which bytes of the career, all 715 calls that write a save are
+listed with what they hold, and anything not in the list stops the tool. Of these calls 143 were read only, no career of mine reached them.
 
 ## The ways compared
 
@@ -25,17 +24,19 @@ had not used before; so expect the preview to find more, and keep the checks in 
 
 ## How it works
 
-1. **Donor**: a new game, start season = the year of the career's date, the same changing rules setting, with the seasons'
-   rules table, as the page always has it.
-2. **Career**: loaded and saved twice by the engine, the second time with the national teams' numbers raised by 1000. The
-   two files differ exactly where the save holds such a number. They must all move: the original finds a national team by
+1. **Donor**: a new game, start season = the year of the career's date, the career's data set, the same changing rules setting,
+   with the seasons' rules table, as the page always has it. One of another data set, year or setting is refused.
+2. **Career**: loaded and saved twice by the engine, the second time with the national teams' numbers raised by 1000, and
+   with a map of which code wrote which bytes (`RECOMP_SAVE_MAP`). The two files differ exactly where the game keeps a pointer to
+   such a team; where it keeps the plain number, the map and the list of calls say so. They must all move: the original finds a national team by
    its place after the last club (0x53b3d0, 0x53b900), so added clubs cannot go after them.
 3. **Copy**: missing clubs, players, staff, contracts and history are added, and every number is changed to the new one.
 4. **Nation on**: stage 1's step. The engine makes the leagues and matches at the next load.
 
-**Who is matched.** Clubs and people are matched by the original's data. Someone already in the career keeps the career's
-version: club, age, skills, contract. A person who has moved stays where the career has them. About 4 who had retired
-come back in a late career. People with no place left at a club are left out (57 of four nations, 161 of Brazil).
+**Who is matched.** Clubs by their number in the original's tables. People by name and date of birth; when the date is another one
+(the game draws it for people whose date the data lacks), by name with year and nation, or nation and club; each person once. Someone
+already in the career keeps the career's version: club, age, skills, contract. A person who has moved stays where the career has them.
+About 4 who had retired come back in a late career. People with no place left at a club are left out (57 of four nations, 161 of Brazil).
 
 ## What was run
 
@@ -96,13 +97,19 @@ Not tested: a person playing the new save (transfers, a change of club), which c
 - Added from July to December, a league plays its whole season from today. From January to June it starts next season.
 - In a career many years on, the added players are older than the career's own (2008: 19 to 22% are 34 or more, England's
   3 to 4%). A warning, not a limit. A few old news items may name the wrong national team (text only).
-- Refused, with one line: a manager of a national team; changing rules off with a first season other than 2001. Neither
-  was tested. Rules off was tested only with Holland and France added to England, so only those are offered there.
+- **Refused at once, before any work, each with its own line** (`careerAgainst` in `web/addleagues.js`): more or fewer than one
+  manager (the load stops on a second one, human_manager.cpp 2710); a manager without a club; a manager with a national team; a nation
+  that is in the career already or that cannot come at this date; more than 15 nations; without changing rules, any nation but
+  Holland and France, and any first season but 2001. A person who has left a job can add leagues again after taking the next one.
 
 ## What the page checks, and safety
 
 - The original save is read, never written. The new one stands beside it under its own name.
 - The player's own save is checked first: a career whose lists are damaged already is refused.
+- **A line of the engine's log that says something is wrong stops it**, in the donor, the career or the last check, unless it is in a short list of
+  known lines, each with its reason (`web/enginelog.js`): places of cups whose clubs the database lacks, for example. The rules table
+  must be named in the log.
+- **A place that is not in the list of calls stops it**, so a career with something no career of mine had is refused, not changed on a guess.
 - All checks above run in the page on the new save. The last loads it in the engine, saves it again and looks at the
   matches. Any failure: "This career cannot take these leagues. Nothing was changed", no save, and a report if they agree.
 - A Stop button at every step; stopping leaves nothing behind.
