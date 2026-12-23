@@ -352,9 +352,10 @@ async function filesHere() {
   const FS = folderHere(), { entries, lost } = FS ? await blobsOf(FS, allFiles(FS), log) : { entries: [], lost: [] };
   const stored = exportFiles(indexedDB, { skip: new Set([...entries.map((f) => f.name), ...lost]), lost });
   if (!FS) return { files: await stored, lost };
+  // Without an answer the folder is all there is: whole only when it was read and the vault, where the saves are, is on.
   const more = await Promise.race([stored, new Promise((r, no) => { setTimeout(() => no(new Error('no answer in 20 s')), 20000); })])
     .catch((e) => { log(`page: Download all: the browser's storage did not answer: ${e.message}`); return null; });
-  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !folderRead };
+  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !(folderRead && vaultMode === 'on') };
 }
 // The same counted, as the zip will have them ({ saves, older, sets }), or null: nothing known.
 async function countHere() {
