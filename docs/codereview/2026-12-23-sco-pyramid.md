@@ -2,7 +2,9 @@
 
 Date: 23 December 2026 (UTC).
 
-**Verdict: not yet. Two findings to fix first: a look at the Away table throws the wrong club out (C285), and the live site's engine stops Scotland's seasons on a save of this branch (C286). The rest holds.**
+**Verdict on 4cc7a948 (23 December 2026): ready. C285 and C286 are Fixed, nothing is open. Whether a person's club may drop out on the main site is still the owner's question.**
+
+**First verdict (e4331f5f): not yet. Two findings to fix first: a look at the Away table throws the wrong club out (C285), and the live site's engine stops Scotland's seasons on a save of this branch (C286). The rest holds.**
 
 The branch is at dd6cb676 now (main merged, and a line in the notes about a new job). The play-off's code there is the same, so both findings stand.
 
@@ -35,6 +37,15 @@ No CI run is on this head. **Not run:** online with a guest (the guests only sho
 - How sure: certain for the wrong club, run. The lost job in this case is read, not run; the same call was run for the real 10th.
 - Fix: take the 10th from the play-off itself. It is in the stage's own list (`make_stage` puts it last; if the class reorders the list, the club that is in League Two's division), and find its row by the club, not by the place. The same for the row that gets `ST_DOWN`. A test: the rows in another order between the draw and the season change.
 
+### Reviewer verdict (23 December 2026): Fixed (02697747, read and run at 4cc7a948)
+
+The 10th comes from its row's status at the draw and from the play-off's own list after it. Run on the save of the finding (13 May 2015, 10th East Stirlingshire, Away Record open, where Stirling Albion is last):
+- East Stirlingshire wins: it stays, and no club goes out. This is the case that sent Stirling Albion out;
+- the same with a loss made by the test switch: East Stirlingshire goes out, Whitburn comes in;
+- a save of April with the Away Record opened before the draw: East Stirlingshire is drawn, loses and goes out.
+
+The play-offs that are on the live site already find the upper club by its status too, so a look at the table does not change them.
+
 ## C286: the live site's engine stops Scotland on a save of this branch
 
 - Where: `season_sco_pyramid_rules` sets the stage count (+0x2c) to 2 at the season's start, and the save holds it. main's `season_playoffs.c` builds League Two's play-off with League One only at a count of 1.
@@ -46,11 +57,22 @@ No CI run is on this head. **Not run:** online with a guest (the guests only sho
 - How sure: certain, run.
 - Fix: leave the count at 1 through the season and set it to 2 (with the new array) when the play-off with League One is built, before stage 1 is made. Then only a save from the three weeks of the play-off differs, and that one goes on in the live engine. The lost mark cannot be helped from this side; the season then ends as before, which is harmless.
 
+### Reviewer verdict (23 December 2026): Fixed (02697747, read and run at 4cc7a948)
+
+A new game of this head, with the live engine beside it:
+- its save of April in the live engine: the play-off with League One is drawn on day 128 and ends, and 2015/16 begins on time. That save back in this engine plays on;
+- its save from after the final, with the beaten 10th marked as going down, in the live engine: the season changes, League Two has 10 clubs, the 10th stays;
+- its save of August in the live engine: plays on;
+- the same April save in this engine: play-off, change of clubs, 2015/16.
+
 ## Small points (no answer needed)
 
 - Under Stage, League Two shows "Playoff Semi Final" twice, one for each play-off, with nothing to tell them apart. A name of its own for the pyramid's would help.
 - `RECOMP_TEST_SCO_PYRAMID=human` swaps two rows, and the same sort can put them back: in three of three runs with one manager the draw named Albion Rovers and the club that went out was East Stirlingshire. So a run with it proves less than it seems to. With C285's fix this goes away.
 - The news of the season change is in English only, as all of `season_change_news`.
+
+- Added on 4cc7a948, not of this branch: `build_cross` in `season_playoffs.c` takes the 2nd to 4th of the lower league by their place in the table. When the upper league ends some days later, it waits, and a look at the Home or Away table in those days would change who plays. Read, not run; on the live site today too.
+- The author's two unit tests pass on 4cc7a948.
 
 ## What can a player no longer see or do after it?
 
