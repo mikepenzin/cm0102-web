@@ -13,21 +13,20 @@ const DAY = 86400000;
 export const dayOf = (d) => (d ? Date.UTC(d.year, d.month - 1, d.day) / DAY : null);
 export const daysBetween = (a, b) => dayOf(b) - dayOf(a);
 
-// Whether two saves (their facts) are of one career: null, or why not: 'data' (another data set: the numbers belong to
-// other people) or 'career' (the same people at the start, another game: each new game rolls the potential of many players
-// again, and a career never changes it by itself).
-export const SAME_PEOPLE = 0.25, SAME_POTENTIAL = 0.98;
+// Whether two saves (their facts) are of one career: null, or why they are not compared: 'career' (two separate games, of one
+// data set or of two) or 'apart' (so many seasons lie between them that hardly a player is in both). How it is known, measured
+// on test careers (docs/research/2026-12-23-progress-player-numbers.md): the game makes the table of people once, at the new
+// game, so its length stays; and each new game rolls the potential of many players, which a career then never changes.
+export const FEW = 20, SAME_POTENTIAL = 0.99;
 export function otherCareer(a, b) {
-  if (a.who.length !== b.who.length) return 'data';
-  let players = 0, same = 0, equal = 0;
+  if (a.who.length !== b.who.length) return 'career';
+  let same = 0, equal = 0;
   for (let i = 0; i < a.who.length; i++) {
-    if (a.pa[i] < 0) continue;
-    players++;
-    if (b.pa[i] < 0 || a.who[i] !== b.who[i]) continue;
+    if (a.pa[i] < 0 || b.pa[i] < 0 || a.who[i] !== b.who[i]) continue;
     same++;
     if (a.pa[i] === b.pa[i]) equal++;
   }
-  if (!same || same < players * SAME_PEOPLE) return 'data';
+  if (same < Math.min(FEW, a.pa.reduce((n, x) => n + (x >= 0), 0) / 2)) return 'apart';
   return equal < same * SAME_POTENTIAL ? 'career' : null;
 }
 

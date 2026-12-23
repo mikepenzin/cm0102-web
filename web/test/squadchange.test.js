@@ -110,11 +110,18 @@ test('a Short List: the players of the newer list, then and now', async () => {
   assert.deepEqual(list.map((x) => [x.name, x.status]), [['New Boy', 'new'], ['Lilian Thuram', 'stayed']]);
 });
 
-test('two games of one data set, and two data sets', async () => {
-  const a = await (await open()).facts();
-  assert.equal(otherCareer(a, await (await open(SQUAD.map((p) => ({ ...p, pa: p.pa + 3 })))).facts()), 'career');
-  assert.equal(otherCareer(a, await (await open(SQUAD.map((p) => ({ ...p, second: `${p.second}x` })))).facts()), 'data');
-  assert.equal(otherCareer(a, await (await open(SQUAD.slice(1))).facts()), 'data');
+test('two separate games are told from one career, and one too far apart', async () => {
+  const a = await (await open()).facts(), of = async (list) => otherCareer(a, await (await open(list)).facts());
+  assert.equal(await of(SQUAD), null);
+  assert.equal(await of(SQUAD.map((p) => ({ ...p, pa: p.pa + 3 }))), 'career', 'the same people, other potentials');
+  assert.equal(await of(SQUAD.slice(1)), 'career', 'another number of people');
+  assert.equal(await of(SQUAD.map((p) => ({ ...p, second: `${p.second}x` }))), 'apart', 'nobody in both');
+  // On the size of a real game: every league, where a new game rolls about one potential in thirty again; and one edited in Squad Hub.
+  const n = 50000, big = (roll, gone = 0) => ({ who: Int32Array.from({ length: n }, (_, i) => (i < gone ? -i : i)), pa: Int16Array.from({ length: n }, (_, i) => (i % roll ? 100 : 120)) });
+  assert.equal(otherCareer(big(1e9), big(30)), 'career');
+  assert.equal(otherCareer(big(1e9), big(1000)), null);
+  assert.equal(otherCareer(big(1e9), big(1e9, n - 100)), null, 'a hundred players left of a long career');
+  assert.equal(otherCareer(big(1e9), big(1e9, n - 5)), 'apart');
 });
 
 test('the pair to start with', () => {

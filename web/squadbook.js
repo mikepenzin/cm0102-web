@@ -84,7 +84,7 @@ export function createSquadBook({ files, blobOf, saving = () => false, log = () 
       }
       return null;
     },
-    // Two saves, in either order: { older, newer (paths), days, why, list, clubs }. why: null, 'data' or 'career' (squadchange.js
+    // Two saves, in either order: { older, newer (paths), days, why, list, clubs }. why: null, 'career' or 'apart' (squadchange.js
     // otherCareer), then list is null. scope: { club } or { list }.
     async compare(one, two, scope) {
       const mine = turn, [fa, fb] = [await factsOf(one, mine), await factsOf(two, mine)];
