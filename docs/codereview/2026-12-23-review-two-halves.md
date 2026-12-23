@@ -11,7 +11,7 @@ Run on real saves the game made (England, Argentina, Croatia, Norway on days 185
 400; Poland, Russia, South Korea, Sweden, England on 250 and 400). Every club has a manager who was there all along, his history
 written into the save's own bytes, so `seasons()` runs as it is:
 - **Beside the diary's reader:** each season, place, half, trophy and lost final is the same, but for C275 and for Poland before its
-  summer, which is on purpose. 742 clubs' careers (days 400, 740; the others the same).
+  summer, which is on purpose. 660 careers (226 on day 740, 232 and 202 on day 400), and the earlier days of the same games.
 - **Beside main:** no season that main shows is lost. Poland's 16 change their end from November to May.
 - **Beside the save's own bytes:** the top scorer's goals are the records' in 937 of 937 reviews (C265). No cup of the database is given on day 370
   or 740; main gives five.
