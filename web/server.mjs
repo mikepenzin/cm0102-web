@@ -54,7 +54,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'sharing.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'myreports.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'sharing.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // What search engines and AI assistants read (web/test/seo.test.js): robots, sitemap, llms.txt and the link-preview picture.
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
@@ -323,7 +323,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     json(res, 204, null);
     return;
   }
-  if (path === '/api/report/answers' || path === '/api/report/answers/seen') {
+  if (path === '/api/report/answers' || path === '/api/report/answers/seen' || path === '/api/report/mine') {
     // The developer's answers to this page's reports (stats.mjs answersOf): the signed-in account's by its session, and
     // the browser's by its id (?anon=, sent only when the statistics are allowed, as the reports). From this site's page.
     // POST /seen { anon, keys }: the page showed them.
@@ -335,6 +335,14 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       json(res, 200, { answers: await stats.answersOf(idsOf(url.searchParams.get('anon'))) });
       return;
     }
+    if (path === '/api/report/mine' && req.method === 'GET') {
+      // The reports this account, or this browser, sent (stats.mjs sentBy): Club Legends first (features.js my-reports).
+      const day = early ? (await early.dates().catch(() => ({})))['my-reports'] : null;
+      if (isEarly(day) && !(user && (await cloud.planOf(user).catch(() => null))?.level === 'legend')) { json(res, 403, { error: 'Your reports are for Club Legends for now', day }); return; }
+      res.setHeader('Cache-Control', 'no-store');
+      json(res, 200, { reports: await stats.sentBy(idsOf(user ? null : url.searchParams.get('anon'))) });      // signed in: the account's only
+      return;
+    }
     if (path === '/api/report/answers/seen' && req.method === 'POST') {
       const body = await readJson(req, 4 << 10);
       if (!Array.isArray(body?.keys) || body.keys.length > 50) { json(res, 400, { error: 'keys: the answers shown (at most 50)' }); return; }
@@ -342,7 +350,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       json(res, 204, null);
       return;
     }
-    req.resume(); json(res, 405, { error: 'GET answers, POST answers/seen' }); return;
+    req.resume(); json(res, 405, { error: 'GET answers, GET mine, POST answers/seen' }); return;
   }
   if (path === '/api/report/send' || path === '/api/report/save' || path === '/api/report/save-done' || path === '/api/report/save-body') {
     // A report the player sends (Send to the developer, report.js), and its save: from this site's page only. The save
