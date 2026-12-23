@@ -873,10 +873,18 @@ leagues in one season (both are in the unit tests), and an iPhone.
     after it. Nothing is kept of the season before its table is in the save, so not before its title either (point 26).
     The other leagues of a calendar year (Finland, Japan, Norway, Russia, South Korea, Sweden, the USA) had each title in its
     own year, over three seasons of two test games; so had Brazil's in one of them. Argentina's two levels end in spring.
-28. **The button "Season review" of a Brazilian season** (C279). Season review counts from June to June, so a state
-    championship of May 2002 is of its season 2001. The button asks for that year, and stands only at the finish that
-    Season review shows of it. A state championship of the year after a national one has no button: Season review has one
-    season a club and year there.
+28. **The button "Season review" of a Brazilian season** (C279) goes along with the finish's league, as a club has two
+    seasons in one year there, and Season review opens the one of that league. In other countries it stands only at a club's
+    first finish of a year and at a second half, the ones that Season review shows.
+29. **One set of rules for both readers.** `web/seasonrules.js` says what a season is: its year and days, the leagues with
+    rules of their own (Croatia, Poland, Brazil), halves, Turkey's rows, the first season, and whose a title or a final is.
+    `savepieces.js` and `career.js` read the save each its own way and ask it. What stays different, on purpose: a doubtful
+    season (Poland's autumn finish without a final table) is left out of the diary and shown by Season review; a season
+    without a table waits in the diary and is shown by Season review. Compared on 30 real saves, every manager as a person:
+    no other difference in place, table, matches, titles and cups. Season review changes only in Brazil's leagues (a state
+    championship had the table of the year before, or none, and a second finish of the year was missing) and for Turkey's
+    third level (all matches of the row). A club's seasons of one year are numbered as they finish: `n` 2 and 3 have the
+    ledger's keys "/2" and "/3". `was` on a season and `older` on a career tell how the page before showed them.
 
 **The screens (S4 and S6):**
 

@@ -1203,6 +1203,7 @@ export default {
   "Not certain: the players in the save have {found} league goals, the club scored {total}.": "Pas certain : les joueurs de la partie ont {found} buts en championnat, le club en a marqué {total}.",
   "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Certains joueurs de cette saison ne sont peut-être plus dans la partie (le jeu retire les joueurs retraités) : le joueur de la saison, le plus gros achat et la plus grosse vente ne sont donc pas certains.",
   "This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.": "Ce championnat a deux classements par saison. Les données sur les joueurs, les achats et les ventes valent pour toute la saison, les deux moitiés.",
+  "This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.": "Ce club a joué dans deux championnats cette année-là. Les données sur les joueurs, les achats et les ventes valent pour toute l'année, les deux championnats.",
   "{n} point clear of {club}": {"one":"{n} point d'avance sur {club}","many":"{n} points d'avance sur {club}","other":"{n} points d'avance sur {club}"},
   "{n} point behind {club}": {"one":"{n} point de retard sur {club}","many":"{n} points de retard sur {club}","other":"{n} points de retard sur {club}"},
   "More for {name}": "Plus pour {name}",

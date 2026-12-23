@@ -366,6 +366,29 @@ const two = () => inPage(LAPTOP, { label: 'two clubs in one season', saves: { 'T
   check('Season review\'s own list too', clubs.slice().sort().join() === rows.slice().sort().join(), clubs);
 });
 
+// Brazil: a state championship by May and the national league to November, both of one year (C279). Each button opens its own.
+const STATE = 83, NATIONAL = 84;
+const brazilian = await builtSave({ date: [2003, 200], clubs: [['Harbour City', 1], ['Bury', 1], ['York City', 1]], comps: [[STATE, 'Campeonato Paraense', 1], [NATIONAL, 'Campeonato Brasileiro', 1]], nations: ['England', 'Brazil'],
+  managers: [{ first: 'Anna', second: 'Testa', club: HARBOUR, finishes: [[2002, 130, HARBOUR, STATE, 1], [2002, 311, HARBOUR, NATIONAL, 3], [2003, 130, HARBOUR, STATE, 2]] }],
+  tables: [[2002, STATE, [1, 2, 3]], [2002, NATIONAL, [3, 1, 2]], [2003, STATE, [2, 1, 3]]].flatMap(([y, comp, places]) => places.map((pos, club) => [y, comp, club, pos, 4, 4 - pos, 0, pos, 9 - pos, 4, 3 * (4 - pos)])),
+  matches: [[STATE, HARBOUR, BURY, 2, 0, 2002, 110], [NATIONAL, HARBOUR, YORK, 1, 0, 2002, 300], [STATE, HARBOUR, BURY, 3, 0, 2003, 110]] });
+const twoLeagues = () => inPage(LAPTOP, { label: 'two leagues of one year', saves: { 'Brazil.sav': brazilian } }, async ({ p }) => {
+  await openTab(p);
+  await openAnna(p);
+  await until(p, () => document.querySelectorAll('#careers .sea .review').length === 3);
+  const rows = await p.locator('#careers .sea .fin').allInnerTexts(), opened = [];
+  for (let i = 0; i < await p.locator('#careers .sea .review').count(); i++) {
+    await p.locator('#careers .sea').nth(i).locator('.review').click();
+    await p.waitForSelector('#review[open] .rv-big');
+    opened.push(await text(p, '#review'));
+    await p.keyboard.press('Escape');
+    await until(p, () => !document.querySelector('#review[open]'));
+  }
+  const want = [['Campeonato Paraense', '3–0'], ['Campeonato Brasileiro', '1–0'], ['Campeonato Paraense', '2–0']];
+  check('Brazil: both championships of a year have their button, and it opens that league\'s season', opened.length === 3
+    && want.every(([comp, score], i) => rows[i].includes(comp) && opened[i].includes(comp) && opened[i].replace(/[-:]/g, '–').includes(score)), { rows, opened: opened.map((x) => x.slice(0, 300)) });
+});
+
 // Argentina: two tables a season. Each half has its own Season review; half i (from 0) has a biggest win of 1 + i to 0.
 const [late, early] = await Promise.all([[2, 1, 3, 2], [2]].map((pos) => builtSave(halves({ pos }))));
 const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves: { 'Late.sav': late, 'Early.sav': early } }, async ({ p }) => {
@@ -398,7 +421,7 @@ const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves:
 });
 
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, two, twoHalves, waiting, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+const parts = [legend, save, two, twoLeagues, twoHalves, waiting, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();
