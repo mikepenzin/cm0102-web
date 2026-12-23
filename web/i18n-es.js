@@ -1977,7 +1977,7 @@ export default {
   "draw": {"one":"empate","many":"empates","other":"empates"},
   "defeat": {"one":"derrota","many":"derrotas","other":"derrotas"},
   "Cups and matches: in the {n} season whose results are known": {"one":"Copas y partidos: en la {n} temporada con resultados conocidos","many":"Copas y partidos: en las {n} temporadas con resultados conocidos","other":"Copas y partidos: en las {n} temporadas con resultados conocidos"},
-  "Top scorer: {name}, {n} goal": {"one":"Máximo goleador: {name}, {n} gol","many":"Máximo goleador: {name}, {n} goles","other":"Máximo goleador: {name}, {n} goles"},
+  "Top scorer: {name}, {n} league goal": {"one":"Máximo goleador: {name}, {n} gol en liga","many":"Máximo goleador: {name}, {n} goles en liga","other":"Máximo goleador: {name}, {n} goles en liga"},
   "This career has {n} version.": {"one":"Esta carrera tiene {n} versión.","many":"Esta carrera tiene {n} versiones.","other":"Esta carrera tiene {n} versiones."},
   "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Hay una versión más nueva del sitio y esta pantalla la necesita. Cierra esto y pulsa Nueva versión arriba: antes se guardan tus partidas.",
   "This screen did not load. Check the connection, close it and open it again.": "Esta pantalla no se ha cargado. Comprueba la conexión, ciérrala y ábrela otra vez.",

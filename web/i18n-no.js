@@ -1977,7 +1977,7 @@ export default {
   "draw": {"one":"uavgjort","other":"uavgjorte"},
   "defeat": {"one":"tap","other":"tap"},
   "Cups and matches: in the {n} season whose results are known": {"one":"Cuper og kamper: i den {n} sesongen der resultatene er kjent","other":"Cuper og kamper: i de {n} sesongene der resultatene er kjent"},
-  "Top scorer: {name}, {n} goal": {"one":"Toppscorer: {name}, {n} mål","other":"Toppscorer: {name}, {n} mål"},
+  "Top scorer: {name}, {n} league goal": {"one":"Toppscorer: {name}, {n} seriemål","other":"Toppscorer: {name}, {n} seriemål"},
   "This career has {n} version.": {"one":"Denne karrieren har {n} versjon.","other":"Denne karrieren har {n} versjoner."},
   "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Det finnes en nyere versjon av siden, og dette skjermbildet trenger den. Lukk det og trykk Ny versjon øverst: lagringene dine lagres først.",
   "This screen did not load. Check the connection, close it and open it again.": "Dette skjermbildet ble ikke lastet inn. Sjekk tilkoblingen, lukk det og åpne det igjen.",

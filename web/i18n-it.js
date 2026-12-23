@@ -1977,7 +1977,7 @@ export default {
   "draw": {"one":"pareggio","many":"pareggi","other":"pareggi"},
   "defeat": {"one":"sconfitta","many":"sconfitte","other":"sconfitte"},
   "Cups and matches: in the {n} season whose results are known": {"one":"Coppe e partite: nella {n} stagione di cui si conoscono i risultati","many":"Coppe e partite: nelle {n} stagioni di cui si conoscono i risultati","other":"Coppe e partite: nelle {n} stagioni di cui si conoscono i risultati"},
-  "Top scorer: {name}, {n} goal": {"one":"Capocannoniere: {name}, {n} gol","many":"Capocannoniere: {name}, {n} gol","other":"Capocannoniere: {name}, {n} gol"},
+  "Top scorer: {name}, {n} league goal": {"one":"Capocannoniere: {name}, {n} gol in campionato","many":"Capocannoniere: {name}, {n} gol in campionato","other":"Capocannoniere: {name}, {n} gol in campionato"},
   "This career has {n} version.": {"one":"Questa carriera ha {n} versione.","many":"Questa carriera ha {n} versioni.","other":"Questa carriera ha {n} versioni."},
   "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Il sito ha una versione più recente e questa schermata ne ha bisogno. Chiudi e premi Nuova versione in alto: prima vengono archiviati i tuoi salvataggi.",
   "This screen did not load. Check the connection, close it and open it again.": "Questa schermata non si è caricata. Controlla la connessione, chiudila e aprila di nuovo.",

@@ -84,7 +84,7 @@ export function facts(s: Season): string[] {
   else if (noResults) out.push(s.save ? t('Results not read yet') : t("The save went before the diary read this season's results."));
   else if (noPlayers) out.push(s.save ? t('Players not read yet') : t("The save went before the diary read this season's players."));
   const top = s.topScorer, signing = s.signing;
-  if (top && 'value' in top) out.push(tn(top.value.goals, { one: 'Top scorer: {name}, {n} goal', other: 'Top scorer: {name}, {n} goals' }, { name: top.value.name }));
+  if (top && 'value' in top) out.push(tn(top.value.goals, { one: 'Top scorer: {name}, {n} league goal', other: 'Top scorer: {name}, {n} league goals' }, { name: top.value.name }));
   else if (top && 'unsure' in top) out.push(goalsKnown(top) ? t('Top scorer: not certain, {found} of the {of} league goals found in the save', { found: number(top.found), of: number(top.of!) }) : t('Top scorer: not certain'));
   if (signing && 'value' in signing) out.push(t('Biggest signing: {name}, {fee}', { name: signing.value.name, fee: feeText(signing.value.fee) }));
   else if (signing && 'unsure' in signing) out.push(goalsKnown(signing) ? t('Biggest signing: not certain, some players of this season are no longer in the save') : t('Biggest signing: not certain'));

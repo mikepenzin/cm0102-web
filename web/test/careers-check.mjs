@@ -56,7 +56,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   const nums = await text(p, 'cd-career .nums');
   check('its totals', /8\s*seasons\s*2\s*titles\s*4\s*cups\s*230\s*wins\s*78\s*draws\s*107\s*defeats/.test(nums), nums);
   const s = await text(p, '#careers .sea >> nth=2');
-  check('a season: place, club, titles, results, scorer, signing', ['2006/07', '1st, English Premier Division · Leeds United', 'Champions · European Champions Cup', '38 won, 7 drawn, 11 lost', 'Top scorer: Luis Amaro, 24 goals', 'Biggest signing: Rui Falcão, £18.0m'].every((x) => s.includes(x)), s);
+  check('a season: place, club, titles, results, scorer, signing', ['2006/07', '1st, English Premier Division · Leeds United', 'Champions · European Champions Cup', '38 won, 7 drawn, 11 lost', 'Top scorer: Luis Amaro, 24 league goals', 'Biggest signing: Rui Falcão, £18.0m'].every((x) => s.includes(x)), s);
   check('a year without a club is in its place', (await text(p, '#careers .gap')) === '2007/08: no season finished at a club.');
 
   // The tabs in the career are its own: the arrows don't leave Careers.

@@ -1977,7 +1977,7 @@ export default {
   "draw": {"one":"gelijkspel","other":"gelijke spelen"},
   "defeat": {"one":"nederlaag","other":"nederlagen"},
   "Cups and matches: in the {n} season whose results are known": {"one":"Bekers en wedstrijden: in het {n} seizoen waarvan de uitslagen bekend zijn","other":"Bekers en wedstrijden: in de {n} seizoenen waarvan de uitslagen bekend zijn"},
-  "Top scorer: {name}, {n} goal": {"one":"Topscorer: {name}, {n} goal","other":"Topscorer: {name}, {n} goals"},
+  "Top scorer: {name}, {n} league goal": {"one":"Topscorer: {name}, {n} competitiegoal","other":"Topscorer: {name}, {n} competitiegoals"},
   "This career has {n} version.": {"one":"Deze carrière heeft {n} versie.","other":"Deze carrière heeft {n} versies."},
   "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Er is een nieuwere versie van de site, en dit scherm heeft die nodig. Sluit dit en druk bovenaan op Nieuwe versie: je saves worden eerst opgeslagen.",
   "This screen did not load. Check the connection, close it and open it again.": "Dit scherm is niet geladen. Controleer de verbinding, sluit het en open het opnieuw.",
