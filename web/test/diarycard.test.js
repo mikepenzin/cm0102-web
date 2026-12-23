@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addLook, addPeople, careerView, keyOf, setNote } from '../diary.js';
-import { cardOf, careerText, careerTitle, createCareerShare, drawCareer, NO_YEARS, ONE_ROW, SHOWN, stripLayout } from '../diarycard.js';
+import { cardOf, careerText, careerTitle, createCareerShare, drawCareer, NO_YEARS, ONE_ROW, shelfOf, SHOWN, stripLayout } from '../diarycard.js';
 import { MARGIN, PICTURE } from '../sharing.js';
 import { BETIS, FA, LC, LEEDS, LIGA, look, people, PREM, results, season } from './diary-fake.mjs';
 
@@ -84,8 +84,58 @@ test('the trophies in the picture: one for each season won, a shelf with how oft
     assert.ok(!drawn(unread, shelf).painted.some(([key]) => key === art.trophyOf(fa).key), 'cups that are not certain are left out');
     const many = Array.from({ length: 40 }, (_, i) => ({ comp: { id: 9000 + i, name: `Cup ${i}` }, league: i === 0, n: 88 }));
     assert.ok(drawn(list, many).painted.every(([, x, , size]) => x + size <= PICTURE.width - MARGIN), 'as many as fit');
+    // Eight fit; of more, the last words count what is left out, so that all together are the trophies won.
+    const eight = drawn(list, many.slice(0, 8).map((x) => ({ ...x, n: 4 }))).painted.filter(([, , y]) => y < 330);
+    assert.equal(eight.length, 8);
+    assert.deepEqual(shelfOf(many.slice(0, 8), 640, () => 30).more, 0);
+    const cut = shelfOf(many, 640, (text) => 15 * text.length);
+    assert.ok(cut.more > 0 && cut.shown.length + cut.more / 88 === 40, JSON.stringify([cut.shown.length, cut.more]));
   } finally { if (was) Object.defineProperty(globalThis, 'Path2D', was); else delete globalThis.Path2D; }
 });
+
+// A page that shares on a computer: what was sent to the server, what the clipboard has. Each upload gets a link of its own.
+async function sharing(fn) {
+  const canvasOf = await import('@napi-rs/canvas'), art = await import('../app/src/careers/trophyart.js');
+  const was = Object.fromEntries(['document', 'navigator', 'fetch', 'ClipboardItem', 'Path2D'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  const at = { sent: 0, clip: '', wait: null };
+  set('Path2D', canvasOf.Path2D);
+  set('document', { createElement: () => Object.assign(canvasOf.createCanvas(1, 1), { toBlob(fn2, type) { fn2(new Blob([this.toBuffer('image/jpeg')], { type })); } }) });
+  set('ClipboardItem', class { constructor(x) { this.x = x; } });
+  set('navigator', { clipboard: { write: async ([i]) => { at.clip = await (await i.x['text/plain']).text(); }, writeText: async (x) => { at.clip = x; } } });
+  set('fetch', async () => { const n = ++at.sent; await at.wait; return new Response(JSON.stringify({ url: `https://cm0102.app/s/${n}` })); });
+  // The screen's shelves (trophies.ts cabinetOf), from the diary's view.
+  const shelves = (view) => { const all = new Map(); for (const x of view.seasons) for (const [comp, league] of [...(x.champions ? [[x.comp, true]] : []), ...(x.results.value?.cups ?? []).map((c) => [c, false])]) { const had = all.get(comp.id); if (had) had.n++; else all.set(comp.id, { comp, league, n: 1 }); } return [...all.values()]; };
+  try { await fn(at, { trophyOf: art.trophyOf, paint: art.paint, shelves }); }
+  finally { for (const [k, d] of Object.entries(was)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } }
+}
+
+test('another picture, another link: a cup put right with the same count, the trophies\' pictures come later; the same picture, the same link', () => sharing(async (at, art) => {
+  const share = createCareerShare({ log: () => {}, toast: () => {} }), before = viewOf([champions(2001, [FA])]), after = viewOf([champions(2001, [LC])]);
+  assert.equal(careerText(before), careerText(after), 'the words are the same');
+  await share.send(before, { art });
+  await share.send(before, { art });
+  await share.send(viewOf([champions(2001, [FA])]), { art });
+  assert.equal(at.sent, 1, 'nothing changed: the same link');
+  assert.ok(share.text(before, art).endsWith('/s/1'));
+  assert.ok(!share.text(after, art).includes('/s/1'), 'the text of the new picture has not the old one\'s link');
+  await share.send(after, { art });
+  assert.deepEqual([at.sent, share.text(after, art).slice(-4), at.clip.slice(-4)], [2, '/s/2', '/s/2']);
+  assert.ok(!/\/s\/\d/.test(share.text(before, null)), 'drawn without the trophies: not the link of the picture with them');
+  await share.send(before, { art: null });
+  assert.equal(at.sent, 3);
+  assert.deepEqual([share.text(before, null).slice(-4), share.text(before, art).slice(-4)], ['/s/3', '/s/1']);
+}));
+
+test('a link that comes after the picture changed is not used: neither in the clipboard nor beside the new picture', () => sharing(async (at, art) => {
+  const share = createCareerShare({ log: () => {}, toast: () => {} }), before = viewOf([champions(2001, [FA])]), after = viewOf([champions(2001, [LC])]), shown = [];
+  let go, now = before;
+  at.clip = 'what it had'; at.wait = new Promise((r) => { go = r; });
+  const key = share.key(before, art), sent = share.send(before, { art, still: () => share.key(now, art) === key, onLink: (url) => shown.push(url) });
+  now = after; go();
+  await sent;
+  assert.deepEqual([at.clip, shown, /\/s\/\d/.test(share.text(after, art))], ['what it had', [], false]);
+}));
 
 test('Share on a computer: the picture goes up as a career, the text with its link is copied, once; no name in the log', async () => {
   const { createCanvas } = await import('@napi-rs/canvas');

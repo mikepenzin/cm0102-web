@@ -50,13 +50,13 @@ export class Picture implements OnDestroy {
   }
   ngOnDestroy(): void { this.here = false; }
 
-  // Its own link is for this picture alone: another version, another language or a closed screen does not take it.
+  // Its own link is for this picture alone: another version, a cup put right, another language or a closed screen does not take it.
   protected async send(): Promise<void> {
     if (this.busy()) return;
-    const career = this.career(), lang = language(), text = this.text(), art = this.art();
+    const career = this.career(), art = this.art(), key = this.share().key(career, art);
     this.busy.set(true);
     try {
-      await this.share().send(career, { art, still: () => this.here && language() === lang && this.text() === text, onLink: () => this.linked.update((n) => n + 1) });
+      await this.share().send(career, { art, still: () => this.here && this.share().key(this.career(), this.art()) === key, onLink: () => this.linked.update((n) => n + 1) });
     } catch (err) { this.page.log(`page: career share: ${(err as Error)?.message}`); } finally { this.busy.set(false); }
   }
   protected async save(): Promise<void> {
