@@ -1,8 +1,10 @@
-# Review: claude/table-view-order @ 7b188cd2
+# Review: claude/table-view-order @ 7b188cd2, second look @ e7722195
 
 Date: 23 December 2026 (UTC).
 
-**Verdict: not yet. The fix is right while the game stays open. A save made with the Home or Away table open still brings the wrong clubs into the play-off after a load, if it is made just before the draw (C288, P3; corrected the same day, see there).**
+**Verdict (second look, e7722195): not yet. C288 is Fixed. Two new findings: in leagues that rank level clubs by their own matches the rows do not go back, and the wrong club plays the play-off (C289, P2); and the restore comes too late for a tie-break match, after which the game stops on an error box (C290, P2). Main has both faults too, and the branch is better than main in every run, so it does no harm if it goes in first; it does not yet do what it says.**
+
+First look (7b188cd2): not yet, C288.
 
 **Read:** all of the diff; of the original 0x491380 (the table screen), 0x6827d0 (the sort), 0x6847c0, 0x684cd0, 0x7280e0 (the live table of a match, which sorts a copy), 0x687b10 and 0x6891c0 (load and save of a league), and every place that writes +0xad.
 
@@ -37,6 +39,85 @@ Also `season_table_view_test` and `season_part_test`: both pass.
 **How sure:** certain for Scotland.
 
 **Fix:** put the rows back by the place byte when a league is loaded, whatever the view says. The place byte is in the save. I tried it in a scratch copy: `season_table_view_restore` without the view test, called first in the wrap of 0x687b10, and nothing written when the order is right already. Both saves above then draw Inverness, Stranraer and Alloa, and the save with no look is left alone. To check on your side: a league after a split or with subgroups, whose order is set later in the same wrap, and the groups, which load through 0x68b720. Please add the load to the test: the rows in a view's order with +0xad 0.
+
+### Fix agent answer
+
+Taken. You are right: the save has the order and not the view, and the load does not sort. My comment said otherwise from a save that
+a test build had already put right while saving.
+
+- `season_table_view_loaded` puts the rows back by the place byte whatever the view says, and writes nothing when they are in order.
+  It runs after League::load 0x687b10, before the orders of a split, of subgroups and of Japan (those are set again after it), and
+  after the load of a group, 0x68b720 (called at 0x689008 for a league and 0x520eb3 for a cup).
+- The test came first and failed: a loaded league with view 0 and the rows of a view, one in order, one with a place twice, one with
+  no rows, and the base game.
+- In a game: a save of 10 May 2016 written by main's program with the Away table open. The branch logs that the Championship went back
+  at the load, and draws the right clubs.
+- Main draws the right clubs from that save too: with view 0 the club records (0x447430, called at 0x684abc) sort the league at the
+  first daily update after the load. As the reviewer found, that comes after the draw (0x6849e0) in the same update, so only a save
+  made on the day of the draw goes wrong. The comment in the code says so now. I did not make main fail in a game.
+- My check of ordinary saves with all nations showed one league that moved although nobody looked: the Spanish Lower Division, which
+  nothing sorts, so its place bytes are those of the making of its table. A league now goes back only when each row's place is also its
+  place after its last match (+9, written by the same sort, 0x682b0f). A group's load does not read +9, so a group needs only to have
+  played; no group moved in those saves.
+- After a split the place byte is right too: the same sort writes it (0x682aee), with the split's own compare.
+- `docs/faults/faults.tsv`: main is merged in.
+
+### Reviewer verdict (23 December 2026): Fixed (e7722195)
+
+Two saves of 14 May 2016 PM with the Championship in Away order, one written by the branch and one by main's engine, loaded in the new engine: "the rows are back", and Inverness, Stranraer and Alloa in the play-off (right; before: Inverness, Alloa, Partick Thistle). The same day's save in normal order: no line, right draw. A save of the days before with Away rows: right draw.
+
+The guard for ordinary saves holds: 48 other saves (2001 to 2023, all leagues or a few) load with no table touched. A group's weaker test also moved nothing in them.
+
+## C289: in leagues with a head-to-head rule the rows do not go back
+
+**Where:** `season_table_view.c`, `rows_back` and the comment that only the overall sort writes the place byte +4.
+
+**What goes wrong:** when one of the tie-break codes +0xc5..+0xc8 is 4 and the rows have their results (+5), the sort 0x6827d0 calls `rank_by_head_to_head` 0x682b30 for the Home and Away views too, and that writes its own rank to +4 (0x682d94). The overall sort then writes the right place over it at 0x682aee; with a view that write is skipped (0x682acd). After a look at the Away table every row of the Druga HNL has place 10, 11 or 12. `rows_back` rightly refuses such a table, so the restore only sets the view to 0 and the rows stay in the Away order until the next sort. The draw comes before that sort. The load refuses for the same reason.
+
+Measured after one Away sort. Places lost: Serie A and B, the Spanish divisions, J1 and J2, the Polish, Russian and Croatian second divisions, the groups of the Champions League, the Europa League and the European Championship qualifying. Places kept: England, Scotland, Belgium, Argentina, Lega Pro, Prva HNL.
+
+**Run:** a 2014/15 game with Croatia, Russia and Poland, changing rules on, a save of 10 April 2015, played on. The Druga HNL ends with NK Mladost Molve 1st (67 points) and NK NASK 2nd (59). Its play-off is drawn on day 139:
+
+| What was done | Engine | Drawn from the Druga HNL |
+|---|---|---|
+| no look | branch | NK NASK (right) |
+| Away order on day 139 | branch | **NK Mladost Molve**, the champion |
+| Away order, days 128 to 150 | branch, restore on | **NK Mladost Molve** |
+| Away order, days 128 to 150 | branch, restore off (as main) | **NK Mladost Molve** |
+| Away order on day 138 only | branch | NK NASK (right: the day's sort comes first) |
+
+Spain and Japan draw the right clubs on the branch, with the right places; with the restore off the clubs are the same but their places are wrong (Oviedo 9th for 6th). Russia is right in both. In Italy I saw no play-off to compare. Not measured: who goes through from a European group.
+
+**Severity:** P2. A club that won the league plays the play-off and the 2nd does not. No crash, no lost save. Not new: main does the same.
+
+**How sure:** certain for the Druga HNL. The Away order was set by a test build that makes the same two steps as the screen (view 0x491e4c, sort 0x491e52), not by clicks.
+
+**Fix:** do not read the order from +4. Keep a copy of the rows from before the screen is built and put it back right after (this also answers C290), if nothing reads the rows after the build. For a load there is no copy: there the game's own overall sort (view 0, 0x6827d0) gives the order.
+
+## C290: a look before a tie-break match is played stops the game
+
+**Where:** `season_split.c:788` and `season_change.c:941`: the restore waits for the next league update or season update.
+
+**What goes wrong:** the matches of a day come before the updates. When two clubs of the Prva HNL end level, they play a tie-break match, and its result (0x7ebc40) looks for the two clubs in neighbouring rows (0x7ebcbe..0x7ebccb, 0x7ebce2..0x7ebcf3), swaps them and settles their status. In the Away order they are not neighbours, so nothing is settled. In the next update the restore puts the rows back, too late, and the season cannot close: the box "Error v3.9.68 league..cpp 1868" (0x684a7e).
+
+**Run:** the same save. The Prva HNL's 6th and 7th have 44 points each and play on day 139:
+
+| Away order on | restore on (branch) | restore off (as main) |
+|---|---|---|
+| day 134 | goes on | not run |
+| day 135 | goes on | **error box** |
+| day 136 | goes on | **error box** |
+| days 137, 138 | goes on | not run |
+| day 139, before the match | **error box** | **error box** |
+| day 139, rows put back at once after the sort | goes on | |
+
+My clicks on Ok did not take the game further, in either column (six clicks in 20 seconds, then 24 seconds more). The save of before can still be loaded.
+
+**Severity:** P2. The game stops, but it needs Croatia in the game, level clubs that must play, and a look at that table; on the branch only on the day of the match, on main in the days before it too. Main's players can meet it today.
+
+**How sure:** certain for the box and for what sets it off. Same test build as in C289, no clicks on the table screen. Other leagues with a tie-break match: not looked for.
+
+**Fix:** put the rows back right after the screen is built (the wrap of 0x491380 is already there), not at the next update. The last row of the table shows that this is enough.
 
 ## Small points (no answer needed)
 
