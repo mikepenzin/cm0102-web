@@ -100,6 +100,17 @@ The 12 careers with only that one autumn: agreed, leave them.
 - How sure: certain. Found through the author's note under C281; I had it wrong here before.
 - Fix: for a season with `spring`, the year alone, as the diary does.
 
+### Fix agent answer
+
+Fixed in claude/season-names 2cfd3654, a branch of its own on top of 27ab1927, and wider than asked, as the orchestrator decided:
+every league played within one calendar year is called by that year ("2002"), not only the state championships. So the national
+league of Brazil and Sweden's leagues change too, in Careers as well, which called them "2002/03". One rule (`oneYear`,
+`seasonName` in seasonrules.js) for Season review, its picture and text, Careers, the year story and its card. It goes by the date
+of the finish; a first half in Argentina or Turkey, also while its second table is not written, and Poland's autumn keep "2001/02".
+Test first: seasonnames.test.js; careers-check.mjs compares both windows for a Brazilian, a Swedish and an English save. 50 real
+saves, 18,282 seasons: no league is named both ways. One assertion of review-check.mjs changed: a league that ended in November
+2001 is "2001" there now.
+
 ## Small points (no answer needed)
 
 - Beside **main's** page (the preview's present code) on one cloud, a Brazilian state title can come back twice for a while: 19 of 166 managers after 8 rounds. The next read puts all but one right (Atlético Paranaense). Only an admin's old tab can do this.
