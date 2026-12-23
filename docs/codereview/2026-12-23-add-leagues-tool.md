@@ -29,6 +29,15 @@ In every one of these cases the input bytes stay as they were, and where it thro
 Asked: before anything else, compare each table that is read with its count times its row size, and refuse with a key.
 Sure: yes, run in the engine.
 
+### Fix agent answer
+
+Fixed in eaadc63f (branch head 0f50c8fd). Before anything else `wholeSave` compares club, staff, nation, continent and past
+winners with their counts in `index.dat`, `general.dat` with 4,007 + 79 a person + 10 a team, and reads awards and
+discipline to their last byte (the writer 0x555dd0: one more body, then lists of 20, 8 and 10 a row). All refuse with a key,
+`nationsToAdd` too. Test first: nine parts, each halved, empty, one byte short, one row short and too long, and an index of
+zeros. Your case (500 of 987 rows) is refused. Eleven real saves are still read; for the seven that take leagues the output
+is byte for byte that of 510ac9b6.
+
 ### C421 (medium, for the page's step): the wrong database is accepted, and the save can stop the game
 
 `addLeagues(file, names, database)` trusts that the database is the one the career was made from. Nothing checks it.
@@ -48,12 +57,25 @@ equal names under equal ids, with room for clubs that the player renamed or made
 and 2024. 2003 and 2005 are too close for that, so the page must also know which data set the career came from.
 Sure: yes, run in the engine for 2007 and 2024.
 
+### Fix agent answer
+
+Fixed in eaadc63f. `databaseFits` refuses a database in which fewer than 95% of the career's clubs have their name under their id:
+by your table that refuses 2007 (90%) and 2024 (13%), and a database cut short. A missing, empty or broken database part has
+a key. Test first, with 2% of the clubs renamed still accepted. I have only the base database here, so 2007 and 2024 are not run.
+2003 and 2005 pass, as you say: the page must pass the career's own data set. That is written at `addLeagues` and in the
+study, as a condition of the page's step.
+
 ### C422 (low): the start year is taken as 2001 when the save has no `bosman_season.dat`
 
 `careerOf`: `start: bosman?.getInt32(8, true) ?? DATA_SEASON`. A game of this edition that starts later always has the
 part, so its saves are right. A save from another program with a changed start year has none. With the first day in
 `general.dat` set to 2003 or 2009, the tool adds Holland; it should refuse, as it does with the part. `first.year` is read
 already: refuse when it is not 2001. Seen with a changed year in a save of mine, not with a real save of such a program.
+
+### Fix agent answer
+
+Fixed in eaadc63f: a first day outside 2001 is refused, with or without `bosman_season.dat`. Test first. The comment at
+`MAX_NATIONS` now says that 15 is the tool's own choice.
 
 ## What holds
 
