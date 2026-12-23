@@ -3,7 +3,7 @@
 23 December 2026 (UTC), by the fourth reviewer (findings from C400). With changing rules on: Wembley stays closed until 17 March 2007, and the ground a club
 needs in the top division of Scotland follows the season. Against origin/main (merge base 2f7e2fff; the branch does not hold patch-comps-1).
 
-**Verdict:** the code is ready to merge. C402 is the same matter as C401 (the preview and the live site running different engines on the same saves), and it mends itself.
+**Verdict (23 December 2026): ready to merge.** C402 is Accepted.
 
 **Read:** the whole diff and both notes; in the original 0x85b820, 0x85c300 to 0x85c5a4, 0x85c8f0 to 0x85ca20, 0x85da00, all uses of [0xa835a4], 0x6830b0, 0x599e00 to 0x59a320.
 
@@ -34,6 +34,10 @@ sets of 2001, 2003, 2005, 2006 and 2007 on the site all hold it (stadium 1221).
 - Severity: P3 while the two sites differ, nothing after. How sure: run.
 - Fix: as C401, the deploy: both sites on this engine at the same time or soon after each other.
 
+### Reviewer verdict (23 December 2026): Accepted
+
+On the orchestrator's decision, the same as for C401: this engine goes to the main site in one step with the preview's. Until then the case stays as described.
+
 ## Points looked at, no finding
 
 - **Old saves.** The held id is the whole state and is in the save. Open stays open; closed before July 2003 stays closed until 2007.
@@ -43,4 +47,4 @@ sets of 2001, 2003, 2005, 2006 and 2007 on the site all hold it (stadium 1221).
 
 ## What can a player no longer see or do after it?
 
-With changing rules on, no match at Wembley between July 2003 and March 2007. That is the owner's decision of 22 December, as the note says. In Scotland nothing goes; the seats cost a club less from 2005.
+With changing rules on, no match at Wembley between July 2003 and March 2007. The note calls it the owner's decision of 22 December; the orchestrator says that this and the Scottish rule are part of "Implement all patches features" of that day, and asks the owner about each before the main site. In Scotland nothing goes; the seats cost a club less from 2005.
