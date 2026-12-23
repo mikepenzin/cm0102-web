@@ -8,8 +8,8 @@ import { AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, natio
 
 const text = (b, o, s) => b.write(s, o, 'latin1');
 const CONTINENTS = ['Europe', 'Asia'];
-const NATION = { England: [0, 0], Holland: [1, 0], 'South Korea': [2, 1], Denmark: [3, 0], Wales: [4, 0], Belgium: [5, 0] };   // [id, continent]
-const COMPS = { 7: 'England', 8: 'England', 9: 'England', 10: 'England', 22: 'Holland', 23: 'Holland', 229: 'South Korea', 230: 'South Korea', 4: 'Denmark', 5: 'Denmark', 6: 'Denmark', 186: 'Wales', 0: 'Belgium', 1: 'Belgium', 2: 'Belgium', 3: 'Belgium', 107: 'Belgium' };
+const NATION = { England: [0, 0], Holland: [1, 0], 'South Korea': [2, 1], Denmark: [3, 0], Wales: [4, 0], Belgium: [5, 0], 'United States': [6, 3] };   // [id, continent]
+const COMPS = { 7: 'England', 8: 'England', 9: 'England', 10: 'England', 22: 'Holland', 23: 'Holland', 229: 'South Korea', 230: 'South Korea', 4: 'Denmark', 5: 'Denmark', 6: 'Denmark', 186: 'Wales', 0: 'Belgium', 1: 'Belgium', 2: 'Belgium', 3: 'Belgium', 107: 'Belgium', 31: 'United States' };
 
 function clubRow(id, name, nation, division, last, place) {
   const b = Buffer.alloc(581); b.writeInt32LE(id, 0); text(b, 4, name);
@@ -101,7 +101,7 @@ const has = (list) => (n) => ['world', 'continent', 'other', 'Europe'].includes(
 test('a nation is added: its byte, its award object and its rule body in their places', () => {
   const c = career(), before = new SaveFile(c.bytes), { after, result } = add(c, ['South Korea']);
   assert.deepEqual(result.nations, ['South Korea']);
-  assert.deepEqual([...nationsOf(after)].map(([n, x]) => [n, x.byte]), [['England', 2], ['Holland', 0], ['South Korea', 2], ['Denmark', 0], ['Wales', 0], ['Belgium', 0]]);
+  assert.deepEqual([...nationsOf(after)].map(([n, x]) => [n, x.byte]), [['England', 2], ['Holland', 0], ['South Korea', 2], ['Denmark', 0], ['Wales', 0], ['Belgium', 0], ['United States', 0]]);
   const had = readAwards(before.read('awards.dat'), has(['England'])), now = readAwards(after.read('awards.dat'), has(['England', 'South Korea']));
   assert.deepEqual(now.objects.map((o) => AWARD_SLOTS[o.slot][0]), ['world', 'continent', 'Europe', 'England', 'South Korea']);
   const bytes = (file, o) => [...file.read('awards.dat').subarray(o.from, o.to)];
@@ -173,7 +173,7 @@ test('what cannot be added, with the reason, and then the saved game is not chan
   const c = career(), wales = c.here.find((x) => x[3] === 186)[0];
   refuses(career({ missing: [900, wales] }), ['Wales'], 'this career does not hold all the clubs that the leagues of {nation} need');
   const list = nationsToAdd(new SaveFile(c.bytes), c.database);
-  assert.deepEqual([...list].filter(([, r]) => !r).map(([n]) => n), ['Belgium', 'Holland', 'South Korea', 'Wales']);
+  assert.deepEqual([...list].filter(([, r]) => !r).map(([n]) => n), ['Belgium', 'Holland', 'South Korea', 'United States', 'Wales']);
   assert.equal(list.get('Denmark').message, 'this career does not hold all the clubs that the leagues of Denmark need');
 });
 
@@ -225,4 +225,14 @@ test('the dates and careers whose leagues would be of the wrong season are refus
   assert.equal(reason({ season: [2001, 1], today: [150, 2002] }, 'Holland'), null);
   assert.deepEqual(reason({ season: [2001, 1], today: [181, 2002] }, 'Holland'), [rules, { nation: 'Holland' }]);
   assert.equal(reason({ season: [2001, 0], today: [181, 2004] }, 'Holland'), null, 'without changing rules every season is the same');
+});
+
+// The two teams of the MLS All-Star game get their players on one day only, near 26 July (0x90a900). Added after it, the
+// match came with two empty teams and stopped the game (box at 0x90d4c1): saves of 31 July and December 2001, June 2002.
+test('the United States can be added only before the day that the All-Star teams are picked', () => {
+  const reason = (today) => { const c = career({ today }), e = nationsToAdd(new SaveFile(c.bytes), c.database).get('United States'); return e && [e.key, e.vars]; };
+  const late = 'the leagues of {nation} can be added only before 26 July of the first year';
+  assert.equal(reason([205, 2001]), null);
+  assert.deepEqual(reason([206, 2001]), [late, { nation: 'United States' }]);
+  assert.deepEqual(reason([344, 2001]), [late, { nation: 'United States' }]);
 });

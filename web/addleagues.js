@@ -22,6 +22,9 @@ const TODAY = 3944, FIRST_DAY = 3965;     // general.dat: the date of the game a
 // 0x83816f), not of today, so from the next year on they would play years behind the others.
 const CALENDAR_YEAR = ['Finland', 'Japan', 'Norway', 'Russia', 'South Korea', 'Sweden', 'United States'];
 const JULY = 181;                         // 1 July as a day of the year, from 0 (the game's dates)
+// 26 July: the MLS All-Star teams get their players on one day only, a set weekday nearest to it (0x90a900; 28 July in
+// 2001). Added after it, the match comes with two empty teams and stops the game (0x90d4c1).
+const ALL_STARS = 206;
 
 // Divisions that the game plays as one, [the joined one, its parts]. Their constructors join them in a season of 2001
 // only (Belgium 0x4224ec, Germany 0x5db23e) and keep the old division at club +0x60. A nation's first season is in the
@@ -263,6 +266,7 @@ function reasonAgainst({ nations, squad, clubs, today, first, season }, name) {
   if (season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
     return fail('leagues can be added to a career with changing rules only in its first season', vars);
   if (CALENDAR_YEAR.includes(name) && today.year !== first.year) return fail('the leagues of {nation} can be added only in the first year of a career', vars);
+  if (name === 'United States' && today.day >= ALL_STARS) return fail('the leagues of {nation} can be added only before 26 July of the first year', vars);
   const dv = dvOf(clubs), rows = [];
   for (let at = 0; at + CLUB_SIZE <= clubs.length; at += CLUB_SIZE)
     rows.push({ id: at / CLUB_SIZE, nation: dv.getInt32(at + CLUB_NATION, true), now: dv.getInt32(at + CLUB_DIVISION, true), last: dv.getInt32(at + LAST_DIVISION, true) });
