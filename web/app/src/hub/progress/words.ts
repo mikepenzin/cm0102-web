@@ -7,7 +7,7 @@ import type { Change, Day, Diff, SaveRow } from './types';
 
 const locale = (): string => (language() === 'en' ? 'en-GB' : language());
 export const day = (d: Day | null): string => (d ? new Date(Date.UTC(d.year, d.month - 1, d.day)).toLocaleDateString(locale(), { dateStyle: 'medium', timeZone: 'UTC' }) : '');
-export const save = (s: SaveRow): string => `${day(s.date)} · ${s.name}`;
+export const save = (s: SaveRow): string => (s.date ? `${day(s.date)} · ${s.name}` : s.name);
 // The game's own option (hidden_attributes) adds these of the hidden ones to its profile, besides Adaptability and Loyalty,
 // which are of the person and not of the player (docs/research/2026-12-03-hidden-attributes-column.md). It never shows the ability.
 const name = (k: number): string => String(ATTRIBUTES[k].name);

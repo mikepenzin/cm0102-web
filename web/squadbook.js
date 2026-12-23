@@ -49,6 +49,7 @@ export function createSquadBook({ files, blobOf, saving = () => false, log = () 
         log(`page: progress: a save not read: ${e.message}`);
         return { date: null, managers: [], error: e };
       });
+      if (x.error?.why === 'gone') return { ...f, date: null, managers: [], error: x.error };        // it may be stored by the next time
       peeks.set(sig, { date: x.date, managers: x.managers.map((m) => m.name), error: x.error ?? null });
     }
     return { ...f, ...peeks.get(sig) };

@@ -242,3 +242,11 @@ test('the book: a save by the game in the middle waits and reads again', async (
   assert.equal(out.list.length, 4);
   assert.ok(asked > 0);
 });
+
+test('the book: a save not stored yet is asked for again', async () => {
+  let away = true;
+  const { b, blobs } = await book(TWO, { blobOf: async (p) => (away && p === '/user/new.sav' ? null : blobs.get(p)) });
+  assert.equal((await b.saves())[1].error.why, 'gone');
+  away = false;
+  assert.equal((await b.saves())[1].date?.year, 2002, 'the same file, stored by now');
+});

@@ -1,7 +1,7 @@
 // Progress between saves on the page, in a real browser with the stand-in engine (early access 'squad-progress'): the tab
 // Progress of Squad Hub, its badge, the pair it opens with, the players who gained and lost, one opened by the keyboard and by
 // a tap, another club, who joined and left; two games told apart; a career with one save; who sees the locked line; no save is
-// written; nothing sticks out on a phone. The saves are made here, in the game's own layout.
+// written; nothing sticks out on a phone in four languages, and no English in another one. The saves are made here, in the game's own layout.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/progress-check.mjs
 import { createRequire } from 'node:module';
@@ -13,6 +13,7 @@ import { appIn } from '../server.mjs';
 import { SquadReader } from '../squadread.js';
 import { startDemoSite } from './demo-site.mjs';
 import { fakeSaveGame } from './fakes.mjs';
+import { pagePlurals, pageStrings } from './i18n-strings.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
@@ -41,7 +42,8 @@ const THEN = 'Career 2001.sav', NOW = 'Career 2002.sav', OTHER = 'Another game.s
 const files = { [THEN]: await saveOf(squad(10, 12, 1, 0), 2001, 14), [NOW]: await saveOf(squad(13, 11, 0, 1), 2002, 10), [OTHER]: await saveOf(squad(9, 9, 0, 0, { pa: 171 }), 2003, 9) };
 
 const site = await startDemoSite({ appDir, features: FEATURES.filter((f) => f.key === 'squad-progress') }), browser = await chromium.launch();
-const LAPTOP = { viewport: { width: 1280, height: 800 } }, PHONE = devices['iPhone 15'];
+// Several pages run at once: no snow over the picture, and a phone's layout without its three times as many pixels.
+const LAPTOP = { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' }, PHONE = { ...devices['iPhone 15'], deviceScaleFactor: 1, reducedMotion: 'reduce' };
 const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/[ \u00a0\n]+/g, ' ').trim();
 const says = async (p, at, re) => { let x = ''; for (let i = 0; i < 100; i++) { x = await text(p, at); if (re.test(x)) break; await p.waitForTimeout(100); } return x; };
 const names = async (p) => p.locator('pg-row .who b').allInnerTexts();
@@ -49,9 +51,10 @@ const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).the
 const sum = (p) => p.evaluate(() => { const { FS } = window.Module; return FS.readdir('/user').filter((n) => n.endsWith('.sav')).map((n) => { const s = FS.stat(`/user/${n}`), b = FS.readFile(`/user/${n}`); let h = 0; for (const x of b) h = (h * 31 + x) | 0; return `${n} ${s.size} ${s.mtime.getTime()} ${h}`; }).join('\n'); });
 
 // The page, the saves in the user folder, and Squad Hub open on one of them.
-async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = NOW, stored = false, settings = '' } = {}) {
+async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = NOW, stored = false, settings = '', lang = 'en', table = null } = {}) {
   ctx.setDefaultTimeout(15000);
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME[who]) }));
+  await ctx.route('**/api/careers**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"off":true}' }));
   await ctx.route('**/api/saves**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [], used: 0 }) }));
   // stored: the saves count as written to the browser's disk (vault.js), which the stand-in engine has not: a phone reads no other.
   if (stored) await ctx.route((u) => u.pathname === '/saves.js', async (r) => {
@@ -59,7 +62,8 @@ async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = N
     if (now === was) throw new Error('storedBlob is not in saves.js as this check knows it');
     await r.fulfill({ response: res, body: now });
   });
-  await ctx.addInitScript(() => { try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1'], ['cm0102-lang', 'en']]) localStorage.setItem(k, v); } catch { /* none */ } });
+  if (table) await ctx.route(`**/i18n-${lang}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(table)};` }));
+  await ctx.addInitScript((l) => { try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1'], ['cm0102-lang', l]]) localStorage.setItem(k, v); } catch { /* none */ } }, lang);
   const p = await ctx.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(site.BASE);
@@ -73,8 +77,8 @@ async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = N
     if (txt) FS.writeFile('/user/settings.txt', txt);
   }, { list: saves.map((n) => [n, files[n === ALONE ? NOW : n]]), text: settings });
   await p.click('#saves-open');
-  await p.click(`#saves-list tr:has-text("${on}") button[data-more]`);
-  await p.click(`#saves-list tr:has-text("${on}") button[data-edit]`);
+  const edit = p.locator(`#saves-list tr:has-text("${on}") button[data-edit]`);          // in the row's menu, which closes when the list is drawn again
+  for (let i = 0; i < 10 && !await edit.click({ timeout: 1000 }).then(() => true, () => false); i++) await p.click(`#saves-list tr:has-text("${on}") button[data-more]`);
   await p.waitForSelector('#editor[open] .ed-row');
   return { p, errors };
 }
@@ -147,20 +151,55 @@ const phone = () => inPage('a phone', PHONE, { stored: true }, async (p) => {
   check('a phone: the players', /32 players compared/.test(await says(p, '#editor-progress .tot', /32/)), await text(p, '#editor-progress'));
   await p.tap('pg-row .line >> nth=0');
   check('a tap opens a player', /10 → 13/.test(await says(p, 'pg-row .more', /→/)));
-  const wide = await p.evaluate(() => {
-    const box = document.getElementById('editor-progress'), edge = box.getBoundingClientRect().right + 1;
-    return [...(box.scrollWidth > box.clientWidth + 1 ? [`the panel by ${box.scrollWidth - box.clientWidth}`] : []), ...[...box.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName}.${e.className}`).slice(0, 4)];
-  });
-  check('nothing sticks out', wide.length === 0, wide);
+  const out = await wider(p);
+  check('nothing sticks out', out.length === 0, out);
   const low = await p.evaluate(() => [...document.querySelectorAll('#editor-progress button, #editor-progress select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 40; }).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().height)}`).slice(0, 5));
   check('what is tapped is tall enough', low.length === 0, low);
+});
+const wider = (p) => p.evaluate(() => {
+  const box = document.getElementById('editor-progress'), edge = box.getBoundingClientRect().right + 1;
+  return [...(box.scrollWidth > box.clientWidth + 1 ? [`the panel by ${box.scrollWidth - box.clientWidth}`] : []), ...[...box.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName}.${e.className}: ${e.textContent.slice(0, 40)}`).slice(0, 4)];
+});
+const fits = (lang) => () => inPage(`a phone in ${lang}`, PHONE, { stored: true, lang }, async (p) => {
+  await p.tap('#editor-tab-progress');
+  await says(p, '#editor-progress .tot', /32/);
+  await p.tap('pg-row .line >> nth=0');
+  await p.waitForSelector('pg-row .more');
+  const list = await wider(p);
+  await p.tap('#pg-show-moves');
+  await p.waitForSelector('#editor-progress .move');
+  const all = [...list, ...await wider(p)];
+  check(`a phone in ${lang}: nothing sticks out`, all.length === 0, all);
+});
+// The sweep of i18n-check.mjs, for this tab: a German table that is the English between marks, so a text outside them is
+// English that no table has.
+const plurals = pagePlurals(), marked = Object.fromEntries([...pageStrings().keys()].map((s) => [s, plurals.has(s) ? { one: `DE:${s}:ED`, other: `DE:${plurals.get(s)}:ED` } : `DE:${s}:ED`]));
+const english = (p) => p.evaluate(() => {
+  const box = document.getElementById('editor-progress'), out = [], w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  const bare = (s) => s.replace(/DE:.*?:ED/gs, '').replace(/Mio\.|[\d\s.,:·+−→£]+/g, ' ').trim();
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement.closest('[data-raw]') && bare(n.textContent)) out.push(n.textContent.trim().slice(0, 60));
+  for (const e of box.querySelectorAll('[aria-label],[placeholder],[title],optgroup')) for (const a of ['aria-label', 'placeholder', 'title', 'label']) if (bare(e.getAttribute(a) ?? '')) out.push(`@${a}: ${e.getAttribute(a)}`);
+  return out;
+});
+const sweep = () => inPage('another language', LAPTOP, { lang: 'de', table: marked, settings: 'hidden_attributes = on\n' }, async (p) => {
+  await tab(p);
+  await says(p, '#editor-progress .tot', /32/);
+  await p.click('pg-row .line >> nth=0');
+  await p.waitForSelector('pg-row .more');
+  const seen = { list: await english(p) };
+  await p.click('#pg-show-moves'); await p.waitForSelector('#editor-progress .move'); seen.moves = await english(p);
+  await p.selectOption('#pg-players', 'club'); await p.waitForSelector('#pg-club'); seen.club = await english(p);
+  await p.selectOption('#pg-players', { index: 0 });
+  await p.selectOption('#pg-now', `/user/${OTHER}`); await p.waitForSelector('#editor-progress .box'); seen.other = await english(p);
+  check('no English in another language', Object.values(seen).every((x) => !x.length), seen);
 });
 const notStored = () => inPage('a phone, a save not stored yet', PHONE, {}, async (p) => {
   await p.tap('#editor-tab-progress');
   check('a phone does not copy a save that is only in the game', /not here any more, or it is not stored yet/.test(await says(p, '#editor-progress [role="alert"]', /stored/)), await text(p, '#editor-progress'));
 });
 
-for (const group of [[legend, phone, hidden], [alone, () => locked('free', 'a Free player', /Become a Club Legend/), () => locked('out', 'signed out', /Sign in/)], [open, notStored]]) await Promise.all(group.map((f) => f()));
+const only = process.argv[2];                    // one part alone: its place, 0 to 3
+for (const group of [[legend, phone, hidden], [alone, () => locked('free', 'a Free player', /Become a Club Legend/), () => locked('out', 'signed out', /Sign in/)], [open, notStored, sweep], ['de', 'fr', 'nl'].map(fits)].filter((_, i) => only === undefined || i === Number(only))) await Promise.all(group.map((f) => f()));
 await browser.close();
 await site.close?.();
 console.log(ok ? 'progress check: all ok' : 'progress check: FAILED');

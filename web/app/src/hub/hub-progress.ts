@@ -153,7 +153,7 @@ export class HubProgress {
   protected readonly worse = computed(() => tn(this.kept().filter((c) => c.diff.sum < 0).length, { one: '{n} worse', other: '{n} worse' }));
   protected readonly groups = computed(() => {
     const of = (...s: Change['status'][]): Change[] => this.list().filter((c) => s.includes(c.status)).sort((a, b) => (b.now ?? b.was)!.value - (a.now ?? a.was)!.value);
-    return [{ key: 'in', title: t('Joined'), list: of('joined', 'new') }, { key: 'out', title: t('Left'), list: of('left') }, { key: 'end', title: t('Retired'), list: of('retired') }].filter((g) => g.list.length);
+    return [{ key: 'in', title: t('Joined'), list: of('joined', 'new') }, { key: 'out', title: t('Left the club'), list: of('left') }, { key: 'end', title: t('Retired'), list: of('retired') }].filter((g) => g.list.length);
   });
   protected readonly moves = computed(() => {
     const n = (key: string): number => this.groups().find((g) => g.key === key)?.list.length ?? 0;
@@ -217,15 +217,16 @@ export class HubProgress {
     return this.doing(() => t('Reading your saves…'), async (here) => {
       const book = this.part.book, saves = await book.saves((n, of) => { if (here()) this.busy.set(() => t('Reading your saves: {n} of {of}', { n, of })); });
       if (!here()) return;
-      const name = this.hub.save().name, open = saves.find((s) => !s.older && s.name === name)?.path;
-      if (open === undefined) throw Object.assign(new Error(`${name} is not among the saves`), { why: 'gone' });
-      const own = (await this.hub.managers()).find((m) => m.id === this.hub.manager())?.name ?? null;      // the one chosen in Squad Hub
-      this.mine = own;
-      const pair = await book.start(open, own);
-      if (!here()) return;
       this.saves.set([...saves].sort((a, b) => (b.date ? Date.UTC(b.date.year, b.date.month, b.date.day) : 0) - (a.date ? Date.UTC(a.date.year, a.date.month, a.date.day) : 0) || a.name.localeCompare(b.name)));
+      const name = this.hub.save().name, own = saves.find((s) => !s.older && s.name === name);
+      if (!own) throw Object.assign(new Error(`${name} is not among the saves`), { why: 'gone' });
+      this.newer.set(own.path);
+      if (own.error) throw own.error;                   // damaged, or not stored yet (squadbook.js): not a career with one save
+      this.mine = (await this.hub.managers()).find((m) => m.id === this.hub.manager())?.name ?? null;      // the one chosen in Squad Hub
+      const pair = await book.start(own.path, this.mine);
+      if (!here()) return;
       this.older.set(pair?.older ?? '');
-      this.newer.set(pair?.newer ?? open);
+      this.newer.set(pair?.newer ?? own.path);
       if (!pair) { this.alone.set(true); return; }
       await this.load(here);
     });

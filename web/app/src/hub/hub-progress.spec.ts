@@ -24,12 +24,12 @@ const SAVES: SaveRow[] = [['/user/now.sav', 2003], ['/user/then.sav', 2002], ['/
 const CLUBS: [number, string][] = [[1, 'Test Rovers'], [2, 'Other Town']];
 
 interface Fake { page: FakePage; asked: { one: string; two: string; scope: Scope }[]; started: unknown[]; unsaved: number; tell(what: Told): void }
-function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { older: string; newer: string } | null, why = null as Compared['why'], fail = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }], hidden = false } = {}): Fake {
+function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { older: string; newer: string } | null, why = null as Compared['why'], fail = null as Error | null, unread = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }], hidden = false } = {}): Fake {
   const page = fakePage(), ears = new Set<(what: Told) => void>();
   const f: Fake = { page, asked: [], started: [], unsaved: 0, tell: (what) => ears.forEach((x) => x(what)) };
   const facts = (path: string): Facts => ({ date: SAVES.find((s) => s.path === path)!.date!, managers, clubs: CLUBS });
   const book: Book = {
-    saves: async () => SAVES, facts: async (p) => { if (fail) throw fail; return facts(p); }, start: async (...a) => { f.started.push(a); return pair; }, stop: () => {},
+    saves: async () => (unread ? SAVES.map((s) => ({ ...s, date: null, managers: [], error: unread })) : SAVES), facts: async (p) => { if (fail) throw fail; return facts(p); }, start: async (...a) => { f.started.push(a); return pair; }, stop: () => {},
     compare: async (one, two, scope) => { f.asked.push({ one, two, scope }); return { older: one, newer: two, days: 365, why, list: why ? null : LIST, clubs: new Map(CLUBS) }; },
   };
   const part: ProgressPart = { book, hiddenOn: () => hidden };
@@ -123,6 +123,11 @@ describe('HubProgress', () => {
     expect(alone.el.querySelector<HTMLSelectElement>('#pg-now')!.value).toBe('/user/now.sav');
     TestBed.resetTestingModule();
     expect(text((await open(fake({ fail: Object.assign(new Error('x'), { why: 'gone' }) }))).el)).toContain('This save is not here any more');
+    TestBed.resetTestingModule();
+    const memory = await open(fake({ pair: null, unread: Object.assign(new Error('x'), { why: 'gone' }) }));
+    expect(text(memory.el)).toContain('it is not stored yet');
+    expect(text(memory.el)).not.toContain('no second save');
+    expect([...memory.el.querySelectorAll('#pg-now option')].map(text)).toContain('then.sav');
     TestBed.resetTestingModule();
     const bad = fake({ fail: new Error('damaged') });
     expect(text((await open(bad)).el)).toContain('This save could not be read.');

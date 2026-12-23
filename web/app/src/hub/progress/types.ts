@@ -1,7 +1,7 @@
 // What the Progress tab of Squad Hub gets from the page (page.progress): the saves and their comparison (web/squadbook.js,
 // squadchange.js), which give facts and keys, never sentences; words.ts makes the sentences.
 export interface Day { year: number; month: number; day: number }
-export interface SaveRow { path: string; name: string; older: boolean; date: Day | null; managers: string[]; error: unknown }
+export interface SaveRow { path: string; name: string; older: boolean; date: Day | null; managers: string[]; error: Error | null }
 export interface Manager { place: number; name: string; club: number; list: number[] }
 export interface Facts { date: Day; managers: Manager[]; clubs: [number, string][] }
 // club: his own; at: the one he plays for, another one while he is on loan.
