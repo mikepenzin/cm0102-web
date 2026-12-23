@@ -1,6 +1,8 @@
 # Progress between saves: mockup (23 December 2026)
 
-For approval; the tab is not built yet. The page's own styles (`web/index.html`), invented players. Desktop 1280 x 820, phone
+Approved by the orchestrator on 23 December 2026 and built (`web/README.md`, "Progress between saves"). Changed with the
+approval: on a phone the choices are one line with Choose others, and a save's name is given whole below its choice; with the
+game's own option Show attributes as: Hidden the tab gives no attributes. The page's own styles (`web/index.html`), invented players. Desktop 1280 x 820, phone
 390 x 844.
 
 | What | Desktop | Phone |
