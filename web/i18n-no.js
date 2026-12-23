@@ -1860,4 +1860,11 @@ export default {
   "Nothing sent lately.": "Ingenting sendt i det siste.",
   "Sent without a note": "Sendt uten notat",
   "{status}, with an answer above": "{status}, med et svar ovenfor",
+  "The careers of your diary download in one file.": "Karrierene i dagboken din lastes ned som én fil.",
+  "The careers in the cloud did not load.": "Karrierene i skyen ble ikke lastet.",
+  "{n} career of your diary is still in the cloud: download it to keep it.": {"one":"{n} karriere i dagboken din er fortsatt i skyen: last den ned for å beholde den.","other":"{n} karrierer i dagboken din er fortsatt i skyen: last dem ned for å beholde dem."},
+  "{n} career, as one file": {"one":"{n} karriere, som én fil","other":"{n} karrierer, som én fil"},
+  "The careers of your diary are in the cloud until then too: Account downloads them in one file. The ones in your browsers stay as they are.": "Karrierene i dagboken din er også i skyen til da: Konto laster dem ned som én fil. De i nettleserne dine blir som de er.",
+  "The careers of your diary download from Account in one file. The ones in your browsers stay as they are.": "Karrierene i dagboken din lastes ned fra Konto som én fil. De i nettleserne dine blir som de er.",
+  "{n} career of your diary": {"one":"{n} karriere i dagboken din","other":"{n} karrierer i dagboken din"},
 };

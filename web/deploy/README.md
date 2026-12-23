@@ -105,6 +105,17 @@ or later (for `--os` and `--cpu`) and the npm registry, and installs again only 
 earlier stage (modules and stamp) and leaves the empty folder. npm skips an optional package whose integrity is bad
 silently; the stage's check for the `canvas-linux-x64-gnu` build is what catches it.
 
+**The Angular screens** (`web/app`; `web/README.md`, "Angular screens") are built by the stage too, on the machine that
+stages: `stage.mjs` runs `web/build-app.mjs` first (`npm ci` in `web/app` when its lock changed, then the build), and the
+scripts go into `stage/web/app/dist`, in the image's last layer. It needs Node.js 22.22.3 or later in 22, 24.15 or later in
+24, or 26 and later, and stops with a message on another one. `node -v` tells which one a Mac has. Without the built screens
+the stage stops. `cloud-deploy.sh` removes the packages after the stage (about 380 MB).
+
+**A fix that cannot wait while that build is broken:** `cloud-deploy.sh --no-app` or `release.sh --no-app`. Nothing of Angular
+is built; the screens the main site serves now go out again, as they are (`stage.mjs --live-app`). If it has none, or does not
+answer, the deploy goes without them and says so in capitals: a player who opens such a screen then reads that it could not be
+loaded. Repair the build and deploy again without the option.
+
 ## From a cloud session
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
@@ -183,7 +194,7 @@ unsure.
   server also refuses the sync's download of such a save (409 `newer`: the preview may send it after the list the sync
   planned from); Saved games has a **Download** beside each, the player's own copy as a `.sav` file (`?file=1`).
 - **Reports** of the preview carry `channel: 'preview'` and `game`; the admin page's Errors tab marks them Preview.
-- **No scheduled work there.** With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
+- **No scheduled work there** (an account's deletion is whole there all the same, the draw's and Christmas's files too: `web/README.md`, Accounts). With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
   move, so nothing is sent twice. The preview writes `preview/state.json` in the bucket at each start (its address,
   release and since when); the main site reads it.
 

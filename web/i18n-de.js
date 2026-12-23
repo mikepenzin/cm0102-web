@@ -1860,4 +1860,11 @@ export default {
   "Nothing sent lately.": "In letzter Zeit nichts gesendet.",
   "Sent without a note": "Ohne Notiz gesendet",
   "{status}, with an answer above": "{status}, mit einer Antwort oben",
+  "The careers of your diary download in one file.": "Die Karrieren deines Tagebuchs werden als eine Datei heruntergeladen.",
+  "The careers in the cloud did not load.": "Die Karrieren in der Cloud wurden nicht geladen.",
+  "{n} career of your diary is still in the cloud: download it to keep it.": {"one":"{n} Karriere deines Tagebuchs ist noch in der Cloud: Lade sie herunter, um sie zu behalten.","other":"{n} Karrieren deines Tagebuchs sind noch in der Cloud: Lade sie herunter, um sie zu behalten."},
+  "{n} career, as one file": {"one":"{n} Karriere, als eine Datei","other":"{n} Karrieren, als eine Datei"},
+  "The careers of your diary are in the cloud until then too: Account downloads them in one file. The ones in your browsers stay as they are.": "Auch die Karrieren deines Tagebuchs sind bis dahin in der Cloud: Konto lädt sie als eine Datei herunter. Die in deinen Browsern bleiben, wie sie sind.",
+  "The careers of your diary download from Account in one file. The ones in your browsers stay as they are.": "Die Karrieren deines Tagebuchs lädst du unter Konto als eine Datei herunter. Die in deinen Browsern bleiben, wie sie sind.",
+  "{n} career of your diary": {"one":"{n} Karriere deines Tagebuchs","other":"{n} Karrieren deines Tagebuchs"},
 };

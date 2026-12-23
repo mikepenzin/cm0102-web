@@ -803,6 +803,11 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   restart then stops, so it never removes the new account's data. The account's own record is checked too: once
   `accounts/<id>.json` is there, no retry round starts, no record of what is left is written back (a round of the other
   machine that ends after the sign-in), and a start drops such a record unrun.
+  The preview makes no draw and no Christmas module, but its Delete account erases the entry and the Christmas record
+  too (`deletionSteps` with `s3`), and either server finishes a cleanup the other left. A step the server does not know
+  (a newer server's) stays in the note, and holds up a new sign-in there; so a step's name, once shipped, is not
+  dropped or renamed. Before 22 December 2026 a start skipped such a step and removed the note: the preview's for
+  `draw` and `christmas`, the main site's for `christmas`.
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines
@@ -1036,6 +1041,10 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (`cloud.planOf(user).level === 'legend'` while `isEarly(day)`); one that lives only in the page is gated in the page
   only: early access is a perk, not a secret. The server gives a key it sees for the first time 14 days
   (`early/features.json`), so no feature waits for someone to remember it; a key whose day cannot be read counts as open.
+  Only the main site does (review C232): the preview shares the store, so there a new key shows as early, with the day it
+  would have from today, and nothing is written (`createEarly({ starts: false })`); its 14 days start when the main site
+  first runs a build with it. The preview's admin page says so beside it (`waiting`); a day set there is written, for both
+  sites. Days already in the store are the same on both.
 - The admin page's **Early access** tab lists the features and the databases still early with their day: change it
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
@@ -1580,6 +1589,68 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
   zooms the game's picture only (Pinch to zoom, "On an iPad or another touch device"). Every field is 16px,
   so no browser zooms into one either.
 
+## Angular screens
+
+New screens of the page are written in Angular with some parts of Angular Material (the owner, 22 December 2026; the design:
+`docs/superpowers/specs/2026-12-22-angular-foundation-design.md`). The rest of the page stays as it is, and nothing of
+Angular is fetched before the game runs.
+
+- **`web/app/`** is the Angular workspace, with its own `package.json` and exact versions. Its `.npmrc` is needed: npm 10
+  stops without it. There is no `zone.js`: it would wrap every timer and promise of the page, the engine's too.
+- **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
+  `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
+  same source gives the same bytes; the entry holds a hash of the packages and the build's settings (`CM_BUILD`), so another
+  build gives it another name. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
+  (`src/extra.check.ts`), which is never on a site.
+- **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
+- **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
+  component tests: `npx ng test` in `web/app` (`*.spec.ts` beside the code).
+- **The server** serves the scripts of `web/app/dist` at `/app/`, kept for good by the browser, because each name holds a
+  hash of the contents; `/app/3rdpartylicenses.txt` has the licences. files.json names the entry (`app`) and all files
+  (`appFiles`). They are not in `shell`, which is copied before the game runs. A build with other files is another release
+  (`release`); online games stay joinable (`play`).
+- **A screen uses the page's own modules**, so there is one language and one account: `import { language } from '/i18n.js'`.
+  The build leaves that import alone. A module may be imported when loader.js loads it already, directly or through
+  another, and `externalDependencies` in `web/app/angular.json` lists it. `test/app.test.js` checks both.
+- **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
+  The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
+  made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
+  first one's dialog. A failed load goes to the log, and the next opening tries again.
+- **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
+  row of tabs, Escape closes a menu before the screen, and none reaches the engine, which listens on the window.
+- **Its look** is the page's: `theme.scss` gives Material our colours, corners and sizes from the variables in index.html.
+  Only Material's tabs, menu and question are used. Buttons, fields and tables are plain elements with the page's own CSS.
+
+### Writing a screen
+
+1. **The dialog** in index.html, with the screen's name as its id, like any other and with `data-app` on its body:
+
+   ```html
+   <dialog id="diary" aria-labelledby="diary-title">
+     <h2 id="diary-title" data-t>Career diary</h2>
+     <div class="dlg-body" id="diary-body" data-app></div>
+     <div class="row dlg-foot"><span class="spacer"></span><button id="diary-close" data-t>Close</button></div>
+   </dialog>
+   ```
+
+   A button opens it with `data-app-open="diary"`. From code: `appScreens.open('diary', { data })` in loader.js. In one
+   tab of a plain dialog, `data-app` goes on the tab's panel: `open(name, { host, data })` when the tab is chosen and
+   `close(host)` when the player goes to another tab.
+2. **The component** in `web/app/src/diary/`, and its line in `web/app/src/screens.ts`:
+   `diary: () => import('./diary/diary').then((m) => m.Diary)`. `web/app/src/sample/` has one of everything below.
+3. **What it gets of the page** is `inject(PAGE)` (`page.ts`: the log, a toast and so on). What it needs besides goes in as
+   a part of its own, `page.diary`: typed in `page.ts`, filled in loader.js's `appPage`. The object is made once, so what
+   changes is a function. What belongs to one opening ("which save") is `data`: `readonly data = input.required<…>()`.
+4. **Texts**: `t` and `tn` from `texts.ts`, never from `/i18n.js`, or an open screen keeps its old language. A value made
+   from `t()` in code is a `computed()`. They join the page's English in the ten tables (below, "Languages"), and English
+   written straight into a template fails `test/i18n.test.js`.
+5. **Account and early access**: `inject(Account)` (`page.ts`) has `me()` and `access(key)`, drawn again when they
+   change; `<cm-badge feature="…" />` and `<cm-locked feature="…" />` (`early.ts`) are the badge and the locked line.
+6. **A question**: `injectAsk()` (`ask.ts`). A short message: `page.toast`.
+7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
+8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
+   looks for (a `<mat-tab id="…">` too), never one that Material makes up.
+
 ## Settings
 
 One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).
@@ -2001,6 +2072,9 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   the admin's Draw tab shows them with the winner's level now (paying or not).
 - **A test email.** `fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [reminder]"` sends the winner's
   email (or the reminder) as a draw would, "[Test]" in its subject, by Resend with the app's key.
+- **An entry whose account is deleted** (one deleted on the preview before 22 December 2026 stayed) is marked "account
+  deleted" in the admin's Draw tab, with a count and Remove (`remove-entry`: the server looks the account up again and
+  removes only the entry of one that is gone). When the accounts cannot be read, none is marked, and the tab says so.
 - **The admin's Draw tab.** On / Paused, Skip a month, Draw now (a finished month from the first one on), past draws,
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
@@ -2034,7 +2108,9 @@ files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if 
 must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
-tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
+tactics, pictures, the year ledger, the careers of the Career diary, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note;
+Cloud Saves again after a deletion removes it too, so when they end once more the account is told and gets its two weeks
+again (review C236). A draw winner's
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
 no reminder sent goes to this rule instead). So do the cloud saves of the Christmas week ("Christmas 2026" below). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
@@ -2045,7 +2121,7 @@ Upload in Saved games takes them back). The email: `drawmail.js` `cloudEndMail`
 
 **The 30-day backup** (the owner, 13 December 2026). Every deletion of an account's cloud files (this rule, the draw prize,
 the Christmas week: cloud.mjs `dropCloudFiles`) first copies them on the store to `backup/<id>/<deleted at>/<their own keys>`
-(saves, data sets, pictures, tactics, the year ledger; unfinished uploads are only deleted), where no page, sync or API of
+(saves, data sets, pictures, tactics, the year ledger, the careers of the Career diary; unfinished uploads are only deleted), where no page, sync or API of
 the account looks. `purgeBackups` (each hour, the main site, server.mjs) removes a backup 30 days on, with a log line of the id
 and a count. The admin page (People, an account's details, **Cloud backups**) lists them by date and restores one
 (`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, and an account
@@ -2055,6 +2131,19 @@ reports success (`eraseBackups`; a failed removal means the account is not delet
 The deletion's forget steps include the backups (`deletionSteps`, so a cleanup left by a restart erases them), the hourly sweep
 erases the backups of an account that is gone (deleted before this), and a restore is refused for an account that is gone. privacy.html says "Deleted cloud saves may stay in our backups for up to 30 days".
 The browser's own saves are never touched by any of it (`test/cloudsync.test.js`).
+
+**The careers of the Career diary** (`careerfiles.mjs`; the design's slice S0, `docs/superpowers/specs/2026-12-22-career-diary-design.md`:
+the live site deletes, counts, backs up and restores them before the preview writes the first one, as both share one store).
+A career is one object, `careers/<id>/<career id>.json`, its body the career's record itself (no wrapper, unlike the year
+ledger's). One taken out of the diary stays as a small record with `gone` above `life`: it goes with the account's other
+files, but is no file of the player's: it counts nowhere, and an account with nothing else gets no email. Delete Account
+erases them at once and empties `careers/<id>/` once more after the account's record is gone (`deletionSteps`, server.mjs:
+one that went up meanwhile; review C237). A record that
+cannot be read as JSON counts as a career; a store that fails counts as nothing decided (tried the next hour). While the
+account has careers, the goodbye, the reminder of a draw prize and the Christmas email name them, and Account counts them
+(`user.kept.careers`) and downloads them as one file, `Careers.json` (`GET /api/careers?file=1`: the player's own export,
+signed in, with or without Cloud Saves; a damaged one is in it as its text). With none, every email, `/api/me` and Account
+are as before, word for word (`test/careerfiles.test.js`, `test/cloud-check.mjs`).
 
 ## Christmas 2026
 
@@ -2803,6 +2892,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
+- `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
+  page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
+- `NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]`, after `node web/build-app.mjs --check`: the sample
+  Angular screen in the page: nothing of Angular before a screen is opened, the focus, its keys and the game's, a menu and
+  a question, the language, the account and early access, its look beside the page's own, quick and repeated openings, and
+  a phone. `test/appscreens.test.js` has the crossings of opening, loading and closing without a browser.
 - `NODE_PATH=$(npm root -g) node web/test/page-check.cjs`: the page at full size (placeholder files with the sizes of
   the manifest, 460 MB) and an Emscripten stand-in in place of the engine (`test/fake-emscripten.js`): the browser
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at

@@ -128,6 +128,24 @@ try {
   check('the news stop link: asked first, then news off, the player still in the draw', /Stop the news emails/.test(asked) && entry && entry.news === false
     && /no more news emails/.test(await stop.textContent('body')), `${asked} ${JSON.stringify(entry)}`);
   check('the stop link leaves the address', !/news-off/.test(stop.url()), stop.url());
+  // An entry whose account is deleted (this one never had one here): marked, counted, removed after a question.
+  await a.reload();
+  await a.waitForSelector('#view-draw [data-draw-remove]', { timeout: 20000 }).catch(() => {});
+  const goneRows = await a.$$eval('#view-draw tr', (rows) => rows.filter((r) => /account deleted/i.test(r.textContent)).map((r) => r.textContent));
+  check('the Draw tab marks the entry of a deleted account, and no other', goneRows.length === 1 && /news@example\.com/.test(goneRows[0])
+    && /1 entry of a deleted account/.test(await a.textContent('#view-draw')) && await a.locator('#view-draw [data-draw-remove]').count() === 1, JSON.stringify(goneRows));
+  await shot(a, 'admin-deleted');
+  a.removeAllListeners('dialog');
+  let question = '';
+  a.once('dialog', (d) => { question = d.message(); d.dismiss(); });
+  await a.click('#view-draw [data-draw-remove]');
+  await a.waitForTimeout(500);
+  const entriesNow = async () => (await site.draw.adminView()).entries.map((e) => e.sub);
+  check('Remove asks first; no: the entry stays', /Remove/.test(question) && (await entriesNow()).includes('8800002'), question);
+  a.on('dialog', (d) => d.accept());
+  await a.click('#view-draw [data-draw-remove]');
+  await a.waitForFunction(() => !document.querySelector('#view-draw [data-draw-remove]'), null, { timeout: 10000 }).catch(() => {});
+  check('yes: it goes, the others stay', !(await entriesNow()).includes('8800002') && /lucky@example\.com/.test(await a.textContent('#view-draw')), (await entriesNow()).join());
   // Paused: no card for anyone.
   await a.click('#view-draw [data-draw-act="pause"]');
   await a.waitForFunction(() => /Paused/.test(document.getElementById('view-draw').textContent), null, { timeout: 10000 }).catch(() => {});

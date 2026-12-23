@@ -6,6 +6,7 @@
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
 import { openModal } from './modal.js';
+import { mountAppScreens } from './appscreens.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
@@ -721,6 +722,13 @@ const featureAccess = (key) => {
   return { state, badge: state === 'early' ? ` ${badgeHtml()}` : '',
     locked: state === 'locked' ? lockedHtml(account.me.early.features[key], { signedIn: Boolean(account.me?.user), offer: account.me?.offer ?? null }) : '' };
 };
+// The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
+// web/app/src/page.ts. A screen's own part goes in here under its name.
+const appPage = { log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+  signIn: () => account.open(), joining: () => account.waitForLegend() };
+let appMainSet;                                       // files.json app, once start() has it: the screens of this tab's release
+const appMain = new Promise((r) => { appMainSet = r; });
+const appScreens = mountAppScreens({ main: () => appMain, page: appPage, onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`) });
 // Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
 // there are a feature in early access (features.js 'game-options').
 // The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
@@ -2838,6 +2846,7 @@ async function start() {
     const r = await fetch('/files.json');
     info = await r.json();
     tabGameSet(r.ok ? info?.game ?? null : null);
+    appMainSet(info?.app ?? null);
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
     if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
     mountReplay(info);
@@ -2846,7 +2855,7 @@ async function start() {
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
-  catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
+  catch (e) { tabGameSet(null); appMainSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
   mountOnline(info);
   info.chosen = pickEngine(info);
