@@ -181,3 +181,37 @@ Asked: Remove from the cloud, which keeps the save in the browser, leaves the re
 another save". The comment at DELETE and the tests ("gone ... with Remove from the cloud and Delete at once") say that it was
 meant this way, so the owner may want to choose.
 Sure: yes, run.
+
+### Fix agent answer (C427)
+
+(By message, recorded here at the author's request.) Fixed in 0e18fde0, as the orchestrator decided. Remove from the cloud leaves
+the replaced versions for the rest of their 30 days, the item stays in the menu, and Remove's title and the message after it
+say so. Delete takes them, and its question says so; also for a save that was removed from the cloud before: it then asks the
+server, so with no connection such a Delete fails with a message. Tests: 30 saves, full, Remove this very save, Bring back works
+(failed before the fix); Remove and Delete on screen in cloud-check. Two new texts in the nine tables.
+
+**Fixed.** Read, and the case of the finding is now their test.
+
+## Third look: replaced-version-menu 0e18fde0
+
+**Verdict: not ready, one finding, C428, which came in with the fix of C427.**
+
+### C428 (medium): Delete of a save that is "Only here" can take another device's current save out of the cloud, unsaid
+
+`web/saves.js`: `if (inCloud || others) await cloud().remove(f.name, { deleted: true })`. `others` is true when a version is kept. The
+request deletes the kept versions, and also whatever save has that name in the cloud now, and leaves a marker of a deletion.
+
+Run on 0e18fde0 with the branch's two devices:
+
+1. The laptop's version 3 went over the phone's version 2, which is kept. The laptop removes Career.sav from the cloud: "Only
+   here", the kept version stays.
+2. The phone plays on and saves version 4: it goes to the cloud as Career.sav. The laptop's row still says "Only here".
+3. The laptop deletes its save. Question: "Delete Career.sav? This cannot be undone … What is kept from another device goes too."
+4. Version 4 is gone from the cloud as well. It is then only on the phone, and the phone's next syncs do not send it again.
+
+On 9af916a9 step 3 did not touch the cloud. The question for a save in the cloud says "here and in the cloud"; this one does not.
+The same request goes out for a save that waits to go up ("Not yet"): the version in the cloud goes, also unsaid.
+
+Asked: for a save that is not "In the cloud" here, delete only its kept versions (a word of its own in the DELETE, for
+example `?kept=1`), leave the cloud's save and set no marker. A test with the four steps.
+Sure: yes, run (the page's own sync and `remove`; the question read in the code).
