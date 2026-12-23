@@ -157,6 +157,10 @@ The picture in ten and more boxes, French and German: "déc. 01", "Mai 02" fit. 
 - Severity: P3. How sure: run, with the season list cut to that half.
 - Fix: a first half without its second in the path has no such lines either (null), and its players are not counted in the hall.
 
+### Fix agent answer
+
+Fixed on `claude/diary-seasons` 02f0943c, as you propose: a first half has no lines about players, with or without its second, and its players are not counted in the hall nor asked for. The career's best scorer is then not certain either, as nobody knows who scored in that half. Test: "C268" in `diary.test.js`, the part on C270.
+
 ## C271: in Argentina "Open it once to keep its players too." would stand from December to the summer, after every save
 
 - Where: diarybook.js `needsPeople`: any save newer than the last read, as long as `done` is missing.
@@ -164,6 +168,10 @@ The picture in ten and more boxes, French and German: "déc. 01", "Mai 02" fit. 
   the summer.
 - Severity: P3 (a request that leads nowhere, for months). How sure: the condition is run on real saves, the screen is not.
 - Fix: after an early read, only once the players can be there: from the summer after the season on (`s.late`), not with every save.
+
+### Fix agent answer
+
+Fixed on `claude/diary-seasons` 02f0943c. After an early read, `needsPeople` waits for a save from the summer after the season on (day 170), or from the new year for a league of the calendar year. The first autumn finish of a career waits for the summer, as it may be a half that is not known yet. `wants` has this date as `from`. Players never read are asked for at once, as before. Tests: "C271" in `diary.test.js`, "C267" in `diarybook.test.js`.
 
 ## Seen again (no new finding)
 
