@@ -1813,8 +1813,11 @@ Angular is fetched before the game runs.
   - A new release takes the files with the same names from the older copy. When others are missing, the pointer stays at
     the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …"). Not when the new release has another game
     file: a start removes the older one, and the older copy could no longer start the game. Then the pointer moves at once.
-  - A screen the player opens goes into the copy at once. With data saving on nothing is fetched in the background: the
-    copy moves without the missing files, and a changed screen opens without a connection only once it was opened.
+  - A screen the player opens goes into the copy at once. With data saving on, only the files of windows that the page had
+    before as plain ones are fetched in the background (`appMoved` in files.json, from `MOVED` in `appfiles.mjs`): a plain
+    window was in the copy from the first start, so the pointer waits for these too. It moves without the other files, and a
+    new screen that changed opens without a connection only once it was opened. **A window that moves adds its screens' names
+    to `MOVED`.**
 - **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
   row of tabs, Escape closes a menu before the screen, and none reaches the engine, which listens on the window.
 - **Its look** is the page's: `theme.scss` gives Material our colours, corners and sizes from the variables in index.html.
