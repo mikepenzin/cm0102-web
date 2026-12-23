@@ -192,6 +192,30 @@ test('reader: two titles in a league with a long winter break: a title each seas
   }
 });
 
+// C266: Croatia's leagues write no finish when two neighbours of the table are level on points (0x689ad0, 0x5148e0, 0x514c60).
+test('reader: a season in Croatia whose finish the game never wrote: from the final table, only when the job is sure', async () => {
+  const HNL = 80, of = async (jobs, { finishes = [], tables = hundred(LEEDS, HNL, 2001), date = [2002, 200], nations = ['England', 'Croatia'], ...more } = {}) => {
+    const { r, look } = await read(await builtSave(spec({ comps: [...COMPS, [HNL, 'Prva HNL', 1]], nations, date, tables, managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes, jobs }], ...more })));
+    return Object.assign(look.places[0]?.seasons ?? [], { r, place: look.places[0]?.place });
+  };
+  const start = [2001, 194, LEEDS, 1], shown = (l) => l.map((s) => [s.y, s.pos, s.comp[0], s.over]);
+  const cup = { trophies: [[HNL, 2002, LEEDS, DERBY], [FA, 2002, LEEDS, YORK]], matches: [[HNL, LEEDS, DERBY, 2, 0, 2001, 250], [HNL, YORK, LEEDS, 0, 1, 2002, 134], [FA, LEEDS, YORK, 1, 0, 2002, 148]] };
+  const won = await of([start], cup), [s] = won;
+  assert.deepEqual([shown(won), s.champ, s.whole, s.lg[4], s.res.rec, s.res.won.map(([c]) => c).sort()], [[[2001, 1, HNL, true]], true, true, 60, [3, 0, 0, 4, 0], [FA, HNL].sort()]);
+  assert.equal((await won.r.read([{ place: won.place, key: keyOf(s.y, s.mark) }])).places[0].seasons.length, 1, 'its players can be asked for');
+  // The same mark in a later save, with the seasons after it.
+  const two = await of([start], { date: [2003, 200], tables: [...hundred(LEEDS, HNL, 2001), ...hundred(LEEDS, HNL, 2002, { pos: 2 })], finishes: [[2003, 134, LEEDS, HNL, 2]] });
+  assert.deepEqual([shown(two), two[0].mark], [[[2001, 1, HNL, true], [2002, 2, HNL, true]], s.mark], 'and one that was written stays once');
+  // Not before the season is over; not one who left, came late or changed clubs in its last weeks; not without a job entry.
+  assert.deepEqual(shown(await of([start], { date: [2002, 160] })), []);
+  for (const [why, jobs] of [['left in March', [start, [2002, 80, LEEDS, 2]]], ['came in May', [[2002, 130, LEEDS, 1]]], ['left in June', [start, [2002, 150, LEEDS, 2]]], ['another club since', [start, [2002, 20, DERBY, 1], [2002, 100, DERBY, 2]]], ['no entry', []]]) {
+    assert.deepEqual(shown(await of(jobs)), [], why);
+  }
+  assert.deepEqual(shown(await of([start, [2002, 20, LEEDS, 2], [2002, 20, DERBY, 1]])), [[2001, 2, HNL, true]], 'the club he had moved to');
+  // Any other nation's league writes its finishes: a table without one is no season of his (a state championship).
+  assert.deepEqual(shown(await of([start], { nations: ['England', 'Brazil'] })), []);
+});
+
 test('reader: two leagues finished in one season at one club: two seasons, and no match in both', async () => {
   const { r, look } = await read(await builtSave(spec({ managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2005, 305, LEEDS, LIGA, 1], [2006, 130, LEEDS, PREM, 1]] }],
     tables: [...hundred(LEEDS, LIGA, 2005), ...hundred(LEEDS, PREM, 2005)], trophies: [[LIGA, 2005, LEEDS, DERBY], [PREM, 2006, LEEDS, DERBY]],
@@ -324,6 +348,14 @@ test('a league of two tables a season: each half its own table, matches and titl
   assert.deepEqual((await of(halves({ pos: [1, 1], titles: [[2002, LEEDS, BURY], [2002, LEEDS, YORK]] }))).map((s) => s[4]), [true, true]);
   // In January: one half so far. The title of 2001, before the game's first match, is not his.
   assert.deepEqual((await of({ ...halves({ pos: [2], titles: [[2002, YORK, LEEDS]], managers: [[2001, 349]] }), date: [2002, 10] })).map((s) => [s[1], s[4]]), [[2, false]]);
+});
+test('a league of two tables a season: which half it is, and the goals of both for the players (C268)', async () => {
+  const one = halves({ pos: [3, 1], titles: [[2002, YORK, BURY], [2002, LEEDS, YORK]] });
+  one.players = [{ first: 'A', second: 'B', records: [[2001, LEEDS, 2, 8, 12, 60, 1]] }];
+  const { r, look } = await read(await builtSave(one)), p = look.places[0];
+  assert.deepEqual(p.seasons.map((s) => s.half), [1, 2]);
+  const { people } = await r.read(p.seasons.map((s) => ({ place: p.place, key: keyOf(s.y, s.mark) })));
+  assert.deepEqual(people.map((x) => [x.ppl.all, x.ppl.done]), [[12, 1], [12, 1]]);
 });
 test('a league of two tables a season: who came in January or in July has his own half only; the marks stay', async () => {
   const spring = halves({ pos: [1, 2], titles: [[2002, LEEDS, BURY], [2002, YORK, LEEDS]] });
