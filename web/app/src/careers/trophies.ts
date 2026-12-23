@@ -5,10 +5,13 @@ import type { Career, Named, Season } from './types';
 
 const pictures = signal<typeof import('./trophyart.js') | null>(null);
 let asked = false;
+const PAUSE = 700;                      // ms
 export function fetchTrophies(): void {
   if (asked) return;
   asked = true;
-  setTimeout(() => import('./trophyart.js').then((m) => pictures.set(m), () => { asked = false; }), 150);      // the next drawing asks again
+  // A pause: arriving while forty careers are still being drawn, they hold the first opening up. After a failure the next
+  // drawing asks again.
+  setTimeout(() => import('./trophyart.js').then((m) => pictures.set(m), () => { asked = false; }), PAUSE);
 }
 export const drawn = (): boolean => pictures() !== null;
 // league: the competition is one, won as champions.
