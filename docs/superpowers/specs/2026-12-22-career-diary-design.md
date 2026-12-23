@@ -876,6 +876,9 @@ leagues in one season (both are in the unit tests), and an iPhone.
     then." in the season, the hall and the list, in place of "not certain" and "no longer in the save".
 36. **A half has its name** (C268): "2001/02, first half". The players stand under "Both halves of the season:".
 37. **While the saves are being read** no career says that its save is not on this device: that isn't known yet.
+38. **The first opening is over its limit of 600 ms with many careers**: iPhone 15 emulated, the processor slowed four times,
+    six visits each, middle value 640 ms with 41 careers (570 to 840) and 510 with 3 (396 to 641). Again: about 160 and 80 ms
+    (limit 200). Longest stop 346 ms (limit 400). The orchestrator took this for the preview (23 December 2026).
 
 ### Left to the builder
 
