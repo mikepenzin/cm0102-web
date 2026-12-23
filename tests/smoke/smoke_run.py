@@ -64,7 +64,8 @@ rules-tab-on: on again must be equal, off may differ in LAYOUT_PARTS only (the t
 Changing rules off and on (0.6.0 slice 13: the open game keeps its own value), options-backups switches
 Save backups off and on, and options-network clicks the tabs Network, Game and Network (0.7.0 slice 6: the
 game password field and the list of human managers online), so the box is built as often. Each save
-must be the same as the save of options. The runs give the box the same save folder path end
+must be the same as the save of options, that of options-tabs but for the list addresses of
+national_teams.dat (OPTIONS_ROWS). The runs give the box the same save folder path end
 (OPTIONS_USER_SUB).
 
 Match check (--match): the same as the same-save check, but each run loads the saved test game
@@ -891,7 +892,8 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
     only those runs may differ, each in its own parts. required: {run name: part}: that run's save must hold
     the part (0.6.0 slice 11: rules-on of a new game has the season part). rows: {run name: keys}: that run's
     accepted difference must also be exactly those nation history rows (q48_rows_ok), or with keys HOST_ROWS only
-    the host fields of its nation history rows (host_rows_ok)."""
+    the host fields of its nation history rows (host_rows_ok), or with SQUAD_LISTS only the list addresses of
+    national_teams.dat (squad_lists_ok)."""
     if ONLY_RUNS:
         unknown = [n for n in ONLY_RUNS if n not in [r[0] for r in runs]]
         if unknown:
@@ -1126,6 +1128,13 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
                 not host_rows_ok(saves[base], saves[name]):
             failed += 1
             print(f"FAIL  {name}: the save differs from {base} in more than the hosts of its history rows")
+            continue
+        if differ and set(differ) <= set(ok_parts) and rows and rows.get(name) == SQUAD_LISTS:
+            if squad_lists_ok(saves[base], saves[name]):
+                print(f"ok    {name}: the save differs from {base} only in the list addresses of {', '.join(differ)}")
+            else:
+                failed += 1
+                print(f"FAIL  {name}: the save differs from {base} in more than the list addresses of {', '.join(differ)}")
             continue
         if differ and set(differ) <= set(ok_parts) and rows and name in rows and rows[name] != HOST_ROWS and \
                 not q48_rows_ok(saves[base], saves[name], rows[name]):
@@ -1371,6 +1380,46 @@ def host_rows_ok(base, path):
     return 1
 
 
+# --options: the run options-tabs builds the box's tabs in another order than options, so the heap blocks made later lie
+# elsewhere, and national_teams.dat holds heap addresses. NationalTeams::save_dat 0x776a20 writes its table of the clubs'
+# duty lists as it lies in memory (0x776d80..0x776d88): 6-byte rows of the list's address (+0) and two counts (+4, +5).
+# NationalTeams::load_dat 0x7763b0 puts a new block in each row with a count (0x77689d) and skips the others (0x776880),
+# so no game reads an address of the file. From start.sav one address differs, after 14 days and after 60. So the addresses alone may differ there, and only in that run: the counts, the lists, whether a row has an
+# address and every other byte must be equal. docs/research/2026-12-23-options-tabs-addresses.md.
+SQUAD_LISTS = "squad lists"
+OPTIONS_ALLOWED = {"options-tabs": ("national_teams.dat",)}
+OPTIONS_ROWS = {"options-tabs": SQUAD_LISTS}
+
+
+def squad_lists_blanked(path):
+    """national_teams.dat of a save with ff ff ff ff for each address of its list table, or None when the file is not laid
+    out as save_dat 0x776a20 writes it, to the last byte."""
+    files = save_files(path)
+    data = bytearray(files["national_teams.dat"][0])
+    nations, clubs = files["nation.dat"][1] // 290, files["club.dat"][1] // 581
+    try:
+        at = nations * 0x6e                                                     # the nations' records
+        for _ in range(2):
+            at += 4 + 4 * struct.unpack_from("<I", data, at)[0]                 # two lists of staff ids
+        at += 2 + 0x12 * struct.unpack_from("<H", data, at)[0]                  # the international duty list
+        end = at + 6 * clubs
+        lists = sum(data[at + 5:end:6])
+    except struct.error:
+        return None
+    if len(data) != end + 9 * lists + 5 * nations:                              # the lists, then 4 + 1 bytes a nation
+        return None
+    for row in range(at, end, 6):
+        if data[row:row + 4] != bytes(4):
+            data[row:row + 4] = b"\xff" * 4
+    return bytes(data)
+
+
+def squad_lists_ok(base, path):
+    """1 when national_teams.dat of the two saves differs only in the addresses of its list table."""
+    a, b = squad_lists_blanked(base), squad_lists_blanked(path)
+    return int(a is not None and a == b)
+
+
 # A saved test game that opens on another screen than the news ends its load at another wait (0.6.0 slice 11).
 # yeovil.sav (a copy of Max's save, 20.8.02) opens on the squad screen: the load ends when Continue Game shows.
 LOAD_END = {"yeovil.sav": "wait continue"}
@@ -1448,8 +1497,10 @@ def same_save(program, game, mode, days, save_name=None, search=False, options=F
     if options:
         groups = options_runs(without_intro_click(load_steps(fixtures)), holiday + ["400000 quit"])
         # The Rules tab group: on again equals on; off (other widgets and text on the tab) may differ in LAYOUT_PARTS.
+        # The first group: options-tabs may differ in the list addresses of national_teams.dat (OPTIONS_ROWS).
         codes = [compare_runs(program, game, mode, runs, runs[0][1]["_steps"], days, save,
-                              allowed={"rules-tab-off": LAYOUT_PARTS} if runs[0][0] == "rules-tab-on" else ())
+                              allowed={"rules-tab-off": LAYOUT_PARTS} if runs[0][0] == "rules-tab-on" else OPTIONS_ALLOWED,
+                              rows=OPTIONS_ROWS)
                  for runs in groups]
         return max(codes)
     load = load_steps(fixtures)
