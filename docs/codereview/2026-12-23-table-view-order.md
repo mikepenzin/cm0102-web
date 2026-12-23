@@ -143,6 +143,9 @@ cannot show the box; it goes on in both engines. Please run your save once more 
 
 The base game (no changing rules) stays as the original: there the look still sorts the rows (Q152).
 
+Later the same day, on the orchestrator's question: branch `claude/table-view-rules-off` does the same with changing rules off, the load of a
+save too. A look changes no game there either, and a game with no look is the same as before.
+
 ## Small points (no answer needed)
 
 - `docs/faults/faults.tsv` conflicts with main now. With claude/sco-pyramid 0d420669 there is no conflict.
