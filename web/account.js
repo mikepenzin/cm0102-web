@@ -745,14 +745,14 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     async remove(name, { deleted = false } = {}) {
       const r = await call(`${at(name)}${deleted ? '?deleted=1' : ''}`, { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
-      const f = listSaves(FS).saves.find((s) => s.name === name);
+      const f = listSaves(FS).saves.find((s) => s.name === name), had = Boolean(state.saves[name]?.etag);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;
       if (!f) delete state.saves[name];
-      replacedOnes = replacedOnes.filter((x) => x.name !== name);   // its replaced versions went with it
+      if (deleted) replacedOnes = replacedOnes.filter((x) => x.name !== name);   // its replaced versions went with it; Remove leaves them
       if (state.lost) for (const n of Object.keys(state.lost)) if (n.toLowerCase() === name.toLowerCase()) delete state.lost[n];   // the player's own removal: its older copies may go
       pruneMarks();
       full = false;
-      count = count === null ? null : Math.max(0, count - 1);
+      if (had) count = count === null ? null : Math.max(0, count - 1);
       keep();
       changed();
     },

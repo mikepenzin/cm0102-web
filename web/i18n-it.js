@@ -5,6 +5,8 @@ export default {
   "{size} packed; the cloud takes {most}": "{size} compresso; il cloud ne accetta {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} è stato salvato anche su un altro dispositivo. Quella versione è conservata come {other}.",
   "{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.": "{name} è stato salvato anche su un altro dispositivo, prima. È stato tenuto il salvataggio più recente, quello di questo dispositivo. Puoi recuperare l'altro per 30 giorni: Partite salvate, ⋯ accanto alla partita.",
+  "What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.": "Ciò che è conservato da un altro dispositivo si può ancora recuperare per il resto dei 30 giorni: ⋯ accanto alla partita.",
+  "What is kept from another device goes too.": "Viene eliminato anche ciò che è conservato da un altro dispositivo.",
   "Bring back the other device's version ({date}, {time})": "Recupera la versione dell'altro dispositivo ({date}, {time})",
   "Bringing back the other device's version of {name}…": "Recupero della versione di {name} dell'altro dispositivo…",
   "{name} of the other device is back as {other}, beside the later save.": "{name} dell'altro dispositivo è tornato come {other}, accanto al salvataggio più recente.",

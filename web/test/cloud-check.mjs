@@ -474,6 +474,32 @@ try {
     await c.setViewportSize({ width: 1200, height: 800 });
     if (!await c.isVisible('#saves')) await c.click('#saves-open');
     await c.click('#saves-close');
+
+    // Remove from the cloud leaves the kept version in the menu and says so; Delete takes it, and its question says so.
+    const keptKeys = () => [...s3fake.objects.keys()].filter((k) => k.includes('/replaced/') && k.endsWith(`/${Buffer.from(backAs).toString('base64url')}.gz`));
+    s3fake.objects.set(`backup/4000004/${new Date().toISOString().replace(/[:.]/g, '-')}/replaced/saves/4000004/${Buffer.from(backAs).toString('base64url')}.gz`,
+      { ...[...s3fake.objects].find(([k]) => k.startsWith('saves/4000004/'))[1] });
+    await c.reload();
+    await c.waitForFunction(() => window.__fake || document.querySelector('#go'), null, { timeout: 30000 });
+    if (!await c.evaluate(() => Boolean(window.__fake))) await c.click('#go');
+    await c.waitForFunction(() => window.__fake && !document.querySelector('#overlay .box'), null, { timeout: 30000 });
+    await c.click('#saves-open');
+    await waitFor('the item of the other save', async () => (await c.locator(backOf(backAs)).count()) === 1, 30000);
+    const still = /What is kept from another device can still be brought back for the rest of its 30 days/;
+    check('beside Remove: what is kept from another device stays', still.test(await c.getAttribute(`${menuOf(backAs)} button[data-remove]`, 'title')));
+    await c.click(`${menuOf(backAs)} button[data-remove]`);
+    await waitFor('removed from the cloud', async () => /is no longer in the cloud/.test(await c.textContent('#saves-note')));
+    check('Remove from the cloud: it says so, and the item stays', still.test(await c.textContent('#saves-note')) && keptKeys().length === 1
+      && !cloudBytes(backAs) && (await c.locator(backOf(backAs)).count()) === 1, await c.textContent('#saves-note'));
+    await shot(c, 'replaced-removed');
+    let asked = '';
+    c.once('dialog', (dlg) => { asked = dlg.message(); dlg.accept(); });
+    await c.click(`${menuOf(backAs)} [data-more]`);
+    await c.click(`${menuOf(backAs)} button[data-delete="save"]`);
+    await waitFor('deleted', async () => /is deleted\./.test(await c.textContent('#saves-note')));
+    check('Delete: the question says that it goes too, and it does', /What is kept from another device goes too\./.test(asked) && keptKeys().length === 0
+      && (await c.locator(menuOf(backAs)).count()) === 0, asked);
+    await c.click('#saves-close');
   }
 
   // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section

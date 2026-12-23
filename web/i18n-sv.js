@@ -5,6 +5,8 @@ export default {
   "{size} packed; the cloud takes {most}": "{size} packad; molnet tar {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} sparades också på en annan enhet. Den versionen sparas som {other}.",
   "{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.": "{name} sparades också på en annan enhet, tidigare. Det senare sparade spelet, från den här enheten, behölls. Du kan hämta tillbaka det andra i 30 dagar: Sparade spel, ⋯ bredvid spelet.",
+  "What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.": "Det som sparats från en annan enhet kan fortfarande hämtas tillbaka under resten av de 30 dagarna: ⋯ bredvid spelet.",
+  "What is kept from another device goes too.": "Det som sparats från en annan enhet tas också bort.",
   "Bring back the other device's version ({date}, {time})": "Hämta tillbaka den andra enhetens version ({date}, {time})",
   "Bringing back the other device's version of {name}…": "Hämtar tillbaka den andra enhetens version av {name}…",
   "{name} of the other device is back as {other}, beside the later save.": "{name} från den andra enheten är tillbaka som {other}, bredvid det senare sparade spelet.",

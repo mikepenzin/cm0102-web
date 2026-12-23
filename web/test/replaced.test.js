@@ -133,8 +133,8 @@ test('back and forth all evening: the newest 3 of a save are kept, and 10 of an 
   assert.equal(kept(s).length, 11, 'the backup of a deletion is not counted and not touched');
 });
 
-test('gone after 30 days, with Remove from the cloud and Delete at once, and with the account', async (t) => {
-  for (const gone of [(s) => s.cloud.purgeBackups({ now: Date.now() + 31 * DAY }), (s) => api(s, 'DELETE', `/api/saves/${NAME}`),
+test('gone after 30 days, with Delete at once, and with the account', async (t) => {
+  for (const gone of [(s) => s.cloud.purgeBackups({ now: Date.now() + 31 * DAY }),
     (s) => api(s, 'DELETE', `/api/saves/${NAME}?deleted=1`), (s) => api(s, 'DELETE', '/api/account')]) {
     const s = await evening(t);
     await s.a.run();
@@ -214,6 +214,32 @@ test('the cloud is full: it says so, and the version stays kept until there is r
   await s.s3.delete(filler(0));
   for (let i = 1; i < 29; i++) await s.s3.delete(filler(i));
   assert.deepEqual(await s.a.sync.bringBack(NAME, at), { name: OTHER });
+});
+
+test('the cloud is full: the way out that the page names works, also with this very save (review C427)', async (t) => {
+  const s = await evening(t);
+  await s.a.run();
+  const { at } = s.a.sync.replaced(NAME)[0];
+  for (let i = 0; i < 29; i++) await s.s3.put(`saves/${USER}/${Buffer.from(`Full ${i}.sav`).toString('base64url')}.gz`, gzipSync('x'));
+  assert.deepEqual(await s.a.sync.bringBack(NAME, at), { full: 30 });
+  await s.a.sync.remove(NAME);
+  assert.ok(!cloudHas(s));
+  assert.equal(kept(s).length, 1, 'Remove from the cloud leaves the other device\'s version');
+  assert.deepEqual(s.a.sync.replaced(NAME).map((x) => x.at), [at], 'and it is in the menu still');
+  assert.deepEqual(await s.a.sync.bringBack(NAME, at), { name: OTHER });
+  assert.ok(cloudHas(s, OTHER).equals(fakeSaveBytes(2)));
+  assert.ok(s.a.read().equals(fakeSaveBytes(3)), 'the save itself is in this browser, and not in the cloud');
+  assert.ok(!cloudHas(s));
+});
+
+test('Delete of a save that was removed from the cloud before takes what is kept from another device too', async (t) => {
+  const s = await evening(t);
+  await s.a.run();
+  await s.a.sync.remove(NAME);
+  assert.equal(kept(s).length, 1);
+  await s.a.sync.remove(NAME, { deleted: true });
+  assert.deepEqual(kept(s), []);
+  assert.deepEqual(s.a.sync.replaced(NAME), []);
 });
 
 test('no connection, or a store that fails: an error, and the version stays kept', async (t) => {
