@@ -12,13 +12,20 @@
 import { CLUB_SIZE, NATION_SIZE, STAFF_SIZE, tablesOf } from './savedit.js';
 
 const COMP = 107, HISTORY = 26, LEAGUES = 0x11c, SELECTED = 2, EXTRA_DIVISION = 4;
-const COMP_NATION = 0x5d, CLUB_NATION = 0x53, CLUB_DIVISION = 0x57, LAST_DIVISION = 0x5b, LAST_PLACE = 0x5f, STAFF_CLUB = 0x39, STAFF_PLAYER = 0x61;
+const COMP_NATION = 0x5d, CLUB_NATION = 0x53, CLUB_DIVISION = 0x57, LAST_DIVISION = 0x5b, LAST_PLACE = 0x5f, OLD_DIVISION = 0x60, STAFF_CLUB = 0x39, STAFF_PLAYER = 0x61;
 const DISCIPLINE_ROW = 0x1d, INDEX_ENTRY = 0x43, INDEX_COUNT = 0x37;
 export const MAX_NATIONS = 15;            // Select League(s) asks before it goes past 15 (0x81d5dd)
 export const MIN_SQUAD = 11;
+const TODAY = 3944, FIRST_DAY = 3965;     // general.dat: the date of the game and of its first day (day of the year, year)
+
+// Divisions that the game plays as one, [the joined one, its parts]. Their constructors join them in a season of 2001
+// only (Belgium 0x4224ec, Germany 0x5db23e) and keep the old division at club +0x60. A nation's first season is in the
+// year of the save's date (0x832682), so for a save of a later year the tool joins them.
+const JOINED_IN = 2001;
+const JOINED = { Belgium: [107, [2, 3]], Germany: [105, [18, 19, 20, 21]] };
 
 // The parts that addLeagues reads (SaveFile.load before it, for a saved game read from a Blob), and those of the database.
-export const PARTS = ['index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
+export const PARTS = ['general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
 export const DATABASE_PARTS = ['club.dat', 'club_comp.dat', 'club_comp_history.dat'];
 
 // The nations of Select League(s). leagues: the divisions that the game plays (their ids in club_comp.dat, the parts
@@ -265,9 +272,10 @@ export function nationsToAdd(file, database) {
 }
 
 // Adds these nations' leagues to the saved game (a SaveFile whose PARTS are loaded). database: the bytes of the
-// DATABASE_PARTS that the career was made from. year: the season that the new leagues start in. Returns what was done.
-export function addLeagues(file, names, database, year) {
+// DATABASE_PARTS that the career was made from. Returns what was done.
+export function addLeagues(file, names, database) {
   const career = careerOf(file, database), { nations, count, fromDatabase } = career, adding = new Set(names);
+  const general = dvOf(file.read('general.dat')), season = general.getInt16(TODAY + 2, true), firstSeason = general.getInt16(FIRST_DAY + 2, true);
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;
   if (selectedNow + adding.size > MAX_NATIONS) throw fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: selectedNow });
@@ -284,7 +292,7 @@ export function addLeagues(file, names, database, year) {
   const awards = file.read('awards.dat'), read = readAwards(awards, before);
   const objects = AWARD_SLOTS.map(([name], slot) => {
     const had = read.objects.find((o) => o.slot === slot);
-    return had ? awards.subarray(had.from, had.to) : after(name) ? freshAwards(slot, year) : new Uint8Array(0);
+    return had ? awards.subarray(had.from, had.to) : after(name) ? freshAwards(slot, season) : new Uint8Array(0);
   });
   const newAwards = joined([...objects, awards.subarray(read.end)]);
 
@@ -296,8 +304,9 @@ export function addLeagues(file, names, database, year) {
   }), discipline.subarray(end)]);
 
   const ids = names.map((n) => nations.get(n).id);
-  const history = historyRows(file, ids, database, fromDatabase, year);
+  const history = historyRows(file, ids, database, fromDatabase, firstSeason);
   const clubs = clubRows(file, ids, database, fromDatabase);
+  if (season !== JOINED_IN) for (const name of adding) if (JOINED[name]) joinDivisions(clubs, ...JOINED[name]);
 
   // Every part is made: change the saved game.
   put(file, 'club.dat', clubs);
@@ -329,13 +338,22 @@ function clubRows(file, nationIds, database, fromDatabase) {
   return out;
 }
 
+function joinDivisions(clubs, joinedOne, parts) {
+  const dv = dvOf(clubs);
+  for (let at = 0; at + CLUB_SIZE <= clubs.length; at += CLUB_SIZE) {
+    const now = dv.getInt32(at + CLUB_DIVISION, true);
+    if (parts.includes(now)) { dv.setInt32(at + OLD_DIVISION, now, true); dv.setInt32(at + CLUB_DIVISION, joinedOne, true); }
+  }
+}
+
 function continentId(file, name) {
   const b = file.read('continent.dat'), dv = dvOf(b);
   for (let at = 0; at + 198 <= b.length; at += 198) if (text(b, at + 4) === name) return dv.getInt32(at, true);
   return null;
 }
 
-// The saved game's history rows and the database's for these nations' competitions, up to the season before `year`, the
+// The saved game's history rows and the database's for these nations' competitions, up to the year that the career
+// started in, the
 // clubs in the saved game's ids. A row whose winner is not in the saved game is left out. The free rows of the table
 // (no competition, 0x4afce0 fills them from the first after the last row in use) stay at its end.
 function historyRows(file, nationIds, database, clubs, year) {

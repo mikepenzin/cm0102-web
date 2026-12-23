@@ -8,8 +8,8 @@ import { AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, natio
 
 const text = (b, o, s) => b.write(s, o, 'latin1');
 const CONTINENTS = ['Europe', 'Asia'];
-const NATION = { England: [0, 0], Holland: [1, 0], 'South Korea': [2, 1], Denmark: [3, 0], Wales: [4, 0] };   // [id, continent]
-const COMPS = { 7: 'England', 8: 'England', 9: 'England', 10: 'England', 22: 'Holland', 23: 'Holland', 229: 'South Korea', 230: 'South Korea', 4: 'Denmark', 5: 'Denmark', 6: 'Denmark', 186: 'Wales' };
+const NATION = { England: [0, 0], Holland: [1, 0], 'South Korea': [2, 1], Denmark: [3, 0], Wales: [4, 0], Belgium: [5, 0] };   // [id, continent]
+const COMPS = { 7: 'England', 8: 'England', 9: 'England', 10: 'England', 22: 'Holland', 23: 'Holland', 229: 'South Korea', 230: 'South Korea', 4: 'Denmark', 5: 'Denmark', 6: 'Denmark', 186: 'Wales', 0: 'Belgium', 1: 'Belgium', 2: 'Belgium', 3: 'Belgium', 107: 'Belgium' };
 
 function clubRow(id, name, nation, division, last, place) {
   const b = Buffer.alloc(581); b.writeInt32LE(id, 0); text(b, 4, name);
@@ -24,12 +24,13 @@ const rows = (b, n) => Array.from({ length: b.length / n }, (_, i) => Buffer.fro
 
 // The database: the clubs of the leagues, and one old Korean club (id 900) that no career holds. The career: England is
 // selected, the clubs of the others lost last season (a new game does that), club ids run from 0 in another order.
-function career({ squads = 11, active = ['England'], missing = [900], version = 4 } = {}) {
+function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001] } = {}) {
   const db = [];
   for (const [nation, { leagues }] of Object.entries(NATIONS)) {
     if (!NATION[nation]) continue;
     for (const [comp, count] of leagues) for (let k = 0; k < count; k++) db.push([db.length, `${nation} ${comp} ${k}`, NATION[nation][0], comp, comp, k + 1]);
   }
+  for (const comp of [2, 3]) for (let k = 0; k < 16; k++) db.push([db.length, `Belgium ${comp} ${k}`, NATION.Belgium[0], comp, comp, k + 1]);
   db.push([900, 'Old Korean Club', 2, -2, -2, 0]);
   const comps = Buffer.concat(Object.entries(COMPS).map(([id, nation]) => { const b = Buffer.alloc(107); b.writeInt32LE(+id, 0); b.writeInt32LE(NATION[nation][0], 0x5d); return b; }));
   const korean = db.filter((c) => c[3] === 229).map((c) => c[0]);
@@ -73,7 +74,8 @@ function career({ squads = 11, active = ['England'], missing = [900], version = 
   for (let k = 5; k < 22; k++) index.writeInt32LE(100 + k, 8 + k * 0x43 + 0x33);
   const map = 8 + 22 * 0x43 + 1 + 0x1cc;
   index.writeInt32LE(count, map); here.forEach((c, i) => index.writeInt32LE(c[0], map + 4 + 4 * i));
-  const members = { 'club.dat': club, 'continent.dat': continent, 'nation.dat': nation, 'staff.dat': staff, 'club_comp_history.dat': history, 'index.dat': index,
+  const general = Buffer.alloc(4007); general.writeInt16LE(today[0], 3944); general.writeInt16LE(today[1], 3946); general.writeInt16LE(194, 3965); general.writeInt16LE(2001, 3967);
+  const members = { 'general.dat': general, 'club.dat': club, 'continent.dat': continent, 'nation.dat': nation, 'staff.dat': staff, 'club_comp_history.dat': history, 'index.dat': index,
     'awards.dat': awards, 'discipline.dat': discipline, 'finance.dat': Buffer.from('money stays as it is') };
   return { bytes: pack(members, version), database, here };
 }
@@ -89,8 +91,8 @@ function pack(members, version) {
   });
   return new Uint8Array(Buffer.concat([header, ...body]));
 }
-const add = (c, names, year = 2001) => {
-  const file = new SaveFile(c.bytes), result = addLeagues(file, names, c.database, year);
+const add = (c, names) => {
+  const file = new SaveFile(c.bytes), result = addLeagues(file, names, c.database);
   return { file, result, after: new SaveFile(file.toBytes()) };
 };
 const has = (list) => (n) => ['world', 'continent', 'other', 'Europe'].includes(n) || list.includes(n);
@@ -98,7 +100,7 @@ const has = (list) => (n) => ['world', 'continent', 'other', 'Europe'].includes(
 test('a nation is added: its byte, its award object and its rule body in their places', () => {
   const c = career(), before = new SaveFile(c.bytes), { after, result } = add(c, ['South Korea']);
   assert.deepEqual(result.nations, ['South Korea']);
-  assert.deepEqual([...nationsOf(after)].map(([n, x]) => [n, x.byte]), [['England', 2], ['Holland', 0], ['South Korea', 2], ['Denmark', 0], ['Wales', 0]]);
+  assert.deepEqual([...nationsOf(after)].map(([n, x]) => [n, x.byte]), [['England', 2], ['Holland', 0], ['South Korea', 2], ['Denmark', 0], ['Wales', 0], ['Belgium', 0]]);
   const had = readAwards(before.read('awards.dat'), has(['England'])), now = readAwards(after.read('awards.dat'), has(['England', 'South Korea']));
   assert.deepEqual(now.objects.map((o) => AWARD_SLOTS[o.slot][0]), ['world', 'continent', 'Europe', 'England', 'South Korea']);
   const bytes = (file, o) => [...file.read('awards.dat').subarray(o.from, o.to)];
@@ -143,7 +145,7 @@ test('the history: rows up to the year, clubs in the ids of the career, the coun
 test('several nations at once are the same as one after another', () => {
   const c = career(), both = add(c, ['South Korea', 'Holland', 'Wales']).after;
   let one = c.bytes;
-  for (const n of ['Wales', 'South Korea', 'Holland']) { const f = new SaveFile(one); addLeagues(f, [n], c.database, 2001); one = f.toBytes(); }
+  for (const n of ['Wales', 'South Korea', 'Holland']) { const f = new SaveFile(one); addLeagues(f, [n], c.database); one = f.toBytes(); }
   for (const m of both.members) assert.deepEqual(both.read(m.name), new SaveFile(one).read(m.name), m.name);
 });
 
@@ -159,7 +161,7 @@ test('the parts that it does not name keep their bytes, and so does the original
 test('what cannot be added, with the reason, and then the saved game is not changed', () => {
   const refuses = (c, names, key) => {
     const file = new SaveFile(c.bytes);
-    assert.throws(() => addLeagues(file, names, c.database, 2001), (e) => e.key === key);
+    assert.throws(() => addLeagues(file, names, c.database), (e) => e.key === key);
     assert.ok(file.members.every((m) => !m.changed));
   };
   refuses(career(), ['England'], 'the leagues of {nation} are in this career already');
@@ -170,18 +172,18 @@ test('what cannot be added, with the reason, and then the saved game is not chan
   const c = career(), wales = c.here.find((x) => x[3] === 186)[0];
   refuses(career({ missing: [900, wales] }), ['Wales'], 'this career does not hold all the clubs that the leagues of {nation} need');
   const list = nationsToAdd(new SaveFile(c.bytes), c.database);
-  assert.deepEqual([...list].filter(([, r]) => !r).map(([n]) => n), ['Holland', 'South Korea', 'Wales']);
+  assert.deepEqual([...list].filter(([, r]) => !r).map(([n]) => n), ['Belgium', 'Holland', 'South Korea', 'Wales']);
   assert.equal(list.get('Denmark').message, 'this career does not hold all the clubs that the leagues of Denmark need');
 });
 
 test('a saved game whose awards or map of clubs do not read as the game writes them is refused, unchanged', () => {
   const c = career(), file = new SaveFile(c.bytes);
   const awards = file.read('awards.dat'); file.member('awards.dat').data = awards.slice(0, awards.length - 1);
-  assert.throws(() => addLeagues(file, ['Holland'], c.database, 2001), /awards/);
+  assert.throws(() => addLeagues(file, ['Holland'], c.database), /awards/);
   assert.equal(file.member('nation.dat').changed, false);
   const other = new SaveFile(c.bytes), index = other.read('index.dat');
   new DataView(index.buffer, index.byteOffset).setInt32(8 + 22 * 0x43 + 1 + 0x1cc, -1, true);
-  assert.throws(() => addLeagues(other, ['Holland'], c.database, 2001), /which clubs of its database/);
+  assert.throws(() => addLeagues(other, ['Holland'], c.database), /which clubs of its database/);
 });
 
 test('the tables: every nation of the game has an award object and a rule body, and the cups name nations', () => {
@@ -191,4 +193,19 @@ test('the tables: every nation of the game has an award object and a rule body, 
   assert.equal(Object.keys(NATIONS).length, 27);
   for (const n of Object.keys(CUPS)) assert.ok(NATIONS[n], n);
   AWARD_SLOTS.forEach(([n], slot) => { if (NATIONS[n]) assert.ok(freshAwards(slot, 2001).length > 0); });
+});
+
+// Belgium's constructor joins the two third divisions in a season of 2001 only (0x4224ec); later it looks for clubs that
+// are in the joined division already, and stops the load without them.
+test('from 2002 on the tool joins the divisions that the game joined in 2001; in 2001 it leaves them to the game', () => {
+  const divisions = (today) => {
+    const club = add(career({ today }), ['Belgium']).after.read('club.dat'), dv = new DataView(club.buffer, club.byteOffset, club.length), n = {};
+    for (let at = 0; at < club.length; at += 581) {
+      if (dv.getInt32(at + 0x53, true) !== NATION.Belgium[0]) continue;
+      const key = `${dv.getInt32(at + 0x57, true)} from ${dv.getInt32(at + 0x60, true)}`; n[key] = (n[key] ?? 0) + 1;
+    }
+    return n;
+  };
+  assert.deepEqual(divisions([344, 2001]), { '0 from 0': 18, '1 from 0': 18, '2 from 0': 16, '3 from 0': 16 });
+  assert.deepEqual(divisions([1, 2002]), { '0 from 0': 18, '1 from 0': 18, '107 from 2': 16, '107 from 3': 16 });
 });
