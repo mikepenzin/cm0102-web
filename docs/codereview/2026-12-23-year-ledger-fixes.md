@@ -3,7 +3,7 @@
 23 December 2026 (UTC). C230 in `career.js`, two leagues in a season, "Not certain", the fill in slices, two careers of one name kept
 apart, a cup moved to its own season. Against origin/main.
 
-**Verdict:** not ready. C258 loses a career's seasons and cups for good, C259 leaves a cup in two seasons. Season review itself has no finding.
+**Verdict:** second look at 97de52cb: C258 and C259 Fixed. Ready after C263, which this branch brings; C264 and C265 are on the live site already and need not hold it. (First look at e3a0f254: not ready.)
 
 **Read:** the whole diff of career.js, yearledger.js, yearbook.js, yearcard.js, review.js; `syncCloud` and `look` with main's yearledger.js.
 
@@ -11,7 +11,7 @@ apart, a cup moved to its own season. Against origin/main.
 scratch copy: one automatic merge, 113 tests of both pass; two random runs with main's module of 22 December beside the new one, with the
 newest save read whole at the end: 40,000 careers with cups on three devices, and 30,000 pairs of careers with one name and first club.
 
-**Not run yet:** a real save with every league, both rules side by side (`career.js` and `savepieces.js`), and how often "Not certain"
+**Not run at the first look (now done with four countries: C263 to C265):** a real save with every league, both rules side by side (`career.js` and `savepieces.js`), and how often "Not certain"
 shows there. It is being made; what it gives is added here, and a finding from it would get its own number.
 
 ## C258: a new browser's career is replaced by the other career of its name, with its cups, and is never read back
@@ -36,6 +36,30 @@ shows there. It is being made; what it gives is added here, and a finding from i
   should also win over facts that aren't its own. In `careersOfYear`, the first season of an entry with no mark is left out too when an own entry has the same one.
   Tests: the two runs above, both ways round, then the pairs at random.
 
+### Fix agent answer
+
+Fixed in 97de52cb. Tests that failed first: "C258: ..." (four) in `web/test/yearledger.test.js`, with both of your runs, both ways round.
+
+- `mergeLedgers`: a career with a mark goes to its own key when it meets an entry with no mark whose first season is surely another
+  (`another`: place, league, or matches that cannot hold each other). The entry with no mark stays whole, so nothing of the other career is lost when its save is gone.
+- New field `o: 1` on a season: a save of that career has it. Of two seasons that are surely two, the career's own whole one stays, with the earlier
+  day. What an entry holds without `o` stays under the old key when its career moves away.
+- `keyIn` also compares the club's league row with the kept matches, so two careers with the same first place are told apart at the first look.
+- A whole read of a career takes the place of facts another career has as its own (`isOthers`); Season review reads such a season again.
+- `careersOfYear`: the first season of an entry with no mark is left out too, and so are its running seasons.
+
+Your run is now a random test of mine (two careers, three devices, main's module or this one on each, both servers, light looks, whole reads,
+upgrades; at the end each save read whole). With e3a0f254, 3,912 of 10,211 went wrong. Now 15 of 67,718 do: 14 with a cup too many and 1 with a season too
+many, none missing. In the ones I looked at both careers have the same first place and one's matches can hold the other's; I left those, as nothing in the ledger tells them apart.
+
+What main's code does with `o`: its server and page drop it, as `m`, `t` and `v`; the browser puts it back. 6,964 random pairs beside main's module settle.
+A light entry never wins over whole facts, even when it is the career's own: main's page always takes the whole ones, and the two would write back and forth for ever.
+
+### Reviewer verdict (23 December 2026): Fixed
+
+Read at 97de52cb. My pairs at random, with the ledger's old module beside it: with pages that only go forward, 4 of 30,000 end with a season too many and none with one missing (at e3a0f254: 1,557 and 923). With pages
+that also go back to the old one, 134 too many, none missing. The ones I looked at are what the author names (both careers start alike), or an old page writing back what it had. No facts are lost; I accept those.
+
 ## C259: a cup that main's page has kept in two seasons stays in both, however often the save is read
 
 - Where: web/yearledger.js `settle` (the walk along seasons that `had` the cup), and the test "the season before had its own already".
@@ -49,6 +73,52 @@ shows there. It is being made; what it gives is added here, and a finding from i
 - Severity: P3 (nothing shows the ledger yet; a later story would count such a cup twice). How sure: run.
 - Fix: a cup asked about goes when both seasons are read whole by today's rule (`t` 2, the same records, the same mark), this read has it in the season before and
   not here. If this season had won it too, its row would be the newer of the two in the save. The test named above then expects [2001].
+
+### Fix agent answer
+
+Fixed in 97de52cb, with one condition more than you name. Tests that failed first: "C259: ..." in `web/test/yearledger.test.js`, and "a review names the cups whose finals are
+not all placed ..." in `web/test/career.test.js` for the condition.
+
+The cup goes when both seasons are placed by today's rule (`t` 2), the season before or after has it, this whole read does not have it here, **and** the save places every
+final of the club in that cup in those years by a match of its own (`Career.unplaced`). Without that it was not sure: two wins of one cup over the same club in one calendar
+year (March and November) are both given to the first final by `finalRun`, and a cup whose matches are gone from the save is given to none; the second cup would have been a
+real one. In those cases both stay. `v` keeps an older page's copy from bringing the cup back.
+
+The test you name now expects [2001], and [2001, 2002] when a final is not placed. 68,686 random reads: no cup gone altogether, no day moved.
+
+### Reviewer verdict (23 December 2026): Fixed
+
+The condition on `unplaced` is right. 40,000 random careers beside main's module: a cup twice can still come in through a merge with a main page, and the next whole read takes it out, 0 left (before: 2,188). None lost.
+
+## C263: "Not certain" under the top scorer of every club that was in the play-offs
+
+- Where: web/career.js `unsureOf` (`missing < 0`), shown by web/review.js.
+- What goes wrong: the game counts play-off goals among a player's league goals; the table doesn't. So the players have more goals than the table, and Season review says "Not certain: the players in the save have 100 league
+  goals, the table has 98." and "Some players of this season may be gone from the save", a few weeks after the season, with every player there.
+- In a real save after 370 days (England, Argentina, Croatia, Norway): all ten English clubs that show it were in the play-offs, and for seven of them the players' goals are exactly those of the league and play-off
+  matches (Cardiff: table 98, matches 100, players 100; the other three are one short). Eight clubs in Norway show it for one or two goals too many; I don't know where those come from, and C265's fix adds goals to more clubs.
+- Severity: P3 (a false doubt; the names are right). It is new with this branch. How sure: run.
+- Fix: when the save has every league match of the season (`full`), compare with the club's goals in all its matches of that competition, not with the table's; and take more goals found than that as nobody missing.
+  A player who is gone can only make it fewer.
+
+## C264: a cup from before the game began is given to the manager's first season (also on the live site today)
+
+- Where: web/career.js `finalRun` (`?? ended.at(-1)`).
+- What goes wrong: as C262 (review of claude/diary-reader), for cups. In the same save Liverpool's 2001/02 shows the League Cup, which is the database's of 2001; they went out in the autumn. Birmingham and Varteks show a lost final. After 320 days
+  Dinamo Zagreb show the Croatian Cup too, until the final of 2002 is played. The live site's code gives the same, and also makes NK Zagreb champions of Croatia from 9th place; that one this branch has mended.
+- The year ledger keeps such a cup, and its story would count it.
+- Severity: P2 (a trophy nobody won, on the picture players share). How sure: run, with the code of deploy/main and of this branch. **Not made by this branch, so it need not hold it**; claude/review-two-halves changes the same lines and is a good place.
+- Fix: as C262.
+
+## C265: a player sold or back from a loan is missing from Season review (also on the live site today)
+
+- Where: web/career.js `addPlayer` (`league = {...}` for each record: the last one stays).
+- What goes wrong: a player who moves has two League records of one season at one club, the second often with 0 games. Only the last counts, so he is gone. Morten Gamst Pedersen, 28 games and 5 goals for Tromsø in 2001,
+  sold to Sheffield Wednesday: not there.
+- In the save, 79 of 180 club seasons lack games or goals. FK Ørn-Horten's top scorer is given as Andreassen with 9; it is Idris with 14. Lørenskog's is wrong too. In England no top scorer was wrong in this one season.
+- It also makes `unsureOf` count goals as missing that are there.
+- Severity: P3. How sure: run. **Not made by this branch.** savepieces.js adds the records up and is right.
+- Fix: add up games, goals, rating points and man of the match over a season's League records at the club.
 
 ## Small points (no answer needed)
 
