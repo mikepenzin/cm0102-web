@@ -269,8 +269,8 @@ try {
       heads.push(await p.textContent('#review .rv-head .rv-big'));
       await p.click('[data-review-back="seasons"]');
     }
-    check('two leagues finished in one season: both listed, each opens its own review', list.filter((l) => l.startsWith('2001/02')).length === 2
-      && heads[0].startsWith('Juventus') && !heads[1].startsWith('Juventus') && heads.every((h) => h.endsWith('2001/02')), `${list.join(' | ')} -> ${heads.join(', ')}`);
+    check('two leagues finished in one season: both listed, each opens its own review', list[1].startsWith('2001/02') && list[2].startsWith('2001 ')      // the one that ended in November is of one calendar year
+      && /^Juventus 2001\/02$/.test(heads[0]) && !heads[1].startsWith('Juventus') && / 2001$/.test(heads[1]), `${list.join(' | ')} -> ${heads.join(', ')}`);
     await shot(p, 'two-leagues');
     // Each of the two has a share link of its own.
     await c.grantPermissions(['clipboard-read', 'clipboard-write']);
