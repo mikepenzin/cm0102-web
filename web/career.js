@@ -574,8 +574,9 @@ export class Career {
       // The players' records hold both halves of a season: the two tables' goals, never one half's matches.
       unsure: both ? this.unsureOf(players, both, both.scored) : s.half ? this.unsureOf(players, this.wholeGoals(s)) : this.unsureOf(players, row, full ? league.reduce((n, g) => n + g.us, 0) : null),
       unplaced: this.unplaced(s.club, s), full, ...(both ? { shared: true } : {}),
-      // An autumn half's table comes in the summer: until then, the club's matches since January (the year ledger asks).
-      ...(s.half === 1 && !full ? { sinceJanuary: recordOf(gamesFrom(at(s.year, 0))) } : {}) };
+      // An autumn half's table comes in the summer, and a national league of Brazil can lack a match: then the club's matches
+      // since January, which an older page kept as that season (the year ledger asks).
+      ...((s.half === 1 || s.spring === false) && !full ? { sinceJanuary: recordOf(gamesFrom(at(s.year, 0))) } : {}) };
   }
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).

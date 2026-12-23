@@ -277,3 +277,14 @@ test('ledger: two entries of one season with the same matches: a title that one 
     assert.deepEqual(got.filter((t) => t.won).map((t) => t.compName), ['Cup', 'League']);
   }
 });
+
+test('ledger: Argentina in January: a season that a page before could not read whole (t: 1) is asked for again (C281)', async () => {
+  const l = calendar('Argentine First Division', JANUARY), fs = memFS(), bytes = await builtSave(winter());
+  for (const e of Object.values(l.careers['Mike Testa|2001/Leeds'].s)) e.t = 1;
+  fs.writeFile('/user/A.sav', bytes);
+  const m = new Map([[LEDGER_KEY, JSON.stringify({ ledger: l, looked: {} })]]);
+  const y = createYearLedger({ FS: fs, readBlob: async (f, p) => new Blob([f.readFile(p)]), dir: '/user', storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, now: () => Date.parse('2026-12-23T12:00:00Z') });
+  await y.refresh();
+  await y.fillFrom(await openCareer(new Blob([bytes])));
+  assert.deepEqual(total(y), [1, 3, 20, ['2002 Argentine First Division']]);
+});

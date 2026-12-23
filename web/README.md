@@ -3065,7 +3065,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - **An autumn half whose table isn't in the save yet** (from December to the summer; Argentina, Turkey's third level): the page
   of 22 December kept January to December as one season, so the spring's matches and title would be there twice. The half's own
   days take that entry's place (`h: 1`, `t: 1`) when the save still has every match that the entry counted (`sinceJanuary`,
-  career.js review); otherwise the entry stays until the table comes. Only in a career with its mark: a manager whose first
+  career.js review); otherwise the entry stays until the table comes. The same for a national league of Brazil that the save has
+  not whole (`h: 3`). A half or a league of Brazil without `h` is asked for again at each Season review (`wantsRead`). Only in a career with its mark: a manager whose first
   finish is that autumn keeps the club's spring matches until the summer.
 - **Two entries with the same matches, neither with `t`** keep the titles of both when they merge, a won one over the same one lost.
 - **Another place an older page gave a season** (`q` on an entry; career.js `wasPos`): Poland's autumn group, or December's
