@@ -44,6 +44,8 @@ int main(void)
     CHECK(attr_label_value("12") == 12 && attr_label_value("  7 ") == 7);
     CHECK(!attr_label_value("90%") && !attr_label_value("  -") && !attr_label_value("") && !attr_label_value("Right"));
     CHECK(!attr_label_value("100") && !attr_label_value("0"));
+    CHECK(attr_label_difference(" 12") == 12 && attr_label_difference(" 0") == 0);
+    CHECK(attr_label_difference("  -") < 0 && attr_label_difference(" 0 - 0") < 0 && attr_label_difference(" ") < 0);
     /* Stars: a gap to the next column wider than the one between two stars, from 37 pixels on, and inside every box. */
     for (int w = 25; w <= 200; w++)
         for (int h = 10; h <= 30; h++) {

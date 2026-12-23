@@ -45,6 +45,8 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
 - future: Oleg Luzhny's Transfer tab (src/recomp_rt/win/future_line.c): "Thinks Patrick Vieira is an essential squad
   member" on a dark band off, as the line under it on; nothing else of the screen changes.
 - attributes-compare-days, attributes-compare-hidden-days: the comparison of Kanu and Owen, and two game days.
+- attributes-original-days, attributes-original-hidden-days: the same with Team views off, the original's comparison: its
+  differences show as stars (0 stays) or "-", none as a number.
 - compare-days, amounts-days, attributes-days, attributes-hidden-days, future-days: the same screens on and off, two game
   days, the same save (compare: the menu is opened and closed, nobody is chosen; amounts: the two screens without a list
   opened). The attributes ones open all their screens: a label's letters move the game's heap (attr_display.c).
@@ -171,6 +173,11 @@ CASES = {
                                 "start.sav", ("numbers", "stars")),
     "attributes-compare-hidden-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
                                        "start.sav", ("numbers", "hidden")),
+    # The original's comparison (Team views off): its differences between the two players.
+    "attributes-original-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
+                                 "start.sav", ("numbers", "stars"), ("squad_views=off",)),
+    "attributes-original-hidden-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
+                                        "start.sav", ("numbers", "hidden"), ("squad_views=off",)),
     "future": ("clear_future_line", LUZHNY + ["17000 quit"], None, "start.sav"),
     "future-days": ("clear_future_line", LUZHNY + ["17500 click 360 573"] + DAYS, 2, "start.sav"),
 }
@@ -183,12 +190,13 @@ def run(program, game, work, extra, case, on):
     option, steps, days = CASES[case][:3]
     save = CASES[case][3] if len(CASES[case]) > 3 else "prematch.sav"
     values = CASES[case][4] if len(CASES[case]) > 4 else ("off", "on")
+    more = [x for setting in (CASES[case][5] if len(CASES[case]) > 5 else ()) for x in ("--set", setting)]
     out = os.path.join(work, f"{case}-{'on' if on else 'off'}")
     path = os.path.join(work, f"{case}.steps")
     with open(path, "w") as f:
         f.write("\n".join(steps) + "\n")
     r = subprocess.run([sys.executable, FIXTURES, "play", program, game, save, path, out, *extra,
-                        "--set", f"{option}={values[1] if on else values[0]}", *(["--days", str(days)] if days else [])],
+                        "--set", f"{option}={values[1] if on else values[0]}", *more, *(["--days", str(days)] if days else [])],
                        env=dict(os.environ, RECOMP_COLOUR_LOG="1"), capture_output=True, text=True)
     return r.returncode, out
 
@@ -336,6 +344,16 @@ def main(argv):
             if c in cases:
                 a, b = (right_of_side_bar(bmp(os.path.join(work, f"{c}-{x}", "compare.bmp"))) for x in ("off", "on"))
                 checks.append((f"{c}: the comparison shows it", a != b, ""))
+        for c in ("attributes-original-days", "attributes-original-hidden-days"):
+            if c not in cases:
+                continue
+            a, b = (right_of_side_bar(bmp(os.path.join(work, f"{c}-{x}", "compare.bmp"))) for x in ("off", "on"))
+            with open(os.path.join(work, f"{c}-on", "stderr.txt"), errors="replace") as f:
+                shown = [m[1].strip() for m in re.finditer(r'recomp: difference value "([^"]*)" colour', f.read())]
+            stars = c == "attributes-original-days"
+            left = [v for v in shown if v.isdigit() and not (stars and v == "0")]
+            checks.append((f"{c}: the original's comparison shows no difference as a number", a != b and len(shown) >= 31 and not left,
+                           f"{len(shown)} labels, numbers left: {left}"))
         if "future" in cases:
             a, b = (bmp(os.path.join(work, f"future-{x}", "future.bmp")) for x in ("off", "on"))
             light = [sum(im.crop((600, 252, 782, 270)).tobytes()) for im in (a, b)]

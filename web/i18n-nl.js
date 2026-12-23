@@ -1851,7 +1851,7 @@ export default {
   "Clear Future line": "Future-regel zonder balk",
   "More offer amounts": "Meer bedragen voor biedingen",
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players kiest een speler meteen, zonder vraag. Standaard uit.",
-  "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values.": "Attributen als één tot vijf sterren, of verborgen voor een moeilijker spel. Standaard cijfers. De Selectie houdt de cijfers, en lijsten sorteren nog steeds op de waarden.",
+  "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values. In an online game it works for the host only.": "Attributen als één tot vijf sterren, of verborgen voor een moeilijker spel. Standaard cijfers. De Selectie houdt de cijfers, en lijsten sorteren nog steeds op de waarden. In een online spel werkt het alleen voor de host.",
   "A player's Future line about a team mate, drawn like the other lines. Off by default.": "De Future-regel van een speler over een ploeggenoot ziet eruit als de andere regels. Standaard uit.",
   "Bids up to 175m, and the same long list for an asking price. Off by default.": "Biedingen tot 175 mln en dezelfde lange lijst voor de vraagprijs. Standaard uit.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players in het Action-menu van een speler kiest hem meteen",

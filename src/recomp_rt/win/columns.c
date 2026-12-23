@@ -51,6 +51,7 @@ extern const uint32_t rt_site_numbers_attribute;
 extern const uint32_t rt_site_exchange_attribute;
 extern const uint32_t rt_site_search_attribute;
 extern const uint32_t rt_site_training_attribute;
+extern const uint32_t rt_site_compare_difference;
 
 #define UNKNOWN_COLOUR 0xaebdd4u    /* u16: orange, the game's "-" of an attribute you do not know (0x87aba3) */
 extern const uint32_t rt_site_tactics_area;
@@ -610,16 +611,24 @@ static int attribute_label(uint32_t ret)
 {
     return ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value ||
            ret == rt_site_numbers_attribute || ret == rt_site_exchange_attribute || ret == rt_site_search_attribute ||
-           ret == rt_site_training_attribute;
+           ret == rt_site_training_attribute || ret == rt_site_compare_difference;
 }
 
 /* An attribute as stars or hidden (option attribute_display): the stars that the label gets, 0 for "-", or -1 for a text
  * that is no number ("90%", a foot, "-"). The text stays, for the same game (attr_display.c); the colour is the one of
  * attribute_colours for the highest value with as many stars, and the game's own "-" gives the other (0x87aba3). The
- * training screen's colour says whether the attribute went up or down (0x8b8184..0x8b81a6), so it stays. */
+ * training screen's colour says whether the attribute went up or down (0x8b8184..0x8b81a6), so it stays. The original's
+ * comparison shows by how much one player is better, in that player's colour: one star for 1 to 4 and so on, "0" for the
+ * same; hidden also takes the colour, which says who is better. */
 static int attribute_display_label(int mode)
 {
     uint32_t text = rt_arg(8);
+    if (rd32(g_mem, cpu.esp) == rt_site_compare_difference) {
+        int d = text ? attr_label_difference(win_str(text)) : -1;
+        if (d < 0 || (!d && mode == ATTR_STARS)) return -1;
+        if (mode == ATTR_HIDDEN) wr32(g_mem, cpu.esp + 4 + 4 * 7, rd16(g_mem, UNKNOWN_COLOUR));
+        return attr_mark_stars(mode, d);
+    }
     int v = text ? attr_label_value(win_str(text)) : 0;
     if (!v) return -1;
     if (rd32(g_mem, cpu.esp) != rt_site_training_attribute) {
@@ -671,7 +680,7 @@ RT_WRAP(00804100, label_create)
         char s[ATTR_STAR_MOST + 1];
         attr_display_text(stars > 0 ? ATTR_STARS : ATTR_HIDDEN, stars * ATTR_STAR_STEP, s);
         fprintf(stderr, "recomp: %s value \"%s\" colour %#x\n",
-                ret == rt_site_staff_value ? "staff" : ret == rt_site_profile_value ? "profile" : "list",
+                ret == rt_site_compare_difference ? "difference" : ret == rt_site_staff_value ? "staff" : ret == rt_site_profile_value ? "profile" : "list",
                 stars < 0 ? win_str(rt_arg(8)) : s, rt_arg(7) & 0xffff);
     }
     o_00804100();

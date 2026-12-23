@@ -119,6 +119,13 @@ same save after two game days), `tests/options`, `tests/extras`, the on and off 
   computer only (own_screen.h: the slot's Display is 0xb77c94, or 0xca72f5 for a guest), so a guest gets the original's
   screen: never the host's choice, and not its own either, because its computer only draws what the host sends.
   `guest_profile_run.py --host-attributes stars` fails on the build before (check 9) and passes now, as does `hidden`.
+- **The original's comparison** (Team views off, the build 0x876520) showed its differences as numbers, also from the review.
+  They are the label 0x87a2ff (" %d", 0x87a281 to 0x87a2f8), now a site of its own, `compare_difference`. Stars: one for a
+  difference of 1 to 4 and so on, in the colour of the better player as before, and "0" for the same. Hidden: "-" in the
+  colour of an unknown attribute, because the colour alone says who is better. The other texts of the same call ("B ~ R",
+  "0 - 0", a masked "-") stay. `patch_options_run.py --cases =attributes-original-days,=attributes-original-hidden-days`
+  opens it, reads the labels, and compares the saves after two game days.
+- **A chairman's seven numbers** stay with stars and hidden: chairman_attributes is a choice of its own.
 - **Five stars in a list** left no gap to the next column in widescreen, also from the review. The size of a star now comes from
   `attr_star_layout` (attr_display.h, tested in tests/extras): the largest with which five stars leave a clear gap.
 - **Widescreen.** The profile and the comparison with stars, and the bid's list to £175M, which ends 10 pixels above the

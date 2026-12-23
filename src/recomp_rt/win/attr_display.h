@@ -22,14 +22,21 @@ static inline int attr_stars(int v)
  * tells more than the stars do. */
 static inline int attr_star_value(int v) { return attr_stars(v) * ATTR_STAR_STEP; }
 
-/* The value of a label that is an attribute's number and nothing else (1 to 99, spaces round it), or 0. */
-static inline int attr_label_value(const char *s)
+/* The number of a label that is a number and nothing else (0 to 99, spaces round it), or -1. */
+static inline int attr_label_difference(const char *s)
 {
     int v = 0, n = 0;
     while (*s == ' ') s++;
     for (; *s >= '0' && *s <= '9' && n < 3; s++, n++) v = v * 10 + (*s - '0');
     while (*s == ' ') s++;
-    return *s || v > 99 ? 0 : v;
+    return !n || *s || v > 99 ? -1 : v;
+}
+
+/* The value of a label that is an attribute's number (1 to 99), or 0. */
+static inline int attr_label_value(const char *s)
+{
+    int v = attr_label_difference(s);
+    return v < 0 ? 0 : v;
 }
 
 /* The stars that a value gets in the mode ATTR_STARS or ATTR_HIDDEN: 0 is the "-". */

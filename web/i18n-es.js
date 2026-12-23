@@ -1851,7 +1851,7 @@ export default {
   "Clear Future line": "Línea Future sin banda",
   "More offer amounts": "Más importes de oferta",
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players elige al jugador al momento, sin preguntar. Desactivado por defecto.",
-  "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values.": "Los atributos de una a cinco estrellas, u ocultos para un juego más difícil. Números por defecto. La Plantilla mantiene los números, y las listas siguen ordenándose por los valores.",
+  "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values. In an online game it works for the host only.": "Los atributos de una a cinco estrellas, u ocultos para un juego más difícil. Números por defecto. La Plantilla mantiene los números, y las listas siguen ordenándose por los valores. En una partida online solo funciona para el anfitrión.",
   "A player's Future line about a team mate, drawn like the other lines. Off by default.": "La línea Future de un jugador sobre un compañero, igual que las demás. Desactivado por defecto.",
   "Bids up to 175m, and the same long list for an asking price. Off by default.": "Ofertas de hasta 175 M y la misma lista larga para el precio de venta. Desactivado por defecto.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players, en el menú Action de un jugador, lo elige al momento",

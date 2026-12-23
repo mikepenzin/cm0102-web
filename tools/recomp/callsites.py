@@ -30,6 +30,9 @@ CALL_SITES = {
     "exchange_attribute": (0x480E53, 0x804100),
     "search_attribute": (0x80E0FE, 0x804100),
     "training_attribute": (0x8B81BA, 0x804100),
+    # The original's comparison 0x876520 (Team views off): the difference of the two players in an attribute, " %d" without
+    # its sign (0x87a281..0x87a2ff). The other texts of the same call are no numbers ("  -", "B ~ R", "0 - 0").
+    "compare_difference": (0x87A2FF, 0x804100),
     # Attributes above 20 (uncap.c): the value of each attribute cell of the player profile 0x87a510, from
     # staff_get_player_attribute_for_viewer (fog of war on) or staff_compute_player_attribute (off).
     "profile_attr_viewer": (0x87A754, 0x543440),
