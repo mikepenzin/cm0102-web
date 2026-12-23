@@ -6,7 +6,7 @@
 // The dialog #review (index.html) has three views: the seasons (with the manager to choose when the save has more than
 // one), a season's review, and its picture (a canvas of 1200 x 675, the size Reddit, Discord and X show whole).
 import { openModal } from './modal.js';
-import { hasSeasonReview, openCareer, seasonText } from './career.js';
+import { hasSeasonReview, openCareer } from './career.js';
 import { language, onLanguage, t, tn } from './i18n.js';
 import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictureTrophies, SITE_URL } from './sharing.js';
 
@@ -34,12 +34,12 @@ export const feeText = (fee) => new Intl.NumberFormat(loc(), { style: 'currency'
 const ratingText = (r) => r.toLocaleString(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // A match's day (year, day of the year from 0).
 const dayText = (year, day) => new Date(Date.UTC(year, 0, 1 + day)).toLocaleDateString(loc(), { dateStyle: 'long', timeZone: 'UTC' });
-// A season's name: 2001/02; a half of one (career.js: a league with two tables a season) with the month it ended in:
+// A season's name (career.js called): 2001/02, or 2002 for a league of one calendar year; a half of one (career.js: a league with two tables a season) with the month it ended in:
 // 2001/02 (December 2001).
 const monthOf = (s) => new Date(Date.UTC(s.endYear, 0, 1 + s.endDay)).toLocaleDateString(loc(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const seasonName = (s) => (s.half ? `${seasonText(s.year)} (${monthOf(s)})` : seasonText(s.year));
+const seasonName = (s) => (s.half ? `${s.called} (${monthOf(s)})` : s.called);
 // After a player's figures on a half's picture and text: they are the whole season's.
-const wholeSeason = (s) => (s.half ? ` (${seasonText(s.year)})` : '');
+const wholeSeason = (s) => (s.half ? ` (${s.called})` : '');
 // A record, each count with its own plural: 24 won, 1 drawn, 4 lost.
 const recordText = ({ w, d, l }) => [tn(w, { one: '{n} won', other: '{n} won' }), tn(d, { one: '{n} drawn', other: '{n} drawn' }),
   tn(l, { one: '{n} lost', other: '{n} lost' })].join(', ');
@@ -111,7 +111,7 @@ export function drawPicture(canvas, r) {
   // The trophies won, in a gold pill.
   let y = 330;
   const won = r.trophies.filter((x) => x.won).map((x) => x.compName);
-  if (won.length) y = pictureTrophies(ground, won.join(' · '), y);
+  if (won.length) y = pictureTrophies(ground, won.join(' · '), y).y;
   // Three numbers: the top scorer's goals, the player of the season's rating, the biggest win.
   const stats = [
     r.topScorer && [String(r.topScorer.goals), t('Goals: {name}', { name: r.topScorer.name }) + wholeSeason(r)],
@@ -164,9 +164,9 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       `<option value="${m.id}"${m.id === manager ? ' selected' : ''} data-raw>${esc(m.clubName ? `${m.name}, ${m.clubName}` : m.name)}</option>`).join('')}</select></label>` : '';
     const seasons = career.seasons(manager);
     body.innerHTML = `<p class="small">${raw(file)}</p>${pick}<ul class="rv-seasons">${seasons.map((s) => {
-      if (s.running) return `<li><span class="rv-year">${seasonText(s.year)}</span><span class="rv-what">${raw(s.clubName)} · ${esc(t('Running season'))}</span><span></span></li>`;
+      if (s.running) return `<li><span class="rv-year">${s.called}</span><span class="rv-what">${raw(s.clubName)} · ${esc(t('Running season'))}</span><span></span></li>`;
       const won = career.trophies(s.club, s).filter((x) => x.won);
-      return `<li><span class="rv-year">${seasonText(s.year)}</span><span class="rv-what${won.length ? ' gold' : ''}">${raw(s.clubName)} · ${s.half ? `<span data-raw>${esc(monthOf(s))}</span> · ` : ''}${esc(finishText(s))}${won.length ? ` · ${raw(won.map((x) => x.compName).join(', '))}` : ''}</span>
+      return `<li><span class="rv-year">${s.called}</span><span class="rv-what${won.length ? ' gold' : ''}">${raw(s.clubName)} · ${s.half ? `<span data-raw>${esc(monthOf(s))}</span> · ` : ''}${esc(finishText(s))}${won.length ? ` · ${raw(won.map((x) => x.compName).join(', '))}` : ''}</span>
         <button type="button" data-review-year="${s.year}" data-review-club="${s.club}" data-review-half="${s.half ?? 0}" data-review-n="${s.n ?? 1}">${esc(t('Review'))}</button></li>`;
     }).join('')}</ul>`;
     const sel = $('review-manager');

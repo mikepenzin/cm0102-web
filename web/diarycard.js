@@ -6,6 +6,7 @@
 import { language, t, tn } from './i18n.js';
 import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictureTrophies, SITE_URL } from './sharing.js';
 
+// art: the trophies' pictures of the screen (web/app/src/careers/trophies.ts forPicture), or null: words and places only.
 export const ONE_ROW = 11, NO_YEARS = 40, SHOWN = 60;         // seasons: in one row; from which on no years; at most
 
 const number = (n) => new Intl.NumberFormat(language() === 'en' ? 'en-GB' : language()).format(n);
@@ -18,7 +19,7 @@ const yearsText = ([a, b]) => (a === b ? a : `${a} – ${b}`);
 // What the picture and the text say of a career.
 export function cardOf(career) {
   const all = career.seasons.filter((s) => !s.gap).reverse(), { totals } = career;
-  const boxes = all.map((s, i) => ({ year: short(s), pos: s.pos, champions: s.champions,
+  const boxes = all.map((s, i) => ({ year: short(s), comp: s.champions ? s.comp : null, pos: s.pos, champions: s.champions,
     space: i > 0 && (s.club.id !== all[i - 1].club.id || s.year > all[i - 1].year + 1) }));
   const clubs = [...new Map([...career.clubs].reverse().map((c) => [c.id, c.name])).values()].reverse();     // each once, where it was last
   return { name: career.name, years: all.length ? [all[0].label, all.at(-1).label] : null, seasons: totals.seasons, hidden: all.length > SHOWN, boxes: boxes.slice(-SHOWN),
@@ -54,8 +55,39 @@ export function stripLayout(boxes, top) {
   return boxes.map((b, i) => ({ ...b, x: MARGIN + (i % a) * step, y: top + 14 + (i < a ? 0 : years ? 83 : 68), box, tall: 56 }));
 }
 
-export function drawCareer(canvas, career) {
-  const card = cardOf(career), ground = pictureGround(canvas), { c, fit } = ground, W = PICTURE.width, X = MARGIN, full = W - 2 * X;
+// All that a career's picture shows, in the page's language: drawCareer draws from it alone, and its key (keyOf) is this as
+// text, so a picture that looks different never takes another one's link. art: all the trophies' pictures or none of them
+// (one file): with null there are no shelves and no trophies in the strip.
+function pictureOf(career, art) {
+  const card = cardOf(career), trophy = (comp, league) => art.trophyOf(comp, league);
+  return { ...card, language: language(), boxes: card.boxes.map((b) => ({ ...b, trophy: art && b.champions ? trophy(b.comp, true) : null })),
+    shelves: art && art.shelves(career).filter((x) => x.league || card.cups).map(({ comp, league, n }) => ({ id: comp.id, name: comp.name, league, n, trophy: trophy(comp, league) })) };
+}
+const keyOf = (career, art) => JSON.stringify([career.id, pictureOf(career, art)]);
+
+// The trophies beside the words that count them, each with how often it was won, the most important first: closer and
+// smaller when there are many, and then as many as fit; more: how many trophies are left out. measure(text, size): its width.
+const SHELF = [{ size: 50, letters: 26, by: 18 }, { size: 44, letters: 24, by: 12 }, { size: 38, letters: 22, by: 9 }];
+export function shelfOf(all, room, measure) {
+  const wide = (x, { size, letters, by }) => size + 4 + measure(number(x.n), letters) + by, sum = (list, fn) => list.reduce((a, x) => a + fn(x), 0);
+  const whole = SHELF.find((how) => sum(all, (x) => wide(x, how)) - how.by <= room);
+  if (whole) return { ...whole, shown: all, more: 0 };
+  const how = SHELF.at(-1);
+  for (let n = all.length - 1; ; n--) {
+    const more = sum(all.slice(n), (x) => x.n);
+    if (n <= 0 || sum(all.slice(0, n), (x) => wide(x, how)) + measure(`+${number(more)}`, how.letters) <= room) return { ...how, shown: all.slice(0, Math.max(0, n)), more };
+  }
+}
+function drawShelf(c, all, x, mid, art) {
+  const { size, letters, by, shown, more } = shelfOf(all, PICTURE.width - MARGIN - x, (text, s) => { c.font = font(s, 700); return c.measureText(text).width; });
+  c.font = font(letters, 700);
+  const word = (text) => { c.fillStyle = '#e3b341'; c.fillText(text, x, mid + letters * 0.36); x += c.measureText(text).width + by; };
+  for (const { trophy, n } of shown) { art.paint(c, trophy, x, mid - size / 2, size); x += size + 4; word(number(n)); }
+  if (more) word(`+${number(more)}`);
+}
+
+export function drawCareer(canvas, career, art = null) {
+  const card = pictureOf(career, art), ground = pictureGround(canvas), { c, fit } = ground, W = PICTURE.width, X = MARGIN, full = W - 2 * X;
   c.fillStyle = '#b9c6bf'; c.font = font(28, 500);
   if (card.years) c.fillText(yearsText(card.years), X, 75);
   const count = card.hidden ? t('{seasons}, the last {n} shown', { seasons: seasonsText(card.seasons), n: SHOWN }) : seasonsText(card.seasons);
@@ -64,18 +96,24 @@ export function drawCareer(canvas, career) {
   const clubs = clubsText(card, ' · ') ?? card.clubs.join(' · ');
   c.fillStyle = '#d5e6dc'; c.font = font(fit(clubs, 36, 400, full), 400); c.fillText(clubs, X, 241);
   const trophies = [card.titles && tn(card.titles, { one: '{n} league title', other: '{n} league titles' }), card.cups && tn(card.cups, { one: '{n} cup', other: '{n} cups' })].filter(Boolean);
-  if (trophies.length) pictureTrophies(ground, trophies.join(' · '), 276);
+  if (trophies.length) {
+    const end = pictureTrophies(ground, trophies.join(' · '), 276);
+    if (card.shelves) drawShelf(c, card.shelves, end.x + 26, (276 + end.y) / 2, art);
+  }
   const strip = stripLayout(card.boxes, 328), two = strip.length > ONE_ROW, years = strip.length < NO_YEARS;
   const place = (b) => (b.pos ? String(b.pos) : '–');
   // One size of letters for every place of the strip.
   const size = Math.min(...strip.map((b) => fit(place(b), two ? 26 : 38, 700, b.box - (two ? 4 : 8))));
   c.textAlign = 'center';
   for (const b of strip) {
-    const mid = b.x + b.box / 2;
-    c.fillStyle = b.champions ? '#e3b341' : 'rgba(255, 255, 255, 0.12)';
-    c.beginPath(); c.roundRect(b.x, b.y, b.box, b.tall, 8); c.fill();
-    c.fillStyle = b.champions ? '#1a1300' : '#ffffff';
-    c.font = font(size, 700); c.fillText(place(b), mid, b.y + b.tall / 2 + size * 0.36);
+    const mid = b.x + b.box / 2, big = Math.min(b.box + 6, b.tall);
+    if (b.trophy) art.paint(c, b.trophy, mid - big / 2, b.y + (b.tall - big) / 2, big);
+    else {
+      c.fillStyle = b.champions ? '#e3b341' : 'rgba(255, 255, 255, 0.12)';
+      c.beginPath(); c.roundRect(b.x, b.y, b.box, b.tall, 8); c.fill();
+      c.fillStyle = b.champions ? '#1a1300' : '#ffffff';
+      c.font = font(size, 700); c.fillText(place(b), mid, b.y + b.tall / 2 + size * 0.36);
+    }
     if (!years) continue;
     c.fillStyle = '#a9bdb2'; c.font = font(fit(b.year, two ? 15 : 19, 400, b.box), 400); c.fillText(b.year, mid, b.y + b.tall + (two ? 18 : 26));
   }
@@ -88,18 +126,17 @@ export function drawCareer(canvas, career) {
 }
 
 // The share part of the screens. Each takes the career shown. send(career, { still, onLink }): still(): the player still
-// sees this picture (else a link that comes late is not used); onLink(url): show careerText(career, url). text(career):
+// sees this picture, best by its key(career, art) (else a link that comes late is not used); onLink(url): show careerText(career, url). text(career):
 // with the link once there is one. No name goes into the log, nor the link, which shows it.
 export function createCareerShare({ log, toast }) {
   const share = createSharer({ log, toast, what: 'career', kind: 'career', linkInLog: false }), links = new Map();
-  const keyOf = (career) => `${career.id}|${JSON.stringify(cardOf(career))}`;       // another picture: another link
-  const item = (career, { still = () => true, onLink = () => {} } = {}) => {
-    const key = keyOf(career), canvas = drawCareer(document.createElement('canvas'), career), lang = language();
+  const item = (career, { art = null, still = () => true, onLink = () => {} } = {}) => {
+    const key = keyOf(career, art), canvas = drawCareer(document.createElement('canvas'), career, art);
     return { key, label: career.id, still, canvas: () => canvas, title: () => careerTitle(career), text: (url) => careerText(career, url),
       file: () => `${careerTitle(career).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')}.png`, fileTitle: () => t('My career in Championship Manager 01/02'),
-      onLink(url) { links.set(`${key}|${lang}`, url); onLink(url); } };
+      onLink(url) { links.set(key, url); onLink(url); } };
   };
-  const text = (career) => careerText(career, links.get(`${keyOf(career)}|${language()}`));
-  return { draw: drawCareer, text, send: (career, how) => share.send(item(career, how)), save: (career) => share.save(item(career)),
-    async copy(career) { await navigator.clipboard.writeText(text(career)); } };
+  const text = (career, art = null) => careerText(career, links.get(keyOf(career, art)));
+  return { draw: drawCareer, text, key: keyOf, send: (career, how) => share.send(item(career, how)), save: (career, art) => share.save(item(career, { art })),
+    async copy(career, art) { await navigator.clipboard.writeText(text(career, art)); } };
 }

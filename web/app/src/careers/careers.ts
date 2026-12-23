@@ -1,12 +1,13 @@
 // The Careers tab of Saved games: the career diary (docs/superpowers/specs/2026-12-22-career-diary-design.md, section 7).
 // The list, or the career that is open. What it shows is the diary's (web/diarybook.js), asked again at each change.
-import { Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { injectAsk } from '../ask';
 import { Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { t } from '../texts';
 import { Career } from './career';
 import { List } from './list';
+import { tips } from './tips';
 import { whyOf } from './types';
 import * as w from './words';
 
@@ -50,7 +51,8 @@ export class Careers {
   constructor() {
     let gone = false, turn = 0;
     const off = this.diary.onChange(() => this.changed());
-    inject(DestroyRef).onDestroy(() => { gone = true; off(); });
+    const noTips = tips(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    inject(DestroyRef).onDestroy(() => { gone = true; off(); noTips(); });
     // Open to this player, now or once they signed in, and again for the next one: what is kept, then a look at the saves.
     // A locked diary is asked nothing.
     effect(() => {

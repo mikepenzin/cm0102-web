@@ -2,6 +2,7 @@
 import { Component, ElementRef, type OnDestroy, afterNextRender, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { PAGE } from '../page';
 import { language, t } from '../texts';
+import { fetchTrophies, forPicture } from './trophies';
 import type { Career, Share } from './types';
 
 @Component({
@@ -33,33 +34,35 @@ export class Picture implements OnDestroy {
   private readonly page = inject(PAGE);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly name = viewChild.required<ElementRef<HTMLElement>>('name');
+  private readonly art = computed(forPicture);
   private here = true;
   // The text has the link once there is one, and is in the page's language: read again for both.
-  protected readonly text = computed(() => { this.linked(); language(); return this.share().text(this.career()); });
+  protected readonly text = computed(() => { this.linked(); language(); return this.share().text(this.career(), this.art()); });
 
   constructor() {
     const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    afterRenderEffect(() => { language(); this.share().draw(this.canvas().nativeElement, this.career()); });
+    afterRenderEffect(() => { language(); this.share().draw(this.canvas().nativeElement, this.career(), this.art()); });
     afterNextRender(() => {
+      fetchTrophies();
       el.closest('.dlg-body')?.scrollTo?.(0, 0);
       this.name().nativeElement.focus({ preventScroll: true });
     });
   }
   ngOnDestroy(): void { this.here = false; }
 
-  // Its own link is for this picture alone: another version, another language or a closed screen does not take it.
+  // Its own link is for this picture alone: another version, a cup put right, another language or a closed screen does not take it.
   protected async send(): Promise<void> {
     if (this.busy()) return;
-    const career = this.career(), lang = language(), text = this.text();
+    const career = this.career(), art = this.art(), key = this.share().key(career, art);
     this.busy.set(true);
     try {
-      await this.share().send(career, { still: () => this.here && language() === lang && this.text() === text, onLink: () => this.linked.update((n) => n + 1) });
+      await this.share().send(career, { art, still: () => this.here && this.share().key(this.career(), this.art()) === key, onLink: () => this.linked.update((n) => n + 1) });
     } catch (err) { this.page.log(`page: career share: ${(err as Error)?.message}`); } finally { this.busy.set(false); }
   }
   protected async save(): Promise<void> {
-    try { await this.share().save(this.career()); } catch (err) { this.page.log(`page: career picture: ${(err as Error)?.message}`); }
+    try { await this.share().save(this.career(), this.art()); } catch (err) { this.page.log(`page: career picture: ${(err as Error)?.message}`); }
   }
   protected async copy(): Promise<void> {
-    try { await this.share().copy(this.career()); this.page.toast(t('Copied')); } catch (err) { this.page.log(`page: career text: ${(err as Error)?.message}`); }
+    try { await this.share().copy(this.career(), this.art()); this.page.toast(t('Copied')); } catch (err) { this.page.log(`page: career text: ${(err as Error)?.message}`); }
   }
 }

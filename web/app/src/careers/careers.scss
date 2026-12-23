@@ -37,6 +37,20 @@ p:empty { margin: 0; }
   b { display: block; font-size: 22px; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
   .gold b { color: var(--warn); }
 }
+// The titles and cups, which open the trophy cabinet.
+.cab { height: auto; display: flex; gap: 28px; align-items: flex-end; margin: -6px -10px; padding: 6px 10px; background: none; border-color: transparent; text-align: left; font-weight: 400;
+  i { margin-left: -18px; color: var(--muted); font-style: normal; transition: transform .15s var(--ease); }
+  &[aria-expanded=true] i { transform: rotate(180deg); }
+}
+// A trophy: a picture with its name in a bubble (tips.ts).
+.cup { height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center;
+  img { display: block; width: 32px; height: 32px; }
+}
+.shelves { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r);
+  .cup { height: auto; min-width: 52px; padding: 6px 4px 4px; }
+  img { width: 40px; height: 40px; }
+  span { color: var(--warn); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+}
 .version { margin: 10px 0; }
 .ver { height: auto; padding: 7px 12px 7px 32px; position: relative; overflow-wrap: anywhere;
   b { font-weight: 400; }
@@ -60,6 +74,7 @@ p:empty { margin: 0; }
 .year { margin: 0; font-size: inherit; font-weight: 650; line-height: inherit; text-transform: none; letter-spacing: normal; color: var(--text); font-variant-numeric: tabular-nums; }
 .fin { font-weight: 600; }
 .won { color: var(--warn); font-weight: 600; }
+p.won:has(.cup) { display: flex; flex-wrap: wrap; margin-left: -6px; }      // the first picture under the words above it
 .mile { color: var(--accent); }
 .facts { color: var(--muted); font-size: 13px; }
 .sea .main { grid-column: 2; grid-row: 1; }
@@ -73,7 +88,7 @@ canvas { display: block; width: 100%; height: auto; border-radius: var(--r); bor
 .post { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 @media (hover: hover) and (pointer: fine) { .cd-views [role=tab]:hover { background: none; color: var(--text); } }
-@media (pointer: coarse) { .cd-views [role=tab] { height: 44px; } }
+@media (pointer: coarse) { .cd-views [role=tab] { height: 44px; } .cup { height: 44px; min-width: 44px; } p.won:has(.cup) { margin-left: -8px; } }
 @media (max-width: 560px) {
   .car { padding: 10px 2px; }
   .act { grid-row: 1; }
@@ -84,6 +99,8 @@ canvas { display: block; width: 100%; height: auto; border-radius: var(--r); bor
     span { display: inline-flex; gap: 4px; align-items: baseline; }
     b { font-size: 14px; }
   }
+  .nums > div { align-items: baseline; }
+  .cab { gap: 12px; align-items: baseline; margin: -12px -10px; padding: 11px 10px; line-height: 1.45; i { margin-left: -6px; } }
   .cd-views { margin-bottom: 4px; [role=tab] { padding: 0 8px; } }
   // The button at the right edge, beside the year and the headline; what follows runs under it.
   .sea { display: block; padding: 8px 0;
@@ -93,4 +110,4 @@ canvas { display: block; width: 100%; height: auto; border-radius: var(--r); bor
 }
 // Where the whole dialog scrolls (index.html, "Careers on a phone"), the name sticks to its very edge: over its padding of 20px.
 @media (max-width: 560px), (max-height: 480px) { .back { top: -20px; margin-top: -20px; padding-top: 20px; } }
-@media (prefers-reduced-motion: reduce) { .prog i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .prog i, .cab i { transition: none; } }

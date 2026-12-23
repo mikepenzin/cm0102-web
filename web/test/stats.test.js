@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { browserOf, createStats } from '../stats.mjs';
+import { browserGroups, browserOf, createStats } from '../stats.mjs';
 import { createApp } from '../server.mjs';
 
 const A = '11111111-2222-4333-8444-555555555555', B = '99999999-2222-4333-8444-555555555555';
@@ -413,6 +413,38 @@ test('the browser\'s language: kept with the person, counted by its first part o
   assert.equal(s.data.people[`a:${id(3)}`].lang, 'pt-BR');
   const { languages } = await s.summary();
   assert.deepEqual(languages, [{ lang: 'pt', people: 2 }, { lang: '?', people: 1 }, { lang: 'de', people: 1 }, { lang: 'xxxxxxxxxxxxxxxx', people: 1 }]);
+});
+
+// docs/features/angular/moving-the-screens.md, section 5 (claude/angular-plan): how many players have an older browser.
+test('browserGroups: people by browser and version, 1 or 2 never as a number, what gives no engine version not known', () => {
+  const list = (o) => Object.entries(o).flatMap(([b, n]) => Array.from({ length: n }, () => b));
+  const rows = browserGroups([...list({ 'Chrome 159 · Windows': 5, 'Chrome 119 · Android': 1, 'Edge 118 · Windows': 2, 'Edge 109 · Windows': 1, 'Chrome 108 · Mac': 2,
+    'Firefox 119 · Linux': 3, 'Firefox 115 · Mac': 1, 'Safari 17 · iPhone': 4, 'Safari 16 · iPhone': 3, 'Safari 15 · iPhone': 1, 'Safari 14 · iPhone': 3,
+    'Safari 16 · iPad': 3, 'Safari 26 · Mac': 3, 'Chrome 142 · iPhone': 4, 'other · iPad': 1, 'other · iPhone': 6, 'Opera 120 · Windows': 3 }), undefined, '']);
+  const of = (name) => Object.fromEntries(rows.find((r) => r.family === name).versions.map((v) => [v.name, v.people]));
+  assert.deepEqual(of('Chrome, Edge'), { '119 and later': 6, '109 to 118': 3, 'before 109': 'fewer than 3' });
+  assert.deepEqual(of('Firefox'), { '119 and later': 3, '115 to 118': 'fewer than 3', 'before 115': 0 });
+  assert.deepEqual(of('Safari on iPhone'), { '17 and later': 4, 16: 3, 15: 'fewer than 3', 'before 15': 3 });
+  assert.deepEqual(of('Safari on iPad'), { '17 and later': 0, 16: 3, 15: 0, 'before 15': 0 });
+  // An iPad's Safari asks for the desktop site and calls itself a Mac: the row says that both are in it (review C414).
+  assert.deepEqual(of('Safari on Mac, and most iPads'), { '17 and later': 3, 16: 0, 15: 0, 'before 15': 0 });
+  const iPad = browserOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Safari/605.1.15');
+  assert.deepEqual(browserGroups([iPad, iPad, iPad]).find((r) => r.family.includes('most iPads')).versions.find((v) => v.name === '16'), { name: '16', people: 3 });
+  assert.deepEqual(of('Not known'), { 'Chrome on iPhone and iPad': 4, 'iPhone and iPad: other browsers, apps, the Home Screen': 7, 'other browsers': 5 });
+});
+
+test('the browsers of the summary: the last 30 days, a linked browser with its account, only numbers', async () => {
+  let t = Date.parse('2026-12-23T10:00:00Z');
+  const s = createStats({ now: () => t }), chrome = (v) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v}.0.0.0 Safari/537.36`;
+  const id = (n) => `11111111-2222-4333-8444-5555555555${String(n).padStart(2, '0')}`;
+  t -= 40 * 86400000;
+  await s.beat({ anon: id(1), session: 'x', seconds: 1 }, null, chrome(90));          // 40 days ago: not counted
+  t += 40 * 86400000;
+  for (const n of [2, 3, 4, 5]) await s.beat({ anon: id(n), session: 'x', seconds: 1 }, null, chrome(109));
+  s.data.people[`a:${id(5)}`].account = 'g:1';                                         // linked: counts with its account
+  const { browsers } = await s.summary();
+  assert.deepEqual(browsers[0], { family: 'Chrome, Edge', versions: [{ name: '119 and later', people: 0 }, { name: '109 to 118', people: 3 }, { name: 'before 109', people: 0 }] });
+  assert.equal(JSON.stringify(browsers).includes(id(2)), false);
 });
 
 test('the support token: the error reports and one report to read, nothing else of the admin page', async () => {

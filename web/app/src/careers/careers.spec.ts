@@ -1,4 +1,4 @@
-import { setLanguage } from '/i18n.js';
+import { language, setLanguage } from '/i18n.js';
 import { createDiary } from '/diarybook.js';
 import { createDiaryStore } from '/diarystore.js';
 import { createLookQueue } from '/lookqueue.js';
@@ -7,6 +7,7 @@ import { fakeIdb } from '/test/idb-fake.mjs';
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage, type FakePage } from '../testing';
 import { Careers } from './careers';
+import { drawn, fetchTrophies } from './trophies';
 import type { Career, Diary, ReviewOf, Season, Share, Status, Why } from './types';
 
 type Tweak = Partial<Diary> & { says?: Partial<Status>; facts?: (c: Career) => Career };
@@ -27,14 +28,14 @@ async function screen({ who = 'acc', careers = madeUp(), tweak = {} as Tweak, pr
   };
   const real = createDiary({ FS, dir: '/user', store, queue: createLookQueue(), fetch: async () => new Response('{"off":true}', { status: 404 }) } as never) as unknown as Diary & { setAccount(id: string | null, o?: object): Promise<unknown> };
   void real.setAccount(who === 'guest' ? null : who);
-  const { says, facts, ...own } = tweak, opened: ReviewOf[] = [], reads: string[] = [];
+  const { says, facts, ...own } = tweak, opened: ReviewOf[] = [], reads: string[] = [], sends: (() => boolean)[] = [];
   const diary: Diary = Object.create(real, Object.getOwnPropertyDescriptors({
     readPeople: async (id: string) => { reads.push(id); return { read: 0, stopped: false }; },
     status: () => ({ ...real.status(), ...says }),
     career: (id: string) => { const c = real.career(id); return c && facts ? facts(c) : c; },
     ...own,
   }));
-  const share: Share = { draw: () => {}, text: (c) => `${c.name}'s career`, send: async () => {}, save: async () => {}, copy: async () => {} };
+  const share: Share = { draw: () => {}, text: (c) => `${c.name}'s career`, key: (c) => JSON.stringify([language(), c.seasons]), send: async (_, how) => { sends.push(how.still); }, save: async () => {}, copy: async () => {} };
   const page = Object.defineProperty(fakePage(), 'careers', { value: { diary, share, openReview: (r: ReviewOf) => { opened.push(r); } } });
   page.account = { user: { email: 'tom@example.com' } } as never;
   prepare(page);
@@ -46,17 +47,19 @@ async function screen({ who = 'acc', careers = madeUp(), tweak = {} as Tweak, pr
   const press = async (name: string, at: ParentNode = document) => { const b = button(name, at); if (!b) throw new Error(`no button ${name}`); b.click(); await shown(); };
   const open = async (n = 0) => { el.querySelectorAll<HTMLElement>('.car')[n].querySelector<HTMLElement>('.act button')!.click(); await shown(); };
   const type = async (what: string) => { const a = el.querySelector('textarea')!; a.value = what; a.dispatchEvent(new Event('input')); await shown(); };
-  return { f, el, page, real, opened, reads, shown, button, press, open, type, careers };
+  return { f, el, page, real, opened, reads, sends, shown, button, press, open, type, careers };
 }
 
 describe('the Careers screen', () => {
+  // The pictures of the trophies come a moment after the first screen: in all of these tests they are there.
+  beforeAll(async () => { fetchTrophies(); while (!drawn()) await new Promise((r) => { setTimeout(r, 10); }); });
   beforeEach(() => setLanguage('en', { keep: false }));
 
   it('lists the careers, opens one, and shows both in another language at once', async () => {
     const s = await screen();
     expect([...s.el.querySelectorAll('.who')].map(text)).toEqual(['Tom Hartley', 'Anna Lindqvist', 'Tom Hartley']);
     await s.open();
-    expect(text(s.el.querySelector('.nums'))).toContain('8 seasons 2 titles 4 cups 230 wins 78 draws 107 defeats');
+    expect(text(s.el.querySelector('.nums'))).toContain('8 seasons 2 titles 4 cups ▾ 230 wins 78 draws 107 defeats');
     expect(s.el.querySelectorAll('.sea').length).toBe(8);
     await setLanguage('de', { keep: false });
     await s.shown();
@@ -111,6 +114,48 @@ describe('the Careers screen', () => {
     await s.open();
     expect([...s.el.querySelectorAll('.year')].slice(0, 2).map(text)).toEqual(['2002/03, second half', '2002/03, first half']);
     expect(s.el.querySelector('cd-strip')!.getAttribute('aria-label')).toContain('2001/02, first half: 5th');
+  });
+
+  it('the trophies: a league renamed is one in the cabinet, under its latest name; none, no cabinet', async () => {
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x) => (x.gap || x.year !== 2006 ? x : { ...x, comp: { ...x.comp, name: 'Premier League' } })) }) } });
+    await s.open();
+    s.el.querySelector<HTMLElement>('.cab')!.click();
+    await s.shown();
+    const cups = [...s.el.querySelectorAll('#cd-cabinet .cup')].map((b) => b.getAttribute('aria-label'));
+    expect(cups).toContain('Premier League: 2');
+    expect(cups).toHaveLength(5);
+    expect([...s.el.querySelectorAll('.sea .won .cup')].map((b) => b.getAttribute('data-tip'))).toContain('Champions: Premier League');
+    expect(s.el.querySelector('cd-strip')!.getAttribute('aria-label')).toContain('2005/06: English Premier Division, 1st');
+    const none = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x) => (x.gap ? x : { ...x, champions: false, results: { none: true } as const })), totals: { ...c.totals, titles: 0, cups: 0 } }) } });
+    await none.open();
+    expect(none.el.querySelector('.cab, .sea .won, #cd-cabinet')).toBeNull();
+  });
+
+  it('Brazil: a season of one calendar year keeps its own name, in the strip and in what is still to come', async () => {
+    const strip = (c: { strip: any[] }) => c.strip.map((b, i) => (i ? b : { ...b, label: '2001' }));
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, strip: strip(c), hall: { ...c.hall, unread: [2001], early: [] } }) } });
+    await s.open();
+    expect(s.el.querySelector('cd-strip')!.getAttribute('aria-label')).toMatch(/: 2001: 5th/);
+    s.el.querySelector<HTMLElement>('#cd-tab-hall')!.click();
+    await s.shown();
+    expect(text(s.el.querySelector('cd-hall'))).toMatch(/2001: (players not read|the save went)/);
+  });
+
+  it('a link that comes late is not for a picture that has changed since, though its words are the same', async () => {
+    let cup = 'FA Cup';
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x, i) => (x.gap || i ? x : { ...x, results: { value: { w: 1, d: 0, l: 0, over: true, cups: [{ id: 5, name: cup }] } } })) }) } });
+    await s.open();
+    s.el.querySelector<HTMLElement>('#cd-share')!.click();
+    await s.shown();
+    await s.press('Share', s.el.querySelector('cd-picture')!);
+    expect(s.sends[0]()).toBe(true);
+    cup = 'League Cup';
+    s.f.componentInstance['changed']();
+    await s.shown();
+    expect(s.sends[0]()).toBe(false);
+    await s.press('Share', s.el.querySelector('cd-picture')!);
+    await setLanguage('de', { keep: false });
+    expect(s.sends[1]()).toBe(false);
   });
 
   it('C314, C267: what a career in the list still needs of its save', async () => {
@@ -285,7 +330,7 @@ describe('the Careers screen', () => {
     const s = await screen({ careers: { ...madeUp(), careers: [entryOf(one.rec).rec], files: [] } as never });
     expect(text(s.el.querySelector('.tot'))).toMatch(/^1 season · 1 title/);
     await s.open();
-    expect(text(s.el.querySelector('.nums'))).toMatch(/1 season 1 title 1 win 1 draw 1 defeat/);
+    expect(text(s.el.querySelector('.nums'))).toMatch(/1 season 1 title ▾ 1 win 1 draw 1 defeat/);
     expect(text(s.el.querySelector('.facts'))).toBe('1 won, 1 drawn, 1 lost');
   });
 });

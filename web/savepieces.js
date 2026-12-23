@@ -497,7 +497,7 @@ export class SaveReader {
   // The seasons as diary.js addLook takes them; results only where they were read.
   shown(p) {
     return { place: p.place, name: p.name, g: this.g, seasons: p.seasons.map((s) => ({ y: s.y, fin: s.fin, club: [s.club, this.clubs.get(s.club) ?? ''],
-      comp: [s.comp, this.comps.get(s.comp) ?? ''], pos: s.pos, mark: s.mark, lg: s.lg, champ: s.champ, whole: s.whole, over: s.over, half: s.half,
+      comp: [s.comp, this.comps.get(s.comp) ?? ''], pos: s.pos, mark: s.mark, lg: s.lg, champ: s.champ, whole: s.whole, over: s.over, half: s.half, ...(s.open && !s.half ? { open: true } : {}),
       ...(s.res ? { res: s.res, rk: s.rk } : {}), ...(s.none ? { none: 1 } : {}) })) };
   }
 

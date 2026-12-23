@@ -4,7 +4,7 @@
 export interface Named { id: number; name: string }
 export interface Gap { gap: true; year: number; label: string }
 export type Half = 1 | 2 | null;            // of a league with two tables a season (Argentina)
-export type Box = { gap?: undefined; year: number; half: Half; pos: number; champions: boolean; moved: boolean } | { gap: true; year: number };
+export type Box = { gap?: undefined; year: number; label: string; half: Half; comp: Named; pos: number; champions: boolean; moved: boolean } | Gap;
 export interface Club extends Named { from: number; to: number }
 export interface Totals {
   seasons: number; titles: number; cups: number; wins: number; draws: number; losses: number; gf: number; ga: number;
@@ -72,12 +72,19 @@ export interface Diary {
   status(): Status;
   onChange(fn: () => void): () => void;
 }
+// The trophies' pictures (trophies.ts forPicture), or null: the picture without them.
+export interface Art {
+  trophyOf(comp: Named, league: boolean): unknown;          // what paint takes
+  paint(c: CanvasRenderingContext2D, trophy: unknown, x: number, y: number, size: number): void;
+  shelves(career: Career): { comp: Named; league: boolean; n: number }[];
+}
 export interface Share {
-  draw(canvas: HTMLCanvasElement, career: Career): unknown;
-  text(career: Career): string;
-  send(career: Career, how: { still: () => boolean; onLink: (url: string) => void }): Promise<void>;
-  save(career: Career): Promise<void>;
-  copy(career: Career): Promise<void>;
+  draw(canvas: HTMLCanvasElement, career: Career, art: Art | null): unknown;
+  text(career: Career, art: Art | null): string;
+  key(career: Career, art: Art | null): string;           // of the picture as it is drawn, its language too: another picture, another key
+  send(career: Career, how: { art: Art | null; still: () => boolean; onLink: (url: string) => void }): Promise<void>;
+  save(career: Career, art: Art | null): Promise<void>;
+  copy(career: Career, art: Art | null): Promise<void>;
 }
 export interface CareersPart { diary: Diary; share: Share; openReview(which: ReviewOf): void }
 

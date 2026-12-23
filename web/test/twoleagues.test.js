@@ -52,6 +52,16 @@ test('Brazil: was tells how the page before showed the finish, older the career\
   assert.notEqual(first.was.mark, s.mark(me(s)));
 });
 
+// Bahia: the big clubs join its championship for the second table of the spring. The game writes a finish of the first too.
+test('Brazil: a half without a match is no season: what the page before kept of it is the next half\'s, and so is the career\'s key', async () => {
+  const c = await open(brazil({ date: [2002, 200], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2002, 85, LEEDS, STATE, 3], [2002, 140, LEEDS, STATE, 2]] }], trophies: [],
+    tables: [...table(2001, STATE, 1, [18, 9, 5, 4, 28, 17, 32]), ...table(2002, STATE, 3, [0, 0, 0, 0, 0, 0, 0]), ...table(2002, STATE, 2, [10, 5, 5, 0, 15, 6, 20])], matches: [[STATE, LEEDS, YORK, 1, 1, 2002, 100]] }));
+  const [s, ...more] = finished(c);
+  assert.deepEqual([more.length, s.year, s.half, s.pos], [0, 2002, 2, 2]);
+  assert.deepEqual([s.was?.year, s.was?.pos, s.was?.live, s.was?.row?.gf], [2001, 3, true, 28], 'December to May of 2001 there, with the place of the first table');
+  assert.deepEqual(c.older(me(c)), { first: '2001/Leeds', mark: s.was.mark });
+});
+
 test('Brazil: the running season is the calendar year\'s; another nation\'s as before', async () => {
   const of = async (more) => { const c = await open(brazil(more)); return c.seasons(me(c)).filter((s) => s.running).map((s) => [s.year, s.was]); };
   const managers = [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2001, 311, LEEDS, NATIONAL, 3]] }], none = [{ ...managers[0], finishes: [] }];

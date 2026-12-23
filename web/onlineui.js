@@ -602,6 +602,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   }
   dialog?.addEventListener('close', () => clearTimeout(gamesTimer));
   if ($('online-close')) $('online-close').onclick = () => dialog.close();
+  dialog?.addEventListener('click', (e) => {            // a locked line's links (early.js), in every tab
+    if (e.target.closest('[data-early-signin]')) { dialog.close(); account.open(); }
+    else if (e.target.closest('.early-join')) account.waitForLegend();
+  });
   if ($('online-open')) { $('online-open').hidden = false; $('online-open').onclick = () => openPanel(hosted() ? 'play' : null); }
 
   function draw() {

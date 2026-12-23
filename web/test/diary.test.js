@@ -459,8 +459,8 @@ test('diary: Brazil: a season that ends in May of its own year has that year for
   const state = season(2002, { fin: [2002, 116], gf: 40, seed: 3 }), national = season(2002, { fin: [2002, 311], gf: 60, seed: 4 }), who = people([[1, 'Mats Ekberg', 60, 58, 400, 0]], { all: 60 });
   let rec = see(null, [state, national]); for (const s of [state, national]) rec = addPeople(rec, k(s), who).rec;
   const v = careerView(rec);
-  assert.deepEqual(v.seasons.map((s) => [s.label, s.topScorer.unsure]), [['2002/03', 'goals'], ['2002', 'goals']]);
-  assert.deepEqual(v.strip.map((x) => x.label), ['2002', '2002/03']);
+  assert.deepEqual(v.seasons.map((s) => [s.label, s.topScorer.unsure]), [['2002', 'goals'], ['2002', 'goals']]);
+  assert.deepEqual(v.strip.map((x) => x.label), ['2002', '2002']);
   assert.equal(v.hall.goals[0].goals, 58, 'counted once');
   // Two halves of a state, and the national league after them: the records are of all three.
   const h1 = season(2002, { fin: [2002, 72], gf: 20, seed: 5, half: 1 }), h2 = season(2002, { fin: [2002, 120], gf: 40, seed: 6, half: 2 });

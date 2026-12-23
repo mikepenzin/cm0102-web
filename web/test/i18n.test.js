@@ -2,7 +2,7 @@
 // language, the lookup with English as the floor, placeholders and plurals.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LANGUAGES, amountText, parseAmount, pickLanguage, priceText, useTable, t, tn } from '../i18n.js';
@@ -192,5 +192,18 @@ test('the shortlist button and the scout button have different words in every la
     const table = (await import(`../i18n-${code}.js`)).default;
     assert.notEqual(table['+ Shortlist'], table['+ Scout'], `${code}: both "${table['+ Scout']}"`);
     assert.notEqual(table['On shortlist ✓'], table['Scouting ✓'], `${code}: the pressed buttons`);
+  }
+});
+
+// A sentence that sends the player to a tab of Saved games names it with the tab's own words, in every language.
+test('a data set goes in the tab Databases: each text names the tab as its language does', async () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /id="tab-sets"[^>]*>Databases</);
+  for (const { code } of LANGUAGES.filter((l) => l.code !== 'en')) {
+    const { default: table } = await import(`../i18n-${code}.js`);
+    const naming = Object.keys(table).filter((k) => /in the tab Databases\b/.test(k));
+    assert.equal(naming.length, 4, `${code}: ${naming.length} texts name the tab`);
+    for (const k of naming) assert.ok(table[k].includes(` ${table.Databases}`), `${code}: ${table[k]}`);
+    assert.deepEqual(Object.keys(table).filter((k) => /under Data sets/.test(k)), [], code);
   }
 });
