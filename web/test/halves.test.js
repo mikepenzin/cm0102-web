@@ -10,7 +10,7 @@ import { memFS } from './memfs.mjs';
 import * as old from './old/yearledger-2026-12-22.mjs';
 import { createYearLedger, LEDGER_KEY } from '../yearbook.js';
 import { careersOf, yearSummary } from '../yearcard.js';
-import { careersOfYear, cleanLedger, emptyLedger, fill, mergeLedgers, record, sameLedger } from '../yearledger.js';
+import { careersOfYear, cleanLedger, emptyLedger, fill, mergeLedgers, record, sameLedger, wantsRead } from '../yearledger.js';
 
 const LEAGUE = HALVED, CUP = CUP2, MIKE = 'Mike Testa';
 export const careerOf = async (spec) => openCareer(new Blob([await builtSave(spec)]));
@@ -287,4 +287,22 @@ test('ledger: Argentina in January: a season that a page before could not read w
   await y.refresh();
   await y.fillFrom(await openCareer(new Blob([bytes])));
   assert.deepEqual(total(y), [1, 3, 20, ['2002 Argentine First Division']]);
+});
+
+test('ledger: a manager whose only finish is this autumn: the half\'s own matches and its title, when the kept ones are the same (C281)', async () => {
+  const spec = halves({ pos: [2, 3, 1], only: [2], titles: [[2003, LEEDS, YORK], [2003, YORK, LEEDS]] });
+  spec.tables = spec.tables.filter((r) => r[0] < 2002);
+  const there = (record) => ({ v: 1, careers: { 'Mike Testa|2002/Leeds': { r: {}, s: { '2002/Leeds': { d: '2026-12-10', f: { ...old.factsOf({ year: 2002, clubName: 'Leeds', compName: 'Argentine First Division', pos: 1 }), record } } } } } });
+  const c = await careerOf(spec), fresh = emptyLedger();
+  fill(fresh, careersOf(c), '2026-12-23');
+  assert.deepEqual(total({ ledger: fresh }), [1, 1, 4, ['2002 Argentine First Division']]);
+  for (const [record, right] of [[allWon(8, 20), total({ ledger: fresh })], [allWon(8, 21), [1, 1, 8, []]], [allWon(7, 19), [1, 1, 7, []]]]) {
+    const { seen, page } = await firstVisit(spec, there(record), { review: true });
+    assert.deepEqual([seen, total(page)], [Array(4).fill([1, 1]), right], JSON.stringify(record));
+  }
+});
+
+test('ledger: a season whose place was put right is asked for again, when it was not read whole', () => {
+  const e = { d: '2026-12-10', t: 1, f: { record: allWon(5) } };
+  assert.deepEqual([wantsRead(e, 5), wantsRead({ ...e, q: 6 }, 5), wantsRead({ ...e, q: 6, t: 2 }, 5)], [false, true, false]);
 });
