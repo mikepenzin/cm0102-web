@@ -5,7 +5,8 @@
 // Chromium at phone size, the processor slowed four times, the stand-in engine; the medians of fresh visits. That is a
 // stand-in for a mid-range phone, not one. Times are from the click to the frame that shows the screen; the longest stop is
 // the longest the page's thread, which the game and its sound share, was held meanwhile.
-//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile]
+//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile] [--install]
+//   --install: Install the game (web/app/src/install) in place of the sample screen
 //   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -19,7 +20,8 @@ const arg = (name, otherwise) => Number(process.argv.find((a) => a.startsWith(`-
 const VISITS = arg('visits', 5), SLOW = arg('slow', 4), MOBILE = process.argv.includes('--mobile');
 const LIMITS = { first: 600, again: 200, stop: 400 };
 // The screen measured: its button, its dialog, and what is there once it is drawn.
-const SCREEN = { open: '#sample-open', dialog: '#sample', ready: '#sample .cm-app td[data-raw]' };
+const SCREEN = process.argv.includes('--install') ? { open: '#help-install .install-go', dialog: '#install', ready: '#install .cm-app #install-steps' }
+  : { open: '#sample-open', dialog: '#sample', ready: '#sample .cm-app td[data-raw]' };
 const SETTINGS = { open: '#settings-open', dialog: '#account', ready: '#account[open] #settings-tabs' };
 
 // In the page: opens it, waits for the frame that shows it, closes it. { ms, stop }.
