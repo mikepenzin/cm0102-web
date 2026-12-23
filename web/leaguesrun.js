@@ -1,11 +1,11 @@
 // The engine's runs for "add leagues to a career" (docs/research/2026-12-23-add-leagues-stage2.md): each in a Worker of
 // its own (leaguesworker.js), one after the other, never beside an open game. An ended Worker holds no memory.
 import { engineUrl } from './engine.js';
+import { wrongLines } from './enginelog.js';
 
 const OPEN = ['wait screen:0x823950', '300 click 522 272', '600 click 662 524', 'wait setup'];
 const NEW = ['200 click 277 177', 'wait leagues', '200 click 705 572'];
 const LOAD = ['200 click 277 242', '600 click 445 257', '1000 click 705 573'];
-const FAULT = /recomp: .*FAULT.*|recomp: message box from .*/;
 
 // One run. info: files.json; chosen: the engine (engine.js pickEngine). run: { steps, env, options, save, want }.
 // stop: an AbortSignal, whose abort ends the Worker at once. Answers { files, memory, seconds, started, log }.
@@ -25,9 +25,8 @@ export function engineRun(info, chosen, { steps, env = {}, options = {}, save = 
       if (m.outside) { outside += m.bytes; log.push(`page: ${m.outside} read whole (${m.bytes} bytes)`); }
       if (m.error) fail(m.error);
       if (m.files) {
-        const missing = want.filter((n) => !m.files[n]?.length), wrong = log.find((l) => FAULT.test(l) && !l.includes('CD Not Required'));
-        if (!log.some((l) => /recomp: rules table: \d+ rows/.test(l))) fail('the engine had no rules table');
-        else if (wrong) fail(wrong);
+        const missing = want.filter((n) => !m.files[n]?.length), [wrong] = wrongLines(log);
+        if (wrong) fail(wrong);
         else if (missing.length) fail(`${missing.join(', ')}: not written (code ${m.code})`);
         else end(ok, { files: m.files, memory: m.memory, seconds: m.seconds, started, outside, log });
       }
