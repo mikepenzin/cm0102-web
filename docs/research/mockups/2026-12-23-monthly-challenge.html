@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Monthly challenge mockup</title>
+<style>
+  :root { --bg: #0b0d10; --panel: #151a20; --raised: #1d242c; --text: #e8ebef; --muted: #97a2af; --line: #29313b; --accent: #35b673; --accent-ink: #06140c; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  figure { margin: 0; } figcaption { margin: 0 0 8px; color: var(--muted); }
+  .dlg { width: 700px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; }
+  .phone { width: 390px; padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 20px; } h3 { margin: 0; font-size: 16px; font-weight: 650; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; color: var(--muted); }
+  .tabs span { padding: 8px 12px; } .tabs .on { color: var(--text); font-weight: 600; border-bottom: 2px solid var(--accent); }
+  .phone .tabs span { padding: 8px 6px; font-size: 13px; }
+  .badge { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #123524; color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .challenge { padding: 14px 16px; background: var(--raised); border-radius: 12px; }
+  .challenge p { margin: 6px 0 0; } .small { font-size: 13px; color: var(--muted); }
+  .mine { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+  button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--text); font: inherit; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .phone button { height: 44px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { padding: 8px 8px 8px 0; text-align: left; border-top: 1px solid var(--line); }
+  thead th { border-top: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
+  td:last-child, th:last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+  tr.me td { color: var(--accent); font-weight: 600; }
+  .car { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); margin-top: 14px; }
+</style>
+</head>
+<body>
+<figure>
+  <figcaption>A season that fits is in one of the player's careers</figcaption>
+  <div class="dlg">
+    <h2>Saved games</h2>
+    <div class="tabs"><span>Saves</span><span class="on">Careers</span><span>Tactics</span><span>Training</span><span>Searches</span><span>Printouts</span><span>Databases</span></div>
+    <div class="challenge">
+      <h3>December: up from the Conference<span class="badge">Early access</span></h3>
+      <p>Take a club of the English Conference and win promotion in your first season. Most points leads.</p>
+      <p class="small">New games of this month, until 3 January.</p>
+      <div class="mine">
+        <b>Your season fits: Harbour Town, 1st with 88 points</b>
+        <div class="row"><label><input type="checkbox" checked> I changed nothing in Squad Hub</label></div>
+        <div class="row"><label><input type="checkbox"> Show my name as Anna T.</label></div>
+        <div class="row"><button class="primary">Send my result</button><span class="small">Your save stays on this device.</span></div>
+      </div>
+    </div>
+    <div class="car"><div><b>Anna Testa</b><div class="small">Harbour Town 2001–2002 · 1 season · 1 title</div></div><button>Open</button></div>
+  </div>
+</figure>
+<figure>
+  <figcaption>On a phone, after sending: the list</figcaption>
+  <div class="dlg phone">
+    <h2>Saved games</h2>
+    <div class="tabs"><span>Saves</span><span class="on">Careers</span><span>Tactics</span><span>Training</span><span>Searches</span><span>Printouts</span><span>Databases</span></div>
+    <div class="challenge">
+      <h3>December: up from the Conference</h3>
+      <p class="small">Results come from the players' own saves. We can't see changes made to a save.</p>
+      <table>
+        <thead><tr><th>Player</th><th>Club</th><th>Points</th></tr></thead>
+        <tbody>
+          <tr><td>Marek K.</td><td>Milltown Rovers</td><td>94</td></tr>
+          <tr class="me"><td>You</td><td>Harbour Town</td><td>88</td></tr>
+          <tr><td>A player</td><td>Eastgate</td><td>85</td></tr>
+          <tr><td>Sofia R.</td><td>Harbour Town</td><td>81</td></tr>
+        </tbody>
+      </table>
+      <div class="row"><button>Take my result back</button></div>
+    </div>
+  </div>
+</figure>
+</body>
+</html>
