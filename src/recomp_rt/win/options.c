@@ -156,6 +156,24 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each build of the match screen (quick_result.c): off, the screen is the original's, without the button. */
     [OPT_QUICK_RESULT_BUTTON] = {"quick_result_button", KIND_SWITCH, "on", NULL,
         "quick_result_button = off takes the Quick Result button off the match screen, so it cannot be pressed by accident; the match is played with Kick Off, as in the original. on shows it before kick off (Bosman Edition 0.8.0). It applies when the match screen is built next. The game itself plays the same."},
+    /* Read at each choice of Compare Players in a profile's Action menu (compare_ask.c). */
+    [OPT_COMPARE_WITHOUT_ASKING] = {"compare_without_asking", KIND_SWITCH, "off", NULL,
+        "compare_without_asking = on sets a player as player 1 or 2 of the comparison at once when you choose it under Compare Players in his Action menu. off asks first, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
+    /* Read at each build of the bid screen and of Set Transfer Status (bid_list.c). */
+    [OPT_MORE_OFFER_AMOUNTS] = {"more_offer_amounts", KIND_SWITCH, "off", NULL,
+        "more_offer_amounts = on adds 125, 150 and 175 million to the lists of amounts of a bid, and gives the Asking Price list of Set Transfer Status the same long list (up to 175 million instead of 20). off keeps the lists as they are. In an online game the host's setting holds for every manager."},
+    /* Read at each label of an attribute (columns.c, compare.c; attr_display.h). */
+    [OPT_ATTRIBUTE_DISPLAY] = {"attribute_display", KIND_ENUM, "numbers", "numbers|stars|hidden",
+        "attribute_display = stars shows attributes as one to five stars (1 to 4 is one star, 17 to 20 five) instead of numbers, and hidden shows none of them, only a dash, for a harder game: on profiles, squad lists, the player search, training and the comparison. A chairman's numbers stay. A list still sorts by the values, and the site's Squad Hub keeps its numbers. numbers is the original's. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
+    /* Read at each build of a player's Transfer tab (future_line.c). */
+    [OPT_CLEAR_FUTURE_LINE] = {"clear_future_line", KIND_SWITCH, "off", NULL,
+        "clear_future_line = on draws the line of a player's Future (his Transfer tab) that names a team mate like the other lines, without the darker band and the thicker letters. off keeps the original's. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
+    /* Read at each build of the tactics screen (columns.c). */
+    [OPT_TACTICS_POSITIONS] = {"tactics_positions", KIND_SWITCH, "off", NULL,
+        "tactics_positions = on shows each player's position(s) on the tactics screen in every entry of its View menu (Goals, Form, Average Rating, Passing, Tackling and the rest), between his name and the value; off shows them in Position(s), and where match_columns shows them. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
+    /* Read at each build of the match screen and of a past match's screen (scoreboard.c). */
+    [OPT_MIDDLE_SCORES] = {"middle_scores", KIND_SWITCH, "off", NULL,
+        "middle_scores = on puts the two scores at the top of the match screens side by side in the middle, between the names of the teams; off keeps each score at the right end of its team's name, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

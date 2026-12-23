@@ -84,9 +84,27 @@ export const FEATURES = [
   { key: 'quick-result-button', name: 'Option: Quick Result button',
     title: 'Quick Result button', where: 'patches',
     line: 'Turn off the Quick Result button of the match screen, so it is not pressed by accident. On by default.' },
+  { key: 'tactics-positions', name: 'Option: positions in every tactics view',
+    title: 'Positions in tactics', where: 'patches',
+    line: "Each player's position in every view of the tactics screen. Off by default." },
+  { key: 'middle-scores', name: 'Option: scores in the middle',
+    title: 'Scores in the middle', where: 'patches',
+    line: 'The two scores of a match side by side, between the names of the teams. Off by default.' },
   { key: 'history-appearances', name: 'Option: history appearances',
     title: 'History appearances', where: 'patches',
     line: "A player's appearances on Player History as one number, or league games only. Starts (subs) by default." },
+  { key: 'compare-without-asking', name: 'Option: compare without asking',
+    title: 'Compare without asking', where: 'patches',
+    line: 'Compare Players sets a player at once, without the question. Off by default.' },
+  { key: 'attribute-display', name: 'Option: show attributes as numbers, stars or hidden',
+    title: 'Show attributes as', where: 'patches',
+    line: 'Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values. In an online game it works for the host only.' },
+  { key: 'clear-future-line', name: 'Option: clear Future line',
+    title: 'Clear Future line', where: 'patches',
+    line: "A player's Future line about a team mate, drawn like the other lines. Off by default." },
+  { key: 'more-offer-amounts', name: 'Option: more offer amounts',
+    title: 'More offer amounts', where: 'patches',
+    line: "Bids up to 175m, and the same long list for an asking price. Off by default. In an online game the host's setting holds for everyone." },
   { key: 'squad-size-limit', name: 'Option: squad size limit',
     title: 'Squad size limit', where: 'patches',
     line: 'Up to 60 or 75 players in your club\'s squad, chosen for each new game. 50 by default.' },
@@ -137,6 +155,9 @@ export const FEATURES = [
   { key: 'my-reports', name: 'Your reports in Help',
     title: 'Your reports', where: 'my-reports',
     line: 'What you sent to the developer, and how each report stands.' },                 // Help, under the answers: the reports this player sent, with their state (myreports.js)
+  { key: 'install-app', name: 'Install the game as an app',
+    title: 'Install the game', where: 'install',
+    line: 'Put the game on your home screen or among your apps. It opens without the browser\'s bars.' },   // Help, As an app, and the browser tip on a phone: Install the game; the steps; the icon's shortcuts (install.js)
   // Everyone's from the first day (everyone: true): no day, no gate, never locked; the line records it and its check.
   { key: 'year-story', name: 'Your 2026 in CM: the year story', everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
   { key: 'year-invite', name: 'Your 2026 in CM: the invite before the game', everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)

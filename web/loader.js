@@ -7,8 +7,9 @@
 // has the messages and the small helpers.
 import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
+import { KEY as INSTALL_KEY, mountInstall, shortcutOf, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -344,9 +345,34 @@ function mountStatsChoice(info) {
 // Download all from the move card (move.js exportFiles): the game's Saved games are not there when the game no longer
 // runs at the old address, or a move failed. Zips of at most 3.5 GB (saves.js zipParts), each written from the stored
 // Blobs (zip.js zipOfBlobs), so no save is read into memory whole.
-async function downloadAllHere() {
-  const files = await exportFiles();
-  if (!files.length) { toast(t('This browser keeps no saves at this address.')); return; }
+// While the game runs in this tab its folder comes first: a save that the browser did not store is only there (review
+// C415). What the storage has beyond it comes too (a folder that was not read). Resolves to the names of the files left out.
+const folderHere = () => (running && !handedOver ? window.Module?.FS : null);
+async function filesHere() {
+  const FS = folderHere(), { entries, lost } = FS ? await blobsOf(FS, allFiles(FS), log) : { entries: [], lost: [] };
+  const stored = exportFiles(indexedDB, { skip: new Set([...entries.map((f) => f.name), ...lost]), lost });
+  if (!FS) return { files: await stored, lost };
+  // Without an answer the folder is all there is: whole only when it was read and the vault, where the saves are, is on.
+  const more = await Promise.race([stored, new Promise((r, no) => { setTimeout(() => no(new Error('no answer in 20 s')), 20000); })])
+    .catch((e) => { log(`page: Download all: the browser's storage did not answer: ${e.message}`); return null; });
+  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !(folderRead && vaultMode === 'on') };
+}
+// The same counted, as the zip will have them ({ saves, older, sets }), or null: nothing known.
+async function countHere() {
+  const FS = folderHere(), names = FS ? allFiles(FS).map((f) => f.name) : [];
+  const stored = exportFiles(indexedDB, { skip: new Set(names), read: false }).then((l) => l.map((f) => f.name));
+  const more = FS ? await Promise.race([stored.catch(() => []), new Promise((r) => { setTimeout(() => r([]), 1500); })]) : await stored.catch(() => null);
+  if (!more) return null;
+  const { saves, older, sets } = moveSummary([...names, ...more].map((n) => `/user/${n}`));
+  return { saves, older, sets };
+}
+// Resolves to what the player must know of it, as sentences: what is missing from the zip and why. None: all is in it.
+async function downloadAllHere(from = 'the move card') {
+  const { files, lost, unsure } = await filesHere();
+  const said = [lost.length ? t('Left out, because the browser\'s storage no longer has them: {names}.', { names: lost.join(', ') }) : null,
+    unsure ? t('The browser\'s storage did not answer: saves that are only there may be missing from the zip.') : null].filter(Boolean);
+  if (!files.length && said.length) return said;
+  if (!files.length) { toast(t('This browser keeps no saves at this address.')); return said; }
   const parts = zipParts(files), day = new Date().toISOString().slice(0, 10);
   for (let i = 0; i < parts.length; i++) {
     const zip = await zipOfBlobs(parts[i].map((f) => ({ name: f.name, blob: f.blob })));
@@ -356,7 +382,10 @@ async function downloadAllHere() {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
   }
-  log(`page: the move card: Download all, ${files.length} files in ${parts.length} zip${parts.length > 1 ? 's' : ''}`);
+  log(`page: ${from}: Download all, ${files.length} files in ${parts.length} zip${parts.length > 1 ? 's' : ''}${lost.length ? `, ${lost.length} left out` : ''}`);
+  // One press, more than one file: a browser may ask before the second, or drop it.
+  if (parts.length > 1) said.push(t('{n} zips were made, each with its number in the name: check that all of them arrived.', { n: parts.length }));
+  return said;
 }
 
 // The move to the new address (move.js; docs/specs/2026-11-29-move-to-cm0102-app-spec.md). The old address shows the
@@ -458,7 +487,7 @@ async function moveStep(info) {
       ${phase === 'notice' ? `<button id="move-later">${esc(t('Later'))}</button>` : ''}</div>`);
   const wire = () => {
     on('move-go', start); on('move-there', goThere); on('move-later', later);
-    on('move-download', () => downloadAllHere().catch((e) => { log(`page: the move card: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); }));
+    on('move-download', () => downloadAllHere().then((said) => { if (said.length) toast(said.join(' '), { kind: 'bad', ms: 12000 }); }).catch((e) => { log(`page: the move card: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); }));
   };
   async function start() {
     if (running && !confirm(t('Save your game first: the move copies what is saved. Move now?'))) return;
@@ -740,7 +769,7 @@ const featureAccess = (key) => {
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
-const appPage = { get careers() { return careersPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
@@ -749,6 +778,53 @@ const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, get: (u
 // New version before the engine runs (an Angular screen offers it there too): nothing to store, the page loads again. The
 // set-up after the start puts its own in this place.
 $('update').onclick = () => { leaving = true; location.reload(); };
+// The site as an app (install.js): the way in is in Help, As an app, and on a phone's browser tip; the steps are an Angular
+// screen. The saves are counted where they are stored, so the count is right before the game runs too.
+const asApp = mountInstall({ storage: (() => { try { return localStorage; } catch { return null; } })(), access: () => featureAccess(INSTALL_KEY), ready: account.ready, log,
+  asking: () => { if (playing()) toast(t('A game is running: save it in the game before you open the app.'), { ms: 9000 }); },
+  steps: () => { $('help').close(); appScreens.open('install'); } });
+// A game in play: installing does not stop it, but only a save goes along.
+const playing = () => running && Boolean(window.Module?._rt_web_in_game?.());
+const installPart = { now: asApp.now, playing, onChange: asApp.onChange, ask: asApp.go, host: location.host,
+  saves: countHere,
+  size: async () => { const n = (await appInfo)?.totalBytes; return n ? mb(n) : null; },
+  downloadAll: async () => { if (running) await storeEverything().catch(() => {}); return downloadAllHere('install'); } };
+asApp.drawInto($('help-install'), { lines: true });
+// Beside "Safari deletes these saves after 7 days without a visit": the way out, where it is one. An app on the Home Screen
+// of an iPhone or iPad is exempt (webkit.org, Tracking Prevention); of a Mac's Dock WebKit does not say so.
+asApp.drawInto($('saves-install'), { only: 'ios-safari', link: true });
+onLanguage(asApp.refresh);
+account.onAccountChange(asApp.refresh);
+asApp.onChange(() => { $('install-badge').innerHTML = featureAccess(INSTALL_KEY).badge; });
+$('help-install').addEventListener('click', (e) => {
+  if (e.target.closest('[data-early-signin]')) { $('help').close(); account.open(); } else if (e.target.closest('.early-join')) account.waitForLegend();
+});
+const helpAt = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
+// The icon's shortcuts (install.js shortcutOf, manifest.webmanifest): their window, once the game runs in this tab and
+// nothing else is open. Nobody pressed anything on this page yet and any site can link here, so it is a window, no more.
+async function openShortcut(player) {
+  const to = shortcutOf(location.search);
+  if (!to) return;
+  try { history.replaceState(history.state, '', `${location.pathname}${withoutShortcut(location.search)}${location.hash}`); } catch { /* the address keeps it */ }
+  await Promise.race([account.ready?.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+  while (tour.open || document.querySelector('dialog[open]')) {
+    if (playing()) return;                               // a game began behind it: no window over that
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  if (!running || handedOver) return;
+  log(`page: opened with the icon's shortcut ${to}`);
+  if (featureAccess(INSTALL_KEY).state === 'locked') { helpAt('help-install'); return; }
+  if (to === 'online' && onlineUi) { $('online-open').click(); return; }
+  if (to !== 'continue') { $('saves-open').click(); return; }
+  const last = listSaves(window.Module.FS).saves[0];
+  if (!last || !player.can()) { $('saves-open').click(); return; }
+  $('continue-name').textContent = last.name;
+  $('continue-when').textContent = last.mtime.toLocaleString(language() === 'en' ? undefined : language(), { dateStyle: 'medium', timeStyle: 'short' });
+  $('continue-no').onclick = () => $('continue').close();
+  $('continue-saves').onclick = () => { $('continue').close(); $('saves-open').click(); };
+  $('continue-go').onclick = () => { $('continue').close(); player.play(last.name); };
+  openModal($('continue'));
+}
 openCareers = () => { if (careersPart && !$('careers').querySelector('.cm-app')) appScreens.open('careers', { host: $('careers') }); };
 closeCareers = () => appScreens.close($('careers'));
 // Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in
@@ -1079,6 +1155,7 @@ function cloudHintOnce() {
   setTimeout(() => toast(account.me?.user ? t('{hint} See your name, top right.', { hint }) : t('{hint} See Sign in, top right.', { hint }), { ms: 9000 }), 2500);
 }
 $('help-close').onclick = () => $('help').close();
+$('install-close').onclick = () => $('install').close();
 // Replay the start (the owner's beta): on the preview, an admin replays the first start once, as a returning player
 // (What's new with the latest release, then the start box and the cards) or as a new player (no panel, then the tour).
 // Help sets it for the next visit (sessionStorage, read once here) after clearing this site's markers of the start;
@@ -1157,10 +1234,9 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
   onChange: () => { cards.refresh(); tryTour(); },
   showMe: (where) => {
     log(`page: what's new: Show me ${where}`);
-    const help = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), careers: () => { $('saves-open').click(); showSavesTab('careers'); }, options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), 'my-reports': () => help('help-myreports'), yearcard: openYearCard })[where]?.();
+      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => helpAt('help-pinch'), 'my-reports': () => helpAt('help-myreports'), install: () => helpAt('help-install'), yearcard: openYearCard })[where]?.();
   } });
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
 // the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
@@ -2615,6 +2691,7 @@ function runEngine(files, info) {
           });
         }
         player.resume();                                 // a Play that restarted the game: the save it asked for
+        openShortcut(player).catch((err) => log(`page: the shortcut: ${err?.message ?? err}`));
       } catch (e) {
         if (e?.name !== 'ExitStatus' && e?.name !== 'EngineLetGo') { running = false; logStack(e); fail({ key: 'The game stopped' }, String(e)); }
       }
@@ -3037,7 +3114,7 @@ function mountOnline(info) {
   if (joinCode && online.invite(joinCode, { open: fromOpen })) log(`page: online: the invite ${joinCode}${fromOpen ? ' (Open games)' : ''}${changed ? '' : ', carried over the restart'}`);
   // A phone hosts only with online-phone-host (phonehost.js, an experiment): the screen kept on, and the game saved when
   // the host leaves the page, then stored at once (a phone stops the page soon after).
-  if (info.online) onlineUi = mountOnlineUi({ online, account, joinCode, backTo: back, toast, log, onPageKey, isRunning: () => running,
+  if (info.online) onlineUi = mountOnlineUi({ online, account, joinCode, backTo: back, install: asApp, toast, log, onPageKey, isRunning: () => running,
     phone: phoneKind(navigator.userAgent, navigator.maxTouchPoints ?? 0),
     onSaved: () => {
       sync();
