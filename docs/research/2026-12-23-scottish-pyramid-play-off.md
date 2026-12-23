@@ -59,3 +59,22 @@ outcomes). 2019/20 has none (rules row sco-149).
 | 0x689c80 | the promotion chain of a pair of divisions; the change of clubs comes after the pair League One and League Two |
 | 0x6831a0, 0x6830b0 | `League::relegate_club_to_division` and `move_club_to_division`. The first tests for a person's club (0x600a50) and ends the job (`remove_club_manager` 0x69b790) when the new division is not played |
 | 0x90cfc0 | the game's random number, 16 bits |
+
+## Played (the native program, Scotland, the player on holiday)
+
+| Data and start | Seasons | Clubs of League Two | The 10th went out | Box |
+|---|---|---|---|---|
+| October 2014, 2014/15 | 7, none in 2019/20 | 10 each year | 1 of 6 play-offs | none |
+| October 2021, 2021/22 | 7 | 10 each year | 3 of 7 | none |
+| October 2026, 2026/27 | 4 | 10 each year | 3 of 4 | none |
+
+The 2014 run was played before the squads counted in the draw of the clubs.
+
+- **A person's club.** A test switch put it in 10th place (`RECOMP_TEST_SCO_PYRAMID=human`); it lost the final on the pitch.
+  At the season change: news "East Stirlingshire manager Test Smoke sacked", the history line "Sacked as manager of East
+  Stirlingshire", then "Unemployed". The job list is open and a vacant club offers Apply for Job. The club has no fixtures in
+  the next season. The game went on for two more seasons. The news of the season change says who took the place.
+- **A save during the play-off** (made between the draw and the final) loads, and the final is played on its day. A save
+  between the final and the season change loads, and the clubs change places.
+- **Same save.** Rules off, a new game over a whole season: all 123 parts equal to main's. A game made by main with changing
+  rules on, saved in spring 2015 and played past the season change: all 126 parts equal, and its 10th stays.
