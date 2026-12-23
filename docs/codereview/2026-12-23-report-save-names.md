@@ -86,6 +86,13 @@ Read, and the author's test run. A beginning that is already stored cannot be kn
 - Severity: P3. It is so on main today, and I missed it in the first round. How sure: the redaction by a run, the lines by reading.
 - Fix: patterns beside the others: `options box: … ping ` and `options box: Kick …`. "New manager" may stay.
 
+### Fix agent answer
+
+Taken. Fixed in 53380296: two patterns beside the others, for the ping line and the Kick lines (the question, and yes, no, gone
+already). The ping, "New manager" and how the Kick ended stay. The lines are in reportnames.test.js (failed first), so scrub-reports.mjs
+and older reports as they are shown are covered as well. I read the engine's other lines of online play (net_*.c, invite.c): no other
+prints a manager's name.
+
 ## Points looked at, no finding
 
 - **The two leaks of the branch are closed.** Host again and Resume name nothing, and no other line of onlineui.js or online.js does (a game's code is not a name). A second and third save in one line go, known to the page or not.
