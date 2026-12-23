@@ -55,7 +55,7 @@ const visit = async (label, dev, who, fn, { file = 'Turin.sav', option = null, l
     check(`${label}: no error on the page`, wrong.length === 0, wrong.join('\n'));
   } catch (e) { check(`${label}: ran to its end`, false, e.message.split('\n').slice(0, 6).join(' | ')); } finally { await ctx.close(); }
 };
-const SQUAD = '#editor-planner hub-planner-squad', group = (key) => `#editor-planner [data-group="${key}"]`;
+const SQUAD = '#editor-planner hub-planner-squad .lines', group = (key) => `#editor-planner [data-group="${key}"]`;
 const player = (p, name) => p.locator('#editor-planner .player', { hasText: name });
 
 const legend = () => visit('Club Legend', LAPTOP, me('legend', true), async (p) => {
@@ -108,6 +108,30 @@ const legend = () => visit('Club Legend', LAPTOP, me('legend', true), async (p) 
   const name = await p.evaluate(() => document.activeElement?.querySelector('b')?.textContent);
   await p.keyboard.press('Enter');
   check('Tab goes on to the players, Enter opens one', name === 'Tom Middle' && await there(p, '#editor-form [data-f="ca"]') && /Tom Middle/.test(await text(p, '#editor-form')), name);
+});
+
+// The first opening, picture by picture: the frame with its reading line, the gaps, the positions; nothing on screen moves.
+// The row of tabs is Squad Hub's own: the chosen tab is bold, so where the font has a true bold its neighbours move a little.
+const opening = (dev, label) => visit(label, dev, me('legend', false), async (p) => {
+  await there(p, SQUAD);
+  await p.click('#editor-tab-players');
+  const { steps, moved } = await p.evaluate(() => new Promise((done) => {
+    const steps = [], moved = [], el = document.getElementById('editor-planner');
+    let left = 90;
+    const at = (r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(' ');
+    const name = (n) => { const e = n?.nodeType === 3 ? n.parentElement : n; return e ? `${e.nodeName.toLowerCase()}${e.id ? `#${e.id}` : ''} "${e.textContent.trim().slice(0, 30)}"` : 'gone'; };
+    const tabs = document.getElementById('editor-tabs').getBoundingClientRect(), inTabs = (r) => r.top >= tabs.top - 1 && r.bottom <= tabs.bottom + 1;
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.sources.length || !e.sources.every((x) => inTabs(x.previousRect) && inTabs(x.currentRect))) moved.push(`${steps.at(-1) ?? 'before'}, ${e.value.toFixed(6)}: ${e.sources.map((x) => `${name(x.node)} from ${at(x.previousRect)} to ${at(x.currentRect)}`).join('; ')}`); }).observe({ type: 'layout-shift' });
+    const look = () => {
+      const now = el.querySelector('.player') ? 'positions' : el.querySelector('#planner-gaps') ? 'gaps' : el.querySelector('header') && el.querySelector('[role=status]') ? 'reading' : '';
+      if (now && now !== steps.at(-1)) steps.push(now);
+      if (left--) requestAnimationFrame(look); else done({ steps, moved });
+    };
+    document.getElementById('editor-tab-planner').click();
+    requestAnimationFrame(look);
+  }));
+  check(`${label}: the frame at once, then the gaps, then the positions`, steps.join() === 'reading,gaps,positions', steps);
+  check(`${label}: nothing on screen moves`, moved.length === 0, moved);
 });
 
 const others = () => visit('before the day', LAPTOP, me('free', true), async (p, { account }) => {
@@ -203,7 +227,7 @@ const phone = () => visit('a phone', devices['iPhone 15'], me('legend', true), a
   check('a tap opens his form', await there(p, '#editor-form [data-f="ca"]') && await p.isVisible('#editor-form'));
 });
 
-await Promise.all([legend(), others(), membership(), hidden(), two(), phone(), marked()]);
+await Promise.all([legend(), others(), membership(), hidden(), two(), phone(), marked(), opening(LAPTOP, 'the first opening'), opening(devices['iPhone 15'], 'the first opening on a phone')]);
 await Promise.all(['de', 'fr', 'es', 'nl'].map(inLanguage));
 await browser.close();
 await site.close();

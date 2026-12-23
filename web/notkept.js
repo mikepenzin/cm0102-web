@@ -79,6 +79,38 @@ export function storageOpens({ idb = globalThis.indexedDB, ms = 2000 } = {}) {
   });
 }
 
+// The browser's promise to keep the site's storage (saves and game files) when the disk runs low. Most browsers decide by
+// themselves and are asked at the start. asks: Firefox puts the question to the player, and says nothing until they answer:
+// so it comes with the first save of the visit, and not over a game in full screen (inFull; onLeave(f): f once, when the
+// player leaves it). The start never waits longer than ms. onAnswer(kept): an answer after start() gave its own.
+const PROMISED = 'kept', NOT_PROMISED = 'may be cleared when the disk is nearly full';
+export function keepAsk({ storage = globalThis.navigator?.storage, asks = false, ms = 2000, inFull = () => false, onLeave = () => {}, onAnswer = () => {} } = {}) {
+  let kept = 'unknown', asked = false, begun = false;
+  const answer = (yes) => { kept = yes ? PROMISED : NOT_PROMISED; if (begun) onAnswer(kept); };
+  const ask = async () => { try { answer(await storage.persist()); } catch { /* as it was */ } };
+  const read = async () => {
+    try {
+      if (!storage?.persist) return;
+      const had = await storage.persisted();
+      if (had || asks) answer(had); else await ask();
+    } catch { /* unknown */ }
+  };
+  return {
+    // 'kept', 'may be cleared when the disk is nearly full' or 'unknown'.
+    async start() {
+      await Promise.race([read(), new Promise((r) => { setTimeout(r, ms); })]);
+      begun = true;
+      return kept;
+    },
+    // A save of the player's has reached the storage.
+    saved() {
+      if (!asks || asked || !storage?.persist || kept === PROMISED) return;
+      asked = true;
+      if (inFull()) onLeave(ask); else void ask();
+    },
+  };
+}
+
 // The reason and a line with Download for each save. t: the page's translation; esc: escapes HTML.
 const WHY = {
   full: { key: 'The disk, or the room the browser gives this site, is full.' },
