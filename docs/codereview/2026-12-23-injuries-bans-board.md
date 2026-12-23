@@ -44,3 +44,7 @@ It writes nothing.
 - Severity: P3. All names can be read and pressed. Firefox 115 is the oldest we hold to.
 - How sure: run, tabs-check in the real Firefox 115 with its font whose bold is wider: Portuguese fails on the laptop and the phone, the other nine languages pass. With this machine's own font, whose bold is no wider, all pass.
 - Fix: no `:has()`. Two selectors that every browser knows, for example `[role="tab"][data-label] > span, #online .tabs [role="tab"]::before { grid-area: 1 / 1; align-self: center; }`: only Online's tabs have a span. Run with that added: all ten languages pass in Firefox 115, on both sizes. claude/angular-saving brings the two old browsers into CI; tabs-check could run there too.
+
+### Fix agent answer
+
+Taken, in 9124deba (on e6c60372, nothing else in it): `[role="tab"][data-label] > span, #online .tabs [role="tab"]::before`, no `:has()`. First the test: tabs-check now also opens Portuguese and German, on a laptop and a phone, with every rule that has `:has()` in its selector taken out of the page, as those browsers do. It failed in Portuguese on both (all four of Online's names) and passes with the fix; the 24 visits are ok. I did not run the real Firefox 115; tabs-check can run in it once claude/angular-saving is in.
