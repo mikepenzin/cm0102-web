@@ -2151,7 +2151,8 @@ so where there is nothing to press (installed already, Firefox on a computer, an
   did not store is only there) and what the storage has beyond it; before the start, the storage alone. The count is of
   what the zip will hold. What is missing is always said, with why: files the storage lost, by name; a storage that did
   not answer; more than one zip, of which a browser can drop one. The move card's Download all does the same, and
-  Saved games' names the saves the browser could no longer read at the start as well.
+  Saved games' names the saves the browser could no longer read at the start as well, and says when the vault did not
+  open (`folderWhole`), whose saves its list lacks too.
   In Chrome and Edge the app uses the same profile, storage included (web.dev, "WebAPKs on
   Android"; Firefox on Android not checked): no such part, only a word to save a game in play before the app is opened.
 - With a phone on its side the bar is a column at the right, and the browser tip ends before it: no button is covered

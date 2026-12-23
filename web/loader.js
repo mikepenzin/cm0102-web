@@ -352,10 +352,10 @@ async function filesHere() {
   const FS = folderHere(), { entries, lost } = FS ? await blobsOf(FS, allFiles(FS), log) : { entries: [], lost: [] };
   const stored = exportFiles(indexedDB, { skip: new Set([...entries.map((f) => f.name), ...lost]), lost });
   if (!FS) return { files: await stored, lost };
-  // Without an answer the folder is all there is: whole only when it was read and the vault, where the saves are, is on.
+  // Without an answer the folder is all there is.
   const more = await Promise.race([stored, new Promise((r, no) => { setTimeout(() => no(new Error('no answer in 20 s')), 20000); })])
     .catch((e) => { log(`page: Download all: the browser's storage did not answer: ${e.message}`); return null; });
-  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !(folderRead && vaultMode === 'on') };
+  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !folderWhole() };
 }
 // The same counted, as the zip will have them ({ saves, older, sets }), or null: nothing known.
 async function countHere() {
@@ -1901,6 +1901,10 @@ function writeFolder(FS) {
 // storage until the game opens one, not in the page's memory. vaultMode: 'on', 'restore' (the vault cannot run here;
 // files that an earlier visit put in it come back into the user folder) or 'off'.
 let vault = null, vaultMode = 'off', vaultOpened = false;
+// The vault's files did not get into the game's folder: it did not open at the start, or they did not come back.
+let vaultAway = false;
+// The folder holds every file that the browser keeps: else Download all says that some may be missing (review C418).
+const folderWhole = () => folderRead && !vaultAway;
 
 async function prepareVault(hooked) {
   if (!vault) return;
@@ -1918,6 +1922,7 @@ async function prepareVault(hooked) {
     log(`page: the vault is off: ${e?.message ?? e}`);
     vault.stop();
     vaultMode = vaultOpened ? 'restore' : 'off';
+    vaultAway = !vaultOpened;
   }
 }
 
@@ -1980,7 +1985,7 @@ async function finishVault(FS) {
       }
       useLost(vault);
       unreadableNotice();
-    } catch (e) { log(`page: the vault's files did not come back: ${e?.message ?? e}`); }
+    } catch (e) { vaultAway = true; log(`page: the vault's files did not come back: ${e?.message ?? e}`); }
   }
 }
 
@@ -2591,7 +2596,7 @@ function runEngine(files, info) {
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       const savesPanel = mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
-        review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
+        whole: folderWhole, review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
