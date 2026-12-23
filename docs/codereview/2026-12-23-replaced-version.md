@@ -1,0 +1,87 @@
+# The version that a later save goes over: claude/replaced-version-kept and claude/replaced-version-menu
+
+## claude/replaced-version-kept 0ad45afa
+
+Reviewed 23 December 2026, 0ad45afa against c6731c18 (cloud-stall, on main by now). Players' saves: the full depth.
+
+**Verdict: not ready. C423 loses the very version that the branch promises to keep.**
+
+### C423 (high): when the store's answer to the write is lost, the kept version is deleted, and it is gone everywhere
+
+`web/cloud.mjs`, `writeOver`: `finally { if (!done) await s3.delete(copy) }`. `done` is only true when the write ran to its
+end. An error does not say that the write did not happen: the store can have the new version and the server only miss the
+answer, or fail at a step after it. Then the cloud has the new version and the copy of the old one is deleted.
+
+Run with the branch's own two devices (twodevices.mjs): the phone's evening is version 2, the laptop's later save is version
+3. One single failure, then every sync runs again without any:
+
+| One failure | Way | Left in the cloud and on both devices |
+| --- | --- | --- |
+| `head` after the write (`placed`) | direct | version 3, twice; no kept copy |
+| the answer of the copy to the save's place is lost | direct | the same |
+| the delete of the upload after the write | direct | the same |
+| the answer of the put is lost | through the server | the same |
+
+Version 2 is gone in all four, from the phone too: its next sync brought version 3. The player is told "Career.sav was also
+saved on another device. That version is kept as Career (other device).sav", and that file is their own version 3 (C424).
+
+Asked: delete the copy only when it is certain that nothing was written over: `write` came back with a refusal (409, 422,
+507), or a fresh `head` still shows the version of before (its etag is the base). When the head cannot tell, keep the
+copy: one too many costs nothing, as it goes after 30 days or by the limits. A test for each row above. The test "the write
+fails after the copy" throws before the request goes, so it does not see this.
+Sure: yes, run.
+
+### C424 (medium, the page's part was there before): after a lost answer the player's own save is called the other device's
+
+`web/account.js`, `send` and `keepBoth`. The upload arrives, the page misses the answer and tries again; its base is old by
+then, so the server says 409 with the cloud's version, which is the page's own. `keepBoth` brings it down as "Career (other
+device).sav" and says that this is the other device's version. Run on 0ad45afa, direct and through the server: the server
+had kept version 2 properly, but the player gets a second copy of version 3 under that name, and no word of the 30 days.
+With this branch that matters more than before: the player believes they have the other version, and lets the 30 days pass.
+Asked: when the 409's cloud version has the fingerprint (`sha`) of what was just sent, it is the upload that arrived: settle
+it, and show the line of the kept version if one was kept (the server can say so in the 409).
+Sure: yes, run. That it is older than this branch I read in the code (the 409's handling did not change), not run on main.
+
+### C425 (low, for the owner): the privacy page does not name these copies
+
+privacy.html, "Cloud saves", says that deleted cloud saves may stay in our backups for up to 30 days. A version that a later
+save goes over is not a deleted save. One more half sentence would cover it.
+
+### C426 (medium): Restore can write over a save that is uploaded at that moment
+
+Found by the owner on claude/replaced-version-menu (`bringBack`); the same gap is here in `restoreBackup`, for the admin's
+Restore only: it lists the names, looks with `head`, then copies, outside the turn of that save. An upload of "<name> (other
+device).sav" between the look and the copy is written over, without a trace. Asked: choose the name, look again and copy
+inside the turn of the destination's own key, and take the next name when it is taken by then.
+
+The other writers to `saves/<id>/` outside a save's turn, looked for at the orchestrator's request:
+
+- `restoreBackup`, also for the backup of a deletion (each file under its own name: `head`, then copy). The window was accepted
+  in C220, before there were turns; now the same turn closes it within one server. The admin page and the MCP's restore both
+  come through this one function.
+- `dropCloudFiles` (Cloud Saves ended, Christmas over): copies all, then deletes all, with no turn. A save that arrives after
+  its copy and before its delete goes without a backup. It needs an upload that began before the membership ended, so it is
+  rare; the turn of each key would close it.
+- None else: gifts, the draw and the diary write other keys; a rename is a delete and an upload of the page; Remove, Delete and
+  both ways of an upload are in the turn.
+- Two servers (the main site and the preview) have no turn in common. That stays as in the cloud-stall review.
+
+### What holds
+
+- The copy is made before the write, inside the save's turn, and the version is checked after it: a version written between
+  them gives a refusal, not a loss (one server).
+- A copy that fails stops the write, and the page keeps both. Nothing is kept for a save after a save.
+- The keys: one account's list cannot match another's (`backup/7/` is not `backup/70/`), and Remove takes only that save's.
+- With an old page nothing changes, and a new page with an old server promises nothing (their tests, read).
+- What can a player no longer see or do: nothing is taken away. The sync's messages come after the start box and no longer
+  under it.
+
+### What was run
+
+My own seven cases on 0ad45afa: the four of C423, the two of C424, and a device whose sync state was cleared. CI is green on
+0ad45afa, page-check and cloud-check with it, so the full suites were not repeated.
+
+## claude/replaced-version-menu 9f86856e
+
+Not reviewed in full: its author is changing it. C426 is its open finding too (`bringBack`, which a player can press, so
+it weighs more there), and C423 and C424 come in from the branch below it. The verdict comes on the new head.
