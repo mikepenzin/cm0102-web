@@ -4,6 +4,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; die Cloud nimmt höchstens {most}",
   "{size} packed; the cloud takes {most}": "{size} gepackt; die Cloud nimmt höchstens {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} wurde auch auf einem anderen Gerät gespeichert. Diese Version bleibt als {other} erhalten.",
+  "{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.": "{name} wurde früher auch auf einem anderen Gerät gespeichert. Der spätere Spielstand, der von diesem Gerät, wurde behalten. Der andere lässt sich 30 Tage lang zurückholen: Hilfe, An den Entwickler senden.",
   "Getting {name} ({i} of {n})": "{name} wird geholt ({i} von {n})",
   "Saving {name} ({i} of {n})": "{name} wird gespeichert ({i} von {n})",
   "Included · no account": "Inklusive · kein Konto",

@@ -4,6 +4,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; de cloud neemt maximaal {most}",
   "{size} packed; the cloud takes {most}": "{size} ingepakt; de cloud neemt maximaal {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} is ook op een ander apparaat opgeslagen. Die versie is bewaard als {other}.",
+  "{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.": "{name} is eerder ook op een ander apparaat opgeslagen. Het latere spel, van dit apparaat, is bewaard. Het andere kan 30 dagen lang worden teruggehaald: Help, Naar de ontwikkelaar sturen.",
   "Getting {name} ({i} of {n})": "{name} ophalen ({i} van {n})",
   "Saving {name} ({i} of {n})": "{name} opslaan ({i} van {n})",
   "Included · no account": "Inbegrepen · geen account",

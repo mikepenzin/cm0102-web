@@ -780,8 +780,12 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   device wrote meanwhile, it reads and merges again. settings.txt stays on each device: it holds what suits that
   device (the picture size, the window).
 - A save changed on two devices since they last synced: when the one in this browser is the newer (its time against
-  the time the cloud's was saved), it goes up over the cloud's and nothing comes down; the store keeps the cloud's
-  earlier versions (the bucket's snapshots). When the cloud's is the newer, both are kept, nothing is lost: the other
+  the time the cloud's was saved), it goes up over the cloud's and nothing comes down. The server keeps the version it
+  goes over for 30 days (`cloud.mjs` keepReplaced: `backup/<id>/<time>/replaced/…`, copied on the store before the write;
+  the newest 3 of a save, 10 of an account), and a message tells the player; an admin brings it back on the admin page
+  (Cloud backups), beside the later save, as "<name> (other device).sav". Without that copy nothing is written over: both
+  are kept, as below. These copies go with the save (Remove from the cloud, Delete), with the account, and after 30 days.
+  When the cloud's is the newer, both are kept, nothing is lost: the other
   device's version as "<name> (other device).sav", in both places. A player asked for it (21 November 2026): "if the
   browser's version is newer than the cloud's, use it and update the cloud".
 - A cloud copy that this device sent itself is not a change made elsewhere. An upload can go through after its tab

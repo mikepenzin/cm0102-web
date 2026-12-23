@@ -4,6 +4,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; molnet tar {most}",
   "{size} packed; the cloud takes {most}": "{size} packad; molnet tar {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} sparades också på en annan enhet. Den versionen sparas som {other}.",
+  "{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.": "{name} sparades också på en annan enhet, tidigare. Det senare sparade spelet, från den här enheten, behölls. Det andra går att få tillbaka i 30 dagar: Hjälp, Skicka till utvecklaren.",
   "Getting {name} ({i} of {n})": "Hämtar {name} ({i} av {n})",
   "Saving {name} ({i} of {n})": "Sparar {name} ({i} av {n})",
   "Included · no account": "Ingår · inget konto",

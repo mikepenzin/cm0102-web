@@ -28,7 +28,7 @@ import { applyMembership, checkCoffeeSignature, memberKey, normalEmail, settleMe
 import { S3Error, s3FromEnv } from './s3.mjs';
 import { movePhase } from './move.js';
 import { atLeast, higher, levelsFromEnv, paidLevel, rank } from './levels.mjs';
-import { SAVE_HEADER, checkSave } from './saves.js';
+import { SAVE_HEADER, checkSave, saveName } from './saves.js';
 import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
@@ -1168,6 +1168,38 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const same = now && now.size === sent.size && ['raw-size', 'saved', 'sha256'].every((k) => now.metadata[k] === sent.metadata[k]);
     return { etag: same || !etag ? now?.etag ?? null : etag, size: sent.size };
   }
+  // A save that goes over one that another device changed (the later one wins, account.js planSync; the page says so: over).
+  // The version it goes over is copied first, on the store, into the account's backup (30 days, below), as
+  // backup/<id>/<now>/replaced/saves/<id>/…; a copy that fails stops the write, and the page keeps both as "… (other
+  // device)". Of one save the newest REPLACED_OF_SAVE are kept, of an account the newest REPLACED_OF_ACCOUNT: a player
+  // who goes back and forth between two open games makes one at each change of device.
+  const REPLACED_OF_SAVE = 3, REPLACED_OF_ACCOUNT = 10;
+  const isReplaced = (key) => key.split('/')[3] === 'replaced';
+  const replacedOf = async (sub) => (await s3.list(`backup/${sub}/`)).map((o) => o.key).filter(isReplaced).sort().reverse();   // the newest first
+  async function keepReplaced(sub, name) {
+    const from = saveKey(sub, name), to = `backup/${sub}/${bkStamp(Date.now())}/replaced/${from}`;
+    try { await s3.copy(from, to); return to; } catch (err) { log(`cloud: account ${sub}: a replaced save was not kept, so not written over: ${err.message}`); return null; }
+  }
+  async function trimReplaced(sub, name) {
+    const all = await replacedOf(sub), mine = all.filter((k) => k.endsWith(`/${saveKey(sub, name)}`));
+    const old = mine.slice(REPLACED_OF_SAVE), left = all.filter((k) => !old.includes(k));
+    for (const k of [...old, ...left.slice(REPLACED_OF_ACCOUNT)]) await s3.delete(k);
+  }
+  // write() with the version of before kept (over), else as it is. write answers the page and resolves to true once the
+  // new version is in its place; any other end leaves no copy behind. notKept(): the answer when the copy failed.
+  async function writeOver(sub, name, over, write, notKept) {
+    if (!over) { await write(false); return; }
+    const copy = await keepReplaced(sub, name);
+    if (!copy) { await notKept(); return; }
+    let done = false;
+    try { done = await write(true) === true; } finally { if (!done) await s3.delete(copy).catch(() => {}); }
+    if (done) {
+      log(`cloud: account ${sub}: a save went over another device's, which is kept 30 days`);
+      await trimReplaced(sub, name).catch((err) => log(`cloud: account ${sub}: older replaced saves not removed: ${err.message}`));
+    }
+  }
+  const cloudOf = (h) => h && { etag: h.etag, rawSize: Number(h.metadata['raw-size']) || null, saved: Number(h.metadata.saved) || null, sha: shaOf(h.metadata.sha256) };
+  const refuseChanged = async (res, key) => send(res, 409, { error: 'changed', cloud: cloudOf(await s3.head(key)) });
   async function putSave(req, res, user, name) {
     const length = Number(req.headers['content-length']);
     if (length > maxPacked) { req.resume(); send(res, 413, { error: tooPacked }); return; }
@@ -1182,11 +1214,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     let file = null;
     try {
       file = await spool(req, maxPacked);
-      await inTurn(saveKey(user.sub, name), () => storeSave(req, res, user, name, file));
+      const key = saveKey(user.sub, name), over = req.headers['x-over'] === '1' && (req.headers['x-base-etag'] ?? 'none') !== 'none';
+      await inTurn(key, () => writeOver(user.sub, name, over, (kept) => storeSave(req, res, user, name, file, kept), () => refuseChanged(res, key)));
     } finally { spooled -= n; unspool(file); }
   }
 
-  async function storeSave(req, res, user, name, file) {
+  async function storeSave(req, res, user, name, file, kept) {
     const { why, total } = await inspectSave(file.path, maxRaw);
     if (why) { send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
     const key = saveKey(user.sub, name);
@@ -1208,7 +1241,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) } });
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     await unmarkDeleted(user.sub, name);
-    send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha });
+    send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha, ...(kept ? { replaced: true } : {}) });
+    return true;
   }
 
   // The body of a direct step, read before the step (inTurn).
@@ -1266,12 +1300,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const why = h.size > maxPacked ? `it is larger than ${mbOf(maxPacked)} MB, compressed` : head === null ? 'the upload is not gzip data'
         : checkSave(new Uint8Array(head.buffer, head.byteOffset, head.length), total);
       if (why) { await s3.delete(upload); send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
-      if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return; }
-      const now = await placed(s3.copy(upload, key), h, key);
-      await s3.delete(upload);
-      await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
-      await unmarkDeleted(user.sub, name);
-      send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256) });
+      const over = body.over === true && typeof body.base === 'string' && body.base !== 'none';
+      await writeOver(user.sub, name, over, async (kept) => {
+        if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return false; }
+        const now = await placed(s3.copy(upload, key), h, key);
+        await s3.delete(upload);
+        await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
+        await unmarkDeleted(user.sub, name);
+        send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256), ...(kept ? { replaced: true } : {}) });
+        return true;
+      }, async () => { await s3.delete(upload); await refuseChanged(res, key); });
       return;
     }
     send(res, 400, { error: 'direct=put, done or get' });
@@ -1525,18 +1563,22 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function eraseCareers(sub) {
     for (const o of await s3.list(careersPrefix(sub))) await s3.delete(o.key);
   }
-  // The backups of an account, newest first: [{ at, files, bytes }] (at: the stamp of the move).
+  // The backups of an account, newest first: [{ at, files, bytes }] (at: the stamp of the move); replaced: the names of the
+  // saves in it that a later one went over (keepReplaced), not deleted ones.
+  const nameOf = (key) => Buffer.from(key.split('/').pop().replace(/\.gz$/, ''), 'base64url').toString();
   async function backupsOf(sub) {
     const by = new Map();
     for (const o of await s3.list(`backup/${sub}/`)) {
       const stamp = o.key.slice(`backup/${sub}/`.length).split('/')[0];
       const e = by.get(stamp) ?? { at: stamp, files: 0, bytes: 0 };
       e.files++; e.bytes += o.size;
+      if (isReplaced(o.key)) (e.replaced ??= []).push(nameOf(o.key));
       by.set(stamp, e);
     }
     return [...by.values()].sort((x, y) => (x.at < y.at ? 1 : -1));
   }
   // Back to the account, each under its own key; one that exists again is not overwritten. The files restored leave the backup.
+  // A replaced save comes back beside the one that went over it, as "<name> (other device).sav" (names: those given).
   async function restoreBackup(sub, at) {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(String(at ?? ''))) throw Object.assign(new Error('no such backup'), { status: 404 });
     // An account that is gone (Delete Account erased it): nothing is written back for it (review C123).
@@ -1544,14 +1586,22 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const prefix = `backup/${sub}/${at}/`, objs = await s3.list(prefix);
     if (!objs.length) throw Object.assign(new Error('no such backup'), { status: 404 });
     let restored = 0, skipped = 0;
+    const names = [];
     // Only the backup's own kinds of this account, all checked before anything is copied.
-    const keys = objs.map((o) => o.key.slice(prefix.length));
+    const keys = objs.map((o) => o.key.slice(prefix.length).replace(/^replaced\/(?=saves\/)/, ''));
     for (const key of keys) {
       const allowed = fileRecords(sub).includes(key) || filePrefixes(sub).some((p) => key.startsWith(p));
       if (!allowed || key.split('/').some(part => part === '..' || part === '.')) throw new Error('unexpected backup target');
     }
     for (const [i, o] of objs.entries()) {
-      const key = keys[i];
+      let key = keys[i];
+      if (isReplaced(o.key)) {
+        const taken = new Set((await s3.list(`saves/${sub}/`)).map((x) => nameOf(x.key).toLowerCase()));
+        const name = saveName(`${nameOf(o.key).slice(0, -4)} (other device).sav`, taken);
+        key = saveKey(sub, name);
+        names.push(name);
+        await unmarkDeleted(sub, name);
+      }
       // A store-side copy (no bytes through this server: a save may be 400 MB), with its type and metadata. A file that
       // exists again stays. A file written between this check and the copy would be overwritten: the store's copy has
       // no tested condition (review C220), the window accepted since 6345e88b.
@@ -1561,7 +1611,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       restored++;
     }
     log(`cloud: account ${sub}: ${restored} files restored from the backup of ${at}${skipped ? ` (${skipped} left: they exist again)` : ''}`);
-    return { restored, skipped };
+    return { restored, skipped, ...(names.length ? { names } : {}) };
   }
   // Each hour: a backup 30 days old goes, and every backup of an account that is gone (a deletion made before Delete Account
   // erased them, review C123). The log has the account and a count, no names.
@@ -1782,7 +1832,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       // ?deleted=1: Saved games' Delete (the save goes everywhere), not "Remove from the cloud" (it stays in that browser):
       // only then a marker (review C142).
       if (method === 'DELETE') {
-        await s3.delete(saveKey(user.sub, name));
+        const key = saveKey(user.sub, name);
+        await inTurn(key, async () => {
+          await s3.delete(key);
+          // Its replaced versions go with it, at once: no backup is kept of a save that the player removes.
+          for (const k of await replacedOf(user.sub).catch(() => [])) if (k.endsWith(`/${key}`)) await s3.delete(k).catch(() => {});
+        });
         if (url.searchParams.get('deleted') === '1') await markDeleted(user.sub, name);
         send(res, 204);
         return;

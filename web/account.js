@@ -193,7 +193,7 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
       // length and time agree.
       const same = l.sha && c.sha ? l.sha === c.sha : c.rawSize === l.size && Math.abs((c.saved ?? 0) - l.mtime) < 2000;
       if (same) settle[name] = record(c.etag, l, l.sha ?? c.sha);
-      else if (l.mtime > (c.saved ?? 0)) jobs.push({ do: 'up', name, base: c.etag, why: 'here and in the cloud, never synced on this device; the save here is the newer' });
+      else if (l.mtime > (c.saved ?? 0)) jobs.push({ do: 'up', name, base: c.etag, over: true, why: 'here and in the cloud, never synced on this device; the save here is the newer' });
       else if (keptAs()) jobs.push({ do: 'up', name, base: c.etag, why: `here and in the cloud, never synced on this device; the cloud's is kept here already as ${keptAs()}` });
       else jobs.push({ do: 'both', name, cloud: c, why: 'here and in the cloud, never synced on this device; the cloud\'s is the newer' });
       continue;
@@ -214,10 +214,10 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
       jobs.push({ do: 'up', name, base: c.etag, why: resent ? 'changed here (the cloud has the same bytes under a new etag)' : 'changed here' });
       continue;
     }
-    // Changed on both sides: the newer save wins when it is the one here (it goes up over the cloud's; the store keeps
-    // the cloud's earlier versions). When the cloud's is the newer, both are kept, so the game played here is not lost;
+    // Changed on both sides: the newer save wins when it is the one here (it goes up over the cloud's: over; the server
+    // keeps the cloud's 30 days, cloud.mjs keepReplaced). When the cloud's is the newer, both are kept, so the game played here is not lost;
     // unless the cloud's is here already as a kept copy.
-    if (l.mtime > (c.saved ?? 0)) { jobs.push({ do: 'up', name, base: c.etag, why: 'changed here and in the cloud; the save here is the newer' }); continue; }
+    if (l.mtime > (c.saved ?? 0)) { jobs.push({ do: 'up', name, base: c.etag, over: true, why: 'changed here and in the cloud; the save here is the newer' }); continue; }
     const kept = keptAs();
     if (kept) { jobs.push({ do: 'up', name, base: c.etag, why: `changed here and in the cloud; the cloud's is kept here already as ${kept}` }); continue; }
     jobs.push({ do: 'both', name, cloud: c, why: 'changed here and in the cloud; the cloud\'s is the newer' });
@@ -378,7 +378,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     return { tooBig: true };
   }
 
-  async function up(name, base, signal) {
+  async function up(name, base, signal, over = false) {
     await storedFirst(FS, `${SAVE_DIR}/${name}`);              // a save just written: read the stored copy, not memory
     const before = stat(name);
     const known = printOf(name, before);                        // its fingerprint, when this version's is known
@@ -405,10 +405,10 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         state.saves[name] = { ...state.saves[name], sending: { size: rawSize, mtime: before.mtime, sha } };
         keep();
       }
-      return await send(name, base, signal, before, body, rawSize, sha);
+      return await send(name, base, signal, before, body, rawSize, sha, over);
     } finally { await packed.done(); }
   }
-  async function send(name, base, signal, before, body, rawSize, sha) {
+  async function send(name, base, signal, before, body, rawSize, sha, over) {
     const mb = (n) => `${(n / 1048576).toFixed(0)} MB`;
     if (limits.packed && body.size > limits.packed) {
       return tooBig(name, before, `${mb(body.size)} packed; the cloud takes ${mb(limits.packed)}`, t('{size} packed; the cloud takes {most}', { size: mb(body.size), most: mb(limits.packed) }));
@@ -416,10 +416,10 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // Straight to the store (direct.js), or through the server when that is off.
     let way = 'through the server';                              // for the log: which way the file went
     const r = await retrying(`${name} up`, async () => {
-      const d = await upDirect({ url: at(name), body, base, signal, log, send: call, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
+      const d = await upDirect({ url: at(name), body, base, over, signal, log, send: call, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
       way = d ? 'straight to the store' : 'through the server';
       return d ?? call(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
-        ...(sha ? { 'x-save-sha256': sha } : {}) } });
+        ...(sha ? { 'x-save-sha256': sha } : {}), ...(over ? { 'x-over': '1' } : {}) } });
     }, signal);
     if (r.status === 409) {
       const j = await r.json();
@@ -441,6 +441,11 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const j = await r.json();
     state.saves[name] = { etag: j.etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...(sha ? { sha } : {}) };
     log(`page: ${name} is in the cloud (${(j.size / 1048576).toFixed(1)} MB compressed, ${way})`);
+    // The cloud's was another device's, and an earlier one: the server kept it (one of before says nothing, and no line then).
+    if (j.replaced) {
+      log(`page: cloud saves: ${name} went over another device's earlier save, which the server keeps 30 days`);
+      toast(t('{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.', { name }), { ms: 15000 });
+    }
     return { up: true };
   }
 
@@ -591,7 +596,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           const other = otherDeviceName(job.name, taken);
           if (await down(job.name, other, signal)) log(`page: cloud saves: ${job.name} cannot be read here: the cloud's copy is kept as ${other}, beside it`);
         } else if (job.do === 'up') {
-          const u = await up(job.name, job.base, signal);
+          const u = await up(job.name, job.base, signal, job.over);
           if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal);
         } else {
           await keepBoth(job.name, job.cloud, cloud.keys(), signal);

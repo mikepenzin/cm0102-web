@@ -4,6 +4,7 @@ export default {
   "{size}; the cloud takes {most}": "{size} ; le cloud accepte {most}",
   "{size} packed; the cloud takes {most}": "{size} une fois compressé ; le cloud accepte {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} a aussi été sauvegardé sur un autre appareil. Cette version est conservée sous le nom {other}.",
+  "{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.": "{name} a aussi été sauvegardé plus tôt sur un autre appareil. La sauvegarde la plus récente, celle de cet appareil, a été gardée. L'autre peut être récupérée pendant 30 jours : Aide, Envoyer au développeur.",
   "Getting {name} ({i} of {n})": "Récupération de {name} ({i} sur {n})",
   "Saving {name} ({i} of {n})": "Enregistrement de {name} ({i} sur {n})",
   "Included · no account": "Inclus · sans compte",

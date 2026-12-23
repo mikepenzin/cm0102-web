@@ -4,6 +4,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; skyen tager {most}",
   "{size} packed; the cloud takes {most}": "{size} pakket; skyen tager {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} blev også gemt på en anden enhed. Den version beholdes som {other}.",
+  "{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.": "{name} blev også gemt på en anden enhed, tidligere. Det seneste gemte spil, fra denne enhed, blev beholdt. Det andet kan hentes tilbage i 30 dage: Hjælp, Send til udvikleren.",
   "Getting {name} ({i} of {n})": "Henter {name} ({i} af {n})",
   "Saving {name} ({i} of {n})": "Gemmer {name} ({i} af {n})",
   "Included · no account": "Inkluderet · ingen konto",

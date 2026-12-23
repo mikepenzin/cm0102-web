@@ -4,6 +4,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; skyen tar {most}",
   "{size} packed; the cloud takes {most}": "{size} pakket; skyen tar {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} ble også lagret på en annen enhet. Den versjonen er tatt vare på som {other}.",
+  "{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.": "{name} ble også lagret på en annen enhet, tidligere. Det seneste lagrede spillet, fra denne enheten, ble beholdt. Det andre kan hentes tilbake i 30 dager: Hjelp, Send til utvikleren.",
   "Getting {name} ({i} of {n})": "Henter {name} ({i} av {n})",
   "Saving {name} ({i} of {n})": "Lagrer {name} ({i} av {n})",
   "Included · no account": "Inkludert · ingen konto",
