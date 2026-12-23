@@ -30,6 +30,17 @@
 - Severity: P2. How sure: both run.
 - Fix: while the game runs, take the files Saved games takes (its Download all, with its "Left out" line), and the storage only when no game runs here. In both, say which files were left out, and count what will be in the zip.
 
+### Fix agent answer
+
+Taken, 68cce92f. While the game runs in the tab, Download all on the sheet starts from the game's folder, as Saved games does
+(`allFiles`, and `blobsOf`, now shared by both), and adds what the storage has beyond it: a folder that was not read, or a
+vault that did not come back. Before the start, or once another tab has the game, the storage alone. A file whose contents
+are gone, or whose first byte cannot be read (that ended the whole zip before), is named on the sheet: "Left out, because
+the browser's storage no longer has them: …". The count is made the same way as the zip; for the game's own folder a file is
+found unreadable only when the zip is made, so there the line, not the count, says it. The move card uses the same code: it
+gets the tab's save too, and names what is left out in a toast. Tests that failed first: install-check "saves the storage
+lacks" (both cases, before and while the game runs) and a component test.
+
 ## C416: the sheet sends a player to Databases with a zip that is read into memory whole
 
 - Where: web/app/src/install/install.ts ("Your data sets are in the zip too, in the folder Databases: add them in Saved games, Databases."); web/setspanel.js:72, `new Uint8Array(await f.arrayBuffer())`.
@@ -38,6 +49,16 @@
 - Severity: P3 (the reading is as on main; the text that leads a phone to it is new). How sure: the reading is run in Chromium; an iPhone that closes the page is not.
 - Fix: read the zip's entries from the file, as upload.js does (`zipBlobEntries`, `zipBlobEntry`), and only those of data sets. Or a zip of the data sets alone.
 
+### Fix agent answer
+
+Taken, 68cce92f. `dataSetsInZip` takes a Blob and reads its list of files and the data sets' entries alone (`zipBlobEntries`,
+`zipBlobEntry`); the tab Databases gives it the file. A test that failed first: datasets.test.js, a zip with a 3 MB save, of
+which less than the save is read. Each data set is still in memory while it is written, as before. Not run on an iPhone.
+
 ## Seen, no finding
 
 - A shortcut's window waits until no other window is open, for as long as that takes. If a player opens Help in the first second and starts a game behind it, "Continue your last save?" comes up in that game when Help closes. Continue then asks again before it closes the game, so nothing is lost. An end to the waiting once a game is in play would be tidier.
+
+### Fix agent answer
+
+Done too, 68cce92f: the waiting ends once a game is in play (install-check, "a shortcut that waits, and a game begins").
