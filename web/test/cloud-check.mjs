@@ -237,7 +237,7 @@ try {
   // Each is waited for: on a busy machine one may still be on its way here. One that never comes is named, with the log.
   const done = [away, 'Nudge 2001-09-05.sav', cut, cutOther, 'Nudge 2001-09-02.sav', twin];
   await waitFor('the saves of these steps here', async () => { const here = await localNames(a); return done.every((n) => here.includes(n)); }, 40000);
-  const here = await localNames(a), missing = done.filter((n) => !here.includes(n));
+  const hereNow = await localNames(a), missing = done.filter((n) => !hereNow.includes(n));
   check('the saves of these steps are all here, and go', !missing.length, missing.length ? `${missing.join(', ')}; the log ends: ${(await a.textContent('#log')).slice(-1500)}` : '');
   for (const n of done.filter((x) => !missing.includes(x))) {
     s3fake.objects.delete(keyOf(n));
