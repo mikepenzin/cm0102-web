@@ -24,7 +24,7 @@ CI on 6186f0ac is green.
 ## C278: Brazil's national title goes to the season after it
 
 - Where: web/savepieces.js `marks()`: `year = ... s.fin[0]`, `title = this.rowsWon.find(... r.year === year)`. In Season review web/career.js `trophies` gives the same.
-- What goes wrong: from the second season on, the game dates the national title by the next year. The final of 2002 was played on 23 December 2002 and 1 January 2003, that of 2003 on 17 and 24 December 2003. The rows say 2003 and 2004. (The first one, of December 2001, says 2001.)
+- What goes wrong: from the second season on, the game dates the national title by the next year. The final of 2002 was played on 24 December 2002 and 1 January 2003, that of 2003 on 17 and 24 December 2003. The rows say 2003 and 2004. (The first one, of December 2001, says 2001.)
 - Run, day 915 (January 2004), the same with main:
 
 | Club | Season | What happened | The diary |
