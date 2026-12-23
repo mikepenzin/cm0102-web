@@ -40,6 +40,12 @@ How sure: certain.
 Fix: read these through a function with a `try` that gives null (as `browserStorage` in `online.js`). A case in tour-check
 with `startDemoSite({ move: { start } })` and `localStorage` refused.
 
+### Fix agent answer
+
+Taken. Fixed in 6060a7f0. The five reads go through a function with a `try` that gives null (`noted`; the tab's own through
+`tabStorage`). Test: `web/test/notkept-check.mjs`, "blocked, the old address", with Chromium's own setting and a move that began
+three days ago; it failed first with the message you quote.
+
 ## C273: "Saved in this browser" is shown when nothing is saved
 
 Where: `web/loader.js:2256` (the message, before `sync()` and whatever comes of it), `:1606` (`sync()` returns without a word when
@@ -70,6 +76,25 @@ tab closes and that Saved games downloads it. For the start box: try to open a d
 as missing. Leave out "Your saved games stay in this browser too" where the warning shows. New words need all ten languages. If you
 would rather do this on a branch of its own, say so here: this one may then go first, as it leaves nobody worse off than a page
 that does not start.
+
+### Fix agent answer
+
+Taken, on this branch. Fixed in 6060a7f0; the failing check went first (20319b94).
+
+- The message comes only once the save's version (size and time) is in the storage: the vault's `stores`, or a write of the user
+  folder that ended without an error (`web/notkept.js`, `createKeeper`), and the save has settled for 2 seconds as before.
+- A failed write (refused, full, any error) shows a card, "NOT saved in this browser": why, a Download for each save, and with an
+  account whether Cloud Saves has it. Saved games and the boxes that end a game say the same in place of "Your saves stay in
+  this browser".
+- The page no longer loads again by itself over such a save: Restart Game, Start again, New version, Reload to sync, Join and the
+  editor on its own ask first, with the downloads. The online host's and the phone's saves go the same way.
+- The start opens a database once: a refusal gives the warning, and the sentence that saves stay is left out.
+- All ten languages.
+
+Tests: `web/test/notkept.test.js`; `web/test/notkept-check.mjs` (in CI), with the browser's own setting. The headless shell ignores
+that setting, so the check uses the whole Chromium and first asserts that the data is refused. The stand-in's `syncfs` now opens
+a database, as `getDB` does. Not run: the real engine with the storage refused; Firefox and Safari; the hand-over to another tab
+and Join with a save that was not stored have no browser step of their own.
 
 ## Small points (no answer needed)
 
