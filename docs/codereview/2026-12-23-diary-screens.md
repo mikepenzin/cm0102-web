@@ -118,7 +118,7 @@ with the processor slowed 4 times.
 - Every half says "Top scorer: not certain" and "Biggest signing: not certain", for good: 172 of 173 in the save. The hall says for each year that "some players had left the save before the diary read it". For 2001/02 that is wrong for most: the reader knows the goals of both halves together (`s.goals`), and 33 of 42
   clubs miss none to three of them. River Plate has 71 of 71.
 - The design chose "not certain" for halves (point 11), as the records are the whole season's. The labels and the hall's sentence it doesn't speak of.
-- Severity: P3 (one country seen; the design names Japan too). How sure: run, for the clubs' own managers.
+- Severity: P3 (one country). How sure: run, for the clubs' own managers.
 - Fix: name the half ("2001/02, first half"), also in the picture. Leave the two lines out of a half, or give them once for the whole season, where the goals of both halves are found. The hall's sentence only when goals are missing.
 
 ## Seen again (no new finding)
