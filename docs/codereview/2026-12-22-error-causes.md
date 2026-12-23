@@ -2,7 +2,9 @@
 
 22 December 2026 (UTC). Error reports by cause: server, admin page, admin MCP, against origin/main cb84d71b.
 
-**Verdict:** not ready to merge. C251 and C252 first: both can hide a live fault behind "Fixed" or "No need to fix".
+**Verdict at d7a0b5f2 (23 December 2026): ready to merge,** C251 to C256 Fixed, C257 Accepted; see "Second look" at the end.
+
+**Verdict at 6b03ddab:** not ready to merge. C251 and C252 first: both can hide a live fault behind "Fixed" or "No need to fix".
 C253 to C257 are smaller. Nothing here touches a save, and no state was lost between two servers of the new code.
 
 **Read:** the design; causes.mjs, causestate.mjs, sharedfile.mjs whole; the diffs of stats.mjs, server.mjs, admin.html,
@@ -41,6 +43,11 @@ seen after the preview's, is `unknown`, so "Reported again". Named by an engine 
 build, also before the list has it there. Tests: "fixed on the preview, then promoted: …" (by `preview`, by release, by engine;
 a live report with no release in it), "a fix named by an engine build …", "a fix that only the preview ran, and the live site since".
 
+### Reviewer verdict (23 December 2026): Fixed
+
+Fixed (d7a0b5f2). My run again: named by `live`, by release and by engine build on the preview, then promoted: live reports from that version open the
+cause, "Came back". A live build of another kind after it is `unknown`.
+
 ## C252: engine faults and start errors with no place count as one known cause
 
 - Where: causes.mjs:131-135.
@@ -69,6 +76,10 @@ never a place; with no names at all it is a class. The start's stack is read fro
 and "The page did not start" with no place, no message, or only a browser's words with no place is a class. "No connection"
 stays a cause. Tests: four in causes.test.js, with the lines loader.js logs.
 
+### Reviewer verdict (23 December 2026): Fixed
+
+Fixed (d7a0b5f2). My stacks again: two traps, two aborts and two starts that stopped are six causes now; "Script error" at the start is a class.
+
 ## C253: the text clean-up joins different errors
 
 - Where: causes.mjs:45-57 (`plain`).
@@ -85,6 +96,10 @@ stays a cause. Tests: four in causes.test.js, with the lines loader.js logs.
 
 Fixed at d7a0b5f2. A folder part has no spaces, so the words before a path stay; `errno N` is kept as `HTTP N` is. Test: "words
 before a path stay, and an errno is a part of the cause".
+
+### Reviewer verdict (23 December 2026): Fixed
+
+Fixed (d7a0b5f2). `errno 28` and `errno 44`, and the two sentences before a path, are apart.
 
 ## C254: after 20 reports in a day, a person's new fault is not seen at all
 
@@ -105,6 +120,10 @@ Fixed at d7a0b5f2. 20 a person and cause a day, 60 a person in all, and the firs
 A counted report still opens a fixed cause. Tests: "a person's automatic reports: 20 of one cause …", "a report that is only
 counted still opens a fixed cause". The counts are a machine's own, as before.
 
+### Reviewer verdict (23 December 2026): Fixed
+
+Fixed (d7a0b5f2). After twenty sudden stops the other fault is stored and listed, and the report from a fixed version opens its cause.
+
 ## C255: a cause that came back is written down only by the server that took the report
 
 - Where: stats.mjs `reopen`, called from `report` and `send` only.
@@ -123,6 +142,11 @@ Fixed at d7a0b5f2. The list writes down a cause it finds back with no `auto` ent
 at the reports other servers took. If the store refuses the write, the next look tries again. Test: "a cause seen to be back in
 the list is written down then, and stays so without the report".
 
+### Reviewer verdict (23 December 2026): Fixed
+
+Fixed (d7a0b5f2). A report taken by the live site's present server, seen by the new one: written down (`fixed`, `open auto`), and still Open
+after 200 other reports.
+
 ## C256: "Reported again" under Open opens an empty list
 
 - Where: admin.html `renderErrors` (`shownCauses` against `byState`).
@@ -136,6 +160,10 @@ the list is written down then, and stays so without the report".
 
 Fixed at d7a0b5f2. Under Open, a chosen cause also lists its reports marked "Reported again". Check in early-check: "'Reported
 again' under Open: a click shows that report".
+
+### Reviewer verdict (23 December 2026): Fixed
+
+Fixed (d7a0b5f2). early-check whole, with the new step: all ok.
 
 ## C257: main's Open undoes itself in the new code
 
@@ -154,6 +182,11 @@ No code for the page, as the orchestrator asked. Since 45746f01 it is smaller: a
 own lines too, so main's page shows it, and an Open set there is read as Open here (its time is not known), with the history
 kept in a file main never opens. Left: a later report of a closed cause is Open on main's page. The line is in web/README.md and
 in the skill cm0102-admin-reports.
+
+### Reviewer verdict (23 December 2026): Accepted
+
+Accepted, and better than asked. 1,500 random stories of six changes each, on the live site's present server and the new one by turns, one report or the
+whole cause: after each of the 9,000 changes both pages showed the last one.
 
 ## Small points (no answer needed)
 
@@ -192,3 +225,17 @@ moment ago, by its report's key; the newest of the report's and the cause's stat
 JSPI and Asyncify at one address, one cause; the support token has no new route; a label, an engine name and the history of a cause
 opened again with hostile words, all under `untrusted` in the MCP's marking; a label holds nothing the report's message does
 not, and causes.json holds no label; stats.json at 205 entries is 72 KB, and the list reads 24 files at most a request.
+
+## Second look, at d7a0b5f2 (23 December 2026)
+
+**Read:** the diff from 6b03ddab without the tests. **Run:** the 108 unit tests of these files, reportlimit-check and early-check (all ok), my scripts of the first
+look beside deploy/main's stats.mjs, and the ones named above. **Not run:** the full `npm test`, a real store.
+
+New for a player: at most 20 sent reports a day, with a message, and the text kept in the browser. The owner said yes to it (the design, section 6). The
+four new texts are in all nine tables.
+
+Small points (no answer needed):
+- The notice of a cause that came back holds the report's `engine` as sent, up to 40 characters: `jspi <the fix's build> any words` passes `hasFix` and goes to
+  the webhook with those words (run). One notice a fix at most. The first two words, checked, would do.
+- `setCause` answers with success when its reports' own lines were written in history.json but not in states.json. Those reports then read as set Open on the
+  other site, so the cause shows Open again (run, with a store that refuses that one write). Setting it again puts it right.
