@@ -1957,6 +1957,7 @@ export default {
   "My career in Championship Manager 01/02": "Mi carrera en Championship Manager 01/02",
   "{n} season": {"one":"{n} temporada","many":"{n} temporadas","other":"{n} temporadas"},
   "{n} title": {"one":"{n} título","many":"{n} títulos","other":"{n} títulos"},
+  "{name}, {n} time": {"one":"{name}, {n} vez","many":"{name}, {n} veces","other":"{name}, {n} veces"},
   "{n} cup": {"one":"{n} copa","many":"{n} copas","other":"{n} copas"},
   "{n} league title": {"one":"{n} título de liga","many":"{n} títulos de liga","other":"{n} títulos de liga"},
   "{count} win": {"one":"{count} victoria","many":"{count} victorias","other":"{count} victorias"},

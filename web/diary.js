@@ -354,7 +354,8 @@ const TROPHIES = [10, 25, 50], WINS = [100, 250, 500, 1000], YEARS = [5, 10, 20]
 const crossed = (steps, from, to) => steps.filter((n) => from < n && to >= n);
 
 // Everything a version of a career shows. tip: versionsOf's (the first when absent). { id, name, seen, newer (a record of
-// a newer page: show it, never change it), tip, clubs, strip, seasons (newest first, with { gap: true } for a year with
+// a newer page: show it, never change it), tip, clubs, strip, won ([{ id, name, league, n }]: each competition
+// won, with how often), seasons (newest first, with { gap: true } for a year with
 // none finished; half: 1 or 2 of a league with two tables a season; early: its players were read before the game had put
 // them all away, in the summer: read them again then), totals (seasons: two halves are one), hall (early, incomplete,
 // unread: the years of which players miss), best (the career's best scorer, or null while not certain), wants }.
@@ -432,12 +433,20 @@ export function careerView(rec, chosen = null) {
       ...people, milestones, note: note && (note.t || note.alt) ? { text: note.t, at: note.at, others: (note.alt ?? []).map((x) => ({ id: noteId(x), text: x.t, at: x.at })) } : null });
     prev = s;
   });
+  // Each competition won once, under its latest name; league: as its champion.
+  const won = new Map();
+  for (const s of [...seasons].reverse()) {
+    for (const [x, league] of [...(s.champions ? [[s.comp, true]] : []), ...(s.results?.value?.cups ?? []).map((c) => [c, false])]) {
+      const had = won.get(x.id);
+      if (had) had.n++; else won.set(x.id, { ...x, league, n: 1 });
+    }
+  }
   totals.sure = sure;                                          // the results of every season are known, to its last day
   const all = [...players.values()].map((p) => ({ name: p.name, club: [...p.at].sort((a, b) => b[1] - a[1])[0][0], games: p.games, goals: p.goals,
     rating: rate(p.points, p.games), exact: p.points / p.games }));
   const ranked = (by, of = all) => [...of].sort((a, b) => b[by] - a[by] || b.games - a.games || (a.name < b.name ? -1 : 1)).slice(0, HALL).map(({ exact, ...p }) => p);
   const goals = ranked('goals', all.filter((p) => p.goals));
-  return { id: rec.id, name: rec.name, seen: rec.seen, newer: rec.v > VERSION, tip: shown?.tip ?? null, clubs: clubsOf(rec, path), strip,
+  return { id: rec.id, name: rec.name, seen: rec.seen, newer: rec.v > VERSION, tip: shown?.tip ?? null, clubs: clubsOf(rec, path), strip, won: [...won.values()],
     seasons: seasons.reverse(), totals,
     hall: { games: ranked('games'), goals, rating: ranked('exact', all.filter((p) => p.games >= HALL_GAMES)), early, incomplete, unread },
     // Certain only when nobody can have more: neither a player gone from the save, nor the second with goals of a season

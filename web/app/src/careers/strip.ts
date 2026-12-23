@@ -3,9 +3,13 @@
 // screen reader gets one sentence with all of it.
 import { Component, ElementRef, afterNextRender, inject, input } from '@angular/core';
 import { tipsOf } from './tips';
-import { fetchTrophies, pictureOf } from './trophies';
-import type { Box } from './types';
+import { awaited, drawn, fetchTrophies, pictureOf } from './trophies';
+import type { Box, Row } from './types';
 import * as w from './words';
+
+// Where a career's first trophies stand above it (tops.ts), a career that won its league every season needs no strip: it
+// would be the same picture again and again.
+export const needsStrip = (c: Row): boolean => !(c.strip.every((b) => !b.gap && b.champions) && (drawn() || awaited()));
 
 @Component({
   selector: 'cd-strip',

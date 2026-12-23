@@ -1319,7 +1319,9 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
   by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
   nothing. It is a file of its own in the build, fetched once the screen stands (`trophies.ts` beside it); without it the names are there in
-  words. `tips.ts` is the bubble with the name. The shared picture gets them from the screen
+  words. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  every season); what a career won comes from the diary (`won`). `tips.ts` is the bubble with the name: it goes by the press,
+  not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
   `test/trophies-sheet.mjs`.
 - **Season review** opens from a season (`review.js` `open(name, { place, year })`): the diary's `place` counts from the last

@@ -6,7 +6,7 @@
 // NODE_PATH=$(npm root -g) node web/test/careers-check.mjs
 import { builtSave, halves } from './career-fake.mjs';
 import { chromium, cloudOf, ME, devices, openCareer, openPage, openTab, startSite, toGame, writeSaves } from './careers-site.mjs';
-import { long, madeUp, removed } from './diarybook-fake.mjs';
+import { long, madeUp, removed, winner } from './diarybook-fake.mjs';
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
@@ -77,6 +77,8 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   check('a season\'s trophies are pictures, each with its name', await until(p, () => document.querySelectorAll('#careers .sea .won img').length === 6) && (await names7()).join('|') === 'Champions: English Premier Division|European Champions Cup', await names7());
   const places = await p.locator('cd-career cd-strip b').evaluateAll((bs) => bs.map((b) => (b.querySelector('img') ? 'trophy' : b.textContent)));
   check('the strip: the places, the league\'s trophy for champions', places.join(' ') === '5 3 4 2 trophy trophy – 9 4', places);
+  const tops = await p.locator('cd-career .top').evaluateAll((bs) => bs.map((b) => `${b.getAttribute('aria-label')} ${b.textContent}`));
+  check('on top the four most important trophies, each with how often', tops.join('|') === 'European Champions Cup, 1 time ×1|English Premier Division, 2 times ×2|Spanish Cup, 1 time ×1|English FA Cup, 1 time ×1', tops);
   const bubble = () => p.locator('.cd-tip').allInnerTexts().then((l) => l.join('|')), cup = p.locator('#careers .sea .won .cup').first();
   await p.locator('cd-career cd-strip b').nth(5).hover();
   check('the mouse over a box of the strip: season, league, place', (await bubble()) === '2006/07: English Premier Division, 1st', await bubble());
@@ -92,7 +94,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   await p.locator('cd-career .cab').click();
   await p.waitForSelector('#cd-cabinet').catch(() => {});
   const shelves = await p.locator('#cd-cabinet .cup').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
-  check('the titles and cups open the trophy cabinet, the most important first', shelves.join('|') === 'European Champions Cup: 1|English Premier Division: 2|Spanish Cup: 1|English FA Cup: 1|English League Cup: 1', shelves);
+  check('the titles and cups open the trophy cabinet, the most important first', shelves.join('|') === 'European Champions Cup, 1 time|English Premier Division, 2 times|Spanish Cup, 1 time|English FA Cup, 1 time|English League Cup, 1 time', shelves);
   await p.locator('cd-career .cab').click();
   check('and close it', await until(p, () => !document.querySelector('#cd-cabinet')));
 
@@ -295,6 +297,22 @@ const tapped = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPh
   check('without the pictures: the names in words, the place in the strip', await until(p, () => /Champions · European Champions Cup/.test(document.querySelector('#cd-seasons')?.textContent)) && /1/.test(await p.locator('cd-career cd-strip').innerText()) && (await p.locator('#careers .cup').count()) === 0, await text(p, '#cd-seasons'));
   const without = await picture();
   check('the picture to share has the trophies, and is drawn without their file too', withThem.length > 50000 && without.length > 50000 && withThem !== without, [withThem.length, without.length]);
+}); };
+
+// A career that won everything, on the narrowest phone: its first four trophies in one row, whole, a finger's size, each with
+// its name at a tap, on its edge too; no strip of the same picture sixty times. The same row in the list.
+const winning = (width) => { const made = madeUp(), all = winner(60); made.careers = [all.rec]; return inPage({ ...PHONE, viewport: { width, height: 568 } }, { label: `${width} px, everything won`, made, cloud: cloudOf() }, async ({ p }) => {
+  const row = (at) => p.locator(`${at} .top`).evaluateAll((bs) => { const x = document.querySelector('#careers').getBoundingClientRect(); return bs.map((b) => { const r = b.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, h: r.height, w: r.width, whole: b.scrollWidth <= b.clientWidth && r.left >= x.left && r.right <= x.right, text: b.textContent }; }); });
+  const good = (l) => l.length === 4 && l.every((b, i) => b.whole && b.h >= 44 && b.w >= 44 && b.text === '×60' && b.top === l[0].top && (!i || b.left >= l[i - 1].right));
+  await openTab(p);
+  await p.waitForSelector('#careers .car .top img');
+  check(`${width} px, the list: four trophies with ×60 in one row`, good(await row('#careers .car')), await row('#careers .car'));
+  await openCareer(p, all.rec.id);
+  const l = await row('cd-career');
+  check(`${width} px, the career: four trophies with ×60 in one row, no strip`, good(l) && (await p.locator('cd-career cd-strip').count()) === 0 && (await sideways(p)).length === 0, l);
+  const said = [];
+  for (const b of l) { await p.touchscreen.tap(b.left + 2, b.top + 2); said.push(await p.locator('.cd-tip').innerText().catch(() => '')); }
+  check(`${width} px: a tap on the edge of each: its name and how often`, said.join('|') === 'European Champions Cup, 60 times|English Premier Division, 60 times|Intercontinental Cup, 60 times|English FA Cup, 60 times', said);
 }); };
 
 // Forty careers with long names, sixty seasons, in the longest language too.
@@ -521,7 +539,7 @@ const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves:
 });
 
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, two, twoLeagues, names, twoHalves, waiting, phone, phoneDelete, typing, tapped, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+const parts = [legend, save, two, twoLeagues, names, twoHalves, waiting, phone, phoneDelete, typing, tapped, () => winning(320), () => winning(430), trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();

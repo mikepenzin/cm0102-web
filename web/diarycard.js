@@ -60,29 +60,33 @@ export function stripLayout(boxes, top) {
 // (one file): with null there are no shelves and no trophies in the strip.
 function pictureOf(career, art) {
   const card = cardOf(career), trophy = (comp, league) => art.trophyOf(comp, league);
-  return { ...card, language: language(), boxes: card.boxes.map((b) => ({ ...b, trophy: art && b.champions ? trophy(b.comp, true) : null })),
-    shelves: art && art.shelves(career).filter((x) => x.league || card.cups).map(({ comp, league, n }) => ({ id: comp.id, name: comp.name, league, n, trophy: trophy(comp, league) })) };
+  // The league won every season: its trophies stand large where the strip would show the same picture again and again.
+  const large = Boolean(art) && card.boxes.length > 0 && card.boxes.every((b) => b.champions);
+  return { ...card, language: language(), large, boxes: (large ? [] : card.boxes).map((b) => ({ ...b, trophy: art && b.champions ? trophy(b.comp, true) : null })),
+    shelves: art && art.shelves(career).filter((x) => x.league || card.cups).map(({ id, name, league, n }) => ({ id, name, league, n, trophy: trophy({ id, name }, league) })) };
 }
 const keyOf = (career, art) => JSON.stringify([career.id, pictureOf(career, art)]);
 
 // The trophies beside the words that count them, each with how often it was won, the most important first: closer and
 // smaller when there are many, and then as many as fit; more: how many trophies are left out. measure(text, size): its width.
-const SHELF = [{ size: 50, letters: 26, by: 18 }, { size: 44, letters: 24, by: 12 }, { size: 38, letters: 22, by: 9 }];
-export function shelfOf(all, room, measure) {
-  const wide = (x, { size, letters, by }) => size + 4 + measure(number(x.n), letters) + by, sum = (list, fn) => list.reduce((a, x) => a + fn(x), 0);
-  const whole = SHELF.find((how) => sum(all, (x) => wide(x, how)) - how.by <= room);
+const SHELF = [{ size: 50, letters: 26, by: 16 }, { size: 44, letters: 24, by: 11 }, { size: 38, letters: 22, by: 8 }, { size: 34, letters: 20, by: 7 }];
+const LARGE = [{ size: 100, letters: 44, by: 32 }, { size: 84, letters: 38, by: 22 }, { size: 66, letters: 32, by: 18 }, ...SHELF];
+const timesText = (n) => `×${number(n)}`;
+export function shelfOf(all, room, measure, sizes = SHELF) {
+  const wide = (x, { size, letters, by }) => size + 4 + measure(timesText(x.n), letters) + by, sum = (list, fn) => list.reduce((a, x) => a + fn(x), 0);
+  const whole = sizes.find((how) => sum(all, (x) => wide(x, how)) - how.by <= room);
   if (whole) return { ...whole, shown: all, more: 0 };
-  const how = SHELF.at(-1);
+  const how = sizes.at(-1);
   for (let n = all.length - 1; ; n--) {
     const more = sum(all.slice(n), (x) => x.n);
     if (n <= 0 || sum(all.slice(0, n), (x) => wide(x, how)) + measure(`+${number(more)}`, how.letters) <= room) return { ...how, shown: all.slice(0, Math.max(0, n)), more };
   }
 }
-function drawShelf(c, all, x, mid, art) {
-  const { size, letters, by, shown, more } = shelfOf(all, PICTURE.width - MARGIN - x, (text, s) => { c.font = font(s, 700); return c.measureText(text).width; });
+function drawShelf(c, all, x, mid, art, sizes) {
+  const { size, letters, by, shown, more } = shelfOf(all, PICTURE.width - MARGIN - x, (text, s) => { c.font = font(s, 700); return c.measureText(text).width; }, sizes);
   c.font = font(letters, 700);
   const word = (text) => { c.fillStyle = '#e3b341'; c.fillText(text, x, mid + letters * 0.36); x += c.measureText(text).width + by; };
-  for (const { trophy, n } of shown) { art.paint(c, trophy, x, mid - size / 2, size); x += size + 4; word(number(n)); }
+  for (const { trophy, n } of shown) { art.paint(c, trophy, x, mid - size / 2, size); x += size + 4; word(timesText(n)); }
   if (more) word(`+${number(more)}`);
 }
 
@@ -98,7 +102,8 @@ export function drawCareer(canvas, career, art = null) {
   const trophies = [card.titles && tn(card.titles, { one: '{n} league title', other: '{n} league titles' }), card.cups && tn(card.cups, { one: '{n} cup', other: '{n} cups' })].filter(Boolean);
   if (trophies.length) {
     const end = pictureTrophies(ground, trophies.join(' · '), 276);
-    if (card.shelves) drawShelf(c, card.shelves, end.x + 26, (276 + end.y) / 2, art);
+    if (card.large) drawShelf(c, card.shelves, X, 412, art, LARGE);
+    else if (card.shelves) drawShelf(c, card.shelves, end.x + 26, (276 + end.y) / 2, art);
   }
   const strip = stripLayout(card.boxes, 328), two = strip.length > ONE_ROW, years = strip.length < NO_YEARS;
   const place = (b) => (b.pos ? String(b.pos) : '–');

@@ -75,15 +75,19 @@ test('the trophies in the picture: one for each season won, a shelf with how oft
         paint: (c, trophy, x, y, size) => { painted.push([trophy.key, x, y, size]); art.paint(c, trophy, x, y, size); } });
       return { painted, bytes: pic.toBuffer('image/png') };
     };
-    const [prem, fa] = [PREM, FA].map(([id, name]) => ({ id, name })), shelf = [{ comp: prem, league: true, n: 2 }, { comp: fa, league: false, n: 1 }];
+    const [prem, fa] = [PREM, FA].map(([id, name]) => ({ id, name })), shelf = [{ ...prem, league: true, n: 2 }, { ...fa, league: false, n: 1 }];
     const list = [season(2001), champions(2002, [FA]), champions(2003)], all = drawn(list, shelf);
     assert.equal(all.painted.length, 4, 'two on the shelf, two in the strip');
     assert.ok(all.painted.every(([, x, y, size]) => x >= MARGIN - 4 && x + size <= PICTURE.width - MARGIN + 4 && y > 260 && y + size < 520), JSON.stringify(all.painted));
     assert.ok(!all.bytes.equals(drawn(list, null).bytes) && drawn(list, null).painted.length === 0);
     const unread = [list[0], list[1], { ...list[2], res: undefined }];
     assert.ok(!drawn(unread, shelf).painted.some(([key]) => key === art.trophyOf(fa).key), 'cups that are not certain are left out');
-    const many = Array.from({ length: 40 }, (_, i) => ({ comp: { id: 9000 + i, name: `Cup ${i}` }, league: i === 0, n: 88 }));
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: 9000 + i, name: `Cup ${i}`, league: i === 0, n: 88 }));
     assert.ok(drawn(list, many).painted.every(([, x, , size]) => x + size <= PICTURE.width - MARGIN), 'as many as fit');
+    // The league won every season: no strip of the same trophy, the shelf large in its place, all on it.
+    const every = drawn([champions(2001, [FA]), champions(2002)], shelf).painted;
+    assert.equal(every.length, 2);
+    assert.ok(every.every(([, , y, size]) => size > 78 && y > 330 && y + size < 500), JSON.stringify(every));
     // Eight fit; of more, the last words count what is left out, so that all together are the trophies won.
     const eight = drawn(list, many.slice(0, 8).map((x) => ({ ...x, n: 4 }))).painted.filter(([, , y]) => y < 330);
     assert.equal(eight.length, 8);
@@ -104,9 +108,7 @@ async function sharing(fn) {
   set('ClipboardItem', class { constructor(x) { this.x = x; } });
   set('navigator', { clipboard: { write: async ([i]) => { at.clip = await (await i.x['text/plain']).text(); }, writeText: async (x) => { at.clip = x; } } });
   set('fetch', async () => { const n = ++at.sent; await at.wait; return new Response(JSON.stringify({ url: `https://cm0102.app/s/${n}` })); });
-  // The screen's shelves (trophies.ts cabinetOf), from the diary's view.
-  const shelves = (view) => { const all = new Map(); for (const x of view.seasons) for (const [comp, league] of [...(x.champions ? [[x.comp, true]] : []), ...(x.results.value?.cups ?? []).map((c) => [c, false])]) { const had = all.get(comp.id); if (had) had.n++; else all.set(comp.id, { comp, league, n: 1 }); } return [...all.values()]; };
-  try { await fn(at, { trophyOf: art.trophyOf, paint: art.paint, shelves }); }
+  try { await fn(at, { trophyOf: art.trophyOf, paint: art.paint, shelves: (view) => view.won }); }
   finally { for (const [k, d] of Object.entries(was)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } }
 }
 

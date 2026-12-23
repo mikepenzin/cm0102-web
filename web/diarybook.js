@@ -427,7 +427,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     views.set(rec, { chosen, view });
     return view;
   }
-  const row = (id, v, here) => ({ id, name: v.name, at: v.seen, newer: v.newer, clubs: v.clubs, strip: v.strip, totals: v.totals,
+  const row = (id, v, here) => ({ id, name: v.name, at: v.seen, newer: v.newer, clubs: v.clubs, strip: v.strip, won: v.won, totals: v.totals,
     save: (here.find((s) => s.tip === v.tip) ?? here[0])?.name ?? null,
     // Players never read, or read before the game had put them all away (C267): a save here has more of them.
     needsPeople: v.wants.some((w) => w.people && here.some((s) => more(s, w))),
