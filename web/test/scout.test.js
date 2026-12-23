@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveGame } from '../savedit.js';
-import { scoutIndex, scoutUpdate, scout, scoutAccess, keptAccess, freeCut, inviteKind, WONDERKIDS, presetFilters } from '../scout.js';
+import { scoutIndex, scoutPrices, scoutUpdate, scout, scoutAccess, keptAccess, freeCut, inviteKind, WONDERKIDS, presetFilters } from '../scout.js';
 import { fakeSaveGame } from './fakes.mjs';
 
 // A player of the fake save: born on 1 January of the year that gives this age on the save's date (14 July 2001).
@@ -128,4 +128,45 @@ test('nationality: the Scout finds the players of one nation only', async () => 
   assert.deepEqual(scout(index, { nation: 'France' }).rows.map((r) => r.name), ['Thierry Henry']);
   assert.equal(scout(index, { nation: '' }).total, 2);
   assert.equal(scout(index, { nation: 'Brazil' }).total, 0);
+});
+
+// The usual price rises with the ability: 1,000 pounds a point, no wage; [name, ca, value, wage, club] stand out from it.
+async function market(special) {
+  const usual = Array.from({ length: 100 }, (_, i) => [`U${String(i).padStart(2, '0')}`, 100 + i % 50, (100 + i % 50) * 1000, 0, 0]);
+  const all = [...usual, ...special], game = await open(all.map(([first, ca, , , club = 0]) => P(first, 25, ca, 150, { club })));
+  const of = new Map(game.players().map((p) => [p.row, all.find(([first]) => `${first} Test` === p.name)]));
+  const read = game.readMore.bind(game);
+  game.readMore = (row) => { const [, , value, wage] = of.get(row); return { ...read(row), value, contract: wage === null ? null : { wage } }; };
+  return { game, of, index: scoutPrices(scoutIndex(game), game) };
+}
+
+test('value for money: who costs least against the usual for his ability; a poor or a dear player never leads', async () => {
+  const { index } = await market([['Bargain', 140, 20000, 100], ['Free', 130, 0, null, -1], ['Cheap', 100, 0, 0], ['Dear', 145, 900000, 0], ['Waged', 140, 20000, 5000]]);
+  const r = scout(index, { ...NONE, order: 'worth' });
+  assert.deepEqual(names(r).slice(0, 3), ['Free Test', 'Bargain Test', 'Cheap Test'], 'a free player leads only by his ability');
+  const row = (n) => r.rows.find((x) => x.name === `${n} Test`);
+  assert.deepEqual([row('Bargain').value, row('Bargain').wage], [20000, 100]);
+  assert.ok(Math.abs(row('Bargain').saves - (140000 - 20000 - 5200)) < 3000, `${row('Bargain').saves}: the usual cost, less his value and a year of wages`);
+  const last = names(scout(index, { ...NONE, caMin: 140, order: 'worth' })).slice(-2);
+  assert.deepEqual(last, ['Waged Test', 'Dear Test'], 'a high wage counts against him');
+});
+
+test('value for money: "value up to" and the order as before', async () => {
+  const { index } = await market([['Bargain', 140, 20000, 100], ['Dear', 145, 900000, 0]]);
+  assert.deepEqual(names(scout(index, { ...NONE, valueMax: '20000' })), ['Bargain Test'], 'the value itself is still in');
+  assert.deepEqual(names(scout(index, { ...NONE, valueMax: '', caMin: 145 }))[0], 'U49 Test', 'without the order: ability as ever');
+  assert.equal(scout(index, { ...NONE, valueMax: 0 }).total, 0);
+  const plain = scoutIndex((await market([])).game);
+  assert.equal(scout(plain, { ...NONE, valueMax: 1, order: 'worth' }).total, 100, 'prices not read: neither does anything');
+  assert.deepEqual(Object.keys(scout(plain, NONE).rows[0]), ['row', 'name', 'club', 'pos', 'age', 'ca', 'pa', 'values']);
+});
+
+test('value for money: an edited player is priced again; a save with nobody at a club', async () => {
+  const { game, of, index } = await market([['Bargain', 140, 20000, 100]]);
+  const row = [...of].find(([, x]) => x[0] === 'Bargain')[0];
+  of.get(row)[2] = 5000000; scoutUpdate(index, game, row);
+  assert.deepEqual(index, scoutPrices(scoutIndex(game), game));
+  assert.equal(names(scout(index, { ...NONE, caMin: 140, order: 'worth' })).at(-1), 'Bargain Test');
+  const alone = await open([P('Free', 22, 110, 140, { club: -1 })]);
+  assert.equal(scout(scoutPrices(scoutIndex(alone), alone), { ...NONE, order: 'worth' }).rows[0].saves, 0);
 });

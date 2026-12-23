@@ -33,13 +33,50 @@ export function scoutUpdate(index, game, row) {
   if (i === undefined) return;
   index.list[i] = game.players().find((p) => p.row === row) ?? index.list[i];
   fill(index, i, game.read(row));
+  if (index.value) { price(index, i, game.readMore(row)); index.usual = usualCosts(index); }
+}
+
+// ---- Value for money ----
+// What a player costs is the game's own value of him and a year of his wage: a free player his wage alone. He is good value
+// when that is less than players of his ability usually cost in this save. saves: how much less, in pounds. So a poor
+// player never leads for being cheap: the usual cost of his ability is low too.
+
+const YEAR = 52, LIKE_HIM = 25;                 // weeks; players the usual cost of an ability is taken from, at least
+function price(index, i, more) {
+  index.value[i] = Math.max(0, more.value ?? 0);
+  index.wage[i] = Math.max(0, more.contract?.wage ?? 0);
+}
+const costOf = (index, i) => index.value[i] + YEAR * index.wage[i];
+
+// The middle cost of the players at a club, by ability 0 to 200: of those with an ability near it, further away until there
+// are enough of them. A higher ability never costs less.
+function usualCosts(index) {
+  const by = Array.from({ length: 201 }, () => []), out = new Float64Array(201), at = (ca) => Math.min(200, Math.max(0, ca));
+  index.list.forEach((p, i) => { if (p.club) by[at(index.ca[i])].push(costOf(index, i)); });
+  for (let ca = 0; ca <= 200; ca++) {
+    let near = [];
+    for (let w = 2; near.length < LIKE_HIM && w <= 200; w += 2) near = by.slice(Math.max(0, ca - w), ca + w + 1).flat();
+    near.sort((a, b) => a - b);
+    out[ca] = Math.max(near[near.length >> 1] ?? 0, out[ca - 1] ?? 0);
+  }
+  return out;
+}
+
+// The values and wages of an index's players, read once, for the filter valueMax and the order 'worth'. The save's contracts
+// must be loaded (game.loadMore()).
+export function scoutPrices(index, game) {
+  if (index.value) return index;
+  index.value = new Float64Array(index.list.length); index.wage = new Float64Array(index.list.length);
+  index.list.forEach((p, i) => price(index, i, game.readMore(p.row)));
+  index.usual = usualCosts(index);
+  return index;
 }
 
 const set = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 
 // The players that match: { rows (at most SCOUT_LIMIT, sorted), total }. filters: { ageMin, ageMax, position (0..11
-// into savedit's POSITIONS), paMin, caMin, nation (a nation's name, savedit's nationNames()), attrs: [{ name, min }] }; a
-// blank one leaves that out.
+// into savedit's POSITIONS), paMin, caMin, nation (a nation's name, savedit's nationNames()), attrs: [{ name, min }], valueMax, order: 'worth' }; a
+// blank one leaves that out. valueMax and order need scoutPrices first; with it each row has value, wage and saves too.
 export function scout(index, filters = {}) {
   const { list, age, ca, pa, pos, values } = index;
   const ageMin = set(filters.ageMin) ? Number(filters.ageMin) : null, ageMax = set(filters.ageMax) ? Number(filters.ageMax) : null;
@@ -47,6 +84,7 @@ export function scout(index, filters = {}) {
   const position = set(filters.position) ? Number(filters.position) : null, nation = filters.nation || null;
   const attrs = (filters.attrs ?? []).filter((a) => a && NAMES.includes(a.name)).slice(0, 3)
     .map((a) => ({ name: a.name, k: NAMES.indexOf(a.name), min: set(a.min) ? Number(a.min) : null }));
+  const valueMax = index.value && set(filters.valueMax) ? Number(filters.valueMax) : null;
   const hit = [];
   for (let i = 0; i < list.length; i++) {
     if (ageMin !== null && age[i] < ageMin) continue;
@@ -54,13 +92,20 @@ export function scout(index, filters = {}) {
     if (paMin !== null && pa[i] < paMin) continue;
     if (caMin !== null && ca[i] < caMin) continue;
     if (position !== null && pos[i * 12 + position] < RATED) continue;
+    if (valueMax !== null && index.value[i] > valueMax) continue;
     if (nation !== null && list[i].nation !== nation) continue;
     if (attrs.some((a) => a.min !== null && values[i * A + a.k] < a.min)) continue;
     hit.push(i);
   }
-  hit.sort((x, y) => pa[y] - pa[x] || ca[y] - ca[x] || list[x].name.localeCompare(list[y].name));
+  const best = (x, y) => pa[y] - pa[x] || ca[y] - ca[x] || list[x].name.localeCompare(list[y].name);
+  const saves = (i) => index.usual[Math.min(200, Math.max(0, ca[i]))] - costOf(index, i);
+  if (index.value && filters.order === 'worth') {
+    const worth = new Map(hit.map((i) => [i, saves(i)]));
+    hit.sort((x, y) => worth.get(y) - worth.get(x) || best(x, y));
+  } else hit.sort(best);
   const rows = hit.slice(0, SCOUT_LIMIT).map((i) => ({ row: list[i].row, name: list[i].name, club: list[i].club ?? '', pos: list[i].pos,
-    age: age[i], ca: ca[i], pa: pa[i], values: Object.fromEntries(attrs.map((a) => [a.name, values[i * A + a.k]])) }));
+    age: age[i], ca: ca[i], pa: pa[i], values: Object.fromEntries(attrs.map((a) => [a.name, values[i * A + a.k]])),
+    ...(index.value ? { value: index.value[i], wage: index.wage[i], saves: saves(i) } : {}) }));
   return { rows, total: hit.length };
 }
 
