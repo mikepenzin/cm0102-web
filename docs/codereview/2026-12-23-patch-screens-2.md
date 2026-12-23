@@ -5,6 +5,8 @@ It contains claude/patch-screens-1b 4eeabe65 and main 385e8f76. First handed in 
 
 **Verdict:** ready to merge. C320 is small, concerns only a player who turns an option on, and can follow. No CI has run on this head (it runs for main and pull requests only), so main's runs after the merge are the first; and nobody has yet run a browser engine built from it: look at that on the preview.
 
+**At cec419e0 (later the same day):** the game code is right and C320 is fixed. Before the merge: C322, the check that lets too much through. C323 is small and goes well with it. "Browser: cloud and draw" is red on this head at one line of cloud-check ("a save goes from the browser straight to the store"); the commit touches only columns.c, its smoke check and the note, so a second run should tell.
+
 **Read:** the whole diff against main; how the conflicts with 1b were solved (af8fae1e: both sides kept, batch 1's options first); 6ebb5a33. In the original: the match screens' 14 calls and the tactics screen's labels at the addresses of the note.
 
 **Run** (native engines of 6ebb5a33 and of main 385e8f76, start.sav):
@@ -36,6 +38,52 @@ Fixed in claude/patch-screens-2 48886a74 (the fix is 3277ab37; the head also has
 - Scores in the middle (scoreboard.c): a club's name takes the largest font that fits its box, from the original's 7 down to 3: "San Jose Earthquakes" 5, "Rushden & Diamonds" stays large.
 - Checks: tactics_positions_run.py picks Van Bronckhorst and looks for his surname in five views: 5 fail on 38c22e3f's engine, all pass now. The choice of the font has a unit test (tests/compare). A past match with such a club could not be reached from start.sav or the September save, so those names were seen on screen by a temporary build that wrote them into the boxes; it is not in the branch.
 - middle_scores_run.py now allows a difference in LAYOUT_PARTS, as tactics_positions_run.py does. In widescreen transfer.dat differed in three saves of ten, one of them with the option off in the build before this fix. All other parts were equal every time.
+
+### Reviewer verdict (23 December 2026): Fixed (cec419e0)
+
+- Run with long names written into the boxes by a temporary build of mine, before the match and on the past match's screen: in classic "San Jose Earthquakes", "Wolverhampton Wanderers", "Brighton & Hove Albion", "Internazionale di Torino" and "Rushden & Diamonds" are whole; the original cuts the first two ("San Jose Earthquak", "Wolverhampton"). In widescreen "Deportivo Universidad Catolica de Quito" is whole too; in classic it loses "de Quito" at the smallest font, which is no loss worth a change.
+- Match Rating at half time in classic: "Jermaine Pennant", "Aleksander Idland", "Per Christian Bakke" and "D/AM/F LC" whole. tactics_positions_run (13 ok) and middle_scores_run in classic (9 ok) pass here with this head's engine.
+- middle_scores_run allowing LAYOUT_PARTS: right, those five parts move with any change of the memory.
+
+## C322: the same-save check lets through a change of a match's real numbers
+
+- Where: tests/smoke/tactics_positions_run.py, only_unfilled.
+- **The difference seen today is harmless.** I took each of the 4,662 bytes to the original's code. 0x729ff0 fills a record of 0xd7a bytes, and all of them are where it writes nothing:
+  - 0x44 to 0x4b (it writes 0x40, then 0x4c): 80 bytes;
+  - the events after the end mark 0xff, which it sets at 0x72a4d0: 1,902;
+  - the last byte of each player's row of 0x49 bytes: 400;
+  - rows without a player (id -1; 0x72a867 goes on to the next row): 2,280.
+  The original leaves the same rubbish itself: start.sav has 518 such bytes behind the end mark, and a save after a match with the options off 1,385 there and 467 in rows without a player.
+- What goes wrong: the check doesn't ask where a byte is, only whether it is 0 with the option off. One record has 1,626 bytes that are 0 and that the game does fill: goals, cards, shots. Run: I changed three of them in the real "on" save (offsets 287, 429 and 1634 of record 5000, from 0 to 9 or 3). The check let all three through.
+- Severity: P3, a check only; no player is touched. But it is the proof that the option doesn't change the game. How sure: run.
+- Fix: allow by place. This passes on today's three saves and finds each of the three changed bytes:
+
+```python
+RECORD, TEAM, ROW = 3450, 1573, 73
+
+def unfilled(r):
+    """The bytes of a match's record that the original's 0x729ff0 leaves as they were."""
+    s = set(range(0x44, 0x4c))
+    end = next((i for i in range(50) if r[0x57 + 4 * i] == 0xff), None)      # the end mark of the events, 0x72a4d0
+    if end is not None:
+        s |= set(range(0x57 + 4 * end + 1, 0x11f))
+    for team in (0, 1):
+        for row in range(20):
+            p = 0x11f + team * TEAM + 0x71 + row * ROW
+            s.add(p + 72)
+            if r[p:p + 4] == b"\xff" * 4:                                    # no player: 0x72a867
+                s |= set(range(p + 4, p + 20)) | set(range(p + 31, p + 72))
+    return s
+```
+
+  For each record that differs: `unfilled` of both is the same set, and every byte that differs is in it.
+
+## C323: in classic the booking card is a sliver with the option on
+
+- Where: columns.c, instruction_weights and rating_weights: the card's column went from 10 to 8 in cec419e0.
+- What goes wrong, run at half time in classic with a booked player: the card is 8 pixels wide with the option off, 5 at 48886a74 (as in main's Condition view), and 3 now. The colour is still there, but it no longer looks like a card.
+- Severity: P3. Classic only, and the option is off by default. How sure: run, measured in the pictures.
+- Fix: give the column its 10 back, for example from the number (29) or the value; 5 pixels as in Condition is enough.
 
 ## Small points (no answer needed)
 
