@@ -60,8 +60,7 @@ Taken, with C403 (e451cbab).
 
 Taken. Fixed in e451cbab: `step` and the tail take the names out first and cut after (to 2000 before, so no pattern gets a longer
 line). The server had the same order and is changed too. A stored report that was cut in the middle of a name has lost its ".sav":
-neither scrub-reports.mjs nor the admin page knows that beginning, unless it is an account's save still in the cloud under that
-very name.
+neither scrub-reports.mjs nor the admin page can take that beginning out.
 
 ## Points looked at, no finding
 
