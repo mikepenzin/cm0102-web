@@ -1240,15 +1240,23 @@ tables in a season when more than one of its clubs has a second row (`doubled`; 
 have, whose second division plays 24 matches, then 14, with one club less); a December finish of the
 season after such a one is a first half too. The first December of a save cannot be told yet and reads as a whole season.
 The matches of a first half are those from day 170 to 31 December, of a second those from 1 January to day 169. With a
-title for each half the winner is the half's first (`halfTitle`); with one a season (the second division) it is the second
+title for each half the winner is the half's first (`titleOf`); with one a season (the second division) it is the second
 half's, once the season is over. The players' records are one a season: both halves show the same ones, a line says so, and
 "not certain" compares them with both halves' goals. As a league's finish in the save's first autumn can meet the
 database's title of that same year (the season before), that title counts only when it names the table's first two, or the
 league had matches before the summer (`olderTitle`).
 
-**A season whose finish the game never wrote** (`Career.unwritten`, review C266, the rule of the diary's reader): in Croatia's
+**What a season is** (`seasonrules.js`): the year, the halves, whose a title or a final is, and the leagues with rules of
+their own are one module, which the Career diary's reader (`savepieces.js`) asks too, so both say the same of a save.
+
+**Brazil:** a state championship ends by May and its table and title have that same year, so it is the season of the
+calendar year, and the national league is the second of that year (`n`). The players' records are of the year, both leagues
+together (`shared`), and "not certain" compares them with both leagues' goals. `was` on a season and `older` on a career say
+how the page before showed them, for the year ledger.
+
+**A season whose finish the game never wrote** (`seasonsOf`, review C266): in Croatia's
 three leagues the game writes the managers' finishes only when no two neighbours of the final table are level on points
-(the addresses are in career.js). Such a season comes from the final table, when the manager had taken the club's job before
+(the addresses are in seasonrules.js). Such a season comes from the final table, when the manager had taken the club's job before
 April and no job of his changed until the season's end; with any doubt it stays out. The Season review button counts it too.
 Poland's first division plays 2001/02 in two groups to November and two more to May, and the game writes the finishes after
 the first two, with the place in the autumn's group. There the final table's season takes the finish's place, on the same
@@ -3058,6 +3066,22 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   or ahead of the clock is no real one, and the look's day counts. An imported save has the time of the import, one from
   Cloud Saves the time it was saved at. A merge keeps the earliest day, so this can move a season from the later year's
   story to the earlier one.
+- **Brazil: a state championship and the national league in one year** (seasonrules.js; `was`, `older`). Every season that the
+  page of 22 December shows keeps the key it has there, and the career its key too (`seasonKeyOf`, `identityOf`): a state
+  championship of May 2002 that it kept as `2001/<club>` stays there. So nothing kept moves, that page finds its own, and no
+  career is there twice. Only the facts have the right year (2002; `placed` and `rightPlaces` put a kept one's right). A
+  state championship which that page left out has the key `<year>/<club>/s1`, and counts no later than the seasons after it
+  (`dayFor`, in a merge too). A whole read of either league has `h: 3` and wins over that page's whole facts, which have the
+  matches and cups of both leagues (`halved`); the cups go to the season they belong to. A page or server from before keeps every
+  entry and drops `h`. The story counts one season per year and club, with the titles of both leagues.
+  **Needs the owner before the main site:** a career in Brazil that began with a state championship shows one season fewer in
+  "Your year": a manager with the state championship of May 2002 and the national league of December 2002 has 2 seasons today and 1 then.
+- **An autumn half whose table isn't in the save yet** (from December to the summer; Argentina, Turkey's third level): the page
+  of 22 December kept January to December as one season, so the spring's matches and title would be there twice. The half's own
+  days take that entry's place (`h: 1`, `t: 1`) when the save still has every match that the entry counted (`sinceJanuary`,
+  career.js review); otherwise the entry stays until the table comes. Only in a career with its mark: a manager whose first
+  finish is that autumn keeps the club's spring matches until the summer.
+- **Two entries with the same matches, neither with `t`** keep the titles of both when they merge, a won one over the same one lost.
 - **Another place an older page gave a season** (`q` on an entry; career.js `wasPos`): Poland's autumn group, or December's
   place for a manager who came to an Argentine club in January. That page keeps the same season with the other place, so
   `mergeLedgers` takes an entry with the place `q` for the same season, with this one's place and the earliest day
@@ -3072,7 +3096,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   year's card is unchanged: it still reads the saves.
 - **Privacy:** only what the card already reads, on the player's device or in their own cloud saves (privacy.html,
   "Your year card").
-- Checks: `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
+- Checks: `test/ledger-brazil.test.js` (Brazil's two leagues a year, beside the page of 22 December), `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
   before beside it), `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
   the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
   kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,

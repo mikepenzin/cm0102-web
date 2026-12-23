@@ -167,7 +167,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       if (s.running) return `<li><span class="rv-year">${seasonText(s.year)}</span><span class="rv-what">${raw(s.clubName)} · ${esc(t('Running season'))}</span><span></span></li>`;
       const won = career.trophies(s.club, s).filter((x) => x.won);
       return `<li><span class="rv-year">${seasonText(s.year)}</span><span class="rv-what${won.length ? ' gold' : ''}">${raw(s.clubName)} · ${s.half ? `<span data-raw>${esc(monthOf(s))}</span> · ` : ''}${esc(finishText(s))}${won.length ? ` · ${raw(won.map((x) => x.compName).join(', '))}` : ''}</span>
-        <button type="button" data-review-year="${s.year}" data-review-club="${s.club}" data-review-half="${s.half ?? 0}">${esc(t('Review'))}</button></li>`;
+        <button type="button" data-review-year="${s.year}" data-review-club="${s.club}" data-review-half="${s.half ?? 0}" data-review-n="${s.n ?? 1}">${esc(t('Review'))}</button></li>`;
     }).join('')}</ul>`;
     const sel = $('review-manager');
     if (sel) sel.onchange = () => { manager = Number(sel.value); draw(); };
@@ -181,7 +181,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     const r = review, rows = tableRows(r.table, r.club);
     const heads = [t('#'), t('Club'), t('P'), t('W'), t('D'), t('L'), t('GF'), t('GA'), t('Pts')];
     const table = r.table.length ? `<div class="rv-table"><table><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => (x
-      ? `<tr${x.club === r.club ? ' class="me"' : ''}><td>${x.pos}</td><td data-raw>${esc(x.clubName)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td>${x.gf}</td><td>${x.ga}</td><td>${x.pts}</td></tr>`
+      ? `<tr${x.club === r.club ? ' class="me"' : ''}><td>${x.pos}</td><td data-raw>${esc(x.clubName)}</td><td>${x.games ?? x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td>${x.gf}</td><td>${x.ga}</td><td>${x.pts}</td></tr>`
       : '<tr class="gap"><td colspan="9">…</td></tr>')).join('')}</tbody></table></div>` : '';
     const chips = r.trophies.map((x) => (x.won ? `<span class="rv-trophy">${raw(x.compName)}</span>`
       : `<span class="rv-trophy lost">${esc(t('Final lost: {comp}', { comp: x.compName }))}</span>`)).join('');
@@ -215,6 +215,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       ${chips ? `<div class="rv-trophies">${chips}</div>` : ''}${table}<div class="rv-facts">${facts.join('')}</div>
       ${r.unsure && (r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-unsure-players>${esc(t('Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.'))}</p>` : ''}
       ${r.half && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-halves>${esc(t('This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.'))}</p>` : ''}
+      ${r.shared && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-leagues>${esc(t('This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.'))}</p>` : ''}
       <div class="row"><button type="button" class="primary" data-review-picture>${esc(t('Make a picture to share'))}</button></div>`;
   }
 
@@ -239,16 +240,18 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
   const share = createSharer({ log, toast, what: 'season review' });
   const current = (r) => dialog.open && review === r && view === 'picture';
   const showText = (r, url) => { const p = $('review-text'); if (p && current(r)) p.textContent = shareText(r, url); };
-  const shareItem = (r) => ({ key: `${file}|${version}|${manager}|${r.year}|${r.club}|${r.half ?? 0}`, label: r.year, canvas: () => picture, title: () => shareTitle(r), text: (url) => shareText(r, url),
+  const shareItem = (r) => ({ key: `${file}|${version}|${manager}|${r.year}|${r.club}|${r.half ?? 0}${r.n > 1 && !r.half ? `|${r.n}` : ''}`, label: r.year, canvas: () => picture, title: () => shareTitle(r), text: (url) => shareText(r, url),
     file: () => `${r.clubName} ${seasonName(r).replace('/', '-')}.png`, fileTitle: () => t('My season in Championship Manager 01/02'),
     still: () => current(r), onLink: (url) => showText(r, url) });
 
   // club: whose season, where a manager finished two in one year; half: 1 or 2 in a league with two tables a season. A save
   // from its first winter doesn't know yet that December's finish is a half: there it is the season with none.
-  function showSeason(year, club, half = 0) {
+  // n: which of the club's seasons of the year (career.js seasons); or comp: the league it was in (the diary's button).
+  function showSeason(year, club, half = 0, n = null, comp = null) {
     busy = true;
-    const whole = half === 1 && career.seasons(manager).some((s) => s.year === year && s.club === club && !s.running && !s.half);
-    try { review = { ...career.review(manager, year, club, whole ? 0 : half), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
+    try {
+      const of = comp === null ? { half, n } : career.seasons(manager).find((s) => s.year === year && s.club === club && s.comp === comp && !s.running && (!half || !s.half || s.half === half));
+      review = { ...career.review(manager, year, club, of ? of.half ?? 0 : half, of ? of.n ?? 1 : -1), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
     catch (err) { log(`page: season review of ${file}: ${err.message}`); toast(t('This season cannot be reviewed: {why}', { why: t(err.key ?? err.message, err.vars) })); }
     busy = false;
   }
@@ -257,7 +260,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     if (early) { close(); signIn(); return; }
     if (e.target.closest('.early-join')) { joining(); return; }
     const y = e.target.closest('[data-review-year]');
-    if (y && !busy) { showSeason(Number(y.dataset.reviewYear), Number(y.dataset.reviewClub), Number(y.dataset.reviewHalf)); return; }
+    if (y && !busy) { showSeason(Number(y.dataset.reviewYear), Number(y.dataset.reviewClub), Number(y.dataset.reviewHalf), Number(y.dataset.reviewN)); return; }
     const back = e.target.closest('[data-review-back]');
     if (back) { view = back.dataset.reviewBack; draw(); return; }
     if (e.target.closest('[data-review-picture]')) { view = 'picture'; draw(); log(`page: season review picture of ${file} ${review.year}`); return; }
@@ -271,7 +274,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
 
   // Each open is a request of its own: a slow read of an earlier save (or one whose dialog was closed) is dropped
   // when it ends, never drawn over the save open now.
-  // season: { place, year, club, half }: at once that season of the manager in that place of the game (the Careers tab); the list of
+  // season: { place, year, club, half, comp }: at once that season of the manager in that place of the game (the Careers tab); the list of
   // seasons is one step back, and is what shows when the season is not in the save after all.
   let request = 0;
   async function open(name, season = null) {
@@ -291,7 +294,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       log(`page: season review of ${name} opened in ${Date.now() - t0} ms`);
       if (season) manager = read.managerAt(season.place);
       draw();
-      if (season) showSeason(season.year, season.club, season.half);
+      if (season) showSeason(season.year, season.club, season.half, null, season.comp);
       try { onCareer(read); } catch { /* the review first */ }
     } catch (err) {
       log(`page: season review of ${name}: ${err.message}`);
