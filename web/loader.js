@@ -1744,6 +1744,7 @@ function goWhenKept(go, onStay = () => {}) {
   if (!lost.length) { leaving = true; go(); return; }
   log(`page: ${lost.length} saves are only in this tab: the player is asked before the page goes`);
   showNotKept(false);
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();     // the question is under an open window (review C412)
   const plays = running;
   if (!plays) status(() => t('NOT saved in this browser'));
   overlay(() => `${keptHtml(lost, { t, esc })}<div class="row"><button id="loss-go">${esc(t('Go on anyway'))}</button>${plays ? `<button id="loss-stay">${esc(t('Stay here this time'))}</button>` : ''}</div>`, '',

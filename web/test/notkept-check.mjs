@@ -125,6 +125,17 @@ try {
       if (SHOTS) await e.screenshot({ path: join(SHOTS, `notkept-${name.split(' ')[1]}.png`) });
       await e.close();
     }
+    // Reload of the paused sync, inside Saved games (C412): the question is in front of the window, not behind it.
+    await p.evaluate(() => { document.getElementById('saves-reload').innerHTML = '<button data-reload>Reload</button>'; document.getElementById('saves-reload').hidden = false; });
+    if (!await p.locator('#saves[open]').count()) await p.click('#saves-open');
+    const yes = (d) => d.accept();
+    p.on('dialog', yes);
+    await p.click('#saves-reload [data-reload]');
+    await p.waitForSelector('#loss-stay', { timeout: 20000 }).catch(() => {});
+    p.off('dialog', yes);
+    check('blocked: Reload in Saved games: no window is over the question', await p.locator('dialog[open]').count() === 0 && await p.locator('#loss-stay').count() === 1, await p.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join(' ')));
+    await p.click('#loss-stay', { timeout: 5000 }).catch(() => {});
+    await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
     // Restart Game: the page does not load again over a save that only this tab has.
     await p.evaluate(() => { window.__sameTab = true; window.Module.rtRestart(); });
     await p.waitForSelector('#loss-go', { timeout: 10000 }).catch(() => {});
