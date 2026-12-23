@@ -319,6 +319,7 @@ async function failures() {
     await openSample(p);
     check(`${what} gives 404: the line says so in the screen's place`, LOST.test(await lineOf(p)), await lineOf(p));
     if (what === 'the entry') await shot(p, 'failed');
+    if (what === 'the entry') check('Try again is as wide as its text', await p.evaluate(() => document.querySelector('.app-again').offsetWidth < document.getElementById('sample-body').offsetWidth / 2));
     check(`and the log (${what})`, /page: an Angular screen did not load: /.test(await logOf(p)));
     await p.locator('#sample-body .app-again').press('Enter');
     check(`Try again while it is still gone: the line again, and the button keeps the focus (${what})`, await p.waitForFunction(() => document.activeElement?.className === 'app-again').then(() => true, () => false), await focused(p));
