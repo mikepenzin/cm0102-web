@@ -10,6 +10,9 @@
 // - the final table: every club's row of `club league history.tmp` (Club_History::record_comp_season 0x442e80) of that
 //   league and season, through the index of `club history.dat`;
 // - the results: the fixtures (`fixtures_<year>.tmp`: +0x43 and +0x44 the goals, -1 not played);
+// - a league with two tables a season (Argentina: August to December, then February to May; seen in saves of the game's
+//   own engine, not read from its code): the clubs' rows of both name the season's first year, the first half's first, and
+//   a title of either half is a row of the year after. Each half is a season of its own here (half: 1 or 2);
 // - trophies and finals lost: `club_comp_history.dat`, each row put in the season of the edition it names (trophies
 //   below: a league title in May and a Club World Cup in December fall in different seasons);
 // - the players: `player stats history.tmp` (PlayerStats::archive_player_stats 0x7c5fe0), the League records;
@@ -40,6 +43,8 @@ const at = (year, day) => year * 1000 + day;            // a date as one number,
 // Allsvenskan in November) ends a season of that calendar year. { from, to }: from inclusive, to exclusive.
 const windowOf = (year, day) => (day < SEASON_DAY ? { from: at(year - 1, SEASON_DAY), to: at(year, SEASON_DAY) }
   : { from: at(year, 0), to: at(year + 1, 0) });
+// The same of a half: its own part of the season.
+const halfWindow = (y, half) => (half === 1 ? { from: at(y, SEASON_DAY), to: at(y + 1, 0) } : { from: at(y + 1, 0), to: at(y + 1, SEASON_DAY) });
 const OWN_GOALS = 3;                     // league goals of a season that no player need have: the opponents' own goals
 const BREAK = 60;                        // days: a longer gap between a club's matches of a competition ends an edition
 export const seasonText = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
@@ -113,6 +118,8 @@ export class Career {
     })();
     this._fixtures = null;
     this._runs = new Map();
+    this._tables = new Map();
+    this._firstYear = null;
     this._stats = null;
     this._people = new Map();
   }
@@ -141,11 +148,12 @@ export class Career {
   // The manager's finished league seasons, newest first: [{ year, club, clubName, comp, compName, pos (from 1) }],
   // from his staff history's league finishes; then the running season (running: true) when he has a club now. Two leagues
   // finished in one season at two clubs (a November league, then one that ends in May) are two seasons of that year; for
-  // one club a season counts once, its first finish.
+  // one club a season counts once, its first finish; but both halves of a league with two tables a season count (half: 1
+  // or 2, endDay: the day it ended, and second: true for a second half whose first is in the list too).
   seasons(manager) {
     const f = this.game.file, idx = f.read('staff records.dat'), hist = f.read('staff history.tmp');
     const np = Math.floor(f.read('nonplayer.dat').length / NONPLAYER);
-    const at = (np + HUMANS) * MANAGER_RECORD + manager * 8, dv = dvOf(hist), out = [];
+    const at = (np + HUMANS) * MANAGER_RECORD + manager * 8, dv = dvOf(hist), out = [], days = new Map();
     if (at + 8 <= idx.length) {
       const iv = dvOf(idx);
       let o = iv.getInt32(at, true);
@@ -156,14 +164,23 @@ export class Career {
           // Written when the league ends: May 2007 is season 2006, a calendar-year league's November 2007 is 2007.
           out.push({ year: seasonOf(year, day), club, clubName: this.clubName(club), comp,
             compName: this.compName(comp), pos: dv.getInt32(o + 0x15, true), endYear: year, ...windowOf(year, day) });
+          days.set(out.at(-1), day);
         }
         if (o === last) break;
         o = dv.getInt32(o + 0x35, true);
       }
     }
-    const seen = new Set(), once = (x) => `${x.year}/${x.club}`;
+    const seen = new Set(), finished = [];
+    if (this.hasTables) this.readTables(out.flatMap((x) => [[x.comp, x.year - 1], [x.comp, x.year]]));
+    for (const x of out) {
+      const half = this.hasTables ? this.halfOf(x) : 0, once = `${x.year}/${x.club}`, second = half === 2 && seen.has(once);
+      const key = second ? `${once}/2` : once;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      finished.push(half ? { ...x, ...halfWindow(x.year, half), half, endDay: days.get(x), ...(second ? { second } : {}) } : x);
+    }
     // Of one year the first finished comes last, so the last of the list stays the career's first season.
-    const finished = out.filter((x) => !seen.has(once(x)) && seen.add(once(x))).reverse().sort((a, b) => b.year - a.year);
+    finished.reverse().sort((a, b) => b.year - a.year);
     const now = this.managers().find((m) => m.id === manager);
     if (this.date && now?.club >= 0) {
       const y = seasonOf(this.date.year, this.date.day);
@@ -212,32 +229,61 @@ export class Career {
     return h.toString(16).padStart(8, '0');
   }
 
-  // The club's row in the final table of a season (one of seasons()), or null (also when the rows were not read).
-  leagueRowOf(s) { return LEAGUE_ROWS.every((n) => this.game.file.ready(n)) ? this.leagueRow(s.club, s.comp, s.year) : null; }
+  // Whether the clubs' league rows were read (openSeasons without marks leaves them out).
+  get hasTables() { return LEAGUE_ROWS.every((n) => this.game.file.ready(n)); }
 
-  // A club's row in the final table of a league season, or null.
-  leagueRow(club, comp, year) {
+  // The club's row in the final table of a season (one of seasons()), or null (also when the rows were not read).
+  leagueRowOf(s) { return this.hasTables ? this.leagueRow(s.club, s.comp, s.year, s.half) : null; }
+
+  // The final tables of these league seasons ([[comp, year]]), in one pass over the clubs' rows: _tables, [the clubs' first
+  // rows, their second rows], each by position. Kept once read.
+  readTables(list) {
+    const wants = new Map(), keyOf = (comp, year) => comp * 65536 + year;
+    for (const [comp, year] of list) if (!this._tables.has(keyOf(comp, year))) wants.set(keyOf(comp, year), [[], []]);
+    if (!wants.size) return;
     const f = this.game.file, idx = f.read('club history.dat'), hist = f.read('club league history.tmp');
-    const iv = dvOf(idx), hv = dvOf(hist);
-    if (4 + club * 16 + 8 > idx.length) return null;
-    let o = iv.getInt32(4 + club * 16, true);
-    const last = iv.getInt32(8 + club * 16, true);
-    for (let guard = 0; o >= 0 && o + LEAGUE_NODE <= hist.length && guard < 1000; guard++) {
-      if (hv.getInt32(o, true) === comp && hv.getInt16(o + 4, true) === year) {
-        return { pos: hv.getInt8(o + 6) + 1, club, clubName: this.clubName(club), p: hist[o + 0x0b], w: hist[o + 0x0c], d: hist[o + 0x0d],
-          l: hist[o + 0x0e], gf: hv.getInt16(o + 0x0f, true), ga: hv.getInt16(o + 0x11, true), pts: hv.getInt16(o + 0x13, true) };
+    const iv = dvOf(idx), hv = dvOf(hist), clubs = iv.getInt32(0, true);
+    let start = Infinity;
+    for (let club = 0; club < clubs && 4 + club * 16 + 8 <= idx.length; club++) {
+      let o = iv.getInt32(4 + club * 16, true);
+      const last = iv.getInt32(8 + club * 16, true);
+      for (let guard = 0; o >= 0 && o + LEAGUE_NODE <= hist.length && guard < 1000; guard++) {
+        const year = hv.getInt16(o + 4, true), rows = wants.get(keyOf(hv.getInt32(o, true), year))?.find((r) => r.at(-1)?.club !== club);
+        if (year < start) start = year;
+        rows?.push({ pos: hv.getInt8(o + 6) + 1, club, clubName: this.clubName(club), p: hist[o + 0x0b], w: hist[o + 0x0c], d: hist[o + 0x0d],
+          l: hist[o + 0x0e], gf: hv.getInt16(o + 0x0f, true), ga: hv.getInt16(o + 0x11, true), pts: hv.getInt16(o + 0x13, true) });
+        if (o === last) break;
+        o = hv.getInt32(o + 0x15, true);
       }
-      if (o === last) break;
-      o = hv.getInt32(o + 0x15, true);
     }
-    return null;
+    this._firstYear = start;                       // the save's first season: an older title is the database's
+    for (const [key, two] of wants) this._tables.set(key, two.map((rows) => rows.sort((a, b) => a.pos - b.pos)));
   }
 
-  // The final table of a league season, by position: [{ pos, club, clubName, p, w, d, l, gf, ga, pts }].
-  table(comp, year) {
-    const idx = this.game.file.read('club history.dat'), clubs = dvOf(idx).getInt32(0, true), rows = [];
-    for (let c = 0; c < clubs && 4 + c * 16 + 8 <= idx.length; c++) { const row = this.leagueRow(c, comp, year); if (row) rows.push(row); }
-    return rows.sort((a, b) => a.pos - b.pos);
+  // Whether a league had two tables in a season: a second one with most of the first one's clubs, after as many matches.
+  doubled(comp, year) {
+    this.readTables([[comp, year]]);
+    const [one, two] = this._tables.get(comp * 65536 + year), played = new Map(one.map((r) => [r.club, r.p]));
+    const same = two.filter((r) => played.get(r.club) === r.p).length;
+    return same > 1 && same * 2 > one.length;
+  }
+
+  // Which half of its season a finish ended: 1 the first (in December), 2 the second (in May), 0 none: a whole season, or
+  // not known yet (the first December of a save, whose league has no second table so far).
+  halfOf({ comp, year, endYear }) {
+    const autumn = endYear === year;
+    if (this.doubled(comp, year)) return autumn ? 1 : 2;
+    return autumn && this.doubled(comp, year - 1) ? 1 : 0;
+  }
+
+  // A club's row in the final table of a league season (half 2: of its second half), or null.
+  leagueRow(club, comp, year, half = 0) { return this.table(comp, year, half).find((r) => r.club === club) ?? null; }
+
+  // The final table of a league season (half 2: of its second half), by position: [{ pos, club, clubName, p, w, d, l, gf,
+  // ga, pts }].
+  table(comp, year, half = 0) {
+    this.readTables([[comp, year]]);
+    return this._tables.get(comp * 65536 + year)[half === 2 ? 1 : 0];
   }
 
   // The club's matches of a competition, cut into runs at breaks of more than BREAK days, by date: [[match]].
@@ -271,16 +317,20 @@ export class Career {
   // The club's trophies and finals lost in a season (one of seasons()): [{ comp, compName, won }], the won first. A row
   // of the history names a calendar year: the season's own league is the row of the year it finished in; of any other
   // competition, and of a league with two titles a year (Argentina and Mexico: two rows of one year, history_check.py
-  // SEVERAL_TITLES), the row is the season's when its run (finalRun) ended in the season's window.
+  // SEVERAL_TITLES), the row is the season's when its run (finalRun) ended in the season's window. A half's own league:
+  // halfTitle.
   trophies(club, season) {
     const b = this.game.file.read('club_comp_history.dat'), dv = dvOf(b), out = [];
+    const titled = season.half ? season.year + 1 : season.endYear;
     let titles = 0;
-    for (let o = 0; o + HIST <= b.length; o += HIST) titles += dv.getInt32(o + 4, true) === season.comp && dv.getUint16(o + 8, true) === season.endYear;
+    for (let o = 0; o + HIST <= b.length; o += HIST) titles += dv.getInt32(o + 4, true) === season.comp && dv.getUint16(o + 8, true) === titled;
     for (let o = 0; o + HIST <= b.length; o += HIST) {
       const comp = dv.getInt32(o + 4, true), first = dv.getInt32(o + 0x0a, true), second = dv.getInt32(o + 0x0e, true);
       if (first !== club && second !== club) continue;
-      const year = dv.getUint16(o + 8, true), won = first === club;
-      if (comp === season.comp && club === season.club && titles < 2) { if (year !== season.endYear) continue; }
+      const year = dv.getUint16(o + 8, true), won = first === club, own = comp === season.comp && club === season.club;
+      if (own && year === season.endYear && this.olderTitle(season, first, second)) continue;
+      if (own && season.half) { if (year !== titled || !this.halfTitle(season, first, second, titles)) continue; }
+      else if (own && titles < 2) { if (year !== season.endYear) continue; }
       else {
         const end = this.finalRun(club, comp, year, won ? second : first, won)?.at(-1);
         if (!end || end.at < season.from || end.at >= season.to) continue;
@@ -288,6 +338,26 @@ export class Career {
       if (!out.some((t) => t.comp === comp)) out.push({ comp, compName: this.compName(comp), won });
     }
     return out.sort((a, b2) => b2.won - a.won);
+  }
+
+  // Whether a title of the year after (its two clubs; titles: how many the league has that year) is this half's. With a
+  // title for each half, or with only the first half played, the winner leads the half's table. One title a season (the
+  // Argentine second division) is decided in the second half, and known when the season is over.
+  halfTitle(season, first, second, titles) {
+    const table = this.table(season.comp, season.year, season.half);
+    if (titles > 1 || !this.doubled(season.comp, season.year)) return table[0]?.club === first && (first === season.club || table[1]?.club === second);
+    return season.half === 2 && this.date !== null && at(this.date.year, this.date.day) >= season.to;
+  }
+
+  // Whether a title of the year in which a league ended in the autumn of the save's first season is the season before's, from
+  // the database: it does not name the table's first two, and every match of the table was played since the summer (a
+  // league of a calendar year has older ones).
+  olderTitle(season, first, second) {
+    if (season.half || season.endYear !== season.year) return false;
+    const table = this.table(season.comp, season.year), row = table.find((r) => r.club === season.club);
+    if (season.year > this._firstYear || !row || (table[0].club === first && table[1]?.club === second)) return false;
+    const played = this.fixtures().filter((m) => m.comp === season.comp && m.year === season.year && (m.home === season.club || m.away === season.club));
+    return played.length >= row.p && played.every((m) => m.day >= SEASON_DAY);
   }
 
   // The competitions (names) whose finals of the club in a season's years are not all placed for sure, each by a final of
@@ -399,6 +469,15 @@ export class Career {
     return { found, total: row.gf, scorer: missing < 0 || Math.max(0, ...players.map((p) => p.goals)) <= missing };
   }
 
+  // The league goals of both halves of a season, as a row for unsureOf; null when one half is not known (yet).
+  wholeGoals(s) {
+    const rows = [1, 2].map((half) => this.leagueRow(s.club, s.comp, s.year, half));
+    return this.doubled(s.comp, s.year) && rows.every(Boolean) ? { gf: rows[0].gf + rows[1].gf } : null;
+  }
+
+  // Of a second half alone, the club's place in the first: what this file gave as the season's before it knew halves.
+  wasPos(s) { return s.half === 2 && !s.second ? { wasPos: this.leagueRow(s.club, s.comp, s.year)?.pos ?? 0 } : {}; }
+
   // The club's matches in a season (one of seasons()), counted only.
   gamesOf(s) {
     return this.fixtures().reduce((n, m) => n + (m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)), 0);
@@ -407,11 +486,13 @@ export class Career {
   // One finished season of the manager: { year, club, clubName, comp, compName, pos, row, table, trophies, record,
   // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none),
   // unsure (unsureOf), unplaced (names of competitions), full: every league match of the season is in the save. club:
-  // which of two leagues finished that year (none: the first one finished).
-  review(manager, year, club = null) {
-    const s = this.seasons(manager).filter((x) => x.year === year && !x.running && (club === null || x.club === club)).at(-1);
+  // which of two leagues finished that year (none: the first one finished); half: which half of a league with two tables a
+  // season (none: the first one finished). The players' records are the whole season's, so both halves give the same ones.
+  // A second half whose first is not the manager's has wasPos too: the club's place in the first (yearledger.js keyIn).
+  review(manager, year, club = null, half = null) {
+    const s = this.seasons(manager).filter((x) => x.year === year && !x.running && (club === null || x.club === club) && (!half || x.half === half)).at(-1);
     if (!s) throw fail({ key: 'no finished season {season} in this saved game', vars: { season: seasonText(year) } });
-    const table = this.table(s.comp, year), row = table.find((r) => r.club === s.club) ?? null;
+    const table = this.table(s.comp, year, s.half), row = table.find((r) => r.club === s.club) ?? null;
     const games = this.fixtures().filter((m) => m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)).map((m) => {
       const home = m.home === s.club, us = home ? m.hg : m.ag, them = home ? m.ag : m.hg;
       return { ...m, us, them, home, opponent: this.clubName(home ? m.away : m.home), compName: this.compName(m.comp) };
@@ -426,8 +507,8 @@ export class Career {
     const ranked = players.filter((p) => p.apps >= MIN_GAMES).sort((a, b) => b.rating - a.rating || b.apps - a.apps);
     return { ...s, row, table, trophies: this.trophies(s.club, s), record, games: games.length, biggestWin, worstDefeat,
       topScorer: topScorer?.goals > 0 ? topScorer : null, playerOfSeason: ranked[0] ?? null, runnerUp: ranked[1] ?? null,
-      signing: signings[0] ?? null, sale: sales[0] ?? null, unsure: this.unsureOf(players, row),
-      unplaced: this.unplaced(s.club, s),
+      signing: signings[0] ?? null, sale: sales[0] ?? null, unsure: this.unsureOf(players, s.half ? this.wholeGoals(s) : row),
+      unplaced: this.unplaced(s.club, s), ...this.wasPos(s),
       full: Boolean(row) && games.filter((g) => g.comp === s.comp).length >= row.p };
   }
 

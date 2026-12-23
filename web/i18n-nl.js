@@ -1202,6 +1202,7 @@ export default {
   "{n} league game": {"one":"{n} competitieduel","other":"{n} competitieduels"},
   "Not certain: the players in the save have {found} league goals, the table has {total}.": "Niet zeker: de spelers in de savegame hebben {found} competitiedoelpunten, de stand heeft er {total}.",
   "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Sommige spelers van dit seizoen staan misschien niet meer in de savegame (het spel verwijdert gestopte spelers), dus de speler van het seizoen en de duurste aankoop en verkoop zijn niet zeker.",
+  "This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.": "Deze competitie heeft twee ranglijsten per seizoen. De gegevens over spelers, aankopen en verkopen gelden voor het hele seizoen, beide helften.",
   "{n} point clear of {club}": {"one":"{n} punt voor op {club}","other":"{n} punten voor op {club}"},
   "{n} point behind {club}": {"one":"{n} punt achter {club}","other":"{n} punten achter {club}"},
   "More for {name}": "Meer voor {name}",

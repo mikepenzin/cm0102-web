@@ -1202,6 +1202,7 @@ export default {
   "{n} league game": {"one":"{n} Ligaspiel","other":"{n} Ligaspiele"},
   "Not certain: the players in the save have {found} league goals, the table has {total}.": "Nicht sicher: Die Spieler im Spielstand haben {found} Ligatore, die Tabelle hat {total}.",
   "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Manche Spieler dieser Saison fehlen vielleicht im Spielstand (das Spiel entfernt Spieler nach dem Karriereende). Der Spieler der Saison, der teuerste Zugang und der teuerste Abgang sind deshalb nicht sicher.",
+  "This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.": "Diese Liga hat zwei Tabellen pro Saison. Die Angaben zu Spielern, Zugängen und Abgängen gelten für die ganze Saison, beide Hälften.",
   "{n} point clear of {club}": {"one":"{n} Punkt vor {club}","other":"{n} Punkte vor {club}"},
   "{n} point behind {club}": {"one":"{n} Punkt hinter {club}","other":"{n} Punkte hinter {club}"},
   "More for {name}": "Mehr zu {name}",

@@ -659,6 +659,12 @@ test('a cup leaves its season only for one that gains it: two cups never become 
   assert.deepEqual(after(years(2002, 2003), years()), [2002, 2003], 'none gains: both stay');
 });
 
+test('a season that keeps a cup no other season has still gains the one that is its own', () => {
+  const l = keptBy(old, [facts(2001, same, ['Shield']), facts(2002, same, ['FA Cup'])]);
+  fill(l, oneCareer([facts(2001, same, ['FA Cup']), facts(2002, same, [])]), '2026-12-22');
+  assert.deepEqual(cups(l), { 2001: 'FA Cup,Shield', 2002: '' });
+});
+
 test('read again: the same whole read of a season asks for nothing and changes nothing', () => {
   for (const [r, mark] of [[right(), markA], [right().map((x) => ({ ...x, full: false })), markA], [right(), null]]) {
     const l = keptBy(old, wrong());

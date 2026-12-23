@@ -2,7 +2,7 @@
 // size of the pieces; and what differs on purpose. docs/superpowers/specs/2026-12-22-career-diary-design.md, section 1.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { builtSave, careerSave } from './career-fake.mjs';
+import { builtSave, careerSave, halves as argentine } from './career-fake.mjs';
 import { openCareer, openSeasons } from '../career.js';
 import { openLight, SaveReader, readerOf, serve } from '../savepieces.js';
 import { addLook, careerView, keyOf } from '../diary.js';
@@ -304,7 +304,7 @@ test('reader: ended while it reads: the worker is gone at once and the read says
 // The year ledger's look (yearbook.js): the managers and seasons career.js openSeasons gives, field by field.
 const lightOf = (c) => c.managers().map((m) => {
   const first = c.seasons(m.id).at(-1);                      // its row of the final table tells careers apart too (yearledger.js keyIn, C258)
-  return { ...m, mark: c.mark(m.id), row: first && !first.running ? c.leagueRowOf(first) : null, seasons: c.seasons(m.id) };
+  return { ...m, mark: c.mark(m.id), row: first && !first.running ? c.leagueRowOf(first) : null, was: first ? c.wasPos(first) : null, seasons: c.seasons(m.id) };
 });
 async function sameLight(bytes, label) {
   const old = lightOf(await openSeasons(blobOf(bytes), { marks: true }));
@@ -328,6 +328,27 @@ test('the year ledger\'s look: the same managers and seasons as career.js openSe
   assert.deepEqual([list.find((m) => m.name === 'Two Clubs').seasons.filter((s) => s.year === 2001).map((s) => s.club), list.filter((m) => m.mark).length > 0], [[YORK, BETIS], true]);
   const plain = await careerSave();
   await sameLight(plain, 'the review\'s own stand-in');
+});
+test('the year ledger\'s look: both halves of a league with two tables a season, as career.js has them', async () => {
+  const of = async (label, opts, more = {}) => (await sameLight(await builtSave({ ...argentine(opts), ...more }), label)).find((m) => m.name === 'Mike Testa');
+  const all = await of('two years', { pos: [3, 1, 2, 4], titles: [[2002, 0, 3], [2002, 2, 0]] });
+  assert.deepEqual(all.seasons.filter((s) => !s.running).map((s) => [s.year, s.half, s.second === true, s.pos]), [[2002, 2, true, 4], [2002, 1, false, 2], [2001, 2, true, 1], [2001, 1, false, 3]]);
+  const late = await of('came in January', { pos: [3, 1, 2], only: [1, 2] });
+  assert.deepEqual([late.was, late.row.pos, late.seasons.at(-1).half], [{ wasPos: 3 }, 1, 2], 'his own half\'s row, and the place an older page kept');
+  assert.equal((await of('the first December', { pos: [2] })).seasons.filter((s) => s.half).length, 0, 'not known yet');
+  assert.deepEqual((await of('the second December', { pos: [2, 1, 1] })).seasons.filter((s) => !s.running).map((s) => s.half), [1, 2, 1]);
+  const moved = argentine({ pos: [3, 1, 2, 4] });
+  moved.managers.push({ first: 'Two', second: 'Halves', club: 3, finishes: [[2001, 349, 0, moved.comps[0][0], 1], [2002, 131, 3, moved.comps[0][0], 2]] });
+  await sameLight(await builtSave(moved), 'a half at each of two clubs');
+  // A second table of a few clubs, or after other matches (a play-off group), is no half: for the diary's look either.
+  for (const [label, keep, played] of [['two clubs', 2, 4], ['other matches', 6, 2]]) {
+    const group = argentine({ pos: [3, 1] }), y = group.tables.map((r) => r[0]), later = group.tables.slice(y.length / 2);
+    group.tables = [...group.tables.slice(0, y.length / 2), ...later.slice(0, keep).map((r) => [...r.slice(0, 4), played, ...r.slice(5)])];
+    const bytes = await builtSave(group), whole = (await sameLight(bytes, label)).find((m) => m.name === 'Mike Testa');
+    assert.ok(whole.seasons.every((s) => !s.half), label);
+    const r = await SaveReader.open(blobOf(bytes)); await r.marks();
+    assert.ok(r.humans.flatMap((p) => p.seasons).every((s) => !s.half), `${label}: the diary`);
+  }
 });
 
 test('the year ledger\'s look: what is no career is refused by both; a reader that breaks says so', async () => {

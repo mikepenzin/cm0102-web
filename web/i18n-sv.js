@@ -1202,6 +1202,7 @@ export default {
   "{n} league game": {"one":"{n} ligamatch","other":"{n} ligamatcher"},
   "Not certain: the players in the save have {found} league goals, the table has {total}.": "Inte säkert: spelarna i det sparade spelet har {found} ligamål, tabellen har {total}.",
   "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Några av säsongens spelare kan saknas i det sparade spelet (spelet tar bort spelare som har slutat), så säsongens spelare och den största värvningen och försäljningen är inte säkra.",
+  "This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.": "Den här ligan har två tabeller per säsong. Uppgifterna om spelare, värvningar och försäljningar gäller hela säsongen, båda halvorna.",
   "{n} point clear of {club}": {"one":"{n} poäng före {club}","other":"{n} poäng före {club}"},
   "{n} point behind {club}": {"one":"{n} poäng efter {club}","other":"{n} poäng efter {club}"},
   "More for {name}": "Mer för {name}",

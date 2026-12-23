@@ -24,6 +24,8 @@ const latin1 = (b, o, n) => { let s = ''; for (let i = 0; i < n && b[o + i]; i++
 const dvOf = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const at = (year, day) => year * 1000 + day;
 const seasonOf = (year, day) => (day >= SEASON_DAY ? year : year - 1);
+// The same of a half (career.js halfWindow).
+const halfWindow = (y, half) => (half === 1 ? { from: at(y, SEASON_DAY), to: at(y + 1, 0) } : { from: at(y + 1, 0), to: at(y + 1, SEASON_DAY) });
 const windowOf = (year, day) => (day < SEASON_DAY ? { from: at(year - 1, SEASON_DAY), to: at(year, SEASON_DAY) } : { from: at(year, 0), to: at(year + 1, 0) });
 const ordinal = (year, day) => Date.UTC(year, 0, 1) / 86400000 + day;
 const daysAfter = (g, to) => ordinal(Math.floor(g / 1000), g % 1000) - ordinal(Math.floor(to / 1000), to % 1000);
@@ -272,16 +274,12 @@ export class SaveReader {
     return this.humans;
   }
 
-  // Each season's final table, its mark, and the club's trophies.
-  // A league can have two tables a season (Argentina: August to December, February to May; seen in a save of the game's own
-  // engine, 22 December 2026). The clubs' rows of both name the season's first year, the first half's first, and a title of
-  // either half is a row of the year after. s.half: 0 a whole season, 1 its first half, 2 its second. A half that is not
-  // sure yet (the first December of a save) counts as whole, and a title then waits for a sign (s.doubt).
-  async marks() {
-    if (this.marked) return;
-    const all = (await this.managers()).flatMap((p) => p.seasons), want = new Map();      // league and season -> the rows of its table
-    for (const s of all) for (const y of [s.y - 1, s.y]) want.set(s.comp * 65536 + y, [[], []]);
-    let start = Infinity;                                           // the save's first season: older titles are the database's
+  // The final tables of these seasons' leagues, and of the season before each: { want: league and season -> [the clubs' first
+  // rows, their second rows], start: the save's first season (an older title is the database's), doubled(s, year) }.
+  async leagueTables(seasons) {
+    const want = new Map();
+    for (const s of seasons) for (const y of [s.y - 1, s.y]) want.set(s.comp * 65536 + y, [[], []]);
+    let start = Infinity;
     if (want.size) {
       const index = await this.whole('club history.dat'), iv = dvOf(index), clubs = Math.max(0, Math.min(iv.getInt32(0, true), Math.floor((index.length - 4 + 8) / 16)));
       const heads = new Int32Array(clubs), lasts = new Int32Array(clubs);
@@ -295,9 +293,29 @@ export class SaveReader {
         }
       });
     }
+    // Two tables that season: a second one with most of the first one's clubs, after as many matches (career.js doubled).
+    const doubled = ({ comp }, y) => {
+      const [one, two] = want.get(comp * 65536 + y), played = new Map(one.map((r) => [r.club, r.p])), same = two.filter((r) => played.get(r.club) === r.p).length;
+      return same > 1 && same * 2 > one.length;
+    };
+    return { want, start, doubled };
+  }
+  // Which half of its season a finish ended: 1 the first (December), 2 the second (May), 0 none, or not known yet.
+  halfOf(s, doubled) {
+    const autumn = s.fin[0] === s.y;
+    return doubled(s, s.y) ? (autumn ? 1 : 2) : autumn && doubled(s, s.y - 1) ? 1 : 0;
+  }
+
+  // Each season's final table, its mark, and the club's trophies.
+  // A league can have two tables a season (Argentina: August to December, February to May; seen in a save of the game's own
+  // engine, 22 December 2026). The clubs' rows of both name the season's first year, the first half's first, and a title of
+  // either half is a row of the year after. s.half: 0 a whole season, 1 its first half, 2 its second. A half that is not
+  // sure yet (the first December of a save) counts as whole, and a title then waits for a sign (s.doubt).
+  async marks() {
+    if (this.marked) return;
+    const all = (await this.managers()).flatMap((p) => p.seasons), { want, start, doubled } = await this.leagueTables(all);
     this.start = start;
     const mine = new Set(all.map((s) => s.club)), titles = new Map();    // league and year -> its titles, any club's
-    const doubled = (s, y) => want.get(s.comp * 65536 + y)[1].length > 1;
     this.rowsWon = [];
     if (mine.size) {
       await this.rows(this.need('club_comp_history.dat'), HIST, (dv, _, o) => {
@@ -309,8 +327,8 @@ export class SaveReader {
     for (const p of this.humans) {
       p.seasons.forEach((s, i) => {
         const autumn = s.fin[0] === s.y, two = doubled(s, s.y), tables = want.get(s.comp * 65536 + s.y);
-        s.half = two ? (autumn ? 1 : 2) : autumn && doubled(s, s.y - 1) ? 1 : 0;
-        if (s.half === 1) s.from = at(s.y, SEASON_DAY); else if (s.half) s.from = at(s.y + 1, 0);
+        s.half = this.halfOf(s, doubled);
+        if (s.half) s.from = halfWindow(s.y, s.half).from;
         const table = tables[s.half === 2 ? 1 : 0].sort((a, b) => a.pos - b.pos), own = table.find((r) => r.club === s.club), places = new Set(table.map((r) => r.pos));
         s.table = table;
         s.mark = seasonMark({ fin: s.fin, club: s.club, comp: s.comp, pos: s.pos, table });
@@ -521,30 +539,23 @@ export class SaveReader {
     const all = await this.managers();
     if (this.file.has('club_comp.dat')) await this.loadComps();
     await this.loadClubs(all.flatMap((p) => [p.club, ...p.order.map((s) => s.club)]));
-    const club = (c) => this.clubs.get(c) ?? '', once = (s) => `${s.y}/${s.club}`;
-    const finished = all.map((p) => { const seen = new Set(); return p.order.filter((s) => !seen.has(once(s)) && seen.add(once(s))).reverse().sort((a, b) => b.y - a.y); });
-    const firsts = finished.map((list) => list.at(-1)), rows = await this.firstRows(firsts);
-    return all.map((p, i) => {
-      const seasons = finished[i].map((s) => ({ year: s.y, club: s.club, clubName: club(s.club), comp: s.comp, compName: this.comps?.get(s.comp) ?? '', pos: s.pos, endYear: s.fin[0], from: s.from, to: s.to }));
-      const y = this.date && seasonOf(this.date.year, this.date.day);
+    const club = (c) => this.clubs.get(c) ?? '', rows = ['club history.dat', 'club league history.tmp'].every((n) => this.file.has(n));
+    const { want, doubled } = rows ? await this.leagueTables(all.flatMap((p) => p.order)) : {};
+    const rowOf = (s, half) => (rows && want.get(s.comp * 65536 + s.y)[half === 2 ? 1 : 0].find((r) => r.club === s.club)) || null;
+    return all.map((p) => {
+      const seen = new Set(), finished = [];
+      for (const s of p.order) {
+        const half = rows ? this.halfOf(s, doubled) : 0, once = `${s.y}/${s.club}`, second = half === 2 && seen.has(once), key = second ? `${once}/2` : once;
+        if (!seen.has(key)) { seen.add(key); finished.push({ s, half, second }); }
+      }
+      finished.reverse().sort((a, b) => b.s.y - a.s.y);
+      const seasons = finished.map(({ s, half, second }) => ({ year: s.y, club: s.club, clubName: club(s.club), comp: s.comp, compName: this.comps?.get(s.comp) ?? '', pos: s.pos, endYear: s.fin[0],
+        ...(half ? { ...halfWindow(s.y, half), half, endDay: s.fin[1], ...(second ? { second } : {}) } : { from: s.from, to: s.to }) }));
+      const y = this.date && seasonOf(this.date.year, this.date.day), first = finished.at(-1), row = first ? rowOf(first.s, first.half) : null;
       if (this.date && p.club >= 0 && !seasons.some((s) => s.year === y)) seasons.unshift({ year: y, club: p.club, clubName: club(p.club), running: true, ...windowOf(y + 1, 0) });
-      return { id: p.row, name: p.name, club: p.club, clubName: p.club >= 0 ? club(p.club) : '', row: rows[i] && { ...rows[i], clubName: club(rows[i].club) }, mark: shortMark(firsts[i], rows[i]), seasons };
+      return { id: p.row, name: p.name, club: p.club, clubName: p.club >= 0 ? club(p.club) : '', row: row && { ...row, clubName: club(row.club) }, mark: shortMark(first?.s, row), seasons,
+        was: first?.half === 2 && !first.second ? { wasPos: rowOf(first.s, 1)?.pos ?? 0 } : {} };
     });
-  }
-
-  // The club's own row of the final table of each career's first season (Career.leagueRow's, the first the club has), or null.
-  async firstRows(firsts) {
-    const rows = firsts.map(() => null), want = firsts.map((s, i) => ({ s, i })).filter(({ s }) => s);
-    if (!want.length || ['club history.dat', 'club league history.tmp'].some((n) => !this.file.has(n))) return rows;
-    const index = await this.whole('club history.dat'), iv = dvOf(index), list = want.filter(({ s }) => s.club >= 0 && 12 + s.club * 16 <= index.length);
-    const of = (at) => list.map(({ s }) => iv.getInt32(at + s.club * 16, true));
-    await follow(this.file, 'club league history.tmp', { step: LEAGUE_NODE, nextAt: 0x15, heads: of(4), lasts: of(8), guard: 1000, how: this.how }, (k, dv, b, o) => {
-      const { s, i } = list[k];
-      if (dv.getInt32(o, true) !== s.comp || dv.getInt16(o + 4, true) !== s.y) return false;
-      rows[i] = { pos: dv.getInt8(o + 6) + 1, club: s.club, p: b[o + 0x0b], w: b[o + 0x0c], d: b[o + 0x0d], l: b[o + 0x0e], gf: dv.getInt16(o + 0x0f, true), ga: dv.getInt16(o + 0x11, true), pts: dv.getInt16(o + 0x13, true) };
-      return true;
-    });
-    return rows;
   }
 
   // The results and players of some seasons, [{ place, key }]: { g, places, people: [{ place, key, ppl }], odd }. A season
@@ -628,8 +639,8 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
 }
 
 // A save's managers and seasons for the year ledger (yearbook.js), as career.js openSeasons gives them: { managers(),
-// seasons(id), mark(id), leagueRowOf(a career's first season) }. A reader that breaks off, or gives no answer in limit ms, fails with { broke: true }: that says nothing
-// of the save.
+// seasons(id), mark(id), leagueRowOf(a career's first season), wasPos(the same) }. A reader that breaks off, or gives no
+// answer in limit ms, fails with { broke: true }: that says nothing of the save.
 export async function openLight(blob, { makeWorker, limit = 5 * 60000 } = {}) {
   const reader = readerOf(blob, makeWorker ? { makeWorker } : {});
   let timer = null;
@@ -637,6 +648,6 @@ export async function openLight(blob, { makeWorker, limit = 5 * 60000 } = {}) {
     const list = await Promise.race([reader.light(), new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('the reader gave no answer'), { broke: true })), limit); })]);
     const of = (id) => list.find((m) => m.id === id);
     return { managers: () => list.map(({ id, name, club, clubName }) => ({ id, name, club, clubName })), seasons: (id) => of(id)?.seasons ?? [], mark: (id) => of(id)?.mark ?? null,
-      leagueRowOf: (s) => list.find((m) => m.seasons.at(-1) === s)?.row ?? null };
+      leagueRowOf: (s) => list.find((m) => m.seasons.at(-1) === s)?.row ?? null, wasPos: (s) => list.find((m) => m.seasons.at(-1) === s)?.was ?? {} };
   } finally { clearTimeout(timer); reader.end(); }
 }

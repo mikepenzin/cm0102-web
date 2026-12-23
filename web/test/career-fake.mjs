@@ -182,3 +182,28 @@ export async function builtSave({ date, clubs, comps: names, managers, tables, t
     ['club league history.tmp', league.b], ['club_comp_history.dat', won], ...(merged ? [['fixtures_#.tmp.parts', parts]] : files),
     ['player stats.dat', ps], ['player stats history.tmp', stats.b], ...more] });
 }
+
+// A manager's career in a league with two tables a season (Argentina), for builtSave: Leeds's place in December 2001, May
+// 2002, December 2002 … (pos), the league's titles ([[year of the row, winner, second]]); only (indexes): the finishes that
+// are the manager's. Each half has four league matches of Leeds, half i (from 0) won 1 + i to 0 each.
+export const YORK = 0, LEEDS = 2, BURY = 3, HALVED = 63, CUP2 = 70;
+export function halves({ pos, titles = [], only = null, date = null, matches = [], trophies = [], cups = [], ...more }) {
+  const DEC = 349, MAY = 131;
+  const finish = (i) => (i % 2 ? [2002 + (i >> 1), MAY] : [2001 + (i >> 1), DEC]);
+  const spec = { clubs: ['York', 'Italy', 'Leeds', 'Bury', 'Hull', 'Derby', 'Luton'], comps: [[HALVED, 'Argentine First Division'], [CUP2, 'Copa Testa']], tables: [], matches: [...matches], players: [],
+    trophies: [[HALVED, 1999, YORK, BURY], [HALVED, 1999, BURY, YORK], ...titles.map(([y, a, b]) => [HALVED, y, a, b]), ...trophies], ...more };
+  pos.forEach((p, i) => {
+    const y = 2001 + (i >> 1), spring = i % 2, others = [0, 3, 4, 5, 6];
+    [...others.slice(0, p - 1), LEEDS, ...others.slice(p - 1)].forEach((c, k) => spec.tables.push([y, HALVED, c, k + 1, 4, ...(c === LEEDS ? [4, 0, 0, 4 * (1 + i), 0] : [5 - k > 4 ? 4 : 5 - k, 0, k, 3, 4]), 30 - k]));
+    for (let g = 0; g < 4; g++) spec.matches.push([HALVED, LEEDS, others[g], 1 + i, 0, y + spring, (spring ? 40 : 230) + g * 12]);
+  });
+  // A cup: a run of two matches, the last (the final) on the day given: [year, day, won, the other finalist].
+  for (const [y, day, won, other = YORK] of cups) {
+    spec.matches.push([CUP2, LEEDS, other === YORK ? BURY : YORK, 1, 0, y, day - 20], [CUP2, LEEDS, other, won ? 2 : 0, 1, y, day]);
+    spec.trophies.push([CUP2, y, won ? LEEDS : other, won ? other : LEEDS]);
+  }
+  spec.managers = [{ first: 'Mike', second: 'Testa', club: LEEDS, finishes: pos.map((p, i) => [...finish(i), LEEDS, HALVED, p]).filter((_, i) => !only || only.includes(i)) }];
+  const last = finish(pos.length - 1);
+  spec.date = date ?? (pos.length % 2 ? [last[0] + 1, 10] : [last[0], 200]);
+  return spec;
+}
