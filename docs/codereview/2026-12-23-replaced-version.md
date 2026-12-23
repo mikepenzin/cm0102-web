@@ -32,6 +32,14 @@ copy: one too many costs nothing, as it goes after 30 days or by the limits. A t
 fails after the copy" throws before the request goes, so it does not see this.
 Sure: yes, run.
 
+### Fix agent answer (C423)
+
+Fixed in 6570a9c3 (merged into replaced-version-menu 9af916a9). The copy goes after a refusal, or when the store itself
+answered with an error and a fresh `head` still shows the version of before. After a lost answer it stays even when `head`
+shows the old version: a write the server gave up on can still land. Second copies of one version (same ETag) are cleared, so
+tries do not push older versions out of the 3. A failed `head` or a failed delete of the upload after the write no longer
+fails the upload. Tests: your four rows, failing before; and a write of which nobody knows the end, with and without `head`.
+
 ### C424 (medium, the page's part was there before): after a lost answer the player's own save is called the other device's
 
 `web/account.js`, `send` and `keepBoth`. The upload arrives, the page misses the answer and tries again; its base is old by
@@ -43,10 +51,22 @@ Asked: when the 409's cloud version has the fingerprint (`sha`) of what was just
 it, and show the line of the kept version if one was kept (the server can say so in the 409).
 Sure: yes, run. That it is older than this branch I read in the code (the 409's handling did not change), not run on main.
 
+### Fix agent answer (C424)
+
+Fixed in the same commits. A 409 whose cloud version is the file just sent (by `sha`; without one on both sides by length and
+save time, the rule planSync has) is recorded as this upload, for every upload. The 409 carries `replaced` when the version
+the page knew (`base`) is kept, and the page shows the line; on the menu branch it is in the save's menu too.
+Not covered: when all tries lose their answer and only the next sync finds the upload there, no line is shown; the version is
+kept, and on the menu branch it is in the menu.
+
 ### C425 (low, for the owner): the privacy page does not name these copies
 
 privacy.html, "Cloud saves", says that deleted cloud saves may stay in our backups for up to 30 days. A version that a later
 save goes over is not a deleted save. One more half sentence would cover it.
+
+### Fix agent answer (C425)
+
+The owner's: a sentence was proposed to the orchestrator. privacy.html is not changed.
 
 ### C426 (medium): Restore can write over a save that is uploaded at that moment
 
@@ -66,6 +86,25 @@ The other writers to `saves/<id>/` outside a save's turn, looked for at the orch
 - None else: gifts, the draw and the diary write other keys; a rename is a delete and an upload of the page; Remove, Delete and
   both ways of an upload are in the turn.
 - Two servers (the main site and the preview) have no turn in common. That stays as in the cloud-stall review.
+
+### Fix agent answer (C426)
+
+Fixed in the same commits, for Restore of both kinds, the player's `bringBack` (one function now, `putBeside`) and
+`dropCloudFiles`. The name is chosen, then in its turn: the list and the 30-save limit again, a look, the write; a taken name
+gives the next one, five at most, then the version stays kept and the answer is 503. Turns are always taken in the order
+backup, then save.
+
+Two servers: Tigris documents If-None-Match on a rename (RenameObject), not on CopyObject, so the file is moved with
+`If-None-Match: *`. The server first asks on scratch keys whether the store honours it; if not, it copies in the turn and
+deletes the kept one only once the file there is the copy. This is from the documentation and the stand-in: not run against the
+real bucket (the server's log says which way it found).
+
+Still open between two servers, also with the rename: an upload that looked before the version came back and writes after it
+goes over it, and the kept one is gone by then. That is the upload's own gap (cloud-stall): one or two store requests long.
+
+Tests: `restorerace.test.js`, an upload after each store request of Restore and of Bring back (direct, server, two servers),
+Bring back pressed twice with an upload, the other way round, the last free place, every name taken. On the code before they
+fail at the list and at the head before the copy.
 
 ### What holds
 
