@@ -106,3 +106,63 @@ and Join with a save that was not stored have no browser step of their own.
 
 - Two devices, two servers, the live site's present code on the same store: nothing is stored or sent by this change.
 - What can a player no longer see or do after it? Nothing. Where nothing is refused, the loop changes nothing.
+
+---
+
+# Second pass @ 6060a7f0, by the fourth reviewer
+
+23 December 2026, UTC. Asked for by the orchestrator because C273 may go to the main site. Read: the whole difference from main 3f66e51a; the vault's rounds, the folder's writes, the hand-over to another tab, every place in `web/`
+where the page leaves by itself, and `IDBFS` in the engine script the live site serves.
+
+**Verdict:** C272 is Fixed. C273 is fixed at its heart: after a save the page tells the truth. **Not ready yet:** two ways are left where a save that is not stored is called safe, or goes without a question (C408, C409, both P2 and
+small). C410 is P3.
+
+**Run**, with the real game (the live site's two engines, a real save of 21 MB, Chromium). The author had not run the real engine:
+
+| Case | JSPI engine (vault) | Asyncify engine (user folder) |
+|---|---|---|
+| Nothing refused | "Saved in this browser" after 2.9 s, and the save is in the storage | the same, 2.2 s |
+| Chromium's own setting, data blocked | the card, "refuses to keep"; Restart Game asks | the same |
+| Storage really full (`QuotaExceededError`) | the card, "is full"; nothing in the storage | the same |
+| Then room again | saved by itself, said so, the card goes | the same |
+
+With the stand-in engine:
+- A write of 24 s and Start again: after 15 s the box asks; when the write ends, the page goes by itself and the save is stored.
+- Two tabs, the first with a full storage: the first names the save, its Download works, and Play here then loads without a question.
+- A normal player: a save, and Restart Game at once after another: stored, no card, no question.
+
+Checks: notkept-check 23 ok; page-check 212 ok, none failed; `npm test` 1423 pass, 0 fail. Merged with today's main (dd4073d5, no conflict): 1457 pass, 0 fail, tour-check and move-check all ok. GitHub has no CI run for this head.
+
+Not run: Firefox, Safari, a phone; cloud-check, online-check; Join and the editor on its own with a save that is not stored.
+
+## C408: The error box still says "Your saves stay in this browser" when they do not
+
+- Where: `web/loader.js:574`, the last `<span>` of the error box's row. It was not changed to `savesLineHtml()`.
+- Shown, with data blocked and a save made:
+  - the engine stops itself (`onAbort`) after the player closed the card: the box says only "The game stopped … Start again, Send to the developer, **Your saves stay in this browser.**" That is every `fail()` without `stay`, also `:2563` and `:2569`.
+  - the game ends with an error: the box says "NOT saved in this browser: Lost.sav …" and, beside the buttons, "Your saves stay in this browser."
+- What it costs: the player reads that the save is safe and closes the tab. The browser may still ask before it closes; it does not say why.
+- Severity: P2 (the case of C273). How sure: run.
+- Fix: `savesLineHtml()` there, and then not a second time in the text above. A step in notkept-check that ends the game both ways.
+
+## C409: The move card's "Go to …" leaves without a question, and the save is gone
+
+- Where: `web/loader.js:433`, `goThere`: `leaving = true; location.href = to`. `leaving` also turns off the browser's own question. It does not go through `goWhenKept`.
+- Shown: the old address during a move (as cm0102-web.fly.dev is today), data blocked, a save made, the card says that it is not saved. The player closes it and presses "Go to {host}" on the move card. The page goes at once, and the save with it.
+- Why now: on main the page does not start at all there (C272), so this branch opens the way. The same button stands on the card after "Move my saves" with a full storage: the move copies what is stored, not the save that is only in the tab (read, not run).
+- Severity: P2 (a lost save; few players, but the ones this branch is for). How sure: run for the first, read for the second.
+- Fix: `const goThere = () => goWhenKept(() => { location.href = to; })`. Case 4 of notkept-check already stands at the old address: a save and a click there show it.
+
+## C410: "The save did not reach this browser's storage" when it did
+
+- Where: `web/loader.js:1782`. With the vault on, `folderWrote` gives false for every failed write of the user folder, so the toast comes, although that folder then holds no saves, only settings and the like.
+- Shown, real JSPI engine, only the folder's write failing: the toast "The save did not reach this browser's storage", then "Saved in this browser". The save is in the vault.
+- Severity: P3 (main does the same; a write that fails for the folder and not for the vault is rare; the false word is on the careful side). How sure: run, with the failure put in by hand.
+- Fix: with the vault on, only the log, or a text about settings.
+
+## Small points (no answer needed)
+
+- After 15 s of a slow write the box says "The browser's storage did not take it" while it is still being written. The page goes on by itself once it is stored, so nothing is lost.
+- A Download from Saved games does not count as downloaded: the page asks again. On the careful side.
+
+**What can a player no longer see or do after it?** Nothing. "Saved in this browser" comes at about the same time as before, and only once it is true.
