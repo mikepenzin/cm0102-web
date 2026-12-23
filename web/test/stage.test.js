@@ -149,16 +149,21 @@ test('the live site\'s screens, taken as they are: its files, none when it has n
   const files = { '/files.json': () => JSON.stringify({ app: appDir && '/app/main-LIVE1234.js', appFiles: appDir ? ['/app/diary-LIVE5678.js', '/app/main-LIVE1234.js'] : [] }) };
   const server = createServer((q, res) => {
     if (q.url === gone) { res.writeHead(404); res.end(); return; }
-    if (files[q.url]) { res.end(files[q.url]()); return; }
+    if (files[q.url]) { const body = files[q.url](); if (body === null) res.writeHead(503); res.end(body ?? ''); return; }
     res.end(readFileSync(join(live, q.url.slice('/app/'.length))));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const site = `http://127.0.0.1:${server.address().port}`, take = () => liveApp(site, took, { log: (t) => lines.push(t) });
+  const site = `http://127.0.0.1:${server.address().port}`, take = () => liveApp(site, took, { log: (t) => lines.push(t), pause: 1 });
   try {
     assert.equal(await take(), took);
     assert.deepEqual(readdirSync(took).sort(), ['3rdpartylicenses.txt', 'diary-LIVE5678.js', 'main-LIVE1234.js']);
     const r = await stage({ ...opts, app: took });
     assert.equal(r.app, 2);
+    // One failed answer of files.json is not a site without screens (a machine waking up).
+    let busy = 1;
+    const list = files['/files.json'];
+    files['/files.json'] = () => (busy-- > 0 ? null : list());
+    assert.equal(await take(), took);
     gone = '/app/diary-LIVE5678.js';
     await assert.rejects(take(), /diary-LIVE5678\.js.*404/s);
     files['/files.json'] = () => JSON.stringify({ app: '/app/main-LIVE1234.js', appFiles: ['/app/../../x.js'] });
