@@ -124,7 +124,7 @@ with the processor slowed 4 times.
 ## Seen again (no new finding)
 
 - **C262 on the screen:** NK Zagreb, "9th, Croatian First Division", under it in gold "Croatian First Division" and "First cup"; "1 cup" on the picture. claude/diary-sync 1824615e has an answer; these screens need it.
-- **C263 on the screen:** Hull, 4th and 5th with play-offs, "not certain" in both seasons. In Norway it is so without play-offs too: six of 14 clubs of the first division's 2001 have one to three goals more with the players than in the table. So a fix that only allows for play-off goals does not cover all.
+- **C263 on the screen:** Hull, 4th and 5th with play-offs, "not certain" in both seasons. In Norway it is so without play-offs too: six of 14 clubs of the first division's 2001 have one to three goals more with the players than in the table. In the diary both are right with claude/diary-sync 1824615e, which counts the goals of all matches; for Season review, a fix that only allows for play-offs would not cover Norway.
 
 ## Small points (no answer needed)
 

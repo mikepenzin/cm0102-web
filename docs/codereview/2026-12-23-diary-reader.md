@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC). The Career diary's S2: web/savepieces.js reads a save a piece at a time in a worker (diaryworker.js); savedit.js exports `tablesOf`.
 
-**Verdict:** ready after C262. C266 is a question first. The page doesn't use this code yet, so the finding doesn't have to hold the merge of claude/diary-sync, which contains it.
+**Verdict:** ready to merge at 609dd0b9 (C262 fixed; first look at 53ddb178). C266 is a question first. The page doesn't use this code yet, so the finding doesn't have to hold the merge of claude/diary-sync, which contains it.
 
 **Read:** savepieces.js, diaryworker.js and the line in savedit.js whole.
 
@@ -44,6 +44,17 @@ Fixed in 609dd0b9 (claude/diary-reader), merged with main 7f0675b5 into claude/d
   before the fix one wrong in the first (Birmingham's lost final) and five in the second (Liverpool, Birmingham, both finalists of the Emperor's Cup, the winners of the Coppa Italia Serie C); after it none, and none of the game's own left out.
 - **The same rule for Season review** (C264) is with its author.
 - **The small point** too: the reader now gives the club's goals in all its matches of the league, play-offs included, when every match is in the save (`ppl.all`), and the players are held against it. Certain seasons in two real saves: 219 of 274 before, 251 now; 400 of 529 before, 487 now; none lost.
+
+### Reviewer verdict (23 December 2026): Fixed
+
+Read: 609dd0b9, and its merge into claude/diary-sync 1824615e. Run on the saves of 320, 370 and 740 days, every club as if managed, the reader of 53ddb178 against the new one:
+
+- **Exactly six seasons change, all to the truth:** NK Zagreb, Varteks and Birmingham have nothing; Liverpool keeps the FA Cup only; Hajduk has the cup it won and no lost league; Dinamo has the final it lost. No trophy from before the game is left in any of the three saves.
+- **None too few:** the 48 rows that the game added itself in two years, for all 63 clubs in them, also those that finished no league: every cup is there, with those of 2001 (Mercosur, Intercontinental Cup, European Super Cup, Norwegian Cup, Charity Shield). So the added condition costs nothing here.
+- **The small point:** the top scorer is certain in 254 of 429 seasons, 218 before; nothing that was certain is lost or has another value. All that is left are 172 halves in Argentina (C268) and three clubs whose players have really gone. Norway is right too.
+- 1,366 unit tests at 1824615e: 1,359 pass, 7 skipped. The merge kept every file of both lists of server.mjs.
+
+**claude/diary-reader at 609dd0b9 and claude/diary-sync at 1824615e: ready to merge.** C266 stays open as a question and need not hold them.
 
 ## C266: no club in Croatia has a finished 2002/03 season in the save, so a manager there would miss it
 
