@@ -194,3 +194,16 @@ test('ledger: two careers of one name in a league with halves: the one kept befo
     assert.ok(all.some((x) => JSON.stringify(x) === JSON.stringify(Object.values(RIGHT))) && all.some((x) => JSON.stringify(x) === JSON.stringify(his)), JSON.stringify(all));
   }
 });
+
+test('halves: the first winter, with no table of the league yet: the database\'s title is nobody\'s of the save (C275)', async () => {
+  const of = async (more) => { const c = await careerOf({ ...halves({ pos: [3], trophies: [[HALVED, 2001, LEEDS, YORK]] }), tables: [], date: [2002, 13], ...more });
+    return reviews(c)[0].trophies.map((t) => [t.compName, t.won]); };
+  assert.deepEqual(await of({}), [], 'won');
+  assert.deepEqual(await of({ trophies: [[HALVED, 2001, YORK, LEEDS]] }), [], 'second');
+  // A cup too: the database's lost final does not hide the one won in the autumn.
+  const cup = halves({ pos: [3], trophies: [[CUP, 2001, BURY, LEEDS]], cups: [[2001, 300, true]] });
+  assert.deepEqual(await of({ matches: cup.matches, trophies: cup.trophies }), [['Copa Testa', true]]);
+  // A league of the calendar year, played since the spring: its title is the season's, table or not.
+  const spring = [0, 3, 4].map((x, i) => [HALVED, LEEDS, x, 2, 0, 2001, 80 + i * 60]);
+  assert.deepEqual(await of({ matches: spring }), [['Argentine First Division', true]]);
+});

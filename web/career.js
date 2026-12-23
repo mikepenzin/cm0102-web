@@ -329,6 +329,7 @@ export class Career {
         o = hv.getInt32(o + 0x15, true);
       }
     }
+    if (start === Infinity && this.date) start = seasonOf(this.date.year, this.date.day);      // no table at all: the first winter
     this._firstYear = start;                       // the save's first season: an older title is the database's
     for (const [key, two] of wants) this._tables.set(key, two.map((rows) => rows.sort((a, b) => a.pos - b.pos)));
   }
@@ -433,13 +434,14 @@ export class Career {
 
   // Whether a title of the year in which a league ended in the autumn of the save's first season is the season before's, from
   // the database: it does not name the table's first two, and every match of the table was played since the summer (a
-  // league of a calendar year has older ones).
+  // league of a calendar year has older ones). With no table yet (Argentina and Poland in the first winter, C275) the matches
+  // alone tell.
   olderTitle(season, first, second) {
     if (season.half || season.endYear !== season.year) return false;
     const table = this.table(season.comp, season.year), row = table.find((r) => r.club === season.club);
-    if (season.year > this._firstYear || !row || (table[0].club === first && table[1]?.club === second)) return false;
+    if (season.year > this._firstYear || (table.length && (!row || (table[0].club === first && table[1]?.club === second)))) return false;
     const played = this.fixtures().filter((m) => m.comp === season.comp && m.year === season.year && (m.home === season.club || m.away === season.club));
-    return played.length >= row.p && played.every((m) => m.day >= SEASON_DAY);
+    return played.length >= (row?.p ?? 1) && played.every((m) => m.day >= SEASON_DAY);
   }
 
   // The competitions (names) whose finals of the club in a season's years are not all placed for sure, each by a final of
