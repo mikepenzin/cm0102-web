@@ -1379,6 +1379,8 @@ Scout): the squad of the human manager's club by position and side, and its gaps
   with the addresses in the original: `../docs/research/2026-12-23-squad-planner-fields.md`.
 - `app/src/hub/hub-planner.ts` is the tab (who has it, the manager, the reserves), `planner-squad.ts` the picture,
   `planner-words.ts` its sentences.
+- It opens in steps, each on screen before the next is worked out (`app/src/painted.ts`), and none moves what is there: its
+  heading with a quiet reading line, the gaps, the positions. The save's members are unpacked one by one in between.
 - What it takes of the page is `plannerPart` in `loader.js`: `member()` is the one place that makes it a part of Membership
   (`() => true` there gives it to everyone), `ability()` is false with the game's option Show attributes as: Hidden.
 - A player stands under his best position (the highest rating, then the better side, then the middle of the pitch from the

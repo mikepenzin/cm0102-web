@@ -3,6 +3,7 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
+import { painted, pauses } from '../painted';
 import { t } from '../texts';
 import { Hub } from './hub';
 import { PlannerSquad } from './planner-squad';
@@ -24,8 +25,6 @@ let last = { file: '', reserves: false, row: null as number | null };
       @else if (invite(); as text) { <p><button type="button" class="primary" id="planner-invite" (click)="part.invite()">{{ text }}</button></p> }
     } @else if (state() === 'failed') {
       <p role="alert">{{ t('The squad of this save could not be read.') }}</p>
-    } @else if (state() === 'reading') {
-      <p class="small" role="status">{{ t('Reading the squad…') }}</p>
     } @else {
       <header>
         <h3><span data-raw>{{ clubName() || t('Planner') }}</span> <cm-badge feature="squad-planner" /></h3>
@@ -35,11 +34,13 @@ let last = { file: '', reserves: false, row: null as number | null };
               @for (m of managers(); track m.id) { <option data-raw [value]="m.id" [selected]="m.id === hub.manager()">{{ m.name }}</option> }
             </select></label>
         }
-        @if (squad()) { <label><input type="checkbox" id="planner-reserves" [checked]="reserves()" (change)="toggle()"> {{ t('Show the reserves') }}</label> }
+        @if (squad() || state() === 'reading') { <label><input type="checkbox" id="planner-reserves" [checked]="reserves()" (change)="toggle()"> {{ t('Show the reserves') }}</label> }
       </header>
-      @if (squad(); as s) {
+      @if (state() === 'reading') {
+        <p class="small reading" role="status">{{ t('Reading the squad…') }}</p>
+      } @else if (squad(); as s) {
         @if (ability()) { <p class="small">{{ t("The number is the player's current ability, as in the Players list.") }}</p> }
-        <hub-planner-squad [plan]="s" [ability]="ability()" [reserves]="reserves()" (open)="show($event)" />
+        <hub-planner-squad [plan]="s" [ability]="ability()" [reserves]="reserves()" [whole]="state() === 'there'" (open)="show($event)" />
       } @else { <p>{{ t('This manager has no club now, so there is no squad to show.') }}</p> }
     }
   `,
@@ -52,7 +53,9 @@ export class HubPlanner {
   private readonly account = inject(Account);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly file = this.hub.save();                 // the tab lives within one open file
-  protected readonly state = signal<'reading' | 'there' | 'failed'>('reading');
+  // The frame with a quiet line, then the club and its gaps, then the positions under them: each is on screen before the next
+  // is worked out, and none moves what is there.
+  protected readonly state = signal<'reading' | 'gaps' | 'there' | 'failed'>('reading');
   protected readonly managers = signal<HubManager[]>([]);
   protected readonly reserves = signal(last.file === this.file.name && last.reserves);
 
@@ -80,7 +83,7 @@ export class HubPlanner {
   protected readonly squad = computed<Plan | null>(() => {
     const club = this.club();
     this.hub.changes();
-    return this.state() === 'there' && club !== null ? (plan(squadOf(this.file.model, club), { ability: this.ability() }) as Plan) : null;
+    return this.state() !== 'reading' && club !== null ? (plan(squadOf(this.file.model, club), { ability: this.ability() }) as Plan) : null;
   });
 
   constructor() {
@@ -93,9 +96,14 @@ export class HubPlanner {
       asked = true;
       untracked(async () => {
         try {
-          const [managers] = await Promise.all([this.hub.managers(), loadMembers(this.file.model)]);
+          await painted();
+          const managers = await this.hub.managers();
+          await loadMembers(this.file.model, pauses());
           if (gone) return;
           this.managers.set(managers);
+          this.state.set('gaps');
+          await painted();
+          if (gone) return;
           this.state.set('there');
           afterNextRender(() => this.back(), { injector });
         } catch (e) {
