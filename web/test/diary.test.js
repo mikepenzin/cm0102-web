@@ -396,6 +396,20 @@ test('diary: the hall of fame: a player by number and name, thirty games for a r
   assert.equal(best, null, 'a season not read, and 89 goals without a scorer');
 });
 
+test('diary: the club\'s goals with the play-offs: the players certain again, but not of two leagues in one season', () => {
+  const s = season(2001, { gf: 60 }), view = (list, all, seasons = [s]) => { let rec = see(null, seasons); for (const x of seasons) rec = addPeople(rec, k(x), { ...people(list), ...(all ? { all } : {}) }).rec; roundTrip(rec); return careerView(rec); };
+  const top = [1, 'Mats Ekberg', 40, 25, 300, 0], squad = (n) => [top, [2, 'Per Holm', 40, n - 25, 260, 0]];
+  const fine = view(squad(64), 65).seasons[0];
+  assert.deepEqual([fine.topScorer.value?.goals, fine.playerOfSeason.value?.name], [39, 'Mats Ekberg']);
+  assert.deepEqual(view(squad(64), 65).hall.incomplete, []);
+  // Seven goals of players who are gone: more than the table would tell.
+  assert.deepEqual(view(squad(58), 65).seasons[0].playerOfSeason, { unsure: 'goals', found: 58, of: 65 });
+  assert.equal(view(squad(66), 65).seasons[0].topScorer.value?.goals, 41, 'more than the matches had: nobody is missing');
+  assert.equal(view(squad(64)).seasons[0].topScorer.unsure, 'goals', 'the table alone');
+  const two = view(squad(64), 64, [season(2025, { fin: [2025, 349], gf: 20 }), season(2025, { fin: [2026, 131], gf: 44, seed: 5 })]);
+  assert.deepEqual([two.seasons.map((x) => x.topScorer.unsure), two.hall.goals[0].goals], [['goals', 'goals'], 39]);
+});
+
 test('diary: two leagues in one season at one club: the players counted once, and never certain', () => {
   const nov = season(2025, { fin: [2025, 330], gf: 40 }), jun = season(2025, { fin: [2026, 150], gf: 40, seed: 5 }), p = people([[1, 'Mats Ekberg', 40, 40, 300, 0]]);
   let rec = see(null, [nov, jun]);

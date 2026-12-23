@@ -589,7 +589,7 @@ export const filterPlayers = (players, nation = '', { league = '', club = null }
   (!nation || x.nation === nation) && (!league || x.league === league) && (club === null || club === '' || x.clubId === Number(club)));
 
 // The tables of index.dat: id -> { file, count }.
-function tablesOf(index) {
+export function tablesOf(index) {
   if (index.length < 8 + INDEX_ENTRIES * INDEX_ENTRY) throw Object.assign(new Error('the saved game has no table index'), { key: 'the saved game has no table index' });
   const tables = {};
   const dv = new DataView(index.buffer, index.byteOffset, index.byteLength);
