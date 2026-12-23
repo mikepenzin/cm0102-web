@@ -94,12 +94,14 @@ last check would catch it, after minutes of work. Refuse it before the button, o
 - **The original save:** the prototype never writes it, and the design says so for the page. No page code to check yet.
 - **What the player sees when a check fails:** one general line. Fine for a fault nobody knows; the known cases should
   each have their own reason.
-- **18 nations:** backed for September 2003 by the runs named, one nation at a time. Spring is backed by six nations in March
-  2004 only; October to December by loads, and by the few nations added again in December 2003 and November 2005. The design's "can be added" reads wider than that.
+- **18 nations:** not backed yet. After this review was written the author reported that the donors of these runs were made
+  without the seasons' rules table, so they had the wrong divisions, and is running them all again. Apart from that, the runs named cover
+  September 2003 for each nation, spring for six nations in March 2004 only, and October to December mostly by loads.
 
 ## What was run
 
-Native engine, my own test careers, a private build that raises club or person numbers before a save.
+Native engine, my own test careers, a private build that raises club or person numbers before a save. The donors for the 2001 data
+were made with the seasons' rules table, and no log of a new save has a FAULT line.
 
 - First day of 2001 + Holland and Scotland: built, loaded, 60 days played, no box; `check_lists`, `check_people`,
   `national_ids`, `check_round`, `check_fixtures` clean.
