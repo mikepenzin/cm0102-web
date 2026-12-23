@@ -478,7 +478,7 @@ test('a cloud start held open across a sign-out, or a switch to B, never puts th
 // The look's two readers (career.js openSeasons, the one before; savepieces.js openLight) on the same saves.
 test('the ledger records the same with the piece reader as with career.js; a reader that broke is asked again', async () => {
   const { careerSave } = await import('./career-fake.mjs'), { openSeasons } = await import('../career.js');
-  const bytes = await careerSave(), all = [];
+  const bytes = await careerSave(), all = [], apart = [];
   for (const more of [{ openLight: (b) => openSeasons(b, { marks: true }) }, {}]) {
     const FS = memFS();
     FS.writeFile(`${DIR}/a.sav`, 'x'); FS.writeFile(`${DIR}/no.sav`, 'y');
@@ -487,7 +487,15 @@ test('the ledger records the same with the piece reader as with career.js; a rea
       readBlob: async (fs, path) => new Blob([path.endsWith('a.sav') ? bytes : 'no save']), ...more });
     await l.refresh();
     all.push(storage.getItem(LEDGER_KEY));
+    // An entry from before the marks, of another career of that name: the same first place, matches that cannot hold the row.
+    const x = JSON.parse(all.at(-1)), [k, c] = Object.entries(x.ledger.careers).find(([, e]) => e.m), sk = k.slice(k.indexOf('|') + 1).replace(/~.*/, '');
+    delete c.m; delete c.s[sk].p; delete c.s[sk].o; c.s[sk].f.record = { p: 60, w: 0, d: 0, l: 60, gf: 0, ga: 60 };
+    storage.setItem(LEDGER_KEY, JSON.stringify({ ledger: { ...x.ledger, careers: { [k]: { s: { [sk]: c.s[sk] }, r: {} } } }, looked: {}, marks: { saves: false, cloud: false } }));
+    const again = createYearLedger({ FS, dir: DIR, storage, now: () => at('2026-12-11T12:00:00Z'), readBlob: async (fs, path) => new Blob([path.endsWith('a.sav') ? bytes : 'no save']), ...more });
+    await again.refresh();
+    apart.push([Object.keys(again.ledger.careers).filter((y) => y.startsWith(k)).length, storage.getItem(LEDGER_KEY)]);
   }
+  assert.deepEqual([apart[0][0], apart[1]], [2, apart[0]], 'the row of the light read keeps the two careers apart');
   assert.equal(all[1], all[0]);
   assert.ok(Object.keys(JSON.parse(all[0]).ledger.careers).length && JSON.parse(all[0]).looked['no.sav'], 'a career, and the file that is none is not read again');
   const b = bench();

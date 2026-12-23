@@ -505,18 +505,17 @@ export class SaveReader {
     await this.loadClubs(all.flatMap((p) => [p.club, ...p.order.map((s) => s.club)]));
     const club = (c) => this.clubs.get(c) ?? '', once = (s) => `${s.y}/${s.club}`;
     const finished = all.map((p) => { const seen = new Set(); return p.order.filter((s) => !seen.has(once(s)) && seen.add(once(s))).reverse().sort((a, b) => b.y - a.y); });
-    const marks = await this.shortMarks(finished.map((list) => list.at(-1)));
+    const firsts = finished.map((list) => list.at(-1)), rows = await this.firstRows(firsts);
     return all.map((p, i) => {
       const seasons = finished[i].map((s) => ({ year: s.y, club: s.club, clubName: club(s.club), comp: s.comp, compName: this.comps?.get(s.comp) ?? '', pos: s.pos, endYear: s.fin[0], from: s.from, to: s.to }));
       const y = this.date && seasonOf(this.date.year, this.date.day);
       if (this.date && p.club >= 0 && !seasons.some((s) => s.year === y)) seasons.unshift({ year: y, club: p.club, clubName: club(p.club), running: true, ...windowOf(y + 1, 0) });
-      return { id: p.row, name: p.name, club: p.club, clubName: p.club >= 0 ? club(p.club) : '', mark: marks[i], seasons };
+      return { id: p.row, name: p.name, club: p.club, clubName: p.club >= 0 ? club(p.club) : '', row: rows[i] && { ...rows[i], clubName: club(rows[i].club) }, mark: shortMark(firsts[i], rows[i]), seasons };
     });
   }
 
-  // The year ledger's short mark of a career, from its first season (Career.mark, to the letter: the marks are compared
-  // with those other devices put in the account): the club's own row of that final table, the first the club has.
-  async shortMarks(firsts) {
+  // The club's own row of the final table of each career's first season (Career.leagueRow's, the first the club has), or null.
+  async firstRows(firsts) {
     const rows = firsts.map(() => null), want = firsts.map((s, i) => ({ s, i })).filter(({ s }) => s);
     if (!want.length || ['club history.dat', 'club league history.tmp'].some((n) => !this.file.has(n))) return rows;
     const index = await this.whole('club history.dat'), iv = dvOf(index), list = want.filter(({ s }) => s.club >= 0 && 12 + s.club * 16 <= index.length);
@@ -524,16 +523,10 @@ export class SaveReader {
     await follow(this.file, 'club league history.tmp', { step: LEAGUE_NODE, nextAt: 0x15, heads: of(4), lasts: of(8), guard: 1000, how: this.how }, (k, dv, b, o) => {
       const { s, i } = list[k];
       if (dv.getInt32(o, true) !== s.comp || dv.getInt16(o + 4, true) !== s.y) return false;
-      rows[i] = [b[o + 0x0b], b[o + 0x0c], b[o + 0x0d], b[o + 0x0e], dv.getInt16(o + 0x0f, true), dv.getInt16(o + 0x11, true), dv.getInt16(o + 0x13, true)];
+      rows[i] = { pos: dv.getInt8(o + 6) + 1, club: s.club, p: b[o + 0x0b], w: b[o + 0x0c], d: b[o + 0x0d], l: b[o + 0x0e], gf: dv.getInt16(o + 0x0f, true), ga: dv.getInt16(o + 0x11, true), pts: dv.getInt16(o + 0x13, true) };
       return true;
     });
-    return rows.map((row, i) => {
-      if (!row) return null;
-      const s = firsts[i];
-      let h = 0x811c9dc5;                                   // FNV-1a, 32 bits
-      for (const ch of [s.y, s.club, s.comp, s.pos, ...row].join()) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
-      return h.toString(16).padStart(8, '0');
-    });
+    return rows;
   }
 
   // The results and players of some seasons, [{ place, key }]: { g, places, people: [{ place, key, ppl }], odd }. A season
@@ -546,6 +539,15 @@ export class SaveReader {
     const places = new Set(list.map((x) => x.p));
     return { g: this.g, places: [...places].map((p) => this.shown(p)), people: list.filter(({ s }) => s.ppl).map(({ p, s }) => ({ place: p.place, key: s.key, ppl: s.ppl })), odd: this.odd ?? [] };
   }
+}
+
+// The year ledger's short mark of a career, from its first season and that row (Career.mark, to the letter: the marks are
+// compared with those other devices put in the account).
+function shortMark(s, row) {
+  if (!row) return null;
+  let h = 0x811c9dc5;                                       // FNV-1a, 32 bits
+  for (const ch of [s.y, s.club, s.comp, s.pos, row.p, row.w, row.d, row.l, row.gf, row.ga, row.pts].join()) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
 }
 
 // ---- Beside the page ----
@@ -608,7 +610,7 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
 }
 
 // A save's managers and seasons for the year ledger (yearbook.js), as career.js openSeasons gives them: { managers(),
-// seasons(id), mark(id) }. A reader that breaks off, or gives no answer in limit ms, fails with { broke: true }: that says nothing
+// seasons(id), mark(id), leagueRowOf(a career's first season) }. A reader that breaks off, or gives no answer in limit ms, fails with { broke: true }: that says nothing
 // of the save.
 export async function openLight(blob, { makeWorker, limit = 5 * 60000 } = {}) {
   const reader = readerOf(blob, makeWorker ? { makeWorker } : {});
@@ -616,6 +618,7 @@ export async function openLight(blob, { makeWorker, limit = 5 * 60000 } = {}) {
   try {
     const list = await Promise.race([reader.light(), new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('the reader gave no answer'), { broke: true })), limit); })]);
     const of = (id) => list.find((m) => m.id === id);
-    return { managers: () => list.map(({ id, name, club, clubName }) => ({ id, name, club, clubName })), seasons: (id) => of(id)?.seasons ?? [], mark: (id) => of(id)?.mark ?? null };
+    return { managers: () => list.map(({ id, name, club, clubName }) => ({ id, name, club, clubName })), seasons: (id) => of(id)?.seasons ?? [], mark: (id) => of(id)?.mark ?? null,
+      leagueRowOf: (s) => list.find((m) => m.seasons.at(-1) === s)?.row ?? null };
   } finally { clearTimeout(timer); reader.end(); }
 }

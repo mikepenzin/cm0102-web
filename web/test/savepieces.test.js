@@ -259,7 +259,10 @@ test('reader: ended while it reads: the worker is gone at once and the read says
 });
 
 // The year ledger's look (yearbook.js): the managers and seasons career.js openSeasons gives, field by field.
-const lightOf = (c) => c.managers().map((m) => ({ ...m, mark: c.mark(m.id), seasons: c.seasons(m.id) }));
+const lightOf = (c) => c.managers().map((m) => {
+  const first = c.seasons(m.id).at(-1);                      // its row of the final table tells careers apart too (yearledger.js keyIn, C258)
+  return { ...m, mark: c.mark(m.id), row: first && !first.running ? c.leagueRowOf(first) : null, seasons: c.seasons(m.id) };
+});
 async function sameLight(bytes, label) {
   const old = lightOf(await openSeasons(blobOf(bytes), { marks: true }));
   assert.deepEqual(lightOf(await openLight(blobOf(bytes))), old, label);
