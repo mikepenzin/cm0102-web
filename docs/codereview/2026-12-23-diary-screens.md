@@ -84,3 +84,49 @@ Nothing is taken away. Season review, its picture and its links work through sha
 ## The old code beside the new
 
 The main site doesn't know the tab, and its own address keeps its own IndexedDB, so nothing there meets the diary's. What the diary writes to the account is the other reviewer's part. shares.mjs and the deletion of careers are in main.
+
+# Real saves in the screens @ 91e39c97
+
+23 December 2026 (UTC), by the first reviewer: only what a player sees when real saves of the game are opened in Careers. Not a second reading of the code.
+
+**Verdict:** C267 before a player gets it, best together with C314 (the same moment, the same loss). C268 can follow.
+
+**Run:** saves made with the game's own engine (England, Argentina, Croatia, Norway; 20 to 64 MB) after 320, 370 and 740 days, in Chromium at 1280 x 800 and as an iPhone 15, with the stand-in engine around them. The game's own manager (Arsenal, two seasons): list, career, hall of fame,
+picture, Season review; the three saves one after the other under one name. Then eight other clubs as if a player had managed them (the reader was told so in my copy): River Plate, Independiente Rivadavia, Olimpo, NK Zagreb, NK Dinamo, Vålerenga, Hull, Liverpool. **Not run:** a real iPhone, its memory;
+a person who manages outside England.
+
+**Right:** Arsenal's career is the same in all screens and in Season review (3rd and 5th, 70 wins, the League Cup, Henry's 25 and 19 goals). Two saves of one career are one career. Long club names fit. The list is there 1.3 to 2 seconds after the tab is opened; two seasons are read in under a second
+with the processor slowed 4 times.
+
+## C267: opened in May, a career says that its players "are no longer in the save"; they are not there yet
+
+- Where: words.ts:90 (biggest signing), hall.ts:40, and diarybook.js:420 `needsPeople`.
+- What goes wrong, run on both devices: the save after 320 days, just after the league's last day, the moment when a player wants to look. The game files its players' season records only in the summer. The career says: "Top scorer: not certain, 5 of the 63 league goals found in the save", "Biggest signing: not certain,
+  some players of this season are no longer in the save". The hall of fame leads with Bergkamp, 18 games, and says: "2001/02: some players had left the save before the diary read it, so they are not counted here."
+- Neither is so. In the save after 370 days all are there: Henry, 25 goals, 36 games; Scholes, £12.6m.
+- And the list then drops its line "Open it once to keep its players too.", as something was read. It doesn't come back in the summer, though the diary itself knows that it is not done (`ppl.done` is missing, and opening the career reads again). A player who believes the two sentences doesn't open it again, and with the save
+  the season's players go for good.
+- Severity: P2 (a loss that can't be undone, after a text that says it has already happened). How sure: run.
+- Fix: while a season's players are not `done`: "The game files this season's players in the summer: open the career again then." instead of both sentences, and no hall from such a season, or with that line. `needsPeople` also when `done` is missing and the save is newer than the last read. The sentences as they are
+  only once `done` is set.
+
+## C268: a career in Argentina has two seasons of the same name, and never a top scorer
+
+- Where: words.ts, strip.ts and the picture (`label`); diary.js `peopleOf(s, twice)`.
+- What a player sees, run: River Plate's career reads "2002/03 2nd", "2002/03 3rd", "2001/02 1st", "2001/02 1st", and "4 seasons" for two years. Nothing says that these are the halves from August to December and from February to May. The picture has "01/02, 01/02, 02/03, 02/03" under its boxes. Season review has
+  its button on one of the two only.
+- Every half says "Top scorer: not certain" and "Biggest signing: not certain", for good: 172 of 173 in the save. The hall says for each year that "some players had left the save before the diary read it". For 2001/02 that is wrong for most: the reader knows the goals of both halves together (`s.goals`), and 33 of 42
+  clubs miss none to three of them. River Plate has 71 of 71.
+- The design chose "not certain" for halves (point 11), as the records are the whole season's. The labels and the hall's sentence it doesn't speak of.
+- Severity: P3 (one country seen; the design names Japan too). How sure: run, for the clubs' own managers.
+- Fix: name the half ("2001/02, first half"), also in the picture. Leave the two lines out of a half, or give them once for the whole season, where the goals of both halves are found. The hall's sentence only when goals are missing.
+
+## Seen again (no new finding)
+
+- **C262 on the screen:** NK Zagreb, "9th, Croatian First Division", under it in gold "Croatian First Division" and "First cup"; "1 cup" on the picture. claude/diary-sync 1824615e has an answer; these screens need it.
+- **C263 on the screen:** Hull, 4th and 5th with play-offs, "not certain" in both seasons. In Norway it is so without play-offs too: six of 14 clubs of the first division's 2001 have one to three goals more with the players than in the table. So a fix that only allows for play-off goals does not cover all.
+
+## Small points (no answer needed)
+
+- **Share on a phone before the results are read:** the picture and the text say "2 seasons" and nothing of the cup. A word there ("Read the results first to have your trophies in it") would help.
+- **Norway:** a season from April to October 2001 is called "2001/02", while the line above says "2001–2002" for two seasons. Arsenal's two seasons are "2001–2003".
