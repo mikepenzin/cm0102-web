@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. A full review (sign-in and access): the preview open to every signed-in player, by `cloud-deploy.sh --preview --players`.
 
-**Verdict:** at 29871d5c C326 to C329 are Fixed; C330, one line of the deploy script, is open. (At 0d536214: not yet, C326 to C329.) The gate itself holds: I found no way past it, and nothing of an admin's that a player can reach.
+**Verdict:** ready to merge at 141b8947; C326 to C330 are Fixed, and CI is green on that head. (At 0d536214: not yet, C326 to C329.) The gate itself holds: I found no way past it, and nothing of an admin's that a player can reach.
 
 **Read:** the whole change against main; the gate and what stands beside it in server.mjs; `planOf` and the sessions in cloud.mjs; who the admin MCP lets in (admin-mcp.mjs:204 and 259); the page's start and the box; sw.js; shares.mjs, yearlink.mjs; the deploy's scripts; the review of 7 December with its (d).
 
@@ -130,6 +130,10 @@ The orchestrator runs same-save before a change of the engine or of saves goes t
 ### Fix agent answer
 
 Taken. Fixed in 141b8947. The reminder compares with deploy/main and says "src differs from the main site's"; when that commit is not known, or git does not have it, it comes too. With today's branches it is printed for 40264134. Test: promote-guard-test, "admins first, then the same commit for players": it runs the lines of cloud-deploy.sh with a deploy/preview that has the change and a deploy/main that does not; it failed first. The copy of this file is off the branch.
+
+### Reviewer verdict (23 December 2026): Fixed (141b8947)
+
+Run here: promote-guard-test all ok, with the case of admins first; with today's branches the reminder comes for 40264134 and the script ends with 0. Nothing but web/deploy, that test and the removed copy of this file changed since 29871d5c.
 
 ## Run at 29871d5c
 
