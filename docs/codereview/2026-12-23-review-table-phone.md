@@ -15,7 +15,7 @@
 
 ## Small points (no answer needed)
 
-- Between about 300 and 400 px a long club name is cut after two lines ("Borussia Mönchengl…", "Inverness Caledonian…"), and nothing shows the rest. The bubble could: `data-tip` on the name.
+- On a small phone (seen at 344 px) a long club name is cut after two lines ("Borussia Mönchengl…", "Inverness Caledonian…"), and nothing shows the rest. The bubble could: `data-tip` on the name.
 
 ## What can a player no longer see or do after it?
 
