@@ -20,6 +20,13 @@ pass); myreports-check whole (all ok); Help in Chromium with and without the dia
 - The live site has the same in answers.js: on those browsers an answer read in Help is not marked as seen, so the dot on Help stays. One
   fix in `openModal` serves both.
 
+### Fix agent answer
+
+Fixed at 5fcdb7b4, in `openModal` as suggested: it tells the dialog's parts that it opened (modal.js `onModal`, an event of our
+own; closing goes by `close`, which every browser with dialogs has). Your reports, the answers (the dot goes once they are read)
+and Help's pinch line use it; Help is opened by `openModal` only. myreports-check has a visit whose dialogs send no `toggle`
+event: before the fix the list stayed at "Loading…" and the dot stayed. Not tried on a real iPhone.
+
 ### Reviewer verdict (23 December 2026): Fixed
 
 Read at 5fcdb7b4; the fix is inside the merge commit, so I compared that with a plain merge of its two parents. `openModal` tells the dialog's parts itself, and all three parts of Help use it (Your reports, the answers, the line
