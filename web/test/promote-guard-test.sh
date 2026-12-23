@@ -51,4 +51,16 @@ expect_aud 1 '--players on a Bosman update: refused' players 0.8.2 0.8.1
 expect_aud 1 '--players on a Bosman update, 0.8.10 after 0.8.9: refused' players 0.8.10 0.8.9
 expect_aud 1 '--players with a release not known: refused' players 0.8.1 ""
 expect_aud 1 '--players with a release that is no number: refused' players x 0.8.1
+# The reminder before --players (same-save-reminder.sh): printed when src changed since the last preview; never a stop.
+rem="$(dirname "$guard")/same-save-reminder.sh"
+expect_rem() { # expect_rem <words, or empty for none> <name> <last preview> <commit>
+  local out; out="$("$rem" "$3" "$4" 2>&1)"; local got=$?
+  if [[ $got -eq 0 && ( ( -z "$1" && -z "$out" ) || ( -n "$1" && "$out" == *"$1"* ) ) ]]; then echo "ok $2"; else echo "FAIL $2 (exit $got: $out)"; fails=1; fi
+}
+r0="$(git rev-parse HEAD)"; echo c > page.js && git commit -qam page && r1="$(git rev-parse HEAD)"
+mkdir -p src && echo x > src/save.c && git add -A && git commit -qm engine && r2="$(git rev-parse HEAD)"
+expect_rem '' 'a change of the page only: no reminder' "$r0" "$r1"
+expect_rem 'src changed since the last preview' 'a change of src: the reminder, and no stop' "$r1" "$r2"
+expect_rem 'not known' 'no last preview: the reminder' "" "$r2"
+expect_rem 'src changed' 'a last preview that git does not have: the reminder' 0123456789012345678901234567890123456789 "$r2"
 [[ $fails -eq 0 ]] && echo "promote-guard test: all ok" || { echo "promote-guard test: FAILED"; exit 1; }

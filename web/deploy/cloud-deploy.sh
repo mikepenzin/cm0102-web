@@ -253,6 +253,10 @@ build="$dl/build-web"; asyncify="$dl/build-web-asyncify"
 if [[ $preview -eq 1 ]]; then
   pgame="$(git show "$head:docs/web-port/bosman-base.txt" 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
   web/deploy/preview-audience.sh "$audience" "$pgame" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("game") or "")' "$work/files.json")"
+  if [[ "$audience" == players ]]; then       # players share cloud saves with the main site: same-save-check first
+    last=""; git fetch -q origin deploy/preview 2>/dev/null && last="$(git rev-parse FETCH_HEAD)"
+    web/deploy/same-save-reminder.sh "$last" "$head"
+  fi
 fi
 # A Bosman Edition update goes to the preview first (web/deploy/README.md, Preview).
 if [[ $preview -eq 0 && "$app" == "$main_app" ]] && ! web/deploy/bosman-guard.sh "$base" "$head"; then
