@@ -26,7 +26,7 @@
 #define MAX_DISPLAYS 16
 #define MARGIN 6                    /* pixels round the box that a letter may reach */
 
-typedef struct { uint8_t on, stars; char text[6]; } Mark;
+typedef struct { uint8_t on, stars, most; char text[6]; } Mark;
 static struct { uint32_t display; Mark m[MAX_WIDGETS]; } marks[MAX_DISPLAYS];
 
 void attr_display_forget(uint32_t display)
@@ -40,7 +40,7 @@ int attr_display_mode(void)
     return own_screen() ? options_enum(OPT_ATTRIBUTE_DISPLAY) : ATTR_NUMBERS;
 }
 
-void attr_display_mark(int widget, int stars)
+void attr_display_mark(int widget, int stars, int most)
 {
     if (widget < 0 || widget >= MAX_WIDGETS) return;
     uint32_t d = slot_display();
@@ -51,7 +51,7 @@ void attr_display_mark(int widget, int stars)
     if (at < 0) return;
     marks[at].display = d;
     Mark *m = &marks[at].m[widget];
-    m->on = 1, m->stars = (uint8_t)stars;
+    m->on = 1, m->stars = (uint8_t)stars, m->most = (uint8_t)most;
     const char *text = win_str(d + WIDGETS + (uint32_t)widget * WIDGET_SIZE + WIDGET_TEXT);
     if (strlen(text) >= sizeof m->text) m->on = 0;
     else strcpy(m->text, text);
@@ -81,12 +81,12 @@ static void small_star(const DrawTarget *t, int x, int y, int size, uint16_t col
             if (rows[r] >> (size - 1 - c) & 1) draw_pixel(t, x + c, y + r, colour, 256);
 }
 
-static void paint(const DrawTarget *t, int stars, int x1, int y1, int x2, int y2, int flags, uint16_t colour)
+static void paint(const DrawTarget *t, int stars, int most, int x1, int y1, int x2, int y2, int flags, uint16_t colour)
 {
     int w = x2 - x1 + 1, h = y2 - y1 + 1, step, size, total;
     if (!stars) step = size = total = 5;
     else {
-        attr_star_layout(w, h, &size, &step);
+        attr_star_layout(w, h, most, &size, &step);
         total = stars * step - (step - size);
     }
     int x = flags & 1 ? x1 : flags & 0x40 ? x2 - total + 1 : x1 + (w - total) / 2;
@@ -110,7 +110,7 @@ int attr_display_text_box(uint32_t w)
     if (!m) return 0;
     uint32_t surface = rd32(g_mem, DRAW_SURFACE);
     if (!surface || rd32(g_mem, NO_DRAW)) return 0;
-    int stars = m->stars, flags = (int)rt_arg(4);
+    int stars = m->stars, most = m->most, flags = (int)rt_arg(4);
     uint16_t colour = (uint16_t)rt_arg(6);
     int x1 = (int32_t)rt_arg(0), y1 = (int32_t)rt_arg(1), x2 = (int32_t)rt_arg(2), y2 = (int32_t)rt_arg(3);
     DrawTarget t = {g_mem + rd32(g_mem, surface + 0x14), rd32(g_mem, surface + 0x10), (int)rd32(g_mem, surface + 8),
@@ -125,7 +125,7 @@ int attr_display_text_box(uint32_t w)
     o_005e6d80();
     if (!rt_unwinding) {
         for (int y = by1; y <= by2; y++) memcpy(t.pixels + (size_t)y * t.pitch + bx1 * 2, was + row * (size_t)(y - by1), row);
-        paint(&t, stars, x1, y1, x2, y2, flags, colour);
+        paint(&t, stars, most, x1, y1, x2, y2, flags, colour);
     }
     free(was);
     return 1;

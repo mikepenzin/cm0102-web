@@ -9,6 +9,7 @@ enum { ATTR_NUMBERS = 0, ATTR_STARS = 1, ATTR_HIDDEN = 2 };
 
 #define ATTR_STAR_MOST 5
 #define ATTR_STAR_STEP 4
+#define ATTR_STAR_LARGE 13        /* pixels: no star is larger */
 
 /* The stars of a value: 1 to 4 one, 5 to 8 two, 9 to 12 three, 13 to 16 four, 17 and up five (attributes above 20 too),
  * so the text never grows. */
@@ -51,25 +52,27 @@ static inline void attr_display_text(int mode, int v, char out[ATTR_STAR_MOST + 
     out[n] = 0;
 }
 
-/* The size of a star and the step from one to the next in a box of w by h pixels: the largest with which five stars leave a
- * gap to the next column's that is wider than the gap between two stars of one value, so that a row of a list reads as
- * columns. A box too narrow for that gets the smallest star. */
-static inline void attr_star_layout(int w, int h, int *size, int *step)
+/* The size of a star and the step from one to the next in a box of w by h pixels, `most` the largest size allowed: the
+ * largest with which five stars leave a gap to the next column's that is clearly wider than the gap between two stars of one
+ * value, so that a row of a list reads as columns. A box too narrow for that gets the smallest star, with a pixel between two
+ * when five of them fit so. */
+static inline void attr_star_layout(int w, int h, int most, int *size, int *step)
 {
-    int most = h - 3 > 13 ? 13 : h - 3;
-    for (int s = most; s >= 5; s--) {
-        if (s == 6 || s == 8 || s == 9) continue;   /* the shapes: 5 and 7 pixels, and 10 and up (attr_display.c) */
+    if (most > h - 3) most = h - 3;
+    if (most > ATTR_STAR_LARGE) most = ATTR_STAR_LARGE;
+    for (int s = most; s >= 7; s--) {
+        if (s == 8 || s == 9) continue;             /* the shapes: 5 and 7 pixels, and 10 and up (attr_display.c) */
         *size = s, *step = s + 1;
-        if (w - (ATTR_STAR_MOST * *step - 1) >= s + 3) return;
+        if (w - (ATTR_STAR_MOST * *step - 1) >= (s == 7 ? 6 : s + 3)) return;
     }
-    *size = *step = 5;
+    *size = 5, *step = w >= ATTR_STAR_MOST * 6 - 1 ? 6 : 5;
 }
 
 /* attr_display.c. How the attributes of the screen that is being built show: a value of OPT_ATTRIBUTE_DISPLAY. The numbers
  * for a guest of an online game, whose screens the host builds: the choice is the host's own. */
 int attr_display_mode(void);
 
-/* The label that the game made as widget number `widget` shows that many stars, or "-" for 0. */
-void attr_display_mark(int widget, int stars);
+/* The label that the game made as widget number `widget` shows that many stars, none larger than `most` pixels, or "-" for 0. */
+void attr_display_mark(int widget, int stars, int most);
 
 #endif

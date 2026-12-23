@@ -648,6 +648,7 @@ int groups_label_before(void);
 void side_bar_cell_before(void);
 void table_gd_label_before(void);
 void table_gd_label_after(void);
+int rt_hidden_active(void);
 void position_views_label_before(void);
 
 /* The labels that hold an attribute's number (option attribute_display): the ones that attribute_colours colours, and the
@@ -730,6 +731,9 @@ RT_WRAP(00804100, label_create)
                 stars < 0 ? win_str(rt_arg(8)) : s, rt_arg(7) & 0xffff);
     }
     o_00804100();
-    if (stars >= 0 && !rt_unwinding) attr_display_mark((int16_t)cpu.eax, stars);
+    /* With the hidden attributes column the cells of the four columns differ in width (groups.c): the stars of all of them
+     * are as large as the narrowest cell allows. */
+    int most = ret == rt_site_profile_value && rt_hidden_active() ? (rt_screen_w > 800u ? 7 : 5) : ATTR_STAR_LARGE;
+    if (stars >= 0 && !rt_unwinding) attr_display_mark((int16_t)cpu.eax, stars, most);
     if (!rt_unwinding) table_gd_label_after();
 }

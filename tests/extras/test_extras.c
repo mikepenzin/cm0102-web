@@ -50,11 +50,17 @@ int main(void)
     for (int w = 25; w <= 200; w++)
         for (int h = 10; h <= 30; h++) {
             int size, step;
-            attr_star_layout(w, h, &size, &step);
+            attr_star_layout(w, h, ATTR_STAR_LARGE, &size, &step);
             int total = ATTR_STAR_MOST * step - (step - size);
             CHECK(total <= w && size <= h && size >= 5 && step >= size);
             if (w >= 37) CHECK(w - total > step - size + 1 && step > size);
         }
+    /* The profile with the hidden attributes column: 7 pixels in each of its cells in widescreen, no larger in the wide one. */
+    for (int w = 45; w <= 150; w++) {
+        int size, step;
+        attr_star_layout(w, 20, 7, &size, &step);
+        CHECK(size == 7 && step == 8);
+    }
     /* Right of the button, else left, else nowhere. */
     CHECK(popup_beside(300, 400, 120, 800) == 403);
     CHECK(popup_beside(600, 700, 120, 800) == 477);

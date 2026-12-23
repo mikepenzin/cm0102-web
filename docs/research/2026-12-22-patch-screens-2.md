@@ -62,6 +62,10 @@ A value is a number of two digits except in the 3rd column, so the names now get
 the places. Dutch "Uithoudingsvermogen" stays away, but the
 original does not draw it either, with three columns. `tests/smoke/hidden_names_run.py` looks for a value without a name.
 
+With `attribute_display = stars` the cells of the four columns got stars of different sizes (from the review). They are 47, 47,
+147 and 60 pixels wide in widescreen, 29, 29, 91 and 38 in classic. Now all four take what the narrowest allows: 7 pixels in
+widescreen, 5 in classic (columns.c, `attr_star_layout`). `tests/smoke/hidden_stars_run.py` measures them.
+
 ## Online
 
 The host builds the screens of its guests. Both options act on a screen of this computer only (own_screen.h), so a guest

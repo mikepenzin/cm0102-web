@@ -452,7 +452,7 @@ static void side(const Sides *s, const Player *me, const Player *other, int i, i
                              : mine == theirs                              ? rd16(g_mem, ITEM_HIGHLIGHT)
                                                                            : rd16(g_mem, PALE);
                 int label = text_at(x + l->name_w, y, x + col_w - 1, y + ROW_PX - 2, 0, 0, c, 0xc, v, 0, 0);
-                if (mode != ATTR_NUMBERS && me->number[k]) attr_display_mark(label, attr_mark_stars(mode, mine));
+                if (mode != ATTR_NUMBERS && me->number[k]) attr_display_mark(label, attr_mark_stars(mode, mine), ATTR_STAR_LARGE);
             }
         }
     }
@@ -524,7 +524,7 @@ static void middle(const Sides *s, const Player *p, int x1, int y1, int x2, int 
                                                  : rd16(g_mem, PALE);
             int label = text_at(vx, y, vx + (value_w - ROW_PX / 2 < 48 ? value_w - ROW_PX / 2 : 48), y + ROW_PX - 2, 0, 0,
                                 vc, 0xc, v, 0, 0);
-            if (mode != ATTR_NUMBERS && number >= 0) attr_display_mark(label, attr_mark_stars(mode, (mine + 5) / 10));
+            if (mode != ATTR_NUMBERS && number >= 0) attr_display_mark(label, attr_mark_stars(mode, (mine + 5) / 10), ATTR_STAR_LARGE);
         }
     }
 
