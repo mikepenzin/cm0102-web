@@ -32,3 +32,36 @@ class Save(savfile.Sav):
             for m in self.real_members():
                 f.seek(12 + m.index * savfile.ENTRY_SIZE + 4)
                 f.write(struct.pack("<I", m.size))
+
+
+def transfer_tables(b, teams, staff):
+    """transfer.dat (TRANSFER_MANAGER::save_to_disk 0x8bd4b0): the starts of its rows for each team (9 bytes, 40 of 37, 16)
+    and for each person (8)."""
+    i4 = lambda o: struct.unpack_from("<i", b, o)[0]
+    i2 = lambda o: struct.unpack_from("<h", b, o)[0]
+    o = 8
+    for _ in range(i4(4)):                       # the offers (0x8e5b4d): 65 bytes, then two lists of 4 and of 7
+        o += 65
+        o += 2 + 4 * i2(o)
+        o += 2 + 7 * i2(o)
+    o += 8
+    for _ in range(150):
+        o += 2 + 4 * i2(o)
+    o += 10
+    o += 4 + 8 * i4(o)
+    o += 68 + 24 * sum(i4(o + 4 * k) for k in range(16))
+    t9 = o
+    t37 = t9 + 9 * teams
+    o = t37 + 40 * 37 * teams + 4
+    o += 4 + 37 * i4(o)
+    o += 4 + 12 * i4(o)
+    people = o
+    o += 8 * staff
+    o += 2 + 13 * i2(o)
+    for _ in range(3):
+        o += 4 + 13 * i4(o)
+    t16 = o
+    o += 16 * teams + 2
+    o += 4 + 14 * i4(o) + 2
+    assert o == len(b), ("transfer.dat ends at", o, "of", len(b))
+    return t9, t37, t16, people

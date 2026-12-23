@@ -1,8 +1,7 @@
-"""clubs.py <career.sav> <donor.sav> <out.sav> [n]: append the donor's clubs of one nation (Holland) that the career
+"""add_clubs.py <career.sav> <donor.sav> <out.sav> <plain.sav> <shifted.sav>: append the donor's clubs of one nation (Holland) that the career
 lacks, clubs only (no people). Rows of each per-club table come from the donor; references to people are cleared.
 National teams' ids follow the last club, so all of them move by the number of clubs added. PROTOTYPE, stage 2."""
 import struct, sys
-sys.path.insert(0, '/home/user/cm0102-web/tools/research/merge_leagues')
 import savio
 I = lambda b, o: struct.unpack_from('<i', b, o)[0]
 P = lambda b, o, v: struct.pack_into('<i', b, o, v)
@@ -14,7 +13,6 @@ ia, idd = get(A, 'index.dat'), get(D, 'index.dat')
 ma, md = [I(ia, 1947 + 4 * i) for i in range(CA)], [I(idd, 1947 + 4 * i) for i in range(CD)]
 da = get(D, 'club.dat'); HOL = 84
 new = [i for i, x in enumerate(md) if x not in set(ma) and I(da, i * 581 + 0x53) == HOL]
-if len(sys.argv) > 4: new = new[:int(sys.argv[4])]
 K = len(new)
 # donor club id -> career club id
 there = {x: i for i, x in enumerate(ma)}
@@ -22,7 +20,6 @@ club_of = {i: there[x] for i, x in enumerate(md) if x in there}
 club_of.update({i: CA + k for k, i in enumerate(new)})
 club_of.update({CD + k: CA + K + k for k in range(NT)})
 ref = lambda v: club_of.get(v, -1)
-S = '/tmp/claude-0/s/521362625605/scratchpad/'
 log = []
 
 def insert(name, base_a, base_d, width, rows=1, total='T', fix=None):
@@ -81,22 +78,8 @@ def lists(s):
     for _ in range(2): o += 4 + 4 * I(b, o)
     return o + 2 + 18 * struct.unpack_from('<h', b, o)[0]
 insert('national_teams.dat', lists(A), lists(D), 6, fix=lambda r: r.__setitem__(slice(None), bytes(6)))   # +5: how many rows of 9 bytes follow the table
-def walk(b, T, staff):
-    """transfer.dat: the starts of its three tables with a row for each team."""
-    o = 326; o += 4 + 8 * I(b, o)
-    n = [I(b, o + 4 * k) for k in range(16)]; o += 68 + 2 * 12 * sum(n)
-    t9 = o; o += 9 * T; t37 = o; o += 40 * 37 * T
-    o += 4 + 4 + 37 * I(b, o + 4) if 0 else 4
-    c = I(b, o); o += 4 + 37 * c
-    c = I(b, o); o += 4 + 12 * c + 8 * staff
-    o += 2
-    for _ in range(3): o += 4 + 13 * I(b, o)
-    t16 = o; o += 16 * T + 2
-    o += 4 + 14 * I(b, o) + 2
-    assert o == len(b), (o, len(b))
-    return t9, t37, t16
 SA, SD = L(A, 'staff.dat') // 110, L(D, 'staff.dat') // 110
-wa, wd = walk(A.get('transfer.dat'), TA, SA), walk(D.get('transfer.dat'), TD, SD)
+wa, wd = savio.transfer_tables(A.get('transfer.dat'), TA, SA), savio.transfer_tables(D.get('transfer.dat'), TD, SD)
 insert('transfer.dat', wa[2], wd[2], 16)      # from the end, so the earlier starts stay
 EMPTY = bytes.fromhex('0b' + '00' * 14 + 'ff' * 12 + '0100cd0700000000ff1e')     # a free place of a club's 40; the donor's rows name people
 def none(r): r[:] = EMPTY * 40
@@ -110,9 +93,10 @@ ta, td = tac(A.get('tactics.dat')), tac(D.get('tactics.dat'))
 insert('tactics.dat', ta + 4, td + 4, 145)
 b = get(A, 'tactics.dat'); P(b, ta, I(b, ta) + K); A.put('tactics.dat', b)
 
-# 3. the national teams' ids: the places where a save with other ids differs (the engine writes these parts at each save)
+# 3. the national teams' ids. Parts that the engine writes from memory: the places where a save of the same career with
+# other ids differs (sys.argv[4], [5]: a plain save, and one with the national rows' ids + 1000).
 import numpy as np
-X, Y = savio.Save(S + 'run/st0/samesave.sav'), savio.Save(S + 'run/st1/samesave.sav')
+X, Y = savio.Save(sys.argv[4]), savio.Save(sys.argv[5])
 def places(x, y):
     d, used, out = np.nonzero(np.frombuffer(x, np.uint8) != np.frombuffer(y, np.uint8))[0].tolist(), -1, []
     for p in d:
@@ -130,15 +114,19 @@ for m in X.members:
         if I(a, q) == I(x, q): P(a, q, I(a, q) + K); moved += 1
         else: print('differs', m.name, q, I(a, q), I(x, q))
     A.put(m.name, a)
-# the files that the engine does not write again
+# The history files, which the engine does not write again: {file: (start, row, team columns)}. The columns were found in
+# eight careers of two seasons: every value there is a team or -1.
+RECORDS = [17, 25, 33, 60, 64, 95, 99, 136, 140, 167, 171, 201, 225, 249, 273, 354, 389, 424, 455, 487, 542, 546, 605, 609]
+HISTORY = {'comp records history.tmp': (0, 1246, RECORDS + [623 + c for c in RECORDS]), 'past_team_awards.tmp': (0, 521, range(16, 442, 25)),
+           'match_stats_matches.tmp': (0, 3450, (0, 4)), 'staff history.tmp': (0, 57, (8,))}
 for m in list(A.members):
-    if m.name.startswith('fixtures_2'):
-        a = get(A, m.name)
-        for r in range(I(a, 0)):
-            for c in (8, 12, 16):
-                q = 4 + 79 * r + c
-                if CA <= I(a, q) < TA: P(a, q, I(a, q) + K); moved += 1
-        A.put(m.name, a)
+    at, w, cols = (4, 79, (12, 16)) if m.name.startswith('fixtures_2') else HISTORY.get(m.name, (0, 0, ()))
+    if not w: continue
+    a = get(A, m.name); n = 0
+    for r in range(at, len(a) - w + 1, w):
+        for c in cols:
+            if CA <= I(a, r + c) < TA: P(a, r + c, I(a, r + c) + K); n += 1
+    A.put(m.name, a); moved += n; log.append((m.name, 'national ids moved', n))
 print('added', K, 'clubs to', CA, '; national ids moved', moved)
 for x in log: print('  ', x)
 A.save(sys.argv[3])

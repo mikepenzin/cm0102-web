@@ -1,7 +1,6 @@
 """people.py <donor.sav> <in.sav> <out.sav> : after clubs.py, append the donor's people of every Dutch club that the
 career lacks, with their rows, and give the Dutch clubs the donor's squads. PROTOTYPE, stage 2, first-day careers."""
 import struct, sys, collections
-sys.path.insert(0, '/home/user/cm0102-web/tools/research/merge_leagues')
 import savio
 I = lambda b, o: struct.unpack_from('<i', b, o)[0]
 P = lambda b, o, v: struct.pack_into('<i', b, o, v)
@@ -44,6 +43,18 @@ for i in new:
     P(g, 4, -1); grow.append(g)
 J = b''.join; K = len(new)
 
+# The donor is a first day (July 2001). The new people's dates move by the seasons the career has played, so that a
+# contract with three years to go still has three years to go.
+day, year = struct.unpack_from('<hh', ag, 3944); LATER = year - (day < 194) - 2001
+def later(r, at):
+    d, y = struct.unpack_from('<hh', r, at)
+    if 0 <= d <= 366 and 1990 <= y <= 2020: struct.pack_into('<h', r, at + 2, y + LATER)
+    return r
+for r in srow:
+    for at in (49, 62, 70): later(r, at)
+for r in contracts:
+    for at in (37, 45): later(r, at)
+
 def after(name, at, add, count_at=None):
     b = get(A, name); b = b[:at] + J(add) + b[at:]
     if count_at is not None: P(b, count_at, I(b, count_at) + len(add))
@@ -52,12 +63,20 @@ def after(name, at, add, count_at=None):
 me, ME = SA - 1 + K, SA - 1
 for k in range(16): assert I(as_, 110 * (SH + k)) == SH + k; P(as_, 110 * (SH + k), SH + k + K)
 A.put('staff.dat', as_[:110 * SH] + J(srow) + as_[110 * SH:])
-for n, at in (('scout_manager.dat', None), ('news.dat', [9]), ('club history.tmp', [62]), ('staff history.tmp', [2753])):   # first day only
-    b = get(A, n)
-    if at is None: at = [o for o in range(102004, len(b) - 3, 680) if I(b, o) == ME]
-    for o in at: assert I(b, o) == ME, n; P(b, o, me)
-    A.put(n, b)
-b = get(A, 'staff records.dat'); o = 210 * (rowsA['nonplayer.dat'] + 15) + 134; assert I(b, o) == ME; P(b, o, me); A.put('staff records.dat', b)
+# The human manager's id moves with the row. Where it stands: columns of person ids, and in the news the id with the three
+# name numbers of the person's row after it. Any other place that holds the number is printed.
+names = as_[110 * ME + 4:110 * ME + 16]; stats = 8 + 32 * I(get(A, 'player stats.dat'), 4); spoken = stats + 4 + 39 * I(get(A, 'player stats.dat'), stats) + 44
+COLUMN = {'club.dat': (0, 581, range(0x9b, 0x1db, 4)), 'Preferences.dat': (0, 52, range(28, 52, 4)), 'scout_manager.dat': (102004, 680, (0,)),
+          'staff records.dat': (0, 210, (134,)), 'fog.dat': (5, 1 << 30, (0,)), 'club history.tmp': (0, 53, (9,)), 'staff history.tmp': (0, 57, (17,)),
+          'past_year_awards.tmp': (0, 78, (14, 38, 62)), 'player stats.dat': (spoken, 6, (0,))}
+for m in list(A.members):
+    if m.name in ('index.dat', 'staff.dat', 'general.dat') or m.name.endswith(('.lng', '_names.dat', '.parts')): continue
+    b = get(A, m.name); raw = struct.pack('<i', ME); q = b.find(raw); start, w, cols = COLUMN.get(m.name, (0, 1, ())); done = []
+    while q >= 0:
+        if (q >= start and (q - start) % w in cols) or (m.name == 'news.dat' and b[q + 4:q + 16] == names): P(b, q, me); done.append(q)
+        else: print('  not moved: the number', ME, 'in', m.name, 'at', q)
+        q = b.find(raw, q + 1)
+    if done: A.put(m.name, b); print('  human manager:', m.name, len(done))
 for n in W: A.put(n, get(A, n) + J(q for q, _ in sub[n]))
 after('contract.dat', 8 + 80 * nc, contracts, 4)
 after('general.dat', 4007 + 79 * SH, grow, 4003)
@@ -65,16 +84,13 @@ after('general.dat', 4007 + 79 * SH, grow, 4003)
 # injury_history.tmp at +20 and +24; the injury at +14), and those tables stay the career's. New people start with none.
 after('discipline.dat', 29 * SH, [b'\xff' * 28 + b'\0'] * K)
 for n in ('awol.dat', 'dispute.dat'): after(n, 4 + SH, [b'\0'] * K, 0)
-after('fog.dat', 9 + 9 * SH, [get(D, 'fog.dat')[9 + 9 * i:18 + 9 * i] for i in new], 5)
-dinj = get(D, 'injury.dat'); after('injury.dat', 31 * SH, [dinj[31 * i:31 * i + 14] + b'\xff' * 14 + dinj[31 * i + 28:31 * i + 31] for i in new])
+after('fog.dat', 9 + 9 * SH, [later(bytearray(D.get('fog.dat')[9 + 9 * i:18 + 9 * i]), 1) for i in new])
+dinj = get(D, 'injury.dat'); after('injury.dat', 31 * SH, [later(dinj[31 * i:31 * i + 14], 0) + b'\xff' * 14 + dinj[31 * i + 28:31 * i + 31] for i in new])
 NPD = len(D.get('nonplayer.dat')) // 68; dsr = get(D, 'staff records.dat')       # a row of 210 for each non-player, then 16 more
 rec = [dsr[210 * k:210 * k + 210] for _, k in sub['nonplayer.dat']]; print('non-player records not empty', sum(any(r) for r in rec), 'of', len(rec))
 after('staff records.dat', 210 * rowsA['nonplayer.dat'], [bytes(210)] * len(rec))
 sr = get(A, 'staff records.dat'); after('staff records.dat', len(sr) - 4 - 8 * TA - 8 * 16, [b'\xff' * 8] * K)
-def t8(s, T, n):
-    b = s.get('transfer.dat'); o = 326; o += 4 + 8 * I(b, o); k = [I(b, o + 4 * i) for i in range(16)]; o += 68 + 24 * sum(k) + 1489 * T + 4
-    o += 4 + 37 * I(b, o); o += 4 + 12 * I(b, o); return o
-o, od, dtr = t8(A, TA, SA), t8(D, TD, SD), get(D, 'transfer.dat')
+dtr = get(D, 'transfer.dat'); o, od = savio.transfer_tables(get(A, 'transfer.dat'), TA, SA)[3], savio.transfer_tables(dtr, TD, SD)[3]
 after('transfer.dat', o + 8 * SH, [dtr[od + 8 * i:od + 8 * i + 8] for i in new])
 # the players: a season row (39 bytes, no history yet), languages, training
 ps, dps = get(A, 'player stats.dat'), get(D, 'player stats.dat'); a, d = 8 + 32 * I(ps, 4), 8 + 32 * I(dps, 4)
@@ -92,13 +108,27 @@ langs = J(sorted(own + speak, key=lambda q: I(q, 0))); P(ps, a, PA + len(players
 A.put('player stats.dat', ps[:end] + J(season) + ps[end:end + 44] + langs)
 dt = get(D, 'training.dat'); after('training.dat', 6 * PA, [dt[6 * k:6 * k + 6] for k in players])
 # the Dutch clubs: chairman, directors, manager, squad, coaches, scouts, physios, team as the donor has them
-done = {club(i) for i in dutch}
+# A person the career has at another club by now stays there; a player it has at one of these clubs gets a free place.
+st = get(A, 'staff.dat'); at_club = lambda v: I(st, 110 * v + 0x39); plays = lambda v: I(st, 110 * v + 0x61) >= 0
+done = {club(i) for i in dutch}; own_men = collections.defaultdict(list); gone = placed = 0
+for v in range(SH):
+    if at_club(v) in done: own_men[at_club(v)].append(v)
 for i in dutch:
-    c = club(i) * 581
-    if c < 0: continue
-    for o in list(range(0x9b, 0xb3, 4)) + list(range(0xbf, 0x1e4, 4)): P(ac, c + o, staff(I(dc, i * 581 + o)))
+    n = club(i); c = n * 581
+    if n < 0: continue
+    for o in list(range(0x9b, 0xb3, 4)) + list(range(0xbf, 0x1db, 4)):
+        v = staff(I(dc, i * 581 + o))
+        if 0 <= v < SH and o >= 0xbf and at_club(v) != n: v = -1; gone += 1
+        P(ac, c + o, v)
+    listed = {I(ac, c + o) for o in range(0xbf, 0x1db, 4)}
+    for v in own_men[n]:
+        if v in listed or not plays(v): continue
+        free = next((o for o in range(0xbf, 0x187, 4) if I(ac, c + o) < 0), None)
+        if free is None: print('  no free place at club', n, 'for person', v); continue
+        P(ac, c + free, v); placed += 1
+print('seasons later', LATER, '; at another club by now', gone, '; the career\'s own players given a place', placed)
 for c in range(CA):
-    for o in range(0x9b, 0x1e4, 4):
+    for o in range(0x9b, 0x1db, 4):
         v = I(ac, c * 581 + o)
         if 0xb3 <= o < 0xbf or c in done or v < SH: continue
         P(ac, c * 581 + o, v + K if v < SA else -1)      # a new game leaves ids past the last person: nobody, until rows are added
