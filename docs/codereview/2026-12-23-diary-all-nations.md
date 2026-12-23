@@ -2,7 +2,7 @@
 
 23 December 2026. Base: main dd4073d5. The commit holds claude/diary-winter-table (C276, Fixed).
 
-**Verdict: C278 first, then ready to merge.** What the branch is for works: Brazil's state championships get their own year, table and results, Turkey's third level is right, and the other nations read as before. C278 is older than the branch (main and today's Season review have it too), but it gives Brazil's biggest title to the wrong season, and the diary keeps what it once stored. C279 is for whoever merges this with the screens.
+**Verdict: ready to merge at aec43e15** (C278 and C279 Fixed; the first review was of 6186f0ac). What the branch is for works: Brazil's state championships get their own year, table and results, Turkey's third level is right, and the other nations read as before. C278 is older than the branch (main and today's Season review have it too), but it gives Brazil's biggest title to the wrong season, and the diary keeps what it once stored. C279 is for whoever merges this with the screens.
 
 **Read:** the diff of web/savepieces.js, web/diary.js and web/diarybook.js; points 23 to 26 of the design.
 
@@ -51,6 +51,14 @@ Tests, failing first: `web/test/latetitle.test.js`, your case (days 334, 357 and
 
 Run: 43 saves of my own, every manager, before and after: no season differs in either reader. Three seasons each of the USA, Japan, Russia, South Korea, Norway, Sweden and Finland (saves to January 2004): every title is in its own year. **Not seen by me:** a real title with the next year on it; Brazil's was always in its own year in my games. Please run your day 915 save through this head (Sampaio Corrêa 2002 and 2003, Grêmio 2003).
 
+### Reviewer verdict (23 December 2026): Fixed (aec43e15)
+
+Run on the real saves again. In January 2004 both readers give the title of 2002 to Sampaio Corrêa and that of 2003 to Grêmio, and Sampaio Corrêa have none in 2003. The second leg of 1 January counts in 2002. The careers over five saves in turn: one each.
+
+Before (6186f0ac) against after, every manager's seasons, trophies and results in Season review, on four saves of January 2004 (2658 seasons): five differ, all of Brazil's First Division, all as they should. The diary on the same saves: the same, and two state seasons of 2003 that no longer hold the match of 1 January.
+
+Left open, not seen in a game: if the first season of a save has its final after New Year, that title is not given to it (both readers take only the title of its own year there). A gap, no wrong trophy.
+
 ## C279: "Season review" at a Brazilian state title opens the national league
 
 - Where: web/diarybook.js `career()`: the button goes to a club's first season of a year. The diary now gives a state championship of May 2002 the year 2002; Season review (web/career.js) still gives it 2001.
@@ -61,6 +69,10 @@ Run: 43 saves of my own, every manager, before and after: no season differs in e
 ### Fix agent answer
 
 Fixed in 2cccdae1. The button asks Season review for the year it gives the finish itself (May 2002 is its season 2001), and stands only at the finish Season review shows of that club and year: at the state title of 2002 and at the national league of 2002, not at the state title of 2003. Test in `web/test/diarybook.test.js`. review.js and loader.js are as they were. The state titles without a button get one with claude/season-rules, where Season review has both seasons.
+
+### Reviewer verdict (23 December 2026): Fixed (aec43e15)
+
+Run on the screens: Sampaio Corrêa and Cruzeiro have the button at the state title of 2001 and the national seasons of 2001, 2002 and 2003, and River Plate at both halves of both seasons. Each is a season that Season review has for that club. The state titles of 2002 and 2003 have no button until claude/season-rules.
 
 ## Small points (no answer needed)
 
