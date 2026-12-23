@@ -99,8 +99,20 @@ Two servers: Tigris documents If-None-Match on a rename (RenameObject), not on C
 deletes the kept one only once the file there is the copy. This is from the documentation and the stand-in: not run against the
 real bucket (the server's log says which way it found).
 
-Still open between two servers, also with the rename: an upload that looked before the version came back and writes after it
-goes over it, and the kept one is gone by then. That is the upload's own gap (cloud-stall): one or two store requests long.
+**Open: two servers, an upload of a new name against a version brought back under that name.** The order of the requests, S1 the
+server that brings back, S2 the one that takes the upload "<name> (other device).sav" (no such save in the cloud yet):
+
+1. S2: `HEAD saves/<id>/<that name>`: 404, free
+2. S2: `LIST saves/<id>/`: under 30
+3. S1: `HEAD backup/…/replaced/…`, `HEAD saves/<id>/<that name>`: free
+4. S1: rename of the kept version to `saves/<id>/<that name>`, If-None-Match: `*`: done; the kept one is gone with it
+5. S2: `COPY incoming/… to saves/<id>/<that name>` (direct), or `PUT saves/<id>/<that name>` (through the server), no condition:
+   it goes over the version brought back, and nothing is kept of it
+
+Step 4 has to fall after 1 and before 5: one or two requests of S2. On one server S2's steps 1, 2 and 5 are in the name's turn,
+and S1 waits. `restorerace.test.js` (an upload writes over no version, machines) prints both places. Not on these branches
+(the orchestrator, 23 December 2026). A condition on step 5 would close it. When the store does not honour the rename, S1
+copies, and an upload by S2 between S1's last `HEAD` and its copy is written over as well.
 
 Tests: `restorerace.test.js`, an upload after each store request of Restore and of Bring back (direct, server, two servers),
 Bring back pressed twice with an upload, the other way round, the last free place, every name taken. On the code before they
