@@ -38,7 +38,8 @@
  * outside the group only when no player of the group can take it with a fit of 10 or more (Q142).
  *
  * The limit of the next match on foreign, non-EU or older players in the squad (match_limit): the Assistant's three
- * picks stay inside it, eleven first, then the subs. Before, the game could refuse the picked squad at Continue Game.
+ * picks stay inside it, eleven first, then the subs; for the reserves it is their own next match, which the game adds only
+ * about two days before (0x7e6380). Before, the game could refuse the picked squad at Continue Game.
  * The computer's clubs have the original's own pick (MATCH_MAN 0x6dbc50, its loop on the check at 0x6dd47b).
  *
  * Goalkeeper slot: as in the original (0x6e2000, research section "scorer"), a player with a goalkeeper
@@ -112,14 +113,15 @@ static uint32_t call_cdecl(uint32_t fn, int n, const uint32_t *args)
     return r;
 }
 
-/* The first fixture of club (team 1 = first team) from today to today + 30 days, or 0. */
-static uint32_t next_fixture(uint32_t club)
+/* The first fixture of the club's first team (first 1) or reserves (0) from today to today + 30 days, or 0: 0x5acbe0
+ * compares first with the fixture's +0x40 (home) or +0x41 (away), 0x5acdc9. */
+static uint32_t next_match(uint32_t club, uint32_t first)
 {
     uint32_t to = rt_alloc_zero(8), list = rt_alloc_zero(16);
     uint32_t a[2] = {to, 30};
     call_this(0x54c5b0u, TODAY, 2, a);
     uint32_t f[9] = {rd16(g_mem, TODAY), rd16(g_mem, TODAY + 2), rd16(g_mem, to), rd16(g_mem, to + 2),
-                     rd32(g_mem, club), list, 0xffffffffu, 0xfffffffeu, 1};
+                     rd32(g_mem, club), list, 0xffffffffu, 0xfffffffeu, first};
     uint32_t fixture = 0;
     if ((int16_t)call_this(0x5acbe0u, rd32(g_mem, FIXTURES), 9, f) > 0) {
         wr32(g_mem, list + 0xa, rd32(g_mem, list + 2));
@@ -130,6 +132,8 @@ static uint32_t next_fixture(uint32_t club)
     rt_free(to);
     return fixture;
 }
+
+static uint32_t next_fixture(uint32_t club) { return next_match(club, 1); }
 
 /* Set during picker_compute: the wrap of 0x62c680 skips the daily fitness update. The store of
  * picker_pick runs without it: its calls (0x896fe0, 0x896a90, 0x897760, 0x6e1cf0) do not reach the
@@ -555,7 +559,10 @@ static int compute(uint32_t club, uint32_t team_index, int kind, const uint16_t 
         n_first += first[i];
     }
 
-    int counted[PICK_MAX] = {0}, limit = limited ? match_limit(club, fixture, c, n, counted) : -1;
+    /* The reserves' next match counts for its limit alone (C407: Scotland 3 players over 21, 0x7f64fb, Turkey none, 0x902219);
+     * who can play and the bench are as without a match. */
+    int counted[PICK_MAX] = {0};
+    int limit = limited ? match_limit(club, team_index ? next_match(club, 0) : fixture, c, n, counted) : -1;
     int team[SLOTS + MAX_SUBS];
     solve(c, n, first, masks, slots, counted, limit, team);
 
@@ -763,13 +770,14 @@ int picker_check_turn(void)
     uint32_t manager = rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
     uint32_t club = manager ? rd32(g_mem, manager + 0x39) : 0;
     if (manager && !club) club = rd32(g_mem, manager + 0x24);
+    uint32_t team = getenv("RECOMP_PICK_RESERVES") != NULL;     /* tests/smoke/picker_check.py --reserves */
     dump_to = fopen(path, "w");
     if (!dump_to) rt_fatal("picker check: cannot write %s", path);
     Pick p;
-    for (int kind = 1; kind <= 3; kind++) compute_for_match(club, 0, kind, &p);
+    for (int kind = 1; kind <= 3; kind++) compute_for_match(club, team, kind, &p);
     fclose(dump_to);
     dump_to = NULL;
-    int n = picker_pick(club, 0, 1);
+    int n = picker_pick(club, team, 1);
     FILE *f = fopen(path, "a");
     if (f) { fprintf(f, "picked\t%d\n", n); fclose(f); }
     fprintf(stderr, "recomp: picker check of club %#x done, %d players stored\n", club, n);

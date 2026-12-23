@@ -3,7 +3,7 @@
 
 Usage:
     python3 tests/smoke/picker_check.py <cm0102_recomp> <game folder> <save>|new:<row> [--dir <fixtures folder>]
-        [--expect SLOT=Name]... [--never SLOT=Name]... [--keep <file>] [--limited] [--limit <n>]
+        [--expect SLOT=Name]... [--never SLOT=Name]... [--keep <file>] [--limited] [--limit <n>] [--reserves]
 
 The run copies the save (from the fixtures folder, tests/fixtures/fixtures.py) into a new empty user folder
 and loads it. With new:<row> in place of a save, the run plays a new game (the smoke run's steps, England, 3.9.68)
@@ -24,7 +24,8 @@ Checks for each pick:
     - the squad keeps the limit of the next match on foreign, non-EU or older players (the dump's "limit" line, from the
       game's own check 0x8cf880, and "counted" per candidate), and is the best inside it; with --limited a save
       whose next match has no such limit, or where it changes nothing, fails;
-      --limit n plays that match's limit as n
+      --limit n plays that match's limit as n;
+      --reserves checks the picks for the reserves
     - no player is picked twice, and the subs come from the players left over
     - --expect DR=Warner: a slot of that label holds the player (full name or surname); --never: no such
       slot does. SAVE_CHECKS adds the checks of yeovil.sav and start.sav.
@@ -280,7 +281,10 @@ def main(argv):
     folder, keep, expect, never, rest = fixtures.DEFAULT_DIR, None, [], [], []
     i = 0
     while i < len(args):
-        if args[i] == "--limit":
+        if args[i] == "--reserves":
+            env["RECOMP_PICK_RESERVES"] = "1"
+            i += 1
+        elif args[i] == "--limit":
             env["RECOMP_PICK_LIMIT"] = args[i + 1]
             i += 2
         elif args[i] in ("--dir", "--keep"):
