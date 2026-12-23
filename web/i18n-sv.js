@@ -1857,7 +1857,7 @@ export default {
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players väljer en spelare direkt, utan att fråga. Av som standard.",
   "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values. In an online game it works for the host only.": "Egenskaper som en till fem stjärnor, eller dolda för ett svårare spel. Siffror som standard. Trupp behåller siffrorna, och listor sorteras fortfarande efter värdena. I ett onlinespel fungerar det bara för värden.",
   "A player's Future line about a team mate, drawn like the other lines. Off by default.": "En spelares Future-rad om en lagkamrat ser ut som de andra raderna. Av som standard.",
-  "Bids up to 175m, and the same long list for an asking price. Off by default.": "Bud upp till 175 mn och samma långa lista för det begärda priset. Av som standard.",
+  "Bids up to 175m, and the same long list for an asking price. Off by default. In an online game the host's setting holds for everyone.": "Bud upp till 175 mn och samma långa lista för det begärda priset. Av som standard. I ett onlinespel gäller värdens inställning för alla.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players i en spelares Action-meny väljer honom direkt",
   "When a screen opens next": "Nästa gång en skärm öppnas",
   "Numbers": "Siffror",

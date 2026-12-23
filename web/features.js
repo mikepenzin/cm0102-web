@@ -95,7 +95,7 @@ export const FEATURES = [
     line: "A player's Future line about a team mate, drawn like the other lines. Off by default." },
   { key: 'more-offer-amounts', name: 'Option: more offer amounts',
     title: 'More offer amounts', where: 'patches',
-    line: 'Bids up to 175m, and the same long list for an asking price. Off by default.' },
+    line: "Bids up to 175m, and the same long list for an asking price. Off by default. In an online game the host's setting holds for everyone." },
   { key: 'squad-size-limit', name: 'Option: squad size limit',
     title: 'Squad size limit', where: 'patches',
     line: 'Up to 60 or 75 players in your club\'s squad, chosen for each new game. 50 by default.' },

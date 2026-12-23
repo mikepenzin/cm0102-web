@@ -115,10 +115,12 @@ same save after two game days), `tests/options`, `tests/extras`, the on and off 
   prematch.sav is not in the cloud session, so smoke_run.py --match itself was not run.
 - **Online: a defect, found by the review.** The host builds the screens of its guests, so a host on stars or hidden changed
   them: the numbers stayed (the stars are painted on the host's own screen only), but in the colours of the stars, or all
-  in the orange of an unknown attribute, and the comparison's drawing too. Now all four options act on a screen of this
+  in the orange of an unknown attribute, and the comparison's drawing too. Now the three options about looks and questions act on a screen of this
   computer only (own_screen.h: the slot's Display is 0xb77c94, or 0xca72f5 for a guest), so a guest gets the original's
   screen: never the host's choice, and not its own either, because its computer only draws what the host sends.
   `guest_profile_run.py --host-attributes stars` fails on the build before (check 9) and passes now, as does `hidden`.
+- **Online, more_offer_amounts follows the host** for every manager: it is what a manager can do, so nobody has a longer list than
+  another. `guest_profile_run.py --host-amounts` opens a guest's bid (check 10).
 - **The original's comparison** (Team views off, the build 0x876520) showed its differences as numbers, also from the review.
   They are the label 0x87a2ff (" %d", 0x87a281 to 0x87a2f8), now a site of its own, `compare_difference`. Stars: one for a
   difference of 1 to 4 and so on, in the colour of the better player as before, and "0" for the same. Hidden: "-" in the

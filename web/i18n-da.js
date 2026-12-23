@@ -1857,7 +1857,7 @@ export default {
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players vælger en spiller med det samme, uden at spørge. Slået fra som standard.",
   "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values. In an online game it works for the host only.": "Egenskaber som en til fem stjerner, eller skjult for et sværere spil. Tal som standard. Trup beholder tallene, og lister sorteres stadig efter værdierne. I et onlinespil virker det kun for værten.",
   "A player's Future line about a team mate, drawn like the other lines. Off by default.": "En spillers Future-linje om en holdkammerat ser ud som de andre linjer. Slået fra som standard.",
-  "Bids up to 175m, and the same long list for an asking price. Off by default.": "Bud op til 175 mio. og den samme lange liste til udbudsprisen. Slået fra som standard.",
+  "Bids up to 175m, and the same long list for an asking price. Off by default. In an online game the host's setting holds for everyone.": "Bud op til 175 mio. og den samme lange liste til udbudsprisen. Slået fra som standard. I et onlinespil gælder værtens valg for alle.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players i en spillers Action-menu vælger ham med det samme",
   "When a screen opens next": "Næste gang en skærm åbner",
   "Numbers": "Tal",

@@ -3,7 +3,7 @@
 
 Usage:
     python3 tests/smoke/guest_profile_run.py <cm0102_recomp> <game folder> [--shots <folder>] [--slow k]
-        [--no-masking] [--junk-low-page] [--host-attributes stars|hidden]
+        [--no-masking] [--junk-low-page] [--host-attributes stars|hidden] [--host-amounts]
 
 --no-masking makes the host's game with the rule option "No attribute masking" on (settings.txt): every manager sees
 every attribute, and so does a guest with no manager. Check 3 then asks for no hidden attribute, and check 5 for the
@@ -11,6 +11,8 @@ same profile with and without the manager.
 --host-attributes gives the host that attribute_display and --no-masking (docs/research/2026-12-22-patch-screens-1.md):
 check 9 then asks that the attributes in the screens the host builds for the guests are numbers in their own colours,
 because the choice is the host's own (attr_display.c).
+--host-amounts gives the host more_offer_amounts, a choice that holds for every manager (check 10): in the game join2 opens
+the list of amounts of a bid for Michael Owen.
 --junk-low-page gives the host RECOMP_TEST_LOW_PAGE=1: the bytes the compare dialog reads for a slot with no manager
 (guest 0x24..0x3c, see guest_profile.c) hold other values, as a stray write could leave them, and the checks must pass.
 The host also gets RECOMP_GUARD=1 (rt.c), so a read past the browser build's memory stops it, as it would the page.
@@ -63,6 +65,8 @@ Checks:
     6 Compare two chosen players from the profile's Action gives the original's dialog, and Okay closes it: join2 and
       join3 with no manager (the host built it through the getter at 0x88c520 with no box), join2 with its manager
     7 in the game, join2's left bar item Compare two chosen players (0x434) gives the dialog, and Okay closes it
+      (the picture is the dialog of 6; the screen under it may change by itself)
+    10 with --host-amounts, join2's list of a bid has the 23 amounts of the option, not the original's 20
     8 a guest with no manager has no manager's section on its left bar (the joiner's screen log), so no item 0x434
 """
 import os
@@ -72,10 +76,13 @@ import sys
 import tempfile
 import time
 
+from PIL import Image
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import network_run as nr  # noqa: E402
 import dropin_run as dr  # noqa: E402
 import smoke_run  # noqa: E402
+from patch_options_run import green_rows  # noqa: E402
 
 CLUB_LINK = "click 420 193"         # Manager Status: the club of the first row (the host's Arsenal)
 PLAYER_ROW = "click 225 209"       # the club's squad: the first player, Holloway (GK)
@@ -83,6 +90,7 @@ ACTION = "click 720 14"             # the profile's Action drop-down
 LEFT_MANAGER = "click 45 165"       # in the game, the left bar's section of the manager (his name)
 LEFT_COMPARE = "click 188 323"      # its item Compare two chosen players (0x434, built at 0x75ef29)
 OKAY = "click 445 572"              # the compare dialog's Okay
+TITLE, RIGHT_OF_BAR = (100, 10, 790, 70), (100, 0, 800, 600)
 BACK = "click 358 572"              # the Back bar
 
 
@@ -106,7 +114,14 @@ def compare_steps(n, t, tag, row):
     ]
 
 
-def join_steps(n, address, take_back=False):
+def bid_steps(n, t):
+    """In the game: Find, Player, Michael Owen, Action, Approach To Buy, the list of the Transfer Fee. About 40 s."""
+    return [f"{t} click 45 300", f"{t + 3000} click 140 352", f"{t + 9000} type Owen", f"{t + 11500} press return",
+            f"{t + 18000} click 180 294", f"{t + 24000} {ACTION}", f"{t + 27000} click 700 59",
+            f"{t + 33000} click 519 220", f"{t + 37000} dump {{d}}/join{n}-14-bid.bmp"]
+
+
+def join_steps(n, address, take_back=False, bid=False):
     """A joiner that arrives on Manager Status with no manager, opens a player of the host's club and asks to compare.
     With take_back it then resumes the manager on holiday (the second row, password pw) and does the same again."""
     steps = nr.START + [
@@ -161,6 +176,9 @@ def join_steps(n, address, take_back=False):
             f"{t + 73000} dump {{d}}/join{n}-13-okay.bmp",
         ]
         t += 75000
+        if bid:
+            steps += bid_steps(n, t)
+            t += 39000
     steps += [f"{t + 1000} quit"]
     return steps
 
@@ -175,7 +193,7 @@ def main(argv):
         print(__doc__)
         return 2
     program, game = os.path.abspath(args[0]), os.path.abspath(args[1])
-    shots, slow, no_masking, junk, shown_as = None, 1.0, False, False, None
+    shots, slow, no_masking, junk, shown_as, amounts = None, 1.0, False, False, None, False
     rest = args[2:]
     while rest:
         k = rest.pop(0)
@@ -184,6 +202,9 @@ def main(argv):
             continue
         if k == "--junk-low-page":
             junk = True
+            continue
+        if k == "--host-amounts":
+            amounts = True
             continue
         v = rest.pop(0) if rest else None
         if k == "--shots" and v:
@@ -212,6 +233,8 @@ def main(argv):
             settings = ["no_attribute_masking = on"] if no_masking and name == "host" else []
             # RECOMP_GUARD=1: the host faults where the browser build's memory ends, as the browser would
             env = {"RECOMP_TEST_LOW_PAGE": "1", "RECOMP_GUARD": "1"} if junk and name == "host" else {}
+            if amounts and name == "host":
+                settings.append("more_offer_amounts = on")
             if shown_as and name == "host":
                 settings.append(f"attribute_display = {shown_as}")
                 env["RECOMP_COLOUR_LOG"] = "1"      # a line for each attribute; the host itself opens no profile
@@ -221,7 +244,7 @@ def main(argv):
             return p
 
         # The host clicks Finish on Manager Status after join2's Finish, and stays in the game until join2 is done.
-        host = start("host", dr.host_steps(FINISH_MS)[:-1] + ["150000 quit"])
+        host = start("host", dr.host_steps(FINISH_MS)[:-1] + [f"{190000 if amounts else 150000} quit"])
         host_log = os.path.join(shots, "host-stderr.txt")
         try:
             ready = nr.wait_for(host_log, f"screen {dr.STATUS_BUILD}", host, 300 * slow)
@@ -231,7 +254,7 @@ def main(argv):
                 p1.wait(timeout=240 * slow)
                 time.sleep(4 * slow)
                 h_before = len(text(host_log))
-                p2 = start("join2", join_steps(2, address, take_back=True))
+                p2 = start("join2", join_steps(2, address, take_back=True, bid=amounts))
                 # join3 joins once join2 has its first profile, while join2's manager is still on holiday
                 nr.wait_for(os.path.join(shots, "join2-stderr.txt"), "join2-3-profile", p2, 150 * slow)
                 p3 = start("join3", join_steps(3, address))
@@ -256,11 +279,11 @@ def main(argv):
         check(not boxes, f"1 the host shows no box of the game: {boxes[:3]}")
         after = h[h_before:] if ready else ""
 
-        def shown(before, now):
-            """The share of the screen that changed from dump before to dump now (a new screen: most of it;
-            "Contacting Server..." in the left bar: under 2 %)."""
+        def shown(before, now, box=None):
+            """The share of the screen, or of the box (x1, y1, x2, y2), that changed from dump before to dump now (a new
+            screen: most of it; "Contacting Server..." in the left bar: under 2 %)."""
             a, b = (os.path.join(shots, f"{x}.bmp") for x in (before, now))
-            return smoke_run.differing_share(a, b) if os.path.exists(a) and os.path.exists(b) else 0.0
+            return smoke_run.differing_share(a, b, box) if os.path.exists(a) and os.path.exists(b) else 0.0
 
         first = shown("join2-2-club", "join2-3-profile")
         check("guest profile: no manager on channel" in after and "from 0x870869" in after,
@@ -299,12 +322,17 @@ def main(argv):
                                             f"manager) gives the original's dialog and Okay closes it "
                                             f"({cmp:.0%}, {ok:.0%} changed)")
         check("(from 0x88c525)" in after, "6 the host built the dialog for a channel with no manager without a box")
-        game = shown("join2-9-status", "join2-10-game")
-        cmp = shown("join2-11-manager", "join2-12-compare")
-        ok = shown("join2-12-compare", "join2-13-okay")
-        check(game > 0.3 and cmp > 0.15 and ok > 0.15,
+        # The screen under the dialog is the squad or, on a day with matches, Latest Scores, which turns its pages. So the
+        # start of the game is read from the title alone, and the dialog is compared with the one of 6, right of the left bar.
+        game = shown("join2-9-status", "join2-10-game", TITLE)
+        before, dialog, closed = (shown("join2-8-compare", f"join2-{x}", RIGHT_OF_BAR)
+                                  for x in ("11-manager", "12-compare", "13-okay"))
+        check(game > 0.05 and before > 0.05 and dialog < 0.005 and closed > 0.05,
               f"7 in the game, join2's left bar item Compare two chosen players (0x434) gives the original's dialog and "
-              f"Okay closes it ({game:.0%}, {cmp:.0%}, {ok:.0%} changed)")
+              f"Okay closes it (the title {game:.0%} changed; against the dialog of 6: {before:.0%}, {dialog:.1%}, {closed:.0%})")
+        if amounts:
+            rows = round(green_rows(Image.open(os.path.join(shots, "join2-14-bid.bmp")).convert("RGB"), (390, 0, 505, 600)) / 21)
+            check(rows == 23, f"10 the host has more offer amounts on, and join2's list of a bid is as long: {rows} of 23 amounts")
         bars = [l.split("left bar ", 1)[1] for l in text(os.path.join(shots, "join3-stderr.txt")).splitlines()
                 if "left bar " in l]
         in_game = [l for l in text(os.path.join(shots, "join2-stderr.txt")).splitlines()

@@ -1857,7 +1857,7 @@ export default {
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players choisit un joueur tout de suite, sans confirmation. Désactivé par défaut.",
   "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values. In an online game it works for the host only.": "Les attributs en une à cinq étoiles, ou cachés pour un jeu plus difficile. Chiffres par défaut. L'Effectif garde les chiffres, et les listes se trient toujours selon les valeurs. Dans une partie en ligne, l'option n'agit que pour l'hôte.",
   "A player's Future line about a team mate, drawn like the other lines. Off by default.": "La ligne Future d'un joueur qui parle d'un coéquipier, affichée comme les autres. Désactivé par défaut.",
-  "Bids up to 175m, and the same long list for an asking price. Off by default.": "Des offres jusqu'à 175 M, et la même longue liste pour le prix demandé. Désactivé par défaut.",
+  "Bids up to 175m, and the same long list for an asking price. Off by default. In an online game the host's setting holds for everyone.": "Des offres jusqu'à 175 M, et la même longue liste pour le prix demandé. Désactivé par défaut. Dans une partie en ligne, le réglage de l'hôte vaut pour tous.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players, dans le menu Action d'un joueur, le choisit tout de suite",
   "When a screen opens next": "À la prochaine ouverture d'un écran",
   "Numbers": "Chiffres",
