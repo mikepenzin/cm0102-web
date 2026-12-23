@@ -33,6 +33,14 @@ for this head. No real store, no real report.
   `lacks`: it is then marked. Tests: fix on the preview, promote, live report opens it; the same by engine version; a
   live release later than the fix's preview time gives "Reported again".
 
+### Fix agent answer
+
+Fixed at d7a0b5f2 (the part by release was already in 45746f01). The fix keeps the version's name; its times are looked up in
+versions.json when a report is judged, so a build that is promoted counts on the live site. A live build of another kind, first
+seen after the preview's, is `unknown`, so "Reported again". Named by an engine build, the fix holds in every version with that
+build, also before the list has it there. Tests: "fixed on the preview, then promoted: …" (by `preview`, by release, by engine;
+a live report with no release in it), "a fix named by an engine build …", "a fix that only the preview ran, and the live site since".
+
 ## C252: engine faults and start errors with no place count as one known cause
 
 - Where: causes.mjs:131-135.
@@ -53,6 +61,14 @@ for this head. No real store, no real report.
   class (`known: false`); never the engine's glue file or `onAbort` as a place. Read the start's stack from its own line.
   A `page` error with no place whose text is only the browser's (a TypeError and the like) should be a class too.
 
+### Fix agent answer
+
+Fixed at d7a0b5f2. With no game function, the place is our own functions from the top of the stack down to the first that is no
+helper of the runtime (two faults that end in one helper stay apart). The engine's glue, `onAbort` and whatever is under them are
+never a place; with no names at all it is a class. The start's stack is read from its own line ("page: the start stopped: …"),
+and "The page did not start" with no place, no message, or only a browser's words with no place is a class. "No connection"
+stays a cause. Tests: four in causes.test.js, with the lines loader.js logs.
+
 ## C253: the text clean-up joins different errors
 
 - Where: causes.mjs:45-57 (`plain`).
@@ -64,6 +80,11 @@ for this head. No real store, no real report.
      because it is the only thing that tells them apart; a report sent from Saved games carries it.
 - Severity: P3. How sure: run.
 - Fix: no spaces in the folder part of the path (or only the last word before the slash), and keep `errno N` as `HTTP N` is kept.
+
+### Fix agent answer
+
+Fixed at d7a0b5f2. A folder part has no spaces, so the words before a path stay; `errno N` is kept as `HTTP N` is. Test: "words
+before a path stay, and an errno is a part of the cause".
 
 ## C254: after 20 reports in a day, a person's new fault is not seen at all
 
@@ -78,6 +99,12 @@ for this head. No real store, no real report.
 - Fix: count the 20 a person **and cause**, with a higher limit for the person in all; or always store the first of a cause
   a person sends that day. Call `reopen` for a counted one too.
 
+### Fix agent answer
+
+Fixed at d7a0b5f2. 20 a person and cause a day, 60 a person in all, and the first of a cause is always stored, also past the 60.
+A counted report still opens a fixed cause. Tests: "a person's automatic reports: 20 of one cause …", "a report that is only
+counted still opens a fixed cause". The counts are a machine's own, as before.
+
 ## C255: a cause that came back is written down only by the server that took the report
 
 - Where: stats.mjs `reopen`, called from `report` and `send` only.
@@ -90,6 +117,12 @@ for this head. No real store, no real report.
 - Severity: P3. How sure: run.
 - Fix: when `errorsList` finds a row with `back` whose cause has no `auto` entry, call `reopen` for it.
 
+### Fix agent answer
+
+Fixed at d7a0b5f2. The list writes down a cause it finds back with no `auto` entry; since 45746f01 each round (two minutes) also looks
+at the reports other servers took. If the store refuses the write, the next look tries again. Test: "a cause seen to be back in
+the list is written down then, and stays so without the report".
+
 ## C256: "Reported again" under Open opens an empty list
 
 - Where: admin.html `renderErrors` (`shownCauses` against `byState`).
@@ -98,6 +131,11 @@ for this head. No real store, no real report.
 - Run: Chromium, demo site: cause fixed with no version, reported again, `×2 Reported again` under Open, click: no row.
 - Severity: P3. How sure: run.
 - Fix: under Open, let a report with `again` through when its cause is chosen (or always, with its mark). A check in early-check.
+
+### Fix agent answer
+
+Fixed at d7a0b5f2. Under Open, a chosen cause also lists its reports marked "Reported again". Check in early-check: "'Reported
+again' under Open: a click shows that report".
 
 ## C257: main's Open undoes itself in the new code
 
@@ -110,6 +148,13 @@ for this head. No real store, no real report.
 - Fix: nothing in the code can tell. One line in the README and in the skill cm0102-admin-reports: until this is live, set
   states on the preview's page only. The orchestrator should tell the owner the same.
 
+### Fix agent answer
+
+No code for the page, as the orchestrator asked. Since 45746f01 it is smaller: a cause's state is written in its listed reports'
+own lines too, so main's page shows it, and an Open set there is read as Open here (its time is not known), with the history
+kept in a file main never opens. Left: a later report of a closed cause is Open on main's page. The line is in web/README.md and
+in the skill cm0102-admin-reports.
+
 ## Small points (no answer needed)
 
 - **`next` is met by any live deploy.** A hotfix of the live site while the fix waits on the preview is "the next version".
@@ -119,6 +164,12 @@ for this head. No real store, no real report.
 - **Administrators' emails:** `history[].by` and `past[].by` now go to the support token and the MCP; the list gave no `by` before.
 - **main cuts the list to 200 of both kinds,** so on the shared store the sent reports beyond that leave the list at each of its
   writes (run: 5 of 5); a running new server puts them back. As today, but "the last 200 sent" is true only once main is gone.
+
+### Fix agent answer
+
+All at d7a0b5f2: `next` says "the next version of the live site"; Firefox's "table index out of bounds" is the other browsers' bad
+indirect call; an administrator's address goes to the signed-in admin page only, the support token and the admin MCP get
+`admin` (tests in reportcauses.test.js and admin-mcp.test.js). "Messages that come most" is back, folded under the causes.
 
 ## What can a player no longer see or do after it?
 
