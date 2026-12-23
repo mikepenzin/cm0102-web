@@ -870,6 +870,15 @@ if(NOT WIN32)
     target_link_options(season_cup_phases_top_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_cup_phases_top COMMAND season_cup_phases_top_test)
+    # A league's dates at the end of the heap (usa_mls..cpp 95 in a new game). Not position independent: with symbols
+    # left unresolved some loaders refuse the other form ("unexpected PLT reloc type").
+    add_executable(season_dates_at_top_test tests/recomp/season_english_stub.c
+        tests/seasons/test_season_dates_at_top.c src/recomp_rt/win/season_sizes.c
+        src/recomp_rt/win/season_template.c)
+    target_include_directories(season_dates_at_top_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_dates_at_top_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_dates_at_top COMMAND season_dates_at_top_test)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c

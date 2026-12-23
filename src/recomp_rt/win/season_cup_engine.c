@@ -402,7 +402,7 @@ static void set_when(uint32_t rec, uint32_t day_at, int serial, int year)
 static uint32_t build_table(uint32_t tmpl, int c, const SeasonCupRow *row, const int16_t *entry, int year)
 {
     int rounds = row->rounds;
-    if (c < 1 || c > SEASON_CUP_ENGINE_MAX || !readable(tmpl) || !readable(tmpl + (uint32_t)c * ROUND_SIZE)) return 0;
+    if (c < 1 || c > SEASON_CUP_ENGINE_MAX || !readable(tmpl) || !readable(tmpl + (uint32_t)c * ROUND_SIZE - 1)) return 0;
     SeasonCupWhen tw[SEASON_CUP_ENGINE_MAX], w[SEASON_CUP_ENGINE_MAX];
     int span[SEASON_CUP_ENGINE_MAX];
     for (int k = 0; k < c; k++) {

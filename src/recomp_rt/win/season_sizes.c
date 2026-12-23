@@ -503,7 +503,7 @@ uint32_t season_sizes_build_template(uint32_t self, const char *file, uint32_t o
 {
     int base = (int16_t)rd16(g_mem, self + COMP_YEAR), n = league_count(self, file, NULL, NULL);
     if (have < 1 || have > SEASON_TEMPLATE_MAX || rounds < 1 || rounds > SEASON_TEMPLATE_MAX || !readable(old) ||
-        !readable(old + (uint32_t)have * DATE_SIZE))
+        !readable(old + (uint32_t)have * DATE_SIZE - 1))
         return 0;
     int days[SEASON_TEMPLATE_MAX];
     for (int i = 0; i < have; i++) {
@@ -592,7 +592,7 @@ void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
     int have = readable(count_at) ? (int16_t)rd16(g_mem, count_at) : 0;
     int n = league_count(self, file, NULL, NULL);
     if (n < MIN_CLUBS || !readable(old) || have < 1 || have > SEASON_TEMPLATE_MAX ||
-        !readable(old + (uint32_t)have * DATE_SIZE))
+        !readable(old + (uint32_t)have * DATE_SIZE - 1))
         return;
     /* A class that sets its meetings by its count in create_table (IreFirst, slice 13): a row with no meetings value
      * takes the class's meetings for this count, not the value set_up_rules wrote for another count. */
