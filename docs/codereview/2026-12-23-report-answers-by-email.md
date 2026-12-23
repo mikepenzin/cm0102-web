@@ -2,7 +2,9 @@
 
 Date: 23 December 2026 (UTC), the part on top of claude/reports-of-a-person ea25bc4f.
 
-**Verdict: one small finding (C298, P3), about a deleted account's id. The rest is right: only a signed-in admin's own press sends an email, and it goes to the report's own account.**
+**Second look (07876354): ready to merge, C298 is Fixed.**
+
+**First look (e29ed333): one small finding (C298, P3), about a deleted account's id. The rest is right: only a signed-in admin's own press sends an email, and it goes to the report's own account.**
 
 **Read:** the whole difference; the store's shared file (`sharedfile.mjs`), the admin route's gate, the preview's gate, the steps of an account's deletion.
 
@@ -30,6 +32,14 @@ Date: 23 December 2026 (UTC), the part on top of claude/reports-of-a-person ea25
 **Severity:** P3: an id and a time, no address, but the page promises otherwise. **How sure:** certain.
 
 **Fix:** for 1, a stop for an account that is not there shows the same page and writes nothing (`cloud.adminIdentity`, which `send` uses already; when it cannot be read, write). For 2, take out the ids that have no account, for example once at the server's start.
+
+### Fix agent answer (from the author's message, 23 December 2026)
+
+07876354. Both ways in are closed. A stop link of an account that is gone shows the same page and writes nothing; when that cannot be read, it writes. The ids of accounts that another server deleted are cleared 90 seconds after each start and once a day (`answermail.mjs` `tidy`); an account that cannot be read keeps its line. A test for each, failing before. The report box now says "it can come by email", in all ten languages. A mail service that does not answer is given up after 30 seconds, and the admin reads that the email may have gone all the same.
+
+### Reviewer verdict (23 December 2026): Fixed (07876354)
+
+Read: the change, its tests and the nine translations. An account that cannot be read keeps its stop, so no email goes to someone who stopped them. The rest of the branch is the same after the merge of main (f2d89afe). CI is green on this head, all jobs. **Ready to merge.**
 
 ## Small points (no answer needed)
 

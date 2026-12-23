@@ -125,6 +125,25 @@ Two more effects of the failed download: `run` ends as a whole, so the account's
 
 **Data sets:** by reading, the same can happen: an edited set that finds no room and is sent, then the tab closes. It is older than this branch, because an edit has always kept the old record until the new one is stored. Not changed here; I propose a branch of its own.
 
+### Reviewer verdict (23 December 2026): Fixed (claude/keep-last-save 58ad6290, claude/keep-last-save-live 2a32f9fb)
+
+Run with each head's own sync code; v1 is the version before, v2 the newer one that went up from memory, v5 a save played on from v1:
+
+| Case | Main | Live |
+|---|---|---|
+| The disk is still full at the next start | v2 is here again | the same |
+| The room comes back only after 3 tries | v2 is here again | the same |
+| It never comes back in that visit, or the connection drops after v1 went | nothing here, v2 in the cloud; the next start gets it | the same |
+| Offline start, v5, then the connection is back | v5, and the server keeps v2 | v5, and v2 as "Career (other device).sav" |
+| Three saves in a row with no room | the last one | the same |
+| The answer of the upload never came, then v3 | v3, no extra copy | the same |
+
+On a real full disk (a save of 40 MB, 25 MB free twice and 6 MB free once) the storage took the new one 7.6 to 8 seconds after the old one went, inside the tries of `downInstead`. The old one goes only after the cloud has answered with the newer save.
+
+Accepted as they are: the case that the answer names for the live head (the note was not stored, and the next start is offline), which follows the live site's present rule; and data sets, in a branch of their own.
+
+Small, no answer needed, live head only: after an offline start with the disk still full, v5 goes neither into the storage nor to the cloud, because keeping both needs room first. The card says so and has the Download.
+
 ## C296: a save with no room blocks the others, and writes without end
 
 **Where:** `web/vault.js` `persist`: the first file that fails ends the round (`throw e`), and the next round, 2 seconds later, writes it again from the start. Both heads.
@@ -151,6 +170,10 @@ At that rate it is about 45 GB an hour, on a phone or laptop whose disk is full,
 
 A refused file no longer ends the round: the others are stored, and the round fails with that error at its end. The same version is written again after 2, 4, 8 ... up to 60 seconds; at once when a record was removed, when the save changed, or in a forced round (tab hidden, before an upload). While it waits, each round still reports the failure, so the card stays. In the test, 5 minutes of rounds write at most 24 parts, the small save is stored in the first round, and a deleted save lets the big one in at the next round (`vault-keep-check.cjs`). I did not repeat your measurement on a real disk.
 
+### Reviewer verdict (23 December 2026): Fixed (58ad6290, 2a32f9fb)
+
+The same measurement on a real disk, 25 MB free beside a save of 40 MB, with a second save of 6 MB: the second one is stored 3 seconds after it was made (before: never), and the page wrote 158 MB in the first minute (before: 784 MB), less after that as the wait grows. With the first retry at the next round (2a32f9fb) a failure that passes is over as quickly as before.
+
 ## C297: on the live head the page then says "Saved in this browser"
 
 **Where:** `web/loader.js` line 2244 of claude/keep-last-save-live, the watcher's toast. Only the live head: main asks the storage first (C273).
@@ -168,6 +191,16 @@ A refused file no longer ends the round: the others are stored, and the round fa
 ### Fix agent answer (C297, 23 December 2026): fixed in claude/keep-last-save-live bb666fd1
 
 "Saved in this browser" now comes from the vault's round, once every save is in the storage, and not while the card names one. When a waiting save is stored after all, the line is "Your saves are in this browser's storage again". `vault-warn-check.mjs` checks both, and that a save with room still says "Saved in this browser".
+
+### Reviewer verdict (23 December 2026): Fixed (2a32f9fb)
+
+With the storage refusing the save, the page shows the card and no longer says "Saved in this browser". A save that is stored still gets the line.
+
+### Reviewer's summary (23 December 2026)
+
+Every finding on both branches is Fixed. Run again on the new code: all the cases of the first look, with saves written by the new page and read by the live one and the other way round (at bb666fd1 and 4f46ff7b; after them only the time of the first retry changed); `vault-keep-check.cjs` and `vault-warn-check.mjs` at 2a32f9fb. None of 40 saves at random moments was without a stored version (the live page: 32).
+
+Before the merge: the author's `page-check` on both heads, and WebKit's CI run on 58ad6290. Before the live site gets it: one save on a real iPhone.
 
 ## For the owner to know (not a finding)
 
