@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy from a Claude Code cloud session (web/deploy/README.md, "From a cloud session"): no Mac, no game folder.
 #
-#   web/deploy/cloud-deploy.sh [--dry-run] [--build-engine] [--from <commit>] [--app cm0102-web] [--site https://cm0102.app]
+#   web/deploy/cloud-deploy.sh [--dry-run] [--build-engine] [--no-app] [--from <commit>] [--app cm0102-web] [--site https://cm0102.app]
 #   web/deploy/cloud-deploy.sh --preview [--legends|--admins] [--build-engine] [--dry-run]
 #                                                         the preview: Club Legends' (an update) or the owner's beta
 #   web/deploy/cloud-deploy.sh --promote [--now] [--dry-run]              the preview's image to everyone, no rebuild
@@ -18,6 +18,8 @@
 # --build-engine: when the guard finds engine changes, build both engines and the season tables of origin/main here
 # (web/deploy/cloud-engine.sh, the Mac's tools in Docker) instead of stopping; a season table whose bytes did not
 # change keeps its live version, so players load only what changed.
+# --no-app does not build the Angular screens: for a fix that cannot wait while their build is broken. The ones the main site
+# has go out again (with --preview too); when it has none, the deploy goes without them and says so.
 # --dry-run stages and builds the image but deploys nothing (and moves no branch).
 # A Bosman Edition update (another release in docs/web-port/bosman-base.txt than deploy/engine's, bosman-guard.sh) does
 # not go to the main app: --preview deploys origin/main to the preview's app (cm0102-web-preview, preview.cm0102.app),
@@ -47,6 +49,7 @@ promote=0
 stop=0
 audience=""
 now_ok=0
+no_app=0
 from=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -55,13 +58,14 @@ while [[ $# -gt 0 ]]; do
     --preview) preview=1 ;;
     --promote) promote=1 ;;
     --now) now_ok=1 ;;
+    --no-app) no_app=1 ;;
     --stop-preview) stop=1 ;;
     --legends) audience=legends ;;
     --admins) audience=admins ;;
     --from) from="${2:?}"; shift ;;
     --app) app="${2:?}"; shift ;;
     --site) site="${2:?}"; shift ;;
-    -h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "cloud-deploy: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -69,6 +73,7 @@ done
 
 [[ $preview -eq 1 && $promote -eq 1 ]] && { echo "cloud-deploy: --preview or --promote, not both" >&2; exit 2; }
 [[ $preview -eq 1 && -n "$from" ]] && { echo "cloud-deploy: the preview deploys origin/main" >&2; exit 2; }
+[[ $promote -eq 1 && $no_app -eq 1 ]] && { echo "cloud-deploy: --promote deploys the preview's image and builds nothing: no --no-app" >&2; exit 2; }
 [[ -n "$audience" && $preview -eq 0 ]] && { echo "cloud-deploy: --legends and --admins go with --preview" >&2; exit 2; }
 if [[ $preview -eq 1 ]]; then app="${app:-$preview_app}"; site="${site:-$preview_site}"; else app="${app:-$main_app}"; site="${site:-$main_site}"; fi
 # The game files and engines come from the main site, which answers everyone (the preview answers Club Legends only).
@@ -272,7 +277,10 @@ git worktree remove --force "$wt" 2>/dev/null || rm -rf "$wt"
 git worktree add -q --detach "$wt" "$head"
 cd "$wt"
 echo "commit $(git log --oneline -1)"
-node web/deploy/stage.mjs --game "$dl/game" --build "$build" --asyncify "$asyncify"
+live_app=()
+[[ $no_app -eq 1 ]] && live_app=(--live-app "$src")
+node web/deploy/stage.mjs --game "$dl/game" --build "$build" --asyncify "$asyncify" ${live_app[@]+"${live_app[@]}"}
+rm -rf web/app/node_modules web/app/.angular      # 380 MB that built the Angular screens; the stage has them now
 cd web/deploy/stage
 if [[ $preview -eq 1 ]]; then
   sed -i "s/^app = .*/app = \"$app\"/" fly.toml          # the repository's settings, under the preview's name

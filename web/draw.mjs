@@ -59,6 +59,9 @@ const locale = (lang) => (lang === 'en' || !tables[lang] ? 'en-GB' : lang);
 const dayText = (iso, lang) => new Date(iso).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthText = (m, lang) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+// An account's entry, with its email and name.
+export const entryKey = (sub) => `draw/entries/${sub}.json`;
+
 // s3: the store; cloud: { planOfSub, accounts }; mail: mail.mjs; first: the first month drawn ('YYYY-MM'); site: the
 // address the emails name; pick(n): a random index (crypto's, a test's).
 // joinUrl: where a player becomes a member (Buy Me a Coffee's membership page; else the site).
@@ -75,7 +78,6 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     return out.filter(Boolean);
   };
   const settings = async () => ({ paused: false, skip: [], ...(await getJson('draw/state.json').catch(() => null)) });
-  const entryKey = (sub) => `draw/entries/${sub}.json`;
   let entriesCache = null;                                          // { at, list }: the banner's count, a minute old at most
   const entries = async (fresh = false) => {
     if (!fresh && entriesCache && now() - entriesCache.at < 60000) return entriesCache.list;
@@ -329,7 +331,26 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
   }
 
   // The admin's switches: 'pause', 'resume', 'skip'/'unskip' a month, 'draw' a month now.
-  async function admin(action, month = null) {
+  // Whether an account is gone, for sure: its record is not in the store (cloud.mjs accounts/<id>.json). Throws when the
+  // store does not answer.
+  const accountGone = async (sub) => !(await s3.getBuffer(`accounts/${sub}.json`));
+  // An admin removes the entry of a deleted account (deleted on the preview before 22 December 2026, it stayed). Only
+  // such a one: the account is looked up again now, as its player may have signed in again.
+  async function removeEntry(sub) {
+    if (typeof sub !== 'string' || !/^[\w-]{1,100}$/.test(sub)) return { status: 400, error: 'sub: the account of the entry' };
+    try {
+      if (!(await getJson(entryKey(sub)))) return { status: 404, error: 'no such entry' };
+      if (!(await accountGone(sub))) return { status: 409, error: 'that account is there: its entry stays' };
+      await forget(sub);
+    } catch (err) {
+      log(`draw: the entry of the deleted account ${sub} not removed: ${err.message}`);
+      return { status: 503, error: 'the store did not answer: nothing removed, try again' };
+    }
+    log(`draw: the entry of the deleted account ${sub} removed by an admin`);
+    return { ok: true };
+  }
+  async function admin(action, month = null, sub = null) {
+    if (action === 'remove-entry') return removeEntry(sub);
     const st = await settings();
     if (action === 'pause' || action === 'resume') st.paused = action === 'pause';
     else if (action === 'skip' || action === 'unskip') {
@@ -342,7 +363,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       if (await record(month)) return { status: 409, error: 'that month is drawn already' };
       const r = await drawMonth(month, { by: 'an admin' });
       return r ?? { status: 409, error: 'that month is drawn already' };
-    } else return { status: 400, error: 'action: pause, resume, skip, unskip or draw' };
+    } else return { status: 400, error: 'action: pause, resume, skip, unskip, draw or remove-entry' };
     await s3.put('draw/state.json', json(st), { type: 'application/json' });
     log(`draw: ${action}${month ? ` ${month}` : ''} by an admin`);
     return { ok: true, ...st };
@@ -389,10 +410,19 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       d.plan = await cloud.planOfSub(d.winner.sub).catch(() => null);
     }
     const newAccounts = {};
-    for (const a of await cloud.accounts().catch(() => [])) if (a.created) { const m = a.created.slice(0, 7); newAccounts[m] = (newAccounts[m] ?? 0) + 1; }
+    const accounts = await cloud.accounts().catch(() => null);
+    for (const a of accounts ?? []) if (a.created) { const m = a.created.slice(0, 7); newAccounts[m] = (newAccounts[m] ?? 0) + 1; }
+    // The entries whose account is gone. An account missing from the list is looked up itself (its record may only not
+    // have been read); accountsRead: false when that cannot be told, and then none is marked.
+    const listed = new Set((accounts ?? []).map((a) => a.sub));
+    let gone = null;
+    if (accounts) try {
+      gone = new Set();
+      for (const e of list) if (!listed.has(e.sub) && await accountGone(e.sub)) gone.add(e.sub);
+    } catch (err) { gone = null; log(`draw: the accounts of the entries not read: ${err.message}`); }
     const month = drawMonthOf(now());
-    return { first, paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on),
-      entries: list.map((e) => ({ sub: e.sub, email: e.email, name: e.name, shown: e.shown, news: e.news, lang: e.lang, joined: e.joined }))
+    return { first, paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on), accountsRead: Boolean(gone),
+      entries: list.map((e) => ({ sub: e.sub, email: e.email, name: e.name, shown: e.shown, news: e.news, lang: e.lang, joined: e.joined, ...(gone?.has(e.sub) ? { gone: true } : {}) }))
         .sort((a, b) => (a.joined < b.joined ? 1 : -1)), draws, newAccounts };
   }
 

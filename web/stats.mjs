@@ -14,9 +14,12 @@
 // when the player sends one, goes beside it as <time>-<random>.sav.gz, straight from the page to the store with a link
 // this server signs (saveLink, saveDone), as the cloud saves do; when the store does not let the page in (its CORS rules),
 // the page sends it through this server (saveBody). Both go with the other report files after 90 days.
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { validSaveName } from './cloud.mjs';
+import { CAUSE_RULES, causeOf, publicLabel } from './causes.mjs';
+import { MAX_HISTORY, addVersion, causeRows, decisionOf, fixOf, hasFix, ownState, reportState } from './causestate.mjs';
 import { withoutNames } from './redact.js';
+import { sharedFile } from './sharedfile.mjs';
 import { FEATURE_KEYS, cleanSource } from './usage.js';
 
 const KEY = 'stats/stats.json';
@@ -24,13 +27,25 @@ const FLUSH = 120000;
 const KEEP_DAYS = 400;              // daily totals and people idle this long go (the privacy page says 13 months)
 const REPORT_KEY = /^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/;
 const STATES = 'reports/states.json';             // the state of each report (states, setState)
+const HISTORY = 'reports/history.json';           // the last states of each report, with who and when (causestate.mjs ownState)
+const CAUSES = 'reports/causes.json';             // the states of whole causes (setCause, causestate.mjs)
+const VERSIONS = 'reports/versions.json';         // the versions the servers ran, to say what a fix is in (noteVersion)
 const ANSWERS = 'reports/answers.json';           // the developer's answers, by the id of the report's player (setAnswer)
 export const MAX_ANSWER = 2000;                   // characters of an answer
 const ANSWERS_A_PLAYER = 20;                      // answers kept for one id, the newest
 export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
 const FLUSH_TRIES = 3;              // writes of the object that another writer can beat, a flush
 export const MAX_STATES_AT_ONCE = 100;   // reports set to a state in one request
-const KEEP_REPORTS = 200;           // reports listed in the object
+const KEEP_REPORTS = 200;           // reports listed in the object: the last automatic ones, and as many a player sent
+export const SENT_A_PERSON_A_DAY = 20;            // reports a person may send a day (UTC)
+const SETTLE_MS = 5000;             // after a change of the states: a look whether an older server wrote over it
+const MAIN_MS = 30 * 60e3;          // the preview asks the main site for its version this often
+const BACK_NOTICE_DAYS = 7;         // a cause that came back longer ago gets no notice
+const AUTO_REPORTS_A_DAY = 20;      // automatic reports of one person and cause stored a day, on this machine; more are only counted
+const AUTO_IN_ALL_A_DAY = 60;       // and of one person, whatever the cause; the first of a cause is always stored
+const FILES_FOR_CAUSES = 24;        // report files read for the causes of old entries, a request of the list
+const KEEP_CAUSES = 500;            // causes counted in the object, the last seen
+const CAUSE_ID = /^[0-9a-f]{16}$/;
 const REPORT_DAYS = 90;             // report files older than this go (the privacy page says so)
 const MAX_SENT_LOG = 2000;          // lines of the log in a report the player sent
 export const MAX_SENT_SAVE = 400 << 20;   // a save the player sent, packed (gzip), straight or through this server (on disk)
@@ -86,6 +101,19 @@ function mergeInsight(p, m, t) {
 }
 const DAY_COUNTS = ['seconds', 'sessions', 'new', 'reports', 'allowed', 'declined', 'moved', 'movedSaves'];
 
+// The last automatic reports and the last sent ones, the newest first: a day of automatic ones does not push out what
+// players wrote.
+function lastReports(list) {
+  const n = { auto: 0, sent: 0 };
+  return list.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).filter((r) => n[r.sent ? 'sent' : 'auto']++ < KEEP_REPORTS);
+}
+// An entry of the list that both sides changed: the stored one with this machine's changed fields.
+function mergeEntry(before, mine, stored) {
+  const out = { ...stored };
+  for (const [k, v] of Object.entries(mine)) if (!before || !same(v, before[k])) out[k] = v;
+  return out;
+}
+
 // The object as the store holds it now (theirs), with this machine's changes since it last read it (from base to
 // mine) added. A count adds this machine's part to theirs; any other field of a person comes from the record that saw
 // the person last. What this machine removed (an account deleted, a person or a day pruned) goes.
@@ -132,10 +160,21 @@ export function mergeStats(base, mine, theirs) {
   // An entry this machine has not changed since it read it gives way to the stored one (the one-off scrub of the names,
   // scrub-reports.mjs, or a later change of another writer); a new one or one changed here stays.
   const stored = new Map((out.reports ?? []).map((r) => [r.key, r]));
-  const before = new Map((base.reports ?? []).map((r) => [r.key, JSON.stringify(r)]));
-  const ours = (mine.reports ?? []).map((r) => (stored.has(r.key) && before.get(r.key) === JSON.stringify(r) ? stored.get(r.key) : r));
-  out.reports = [...ours, ...(out.reports ?? [])].filter((r) => !seen.has(r.key) && seen.add(r.key))
-    .sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, KEEP_REPORTS);
+  const before = new Map((base.reports ?? []).map((r) => [r.key, r]));
+  const ours = (mine.reports ?? []).map((r) => (stored.has(r.key) ? mergeEntry(before.get(r.key), r, stored.get(r.key)) : r));
+  out.reports = lastReports([...ours, ...(out.reports ?? [])].filter((r) => !seen.has(r.key) && seen.add(r.key)));
+  // The reports of each cause by day, as the days' counts.
+  out.causes ??= {};
+  for (const id of new Set([...Object.keys(mine.causes ?? {}), ...Object.keys(base.causes ?? {})])) {
+    const m = mine.causes?.[id], b = base.causes?.[id]?.days ?? {};
+    if (!m) { delete out.causes[id]; continue; }
+    const days = { ...(out.causes[id]?.days ?? {}) };
+    for (const d of new Set([...Object.keys(m.days), ...Object.keys(b)])) {
+      if (!(d in m.days)) { delete days[d]; continue; }                   // removed here (90 days)
+      days[d] = (days[d] ?? 0) + m.days[d] - (b[d] ?? 0);
+    }
+    out.causes[id] = { days };
+  }
   // The counts of deprecations and interventions by day: a count adds this machine's part to theirs, as the days do.
   out.browserNotes ??= {};
   for (const d of new Set([...Object.keys(mine.browserNotes ?? {}), ...Object.keys(base.browserNotes ?? {})])) {
@@ -179,11 +218,15 @@ export function deviceOf(ua = '') {
 // notify: the notice to the developer of a sent report (notify.mjs), or null. noticeMs: how long it waits for the save.
 // site: this site's address for the notice's link to the admin page (CM_SITE_URL; never a request's Host, which a
 // sender could set to any address), or '' for none.
-export function createStats({ store = null, log = (t) => console.log(t), now = () => Date.now(), flushMs = FLUSH, notify = null, noticeMs = NOTICE_MS, site = '', tag = null } = {}) {
+export function createStats({ store = null, log = (t) => console.log(t), now = () => Date.now(), flushMs = FLUSH, notify = null, noticeMs = NOTICE_MS, site = '', tag = null, version = null, notifyBack = null, mainVersion = null, settleMs = SETTLE_MS } = {}) {
+  // notifyBack: the notice of a fixed cause that came back (notify.mjs; tellBack), or null. mainVersion(): on the preview, what
+  // the main site runs ({ release, game, engines }), asked of the site itself: its server may be of before versions.json.
   // tag: { channel: 'preview', game } on the Club Legends preview (preview.mjs): each report says so, and the admin
   // page's Errors tab marks it Preview.
   const tagged = tag?.channel ? { channel: tag.channel, ...(tag.game ? { game: tag.game } : {}) } : {};
-  let data = { version: 1, people: {}, days: {}, today: { day: day(now()), ids: [] }, reports: [], crashes: [], browserNotes: {} };
+  // version: { release, game, engines: { jspi, asyncify } } this server runs (server.mjs): noteVersion keeps it.
+  const channel = tag?.channel === 'preview' ? 'preview' : 'live';
+  let data = { version: 1, people: {}, days: {}, today: { day: day(now()), ids: [] }, reports: [], crashes: [], browserNotes: {}, causes: {} };
   let dirty = false, timer = null, prunedReports = 0;
   let sentToday = { day: '', reports: 0, saves: 0, bytes: 0 };
   let crashCount = { minute: 0, n: 0, day: '', dayN: 0 };   // crash reports taken on this machine (crash)
@@ -194,6 +237,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   const today = () => { const d = day(now()); if (sentToday.day !== d) sentToday = { day: d, reports: 0, saves: 0, bytes: 0 }; return sentToday; };
   let base = clone(data);                    // the object as this machine last read or wrote it (mergeStats)
   const todayIds = new Set();
+  // Reports sent today, a person (send), on this machine. salt: a sender with no id is counted by a hash of the address
+  // under it, new each day; neither is written anywhere (privacy.html).
+  const sentBy1 = { day: '', by: new Map(), salt: null };
+  const sentDay = (t) => { if (sentBy1.day !== day(t)) { sentBy1.day = day(t); sentBy1.by.clear(); sentBy1.salt = randomBytes(32); } };
+  const autoToday = { day: '', by: new Map() };   // automatic reports today, a person, and a person and cause (report), on this machine
 
   const ready = (async () => {
     if (!store) return;
@@ -332,8 +380,25 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       // No name of a save or a data set (redact.js), also from a page of before the page took them out itself.
       at: new Date(t).toISOString(), id, message: withoutNames([text(body.message, 500)])[0], engine: text(body.engine, 40), browser: browserOf(ua),
       where: text(body.where, 200), log: withoutNames((Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400))),
-      ...(user && validSaveName(body.play) ? { play: body.play } : {}), ...tagged,   // an account's only (review C40)
+      ...(user && validSaveName(body.play) ? { play: body.play } : {}), ...releaseIn(body, body.where), ...tagged,   // play: an account's only (review C40)
     };
+    const counted = () => {
+      dayOf(day(t)).reports++;
+      if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;
+      dirty = true;
+    };
+    const cause = causeOf(r);
+    countCause(cause, day(t));
+    // A page that stops again and again sends a report each time: past the limits it is counted, not stored, but a fixed
+    // cause opens all the same.
+    if (autoToday.day !== day(t)) { autoToday.day = day(t); autoToday.by.clear(); }
+    const had = (k) => autoToday.by.get(k) ?? 0, ofCause = `${id} ${cause.id}`;
+    if (had(ofCause) >= AUTO_REPORTS_A_DAY || (had(ofCause) && had(id) >= AUTO_IN_ALL_A_DAY)) {
+      counted();
+      await reopen([{ at: r.at, id, engine: r.engine, cause, ...releaseIn(body, r.where), ...tagged }]);
+      return { key: null };
+    }
+    for (const k of [id, ofCause]) autoToday.by.set(k, had(k) + 1);
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
     if (store) {
       try { await store.put(key, Buffer.from(JSON.stringify(r, null, 1))); } catch (e) { log(`stats: report not written: ${e.message}`); }
@@ -342,25 +407,31 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     // browser's crash report of that visit (errorsList).
     const ago = body.where === 'sudden stop' ? r.log.map((l) => /last visit was last alive (\d+) min ago/.exec(l)?.[1]).find(Boolean) : null;
     const aliveAt = ago != null ? t - Number(ago) * 60e3 : null;
-    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), ...tagged });
-    data.reports.length = Math.min(data.reports.length, KEEP_REPORTS);
-    dayOf(day(t)).reports++;
-    if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;
-    dirty = true;
+    const entry = { at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), cause, ...releaseIn(body, r.where), ...tagged };
+    data.reports = lastReports([entry, ...data.reports]);
+    counted();
+    await reopen([entry]);
     return { key };
   }
 
   // A report the player sent (report.js): the message of the error box (or none, from Help), a note, the log of the
   // visit and what the page says of itself (where). It needs no consent of the statistics: the player sends it. With a
   // store, the answer has a token, which lets that page add a save.
-  async function send(body, user, ua = '') {
+  // address: the sender's (yearlink.mjs addressKey), to count the reports of a browser that gives no id (sentBy1); never kept.
+  async function send(body, user, ua = '', address = '') {
     await ready;
     const anon = String(body?.anon ?? '');
     const t = now();
     rollDay(t);
     const id = user ? `g:${user.sub}` : ANON.test(anon) ? `a:${anon}` : 'a:unknown';
+    // SENT_A_PERSON_A_DAY: what the list has of this person today (the other machine's too), and what came here.
+    sentDay(t);
+    const who = id === 'a:unknown' ? (address ? `x:${createHmac('sha256', sentBy1.salt).update(address).digest('hex')}` : null) : id;
+    const had = who ? Math.max(sentBy1.by.get(who) ?? 0, data.reports.filter((r) => r.sent && r.id === who && r.at.slice(0, 10) === day(t)).length) : 0;
+    if (had >= SENT_A_PERSON_A_DAY) return { status: 429, limit: SENT_A_PERSON_A_DAY, error: `you have sent ${SENT_A_PERSON_A_DAY} reports today, the most for one day: send this one tomorrow` };
     if (today().reports >= SENT_REPORTS_A_DAY) return { status: 429, error: 'the server takes no more reports today: try again tomorrow' };
     sentToday.reports++;
+    if (who) sentBy1.by.set(who, had + 1);
     const note = String(body?.note ?? '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').slice(0, 2000);
     const token = store ? randomBytes(16).toString('hex') : null;
     const r = {
@@ -371,14 +442,20 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     };
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
     if (store) {
-      try { await store.put(key, Buffer.from(JSON.stringify(r, null, 1))); } catch (e) { log(`stats: report not written: ${e.message}`); return { error: 'the report was not stored: try again later' }; }
+      try { await store.put(key, Buffer.from(JSON.stringify(r, null, 1))); } catch (e) {
+        log(`stats: report not written: ${e.message}`);
+        if (who) sentBy1.by.set(who, sentBy1.by.get(who) - 1);
+        return { error: 'the report was not stored: try again later' };
+      }
     }
-    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, sent: true, note: note.slice(0, 200), ...tagged });
-    data.reports.length = Math.min(data.reports.length, KEEP_REPORTS);
+    const entry = { at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, sent: true, note: note.slice(0, 200), cause: causeOf({ ...r, key }), ...releaseIn(body, r.where), ...tagged };
+    data.reports = lastReports([entry, ...data.reports]);
+    countCause(entry.cause, day(t));
     dayOf(day(t)).reports++;
     if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;
     dirty = true;
     noticeLater(key, r);
+    await reopen([entry]);
     return { key, token, saves: Boolean(token) };
   }
 
@@ -575,45 +652,108 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return r;
   }
 
-  // The state of each report (the admin's: Errors tab, or the support token): reports/states.json { key: { state, by,
-  // at } }; a report with none is open. Read fresh before each change and written at once, one change at a time here
-  // (two machines at the same instant: the later write wins, a change the admin sees and can make again). A change
-  // reads the file first and is not made when that read fails: only a file that storage says is not there is empty.
-  let statesCache = null, statesAt = 0, statesQueue = Promise.resolve();
-  async function readStates() {
-    const buf = await store.get(STATES);                 // null: not there; throws: not read
-    statesCache = buf ? JSON.parse(buf.toString()) : {};
-    statesAt = now();
-    return statesCache;
+  // The files of the reports that two machines change at once (sharedfile.mjs: no change is lost). The day of a report's
+  // key, or a time, before which an entry goes with the reports.
+  const oldest = () => new Date(now() - REPORT_DAYS * 86400000).toISOString();
+  const dayOfKey = (k) => /^reports\/(\d{4}-\d{2}-\d{2})\//.exec(k)?.[1] ?? '';
+  // The state of each report on its own (the admin's: Errors tab, or the support token), in two files. reports/states.json
+  // { key: { state, by, at } }, a report set back to Open taken out, is as it was before the causes: the server of before may
+  // run beside this one on the same store (the live site while the preview has a newer one), and it writes the lines it changes
+  // whole. What it does not know is in reports/history.json { key: [{ state, by, at, cause? }] }, the newest last, which only
+  // servers from here on write. causestate.mjs ownState reads the two together. A state set for a whole cause is written for
+  // its listed reports too (cause: its id), so the server of before shows it.
+  const pruneKeys = (all) => {
+    const from = oldest().slice(0, 10);
+    for (const k of Object.keys(all)) if (dayOfKey(k) < from) delete all[k];
+  };
+  const statesFile = sharedFile({ store, key: STATES, name: 'states', log, now, prune: pruneKeys });
+  const historyFile = sharedFile({ store, key: HISTORY, name: 'history of the states', log, now, prune: pruneKeys });
+  // The states of whole causes: reports/causes.json { id: { history: [{ state, at, by, fix?, auto? }], told? } }
+  // (causestate.mjs; told: tellBack).
+  const causesFile = sharedFile({ store, key: CAUSES, name: 'causes', log, now, prune: (all) => {
+    for (const id of Object.keys(all)) if (!Object.hasOwn(data.causes, id) && !(all[id].history?.at(-1)?.at >= oldest())) delete all[id];
+  } });
+  const versionsFile = sharedFile({ store, key: VERSIONS, name: 'versions', log, now });
+  // The version this server runs, once: without a store that answers it is tried again at the next flush.
+  let versionNoted = !version?.release;
+  async function noteVersion() {
+    if (versionNoted) return;
+    versionNoted = await versionsFile.change((all) => addVersion(all, version, channel, now())).catch((e) => { log(`stats: versions not written: ${e.message}`); return false; });
   }
-  // For the lists: the last read on a failed one (or none), so the page still shows its reports.
-  async function states() {
-    if (!store) return statesCache ??= {};
-    if (statesCache && now() - statesAt < 10000) return statesCache;
-    try { return await readStates(); } catch (e) { log(`stats: states not read: ${e.message}`); return statesCache ?? {}; }
+  // The main site's version, from the preview: every MAIN_MS, and before a fix is named (now true: at most once a minute).
+  let mainAsked = -Infinity;
+  async function noteMain(soon = false) {
+    if (!mainVersion || channel !== 'preview' || now() - mainAsked < (soon ? 60e3 : MAIN_MS)) return;
+    mainAsked = now();
+    try {
+      const v = await mainVersion();
+      if (v) await versionsFile.change((all) => addVersion(all, v, 'live', now()));
+    } catch (e) { log(`stats: the main site's version is not known: ${e.message}`); }
   }
-  // A change to the file under the queue: change(all) changes the copy and says whether to write it.
-  function changeStates(change) {
-    const run = statesQueue.then(async () => {
-      if (!store) { change(statesCache ??= {}); return true; }
-      let all;
-      try { all = { ...(await readStates()) }; } catch (e) { log(`stats: states not read, not changed: ${e.message}`); return false; }
-      if (!change(all)) return true;
-      await store.put(STATES, Buffer.from(JSON.stringify(all)));
-      statesCache = all; statesAt = now();
+  // The versions for the admin's "fixed in": the ones that run now, then the newest first.
+  async function versionList() {
+    const seen = (v) => Math.max(v.live ?? 0, v.preview ?? 0);
+    const { list = [], runs = {} } = await versionsFile.read(), on = (v) => Object.keys(runs).filter((c) => runs[c].release === v.release).sort();
+    // runs: the sites that run it now, 'live' and 'preview'.
+    return [...list].sort((a, b) => on(b).length - on(a).length || seen(b) - seen(a)).slice(0, 20).map((v) => ({ ...v, ...(on(v).length ? { runs: on(v) } : {}) }));
+  }
+  // The site's version a report says it came from: its own field, or what report.js says of the page.
+  function releaseIn(body, where) {
+    const release = /^[0-9a-f]{12}$/.exec(String(body?.release ?? ''))?.[0] ?? /\bpage ([0-9a-f]{12})\b/.exec(where ?? '')?.[1];
+    return release ? { release } : {};
+  }
+  function countCause(cause, d) {
+    if (cause.kind === 'note') return;                     // each its own
+    const days = ((data.causes ??= {})[cause.id] ??= { days: {} }).days;
+    days[d] = (days[d] ?? 0) + 1;
+  }
+
+  // Reports to a state: the history first, then states.json as the server of before writes it. false: not written.
+  async function setOwn(keys, state, by, at = new Date(now()).toISOString(), cause = null) {
+    const line = { state, by: String(by ?? ''), at }, before = {};
+    let st;
+    try { st = await statesFile.fresh(); } catch (e) { log(`stats: states not read, not changed: ${e.message}`); return false; }
+    const kept = await historyFile.change((all) => {
+      for (const key of keys) {
+        const { own, past } = ownState(Object.hasOwn(st, key) ? st[key] : null, Object.hasOwn(all, key) ? all[key] : []);
+        all[key] = [...past, ...(own ? [own] : []), { ...line, ...(cause ? { cause } : {}) }].slice(-MAX_HISTORY);
+      }
       return true;
     });
-    statesQueue = run.catch(() => {});
-    return run;
+    if (!kept) return false;
+    const done = await statesFile.change((all) => {
+      for (const key of keys) {
+        before[key] = Object.hasOwn(all, key) ? all[key] : null;
+        if (state === 'open') delete all[key]; else all[key] = { ...line };
+      }
+      return true;
+    });
+    if (done && store && settleMs) setTimeout(() => settle(before, line), settleMs).unref?.();
+    return done;
   }
+  // A server of before writes states.json without a look whether it changed since its read, so its write may put back what
+  // was there before ours. A moment later: a line that is as it was before the change, and not changed since, is set again.
+  async function settle(before, line) {
+    try {
+      const h = await historyFile.fresh();
+      await statesFile.change((all) => {
+        let changed = false;
+        for (const [key, was] of Object.entries(before)) {
+          const is = Object.hasOwn(all, key) ? all[key] : null, want = line.state === 'open' ? null : line;
+          if (h[key]?.at(-1)?.at !== line.at || !same(is, was) || same(is, want)) continue;
+          if (want) all[key] = { ...want }; else delete all[key];
+          changed = true;
+        }
+        return changed;
+      });
+    } catch (e) { log(`stats: states not looked at again: ${e.message}`); }
+  }
+  // The states that are not Open, by report (states.json as it is).
+  const states = () => statesFile.read();
   async function setState(key, state, by) {
     if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix, notneeded, feature or claude' };
     if (!REPORT_KEY.test(String(key)) || (!data.reports.some((r) => r.key === key) && !(store && await store.get(key)))) return { error: 'no such report', status: 404 };
-    const done = await changeStates((all) => {
-      if (state === 'open') delete all[key];
-      else all[key] = { state, by: String(by ?? ''), at: new Date(now()).toISOString() };
-      return true;
-    });
+    const done = await setOwn([key], state, by);
     return done ? { key, state } : { error: 'the states could not be read; try again', status: 503 };
   }
 
@@ -628,91 +768,157 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       else failed.push({ key, error: 'no such report' });
     }
     if (!saved.length) return { saved, failed };
-    const done = await changeStates((all) => {
-      for (const key of saved) {
-        if (state === 'open') delete all[key];
-        else all[key] = { state, by: String(by ?? ''), at: new Date(now()).toISOString() };
-      }
-      return true;
-    });
+    const done = await setOwn(saved, state, by);
     return done ? { state, saved, failed } : { error: 'the states could not be read; try again', status: 503 };
   }
 
-  // The reports for the admin page's Errors tab (and the support token): each with its state and the developer's answer.
+  // A whole cause to a state: every report of it takes it, those that come later too, until one is set on its own. fixedIn,
+  // with fixed only: 'live', 'preview', 'next', or a version the site has run (causestate.mjs fixOf). A class with no cause known (sudden
+  // stops, a crash with no address) takes none: its reports may be of several faults.
+  // key: a report of the cause, for one the other machine took a moment ago, which is not in this one's list yet.
+  async function setCause(id, state, by, fixedIn = null, key = null) {
+    if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix, notneeded, feature or claude', status: 400 };
+    if (fixedIn && state !== 'fixed') return { error: 'fixedIn goes with the state fixed', status: 400 };
+    let row = CAUSE_ID.test(String(id)) ? (await causes()).find((c) => c.id === id) : null;
+    if (!row && store && CAUSE_ID.test(String(id)) && REPORT_KEY.test(String(key))) {
+      const buf = await store.get(key).catch(() => null), c = buf ? causeOf({ ...JSON.parse(buf.toString()), key }) : null;
+      if (c?.id === id) row = { ...c, listed: 1 };
+    }
+    if (!row) return { error: 'no such cause', status: 404 };
+    if (!row.known) return { error: 'no cause is known for these: they may be several faults. Set the reports one by one', status: 400 };
+    if (fixedIn) await noteMain(true);
+    let versions;
+    try { versions = fixedIn ? await versionsFile.fresh() : null; } catch { return { error: 'the versions could not be read; try again', status: 503 }; }
+    const { fix, error } = fixOf(fixedIn, versions, version, now());
+    if (error) return { error, status: 400 };
+    const at = new Date(now()).toISOString();
+    const done = await causesFile.change((all) => {
+      const entry = { state, at, by: String(by ?? ''), ...(fix ? { fix } : {}) };
+      all[id] = { ...all[id], history: [...(all[id]?.history ?? []), entry].slice(-MAX_HISTORY) };
+      return true;
+    });
+    // For its listed reports too, for a server of before; the cause's record is what counts here.
+    const keys = data.reports.filter((r) => r.cause?.id === id && r.at <= at).map((r) => r.key);
+    if (done && keys.length && !(await setOwn(keys, state, by, at, id).catch(() => false))) log('stats: the state of a cause is not in its reports\' own lines');
+    return done ? { cause: id, state, reports: row.listed } : { error: 'the causes could not be read or changed meanwhile; try again', status: 503 };
+  }
+  // A cause that is fixed opens again when one of these reports came from a version with the fix. It is written down, so it
+  // stays open when the report has left the list. Never fails its caller: the lists see it without this too (reportState).
+  async function reopen(entries) {
+    try {
+      const [records, versions] = await Promise.all([causesFile.read(), versionsFile.read()]);
+      const back = (all, r) => {
+        const { decision, reopened } = decisionOf(Object.hasOwn(all, r.cause.id) ? all[r.cause.id] : null);
+        return decision?.state === 'fixed' && !reopened && r.at > decision.at && hasFix(decision.fix, r, versions) === 'has';
+      };
+      const now = entries.filter((r) => r.cause?.known && back(records, r)).sort((a, b) => (a.at < b.at ? -1 : 1));
+      if (now.length) await causesFile.change((all) => {
+        let changed = false;
+        for (const r of now) {
+          if (!back(all, r)) continue;
+          const entry = { state: 'open', at: r.at, by: '', auto: true, engine: r.engine, ...(r.release ? { release: r.release } : {}), ...(r.channel ? { channel: r.channel } : {}) };
+          all[r.cause.id].history = [...all[r.cause.id].history, entry].slice(-MAX_HISTORY);
+          changed = true;
+        }
+        return changed;
+      });
+    } catch (e) { log(`stats: a cause not opened again: ${e.message}`); }
+    await tellBack();
+  }
+  // The reports that the other servers took: one from a version with the fix opens its cause too, when there is a fix to look at.
+  async function reopenOthers() {
+    const fixed = Object.values(await causesFile.read()).map(decisionOf).filter(({ decision, reopened }) => decision?.state === 'fixed' && decision.fix && !reopened);
+    const from = fixed.map(({ decision }) => decision.at).sort()[0];
+    if (from) { await causeOld(from); await reopen(data.reports.filter((r) => r.at > from)); } else await tellBack();
+  }
+  // A notice for each cause that came back: one for a cause and the version it came back in, by one server only. The one that
+  // writes it down (told, with If-Match) sends it; a server with no webhook leaves it to one that has it. A notice that then
+  // does not arrive is not sent again: the admin page shows the cause at the top all the same.
+  async function tellBack() {
+    if (!notifyBack?.on) return;
+    try {
+      const from = new Date(now() - BACK_NOTICE_DAYS * 86400e3).toISOString();
+      const news = (all) => Object.entries(all).flatMap(([id, c]) => {
+        const { reopened: r } = decisionOf(c), in_ = r ? r.release ?? r.engine : null;
+        return in_ && r.at >= from && !(c.told ?? []).includes(in_) ? [[id, in_, r]] : [];
+      });
+      if (!news(await causesFile.read()).length) return;
+      let mine = [];
+      const done = await causesFile.change((all) => {
+        mine = news(all);
+        for (const [id, in_] of mine) all[id].told = [...(all[id].told ?? []), in_].slice(-20);
+        return mine.length > 0;
+      });
+      if (!done) return;
+      for (const [id, , r] of mine) {
+        const what = publicLabel(data.reports.find((x) => x.cause?.id === id)?.cause);
+        await notifyBack.notice(`CM 01/02: a fixed error came back: ${what}. ${r.channel === 'preview' ? 'On the preview' : 'On the site'}, in ${r.release ? `version ${r.release}` : `engine ${r.engine}`}.${site ? ` ${site.replace(/\/+$/, '')}/admin#errors` : ''}`);
+      }
+    } catch (e) { log(`stats: a cause that came back: no notice: ${e.message}`); }
+  }
+
+  // The causes of the entries that have none (listed before the causes, or by other rules): from the message, or, when the
+  // log can say more, from the report's file, a few files a request. Each is kept in its entry, so it is done once. from:
+  // only the reports after this time.
+  let causing = null;
+  function causeOld(from = '') {
+    return causing ??= (async () => {
+      const old = data.reports.filter((r) => r.cause?.v !== CAUSE_RULES && r.at > from), later = [];
+      const keep = (key, fields) => { const r = data.reports.find((x) => x.key === key); if (r) { Object.assign(r, fields); dirty = true; } };
+      for (const r of old) {
+        const { needsLog, ...cause } = causeOf(r);
+        if (needsLog && store) later.push(r.key); else keep(r.key, { cause });
+      }
+      await Promise.all(later.slice(0, FILES_FOR_CAUSES).map(async (key) => {
+        try {
+          const buf = await store.get(key), file = buf ? JSON.parse(buf.toString()) : null, r = file ?? data.reports.find((x) => x.key === key);
+          if (r) keep(key, { cause: causeOf({ ...r, log: r.log ?? [], key }), ...releaseIn(r, r.where) });
+        } catch (e) { log(`stats: a report not read for its cause: ${e.message}`); }        // the next request tries again
+      }));
+    })().finally(() => { causing = null; });
+  }
+
+  // The reports for the admin page's Errors tab (and the support token): each with its cause, its state (back, again:
+  // causestate.mjs reportState), its earlier states and the developer's answer. fresh: throws when the states are not read.
   async function errorsList({ fresh = false } = {}) {
     await ready;
-    const [st, ans] = await Promise.all([fresh && store ? readStates() : states(), answers(fresh)]);
+    await causeOld();
+    const [st, hist, records, versions, ans] = await Promise.all([fresh ? statesFile.fresh() : statesFile.read(), fresh ? historyFile.fresh() : historyFile.read(), fresh ? causesFile.fresh() : causesFile.read(), versionsFile.read(), answers(fresh)]);
     const chrome = crashOfStops(data.reports ?? []);
-    return (data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open', ...(ans[r.key] ? { answer: ans[r.key] } : {}),
-      ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) }));
+    const rows = (data.reports ?? []).map(({ cause, ...r }) => {
+      const c = cause ?? (({ needsLog, ...x }) => ({ ...x, waiting: true }))(causeOf(r));      // its file is read by a later request
+      const { own, past } = ownState(Object.hasOwn(st, r.key) ? st[r.key] : null, Object.hasOwn(hist, r.key) ? hist[r.key] : []), record = c.known && Object.hasOwn(records, c.id) ? records[c.id] : null;
+      return { ...r, cause: c, ...reportState(r, own, record, versions), ...(past.length ? { past } : {}), ...(ans[r.key] ? { answer: ans[r.key] } : {}),
+        ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) };
+    });
+    // Seen to be back, and not written down yet (another server took the report, or the write failed): now, or it would be
+    // Fixed again once the report has left the list.
+    const lost = rows.filter((r) => r.back && !decisionOf(records[r.cause.id]).reopened);
+    if (lost.length) await reopen(lost);
+    return rows;
+  }
+  // The causes of the listed reports, for the admin (causestate.mjs causeRows). list: an errorsList at hand.
+  async function causes(list = null) {
+    const rows = list ?? await errorsList();
+    return causeRows(rows, data.causes ?? {}, await causesFile.read(), (id) => data.people[id]?.account ?? id);
   }
 
   // The developer's answers to reports (web/README.md, "Answers to reports"): reports/answers.json { id: [{ key, text, at,
   // seen }] }, by the id the report itself carries (g:<sub> for an account, a:<uuid> for a browser), so an answer reaches
   // only the page that holds that id. The text is the admin's, as written (no personal data: the admin box says so).
-  // Read fresh before each change and written at once, one change at a time here, as the states.
-  let answersCache = null, answersAt = 0, answersQueue = Promise.resolve();
-  async function readAnswers() {
-    const buf = await store.get(ANSWERS);
-    answersCache = buf ? JSON.parse(buf.toString()) : {};
-    answersAt = now();
-    return answersCache;
-  }
-  async function answersById() {
-    if (!store) return answersCache ??= {};
-    if (answersCache && now() - answersAt < 10000) return answersCache;
-    try { return await readAnswers(); } catch (e) { log(`stats: answers not read: ${e.message}`); return answersCache ?? {}; }
-  }
-  // A change, one at a time here. Two machines may change the file at once (an admin's answer, a player's seen): the
-  // write names the version it read (If-Match, or If-None-Match for a new file, as the stats flush), and a write that
-  // another came before reads the file again and applies its change again, FLUSH_TRIES times at most (review C73).
-  // false: not read, or beaten each time (the caller says so; nothing is written over the other's change).
-  function changeAnswers(change) {
-    const run = answersQueue.then(async () => {
-      if (!store) {
-        const all = answersCache ??= {};
-        if (change(all)) pruneAnswers(all);
-        return true;
-      }
-      const versioned = typeof store.getWithEtag === 'function';
-      for (let tries = 1; tries <= FLUSH_TRIES; tries++) {
-        let all, etag = null;
-        try {
-          if (versioned) {
-            const got = await store.getWithEtag(ANSWERS);
-            all = got ? JSON.parse(got.body.toString()) : {};
-            etag = got?.etag ?? null;
-          } else {
-            const buf = await store.get(ANSWERS);
-            all = buf ? JSON.parse(buf.toString()) : {};
-          }
-        } catch (e) { log(`stats: answers not read, not changed: ${e.message}`); return false; }
-        answersCache = clone(all); answersAt = now();
-        if (!change(all)) return true;
-        pruneAnswers(all);
-        const written = await store.put(ANSWERS, Buffer.from(JSON.stringify(all)), versioned ? (etag ? { ifMatch: etag } : { ifAbsent: true }) : undefined);
-        if (versioned && written === null) continue;     // another machine wrote it first: read again, change again
-        answersCache = all; answersAt = now();
-        return true;
-      }
-      log(`stats: answers not changed: the file changed ${FLUSH_TRIES} times meanwhile`);
-      return false;
-    });
-    answersQueue = run.catch(() => {});
-    return run;
-  }
+  const answersFile = sharedFile({ store, key: ANSWERS, name: 'answers', log, now, prune: (all) => pruneAnswers(all) });
   // The last 90 days (as the reports), the newest ANSWERS_A_PLAYER an id.
   function pruneAnswers(all) {
-    const oldest = new Date(now() - REPORT_DAYS * 86400000).toISOString();
+    const from = oldest();
     for (const id of Object.keys(all)) {
-      all[id] = all[id].filter((a) => a.at >= oldest).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, ANSWERS_A_PLAYER);
+      all[id] = all[id].filter((a) => a.at >= from).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, ANSWERS_A_PLAYER);
       if (!all[id].length) delete all[id];
     }
   }
   // { key: { text, at, seen } } for the admin's list.
   async function answers(fresh = false) {
     const out = {};
-    for (const list of Object.values(fresh && store ? await readAnswers() : await answersById())) for (const { key, text, at, seen } of list) out[key] = { text, at, seen };
+    for (const list of Object.values(await (fresh ? answersFile.fresh() : answersFile.read()))) for (const { key, text, at, seen } of list) out[key] = { text, at, seen };
     return out;
   }
   // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again.
@@ -730,7 +936,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       return { error: 'this report has no player id: an answer cannot reach anyone', status: 400 };
     }
     const at = new Date(now()).toISOString();
-    const done = await changeAnswers((all) => {
+    const done = await answersFile.change((all) => {
       const list = (all[id] ?? []).filter((a) => a.key !== key);
       if (t) list.push({ key, text: t, at, seen: false, by: String(by ?? '') });
       all[id] = list;
@@ -741,14 +947,14 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   }
   // The answers of these ids (the page's own: its account, its browser), the newest first.
   async function answersOf(ids) {
-    const all = await answersById(), out = [];
+    const all = await answersFile.read(), out = [];
     for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen } of all[id]) out.push({ key, text, at, seen });
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
   }
   // The page showed these answers: seen, for its own ids only.
   async function markSeen(ids, keys) {
     const want = new Set(keys.map(String));
-    return changeAnswers((all) => {
+    return answersFile.change((all) => {
       let changed = false;
       for (const id of new Set(ids)) for (const a of (id && Object.hasOwn(all, id) ? all[id] : [])) if (want.has(a.key) && !a.seen) { a.seen = true; changed = true; }
       return changed;
@@ -759,7 +965,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   async function forget(sub) {
     await ready;
     const id = `g:${sub}`;
-    await changeAnswers((all) => { if (!Object.hasOwn(all, id)) return false; delete all[id]; return true; }).catch(() => {});
+    await answersFile.change((all) => { if (!Object.hasOwn(all, id)) return false; delete all[id]; return true; }).catch(() => {});
     delete data.people[id];
     for (const p of Object.values(data.people)) if (p.account === id) delete p.account;
     dirty = true;
@@ -786,21 +992,26 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     data.reports = data.reports.filter((r) => r.at.slice(0, 10) >= oldest);
     data.crashes = (data.crashes ?? []).filter((c) => c.at.slice(0, 10) >= oldest);
     for (const d of Object.keys(data.browserNotes ?? {})) if (d < oldest) delete data.browserNotes[d];
-    // Answers older than the reports go too (changeAnswers keeps the last 90 days).
+    // Answers older than the reports go too (the file keeps the last 90 days).
     const cut = new Date(t - REPORT_DAYS * 86400000).toISOString();
-    await changeAnswers((all) => Object.values(all).some((list) => list.some((a) => a.at < cut))).catch((e) => log(`stats: old answers not removed: ${e.message}`));
+    await answersFile.change((all) => Object.values(all).some((list) => list.some((a) => a.at < cut))).catch((e) => log(`stats: old answers not removed: ${e.message}`));
     // Their states go with them (the state, who set it and when).
     try {
-      await changeStates((all) => {
-        const gone = Object.keys(all).filter((k) => (/^reports\/(\d{4}-\d{2}-\d{2})\//.exec(k)?.[1] ?? '') < oldest);
-        for (const k of gone) delete all[k];
-        return gone.length > 0;
-      });
+      for (const f of [statesFile, historyFile]) await f.change((all) => Object.keys(all).some((k) => dayOfKey(k) < oldest));
+      for (const [id, c] of Object.entries(data.causes ??= {})) {
+        for (const d of Object.keys(c.days)) if (d < oldest) { delete c.days[d]; dirty = true; }
+        if (!Object.keys(c.days).length) delete data.causes[id];
+      }
+      const last = (c) => Object.keys(c.days).sort().at(-1);
+      for (const [id] of Object.entries(data.causes).sort(([, a], [, b]) => (last(a) < last(b) ? 1 : -1)).slice(KEEP_CAUSES)) { delete data.causes[id]; dirty = true; }
+      const listed = new Set(data.reports.map((r) => r.cause?.id));
+      await causesFile.change((all) => Object.entries(all).some(([id, c]) => !listed.has(id) && !Object.hasOwn(data.causes, id) && c.history?.at(-1)?.at < cut));
     } catch (e) { log(`stats: old states not removed: ${e.message}`); }
     return n;
   }
 
   async function flush() {
+    await noteVersion();
     await pruneReports(now());
     if (!dirty || !store) return false;
     const t = now();
@@ -850,6 +1061,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   // What the admin page shows: totals, the days, the people (with their linked browsers) and the last reports.
   async function summary() {
     await ready;
+    const listed = await errorsList();
     const t = now();
     rollDay(t);
     const people = Object.values(data.people);
@@ -885,14 +1097,25 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       },
       days,
       people: people.sort((a, b) => b.last - a.last),
-      reports: (await errorsList()).slice(0, 100),
+      // The last 100, and every one a player sent.
+      reports: listed.filter((r, i) => i < 100 || r.sent),
+      causes: await causes(listed),
+      versions: await versionList(),
       crashes: crashCounts(),
     };
   }
 
+  // Every flushMs. What asks another site or tells the developer is not in flush: a server that stops only writes.
+  async function tick() {
+    sentDay(now());                          // yesterday's senders go when the day ends
+    await noteMain();
+    await flush();
+    await reopenOthers().catch((e) => log(`stats: the causes were not looked at: ${e.message}`));
+  }
   function start() {
     if (!store || timer) return;
-    timer = setInterval(() => { flush(); }, flushMs);
+    noteVersion().then(() => noteMain());
+    timer = setInterval(() => { tick().catch((e) => log(`stats: ${e.message}`)); }, flushMs);
     timer.unref?.();
   }
   // The statistics first: Fly gives a machine that stops a few seconds. Then the notices still waiting for a save, for
@@ -904,7 +1127,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

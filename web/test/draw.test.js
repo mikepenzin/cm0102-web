@@ -317,6 +317,34 @@ test('the admin: paused, skip a month, draw now; no one to draw; months before t
   } finally { await s.close(); }
 });
 
+test('the admin\'s Draw tab marks an entry whose account is gone, and removes only such a one', async () => {
+  const s = await setUp();
+  try {
+    for (const id of ['1', '2', '3']) await s.draw.join(user(id), ok);
+    await s.s3.put('accounts/1.json', '{"sub":"1"}');
+    await s.s3.put('accounts/3.json', '{"sub":"3"}');
+    s.accounts.push({ sub: '1' });                          // 3: there, but left out of the list (a record not read)
+    const gone = async (draw = s.draw) => { const v = await draw.adminView(); return [v.accountsRead, v.entries.filter((e) => e.gone).map((e) => e.sub)]; };
+    assert.deepEqual(await gone(), [true, ['2']]);
+    // The accounts not surely read: nothing marked, nothing removed, and the page can say so.
+    const failing = { ...s.s3, getBuffer: async (k) => { if (k.startsWith('accounts/')) throw new Error('store down'); return s.s3.getBuffer(k); } };
+    const cloud = { planOfSub: async () => null, accounts: async () => s.accounts };
+    const down = createDraw({ s3: failing, cloud, now: () => Date.parse('2026-11-20T10:00:00Z') });
+    assert.deepEqual(await gone(down), [false, []]);
+    assert.equal((await down.admin('remove-entry', null, '2')).status, 503);
+    const noList = createDraw({ s3: s.s3, cloud: { ...cloud, accounts: async () => { throw new Error('store down'); } }, now: () => Date.parse('2026-11-20T10:00:00Z') });
+    assert.deepEqual(await gone(noList), [false, []]);
+    // Removing: the server looks at the account again.
+    assert.equal((await s.draw.admin('remove-entry', null, '1')).status, 409, 'the account is there');
+    for (const sub of [null, '', '../1', '9', { a: 1 }]) assert.ok([400, 404].includes((await s.draw.admin('remove-entry', null, sub)).status), `${sub}`);
+    await s.s3.put('accounts/2.json', '{"sub":"2"}');       // signed in again since the page was drawn
+    assert.equal((await s.draw.admin('remove-entry', null, '2')).status, 409);
+    await s.s3.delete('accounts/2.json');
+    assert.equal((await s.draw.admin('remove-entry', null, '2')).ok, true);
+    assert.deepEqual((await s.draw.adminView()).entries.map((e) => e.sub).sort(), ['1', '3']);
+  } finally { await s.close(); }
+});
+
 test('the counts of use: only while a prize runs', async () => {
   const s = await setUp();
   try {
@@ -382,6 +410,11 @@ test('the routes: the banner for everyone, join and leave from the page only, th
     assert.equal((await call('POST', '/api/admin/draw', { cookie: 'boss', body: { action: 'pause' } })).status, 403, 'only from the admin page');
     assert.equal((await call('POST', '/api/admin/draw', { cookie: 'boss', body: { action: 'pause' }, headers: { 'x-cm': '1' } })).status, 200);
     assert.equal((await (await call('GET', '/api/draw')).json()).on, false);
+    // An entry of a deleted account: an admin removes it, from the admin page only.
+    const remove = (cookie, headers) => call('POST', '/api/admin/draw', { cookie, body: { action: 'remove-entry', sub: '1' }, headers });
+    assert.deepEqual([(await remove('u1', { 'x-cm': '1' })).status, (await remove('boss', {})).status], [403, 403]);
+    assert.equal((await remove('boss', { 'x-cm': '1' })).status, 200);
+    assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).joined, false);
     // A news email's stop link: the mail app's one-click POST (a form body, no header of the page), or the page's.
     await s.draw.join(user('1'), { ...ok, news: true });
     const oneClick = await fetch(`${base}/api/draw/news-off?t=tok-1`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' });

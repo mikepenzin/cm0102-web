@@ -2,7 +2,8 @@
 //
 // Keys. SDL listens for keys on the window, so it would also take what is typed into the page's own parts. A capture
 // listener made before the engine loads lets a key through to SDL only when the game should have it: not while a
-// dialog of the page is open, and not from a button or a field of the page.
+// dialog of the page is open, and not from a button or a field of the page. An Angular screen ([data-app]) needs its
+// keys itself (the arrows of a row of tabs, Escape for an open menu), so those go on to it and end at the document.
 //
 // The on-screen keyboard. An iPad shows its keyboard only for a text field of the page, and the game draws its text
 // entries on the canvas. So the page has a hidden text field; what is typed there goes to the game through the
@@ -39,11 +40,18 @@ export function guardKeys() {
           e.preventDefault();
           window.Module?.ccall?.('rt_web_key', null, ['number'], [KEYS[e.key]]);
         }
+      } else if (e.target instanceof Element && e.target.closest('[data-app]')) {
+        if (type === 'keydown') for (const fn of pageKeyListeners) fn(e);
       } else if (pageOwns(e.target)) {
         e.stopImmediatePropagation();                         // the page's own part takes the key; the game does not
         if (type === 'keydown') for (const fn of pageKeyListeners) fn(e);
       }
     }, true);
+    // On the way back up a key of an Angular screen ends here: the engine listens on the window. Its path, not where the
+    // target is now: a row deleted with Enter takes its button with it.
+    document.addEventListener(type, (e) => {
+      if (e.composedPath().some((n) => n instanceof Element && n.hasAttribute('data-app'))) e.stopPropagation();
+    });
   }
 }
 
