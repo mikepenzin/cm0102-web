@@ -39,12 +39,12 @@ const withDialogs = (html) => html
 const site = await startDemoSite({ appDir, features: [{ key: 'own-club', name: 'Create your own club', title: 'Create your own club', where: 'squad-hub', line: 'x' }] });
 // An address of the site for one part of the check, with what goes wrong there: gone (addresses that give 404, as a file
 // of the release before after a deploy), release (the server has gone to that one), changed (with other screens: the same
-// ones under other names), down (no connection).
+// ones under other names), gameFile (one game file has another version there), down (no connection).
 const hashes = new RegExp(appIn(appDir).files.map((f) => /-([\w-]{8})\.js$/.exec(f)[1]).join('|'), 'g');
 const otherNames = (text) => text.replace(hashes, (h) => [...h].reverse().join(''));     // and back again
 const mirrored = new RegExp(appIn(appDir).files.map((f) => otherNames(f)).join('|').replaceAll('.', '\\.'));
 async function front() {
-  const at = { gone: null, release: null, changed: false, down: false, asked: [] };
+  const at = { gone: null, release: null, changed: false, gameFile: false, down: false, asked: [] };
   const server = createServer((req, res) => {
     let path = req.url.split('?')[0];
     if (at.down) { res.destroy(); return; }
@@ -57,7 +57,11 @@ async function front() {
       fetch(site.BASE + name, { headers: { ...(req.headers.cookie ? { cookie: req.headers.cookie } : {}) } }).then(async (r) => {
         let body = await r.text();
         if (at.changed) body = otherNames(body);
-        if (path === '/files.json') body = JSON.stringify({ ...JSON.parse(body), release: at.release });
+        if (path === '/files.json') {
+          const list = JSON.parse(body);
+          if (at.gameFile) list.files.find((f) => f.path === 'cm0102.exe').v += 'x';
+          body = JSON.stringify({ ...list, release: at.release });
+        }
         res.writeHead(r.status, { 'content-type': r.headers.get('content-type'), 'cache-control': r.headers.get('cache-control') ?? 'no-cache' });
         res.end(body);
       }, () => res.destroy());
@@ -459,7 +463,36 @@ async function newRelease() {
     check('a new release is not held up by the files it may not fetch', c.copy === 'r2' && c.r2 === 0 && at.asked.length === 0, JSON.stringify([c, at.asked.length]));
     await ctx.close();
   };
-  await Promise.all([same(), changed(), saving()]);
+  // Another game file: the start fetches it and removes the older release's, whose copy then no longer starts the game
+  // (review C317). The game goes before the screens: the copy moves at once, and the screens' files come once a game runs.
+  const gameToo = async () => {
+    const { at, ctx, p } = await firstRelease();
+    await keptLog(p);
+    await p.close();
+    at.release = 'r2'; at.changed = true; at.gameFile = true;
+    let q = await onlyMenu(at, ctx);
+    const c = await copies(q);
+    check('with another game file the copy moves at once, before the new screens are there', c.copy === 'r2', JSON.stringify(c));
+    const withoutConnection = async () => {
+      await emptyBrowserCache(ctx, q);
+      await q.close();
+      at.down = true;
+      ({ p: q } = await visit(at, { ctx }));
+      const runs = await toGame(q).then(() => true, () => false), why = runs ? '' : (await q.locator('.box').innerText().catch(() => '')).slice(0, 120).replace(/\s+/g, ' ');
+      return [runs, why];
+    };
+    check('so the game starts without a connection', ...await withoutConnection());
+    await q.close();
+    at.down = false;
+    ({ p: q } = await visit(at, { ctx }));
+    await toGame(q);
+    await loadGame(q);
+    check('a while into the game the new screens are kept', await keptLog(q));
+    check('and the game starts without a connection', ...await withoutConnection());
+    check('and its screens open', await opens(q));
+    await ctx.close();
+  };
+  await Promise.all([same(), changed(), saving(), gameToo()]);
 }
 
 // A browser that refuses its cache (review C308).

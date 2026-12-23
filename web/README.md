@@ -1617,7 +1617,8 @@ Angular is fetched before the game runs.
   first menu or after an error box. The service worker answers `/app/` from any kept release first, so an old tab still
   opens its screens after a deploy.
   - A new release takes the files with the same names from the older copy. When others are missing, the pointer stays at
-    the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …").
+    the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …"). Not when the new release has another game
+    file: a start removes the older one, and the older copy could no longer start the game. Then the pointer moves at once.
   - A screen the player opens goes into the copy at once. With data saving on nothing is fetched in the background: the
     copy moves without the missing files, and a changed screen opens without a connection only once it was opened.
 - **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a

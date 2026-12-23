@@ -394,6 +394,7 @@ web/build-app.mjs                         npm ci when the lock changed, then ng 
   **A new release must not lose the app's files** (they would go when `tidy()` removes the older copy). None of this uses the connection:
   1. Before the pointer moves, `keepCopyNow` takes every file of `appFiles` that an older release's copy holds into the new one. The name says the contents, and most releases change no screen.
   2. If some are still missing, and the copy in use has all of its own (its kept files.json, `appFiles`), the pointer stays there. The older copy is whole and works. `keepAppFiles` moves it, once it has fetched the rest.
+     Only while the older copy can still start the game: when one of its game files is not in the new release's list, the start has removed it, so the pointer moves at once and the screens' files follow (C317).
   3. When the player opens a screen, `appscreens.js` puts the files it used into the release's copy, from the browser's own cache.
 
   *With data saving on*, `keepAppFiles` fetches nothing, so rule 2 alone would hold the player on an old release's copy for ever. So when its moment comes it moves the pointer without the missing files, and rule 3 brings back the screens the player opens. The price: with data saving on,

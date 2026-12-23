@@ -1481,7 +1481,9 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox, withoutApp = false)
 // on, never while the game loads or saves. They are fetched and not run. ----
 const hasAppScreens = (info) => Boolean(info?.appFiles?.length && document.querySelector('dialog [data-app]'));
 // May the pointer move to this release? First its cache takes the files an older release's copy has: a name says the
-// contents. false: some are missing still, while the copy in use has all of its own, so moving would take screens away.
+// contents. false: some are missing still, while the copy in use has all of its own, so moving would take screens away. Only
+// while that copy can start the game: a start removes the game files its list does not name (pruneCache), and the game goes
+// before a screen (review C317).
 async function appFilesTaken(info, was) {
   if (!hasAppScreens(info)) return true;
   const files = await openCache(`${SHELL}-r-${info.release}`);
@@ -1492,8 +1494,10 @@ async function appFilesTaken(info, was) {
     if (kept) await files.put(url, kept); else missing++;
   }
   if (!missing || !was || was === info.release) return true;
-  const old = await openCache(`${SHELL}-r-${was}`), its = (await (await old?.match('/files.json'))?.json().catch(() => null))?.appFiles ?? [];
+  const old = await openCache(`${SHELL}-r-${was}`), list = await (await old?.match('/files.json'))?.json().catch(() => null), its = list?.appFiles ?? [];
   if (!its.length) return true;
+  const here = new Set(info.files.map(fileUrl));
+  if (!Array.isArray(list.files) || list.files.some((f) => !unusedFile(f.path) && !here.has(fileUrl(f)))) return true;
   for (const url of its) if (!(await old.match(url))) return true;
   return false;
 }
