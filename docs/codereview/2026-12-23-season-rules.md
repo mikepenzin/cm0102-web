@@ -1,0 +1,47 @@
+# Review: claude/season-rules @ 661e1d7f, with claude/ledger-season-rules @ 327096b4 on it
+
+Date: 23 December 2026 (UTC).
+
+**Verdict: not yet. Merge claude/diary-all-nations aec43e15 in first, then I look at the Brazilian titles once more.** Without that merge C278 comes back (below). The rules themselves and the year ledger are right on every real Brazilian save I have. One finding, C281 (P3), is on main already and holds nothing up.
+
+**Read:** web/seasonrules.js, the ledger branch's changes to yearledger.js, yearbook.js, yearcard.js, career.js and review.js, the parts of career.js and savepieces.js that ask the rules, the new text in nine languages.
+
+**Run,** on saves of real games (Brazil, Turkey, England, Scotland: January 2002 to January 2004; Argentina and others: January 2004). Each club of a nation is given a manager who had it all along, up to 199 a run:
+- the ledger alone, and beside the live site's code (deploy/main acfde39b) on one cloud for 8 rounds: Brazil at three pairs of dates, Turkey at one. For Brazil also with managers still in a job, and two new devices merged in both orders;
+- the ledger beside main's code: Brazil and Turkey;
+- Season review against the diary, every club of the save of January 2004 (1,292 finishes);
+- both readers against aec43e15 on the same save, and on one with Argentina and Norway.
+
+**Not run:** the full suites (CI is green on both heads), and the screens by hand.
+
+## What the merge must keep
+
+The branch was made before the fix of C278. On the save of January 2004 it gives Brazil's title of 2003 to Sampaio Corrêa, who finished 13th, and Grêmio lose theirs. aec43e15 gives 2002 to Sampaio Corrêa and 2003 to Grêmio. A trial merge has conflicts in web/seasonrules.js (both branches add it), savepieces.js, review.js and server.mjs, so taking one side whole loses either C278 or the new rules. The diary's "Season review" button (C279) also has to ask for the right one of two leagues in a year: `review()` takes `n` now.
+
+## What is right
+
+- **The ledger, Brazil.** Careers, seasons and titles are right for all managers at all three pairs of dates: alone, after the live page's ledger, and after 8 rounds beside it. Two new devices give the same ledger in either order, and a second read changes nothing.
+- **Season review.** It now has the national league beside the state championship. Each has its own matches: Santos 2001 had 50 in one season, now 23 and 27. The diary has the same seasons, places, halves and trophies for all 1,292 finishes.
+- **The diary.** Unchanged against aec43e15 but for six seasons, all of them C278's.
+- **Other nations.** Season review of the Argentine and Norwegian save: 556 seasons, none different. No slower.
+
+## C281: a title and matches of the spring count twice on the year card, until the next summer (Argentina, Turkey's third level)
+
+- Where: web/yearledger.js, `fill`: `h` is set only when the review is `full`, and `t: partOf(r) && !e.h ? 1 : ...` keeps the older entry.
+- What goes wrong: the live page counts a season from January to December. Its entry for a club whose autumn half has just ended also holds the spring's matches and title. The new page adds the spring as a half of its own, but leaves the older entry as it was, because the autumn's table is not in the save until the summer. The spring is then there twice.
+- Run: a ledger kept by the live page in January 2004, then read by this one. Boca Juniors have two league titles and won one; Racing Club and Platense the same (3 of 49 managers). Turkey, July 2003: 39 of 98 managers have too many matches (Anadolu Üsküdar 75, played 57). Reading again changes nothing. A later save, with the table in it, puts it right: 0 wrong.
+- **main does the same**, so this is not from these branches. In Brazil one club of 162 had it, in matches only, and only at one date.
+- Severity: P3. The live page showed the right number of titles for these managers, and the card is shown now, in December.
+- How sure: certain for the numbers. How many players have such a career I can't tell.
+- Fix: the half's own days are known without the table. When the season is a half and the kept entry has no `h`, take the matches and titles of the half's days, as is done once the table is there.
+
+## Small points (no answer needed)
+
+- Beside **main's** page (the preview's present code) on one cloud, a Brazilian state title can come back twice for a while: 19 of 166 managers after 8 rounds. The next read puts all but one right (Atlético Paranaense). Only an admin's old tab can do this.
+- While the preview runs beside the live site, the live site's own card counts more seasons for a Brazilian career that the preview has read (ABC: 4 becomes 6). Argentina's halves do the same already. It concerns admins' accounts only and ends when everyone has the new page.
+
+## What can a player no longer see or do after it?
+
+Nothing goes, but two things they have seen change, **for the owner to know before everyone gets it:**
+- The year card counts a Brazilian year as one season, where the live page counted the state championship and the national league as seasons of two years. A number can go down: ABC from 4 to 3.
+- A state championship is called by the year it was played in: "2001" where Season review said 2000/01.
