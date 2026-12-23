@@ -79,6 +79,7 @@ def name_end(path, y0):
 
 
 RECORD, TEAM, ROW = 3450, 1573, 73               # of STATS: a match, a side in it, a player's row in that
+FILLED = (287, 429, 1634)                       # places in a record that the game fills (review C322)
 
 
 def unfilled(r):
@@ -137,6 +138,14 @@ def main():
                        set(differ) - {STATS} <= set(LAYOUT_PARTS) and (
                            STATS not in differ or only_unfilled(*(save_files(p)[STATS][0] for p in (off, on)))),
                        ", ".join(differ)))
+        # And only_unfilled itself: three numbers that the game does fill, changed one at a time, are each found.
+        stats, missed = save_files(on)[STATS][0], []
+        for i in FILLED:
+            changed = bytearray(stats)
+            changed[RECORD * 5000 + i] ^= 1
+            if only_unfilled(stats, bytes(changed)):
+                missed.append(str(i))
+        checks.append((f"a changed number of a match in {STATS} is found", not missed, "missed at " + ", ".join(missed)))
     else:
         checks.append(("the three games saved", False, ""))
     for name, ok, note in checks:
