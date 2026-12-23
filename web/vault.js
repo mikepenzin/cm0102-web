@@ -768,8 +768,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   const unwanted = (key) => !lookup(key) && (deleted.has(key) || !(isSave(key) && saving()));
 
   // The versions the storage did not take: file node -> { mtime, size, wait, at, error }. Such a version is written again
-  // only after a wait that grows (2 s to a minute): each try of a large save writes all that fits, and with a round every 2 s
-  // a full disk was written about 45 GB an hour (review C296). At once when something was removed, or in a forced round.
+  // at the next round (a failure can pass), then only after a wait that grows (2 s to a minute): each try of a large save
+  // writes all that fits, and with a try every round a full disk was written about 45 GB an hour (review C296). At once
+  // when something was removed, or in a forced round.
   const refused = new Map();
   const REFUSED_WAIT = [2000, 60000];
 
@@ -810,7 +811,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
           await put(p, { size, mtime, ...parts });
         } catch (e) {
           await sweep().catch(() => {});
-          const wait = Math.min(REFUSED_WAIT[1], no && no.mtime === mtime && no.size === size ? no.wait * 2 : REFUSED_WAIT[0]);
+          const wait = Math.min(REFUSED_WAIT[1], no && no.mtime === mtime && no.size === size ? Math.max(REFUSED_WAIT[0], no.wait * 2) : 0);
           refused.set(node, { mtime, size, wait, at: Date.now() + wait, error: e });
           error ??= e;
           continue;
