@@ -1797,11 +1797,13 @@ Angular is fetched before the game runs.
   another, and `externalDependencies` in `web/app/angular.json` lists it. `test/app.test.js` checks both.
 - **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
   The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
-  made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
-  first one's dialog.
+  made at each opening and taken away when the dialog closes. Several can be there at once: one over another in a dialog of
+  its own, and closing it leads back to the one under it; or two in one dialog, each in its own `data-app` element. Opening
+  again in the same element replaces what was there.
 - **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
   tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
-  browser that cannot read the code. When trying again can help, the line has a Try again button, which opens the same
+  browser too old for it: one that cannot read the code, or one older than the screens are built for in which all files came
+  and the screen broke. When trying again can help, the line has a Try again button, which opens the same
   screen with the same data; the next opening tries again too. The files come by `fetch` before `import()`, because
   Safari never asks again for a script whose import failed. A part that a screen loads later by an `import()` of its own is
   not fetched first: in Safari, one that failed stays away until the page is loaded again.
@@ -1861,7 +1863,7 @@ when they are needed. Only the owner raises a limit.
 | Files of `/app/` fetched before the engine runs, or run before a screen is opened | 0 | `test/app-check.mjs` (CI) |
 | A screen's first opening, all it fetches | 125 kB of brotli | `test/app-size.mjs` (CI) |
 | What the screens share, from the second screen on | 100 kB (95 until 23 December 2026; raised for the preview by the orchestrator, the owner confirms it before the main site; why: `LIMITS` there) | the same |
-| A screen's own files, from the second screen on | 25 kB, and what the plain code it replaces weighed (`REPLACED` there) | the same |
+| A screen's own files, with those only the tabs of its window share (`hub-…`), from the second screen on | 25 kB, and what the plain code it replaces weighed (`REPLACED` there) | the same |
 | Elements left after ten openings | 20 | `test/app-check.mjs` (CI) |
 | The first opening, the processor slowed four times | 600 ms | the author, with `test/app-measure.mjs` |
 | Opening again, slowed so | 200 ms | the same |
