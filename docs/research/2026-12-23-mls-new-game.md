@@ -27,6 +27,18 @@ heap, that byte is the top itself, and the answer was no:
 
 So it is a matter of where the memory lies: the nations and the data decide it, not the MLS.
 
+## Which data sets had it
+
+Each data set of the library started in its own season, all nations, on the engine of the live site of 23 December 2026
+(the native program, a new game each, changing rules on and off):
+
+| Data | Before | With the change |
+|---|---|---|
+| October 2014, October 2021, October 2025 | the box, rules on and off | made, rules on and off |
+| the other 23 of 2001 to 2026 | made, rules on and off | made with rules on (2026 also off) |
+
+The 23 ran with the first commit; the second changes only 2001, run again with both. Another choice of nations moves the memory, so other data sets can have met it too, and these three can have been made.
+
 ## The change
 
 The last byte of the block is tested, as turbo.c and season_intl.c do. The same mistake was in seven places:
