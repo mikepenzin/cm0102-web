@@ -7,9 +7,10 @@
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache>]
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
+import { openingsOf } from './app-size.mjs';
 import { appIn } from '../server.mjs';
 
 const require = createRequire(import.meta.url);
@@ -22,6 +23,10 @@ const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: tru
 
 const browser = await chromium.launch();
 const namesOf = (asked) => asked.map(([f]) => f).join(' ');
+// Which files an opening fetches is the build's choice: they are read from it, never counted here.
+const built = appIn(appDir), opening = openingsOf(Object.fromEntries(built.files.map((f) => [f, readFileSync(join(appDir, f), 'utf8')])), built.main, ['sample', 'sample2']);
+const filesFor = (...names) => new Set([...opening.start, ...opening.screens.filter((s) => names.includes(s.name)).flatMap((s) => [...s.files])].map((f) => `/app/${f}`));
+const eachOnce = (asked, files) => asked.length === files.size && asked.every(([f]) => files.has(f)) && new Set(asked.map(([f]) => f)).size === files.size;
 const keysOf = (p) => p.evaluate(() => window.__sdlKeys);
 const focused = (p) => p.evaluate(() => { const e = document.activeElement; return e?.id ? `#${e.id}` : e?.className || e?.tagName; });
 const isOpen = (p, id = 'sample') => p.locator(`#${id}[open]`).count().then((n) => n === 1);
@@ -49,7 +54,7 @@ async function theScreen() {
   await p.locator('#sample-open').click();
   check('the dialog opens at once, with its title and Close', await isOpen(p));
   await drawn(p);
-  check('the screen comes: the entry, the shared code and the screen\'s own file', asked.length === 3, namesOf(asked));
+  check('the screen comes: the entry, the shared code and the screen\'s own file', eachOnce(asked, filesFor('sample')), namesOf(asked));
   check('nothing in it has the focus', await focused(p) === '#sample', await focused(p));
   check('it stands inside .cm-app in the dialog, and is no longer busy', await p.locator('#sample-body[data-app]:not([aria-busy]) > .cm-app > cm-sample').count() === 1);
   await shot(p, 'list');
@@ -202,7 +207,7 @@ async function theScreen() {
   for (let i = 0; i < 9; i++) await cycle();
   await p.keyboard.press('Escape'); await closed(p);
   check('ten openings leave no more elements than one (20 allowed)', await nodes() - one <= 20, `${one} -> ${await nodes()}`);
-  check('all of it with one fetch of each file', new Set(asked.map(([f]) => f)).size === asked.length && asked.length === 4, asked.length);
+  check('all of it with one fetch of each file', eachOnce(asked, filesFor('sample', 'sample2')), namesOf(asked));
   check('no error on the page', errors.length === 0, errors.join(' | '));
   await ctx.close();
 
