@@ -3,7 +3,10 @@
 23 December 2026 (UTC), by the fourth reviewer (findings from C400). Nine rule options for a new game, off by default, and the Rules tab that greys
 a locked rule. Against origin/main (30b37853).
 
-**Verdict:** not ready. C400 takes two players off a full European squad. It is a small fix; nothing else stands in the way.
+**Verdict (second pass, 5dd6faba):** C400 is Fixed and the merge with main is right. One small finding is left, C406 (P3): the same button, when nobody else can be registered.
+Ready to merge once C406 is answered.
+
+First verdict (922544f4): not ready, for C400.
 
 **Read:** the whole diff of src, tools, tests, docs and web; in the original 0x85a9b0, 0x85aae0, 0x85b020, the registration screen's
 buttons (0x47ade0, 0x47b182, 0x47bbb8), 0x76c120, 0x76d430, 0x90dae0, 0x8d0530, 0x8ceba5, 0x899ea0 at the hooked places.
@@ -60,6 +63,37 @@ with 30 registered (13 clubs of England, Italy and Spain), and puts the states b
 So the first and second registrations were right, and at the third every size from 25 to 30 was short, not only a full squad.
 
 Not run: the registration screen itself, under a person's hand. The wrong line on the news (stage 3 always sends it) is corrected in the note and in squad_rules.py.
+
+### Reviewer, 5dd6faba: Fixed
+Read: `registered` leaves out 4 for `have` and 1 for `before`, as the original's reset does (0x85abc7 to 0x85abd9). `euro-button` in my build of 5dd6faba: all ok, 13 clubs in each of the ten cases,
+30 left from 28, 29 and 30. A computer's club is as before (its player who goes gets 0 and can be picked again).
+
+## C406: with nobody else to register, Auto-pick at the winter registration still takes two out of a squad of 27 to 30
+
+- Where: src/recomp_rt/win/european_squad.c, the wrap of 0x85aae0, after its loop (`if (!best) break;`).
+- What goes wrong: the original marks up to two who are not in its best 25 with 4 before it knows whether anyone can come in (0x85ace2 to 0x85ad4a). With 27 or more registered there
+  are always two such players. When the club has no other player who can be registered, the loop ends at once and the two stay marked: 30 becomes 28.
+- Run: the author's test in my build, with every other player of the club set to not eligible (0x10), or all but one. Squad after OK:
+
+  | Registered before | Nobody else | One other |
+  |---|---|---|
+  | 30 | 28 (13 of 13 clubs) | 29 (10), 28 (3) |
+  | 29 | 27 (15 of 15) | 28 (11), 27 (4) |
+  | 28 | 26 (16 of 16) | 27 (11), 26 (5) |
+  | 27 | 25 (18 of 18) | 26 (13), 25 (5) |
+  | 25 | 23 (4), 24 (1), 25 (15 of 20) | 23 to 26 |
+
+  The author's check counts only clubs with other players to choose from, so it does not see this.
+- What a player notices: a squad of about 30, everybody registered; in the winter they press Auto-pick and OK, and two players are out for the rest of the cup for no one. The row of 25 shows that the original does it
+  now and then; with the option on and a full squad it is every time.
+- Severity: P3 (option on, the button, a squad with at most one player left over; the screen marks the two, and a click takes the mark off, 0x47bc20). How sure: run for the function, read for the button and OK.
+- Fix: when the loop ends short of the target, give the best of those marked 4 their 2 back until the target is reached or none is left. A test: 30 registered and nobody else, 30 stay.
+
+## The merge with main (5dd6faba)
+
+Right. Against git's own merge of 6cd139c2 and 852e91fa only the conflict marks in the nine tables differ. In each table every text of both sides is there with its translation (1912), none lost or changed.
+No src file was changed by both sides. In my build of the merge: 40 days with changing rules and all rules off, and with seven of the new rules on: no error box, saved. In web/: `npm test`, 1407 pass, 0 fail, 7 skipped.
+Not run again: settings-check.mjs and the other browser checks. GitHub has no CI run for this head.
 
 ## The live engine opening a save made with these rules
 
