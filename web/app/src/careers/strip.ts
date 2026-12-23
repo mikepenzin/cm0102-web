@@ -1,6 +1,8 @@
-// A career at a glance: a box a season with the place in it, gold for champions, a dash for a year with no season
-// finished, a space where the club changes. A screen reader gets one sentence with all of it.
-import { Component, input } from '@angular/core';
+// A career at a glance: a box a season with the place in it, the league's trophy for champions, a dash for a year with no
+// season finished, a space where the club changes. The mouse or a tap shows a box's season, league and place (tips.ts). A
+// screen reader gets one sentence with all of it.
+import { Component, afterNextRender, input } from '@angular/core';
+import { fetchTrophies, pictureOf } from './trophies';
 import type { Box } from './types';
 import * as w from './words';
 
@@ -11,13 +13,17 @@ import * as w from './words';
     b { min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--raised); display: grid; place-items: center;
       font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
     .won { background: var(--warn); color: #1a1300; }
+    .cup { padding: 0; background: none; }
+    img { display: block; width: 24px; height: 24px; }
     .none { background: none; border: 1px dashed var(--line-hi); color: var(--muted); }
     .moved { margin-left: 10px; }
   `,
   host: { role: 'img', '[attr.aria-label]': 'w.strip(boxes())', 'data-raw': '' },
-  template: `@for (b of boxes(); track b.year + ':' + $index) {<b [class.won]="!b.gap && b.champions" [class.none]="b.gap" [class.moved]="!b.gap && b.moved">{{ w.box(b) }}</b>}`,
+  template: `@for (b of boxes(); track b.year + ':' + $index) {@let cup = cupOf(b);<b [class.won]="!b.gap && b.champions" [class.cup]="cup" [class.none]="b.gap" [class.moved]="!b.gap && b.moved" [attr.data-tip]="w.place(b)">@if (cup) {<img [src]="cup" alt="">} @else {{{ w.box(b) }}}</b>}`,
 })
 export class Strip {
   readonly boxes = input.required<Box[]>();
   protected readonly w = w;
+  protected readonly cupOf = (b: Box): string | null => (!b.gap && b.champions ? pictureOf(b.comp, true) : null);
+  constructor() { afterNextRender(fetchTrophies); }
 }

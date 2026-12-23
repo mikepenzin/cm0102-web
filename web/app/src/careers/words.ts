@@ -3,7 +3,7 @@
 import { feeText, ordinal } from '/review.js';
 import { seasonText } from '/career.js';
 import { language, t, tn } from '../texts';
-import type { Box, Club, Fact, Half, Milestone, Row, Season, Status, Totals, Unsure, Version, Why } from './types';
+import type { Box, Club, Fact, Half, Milestone, Named, Row, Season, Status, Totals, Unsure, Version, Why } from './types';
 
 const locale = (): string => (language() === 'en' ? 'en-GB' : language());
 export const number = (n: number): string => new Intl.NumberFormat(locale()).format(n);
@@ -18,7 +18,7 @@ export function years(all: number[]): string {
   for (const y of [...new Set(all)].sort((a, b) => a - b)) { const last = runs.at(-1); if (last && y === last[1] + 1) last[1] = y; else runs.push([y, y]); }
   return runs.flatMap(([a, b]) => (a === b ? [season(a)] : b === a + 1 ? [season(a), season(b)] : [`${season(a)} – ${season(b)}`])).join(', ');
 }
-const place = (pos: number): string => (language(), ordinal(pos));
+const at = (pos: number): string => (language(), ordinal(pos));
 
 const SHOWN_CLUBS = 3;
 const NARROW = '\u2060';                 // keeps 2001–2007 in one piece at the end of a line
@@ -54,13 +54,15 @@ export function totalsNote(c: Totals): string {
 }
 
 export const box = (b: Box): string => (b.gap || !b.pos ? '–' : String(b.pos));
+// A box in words: 2005/06: FA Premier League, 1st.
+export const place = (b: Box, league = true): string => (b.gap ? t('{season}: no season finished at a club', { season: season(b.year) })
+  : `${label({ label: season(b.year), half: b.half })}: ${league ? `${b.comp.name}, ` : ''}${b.pos ? at(b.pos) : '–'}`);
 export function strip(boxes: Box[]): string {
-  const places = boxes.map((b) => (b.gap ? t('{season}: no season finished at a club', { season: season(b.year) })
-    : `${label({ label: season(b.year), half: b.half })}: ${b.pos ? place(b.pos) : '–'}`));
-  return t('League places by season: {places}', { places: places.join(', ') });
+  return t('League places by season: {places}', { places: boxes.map((b) => place(b, !b.gap && b.champions)).join(', ') });
 }
 
-export const finish = (s: Season): string => `${s.pos ? `${place(s.pos)}, ` : ''}${s.comp.name} · ${s.club.name}`;
+export const finish = (s: Season): string => `${s.pos ? `${at(s.pos)}, ` : ''}${s.comp.name} · ${s.club.name}`;
+export const won = (comp: Named, league: boolean): string => (league ? `${t('Champions')}: ${comp.name}` : comp.name);
 export function milestone(m: Milestone): string {
   switch (m.kind) {
     case 'title': return t('First league title');
