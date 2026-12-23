@@ -54,6 +54,10 @@ void season_bra_third_text(const BraThirdForm *f, char *out, int size);
  * 0 when a group has fewer clubs than the form needs. */
 int season_bra_third_sizes(const BraThirdForm *f, int season, int n, int *size);
 
+/* The 28 groups of 2003 need 56 clubs, and one table of more than 32 has no dates: with 32 to 55 clubs the season plays the
+ * 16 groups of 2004. NULL: no such form (the real one, or one table). */
+const BraThirdForm *season_bra_third_smaller(const BraThirdForm *f, int n);
+
 /* The places of a ties phase straight after the groups: out[2i] (at home in the first leg) plays out[2i + 1]; a place is
  * group * 8 + (place - 1). Returns the clubs. */
 int season_bra_third_ties(const BraThirdForm *f, const BraThirdPhase *p, int *out);

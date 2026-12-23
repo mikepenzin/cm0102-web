@@ -658,6 +658,14 @@ static int fill_takes(const Club *c, const Division *div, int ncomps, uint32_t c
     if (season_bel_barred(c->at, d->at)) return 0;      /* open item 115: a Belgian U23 side below its first team */
     if (season_esp_barred(c->at, d->at, planned_division)) return 0;      /* items 121, 122: no B or C side in its club's division */
     if (season_tur_groups_tagged(c->at)) return 0;      /* Summer 2002: the first season places it in its group */
+    /* The last resort of a division with nothing below it in the data (move_clubs): a club of any division of the nation that
+     * has no list and no fixed count, whatever its rank. */
+    if (group == 8) {
+        if (c->div < comps || c->div >= comps + (uint32_t)ncomps * COMP_SIZE) return 0;
+        const Division *from = &div[(c->div - comps) / COMP_SIZE];
+        return !from->spare && !from->target && class_size(from->name, moves_season) < 0 &&
+               !season_clubs_reserve_name(win_str(c->at + CLUB_NAME));
+    }
     int t = c->db_div >= comps ? (int)((c->db_div - comps) / COMP_SIZE) : -1;
     int reserve_ok = !season_clubs_reserve_name(win_str(c->at + CLUB_NAME)) || d->missing_reserve;
     /* 0.7.2 slice 3 (D12): groups 2 and 3 take no reserve or B side either. Groups 5 and 6 are groups 2 and 3 with
@@ -1285,6 +1293,17 @@ static void move_clubs(int season)
                     if (kind == 0 && d->tier <= 2 && reserve_places-- <= 0) d->stand_in++;
                 }
             }
+        }
+        /* The data of September 2022 ranks the Russian Premier and First Division below the six zones of the Second Division,
+         * so groups 3 and 7 found no club: a 2008/09 start left the Premier Division with 14, and RusCup::select_entrants
+         * 0x7e99a0 wants 48 clubs of both and stopped the new game at rus_cup..cpp 78 (0x7e93cf). */
+        for (int pick; whole && d->below < 0 && now < d->want &&
+                       (pick = best_fill(club, count, div, ncomps, comps, d, 8, spare1, spare2, cup_pool_nation)) >= 0;
+             now++) {
+            fprintf(stderr, "recomp: club moves: %s takes %.50s of a division with no list\n", d->name,
+                    win_str(club[pick].at + CLUB_NAME));
+            club[pick].div = d->at;
+            d->filled_lower++;
         }
         d->open = d->want - now;
         if (now < d->want) {

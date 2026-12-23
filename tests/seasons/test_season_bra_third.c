@@ -81,6 +81,15 @@ int main(int argc, char **argv)
     season_bra_third_sizes(season_bra_third_form(2012), 2012, 21, size);
     same("2013 group A", size[0], 11);
     same("too few", season_bra_third_sizes(season_bra_third_form(2002), 2002, 50, size), 0);
+    /* 2003 with the 33 clubs that the data of 2023 has: one table has no dates, so the 16 groups of 2004. */
+    const BraThirdForm *f28 = season_bra_third_form(2002), *small = season_bra_third_smaller(f28, 33);
+    same("33 clubs take 16 groups", small ? small->groups : 0, 16);
+    same("they hold them", small && season_bra_third_sizes(small, 2002, 33, size), 1);
+    same("the first group", size[0], 3);
+    same("32 too", season_bra_third_smaller(f28, 32) == season_bra_third_form(2003), 1);
+    same("31 play one table", season_bra_third_smaller(f28, 31) == NULL, 1);
+    same("56 play the real form", season_bra_third_smaller(f28, 56) == NULL, 1);
+    same("no smaller form of 16 groups", season_bra_third_smaller(season_bra_third_form(2003), 20) == NULL, 1);
     if (!failed) printf("ok\n");
     return failed;
 }

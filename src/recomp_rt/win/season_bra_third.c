@@ -185,7 +185,9 @@ static const BraThirdForm *form_for(const BraThirdForm *f, int season, int n)
     int size[BRA_THIRD_GROUPS_MAX];
     if (!f) return NULL;
     if (f->groups == 1) return n >= f->through ? f : &PLAIN;
-    return season_bra_third_sizes(f, season, n, size) ? f : &PLAIN;
+    if (season_bra_third_sizes(f, season, n, size)) return f;
+    const BraThirdForm *smaller = season_bra_third_smaller(f, n);
+    return smaller ? smaller : &PLAIN;
 }
 
 /* 1 for the class's form of a season made by an older build (11 stages from the constructor 0x42d330, a table of 7). */
@@ -202,6 +204,9 @@ static const BraThirdForm *form_of(uint32_t self)
     /* The plain table: no stage, and a table that is no group of the form. */
     if (f->groups > 1 && stage_now(self) < 0) return &PLAIN;
     if (f->groups == 1 && clubs_of(self) < f->through) return &PLAIN;
+    /* +0x2c is the count of groups at the start and only grows: 28 or more in the form of 28, at most 20 in the smaller. */
+    const BraThirdForm *smaller = season_bra_third_smaller(f, f->groups * f->through - 1);
+    if (smaller && (int32_t)rd32(g_mem, self + COMP_STAGE_COUNT) < f->groups) return smaller;
     return f;
 }
 
@@ -374,7 +379,9 @@ static const BraThirdForm *new_form(uint32_t self, int *season)
         uint32_t c[MAX_CLUBS];
         return form_for(f, *season, division_clubs(rd32(g_mem, self + COMP_RECORD), c, MAX_CLUBS));
     }
-    return (int32_t)rd32(g_mem, self + COMP_STAGE_COUNT) == f->groups ? f : &PLAIN;
+    int groups = (int32_t)rd32(g_mem, self + COMP_STAGE_COUNT);
+    const BraThirdForm *smaller = season_bra_third_smaller(f, f->groups * f->through - 1);
+    return groups == f->groups ? f : smaller && groups == smaller->groups ? smaller : &PLAIN;
 }
 
 void o_0042dc90(void);
