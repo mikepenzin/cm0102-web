@@ -657,6 +657,15 @@ function staffState(game, row) {
 }
 // A contract's offset in contract.dat by its row, or undefined.
 const contractAt = (c, r) => (c && r >= 0 && r < c.n ? c.start + r * CONTRACT_SIZE : undefined);
+// The club and the end of a staff row's main contract and of his loan, { main, loan }, each { club, end, reserve } or null (the
+// Squad planner, planner.js). On loan, the row's own club (+0x39) is the one he plays at (sign_loan_contract 0x4d041f,
+// written at 0x53c136), and the main contract's club the one he belongs to (end_loan 0x4d0ab5..0x4d0ad0 sends him back there),
+// where he is in the reserves again when the main contract says so (reserve: +0x35 bit 0x40, set at 0x4d039e, read at 0x4d0ae3).
+export function contractClubs(game, row) {
+  const c = contractsOf(game), st = staffState(game, row);
+  const of = (o) => (o === undefined ? null : { club: c.dv.getInt32(o + 4, true), end: readDate(c.b, o + 0x2d), reserve: (c.b[o + 0x35] & 0x40) !== 0 });
+  return { main: of(st ? contractAt(c, st.main) : c?.at.get(row)), loan: of(st ? contractAt(c, st.loan) : undefined) };
+}
 // injury.dat: 31 bytes a staff id; fitness +0x08, match condition +0x0a (0..10000), fatigue +0x0c (`Injury::get_condition`
 // 0x62c590; the words of the profile from fatigue, 0x875efc..: above 1,225 exhausted, below -750 lacking match practice
 // when he has played under 10 games).
