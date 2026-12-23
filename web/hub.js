@@ -34,6 +34,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
   const tell = (what) => { for (const fn of [...told]) fn(what); };
 
   let kind = null, name = null, model = null, opening = 0;       // opening: of the file that counts
+  let open = null, written = 0;                                  // file()'s answer, one object for each opening; how often it was saved
   let edited = new Set(), backedUp = false, count = 0;
   let clubs = null, nations = null;                              // a data set's, for its players' form
   let lists, manager = null, reading = null;                     // lists: undefined until read, null when the save has none
@@ -41,6 +42,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
 
   function begin(kind_, name_) {
     kind = kind_; name = name_; model = null; opening++;
+    open = null; written = 0;
     edited = new Set(); since = null; backedUp = false; count = 0;
     clubs = nations = null;
     lists = kind === 'save' ? undefined : null; manager = null; reading = null;
@@ -56,8 +58,20 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
   // ---- Changes: written into the model at once, and counted here by a key until the file is saved. ----
   // since: the keys touched while a save is being written, whose file does not have them: not saved yet when it is there.
   let since = null, writing = null;                              // writing: the model whose file is being written
-  function change(key) { edited.add(key); since?.add(key); tell('changes'); }
+  // With no file open there is nothing to change: a tab's late work after Close.
+  function change(key) { if (!model) return; edited.add(key); since?.add(key); tell('changes'); }
   function unchange(key) { edited.delete(key); since?.add(key); tell('changes'); }
+  // Asked before a value is changed; the answer is called once the value is back as it was. No change is left then, or one to
+  // save: when there was one before, or the file was written meanwhile and has the other value. true: something to save.
+  function undoOf(key) {
+    const before = edited.has(key), at = written, m = model;
+    return () => {
+      if (model !== m) return false;
+      const left = before || at !== written || since !== null;
+      if (left) change(key); else unchange(key);
+      return left;
+    };
+  }
   // A change that is taken back by doing it again (a star): back as it was, none.
   function flip(key) {
     for (const keys of [edited, since]) if (keys && !keys.delete(key)) keys.add(key);
@@ -149,6 +163,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     if (!model || writing === model) return;
     const m = model, file = name;
     writing = m;
+    tell('changes');
     say(kind === 'set' ? () => t('Writing the data set…') : () => t('Writing the game file…'));
     await later();
     try {
@@ -202,7 +217,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     log(`page: ${file}: ${changed} player(s) edited`);
     if (model === m) {
       const running = isRunning();
-      edited = since; since = null;
+      edited = since; since = null; written++;
       say(() => tn(changed, {
         one: 'Saved: {n} player changed in {name}. The file as it was is in Saved games, Older copies.',
         other: 'Saved: {n} players changed in {name}. The file as it was is in Saved games, Older copies.',
@@ -284,11 +299,12 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
   function playerWritten(row) { if (index) scoutUpdate(index, model, row); }
 
   // The members the player's and staff's forms need beyond the list's tables, read once (SaveGame.loadMore). now: read
-  // already, or a file without them. A save whose tables do not come counts as read: the forms go without.
+  // already, or a file without them. A save whose tables do not come counts as read: the forms go without. true: they are there.
   function readMore() {
-    if (kind !== 'save' || !model) return Promise.resolve();
+    if (kind !== 'save' || !model) return Promise.resolve(false);
     const m = model;
-    more ??= { now: false, read: m.loadMore().catch((e) => log(`page: the player details of the save were not read: ${e.message}`)).then(() => { if (model === m) more.now = true; }) };
+    more ??= { now: false, read: m.loadMore().then(() => true, (e) => { log(`page: the player details of the save were not read: ${e.message}`); return false; })
+      .then((there) => { if (model === m) more.now = true; return there; }) };
     return more.read;
   }
 
@@ -321,7 +337,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
   return {
     on(fn) { told.add(fn); return () => told.delete(fn); },
     // The open file, or null while there is none or it is still read. kind 'save': model is a SaveGame; 'set': a DataSet.
-    file: () => (model ? { kind, name, model } : null),
+    file: () => (model ? open ??= { kind, name, model } : null),
     get kind() { return kind; }, get name() { return name; }, get model() { return model; },
     openSave, openSet, playersOf, save,
     close() { begin(null, null); },
@@ -330,7 +346,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     clubsChanged() { clubs = model.clubs(); tell('changes'); },
 
     say, said: () => said && { text: typeof said.text === 'function' ? said.text() : said.text, bad: said.bad },
-    changes: () => edited.size, get writing() { return writing !== null && writing === model; }, isChanged: (key) => edited.has(key), change, unchange,
+    changes: () => edited.size, get writing() { return writing !== null && writing === model; }, isChanged: (key) => edited.has(key), change, undoOf,
 
     readLists, get lists() { return lists ?? null; }, get listsRead() { return lists !== undefined; }, manager: () => manager, setManager, managerName,
     // The save's human managers: [{ id, name, club }], club its id or null.

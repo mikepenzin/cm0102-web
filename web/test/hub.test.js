@@ -30,10 +30,11 @@ test('a save opens, and its line and its count of changes are told', async () =>
   assert.equal(await opening, true);
   assert.equal(hub.file().model.players().length, 2);
   told.length = 0;
+  const undo = hub.undoOf(0);
   raise(hub, 0, 150);
   hub.change('club:0'); hub.change('club:0');
   assert.deepEqual([hub.changes(), hub.isChanged(0), hub.isChanged(1), hub.isChanged('club:0')], [2, true, false, true]);
-  hub.unchange(0);
+  assert.equal(undo(), false);
   assert.equal(hub.changes(), 1);
   assert.ok(told.every((x) => x === 'changes') && told.length === 4);
   hub.close();
@@ -172,4 +173,59 @@ test('the Scout\'s players are read once, and a changed one again', async () => 
   raise(hub, 0, 77);
   hub.playerWritten(0);
   assert.equal(a.ca[a.at.get(0)], 77);
+});
+
+// Review C331: the value goes back, but the file has the change by then.
+test('a change taken back: none left before a save, and a change to save once the file has it', async () => {
+  const { FS, hub, readBack } = await make();
+  await hub.openSave('One.sav');
+  const was = hub.model.read(0), back = (undo) => { hub.model.write(0, was); return undo(); };
+  let undo = hub.undoOf(0);
+  raise(hub, 0, 150);
+  assert.deepEqual([back(undo), hub.changes()], [false, 0]);
+  raise(hub, 0, 150);
+  await hub.save();
+  assert.deepEqual([back(undo), hub.isChanged(0)], [true, true]);
+  await hub.save();
+  assert.deepEqual([(await readBack()).read(0).ca, hub.changes()], [was.ca, 0]);
+  // One that was there before stays; and one taken back while the file is written is still to save.
+  raise(hub, 0, 140);
+  assert.deepEqual([hub.undoOf(0)(), hub.changes()], [true, 1]);
+  await hub.save();
+  undo = hub.undoOf(0);
+  raise(hub, 0, 130);
+  const write = FS.writeFile;
+  let said = null;
+  FS.writeFile = (path, data) => { if (!path.includes('/backups/')) said ??= undo(); write(path, data); };
+  await hub.save();
+  assert.deepEqual([said, hub.changes()], [true, 1]);
+});
+
+test('the writing is told at its start and its end, for the Save button (C332)', async () => {
+  const { hub } = await make(), seen = [];
+  await hub.openSave('One.sav');
+  raise(hub, 0, 150);
+  hub.on((what) => { if (what === 'changes') seen.push(hub.writing); });
+  await hub.save();
+  assert.deepEqual([seen[0], seen.at(-1)], [true, false]);
+});
+
+test('with no file open nothing counts as a change; one file is one object; more() says whether the tables came (C334)', async () => {
+  const { hub } = await make();
+  hub.change('plan:1');
+  assert.equal(hub.changes(), 0);
+  await hub.openSave('One.sav');
+  const one = hub.file();
+  hub.change('plan:1');
+  assert.equal(hub.file(), one);
+  assert.equal(await hub.more(), true);
+  await hub.openSave('One.sav');
+  assert.notEqual(hub.file(), one, 'opened again: another one, so a tab can tell');
+  hub.model.loadMore = () => Promise.reject(new Error('no room'));
+  assert.deepEqual([await hub.more(), hub.hasMore], [false, true]);
+  await hub.openSet('Mine');
+  assert.equal(await hub.more(), false);
+  hub.close();
+  hub.change(1);
+  assert.equal(hub.changes(), 0);
 });

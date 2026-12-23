@@ -196,10 +196,18 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // ---- The home: what can be edited ----
 
+  // The file closed: what the plain tabs hold of it goes too, or the save stays in memory beside the game.
+  function letGo() {
+    nationsOf = leaguesOf = null;
+    form.onchange = form.oninput = form.onclick = null;
+    form.innerHTML = '';
+    current = null; clubShown = null; staffShown = null;
+  }
   function showHome() {
     onActivity(null);
     closeScreen();
     hub.close();
+    letGo();
     current = null;
     title.textContent = t('Squad Hub');
     fileLabel.textContent = '';
@@ -982,13 +990,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
         $('editor-shortlist').onclick = () => toggleListed(row);
         $('editor-scoutreq').onclick = () => toggleAsked(row);
       }
-      const was = f, wasEdited = hub.isChanged(row);
+      const was = f, undo = hub.undoOf(row);
       $('editor-reset').onclick = () => {
         try { model.write(row, was); } catch { /* as it was read: it writes */ }
-        if (!wasEdited) hub.unchange(row);
+        const left = undo();                          // the file was saved since: it still has the change
         hub.playerWritten(row);
         show(row);
-        say(() => t('{name} is as he was.', { name: playerName(x) }));
+        say(() => (left ? t('{name} is as he was. Save the game file to keep the changes.', { name: playerName(x) }) : t('{name} is as he was.', { name: playerName(x) })));
       };
       // A change counts when its field is left (the change event), as in any form: no Apply to find.
       form.onchange = (e) => { if (e.target.closest('[data-f]')) apply(row); };
@@ -1210,12 +1218,14 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   $('editor-back-game').hidden = !backToGame;
   $('editor-back-game').onclick = () => {
     if (hub.changes() && !confirm(tn(hub.changes(), { one: '{n} player changed and not saved. Close without saving?', other: '{n} players changed and not saved. Close without saving?' }))) return;
+    closeScreen();
     hub.close();
+    letGo();
     backToGame?.();
   };
   // Escape and the Close button alike: nothing stays open behind the dialog, its memory neither. The event comes late, when
   // another file may be open already.
-  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); });
+  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); letGo(); });
   dialog.addEventListener('cancel', (e) => { if (hub.changes()) { e.preventDefault(); $('editor-close').click(); } });
   // A new language: what the open editor shows, drawn again. An Angular tab does it itself.
   onLanguage(() => {
