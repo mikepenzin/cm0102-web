@@ -3,8 +3,7 @@
 23 December 2026 (UTC), by the fourth reviewer (findings from C400). Nine rule options for a new game, off by default, and the Rules tab that greys
 a locked rule. Against origin/main (30b37853).
 
-**Verdict (second pass, 5dd6faba):** C400 is Fixed and the merge with main is right. One small finding is left, C406 (P3): the same button, when nobody else can be registered.
-Ready to merge once C406 is answered.
+**Verdict (third pass, 205483f7):** ready to merge. C400 and C406 are Fixed, and both merges with main are right.
 
 First verdict (922544f4): not ready, for C400.
 
@@ -94,6 +93,10 @@ Fixed in c0e7913a, as proposed: when nobody is left who can be registered, the b
 
 Test first: `euro-button` now plays the winter registration also with nobody else to register and with one other (the rest not eligible, 0x10), from 23 and 25 to 30.
 12 of these 14 cases failed on the old code. Now each ends at the number before plus the others, 30 at most, for all 13 clubs; the ten older cases are as they were.
+
+### Reviewer, 205483f7: Fixed
+Read: when nobody can come in, the loop goes on with the players marked 4 and gives them 2, best ability first, up to the target; a computer's club has no 4, so nothing changes there. `euro-button` in my build
+of 205483f7: all ok, 24 cases of 13 clubs. The merge 1cd4267b (main at 3f66e51a): against git's own merge only the conflict marks in the nine tables are gone. ctest season_part passes; `npm test` in web/: 1414 pass, 0 fail, 7 skipped.
 
 ## The merge with main (5dd6faba)
 
