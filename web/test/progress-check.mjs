@@ -224,6 +224,37 @@ const notStored = () => inPage('a phone, a save not stored yet', PHONE, {}, asyn
   check('a phone does not copy a save that is only in the game', /not here any more, or it is not stored yet/.test(await says(p, '#editor-progress [role="alert"]', /stored/)), await text(p, '#editor-progress'));
 });
 
+// --measure: how long the tab takes to open, by the budget of the Angular screens (app-measure.mjs; alone on the machine, not in CI):
+// phone size, the processor slowed four times, five fresh visits; from the click to the frame that shows the tab.
+if (process.argv[2] === '--measure') {
+  const open = () => new Promise((done) => {
+    let stop = 0, last = performance.now(), going = true, shown = 0;
+    const beat = new MessageChannel(), from = last;
+    beat.port1.onmessage = () => { const now = performance.now(); stop = Math.max(stop, now - last); last = now; if (going) beat.port2.postMessage(0); };
+    beat.port2.postMessage(0);
+    document.getElementById('editor-tab-progress').click();
+    const look = () => {
+      const here = (q) => document.querySelector(`#editor-progress ${q}`);
+      if (!shown && here('.cm-app hub-progress > *')) { shown = -1; requestAnimationFrame(() => setTimeout(() => { shown = performance.now() - from; })); }
+      if (shown > 0 && here('pg-row')) { const all = performance.now() - from; setTimeout(() => { going = false; document.getElementById('editor-tab-players').click(); setTimeout(() => done({ shown, all, stop }), 300); }, 50); } else requestAnimationFrame(look);
+    };
+    look();
+  });
+  const seen = [];
+  for (let i = 0; i < 5; i++) await inPage('a visit', { ...devices['iPhone 15'], reducedMotion: 'reduce' }, { stored: true }, async (p) => {
+    await p.waitForTimeout(1000);
+    await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    seen.push([await p.evaluate(open), await p.evaluate(open)]);
+  });
+  const said = (what, xs, limit) => { const [low, , mid, , top] = xs.map(Math.round).sort((a, b) => a - b); if (limit) check(`${what}: ${mid} ms (${low} to ${top}), limit ${limit}`, mid <= limit); else console.log(`     ${what}: ${mid} ms (${low} to ${top})`); };
+  said('the tab, first opening', seen.map((x) => x[0].shown), 600);
+  said('opening it again', seen.map((x) => x[1].shown), 200);
+  said('the longest stop of the page at the first opening', seen.map((x) => x[0].stop), 400);
+  said('the players compared (small test saves), first opening', seen.map((x) => x[0].all));
+  await browser.close();
+  await site.close?.();
+  process.exit(ok ? 0 : 1);
+}
 const only = process.argv[2];                    // one part alone: its place, 0 to 4
 const parts = [[legend, phone], [hidden, none, alone], [() => locked('free', 'a Free player', /Become a Club Legend/), () => locked('out', 'signed out', /Sign in/), open], [notStored, sweep], ['de', 'fr', 'nl'].map(fits)];
 for (const [i, group] of parts.entries()) if (only === undefined || i === Number(only)) await Promise.all(group.map((f) => f()));
