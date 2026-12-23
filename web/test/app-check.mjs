@@ -110,6 +110,7 @@ try {
   await p.waitForSelector('.sample-more');
   await p.locator('.sample-more').first().click();
   await p.waitForSelector('.cm-app .cdk-overlay-container .sample-ask');
+  await p.waitForFunction(() => document.activeElement.closest('[role="menu"]'));   // Material gives it the focus some ms after it is drawn: sooner than a player's next key
   check('a menu opens inside the screen, where a modal dialog lets it live', true);
   await shot(p, 'menu');
   await p.keyboard.press('Escape');
