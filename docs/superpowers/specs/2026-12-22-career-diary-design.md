@@ -528,9 +528,10 @@ phone it wraps.
 
 **The picture,** 1200×675, in Season review's colours: years, number of seasons, manager, the last three clubs, titles
 and cups (left out at none), the strip with years, wins, best scorer, cm0102.app. Up to 11 seasons: one row. More: two
-rows of smaller boxes (`picture-long.png`), and without years from 40 on. More than 60: the last 60, "the last 60
-seasons" beside the number. A long name shrinks to fit, as in Season review. The wins are left out if a season's results
-are unknown. The best scorer is left out unless certain: their goals must be more
+rows of smaller boxes (`picture-long.png`), and without years from 40 on. More than 60: the last 60, ", the last 60 shown" beside the
+number. A long name shrinks to fit, as in Season review. The wins and the cups are left out while
+`totals.sure` is false: a season not read could hold one more cup, and a final played again one less. The league titles
+always stay. A club managed twice is named once. The best scorer is left out unless certain: their goals must be more
 than the second scorer's and all *missing* goals of the career together (C249: the second may have retired before one of
 the seasons was read).
 
@@ -543,6 +544,15 @@ of `season-review`; anything else works as today.
 How the server tells them apart: the owner's object (`shares/users/<sub>/<ms>-<id>`), empty for a season, holds the word
 `career` for a career. Its size is in the store's list, so nothing more is read. The key stays as it is, so account
 deletion finds both kinds, also on a live server that is older than the preview.
+
+**That older server must not run beside this one for long** (found while it was built). It counts every object under the
+account's prefix and keeps the newest 100 of all of them. With the key unchanged nothing can hide a career from it: with
+60 shared careers, the 41st season shared on the live site removes the oldest career's link (tried with both versions on
+one store). Under 100 links in all, nothing goes. So `web/shares.mjs` goes to the live site before careers can be shared
+on the preview; it changes nothing there, as no page sends `kind=career` yet.
+
+While `features.js` does not know `career-diary`, only a Club Legend can make a career's link. The page's log names a
+shared career by its code: no name, and no link, because the link shows the name.
 
 **Texts** (English; the build adds the nine others with the skill `web-languages`): as in the mockups. The shared text:
 "🏆 2 titles and 4 cups in 8 seasons: Tom Hartley at Leeds United and Real Betis." and Season review's second line.
@@ -609,7 +619,9 @@ in one row must fit in ten languages, or wrap as they do now on a phone.
 ```js
 mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining, openReview, share, toast })
 // -> { show(), hide(), destroy() }   nothing is asked before closing: a note being written is already kept (section 5)
-// openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career), save(career), copy(career) }
+// openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career, { still, onLink }), save(career), copy(career) }
+//   = createCareerShare({ log, toast }) of diarycard.js. still(): the player still sees this picture, else a link that comes
+//   late is not used; onLink(url): write text(career) again, it has the link now
 // diary (diarybook.js). Everything that answers at once answers from what is kept; after await diary.ready.
 diary.list()                                  // [row], last played first
 diary.career(id, tip?)                        // the career, or null (removed, or another account's)
