@@ -41,6 +41,12 @@ found unreadable only when the zip is made, so there the line, not the count, sa
 gets the tab's save too, and names what is left out in a toast. Tests that failed first: install-check "saves the storage
 lacks" (both cases, before and while the game runs) and a component test.
 
+More of it in b89134a8, after the orchestrator's word that Download all must always say what is missing and why: a storage
+that did not answer is said ("saves that are only there may be missing from the zip"; install-check, "a storage that does not
+answer"), and so is more than one zip, of which a browser can drop one (not run: it takes more than 3.5 GB). Saved games' own
+Download all now names the saves that the browser could no longer read at the start, which are not in its folder (page-check,
+"Download all gives the others and names the one it lacks"). These were written with their tests, not after a failing one.
+
 ## C416: the sheet sends a player to Databases with a zip that is read into memory whole
 
 - Where: web/app/src/install/install.ts ("Your data sets are in the zip too, in the folder Databases: add them in Saved games, Databases."); web/setspanel.js:72, `new Uint8Array(await f.arrayBuffer())`.
