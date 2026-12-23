@@ -2616,6 +2616,12 @@ Design, measurements and the checks: `docs/web-port/memory-reserve.md` (section 
   below 256 MB. Past that (a long game of every league) the desktop and 0.8.1 cross 0x80000000 and this layout does
   not, as the original never did: such a game goes another way from then. The lowest place, 0x24000000, would
   start at 704 MB and send large games another way.
+- To compare a browser save with a desktop save: the bytes differ although the game is the same, because a save holds
+  addresses. Use `tools/research/memory-reserve/compare_layouts.py`, and run the desktop build from a game folder with
+  a short path (`/tmp/g`). The game keeps the folder's path in its memory: a long path makes that block larger, and
+  every address after it moves by a few bytes more (48 with a path of 46 characters). Checked on 23 December 2026: a
+  new game of England, 14 days, with every rule option off and with nine on. With the short path the saves differ in
+  19,553 and 19,562 moved addresses and the folder's name, nothing else.
 - The page asks the browser for those 896 MB before it downloads anything (`memcheck.js`), in a Worker that is ended
   as soon as it has answered, so the check's memory never lives beside the engine's.
 - The engine's own data and malloc heap have 240 MB (0x01000000 to 0x10000000). A game with changing rules holds
