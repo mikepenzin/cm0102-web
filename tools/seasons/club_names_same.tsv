@@ -15,7 +15,7 @@ Argentina	Guillermo Brown de Puerto Madryn | Guillermo Brown | CSA Guillermo Bro
 Argentina	Juventud Unida Universitario | Club Atlético Juventud Unida Universitario | Juventud Unida University
 Argentina	Juventud Unida de Gualeguaychú | CD Juventud Unida (Gualeguaychú)
 Argentina	Mitre (Santiago del Estero) | Club Atlético Mitre | Atlético Mitre (Santiago del Estero)
-Argentina	Sacachispas Fútbol Club | Club Deportivo Sacachispas | Sacachispas | Sacachispas F.C. | Sacachispas FC
+Argentina	Sacachispas Fútbol Club | Sacachispas | Sacachispas F.C. | Sacachispas FC
 Argentina	Sportivo Desamparados | Club Sportivo Desamparados (SJ)
 Argentina	Talleres de Remedios de Escalada | Club Atlético Talleres de Remedios de Escalada
 Argentina	Central Norte | Club Atlético Central Norte
@@ -23,8 +23,6 @@ Argentina	Club Atlético Alvarado | Alvarado de Mar del Plata
 Argentina	Club Atlético Colegiales (Argentina) | Club Atlético Colegiales
 Argentina	Club Atlético San Telmo | San Telmo
 Argentina	Deportivo Madryn | Deportivo Madryn (Puerto Madryn)
-Belgium	KSK Beveren | SK Beveren
-Belgium	KSV Roeselare | SK Roeselare | SK Roeselare-Daisel
 Belgium	KV Turnhout | KFC Turnhout | Turnhout
 Belgium	Seraing | Seraing United | FC Seraing
 Belgium	Beringen-Heusden-Zolder | K. Beringen-Heusden-Zolder
@@ -40,7 +38,6 @@ Brazil	CRB | Clube de Regatas Brasil (AL)
 Brazil	Clube Atlético Bragantino | Red Bull Bragantino | Clube Atlético Bragantino (SP)
 Brazil	Duque de Caxias Futebol Clube | Duque de Caxias Futebol Clube (RJ)
 Brazil	Esporte Clube Santo André | EC Santo André | Esporte Clube Santo André (SP) | Santo André
-Brazil	Esporte Clube XV de Novembro (Piracicaba) | EC XV de Novembro
 Brazil	Guaratinguetá Futebol Ltda | Guaratinguetá Futebol Ltda. (SP) | Americana Futebol Ltda.
 Brazil	Luverdense Esporte Clube | Luverdense EC (MT) | Luverdense EC
 Brazil	Mogi Mirim Esporte Clube | Mogi Mirim Esporte Clube (SP)
@@ -64,7 +61,7 @@ Brazil	Salgueiro Atlético Clube | Salgueiro Atlético Clube (PE)
 Brazil	Sociedade Esportiva e Recreativa Caxias do Sul | S.E.R. Caxias do Sul (RS)
 Croatia	GOŠK Dubrovnik | NK GOSK - Dubrovnik 1919 | NK GOSK Dubrovnik
 Croatia	Inker Zaprešić | NK Inter Zapresic | Inter Zapresic
-Croatia	Istra 1961 | NK Istra | NK Istra 1961 | NK Istra 1961 Pula
+Croatia	Istra 1961 | NK Istra 1961 | NK Istra 1961 Pula
 Croatia	Junak | NK Junak
 Croatia	Karlovac | Karlovac 1919 | NK Karlovac | NK Karlovac 1919
 Croatia	Lokomotiva | NK Lokomotiva
@@ -107,7 +104,6 @@ Finland	Ilves | FC Ilves Tampere
 Finland	TP-47 | TP-47 Tornio
 Finland	GBK | Gamlakarleby BK
 Finland	OPS | OPS Oulu
-Finland	PK-35 | PK-35 Vantaa
 Finland	SalPa | SalPa Salo
 Finland	VG-62 | VG-62 Naantali
 France	AC Arles-Avignon | Athletic Club Arles | Athlétic Club Arlésien
@@ -121,7 +117,7 @@ France	Chamois Niortais FC | Chamois Niortais F.C. | Niort | FC Chamois Niort | 
 France	Châteauroux | LB Châteauroux | La Berrichonne de Châteauroux
 France	Clermont | Clermont Foot 63 | Clermont Foot Auvergne 63
 France	Créteil | US Créteil Football
-France	Dijon | FC Dijon | FCO Dijon | Dijon FCO
+France	Dijon | FCO Dijon | Dijon FCO
 France	FC Sète | Sporting Club Sétois
 France	Gazélec Ajaccio | Gazélec FCO Ajaccio | Gazélec Football Club Olympique Ajaccio
 France	Istres | Istres Football Club | Istres Ouest Provence
@@ -152,7 +148,6 @@ Greece	Niki Volos | GS Niki Volou
 Greece	Olympiacos Volos | AS Olympiacos Volos 1937
 Greece	Rodos | AS Rhodos
 Greece	Vyzas | AGS Vyzas Megaron
-Greece	Sparta | Sparti | AO Sparti | AE Sparti | AO Spartis
 Holland	HFC Haarlem | Haarlem
 Holland	Jong Utrecht | Jong FC Utrecht
 Italy	AlbinoLeffe | UC AlbinoLeffe
@@ -173,7 +168,6 @@ Japan	Kagoshima United | Kagoshima
 Northern Ireland	Newry Town | Newry City | Newry City AFC | Newry City FC
 Northern Ireland	Queen's University | Queen's University Belfast
 Norway	Bærum | Baerum SK
-Norway	Florø | Florö IL
 Norway	Lyn | FK Lyn | Lyn Oslo
 Norway	Løv-Ham | IL Løv/Ham
 Norway	Nybergsund | Nybergsund IL
@@ -220,7 +214,6 @@ Poland	Pogoń Grodzisk Mazowiecki | GKS Pogon Grodzisk Mazowiecki
 Poland	Pogon Szczecin | MKS Pogon Szczecin
 Poland	Polonia Bytom | KS Polonia Bytom
 Poland	Polonia Warsaw | Polonia Warszawa | KS Polonia Warszawa | KSP Polonia Warszawa | MKS Polonia Warszawa
-Poland	RKS Radomsko | RKS 1979 Radomsko
 Poland	Radomiak Radom | RKS Radomiak 1910 Radom
 Poland	Rozwój Katowice | Rozwoj Katowice
 Poland	Ruch Radzionków | KS Ruch Radzionków
@@ -246,7 +239,6 @@ Portugal	Feirense | CD Feirense
 Portugal	Felgueiras | Futebol Clube de Felgueiras 1932
 Portugal	Freamunde | SC Freamunde
 Portugal	Leixões | Leixões SC
-Portugal	Marco | AD Marco 09 | Associação Desportiva de Marco de Canaveses 09
 Portugal	Nacional | CD Nacional
 Portugal	Naval 1º Maio | Naval 1º de Maio
 Portugal	Olivais e Moscavide | C.D. Olivais e Moscavide | CD Olivais e Moscavide
@@ -282,12 +274,9 @@ Sweden	Jönköping Södra | Jönköpings Södra IF
 Sweden	AIK | Allmänna Idrottsklubben
 Sweden	Ljungskile | Panos Ljungskile SK
 Sweden	Nordic United | United IK Nordic
-Turkey	Bucaspor | 1928 Bucaspor | Bucaspor 1928
-Turkey	Yozgatspor | Yozgatspor 1959 FK
 Turkey	Iğdır | 76 Igdir Belediye Spor
 United States	Houston Dynamo | Houston Dynamo FC
 Wales	Barry Town | Barry Town United | Barry Town United FC
-Wales	Flint Town United | Fflint Town United
 Wales	Llanelli | Llanelli Town | Llanelli Town AFC
 Wales	Porthmadog | Porthmadog FC
 Wales	Airbus UK | Airbus UK Broughton FC
