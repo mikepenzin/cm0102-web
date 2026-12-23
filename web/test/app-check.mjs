@@ -5,7 +5,7 @@
 // and what ten openings leave; a file that does not come, another release on the server, and the files in the background
 // for a start without a connection.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
-// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, dataSaving>]
+// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache>]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -73,6 +73,7 @@ async function theScreen() {
   await p.waitForSelector('.sample-more');
   await p.locator('.sample-more').first().click();
   await p.waitForSelector('.cm-app .cdk-overlay-container .sample-ask');
+  await p.waitForFunction(() => document.activeElement.closest('[role="menu"]'));   // Material gives it the focus some ms after it is drawn: sooner than a player's next key
   check('a menu opens inside the screen, where a modal dialog lets it live', true);
   await shot(p, 'menu');
   await p.keyboard.press('Escape');
@@ -247,7 +248,7 @@ const visit = async (at, { init, ctx } = {}) => {
 const openSample = (p) => p.evaluate(() => document.getElementById('sample-open').click());
 const lineOf = (p) => p.locator('#sample-body [role="alert"]').textContent().catch(() => 'no line');
 const logOf = (p) => p.locator('#log').textContent();
-const LOST = /^This screen did not load\. Check the connection/, NEWER = /^The site has a newer version, and this screen needs it/;
+const LOST = /^This page could not be loaded\./, NEWER = /^The site has a newer version, and this screen needs it/;
 
 // ---- A screen that does not come, and the next opening. ----
 async function failures() {
@@ -260,12 +261,14 @@ async function failures() {
     await openSample(p);
     check(`${what} gives 404: the line says so in the screen's place`, LOST.test(await lineOf(p)), await lineOf(p));
     if (what === 'the entry') await shot(p, 'failed');
+    if (what === 'the entry') check('Try again is as wide as its text', await p.evaluate(() => document.querySelector('.app-again').offsetWidth < document.getElementById('sample-body').offsetWidth / 2));
     check(`and the log (${what})`, /page: an Angular screen did not load: /.test(await logOf(p)));
-    await p.keyboard.press('Escape');
-    await closed(p);
+    await p.locator('#sample-body .app-again').press('Enter');
+    check(`Try again while it is still gone: the line again, and the button keeps the focus (${what})`, await p.waitForFunction(() => document.activeElement?.className === 'app-again').then(() => true, () => false), await focused(p));
     mine.gone = null;
-    await openSample(p);
-    check(`and the next opening brings it (${what})`, await drawn(p).then(() => true, () => false) && await p.locator('#sample-body [role="alert"]').count() === 0);
+    if (what === 'the entry') await p.locator('#sample-body .app-again').press('Enter');
+    else { await p.keyboard.press('Escape'); await closed(p); await openSample(p); }
+    check(`${what === 'the entry' ? 'and once it is back, Try again' : 'and the next opening'} brings it (${what})`, await drawn(p).then(() => true, () => false) && await p.locator('#sample-body [role="alert"]').count() === 0);
     await ctx.close();
   }));
   // An old tab: the server has gone to another release. At the start box, before the engine: New version works there too.
@@ -283,11 +286,141 @@ async function failures() {
 }
 
 // ---- The files in the background, for a start without a connection and for an old tab. ----
+// The game's own progress lines (loader.js log).
+const step = (p, text) => p.evaluate((t) => window.Module.printErr(`recomp: progress: ${t}`), text);
+const loadGame = async (p) => { await step(p, 'Loading game data'); await step(p, 'Loading game data took 1.0 s'); };
+const keptLog = (p, ms = 30000) => p.waitForFunction(() => /the Angular screens are kept/.test(document.getElementById('log').textContent), null, { timeout: ms }).then(() => true, () => false);
+// What the browser holds for a start without a connection: the release the copy points to, and the screens' files of each.
+const copies = (p) => p.evaluate(async () => {
+  const out = { copy: await (await (await caches.open('cm0102-shell')).match('/__copy/current'))?.text() ?? null };
+  for (const name of await caches.keys()) {
+    const release = /^cm0102-shell-r-(.*)$/.exec(name)?.[1];
+    if (release) out[release] = (await (await caches.open(name)).keys()).filter((r) => new URL(r.url).pathname.startsWith('/app/')).length;
+  }
+  return out;
+});
+const opens = async (p) => { await openSample(p); return drawn(p).then(() => true, () => false); };
+// Its own cache is the browser's to empty at any time: what must be there is in the copy.
+const emptyBrowserCache = async (ctx, p) => { const c = await ctx.newCDPSession(p); await c.send('Network.clearBrowserCache'); await c.detach(); };
+const offline = async (at, ctx, p) => {
+  await emptyBrowserCache(ctx, p);
+  await p.close();
+  at.down = true;
+  const { p: q } = await visit(at, { ctx });
+  await toGame(q);
+  const there = await opens(q), what = (await q.locator('#sample-body').innerText()).slice(0, 60).replace(/\s+/g, ' ');
+  await q.close();
+  at.down = false;
+  return [there, what];
+};
+
+// Never before a game is there, while one is made or loaded, nor after an error box (review C241, C306).
+async function notYet() {
+  const quiet = async (what, before, after) => {
+    const at = await front(), { ctx, p } = await visit(at);
+    await toGame(p);
+    await before(p);
+    await p.waitForTimeout(18000);
+    check(`nothing is fetched in the background ${what}`, at.asked.length === 0, namesOf(at.asked));
+    if (after) {
+      await after(p);
+      check(`and once that is done they come (${what})`, await keptLog(p), (await logOf(p)).slice(-200));
+    }
+    await ctx.close();
+  };
+  await Promise.all([
+    quiet('in the game\'s first menu', async () => {}),
+    quiet('while a new game is made', (p) => step(p, 'Player Initialisation'), async (p) => { await step(p, 'Creating Shortlists'); await step(p, 'Creating Shortlists took 3.0 s'); }),
+    quiet('while another save is loaded', async (p) => { await loadGame(p); await p.waitForTimeout(5000); await step(p, 'Loading game data'); }, (p) => step(p, 'Loading game data took 9.0 s')),
+    quiet('after an error box', async (p) => { await loadGame(p); await p.evaluate(() => window.__fakeEnd(['an error of the check'], 1)); }),
+  ]);
+}
+
+// After a new release the copy still has the screens (review C244, C307).
+async function newRelease() {
+  const n = appIn(appDir).files.length;
+  const firstRelease = async (init) => {
+    const at = await front(), { ctx, p } = await visit(at, { init });
+    await toGame(p);
+    await loadGame(p);
+    return { at, ctx, p };
+  };
+  // A visit of the new release that ends in the game's first menu, after the copy was made there.
+  const onlyMenu = async (at, ctx) => {
+    const { p } = await visit(at, { ctx });
+    await toGame(p);
+    await p.waitForFunction(() => /without a connection: release r2|copy stays at/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    return p;
+  };
+  const same = async () => {
+    const { at, ctx, p } = await firstRelease();
+    await keptLog(p);
+    await p.close();
+    at.release = 'r2'; at.asked.length = 0;
+    const q = await onlyMenu(at, ctx), c = await copies(q);
+    check('a new release with the same screens takes their files over from the older copy', c.copy === 'r2' && c.r2 === n && at.asked.length === 0, JSON.stringify([c, at.asked.length]));
+    const [there, what] = await offline(at, ctx, q);
+    check('so its screens open without a connection', there, what);
+    await ctx.close();
+  };
+  const changed = async () => {
+    const { at, ctx, p } = await firstRelease();
+    await keptLog(p);
+    const one = (await copies(p)).copy;
+    await p.close();
+    at.release = 'r2'; at.changed = true; at.asked.length = 0;
+    let q = await onlyMenu(at, ctx), c = await copies(q);
+    check('with other screens the copy stays at the older release until the new files are there', c.copy === one && c[one] === n && at.asked.length === 0, JSON.stringify(c));
+    const [there, what] = await offline(at, ctx, q);
+    check('whose screens open without a connection', there, what);
+    ({ p: q } = await visit(at, { ctx }));
+    await toGame(q);
+    c = await copies(q);
+    check('the new release\'s files were kept meanwhile, not to be fetched again', 'r2' in c, JSON.stringify(c));
+    await loadGame(q);
+    await q.waitForFunction(() => /without a connection: release r2/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    await q.waitForTimeout(300);                       // the worker tidies up
+    c = await copies(q);
+    check('a while into the game the new files are there, and the copy moves', c.copy === 'r2' && c.r2 === n && !(one in c), JSON.stringify(c));
+    const [now, why] = await offline(at, ctx, q);
+    check('and the new screens open without a connection', now, why);
+    await ctx.close();
+  };
+  const saving = async () => {
+    const { at, ctx, p } = await firstRelease(() => { Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) }); });
+    await p.waitForFunction(() => /data saving is on/.test(document.getElementById('log').textContent) && /kept for a start without a connection: release/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    check('with data saving on nothing is fetched in the background', at.asked.length === 0 && /data saving is on/.test(await logOf(p)), at.asked.length);
+    check('a screen still opens', await opens(p));
+    const [there, what] = await offline(at, ctx, p);
+    check('and one that was opened opens without a connection too', there, what);
+    at.release = 'r2'; at.changed = true; at.asked.length = 0;
+    const q = await onlyMenu(at, ctx);
+    await loadGame(q);
+    await q.waitForFunction(() => /without a connection: release r2/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    const c = await copies(q);
+    check('a new release is not held up by the files it may not fetch', c.copy === 'r2' && c.r2 === 0 && at.asked.length === 0, JSON.stringify([c, at.asked.length]));
+    await ctx.close();
+  };
+  await Promise.all([same(), changed(), saving()]);
+}
+
+// A browser that refuses its cache (review C308).
+async function noCache() {
+  const at = await front(), { ctx, p } = await visit(at);
+  await toGame(p);
+  await p.waitForFunction(() => navigator.serviceWorker.controller);
+  const worker = ctx.serviceWorkers()[0];
+  await worker.evaluate(() => { caches.match = () => Promise.reject(new Error('no room')); });
+  check('a browser whose cache refuses still gets its screen from the server', await opens(p), await lineOf(p).catch(() => ''));
+  await ctx.close();
+}
+
 async function kept() {
   const at = await front();
   const { ctx, p } = await visit(at);
   await p.waitForSelector('#go', { state: 'visible', timeout: 30000 });
   await toGame(p);
+  await loadGame(p);
   // A store as slow as a large folder's on a phone, longer than the 15 s after which the copy is made.
   await p.evaluate(async () => {
     const log = window.__syncLog, started = () => log.filter((l) => l === 'store').length, n = started();
@@ -319,20 +452,9 @@ async function kept() {
   await ctx.close();
 }
 
-async function dataSaving() {
-  const at = await front();
-  const { ctx, p } = await visit(at, { init: () => { Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) }); } });
-  await toGame(p);
-  await p.waitForFunction(() => /data saving is on/.test(document.getElementById('log').textContent), null, { timeout: 60000 }).catch(() => {});
-  check('with data saving on nothing is fetched in the background', at.asked.length === 0 && /data saving is on/.test(await logOf(p)), at.asked.length);
-  await openSample(p);
-  check('and a screen still opens', await drawn(p).then(() => true, () => false));
-  await ctx.close();
-}
-
 try {
   // The parts side by side, each on an address and in a browser context of its own.
-  await Promise.all([theScreen, onAPhone, failures, kept, dataSaving].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
+  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
 } finally {
   await browser.close();
   await closeSite();

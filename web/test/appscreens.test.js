@@ -14,36 +14,38 @@ function dialogOf(id, hosts = 1) {
     close() { if (this.open) { this.open = false; setTimeout(() => on.forEach((f) => f())); } } };
   d.hosts = Array.from({ length: hosts }, () => ({ children: [], attrs: new Set(), closest: (q) => (q === 'dialog' ? d : null), dataset: {},
     ownerDocument: { createElement: () => ({ textContent: '', className: '', setAttribute() {} }) },
+    querySelector() { return this.children.find((c) => c.className === 'app-again') ?? null; },
     replaceChildren(...els) { this.children = els; }, setAttribute(a) { this.attrs.add(a); }, removeAttribute(a) { this.attrs.delete(a); } }));
   return d;
 }
 
 // The page with those dialogs, and an app whose screens take as long to load as the test says.
 function pageWith(...dialogs) {
-  const clicks = [], failed = [], drawn = [], waits = [];
+  const clicks = [], failed = [], logged = [], drawn = [], waits = [];
   const doc = {
     querySelectorAll: () => dialogs.flatMap((d) => d.hosts),
     querySelector: (q) => dialogs.find((d) => q === `#${d.id} [data-app]`)?.hosts[0] ?? null,
     addEventListener: (type, fn) => { if (type === 'click') clicks.push(fn); },
   };
-  const app = { slow: false, fails: 0, async openScreen(name, host, page, data) {
+  const app = { slow: false, fails: 0, async openScreen(name, host, page, data, ended) {
     if (app.slow) await new Promise((r) => waits.push(r));
     if (app.fails-- > 0) throw new Error('broken');
+    if (ended()) { drawn.push(`not ${name}`); return () => {}; }
     const el = { name, data };
     host.children.push(el);
     drawn.push(name);
-    return () => { host.children.splice(host.children.indexOf(el), 1); };
+    return () => { host.children.splice(host.children.indexOf(el), 1); if (app.badEnd) throw new Error('the end broke'); };
   } };
   const loads = [], got = [];
   // The files: the entry imports a shared one, which imports it back (as a build may).
-  const code = { '/app/main-X.js': 'import{a as b}from"./chunk-Z.js";const s=()=>import("./a-Y.js")', '/app/chunk-Z.js': 'import"./main-X.js";"from \'./not-a-file.js\'"' };
+  const code = { '/app/main-X.js': 'import{a as b}from"./chunk-Z.js";const s=()=>import("./a-YYYYYYYY.js")', '/app/chunk-Z.js': 'import"./main-X.js";"from \'./not-a-file.js\'"' };
   const get = async (url) => { got.push(url); if (app.gone?.test(url)) return { ok: false, status: 404 }; return { ok: true, text: async () => code[url] ?? '' }; };
-  const screens = mountAppScreens({ info: async () => ({ app: '/app/main-X.js', appFiles: ['/app/a-Y.js', '/app/b-Y.js', '/app/careers-Y.js', '/app/chunk-Z.js', '/app/main-X.js'], release: 'r1' }), page: { p: 1 }, doc, onFail: (err) => failed.push([err.message]), onNewer: () => failed.push(['newer']), serverRelease: async () => app.server,
+  const screens = mountAppScreens({ info: async () => ({ app: '/app/main-X.js', appFiles: ['/app/a-YYYYYYYY.js', '/app/a-part-ZZZZZZZZ.js', '/app/b-YYYYYYYY.js', '/app/careers-YYYYYYYY.js', '/app/chunk-Z.js', '/app/main-X.js'], release: 'r1' }), page: { log: (t) => logged.push(t) }, doc, onFail: (err) => failed.push([err.message]), onNewer: () => failed.push(['newer']), serverRelease: async () => app.server,
     get, load: async (url) => { loads.push(url); if (app.noLoad-- > 0) throw new TypeError('404'); return app; } });
   app.noLoad = 0;
   app.server = 'r1';
   const click = (name) => { const b = { dataset: { appOpen: name } }; clicks.forEach((f) => f({ target: { closest: () => b } })); };
-  return { ...screens, app, got, loads, failed, drawn, waits, click };
+  return { ...screens, app, got, loads, failed, logged, drawn, waits, click };
 }
 const shown = (d) => d.hosts.map((h) => h.children.map((c) => c.name).join());
 
@@ -100,6 +102,19 @@ test('closed while it loads: nothing is drawn in it afterwards', async () => {
   p.waits.forEach((go) => go());
   await opening;
   assert.deepEqual(shown(a), ['']);
+  assert.deepEqual(p.drawn, ['not a'], 'and it is told so before it is made');
+});
+
+test('a screen whose end throws does not stop the next one', async () => {
+  const a = dialogOf('a'), b = dialogOf('b'), p = pageWith(a, b);
+  p.app.badEnd = true;
+  await p.open('a');
+  await p.open('b');
+  await tick();
+  assert.deepEqual([a.open, b.open, shown(b)], [false, true, ['b']]);
+  assert.match(p.logged.join(), /the end broke/);
+  p.close(b.hosts[0]);
+  assert.deepEqual(shown(b), ['']);
 });
 
 test('another screen: the first one\'s dialog closes, and its late close event leaves the second alone', async () => {
@@ -138,7 +153,7 @@ test('a load that failed is told once, and the next opening tries again', async 
 
 // Safari never asks again for a script whose import failed, for as long as the page lives.
 test('the files are fetched before they are imported, so a connection that failed can be tried again', async () => {
-  for (const [gone, again] of [[/main-X/, ['/app/main-X.js', '/app/chunk-Z.js']], [/chunk-Z/, ['/app/chunk-Z.js']], [/a-Y/, ['/app/a-Y.js', '/app/chunk-Z.js']]]) {
+  for (const [gone, again] of [[/main-X/, ['/app/main-X.js', '/app/chunk-Z.js']], [/chunk-Z/, ['/app/chunk-Z.js']], [/a-YYYYYYYY/, ['/app/a-YYYYYYYY.js', '/app/chunk-Z.js']]]) {
     const a = dialogOf('a'), p = pageWith(a);
     p.app.gone = gone;
     await p.open('a');
@@ -180,11 +195,11 @@ const lineIn = (d) => d.hosts[0].children.map((c) => c.textContent).join();
 
 test('why a screen did not come: another release on the server, the connection, a browser too old', () => {
   const cannot = new TypeError('Failed to fetch dynamically imported module');
-  assert.match(failText(cannot, { release: 'r1', server: 'r2' }), /^The site has a newer version/);
-  assert.match(failText(cannot, { release: 'r1', server: 'r1' }), /^This screen did not load/);
-  assert.match(failText(cannot, { release: 'r1', server: null }), /^This screen did not load/, 'no answer');
-  assert.match(failText(cannot, { release: undefined, server: 'r2' }), /^This screen did not load/, 'a tab that knows no release of its own');
-  assert.match(failText(new SyntaxError('Unexpected token'), { release: 'r1', server: 'r2' }), /^This screen needs a newer browser/);
+  assert.match(failText(cannot, { release: 'r1', server: 'r2' }).text, /^The site has a newer version/);
+  assert.match(failText(cannot, { release: 'r1', server: 'r1' }).text, /^This page could not be loaded/);
+  assert.match(failText(cannot, { release: 'r1', server: null }).text, /^This page could not be loaded/, 'no answer');
+  assert.match(failText(cannot, { release: undefined, server: 'r2' }).text, /^This page could not be loaded/, 'a tab that knows no release of its own');
+  assert.match(failText(new SyntaxError('Unexpected token'), { release: 'r1', server: 'r2' }).text, /^This screen needs a newer browser/);
 });
 
 test('the line stands in the screen\'s place, New version is offered only when there is one, and the next opening clears it', async () => {
@@ -198,7 +213,7 @@ test('the line stands in the screen\'s place, New version is offered only when t
   a.close(); await tick();
   p.app.fails = 1; p.app.server = 'r1';
   await p.open('a');
-  assert.match(lineIn(a), /^This screen did not load/);
+  assert.match(lineIn(a), /^This page could not be loaded/);
   assert.equal(p.failed.filter(([m]) => m === 'newer').length, 1);
 });
 
@@ -208,9 +223,24 @@ test('the line is in the page\'s language, also after a change', async () => {
   await p.open('a');
   const { setLanguage } = await import('../i18n.js');
   await setLanguage('de', { keep: false }).catch(() => {});
-  assert.doesNotMatch(lineIn(a), /^This screen/);
+  assert.doesNotMatch(lineIn(a), /^This page/);
   await setLanguage('en', { keep: false }).catch(() => {});
-  assert.match(lineIn(a), /^This screen/);
+  assert.match(lineIn(a), /^This page/);
+});
+
+test('Try again opens the screen as it was asked for, and stands only where that can help', async () => {
+  const a = dialogOf('a'), p = pageWith(a), again = () => a.hosts[0].querySelector('.app-again');
+  p.app.noLoad = 2;
+  await p.open('a', { data: { n: 7 } });
+  assert.equal(again().textContent, 'Try again');
+  await again().onclick();
+  assert.match(lineIn(a), /^This page could not be loaded/, 'still gone');
+  await again().onclick();
+  assert.deepEqual(a.hosts[0].children.map((c) => c.data), [{ n: 7 }]);
+  a.close(); await tick();
+  p.app.fails = 1; p.app.server = 'r2';
+  await p.open('a');
+  assert.equal(again(), null, 'the server has another release: it would fail again');
 });
 
 test('closed before the server said why: no line', async () => {

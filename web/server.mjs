@@ -493,15 +493,19 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     // Early access (early.mjs): each feature's day; PUT { key, day: 'YYYY-MM-DD' | null } changes one, only from the
     // admin page (or a script with the token).
     if (!early) { req.resume(); json(res, 404, { error: 'early access needs the store (BUCKET_NAME and its key)' }); return; }
-    const list = (days) => early.features.map((f) => (f.legends ? { key: f.key, name: f.name, day: null, early: true, legends: true }
-      : { key: f.key, name: f.name, day: days[f.key] ?? null, early: isEarly(days[f.key]) }));
-    if (req.method === 'GET') { json(res, 200, { features: list(await early.dates(true)), today: todayUTC() }); return; }
+    // waiting: a new feature on the preview, whose days start on the main site; its day is only what it would be from today.
+    const list = async (days) => {
+      const waiting = await early.waiting();
+      return early.features.map((f) => (f.legends ? { key: f.key, name: f.name, day: null, early: true, legends: true }
+        : { key: f.key, name: f.name, day: days[f.key] ?? null, early: isEarly(days[f.key]), ...(waiting.includes(f.key) ? { waiting: true } : {}) }));
+    };
+    if (req.method === 'GET') { json(res, 200, { features: await list(await early.dates(true)), today: todayUTC() }); return; }
     if (req.method !== 'PUT') { req.resume(); json(res, 405, { error: 'GET or PUT' }); return; }
     const from = req.headers.origin;
     if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
     const body = await readJson(req, 4 << 10);
     if (body.day !== null && !validDay(body.day)) { json(res, 400, { error: 'day: a day YYYY-MM-DD, or null to open it now' }); return; }
-    try { json(res, 200, { features: list(await early.set(String(body.key ?? ''), body.day)), today: todayUTC() }); }
+    try { json(res, 200, { features: await list(await early.set(String(body.key ?? ''), body.day)), today: todayUTC() }); }
     catch (err) { json(res, err.status ?? 500, { error: err.message }); }
     return;
   }
@@ -1124,12 +1128,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   stats?.start();
   const admins = (process.env.CM_ADMIN_EMAILS ?? '').split(',');
   const adminEmails = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
-  // Early access (early.mjs): the features' days in the bucket.
   const store = s3FromEnv(process.env);
-  const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
   // The Club Legends preview (preview.mjs): CM_CHANNEL=preview on its app. It runs no scheduled work of the site (the
   // draw, the end of Cloud Saves, the move), so nothing is sent twice; the main site offers it while it runs.
   const channel = process.env.CM_CHANNEL === 'preview' ? 'preview' : null;
+  // Early access (early.mjs): the features' days in the bucket. The main site starts a new feature's days, never the preview.
+  const early = store ? createEarly({ s3: store, starts: !channel, log: (t) => console.log(t) }) : null;
   const preview = createPreview({ s3: store, channel, url: process.env.CM_PUBLIC_URL ?? null, game: inv.game, log: (t) => console.log(t),
     audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins
   console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, or admins only (a beta: preview.mjs audience; CM_CHANNEL=preview)`

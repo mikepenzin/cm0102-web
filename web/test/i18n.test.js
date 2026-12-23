@@ -126,13 +126,39 @@ test('bare English in a template is found, and what is not English to translate 
   assert.deepEqual(bareEnglish('<p>In a file</p>', 'a.html'), ['In a file']);
   // In the code: a message, and the words of a question (ask.ts).
   assert.deepEqual(bareEnglish("this.page.toast('Saved it'); ask({ title: `Remove ${x}?`, yes: t('Remove'), no: 'Keep it' }); log('page: fine')", 'a.ts'), ['Saved it', 'Remove ${x}?', 'Keep it']);
+  // The same with a choice (review C305), and nothing of what the options say.
+  assert.deepEqual(bareEnglish("this.page.toast(ok ? 'Saved it' : 'Not saved', { kind: 'warn' });", 'a.ts'), ['Saved it', 'Not saved']);
+  assert.deepEqual(bareEnglish("page.toast(n ? `Took ${n} away` : t('None'));\nask({ title: late ? 'Too late' : t('Sure?'), yes: t('Yes') + ' now', no: t('No') })", 'a.ts'), ['Took ${n} away', 'Too late', ' now']);
+  assert.deepEqual(bareEnglish("page.toast(kind === 'late' ? t('Late') : t('Early')); const q = { title: t(\"Don't\"), no: string };", 'a.ts'), []);
+});
+
+// What stringsOf and pluralsOf do not read is in no table, and stays English in nine languages (review C305).
+test('a call of t or tn whose English the tables would miss is refused, with its line', async () => {
+  const { missedCalls } = await import('./i18n-strings.mjs');
+  for (const [code, calls] of [
+    ["{{ t(open() ? 'Show less' : 'Show more') }}", ["1: t(open() ? 'Show less' : 'Show more')"]],
+    ["\n{{ tn(max(a, b), { one: '{n} trophy', other: '{n} trophies' }) }}", ["2: tn(max(a, b), { one: '{n} trophy', other: '{n} trophies' })"]],
+    ["{{ tn(n, { other: '{n} trophies', one: '{n} trophy' }) }}", ["1: tn(n, { other: '{n} trophies', one: '{n} trophy' })"]],
+    ["t('Show ' + what)", ["1: t('Show ' + what)"]],
+    ['t(`Show ${what}`)', ['1: t(`Show ${what}`)']],
+    ['this.t(name)', ['1: t(name)']],
+    ["tn(n, FORMS)", ['1: tn(n, FORMS)']],
+    ["import { t as say, tn } from '../texts';", ['1: t as say']],
+    ['protected readonly say = t;', ['1: say = t']],
+  ]) assert.deepEqual(missedCalls(code), calls, code);
+  for (const code of ["{{ t('Show less') }} {{ open() ? t('Less') : t(\"More\", { n: n(), who: name(a, b) }) }}", "tn(n(), { one: '{n} season', other: '{n} seasons' }, { who })",
+    "tn(n, {\n  one: '{n} season',\n  other: '{n} seasons',\n})", 'protected readonly t = t; protected readonly tn = tn;', "import { t, tn } from '../texts';", 'date(d); at(1); const count = n;']) {
+    assert.deepEqual(missedCalls(code), [], code);
+  }
 });
 
 test('no Angular screen has English beside t and tn, nor an HTML entity in a text', async () => {
-  const { appSources, bareEnglish, pageStrings } = await import('./i18n-strings.mjs');
+  const { appSources, bareEnglish, missedCalls, pageStrings } = await import('./i18n-strings.mjs');
   const files = appSources();
   assert.ok(files.length > 5, 'web/app/src is read');
   assert.deepEqual(files.flatMap(({ name, text }) => bareEnglish(text, name).map((w) => `${name}: ${w}`)), [], "a player reads these: t('…')");
+  assert.deepEqual(files.filter((f) => f.name !== 'app/src/texts.ts').flatMap(({ name, text }) => missedCalls(text).map((c) => `${name}:${c}`)), [],
+    "the English stands in the call, as a plain string: t('…'), tn(n, { one: '…', other: '…' }), with a count that has no comma; a choice is on ? t('…') : t('…')");
   const own = new Set(files.map((f) => f.name));
   assert.deepEqual([...pageStrings()].filter(([s, at]) => /&#?\w+;/.test(s) && [...at].some((f) => own.has(f))).map(([s]) => s), [], 'the character itself, not its entity');
 });

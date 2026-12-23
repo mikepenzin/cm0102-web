@@ -1847,6 +1847,6 @@ export default {
   "Waits for step 1: your friend's code.": "In attesa del passo 1: il codice del tuo amico.",
   "Waits for step 2: Join from the PC game.": "In attesa del passo 2: Entra dal gioco per PC.",
   "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Il sito ha una versione più recente e questa schermata ne ha bisogno. Chiudi e premi Nuova versione in alto: prima vengono archiviati i tuoi salvataggi.",
-  "This screen did not load. Check the connection, close it and open it again.": "Questa schermata non si è caricata. Controlla la connessione, chiudila e aprila di nuovo.",
+  "This page could not be loaded.": "Impossibile caricare questa pagina.",
   "This screen needs a newer browser. The game works as before.": "Questa schermata richiede un browser più recente. Il gioco funziona come prima.",
 };

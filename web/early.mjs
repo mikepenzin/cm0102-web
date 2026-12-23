@@ -5,6 +5,9 @@
 //   early/features.json   { <key>: 'YYYY-MM-DD' }
 // A key seen for the first time gets today + 14 days, written at once, so no feature waits for someone to remember it;
 // not when the store could not be read (then the feature counts as open until a read works).
+// The preview shares the store with the main site, and the 14 days are the main site's (review C232): there (starts:
+// false) such a key shows as early, with the day it would have from today, and nothing is written. Its days start when
+// the main site first runs a build with it. A day already written is the same on both.
 // A feature with legends: true (features.js) is the Club Legends' for good (the preview): it has no day, is never in
 // early(), and set() refuses it; the page gates it with early.js legendState. A feature with everyone: true is every
 // player's from the start: no day either, never early, and set() refuses it.
@@ -22,9 +25,10 @@ export const validDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.te
 export const isEarly = (day, now = Date.now()) => Boolean(day) && day > todayUTC(now);
 
 // now(): the clock (tests). dates(): every feature's day; early(): those still early; set(key, day | null): a new
-// day, or null to open it today.
-export function createEarly({ s3, features = FEATURES, now = () => Date.now(), log = () => {} }) {
+// day, or null to open it today; waiting(): the keys whose days have not started (on the preview only).
+export function createEarly({ s3, features = FEATURES, starts = true, now = () => Date.now(), log = () => {} }) {
   let cache = null, cachedAt = 0;
+  const unseenIn = (stored) => features.filter((f) => !f.legends && !f.everyone && !validDay(stored[f.key]));
   async function read(fresh) {
     if (!fresh && cache && now() - cachedAt < 60000) return cache;
     let stored;
@@ -32,8 +36,8 @@ export function createEarly({ s3, features = FEATURES, now = () => Date.now(), l
       const buf = await s3.getBuffer(KEY);
       stored = buf ? JSON.parse(buf.toString()) : {};
     } catch (err) { log(`early access: the days not read (${err.message}): every feature counts as open`); return null; }
-    const unseen = features.filter((f) => !f.legends && !f.everyone && !validDay(stored[f.key]));
-    if (unseen.length) {
+    const unseen = unseenIn(stored);
+    if (unseen.length && starts) {
       for (const f of unseen) stored[f.key] = addDays(todayUTC(now()), EARLY_DAYS);
       await s3.put(KEY, Buffer.from(JSON.stringify(stored)), { type: 'application/json' });
       log(`early access: ${unseen.map((f) => f.key).join(', ')} for Club Legends until ${addDays(todayUTC(now()), EARLY_DAYS)}`);
@@ -42,10 +46,15 @@ export function createEarly({ s3, features = FEATURES, now = () => Date.now(), l
     cachedAt = now();
     return stored;
   }
-  const known = (stored) => Object.fromEntries(features.filter((f) => !f.legends && !f.everyone && stored?.[f.key]).map((f) => [f.key, stored[f.key]]));
+  // Each feature's day: the stored one, or (starts: false) for one with none the day it would have from today.
+  const known = (stored) => {
+    const days = stored && !starts ? { ...stored, ...Object.fromEntries(unseenIn(stored).map((f) => [f.key, addDays(todayUTC(now()), EARLY_DAYS)])) } : stored;
+    return Object.fromEntries(features.filter((f) => !f.legends && !f.everyone && days?.[f.key]).map((f) => [f.key, days[f.key]]));
+  };
   return {
     features,
     async dates(fresh = false) { return known(await read(fresh)); },
+    async waiting(fresh = false) { const stored = starts ? null : await read(fresh); return stored ? unseenIn(stored).map((f) => f.key) : []; },
     async early(fresh = false) { return Object.fromEntries(Object.entries(known(await read(fresh))).filter(([, d]) => isEarly(d, now()))); },
     // Those open to everyone since a day of the last `days` (What's new, whatsnew.js: new for a player since a release).
     async opened(days = OPENED_DAYS, fresh = false) {

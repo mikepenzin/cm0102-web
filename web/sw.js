@@ -20,6 +20,7 @@
 const SHELL = 'cm0102-shell';
 const ENGINES = `${SHELL}-engines`;
 const CURRENT = '/__copy/current';
+const NEXT = '/__copy/next';     // a whole release the pointer does not name yet: it waits for the Angular screens' files (loader.js)
 const WAIT_MS = 6000;          // a server that does not give the page this long, with a kept copy at hand: the copy
 const releaseCache = (release) => `${SHELL}-r-${release}`;
 const tabKey = (id) => `/__copy/tab/${id}`;
@@ -94,14 +95,14 @@ self.addEventListener('fetch', (e) => {
   // A script of an Angular screen: its name holds a hash of its contents, so one kept with any release is the right one
   // (a tab of the release before, whose files the server no longer has).
   if (/^\/app\/[\w.-]+\.js$/.test(url.pathname)) {
-    e.respondWith(caches.match(e.request, { ignoreVary: true }).then((r) => r ?? fetch(e.request)));
+    e.respondWith(caches.match(e.request, { ignoreVary: true }).catch(() => null).then((r) => r ?? fetch(e.request)));
     return;
   }
   e.respondWith(file(e.request, e.clientId));
 });
 
-// What is kept at most: the copy's release and those of the tabs that are open now (a tab's files must stay one
-// release), and the engines those run. Everything else goes, when the copy moves and when the worker starts anew:
+// What is kept at most: the copy's release, the one that waits to be it, and those of the tabs that are open now (a
+// tab's files must stay one release), and the engines those run. Everything else goes, when the copy moves and when the worker starts anew:
 // the caches of releases that are neither the copy nor a living tab's, the notes of tabs
 // that are gone, and, once there is a copy of a release, the page files from before releases.
 async function tidy() {
@@ -109,6 +110,8 @@ async function tidy() {
   const release = await current();
   const living = new Set((await self.clients.matchAll({ includeUncontrolled: true })).map((c) => c.id));
   const inUse = new Set(release ? [release] : []);
+  const next = (await (await shell.match(NEXT))?.text()) || null;
+  if (next) inUse.add(next);                           // or each visit until then would fetch it again
   const engineOfTabs = new Map();                      // release -> the engine addresses its living tabs told
   let oldCopyInUse = !release;
   for (const req of await shell.keys()) {
