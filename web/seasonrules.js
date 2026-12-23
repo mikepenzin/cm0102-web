@@ -11,6 +11,12 @@ export const at = (year, day) => year * 1000 + day;
 export const ordinal = (year, day) => Date.UTC(year, 0, 1) / 86400000 + day;
 // The season (its first year) that a day is in: May 2007 is season 2006, a calendar-year league's November 2007 is 2007.
 export const seasonOf = (year, day) => (day >= SEASON_DAY ? year : year - 1);
+// A season's name: "2002" for a league played within one calendar year, "2002/03" for any other (one: oneYear). A finish in the
+// season's own first year ends such a one, but for a first half (half, or open: perhaps one) and Poland's autumn (doubtful).
+export const seasonName = (y, one = false) => (one ? `${y}` : `${y}/${String((y + 1) % 100).padStart(2, '0')}`);
+export const oneYear = (s) => s.fin[0] === s.y && (s.fin[1] < SEASON_DAY || !(s.half || s.open || s.doubtful));
+// The same of a season as career.js gives it (called) or the year ledger keeps it (one: 1): { one: 1 } or {}.
+export const oneOf = (s) => (s?.one === 1 || (s?.called && s.called === `${s.year}`) ? { one: 1 } : {});
 // The days of a season that ended on that day, as { from, to }: from summer to summer, or the calendar year.
 export const windowOf = (year, day) => (day < SEASON_DAY ? { from: at(year - 1, SEASON_DAY), to: at(year, SEASON_DAY) } : { from: at(year, 0), to: at(year + 1, 0) });
 const byFinish = (a, b) => at(...a.fin) - at(...b.fin);
@@ -26,16 +32,22 @@ const byFinish = (a, b) => at(...a.fin) - at(...b.fin);
 //   are written after the first two, for only a table's own rounds are asked (0x689b3d) and the last groups are too small
 //   (+0xa9 not above 8, 0x689b78): the place in the autumn's group, no finish at all.
 // - Brazil. Its state championships end by May, and their table and title have that same year, not the one before.
-export const TABLED = ['Croatia', 'Poland'], NATIONS = [...TABLED, 'Brazil'];
+// - Argentina and Turkey. A league of theirs can have two tables a season (placeSeasons), and until the second is written the
+//   first December cannot be told from the end of a whole season.
+export const TABLED = ['Croatia', 'Poland'], SPLIT = ['Argentina', 'Turkey'], NATIONS = [...TABLED, ...SPLIT, 'Brazil'];
+// Whose leagues play within one calendar year, for a season not finished yet (a finished one says it itself, oneYear).
+export const SUMMER = ['Brazil', 'Finland', 'Japan', 'Norway', 'Russia', 'South Korea', 'Sweden', 'United States'];
 // nations: Map(id -> name), of NATIONS at least; comps: [[id, nation's id]]. tabled: the leagues whose final table can be
-// a season without a finish; phased: those whose finish of the autumn is none; states: those whose spring is of its own year.
+// a season without a finish; phased: those whose finish of the autumn is none; states: those whose spring is of its own year;
+// split: those that can have two tables a season.
 export function kindsOf(nations, comps) {
-  const kinds = { tabled: new Set(), phased: new Set(), states: new Set() };
+  const kinds = { tabled: new Set(), phased: new Set(), states: new Set(), split: new Set() };
   for (const [id, nation] of comps) {
     const name = nations.get(nation);
     if (name === 'Brazil') kinds.states.add(id);
     if (TABLED.includes(name)) kinds.tabled.add(id);
     if (name === 'Poland') kinds.phased.add(id);
+    if (SPLIT.includes(name)) kinds.split.add(id);
   }
   return kinds;
 }
@@ -48,13 +60,15 @@ export function kindsOf(nations, comps) {
 //   of his changed from CLOSING to the season's end. It gets the last day of a season for its finish, which every later save
 //   gives too. autumn: the finish of Poland's autumn that it stands for;
 // - doubtful: true, a finish of Poland's autumn whose season has no such table (he left in the winter, or it isn't over).
-//   The diary leaves a doubtful season out; Season review and the year ledger show it.
+//   The diary leaves a doubtful season out; Season review and the year ledger show it;
+// - open: true, a finish of the autumn that can still turn out to be a first half (SPLIT), until the next summer.
 // finishes: [{ fin: [year, day], club, comp, pos }] in the save's order; jobs: [{ at, club, taken }]; years: Map(club ->
 // [{ comp, y, pos }]), the final tables of the clubs in jobs that have any, or null when they were not read; g: the date.
 export function seasonsOf({ finishes, jobs = [], years = null, kinds, g }) {
   const all = finishes.map(({ fin: [year, day], club, comp, pos }) => (kinds.states.has(comp) && day < SEASON_DAY
     ? { y: year, fin: [year, day], club, comp, pos, from: at(year, 0), to: at(year, SEASON_DAY), spring: true }
-    : { y: seasonOf(year, day), fin: [year, day], club, comp, pos, ...windowOf(year, day), ...(day >= SEASON_DAY && kinds.phased.has(comp) ? { doubtful: true } : {}) }));
+    : { y: seasonOf(year, day), fin: [year, day], club, comp, pos, ...windowOf(year, day), ...(day >= SEASON_DAY && kinds.phased.has(comp) ? { doubtful: true } : {}),
+      ...(day >= SEASON_DAY && kinds.split.has(comp) && g < at(year + 1, SEASON_DAY) ? { open: true } : {}) }));
   const known = all.filter((s) => !s.doubtful), out = [...all];
   const mine = years ? jobs.filter((j) => years.has(j.club)).sort((a, b) => a.at - b.at) : [];      // a national team has no table
   for (const [club, list] of mine.length ? years : []) {

@@ -411,7 +411,10 @@ const NO_CARD = { timeout: 300 };
       // is refused: the page hops once, by itself, and the game starts in the load that comes back.
       const withHop = async (c, query = '') => {
         const hops = [];
-        await c.route('**/files.json', async (route) => { const r = await route.fetch(); const j = await r.json(); j.hop = `http://localhost:${PORT}/hop${query}`; await route.fulfill({ response: r, json: j }); });
+        // Asked once here, not in the route: the page that goes to the other address drops its own request, and an answer read
+        // after that ("Response has been disposed") ended the whole check.
+        const json = { ...await (await fetch(`http://127.0.0.1:${PORT}/files.json`)).json(), hop: `http://localhost:${PORT}/hop${query}` };
+        await c.route('**/files.json', (route) => route.fulfill({ json }).catch(() => {}));
         await c.route(`http://localhost:${PORT}/hop*`, (route) => { const u = new URL(route.request().url()); hops.push(u.search); return route.fulfill({ status: 302, headers: { Location: `http://127.0.0.1:${PORT}/${u.search}`, 'Cache-Control': 'no-store' } }); });
         return hops;
       };

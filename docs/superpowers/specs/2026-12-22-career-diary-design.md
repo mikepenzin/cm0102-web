@@ -499,9 +499,18 @@ buttons and font. In `laptop/` and `iphone15/`:
 | `signed-out.png` | Signed out, once the feature is open to everyone |
 | `locked-signed-in.png`, `locked-signed-out.png` | Not yet a Club Legend |
 
-**The strip** is the career at a glance: one box a season with the place in it, gold for champions, a dash for a year
+**The strip** is the career at a glance: one box a season with the place in it, the league's trophy for champions, a dash for a year
 with no season finished, a small space where the club changes. It has a text for screen readers with every season. On a
-phone it wraps.
+phone it wraps. The mouse or a tap shows a box's season, league and place.
+
+**The trophies** (the owner's wish of 23 December 2026, `docs/shots/career-diary/built/trophies/`): what a season won is a row
+of pictures instead of the gold words: the league's first, then the cups, the most important first. The mouse, the keyboard or a tap
+shows the name in a bubble under it (the next tap, Escape or scrolling closes it); a screen reader has the names always. The titles and
+cups in the totals open the trophy cabinet: each competition once, under its latest name, with how often it was won. Drawn by
+us, no logos. Without the pictures' file the names are there in words, the place in the strip. The shared picture has them too:
+beside the words with the number of titles and cups every competition won with how often, the most important first (the
+cups only while the words have them), smaller when there are many; "+3" at the end counts the trophies that don't fit. In the
+strip the league's for a season won. A link belongs to the picture as it is drawn: another cup, language or look, another link.
 
 **Details the pictures don't show**
 - **No class `tabs` inside the Careers panel:** Saved games' arrow keys answer to `#saves .tabs` (`savesTabKeys` in
@@ -514,7 +523,8 @@ phone it wraps.
   their own. The save's name and what the matches count stand after the last season.
 - Years of a club: from the first season's `y` to the year of the last season's finish (`fin`); a club managed twice is
   listed twice. More than three clubs: the last three and "and 2 more".
-- Season names as Season review writes them (`seasonText`): `2006/07`, also for a league played in one calendar year.
+- Season names as Season review writes them (`seasonName` of `seasonrules.js`): `2006/07`, and `2006` for a league played
+  within one calendar year (point 30 of "Rules found in real saves").
 - **Season review** on a season opens today's Season review on that season (a small addition to `review.open`: an
   optional `{ manager, year }`; without it, as today). It shows only when a save on this device holds that very season
   (`looked`). If several do, the one last changed. While Season review is closed to the player, the button is not shown.
@@ -674,7 +684,7 @@ diary.keepWhole(name)                         // before Delete of a save -> { st
 // career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
 { tip, versions: [{ tip, label, half, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
-strip:  [{ year, label, half, pos, champions, moved } | { year, label, gap: true }]   // oldest first; moved: the club changed here
+strip:  [{ year, label, half, comp, pos, champions, moved } | { year, label, gap: true }]   // oldest first; moved: the club changed here
 totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
                                  //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
 seasons: [season | { gap: true, year, label }]                             // newest first
@@ -887,6 +897,16 @@ leagues in one season (both are in the unit tests), and an iPhone.
     championship had the table of the year before, or none, and a second finish of the year was missing) and for Turkey's
     third level (all matches of the row). A club's seasons of one year are numbered as they finish: `n` 2 and 3 have the
     ledger's keys "/2" and "/3". `was` on a season and `older` on a career tell how the page before showed them.
+30. **One name for a season everywhere** (23 December 2026). A league played within one calendar year is called by that year:
+    "2002" for Sweden's, both of Brazil's championships and every other such league, "2002/03" for the rest. So in Careers and
+    its picture, Season review, its list and picture, the year story and its card. The finish says which it is, not the country
+    (`oneYear`): one dated in the season's own first year ends such a season. Three finishes of the autumn do not: the first
+    half of a league with two tables a season, Poland's autumn place, and in Argentina and Turkey a finish whose second table
+    may still come (`open`, until the next summer; the diary keeps it as `u: 1` and drops it when the half is known). The
+    running season has no finish yet: it is named as the last one at the club, else by the country's leagues (`SUMMER`), and in
+    the spring by the year it runs in. The year ledger keeps `one: 1` with a season's facts, and the card's link `k: 1`; what an
+    older page kept without it gets it at the next look or read, and is called "2002/03" until then. In 50 real saves (18,282
+    seasons of every manager) no league is named both ways, and both readers agree.
 
 **The screens (S4 and S6):**
 

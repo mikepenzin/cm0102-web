@@ -44,6 +44,15 @@ try {
   await openHelp(guest);
   check('signed out: the locked line, with Sign in', /Your reports.*Club Legends have it now · everyone from/.test(await text(guest)) && await guest.locator('#help-myreports [data-early-signin]').count() === 1, await text(guest));
   check('signed out: no list, nothing asked', asked === 0 && await guest.locator('#help-myreports li').count() === 0);
+  // Its Become a Club Legend: the membership page opens, and this page asks for the new level (every 5 s) from then on.
+  await guest.context().route((u) => u.origin !== new URL(BASE).origin, (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));
+  let levels = 0;
+  guest.on('request', (r) => { if (r.url().endsWith('/api/me')) levels++; });
+  const joinTab = guest.context().waitForEvent('page');
+  await guest.click('#help-myreports .early-join');
+  await (await joinTab).close();
+  await guest.waitForTimeout(5500);
+  check('signed out: after its Become a Club Legend the page asks for the new level', levels > 0, `${levels} times`);
   await guest.click('#help-myreports [data-early-signin]');
   check('its Sign in opens the account window', await guest.isVisible('#account'));
 

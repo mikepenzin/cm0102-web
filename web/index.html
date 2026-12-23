@@ -1091,7 +1091,21 @@
     background: linear-gradient(90deg, var(--line) 0 38%, transparent 38% 44%, var(--line) 44% 70%, transparent 70%) 10px 12px / calc(100% - 20px) 8px no-repeat; }
   .scout-held { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--r); color: var(--text); }
   .scout-held p { margin: 0 0 8px; }
-  #editor-home { overflow: auto; min-height: 0; }
+  /* Squad Hub's start, as the other windows: a long list of saves or databases scrolls on its own, so both headings and
+     the buttons stay in view; the whole start scrolls when even short lists leave it too little room. The sections are
+     no boxes, so that the lists are what shrinks. (flex: dialog > * has none, and the start then ran out of the window.) */
+  #editor-home:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+  #editor-home > section { display: contents; }
+  #editor-home > section > * { flex: none; }
+  #editor-home .ed-files { margin-top: 0; }
+  #editor-home .ed-files > * { flex: none; }
+  #editor-home .ed-files:has(> :nth-child(4)) { flex: 0 1 auto; min-height: 150px; overflow: auto; }   /* at its end the finger moves the start on */
+  /* Too low for that (a phone sideways): the saves and the databases side by side, each scrolls. */
+  @media (max-height: 480px) and (min-width: 560px) {
+    #editor-home:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; overflow: hidden; }
+    #editor-home > section { display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #editor-home .ed-files:has(> :nth-child(4)) { min-height: 0; overflow: visible; }
+  }
   #editor-home .row { flex-wrap: wrap; }
   #editor-new-name { min-width: 0; flex: 1 1 12em; }
   /* No player picked yet: say what the pane is for, not an empty half of the dialog. */
@@ -1465,7 +1479,7 @@
         <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>
       <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
     </div>
-    <datalist id="editor-clubs"></datalist>
+    <datalist id="editor-club-names"></datalist>
   </dialog>
 
   <dialog id="draw" aria-labelledby="draw-title">

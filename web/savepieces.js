@@ -10,7 +10,7 @@
 // No i18n import (errors carry key and vars, as savedit.js), and nothing of the page: it runs in diaryworker.js too.
 import { SaveFile, STAFF_SIZE as STAFF, NAME_SIZE as NAME, CLUB_SIZE as CLUB, tablesOf } from './savedit.js';
 import { FEW_GOALS, keyOf, resultKey, seasonMark } from './diary.js';
-import { at, finalOf, firstSeason, isFinal, kindsOf, NATIONS, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonsOf, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch } from './seasonrules.js';
+import { at, finalOf, firstSeason, isFinal, kindsOf, NATIONS, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonsOf, SUMMER, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch } from './seasonrules.js';
 
 const PIECE = 1 << 20;
 const COMP = 0x6b, HIST = 0x1a, FIXTURE = 0x4f, NONPLAYER = 0x44, MANAGER_RECORD = 0xd2;
@@ -274,7 +274,7 @@ export class SaveReader {
   async leagues() {
     const nations = this.nations = new Map(), comps = [], years = new Map();
     if (this.humans.length && this.file.has('nation.dat') && this.file.has('club_comp.dat')) {
-      await this.rows('nation.dat', NATION, (dv, b, o) => { const name = latin1(b, o + 4, 51); if (NATIONS.includes(name)) nations.set(dv.getInt32(o, true), name); });
+      await this.rows('nation.dat', NATION, (dv, b, o) => { const name = latin1(b, o + 4, 51); if (NATIONS.includes(name) || SUMMER.includes(name)) nations.set(dv.getInt32(o, true), name); });
       if (nations.size) await this.rows('club_comp.dat', COMP, (dv, _, o) => { comps.push([dv.getInt32(o, true), dv.getInt32(o + 0x5d, true)]); });
     }
     const kinds = kindsOf(nations, comps), wanted = new Set(this.humans.filter((p) => p.jobs.some((j) => j.taken)).flatMap((p) => p.jobs.map((j) => j.club)));
@@ -302,9 +302,10 @@ export class SaveReader {
     const tables = hasTables ? (await this.leagueTables(all)).want : new Map();
     await this.loadComps();
     await this.loadClubs(people.flatMap((p) => [p.club, ...p.finishes.map((f) => f.club), ...p.jobs.map((j) => j.club)]));
-    const states = new Set(kinds.states.size ? people.map((p) => p.club).filter((c) => c >= 0) : []), brazil = new Set();
-    if (states.size) for (const n of [0, 1]) await this.rows(this.table(n, CLUB).file, CLUB, (dv, _, o) => { const i = dv.getInt32(o, true); if (states.has(i) && this.nations.get(dv.getInt32(o + 0x53, true)) === 'Brazil') brazil.add(i); });
-    return { date: this.date, hasTables, kinds, years, tables, brazil, clubs: this.clubs, comps: this.comps,
+    // lands: the country of each manager's club now, where the rules or a season's name ask for it.
+    const now = new Set(people.map((p) => p.club).filter((c) => c >= 0)), lands = new Map();
+    if (now.size && this.nations.size) for (const n of [0, 1]) await this.rows(this.table(n, CLUB).file, CLUB, (dv, _, o) => { const i = dv.getInt32(o, true); const land = now.has(i) && this.nations.get(dv.getInt32(o + 0x53, true)); if (land) lands.set(i, land); });
+    return { date: this.date, hasTables, kinds, years, tables, lands, clubs: this.clubs, comps: this.comps,
       managers: people.map((p) => ({ id: p.row, name: p.name, club: p.club, finishes: p.finishes, jobs: p.jobs })) };
   }
 
@@ -521,7 +522,7 @@ export class SaveReader {
   // The seasons as diary.js addLook takes them; results only where they were read.
   shown(p) {
     return { place: p.place, name: p.name, g: this.g, seasons: p.seasons.map((s) => ({ y: s.y, fin: s.fin, club: [s.club, this.clubs.get(s.club) ?? ''],
-      comp: [s.comp, this.comps.get(s.comp) ?? ''], pos: s.pos, mark: s.mark, lg: s.lg, champ: s.champ, whole: s.whole, over: s.over, half: s.half,
+      comp: [s.comp, this.comps.get(s.comp) ?? ''], pos: s.pos, mark: s.mark, lg: s.lg, champ: s.champ, whole: s.whole, over: s.over, half: s.half, ...(s.open && !s.half ? { open: true } : {}),
       ...(s.res ? { res: s.res, rk: s.rk } : {}), ...(s.none ? { none: 1 } : {}) })) };
   }
 

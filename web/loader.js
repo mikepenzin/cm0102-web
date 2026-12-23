@@ -375,7 +375,7 @@ const noted = (key) => { try { return localStorage.getItem(key); } catch { retur
 const homeScreenApp = () => navigator.standalone === true;
 // How a zip of Download all comes back: Upload a save takes its saves (and tactics), not its older copies (backups/,
 // which would take the name of their save) nor its data sets (Databases/).
-const zipBack = (host) => t('At {host}, upload the zip with Saved games, Upload a save…: it brings your saves. An older copy (the zip\'s folder backups) does not come with them: unzip it and upload it on its own, under a name of its own. A data set (the folder Databases) goes under Data sets.', { host });
+const zipBack = (host) => t('At {host}, upload the zip with Saved games, Upload a save…: it brings your saves. An older copy (the zip\'s folder backups) does not come with them: unzip it and upload it on its own, under a name of its own. A data set (the folder Databases) goes in the tab Databases.', { host });
 // The line of a finished move: what moved, or that everything was there already.
 const movedLine = (s) => (s.saves + s.older + s.sets + (s.tactics ?? 0) + s.other ? t('Moved: {list}.', { list: movedText(s) }) : t('Everything was there already.'));
 function movedText(s) {
@@ -2520,7 +2520,7 @@ function runEngine(files, info) {
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
         review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
-        pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() },
+        pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open(), joining: () => account.waitForLegend() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
         userFiles: () => featureAccess('user-files').state !== 'locked',
         keepCareer: (name) => (diary && !diaryLocked() ? diary.keepWhole(name) : null) });
@@ -3116,7 +3116,7 @@ async function start() {
     // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
     // Membership or statistics changed): asked again.
     const mine = mountMyReports({ box: $('help-myreports'), badge: $('help-myreports-badge'), body: $('help-myreports-body'), help: $('help'),
-      access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, onAnswered: () => answers.refresh(), log });
+      access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, joining: () => account.waitForLegend(), onAnswered: () => answers.refresh(), log });
     account.onAccountChange(() => mine.accountChanged());
     let answersFor = account.me?.user?.email ?? null;
     answers.refresh();

@@ -230,7 +230,7 @@ test('review: ordinal places, the rows of a long table, the text to copy', async
   assert.deepEqual(pos(tableRows(table, 110)), [1, 2, 3, 4, 5, '…', 10, 11, 12, '…', 18, 19, 20]);
   assert.deepEqual(pos(tableRows(table, 106)), [1, 2, 3, 4, 5, 6, 7, 8, '…', 18, 19, 20]);
   assert.deepEqual(pos(tableRows(table.slice(0, 6), 103)), [1, 2, 3, 4, 5, 6]);
-  const leeds = { clubName: 'Leeds United', year: 2006, pos: 1, comp: 7, compName: 'Premier League', row: { pts: 86 },
+  const leeds = { clubName: 'Leeds United', year: 2006, called: '2006/07', pos: 1, comp: 7, compName: 'Premier League', row: { pts: 86 },
     trophies: [{ comp: 7, compName: 'Premier League', won: true }, { comp: 351, compName: 'FA Cup', won: true }, { comp: 352, compName: 'League Cup', won: false }],
     topScorer: { name: 'Maxim Tsigalko', goals: 21 }, biggestWin: { us: 4, them: 0, home: true, opponent: 'Barnsley' } };
   assert.equal(shareText(leeds), ['🏆 Champions! Leeds United won the Premier League 2006/07 with 86 points.', 'And the FA Cup too!',

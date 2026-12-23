@@ -11,6 +11,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { fakeS3 } from './fakes.mjs';
 import { createS3 } from '../s3.mjs';
 import { createDraw, drawMonthOf } from '../draw.mjs';
+import { createStats, statsStore } from '../stats.mjs';
+import { memberKey } from '../billing.mjs';
 
 const write = 'admin:read admin:write';
 async function cluster(t) {
@@ -34,8 +36,8 @@ async function cluster(t) {
   t.after(() => proxy.close());
   const origin = 'http://127.0.0.1:' + proxy.address().port,
     resource = origin + '/mcp/admin';
-  async function start(name, env = {}) {
-    const proc = spawn(process.execPath, [new URL('./admin-mcp-instance.mjs', import.meta.url).pathname, bucket.endpoint, bucket.bucket, origin, name], {
+  async function start(name, env = {}, endpoint = bucket.endpoint) {
+    const proc = spawn(process.execPath, [new URL('./admin-mcp-instance.mjs', import.meta.url).pathname, endpoint, bucket.bucket, origin, name], {
       env: { ...process.env, ...env },
       stdio: ['ignore', 'pipe', 'inherit'],
     });
@@ -82,7 +84,7 @@ async function cluster(t) {
   const approve = (tk, to) => post('/mcp/admin/approve', { ticket: tk, decision: 'approve', confirm: 'CONFIRM' }, to).then((r) => r.status, () => 'lost');
   const json = async (k) => JSON.parse((await s3.getBuffer(k))?.toString() ?? 'null');
   const count = async (prefix) => (await s3.list(prefix)).length;
-  return { s3, start, login, connect, ticket, approve, json, count, origin };
+  return { s3, start, login, connect, ticket, approve, json, count, origin, endpoint: bucket.endpoint };
 }
 
 test('G09 two instances: one approval executes once, concurrent previews of one target, restore, draw, interruptions', async (t) => {
@@ -166,3 +168,198 @@ test('G09 two instances: one approval executes once, concurrent previews of one 
 async function login(k) {
   return k.login(write);
 }
+
+// A gate between one instance and the store. hold(match) stops the next request that matches, before the store sees it
+// (or, with after, once the store has answered but before the instance hears): hit resolves then, go() lets it pass.
+async function storeGate(t, endpoint) {
+  const to = new URL(endpoint),
+    rules = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const i = rules.findIndex((r) => r.match(req)),
+      rule = i < 0 ? null : rules.splice(i, 1)[0];
+    const wait = async () => {
+      rule.arrived();
+      await rule.gone;
+    };
+    if (rule && !rule.after) await wait();
+    const out = http.request({ host: to.hostname, port: to.port, path: req.url, method: req.method, headers: req.headers }, async (r) => {
+      const body = [];
+      for await (const c of r) body.push(c);
+      if (rule?.after) await wait();
+      res.writeHead(r.statusCode, r.headers);
+      res.end(Buffer.concat(body));
+    });
+    out.on('error', () => res.destroy());
+    out.end(Buffer.concat(chunks));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const holds = [];
+  t.after(() => {
+    for (const h of holds) h.go();
+    server.closeAllConnections();
+    server.close();
+  });
+  function hold(match, { after = false } = {}) {
+    const rule = { match, after };
+    const hit = new Promise((r) => (rule.arrived = r));
+    rule.gone = new Promise((r) => (rule.go = r));
+    rules.push(rule);
+    const h = {
+      hit,
+      go() {
+        if (rules.includes(rule)) rules.splice(rules.indexOf(rule), 1);
+        rule.go();
+      },
+    };
+    holds.push(h);
+    return h;
+  }
+  return { endpoint: 'http://127.0.0.1:' + server.address().port, hold };
+}
+
+// Two previews of one state. b's approval is stopped at its nth request to the store, a's runs to its end, b goes on;
+// then n + 1, until b's approval ends before the stop. Wherever b stood, exactly one of the two may be made.
+async function everyOrder(t, { seed, reset, first, second, check }) {
+  const k = await cluster(t),
+    gate = await storeGate(t, k.endpoint);
+  await seed?.(k);
+  await k.start('a', { REAL_CLOUD: '1' });
+  await k.start('b', { REAL_CLOUD: '1' }, gate.endpoint);
+  const { call } = (k.admin = await k.connect((await k.login()).access_token));
+  const wrong = [];
+  let n = 1;
+  for (let held = true; held; n++) {
+    assert.ok(n < 100, 'the approval ends');
+    await reset(k);
+    const [p1, p2] = [await call(...first), await call(...second)];
+    assert.ok(p1.id && p2.id, JSON.stringify([p1, p2]));
+    const [t1, t2] = [await k.ticket(p1, 'a'), await k.ticket(p2, 'b')];
+    let seen = 0,
+      at = '';
+    const stop = gate.hold((req) => ++seen === n && ((at = req.method + ' ' + decodeURIComponent(req.url).slice(0, 90)), true));
+    const b = k.approve(t2, 'b');
+    held = await Promise.race([stop.hit.then(() => true), b.then(() => false)]);
+    const a = await k.approve(t1, 'a');
+    stop.go();
+    const statuses = [a, await b];
+    const bad = statuses.filter((s) => s === 200).length !== 1 ? 'both or neither' : await check(k, statuses[0] === 200 ? 'first' : 'second');
+    if (bad) wrong.push(`${n} (${at}): ${statuses} ${bad}`);
+  }
+  assert.ok(n > 8, 'the approval was stopped at its requests: ' + n);
+  assert.deepEqual(wrong, []);
+}
+const at = '2026-12-01T00-00-00-000Z';
+test('two restores of one backup, the second stopped at each of its store requests while the first runs: one is made', (t) =>
+  everyOrder(t, {
+    async reset({ s3 }) {
+      await s3.put('accounts/21.json', Buffer.from('{"sub":"21","email":"p@example.org"}'));
+      await s3.put('saves/21/a.sav', Buffer.from('new a'));
+      await s3.delete('saves/21/b.sav');
+      for (const f of ['a', 'b']) await s3.put(`backup/21/${at}/saves/21/${f}.sav`, Buffer.from('old ' + f));
+    },
+    first: ['restore', { sub: '21', at }],
+    second: ['restore', { sub: '21', at }],
+    check: async ({ s3 }) =>
+      String(await s3.getBuffer('saves/21/a.sav')) === 'new a' && String(await s3.getBuffer('saves/21/b.sav')) === 'old b' ? '' : 'files',
+  }));
+test('two gifts to one account, the second stopped at each of its store requests while the first runs: one is made', (t) =>
+  everyOrder(t, {
+    async reset({ s3 }) {
+      await s3.put('accounts/21.json', Buffer.from('{"sub":"21","email":"p@example.org"}'));
+      await s3.delete('grants/21.json');
+    },
+    first: ['gift', { id: 'g:21', level: 'legend' }],
+    second: ['gift', { id: 'g:21', level: 'squad' }],
+    check: async (k, won) => ((await k.json('grants/21.json'))?.level === (won === 'first' ? 'legend' : 'squad') ? '' : 'level'),
+  }));
+// Requests that differ for one target (review C417): the hold is the target's, not that of what is asked.
+const hashes = ['one', 'two'].map((n) => memberKey(n + '@example.org').slice('members/'.length, -'.json'.length));
+async function memberships({ s3 }) {
+  await s3.put('accounts/21.json', Buffer.from('{"sub":"21","email":"p@example.org"}'));
+  await s3.delete('grants/21.json');
+  await s3.delete('links/21.json');
+  for (const [i, n] of ['one', 'two'].entries())
+    await s3.put(`members/${hashes[i]}.json`, Buffer.from(JSON.stringify({ email: n + '@example.org', on: true, level: 'Club Legend', until: '2099-01-01T00:00:00Z' })));
+}
+test('two memberships linked to one account, the second stopped at each of its store requests while the first runs: one is made', (t) =>
+  everyOrder(t, {
+    reset: memberships,
+    first: ['link_member', { id: 'g:21', member: hashes[0] }],
+    second: ['link_member', { id: 'g:21', member: hashes[1] }],
+    check: async (k, won) => ((await k.json('links/21.json'))?.member === hashes[won === 'first' ? 0 : 1] ? '' : 'link'),
+  }));
+test('a gift and a link for one account, the second stopped at each of its store requests while the first runs: one is made', (t) =>
+  everyOrder(t, {
+    reset: memberships,
+    first: ['gift', { id: 'g:21', level: 'squad' }],
+    second: ['link_member', { id: 'g:21', member: hashes[1] }],
+    check: async (k, won) =>
+      Boolean(await k.json('grants/21.json')) === (won === 'first') && Boolean(await k.json('links/21.json')) === (won === 'second') ? '' : 'gift and link',
+  }));
+test('two lists of reports that share one, the second stopped at each of its store requests while the first runs: one is made', async (t) => {
+  const first = ['set_states', { state: 'fixed' }],
+    second = ['set_states', { state: 'nofix' }];
+  let keys;
+  await everyOrder(t, {
+    async seed({ s3 }) {
+      const stats = createStats({ store: statsStore(s3), log: () => {} });
+      await stats.ready;
+      keys = [];
+      for (const n of [1, 2, 3]) keys.push((await stats.send({ message: 'm' + n }, { sub: '21' })).key);
+      await stats.flush();
+      await stats.stop();
+      first[1].keys = keys.slice(0, 2);
+      second[1].keys = keys.slice(1);
+    },
+    async reset({ s3 }) {
+      for (const o of await s3.list('reports/')) if (!keys.includes(o.key)) await s3.delete(o.key);
+    },
+    first,
+    second,
+    check: async (k, won) => {
+      const { call } = k.admin;
+      const { items } = await call('investigate', {});
+      const states = keys.map((key) => items.find((r) => r.key === key)?.state ?? 'open');
+      return states.join() === (won === 'first' ? 'fixed,fixed,open' : 'open,nofix,nofix') ? '' : states.join();
+    },
+  });
+});
+test('two changes of the draw, the second stopped at each of its store requests while the first runs: one is made', (t) => {
+  const month = drawMonthOf(Date.now());
+  return everyOrder(t, {
+    reset: ({ s3 }) => s3.put('draw/state.json', Buffer.from('{"paused":false,"skip":[]}')),
+    first: ['draw_action', { action: 'pause' }],
+    second: ['draw_action', { action: 'skip', month }],
+    check: async (k, won) => {
+      const st = await k.json('draw/state.json');
+      return st.paused === (won === 'first') && st.skip.includes(month) === (won === 'second') ? '' : JSON.stringify(st);
+    },
+  });
+});
+test('an approval checks again with lists asked after its hold, not with an admin page read already on its way', async (t) => {
+  const k = await cluster(t),
+    gate = await storeGate(t, k.endpoint);
+  await k.start('a', { REAL_CLOUD: '1' });
+  await k.start('b', { REAL_CLOUD: '1' }, gate.endpoint);
+  await k.s3.put('accounts/21.json', Buffer.from('{"sub":"21","email":"p@example.org"}'));
+  const { call } = await k.connect((await k.login()).access_token);
+  const [p1, p2] = [await call('gift', { id: 'g:21', level: 'legend' }), await call('gift', { id: 'g:21', level: 'squad' })];
+  const [t1, t2] = [await k.ticket(p1, 'a'), await k.ticket(p2, 'b')];
+  // b has compared the state and stands before its hold; then its admin page asks for the gifts, and the answer (none)
+  // is slow to arrive; a gives; b goes on while that old answer is still on its way.
+  const before = gate.hold((req) => req.url.includes('/target/'));
+  const b = k.approve(t2, 'b');
+  await before.hit;
+  const old = gate.hold((req) => /prefix=grants/.test(req.url), { after: true });
+  const page = fetch(k.origin + '/api/admin/stats', { headers: { cookie: 'admin=1', 'x-to': 'b' } }).then((r) => r.status, () => 'lost');
+  await old.hit;
+  assert.equal(await k.approve(t1, 'a'), 200);
+  before.go();
+  await new Promise((r) => setTimeout(r, 300));
+  old.go();
+  assert.equal(await b, 409);
+  assert.equal(await page, 200);
+  assert.equal((await k.json('grants/21.json')).level, 'legend');
+});

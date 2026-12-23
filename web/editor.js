@@ -229,7 +229,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const narrow = window.matchMedia('(max-width: 760px)');
   narrow.addEventListener?.('change', () => dirty());
   // The clubs for the club field of a data set (13,000 names), once it is open.
-  const fillClubs = () => { $('editor-clubs').innerHTML = clubs ? clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
+  const fillClubs = () => { $('editor-club-names').innerHTML = clubs ? clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
   const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
 
   // ---- The data sets in the user folder ----
@@ -1069,7 +1069,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
         ${text('first', f.first, t('First name'))}${text('second', f.second, t('Surname'))}${text('common', f.common, t('Known as (optional)'))}
         ${select('nation', f.nation, nations.map((n) => [n.id, n.name]), t('Nationality'))}
         ${select('nation2', f.nation2 >= 0 ? f.nation2 : -2, [[-2, t('None')], ...nations.map((n) => [n.id, n.name])], t('Second nationality'))}
-        <label class="wide"><span>${esc(t('Club'))}</span><input type="text" list="editor-clubs" data-f="club" value="${esc(clubNow ? clubLabel(clubNow) : '')}"
+        <label class="wide"><span>${esc(t('Club'))}</span><input type="text" list="editor-club-names" data-f="club" value="${esc(clubNow ? clubLabel(clubNow) : '')}"
           data-was="${esc(clubNow ? clubLabel(clubNow) : '')}" placeholder="${esc(t('No club'))}" autocomplete="off" spellcheck="false"></label>
         ${date('contractEnd', isoDate(f.contractEnd), t('Contract ends'))}
       </div></section>` : '';
@@ -1307,17 +1307,17 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   nationBox.onchange = () => { if (model && pane === 'players') results(); };
   leagueBox.onchange = () => { if (!model || pane !== 'players') return; drawClubChoices(); results(); };
   clubBox.onchange = () => { if (model && pane === 'players') results(); };
-  leagueLocked.onclick = (e) => {                     // the locked line (early.js)
+  for (const box of [leagueLocked, managersBox, clubsBox]) box.addEventListener('click', (e) => {     // the locked line (early.js)
     if (e.target.closest('[data-early-signin]')) invite();
     else if (e.target.closest('.early-join')) joining();
-  };
+  });
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => model && pane === 'players' && results(), 120); };
   list.onclick = (e) => { const b = e.target.closest('[data-row]'); if (b) show(Number(b.dataset.row)); };
   tabs.onclick = (e) => { const b = e.target.closest('[data-pane]'); if (b && b.dataset.pane !== pane) setPane(b.dataset.pane); };
   const tabKey = (e) => {
     const onDialog = e.target === dialog;             // the dialog itself has the focus when it opens (modal.js): no tab is outlined
     if (!(e.target instanceof Node) || !(onDialog || tabs.contains(e.target))) return;
-    const all = [...tabs.querySelectorAll('[data-pane]')], at = all.findIndex((b) => b.dataset.pane === pane);
+    const all = [...tabs.querySelectorAll('[data-pane]:not([hidden])')], at = all.findIndex((b) => b.dataset.pane === pane);
     const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();

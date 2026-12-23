@@ -22,9 +22,9 @@ export function rowsOf(got, day = (at) => new Date(at).toLocaleDateString(langua
 }
 
 // box, badge, body: Help's section; help: the dialog; access(): loader.js featureAccess; who(): { anon } or {}; account(): the
-// signed-in account, or null; signIn(): the locked line's Sign in; onAnswered(): a report has an answer (the list above is asked
+// signed-in account, or null; signIn(), joining(): the locked line's links; onAnswered(): a report has an answer (the list above is asked
 // again: it may have come during this visit).
-export function mountMyReports({ box, badge, body, help, access, who = () => ({}), account = () => null, signIn = () => {}, onAnswered = () => {}, log = () => {} }) {
+export function mountMyReports({ box, badge, body, help, access, who = () => ({}), account = () => null, signIn = () => {}, joining = () => {}, onAnswered = () => {}, log = () => {} }) {
   // gen: of the request that counts: one of an earlier account, or of an earlier look, is dropped.
   let got = null, failed = false, gen = 0, shownFor = account();
   const line = (text) => { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = text; return p; };
@@ -69,7 +69,10 @@ export function mountMyReports({ box, badge, body, help, access, who = () => ({}
     draw();
   }
 
-  body.addEventListener('click', (e) => { if (e.target.closest('[data-early-signin]')) signIn(); });
+  body.addEventListener('click', (e) => {
+    if (e.target.closest('[data-early-signin]')) signIn();
+    else if (e.target.closest('.early-join')) joining();       // its link opens the membership page
+  });
   onModal(help, ask);
   onLanguage(draw);
   draw();

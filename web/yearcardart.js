@@ -4,10 +4,12 @@
 // (docs/design/year-story/final.html, the owner's mockup of 10 December 2026).
 //
 // The figures (F): { y: 2026, l: language, s: seasons, t: trophies, c: clubs, tw: [trophy names, at most 3], tx: how
-// many other trophy names, sg: { n: name, f: fee, c: club } | null, sc: { n: name, g: goals, c: club, y: season's year }
+// many other trophy names, sg: { n: name, f: fee, c: club } | null, sc: { n: name, g: goals, c: club, y: season's year, k: 1 for a
+// league of one calendar year }
 // | null, cl: [club names, at most 3], and since the year story: w: wins, bw: { u: our goals, t: theirs, o: opponent |
-// null, c: club, y: season's year } | null, mt: the manager type (a key of MANAGER_TYPES) | null }. Only what the card shows: no
+// null, c: club, y, k: as sc's } | null, mt: the manager type (a key of MANAGER_TYPES) | null }. Only what the card shows: no
 // save, no account, nothing else. A record kept before the story has no w, bw or mt: its card draws with what it has.
+import { seasonName } from './seasonrules.js';
 export const YEAR = 2026;
 export const SITE = 'cm0102.app';
 export const LANGS = ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
@@ -22,7 +24,7 @@ export const MANAGER_TYPES = ['winner', 'spender', 'attacker', 'builder'];
 export const typeName = (key, t) => ({ winner: t('The Serial Winner'), spender: t('The Big Spender'), attacker: t('The Attacker'),
   builder: t('The Builder') })[key] ?? '';
 
-export const seasonText = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+export { seasonName };                     // seasonrules.js's: "2002/03", or "2002" for a league of one calendar year (k: 1)
 
 // The figures of a summary (yearcard.js yearSummary).
 export function cardFigures(s, lang = 'en') {
@@ -34,10 +36,10 @@ export function cardFigures(s, lang = 'en') {
     tw: [...new Set(s.trophies.map((x) => cut(x.compName)))].slice(0, 3),
     tx: num(new Set(s.trophies.map((x) => x.compName)).size - 3),
     sg: s.signing ? { n: cut(s.signing.name), f: num(s.signing.fee, MAX_FEE), c: cut(s.signing.clubName) } : null,
-    sc: s.scorer ? { n: cut(s.scorer.name), g: num(s.scorer.goals, 999), c: cut(s.scorer.clubName), y: s.scorer.year } : null,
+    sc: s.scorer ? { n: cut(s.scorer.name), g: num(s.scorer.goals, 999), c: cut(s.scorer.clubName), y: s.scorer.year, ...(s.scorer.one ? { k: 1 } : {}) } : null,
     cl: s.clubs.slice(0, 3).map(cut),
     w: num(s.record?.w ?? 0),
-    bw: bw ? { u: num(bw.us, MAX_GOALS), t: num(bw.them, MAX_GOALS), o: bw.opponent ? cut(bw.opponent) : null, c: cut(bw.clubName), y: bw.year } : null,
+    bw: bw ? { u: num(bw.us, MAX_GOALS), t: num(bw.them, MAX_GOALS), o: bw.opponent ? cut(bw.opponent) : null, c: cut(bw.clubName), y: bw.year, ...(bw.one ? { k: 1 } : {}) } : null,
     mt: MANAGER_TYPES.includes(s.type) ? s.type : null,
   };
 }
@@ -76,7 +78,7 @@ export function decodeFigures(d) {
     if (sg.n === null || sg.f === null || sg.c === null) return null;
   }
   if (o.sc != null) {
-    sc = { n: text(o.sc.n), g: int(o.sc.g, 999), c: text(o.sc.c), y: int(o.sc.y, 2200) };
+    sc = { n: text(o.sc.n), g: int(o.sc.g, 999), c: text(o.sc.c), y: int(o.sc.y, 2200), ...(o.sc.k === 1 ? { k: 1 } : {}) };
     if (sc.n === null || sc.g === null || sc.c === null || sc.y === null || sc.y < 1900) return null;
   }
   const tx = int(o.tx ?? 0, MAX_NUM);
@@ -87,7 +89,7 @@ export function decodeFigures(d) {
   if ('bw' in o) f.bw = null;
   if ('mt' in o) f.mt = null;
   if (o.bw != null) {
-    const bw = { u: int(o.bw.u, MAX_GOALS), t: int(o.bw.t, MAX_GOALS), o: o.bw.o == null ? null : text(o.bw.o), c: text(o.bw.c), y: int(o.bw.y, 2200) };
+    const bw = { u: int(o.bw.u, MAX_GOALS), t: int(o.bw.t, MAX_GOALS), o: o.bw.o == null ? null : text(o.bw.o), c: text(o.bw.c), y: int(o.bw.y, 2200), ...(o.bw.k === 1 ? { k: 1 } : {}) };
     if (bw.u === null || bw.t === null || (o.bw.o != null && bw.o === null) || bw.c === null || bw.y === null || bw.y < 1900 || bw.u <= bw.t) return null;
     f.bw = bw;
   }
@@ -172,8 +174,8 @@ function typeText(c, str, x, y, size, font, max) {
 // The card's facts in boxes: [[kicker, main line, small line]].
 function cardBoxes(f, { t, tn, fee }) {
   const out = [];
-  if (f.sc) out.push([t('Best scorer of a season'), tn(f.sc.g, { one: '{name} · {n} goal', other: '{name} · {n} goals' }, { name: f.sc.n }), `${f.sc.c}, ${seasonText(f.sc.y)}`]);
-  if (f.bw) out.push([t('Biggest win'), f.bw.o ? t('{score} v {club}', { score: `${f.bw.u}–${f.bw.t}`, club: f.bw.o }) : `${f.bw.u}–${f.bw.t}`, `${f.bw.c}, ${seasonText(f.bw.y)}`]);
+  if (f.sc) out.push([t('Best scorer of a season'), tn(f.sc.g, { one: '{name} · {n} goal', other: '{name} · {n} goals' }, { name: f.sc.n }), `${f.sc.c}, ${seasonName(f.sc.y, f.sc.k)}`]);
+  if (f.bw) out.push([t('Biggest win'), f.bw.o ? t('{score} v {club}', { score: `${f.bw.u}–${f.bw.t}`, club: f.bw.o }) : `${f.bw.u}–${f.bw.t}`, `${f.bw.c}, ${seasonName(f.bw.y, f.bw.k)}`]);
   if (out.length < 2 && f.sg) out.push([t('Biggest signing'), `${f.sg.n} · ${fee(f.sg.f)}`, f.sg.c]);
   if (out.length < 2 && f.tw.length) out.push([t('Trophies won'), f.tw.join(' · ') + (f.tx ? ` +${f.tx}` : ''), '']);
   if (!out.length && f.cl.length) out.push([t('Clubs managed'), f.cl.join(' · '), '']);

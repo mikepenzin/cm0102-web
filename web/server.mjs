@@ -480,7 +480,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (cloud?.accounts) {
       const listed = new Set(sum.people.filter((p) => p.kind === 'account').map((p) => p.id));
       let records = [];
-      try { records = await cloud.accounts(); } catch (e) { console.log(`admin: accounts not read: ${e.message}`); }
+      try { records = await cloud.accounts({ fresh: req.panelReadOnly === true }); } catch (e) { console.log(`admin: accounts not read: ${e.message}`); }
       for (const r of records) {
         if (listed.has(`g:${r.sub}`)) continue;
         sum.people.push({ id: `g:${r.sub}`, kind: 'account', email: r.email, name: r.name,
@@ -493,7 +493,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (cloud?.plansOf) {                                        // every account's level from the store's lists (cloud.mjs plansOf)
       const accounts = sum.people.filter((p) => p.kind === 'account' && /^g:/.test(p.id));
       let plans = new Map();
-      try { plans = await cloud.plansOf(accounts.map((p) => p.id.slice(2))); } catch (e) { console.log(`admin: plans not read: ${e.message}`); }
+      try { plans = await cloud.plansOf(accounts.map((p) => p.id.slice(2)), { fresh: req.panelReadOnly === true }); } catch (e) { console.log(`admin: plans not read: ${e.message}`); }
       for (const p of accounts) p.plan = plans.get(p.id.slice(2)) ?? null;
     } else if (cloud?.planOfSub) {
       const accounts = sum.people.filter((p) => p.kind === 'account' && /^g:/.test(p.id));
@@ -544,7 +544,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   if (path === '/api/admin/members' && req.method === 'GET') {
     // The Buy Me a Coffee memberships the server was told of (cloud.mjs, memberships).
-    await bigJson(req, res, cloud?.memberships ? await cloud.memberships() : { on: false, levels: [], members: [], last: null });
+    await bigJson(req, res, cloud?.memberships ? await cloud.memberships({ fresh: req.panelReadOnly === true }) : { on: false, levels: [], members: [], last: null });
     return;
   }
   if (path === '/api/admin/cloud' && req.method === 'POST') {

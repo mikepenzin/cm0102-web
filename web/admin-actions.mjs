@@ -7,6 +7,8 @@ function found(value) {
   if (!value) throw Object.assign(Error('missing target'), { status: 404 });
   return value;
 }
+// target: what an approval of the action changes, held while it runs (admin-mcp.mjs hold). Two actions that write the
+// same record name the same target.
 export function actions(api, upload, progress, now) {
   const reportKey = z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/);
   const reports = async (keys) => {
@@ -20,12 +22,14 @@ export function actions(api, upload, progress, now) {
   return {
     ...contentActions(api, upload, progress, now),
     gift: {
+      target: (a) => ['account ' + a.id],
       schema: { id: accountId, level: z.enum(['squad', 'legend']).nullable() },
       effect: 'Set or revoke a gifted level. Paid membership remains in effect.',
       current: account,
       apply: (a) => api('cloud', 'POST', a),
     },
     link_member: {
+      target: (a) => ['account ' + a.id, ...(a.member ? ['member ' + a.member] : [])],
       schema: {
         id: accountId,
         member: z
@@ -45,6 +49,7 @@ export function actions(api, upload, progress, now) {
       apply: (a) => api('member-link', 'POST', a),
     },
     restore: {
+      target: (a) => ['account g:' + a.sub],
       schema: {
         sub: z.string().regex(/^[\w-]{1,40}$/),
         at: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z$/),
@@ -54,6 +59,7 @@ export function actions(api, upload, progress, now) {
       apply: (a) => api('backups', 'POST', a),
     },
     set_states: {
+      target: () => ['reports'],
       schema: {
         keys: z.array(reportKey).min(1).max(100).optional(),
         cause: z.string().regex(/^[0-9a-f]{16}$/).optional(),
@@ -76,12 +82,14 @@ export function actions(api, upload, progress, now) {
         api('errors', 'PUT', a.keys ? { keys: [...new Set(a.keys)], state: a.state } : { cause: a.cause, state: a.state, ...(a.fixedIn ? { fixedIn: a.fixedIn } : {}) }),
     },
     answer: {
+      target: () => ['reports'],
       schema: { key: reportKey, text: z.string().max(MAX_ANSWER) },
       effect: 'Send or edit a player-visible answer. Empty text removes it.',
       current: async (a) => (await reports([a.key]))[0],
       apply: (a) => api('report-answer', 'PUT', a),
     },
     draw_action: {
+      target: () => ['draw'],
       schema: {
         action: z.enum(['pause', 'resume', 'skip', 'unskip', 'draw']),
         month: z

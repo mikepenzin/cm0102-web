@@ -49,6 +49,13 @@ test('the ledger\'s look: seasons without a written finish, both halves, and Bra
   }
 });
 
+test('the ledger\'s look: a running season has the same name, by the country where no finish tells it', async () => {
+  for (const [name, called] of [['Sweden', '2002'], ['Norway', '2002'], ['Scotland', '2001/02']]) {
+    const list = await same(await builtSave(nation(name, [], { date: [2002, 100], tables: [] })), name);
+    assert.deepEqual(tom(list).seasons.map((s) => [s.running, s.called]), [[true, called]], name);
+  }
+});
+
 test('the ledger\'s look: what is no career is refused as before; a reader that breaks off says so, and that is no word on the save', async () => {
   for (const bytes of [await careerSave({ withCareer: false }), new Uint8Array(500)]) {
     const [a, b] = await Promise.all([openSeasons, openLight].map((f) => f(blobOf(bytes)).then(() => null, (e) => e)));

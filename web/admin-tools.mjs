@@ -39,7 +39,7 @@ const levels = ['free', 'supporter', 'squad', 'legend'];
 const level = (p) => (p.kind === 'account' ? (p.plan?.level ?? (p.cloud ? 'squad' : 'free')) : null);
 const counts = (arr) => Object.fromEntries([...Map.groupBy(arr, (x) => x)].map(([k, v]) => [k, v.length]));
 function overview(data, entries, days) {
-  const { totals: t, people, reports, languages, at } = data;
+  const { totals: t, people, reports, languages, browsers, at } = data;
   const end = Date.parse(data.days.at(-1)?.day ?? at.slice(0, 10));
   const byDay = new Map(data.days.map((d) => [d.day, d]));
   const all = Array.from({ length: days * 2 }, (_, i) => {
@@ -71,6 +71,7 @@ function overview(data, entries, days) {
     at,
     totals: t,
     languages,
+    browsers,
     distribution,
     members: data.accountsOn ? (distribution.squad ?? 0) + (distribution.legend ?? 0) : t.cloud,
     hoursPerPerson: t.people ? t.hours / t.people : null,
@@ -125,7 +126,7 @@ function analytics({ periods, cohorts, windows }, days) {
 export function reads(register, api, cloud, now) {
   register(
     'overview',
-    'Dashboard, attention and UTC comparisons. Null previous means incomplete history.',
+    'Dashboard, attention, browser versions of the last 30 days and UTC comparisons. Null previous means incomplete history.',
     range,
     async ({ days }) => overview(await api('stats'), (await api('library').catch(() => null))?.entries, days),
   );

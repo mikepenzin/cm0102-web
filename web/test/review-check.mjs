@@ -269,8 +269,8 @@ try {
       heads.push(await p.textContent('#review .rv-head .rv-big'));
       await p.click('[data-review-back="seasons"]');
     }
-    check('two leagues finished in one season: both listed, each opens its own review', list.filter((l) => l.startsWith('2001/02')).length === 2
-      && heads[0].startsWith('Juventus') && !heads[1].startsWith('Juventus') && heads.every((h) => h.endsWith('2001/02')), `${list.join(' | ')} -> ${heads.join(', ')}`);
+    check('two leagues finished in one season: both listed, each opens its own review', list[1].startsWith('2001/02') && list[2].startsWith('2001 ')      // the one that ended in November is of one calendar year
+      && /^Juventus 2001\/02$/.test(heads[0]) && !heads[1].startsWith('Juventus') && / 2001$/.test(heads[1]), `${list.join(' | ')} -> ${heads.join(', ')}`);
     await shot(p, 'two-leagues');
     // Each of the two has a share link of its own.
     await c.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -439,6 +439,15 @@ try {
   {
     const { c, pp } = await pcPage({ auth: true, user: null, offer: OFFER, early: { legend: false, features: { 'plain-pc-download': LATER } } });
     check('signed out: the locked line with Sign in', Boolean(await pp.$(`${JUVE_ROW} .menu:not([hidden]) .pc-locked [data-early-signin]`)) && !(await pp.$(`${JUVE_ROW} button[data-pc]`)));
+    // Its Become a Club Legend: the membership page opens, and this page asks for the new level (every 5 s) from then on.
+    await c.route(`${new URL(OFFER.url).origin}/**`, (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));
+    let levels = 0;
+    pp.on('request', (r) => { if (r.url().endsWith('/api/me')) levels++; });
+    const joinTab = c.waitForEvent('page');
+    await pp.click(`${JUVE_ROW} .menu:not([hidden]) .pc-locked .early-join`);
+    await (await joinTab).close();
+    await pp.waitForTimeout(5500);
+    check('signed out: after its Become a Club Legend the page asks for the new level', levels > 0, `${levels} times`);
     await c.close();
   }
   // German, Dutch, French and Spanish (the longest labels) on a small phone (360 px; CI's fonts are wider than a

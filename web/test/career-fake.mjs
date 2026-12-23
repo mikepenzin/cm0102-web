@@ -195,7 +195,7 @@ export const YORK = 0, LEEDS = 2, BURY = 3, HALVED = 63, CUP2 = 70;
 export function halves({ pos, titles = [], only = null, date = null, matches = [], trophies = [], cups = [], ...more }) {
   const DEC = 349, MAY = 131;
   const finish = (i) => (i % 2 ? [2002 + (i >> 1), MAY] : [2001 + (i >> 1), DEC]);
-  const spec = { clubs: ['York', 'Italy', 'Leeds', 'Bury', 'Hull', 'Derby', 'Luton'], comps: [[HALVED, 'Argentine First Division'], [CUP2, 'Copa Testa']], tables: [], matches: [...matches], players: [],
+  const spec = { clubs: ['York', 'Italy', 'Leeds', 'Bury', 'Hull', 'Derby', 'Luton'], nations: ['England', 'Argentina'], comps: [[HALVED, 'Argentine First Division', 1], [CUP2, 'Copa Testa', 1]], tables: [], matches: [...matches], players: [],
     trophies: [[HALVED, 1999, YORK, BURY], [HALVED, 1999, BURY, YORK], ...titles.map(([y, a, b]) => [HALVED, y, a, b]), ...trophies], ...more };
   pos.forEach((p, i) => {
     const y = 2001 + (i >> 1), spring = i % 2, others = [0, 3, 4, 5, 6];
