@@ -3237,7 +3237,8 @@ async function start() {
     $('help-coffee').hidden = false;
   }
   if (info.stats) {
-    report = mountReport({ release: () => info?.release ?? '', FS: () => window.Module?.FS ?? null, lines: () => lines, who: () => stats?.who?.() ?? {}, inPlay: () => saveInPlay(), log });
+    report = mountReport({ release: () => info?.release ?? '', FS: () => window.Module?.FS ?? null, lines: () => lines, who: () => stats?.who?.() ?? {}, inPlay: () => saveInPlay(), log,
+      answerBy: () => ({ signedIn: Boolean(account.me?.user), anon: Boolean(stats?.who?.()?.anon), mail: Boolean(answersPanel?.mail) }) });
     $('help-report').hidden = false;
     $('help-report-open').onclick = () => { $('help').close(); report.open({ where: 'Help' }); };
     $('help-machine-report').hidden = false;
@@ -3251,7 +3252,16 @@ async function start() {
       access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, joining: () => account.waitForLegend(), onAnswered: () => answers.refresh(), log });
     account.onAccountChange(() => mine.accountChanged());
     let answersFor = account.me?.user?.email ?? null;
-    answers.refresh();
+    // The link of an answer's email (drawmail.js answerMail): /?help=answers opens Help on the answers, once.
+    const byEmail = new URLSearchParams(location.search).get('help') === 'answers';
+    answers.refresh().then(() => {
+      if (!byEmail) return;
+      const q = new URLSearchParams(location.search);
+      q.delete('help');
+      try { history.replaceState(history.state, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
+      openModal($('help'));
+      $('help-answers').scrollIntoView({ block: 'center' });
+    });
     account.onAccountChange((me) => {
       const now = (me ?? account.me)?.user?.email ?? null;
       if (now !== answersFor) { answersFor = now; answers.accountChanged(); } else answers.refresh();
