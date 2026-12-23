@@ -2181,4 +2181,5 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "I tuoi salvataggi restano: Safari elimina i file di un sito dopo 7 giorni senza visite, ma non quelli di un'app.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "La memoria del browser non ha risposto: nello zip potrebbero mancare salvataggi che sono solo lì.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "Sono stati creati {n} zip, ognuno con il suo numero nel nome: controlla che siano arrivati tutti.",
+  "The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the game. It is off until you choose one, and it saves over the save you play.": "Il gioco può anche salvare da solo: Game Options, Game Settings, Auto Save, da Every Week (ogni settimana) a Every Year (ogni anno) del gioco. È spento finché non ne scegli uno, e salva sopra la partita che stai giocando.",
 };

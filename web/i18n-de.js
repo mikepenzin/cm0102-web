@@ -2181,4 +2181,5 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Deine Spielstände bleiben: Safari löscht die Dateien einer Website nach 7 Tagen ohne Besuch, die einer App nicht.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Der Speicher des Browsers hat nicht geantwortet: Spielstände, die nur dort sind, fehlen vielleicht im Zip.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} Zips wurden erstellt, jedes mit seiner Nummer im Namen: Prüfe, ob alle angekommen sind.",
+  "The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the game. It is off until you choose one, and it saves over the save you play.": "Das Spiel kann auch selbst speichern: Game Options, Game Settings, Auto Save, von Every Week (jede Woche) bis Every Year (jedes Jahr) der Spielzeit. Es ist aus, bis du eins wählst, und es überschreibt den Spielstand, den du spielst.",
 };

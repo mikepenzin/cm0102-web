@@ -2181,4 +2181,5 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Lagringene dine blir: Safari sletter filene til et nettsted etter 7 dager uten besøk, men ikke filene til en app.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Nettleserens lager svarte ikke: lagringer som bare er der, mangler kanskje i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer ble laget, hver med nummeret sitt i navnet: sjekk at alle har kommet.",
+  "The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the game. It is off until you choose one, and it saves over the save you play.": "Spillet kan også lagre av seg selv: Game Options, Game Settings, Auto Save, fra Every Week (hver uke) til Every Year (hvert år) i spillet. Det er av til du velger en, og det lagrer over lagringen du spiller.",
 };
