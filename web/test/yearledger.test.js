@@ -54,6 +54,24 @@ test('first-seen dating: every season of today is dated today; a season finished
   assert.equal(l.ledger.careers['Mike P|2001/Watford'].s['2002/Arsenal'].d, '2026-12-10', 'a season seen before keeps its day');
 });
 
+test('a save first looked at after New Year: its seasons have the day it was last saved, never a later one than today', async () => {
+  const of = async (saved, looked = '2027-01-05T10:00:00Z') => {
+    const b = bench();
+    b.now = looked;
+    b.put('career.sav', mike(b.counts, [[2003, 'Arsenal', true], [2002, 'Arsenal']]));
+    b.FS.utime(`${DIR}/career.sav`, at(saved), at(saved));
+    const l = b.ledger();
+    await l.refresh();
+    const c = l.ledger.careers['Mike P|2002/Arsenal'];
+    return [c.s['2002/Arsenal'].d, c.r['2003/Arsenal'], careersOfYear(l.ledger, 2026).length];
+  };
+  assert.deepEqual(await of('2026-12-28T20:00:00Z'), ['2026-12-28', '2026-12-28', 1]);
+  assert.deepEqual(await of('2027-01-03T20:00:00Z'), ['2027-01-03', '2027-01-03', 0]);
+  assert.deepEqual(await of('2027-03-01T20:00:00Z'), ['2027-01-05', '2027-01-05', 0], 'a clock ahead');
+  assert.deepEqual(await of('+100000-01-01T00:00:00Z'), ['2027-01-05', '2027-01-05', 0], 'far ahead');
+  assert.deepEqual(await of('1980-01-01T00:00:00Z'), ['2027-01-05', '2027-01-05', 0], 'no real date');
+});
+
 test('no double counting: a copy of the save, and the same save looked at again, add nothing', async () => {
   const b = bench();
   b.put('career.sav', mike(b.counts, [[2002, 'Arsenal'], [2001, 'Watford']]));

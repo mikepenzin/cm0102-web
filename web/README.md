@@ -2919,7 +2919,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   One look at a time.
 - **Where:** in this browser, localStorage `cm0102-year-ledger` (with the page's other small records; it survives
   reloads; clearing the browser's data for the site, or a private window, starts it again from that day: the seasons
-  then in the saves are seen that day). For an account with Cloud Saves also in the cloud: `GET`/`PUT /api/yearledger`
+  then in the saves are seen that day, or the day the save was last written, below). For an account with Cloud Saves also in the cloud: `GET`/`PUT /api/yearledger`
   (cloud.mjs, `yearledger/<sub>.json`, `{ ledger }`, checked with `cleanLedger`), written by the store only over the
   version last read (`x-base-etag` passed on as If-Match, or If-None-Match: * for the first; a 412 is a 409 to the page,
   which reads and merges again, 3 rounds), so two devices writing at once cannot drop each other's seasons.
@@ -2937,6 +2937,16 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   a plan without them: 403) only the browser's. It goes with the cloud saves (`dropCloudFiles`: the account's
   deletion, the end of Cloud Saves); an account whose only cloud file is its ledger loses it at cloudend's second look,
   an hour after the first, with no email (review C95). The browser's stays.
+- **The day of a season** that a look finds new is the day its save file was last written, when that is before the look
+  (`seenDay`): a save of December looked at first in January is December's. Never later than the look; a date before 2026
+  or ahead of the clock is no real one, and the look's day counts. An imported save has the time of the import, one from
+  Cloud Saves the time it was saved at. A merge keeps the earliest day, so this can move a season from the later year's
+  story to the earlier one.
+- **Another place an older page gave a season** (`q` on an entry; career.js `wasPos`): Poland's autumn group, or December's
+  place for a manager who came to an Argentine club in January. That page keeps the same season with the other place, so
+  `mergeLedgers` takes an entry with the place `q` for the same season, with this one's place and the earliest day
+  (`placed`), and the career stays one (review C274). A page or server from before drops `q`; this page puts it back. An entry with
+  running seasons only, all of them in a career of that name that began earlier, is not counted beside it (Croatia).
 - **Years:** a day belongs to its UTC year: a season seen on 31 December 23:59 UTC is that year's, at 1 January 00:00
   the next. The ledger began in 2026, so 2026 takes everything seen before 2027 ("before"); by 1 January 2027 every
   season a player has is recorded as before 2027.

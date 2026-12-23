@@ -14,7 +14,7 @@ import { openSeasons } from './career.js';
 import { lookQueue } from './lookqueue.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
-import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
+import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, FIRST_YEAR, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
 
 export const LEDGER_KEY = 'cm0102-year-ledger';
 const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
@@ -83,6 +83,10 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
   let kept = read(keyOf(account)), epoch = 0, chain = Promise.resolve(), cloudOn = false, cloudBehind = false, timer = null;
   const keep = (k = kept) => { try { storage?.setItem(k.key, JSON.stringify({ ledger: k.ledger, looked: k.looked, marks: k.marks })); } catch { /* not kept: this tab only */ } };
 
+  // The day of what a look finds new in a save: the day the save was last written, when that is before the look (a save of
+  // December looked at in January is December's). A date from before the ledger's first year is no real one.
+  const seenDay = (mtime, day) => { const d = mtime >= Date.UTC(FIRST_YEAR) && mtime < now() ? dayOf(mtime) : day; return d < day ? d : day; };
+
   // One look at the saves. Returns the number of seasons recorded.
   async function look() {
     const fs = typeof FS === 'function' ? FS() : FS;
@@ -102,7 +106,7 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
         const { finished, runs } = unseen(k.ledger, careers);
         // Light only (review C96): the season's day and what the light read has; its whole facts come with fill.
         const seasons = finished.map((s) => ({ career: s.career, key: s.key, facts: s.season, partial: true }));
-        added += record(k.ledger, { seasons, runs }, day);
+        added += record(k.ledger, { seasons, runs }, seenDay(+f.mtime, day));
         if (claim(k.ledger, careers)) cloudBehind = true;          // (o on the new seasons too)
       } catch (err) { log(`page: year ledger: ${f.name}: no career read: ${err?.message}`); }   // no saved game of a career: not again
       k.looked[f.name] = sig;
