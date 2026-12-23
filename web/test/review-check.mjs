@@ -529,6 +529,32 @@ try {
     check(`${width} px: no page errors`, errors.length === 0, errors.join(' | '));
     await c.close();
   }
+  // The pictures come after the review was closed: no error, and they are there when it is opened again.
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    let release;
+    const held = new Promise((r) => { release = r; });
+    await c.route('**/trophyart.js', async (r) => { await held; await r.continue(); });
+    const { p: lp, errors } = await pageWith(c, null);
+    const season = async () => {
+      if (!(await lp.isVisible(`${JUVE_ROW} button[data-review]`))) await lp.click('#saves-open');
+      await lp.click(`${JUVE_ROW} button[data-review]`);
+      await lp.click('#review [data-review-year="2001"]', { timeout: 15000 });
+      await lp.waitForSelector('#review .rv-facts');
+    };
+    await season();
+    const words = await lp.locator('#review .rv-trophies').innerText();
+    await lp.click('#review-close');
+    await lp.waitForSelector('#review', { state: 'hidden' });
+    const came = lp.waitForResponse('**/trophyart.js');
+    release();
+    await came;
+    await lp.waitForTimeout(500);
+    check('the pictures come after the review was closed: no page errors', words === 'Serie A' && errors.length === 0, `${words} | ${errors.join(' | ')}`);
+    await season();
+    check('and they are there when it is opened again', (await lp.locator('#review .rv-cup').count()) === 1 && errors.length === 0, errors.join(' | '));
+    await c.close();
+  }
   // The file of the pictures can't be had: the names in words, as before.
   {
     const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });

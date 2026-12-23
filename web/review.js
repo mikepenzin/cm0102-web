@@ -154,7 +154,11 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       + r.trophies.filter((x) => !x.won).map((x) => `<span class="rv-trophy lost">${esc(t('Final lost: {comp}', { comp: x.compName }))}</span>`).join('');
   }
   function fetchArt() {
-    if (!art) trophyArt().then((m) => { art = m; const at = body.querySelector('.rv-trophies'); if (at && view === 'review') at.innerHTML = trophiesHtml(review); }, () => {});
+    if (!art) trophyArt().then((m) => {
+      art = m;                                            // also for the next opening, when this one was closed meanwhile
+      const at = body.querySelector('.rv-trophies');
+      if (at && dialog.open && review && view === 'review') at.innerHTML = trophiesHtml(review);
+    }, () => {});
   }
 
   $('review-close').onclick = close;
