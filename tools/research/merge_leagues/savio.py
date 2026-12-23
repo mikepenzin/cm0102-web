@@ -39,12 +39,13 @@ def transfer_tables(b, teams, staff):
     and for each person (8)."""
     i4 = lambda o: struct.unpack_from("<i", b, o)[0]
     i2 = lambda o: struct.unpack_from("<h", b, o)[0]
-    o = 8
-    for _ in range(i4(4)):                       # the offers (0x8e5b4d): 65 bytes, then two lists of 4 and of 7
-        o += 65
-        o += 2 + 4 * i2(o)
-        o += 2 + 7 * i2(o)
-    o += 8
+    o = 0
+    for _ in range(2):                           # two lists of offers (0x8bd677, 0x8bd7c6), each after a number of its own
+        n = i4(o + 4); o += 8
+        for _ in range(n):                       # an offer (0x8e5b4d): 65 bytes, then two lists of 4 and of 7
+            o += 65
+            o += 2 + 4 * i2(o)
+            o += 2 + 7 * i2(o)
     for _ in range(150):
         o += 2 + 4 * i2(o)
     o += 10
