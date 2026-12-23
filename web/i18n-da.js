@@ -2182,4 +2182,5 @@ export default {
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Dine gemte spil bliver: Safari sletter et websteds filer efter 7 dage uden besøg, men ikke en apps.",
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Browserens lager svarede ikke: gemte spil, der kun er dér, mangler måske i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer blev lavet, hver med sit nummer i navnet: tjek, at de alle er kommet.",
+  "The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the game. It is off until you choose one, and it saves over the save you play.": "Spillet kan også gemme selv: Game Options, Game Settings, Auto Save, fra Every Week (hver uge) til Every Year (hvert år) i spillet. Det er slået fra, indtil du vælger en, og det gemmer oven i det gemte spil, du spiller.",
 };
