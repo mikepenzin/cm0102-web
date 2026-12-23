@@ -1527,6 +1527,68 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
   zooms the game's picture only (Pinch to zoom, "On an iPad or another touch device"). Every field is 16px,
   so no browser zooms into one either.
 
+## Angular screens
+
+New screens of the page are written in Angular with some parts of Angular Material (the owner, 22 December 2026; the design:
+`docs/superpowers/specs/2026-12-22-angular-foundation-design.md`). The rest of the page stays as it is, and nothing of
+Angular is fetched before the game runs.
+
+- **`web/app/`** is the Angular workspace, with its own `package.json` and exact versions. Its `.npmrc` is needed: npm 10
+  stops without it. There is no `zone.js`: it would wrap every timer and promise of the page, the engine's too.
+- **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
+  `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
+  same source gives the same bytes; the entry holds a hash of the packages and the build's settings (`CM_BUILD`), so another
+  build gives it another name. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
+  (`src/extra.check.ts`), which is never on a site.
+- **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
+- **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
+  component tests: `npx ng test` in `web/app` (`*.spec.ts` beside the code).
+- **The server** serves the scripts of `web/app/dist` at `/app/`, kept for good by the browser, because each name holds a
+  hash of the contents; `/app/3rdpartylicenses.txt` has the licences. files.json names the entry (`app`) and all files
+  (`appFiles`). They are not in `shell`, which is copied before the game runs. A build with other files is another release
+  (`release`); online games stay joinable (`play`).
+- **A screen uses the page's own modules**, so there is one language and one account: `import { language } from '/i18n.js'`.
+  The build leaves that import alone. A module may be imported when loader.js loads it already, directly or through
+  another, and `externalDependencies` in `web/app/angular.json` lists it. `test/app.test.js` checks both.
+- **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
+  The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
+  made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
+  first one's dialog. A failed load goes to the log, and the next opening tries again.
+- **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
+  row of tabs, Escape closes a menu before the screen, and none reaches the engine, which listens on the window.
+- **Its look** is the page's: `theme.scss` gives Material our colours, corners and sizes from the variables in index.html.
+  Only Material's tabs, menu and question are used. Buttons, fields and tables are plain elements with the page's own CSS.
+
+### Writing a screen
+
+1. **The dialog** in index.html, with the screen's name as its id, like any other and with `data-app` on its body:
+
+   ```html
+   <dialog id="diary" aria-labelledby="diary-title">
+     <h2 id="diary-title" data-t>Career diary</h2>
+     <div class="dlg-body" id="diary-body" data-app></div>
+     <div class="row dlg-foot"><span class="spacer"></span><button id="diary-close" data-t>Close</button></div>
+   </dialog>
+   ```
+
+   A button opens it with `data-app-open="diary"`. From code: `appScreens.open('diary', { data })` in loader.js. In one
+   tab of a plain dialog, `data-app` goes on the tab's panel: `open(name, { host, data })` when the tab is chosen and
+   `close(host)` when the player goes to another tab.
+2. **The component** in `web/app/src/diary/`, and its line in `web/app/src/screens.ts`:
+   `diary: () => import('./diary/diary').then((m) => m.Diary)`. `web/app/src/sample/` has one of everything below.
+3. **What it gets of the page** is `inject(PAGE)` (`page.ts`: the log, a toast and so on). What it needs besides goes in as
+   a part of its own, `page.diary`: typed in `page.ts`, filled in loader.js's `appPage`. The object is made once, so what
+   changes is a function. What belongs to one opening ("which save") is `data`: `readonly data = input.required<…>()`.
+4. **Texts**: `t` and `tn` from `texts.ts`, never from `/i18n.js`, or an open screen keeps its old language. A value made
+   from `t()` in code is a `computed()`. They join the page's English in the ten tables (below, "Languages"), and English
+   written straight into a template fails `test/i18n.test.js`.
+5. **Account and early access**: `inject(Account)` (`page.ts`) has `me()` and `access(key)`, drawn again when they
+   change; `<cm-badge feature="…" />` and `<cm-locked feature="…" />` (`early.ts`) are the badge and the locked line.
+6. **A question**: `injectAsk()` (`ask.ts`). A short message: `page.toast`.
+7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
+8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
+   looks for (a `<mat-tab id="…">` too), never one that Material makes up.
+
 ## Settings
 
 One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).
@@ -2753,6 +2815,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
+- `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
+  page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
+- `NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]`, after `node web/build-app.mjs --check`: the sample
+  Angular screen in the page: nothing of Angular before a screen is opened, the focus, its keys and the game's, a menu and
+  a question, the language, the account and early access, its look beside the page's own, quick and repeated openings, and
+  a phone. `test/appscreens.test.js` has the crossings of opening, loading and closing without a browser.
 - `NODE_PATH=$(npm root -g) node web/test/page-check.cjs`: the page at full size (placeholder files with the sizes of
   the manifest, 460 MB) and an Emscripten stand-in in place of the engine (`test/fake-emscripten.js`): the browser
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at
