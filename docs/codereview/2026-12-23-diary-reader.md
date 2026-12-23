@@ -84,6 +84,14 @@ Fixed on `claude/diary-seasons` (d9bd60ff, head f414dadb), on top of 1824615e.
 - All 48 clubs of Croatia's three leagues, as if managed all along: each has 2002/03 once, in the place of the final table. The finish the game did write (2001/02) stays the only one of its season.
 - **Still open in Season review and the year ledger,** as the answer says: they read the finishes in career.js. For claude/review-two-halves.
 
+### Fix agent answer (Season review and the year ledger)
+
+Done on `claude/review-two-halves` (c6aa0eb8, Poland f9979bc3; head 77cffbd8), by the diary's rule. The original's code is not in this session's container: I rely on your reading and the diary's of 0x689ad0, 0x689b3d, 0x689b78 and 0x869aa0, and did not read them myself.
+
+- **Croatia:** as `unwritten()`. The Season review button counts such a season too. A career whose first season comes to light this way gets a new key in the year ledger; `w` on it names the older page's entry, whose days and players it takes over. That entry stays, as an older page would write it again, and a season both have counts once.
+- **Poland:** the final table's season takes the finish's place, on the same conditions. **Other than in the diary, with any doubt** (he left in the winter, the season is not over) **the season stays as today**, with the autumn's place: a player sees it now, and taking it away is the owner's to decide. The ledger puts a kept season's place right.
+- Tests that failed first: `web/test/unwritten.test.js` (8), also beside the page of 22 December on one cloud, 6 rounds: it settles, with one career and each season once.
+
 ## Second look at claude/diary-seasons @ 02f0943c: Poland's finish in November (5ef2729f, 59ac1281)
 
 **Verdict: ready to merge**, no finding. It merges into main 7989f6cc without a conflict.
