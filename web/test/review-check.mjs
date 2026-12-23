@@ -51,6 +51,13 @@ async function pageWith(ctx, me) {
   await ctx.unroute('**/api/me').catch(() => {});
   await ctx.route('**/api/me', (r) => (me ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }) : r.abort()));
   const p = await ctx.newPage(), errors = [];
+  // As Firefox 115, whose scripts know no :has() (C325).
+  await p.addInitScript(() => {
+    for (const of of [Element.prototype, Document.prototype]) for (const name of ['querySelector', 'querySelectorAll']) {
+      const was = of[name];
+      of[name] = function (q) { if (String(q).includes(':has(')) throw new DOMException(`'${q}' is not a valid selector`, 'SyntaxError'); return was.call(this, q); };
+    }
+  });
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.accept());
   await p.goto(BASE);

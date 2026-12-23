@@ -235,7 +235,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       ${r.shared && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-leagues>${esc(t('This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.'))}</p>` : ''}
       <div class="row"><button type="button" class="primary" data-review-picture>${esc(t('Make a picture to share'))}</button></div>`;
     // A club's name shows in full in a bubble while the table cuts it.
-    for (const td of body.querySelectorAll('.rv-table td:has([data-tip])')) tipsOf.set(td, (name) => (name.scrollHeight > name.clientHeight + 1 ? name.textContent : ''));
+    for (const club of body.querySelectorAll('.rv-table [data-tip]')) tipsOf.set(club.parentElement, (name) => (name.scrollHeight > name.clientHeight + 1 ? name.textContent : ''));
   }
 
   let picture = null;
