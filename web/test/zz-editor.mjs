@@ -2,7 +2,6 @@
 // game in the game's format (fakes.mjs) in the user folder, Saved games, Edit, a search, a change, Save.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/editor-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
-import { holders } from './zz-holders.mjs';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -12,6 +11,7 @@ import { createApp } from '../server.mjs';
 import { DATA_SET_FILES } from '../dataset.js';
 import { SaveGame } from '../savedit.js';
 import { fakeDataSet, fakeSaveGame } from './fakes.mjs';
+import { holdersOf } from './heap-holders.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -493,15 +493,8 @@ try {
       await p.keyboard.press('ArrowLeft');
     }
     // Closed, the save is let go (review C333): nothing of the page holds it beside the game.
-    const cdp = await ctx.newCDPSession(p); if (process.env.SLOW) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
-    if (process.env.HOLD) await p.evaluate(() => { document.addEventListener('close', () => {}, true); });
-    const openSaves = async () => {        // how many saves are in memory: the browser counts them after its own collection
-      const { result } = await cdp.send('Runtime.evaluate', { expression: "import('/savedit.js').then((m) => m.SaveGame.prototype)", awaitPromise: true, objectGroup: 'saves' });
-      const { objects } = await cdp.send('Runtime.queryObjects', { prototypeObjectId: result.objectId, objectGroup: 'saves' });
-      const n = await cdp.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { window.__held = this.map((g) => `${Math.round(performance.now() - g.__t)}ms ${g.__at.split("\\n").slice(2, 9).map((l) => l.replace(/.*at (async )?/, "").replace(/http.*\\//, "")).join(" < ")}`); return this.length; }', returnByValue: true });
-      await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'saves' });
-      return n.result.value;
-    };
+    const cdp = await ctx.newCDPSession(p);
+    const openSaves = () => holdersOf(cdp, 'SaveGame');
     // From each tab, after a change made there: the forms, the lists and the line under the head all come from the save.
     if (!touch) {
       await p.click('#editor-close');
@@ -524,9 +517,9 @@ try {
         const said = await p.textContent('#editor-note'), held = await openSaves();
         await p.click('#editor-close');
         await p.waitForSelector('#editor:not([open])', { state: 'attached' });
-        let left = 1;
-        for (let i = 0; i < 10 && left; i++) { await p.waitForTimeout(300); left = await openSaves(); }
-        check(`${label}: after Close from ${pane} the save is out of memory`, held >= 1 && left === 0, `${held} while open, ${left} after; ${left ? `${await p.evaluate(() => window.__held.join('\n     '))}\nHELD BY\n${(await holders(cdp)).join('\n--\n')}\nEND` : ''} the line: ${said}`);
+        let left = await openSaves();
+        for (let i = 0; i < 10 && left.length; i++) { await p.waitForTimeout(300); left = await openSaves(); }     // the close event follows
+        check(`${label}: after Close from ${pane} nothing holds the save`, held.length >= 1 && !left.length, `${held.length} while open, after: ${left.join(' | ') || 'none'}; the line: ${said}`);
       }
       await p.evaluate(() => window.Module.FS.unlink('/user/Held.sav'));
     }
