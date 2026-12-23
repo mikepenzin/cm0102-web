@@ -13,10 +13,11 @@ import { CLUB_SIZE, NATION_SIZE, STAFF_SIZE, tablesOf } from './savedit.js';
 
 const COMP = 107, HISTORY = 26, LEAGUES = 0x11c, SELECTED = 2, EXTRA_DIVISION = 4;
 const COMP_NATION = 0x5d, CLUB_NATION = 0x53, CLUB_DIVISION = 0x57, LAST_DIVISION = 0x5b, LAST_PLACE = 0x5f, OLD_DIVISION = 0x60, STAFF_CLUB = 0x39, STAFF_PLAYER = 0x61;
-const DISCIPLINE_ROW = 0x1d, INDEX_ENTRY = 0x43, INDEX_COUNT = 0x37;
-export const MAX_NATIONS = 15;            // Select League(s) asks before it goes past 15 (0x81d5dd)
+const CONTINENT = 198, DISCIPLINE_ROW = 0x1d, INDEX_ENTRY = 0x43, INDEX_COUNT = 0x37;
+export const MAX_NATIONS = 15;            // the tool's own choice: careers of 15 nations were played, no limit of the engine is known
 export const MIN_SQUAD = 11;
 const TODAY = 3944, FIRST_DAY = 3965;     // general.dat: the date of the game and of its first day (day of the year, year)
+const PEOPLE = 4003, PERSON = 79, PER_TEAM = 10;   // and at its end the count of people, 79 bytes for each, 6 and 4 for each team
 
 // Nations whose season is a calendar year: their first season is that of the career's first day (0xdd6eca, for example
 // 0x83816f), not of today, so from the next year on they would play years behind the others.
@@ -37,6 +38,7 @@ const JOINED = { Belgium: [107, [2, 3]], Germany: [105, [18, 19, 20, 21]] };
 const SEASON = 'bosman_season.dat';
 export const PARTS = [SEASON, 'general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
 export const DATABASE_PARTS = ['club.dat', 'club_comp.dat', 'club_comp_history.dat'];
+export const SAME_CLUBS = 0.95;           // the share of the career's clubs that must have their name in the database (databaseFits)
 
 // The nations of Select League(s). leagues: the divisions that the game plays (their ids in club_comp.dat, the parts
 // that the game makes of the nation alone), as [id, clubs]; an id whose clubs are in other records has none.
@@ -168,13 +170,15 @@ export function readAwards(b, active) {
 
 // ---- discipline.dat ----
 
+const badBodies = () => fail('the discipline part of the saved game does not read as the game writes it');
+
 // [{ body, from, to }]: the rule bodies after the staff rows (0x7e78a0: int n, n rows of 14, word m, m rows of 0x70).
 export function readBodies(b, staff, active) {
   const dv = dvOf(b), out = [];
   let at = staff * DISCIPLINE_ROW;
   RULE_BODIES.forEach((name, body) => {
     if (!active(name)) return;
-    const from = at, bad = () => { throw fail('the discipline part of the saved game does not read as the game writes it'); };
+    const from = at, bad = () => { throw badBodies(); };
     if (at + 6 > b.length) bad();
     at += 4 + 14 * dv.getInt32(at, true);
     if (at < from + 4 || at + 2 > b.length) bad();
@@ -183,6 +187,65 @@ export function readBodies(b, staff, active) {
     out.push({ body, from, to: at });
   });
   return out;
+}
+
+// The end of discipline.dat (the writer 0x555dd0): one more body, which no nation has, then three counted lists of 20, 8
+// and 10 bytes a row, to the last byte.
+function disciplineEnds(b, at) {
+  const dv = dvOf(b), room = (n) => at + n <= b.length;
+  if (!room(6)) return false;
+  at += 4 + 14 * dv.getUint32(at, true);
+  if (!room(2)) return false;
+  at += 2 + 0x70 * dv.getUint16(at, true);
+  for (const row of [20, 8, 10]) { if (!room(2)) return false; at += 2 + row * dv.getUint16(at, true); }
+  return at === b.length;
+}
+
+// ---- What the tool takes ----
+
+// Every part that is read has the size that the counts of index.dat give it. The game stops at the load of a save with a
+// short part (0x767d3c for the past winners); the merge writes a count of its own, so it would hide the damage.
+function wholeSave(file) {
+  const tables = Object.values(tablesOf(file.read('index.dat')));
+  const rowsOf = (name) => tables.find((t) => t.file === name)?.count ?? -1;
+  const sized = (name, want) => { if (file.read(name).length !== want) throw fail('the saved game is damaged: {name} has not the size that the game gave it', { name }); };
+  const people = rowsOf('staff.dat'), teams = rowsOf('club.dat') + rowsOf('nat_club.dat');
+  for (const [name, row] of [['club.dat', CLUB_SIZE], ['staff.dat', STAFF_SIZE], ['nation.dat', NATION_SIZE], ['continent.dat', CONTINENT], ['club_comp_history.dat', HISTORY]]) {
+    if (rowsOf(name) <= 0) throw fail('the saved game has no {name}', { name });
+    sized(name, rowsOf(name) * row);
+  }
+  sized('general.dat', PEOPLE + 4 + PERSON * people + PER_TEAM * teams);
+  const active = selection(file, nationsOf(file)), discipline = file.read('discipline.dat');
+  readAwards(file.read('awards.dat'), active);
+  if (!disciplineEnds(discipline, readBodies(discipline, people, active).at(-1).to)) throw badBodies();
+}
+
+function wholeDatabase(database) {
+  for (const [name, row] of [['club.dat', CLUB_SIZE], ['club_comp.dat', COMP], ['club_comp_history.dat', HISTORY]])
+    if (!database?.[name]?.length || database[name].length % row) throw fail('the database has no whole {name}', { name });
+}
+
+// Is this the database that the career was made from? Data sets reuse the ids for other clubs, and with the clubs of
+// another one a load can stop the game (0x5dc7d4). Of the 7,500 clubs of a career of the base data, all have their name
+// there, 6,722 in November 2007 and 997 in October 2024. A player renames a few, or makes one (Create club). October 2003
+// and September 2005 have 7,489 and 7,426 of them: too near to tell, so the caller must know the career's data set.
+function databaseFits(clubs, fromDatabase, db) {
+  const ddv = dvOf(db), names = new Map();
+  for (let at = 0; at + CLUB_SIZE <= db.length; at += CLUB_SIZE) names.set(ddv.getInt32(at, true), text(db, at + 4));
+  const same = fromDatabase.filter((id, i) => names.get(id) === text(clubs, i * CLUB_SIZE + 4)).length;
+  if (same < fromDatabase.length * SAME_CLUBS) throw fail('this is not the database that the career was made from');
+}
+
+// Which award objects and rule bodies a saved game has, by name; with `adding`, those that it has after the merge.
+function selection(file, nations, adding = new Set()) {
+  return (name) => {
+    if (['world', 'continent', 'other'].includes(name)) return true;
+    if (name === 'Europe' || name === 'Oceania') {
+      const home = continentId(file, name);
+      return [...nations].some(([n, x]) => (x.byte || adding.has(n)) && x.continent === home);
+    }
+    return !!nations.get(name)?.byte || adding.has(name);
+  };
 }
 
 // ---- The fresh objects of a nation ----
@@ -232,7 +295,7 @@ export function freshAwards(slot, year) {
 const CLUB_MAP = 8 + 22 * INDEX_ENTRY + 1 + 0x1cc;
 function databaseClubs(index, clubs, nationals) {
   const dv = dvOf(index);
-  if (index.length < CLUB_MAP + 4 * (clubs + nationals + 1) || dv.getInt32(CLUB_MAP, true) !== clubs + nationals) throw fail('the saved game does not say which clubs of its database it holds');
+  if (index.length < CLUB_MAP + 4 * (clubs + nationals + 2) || dv.getInt32(CLUB_MAP, true) !== clubs + nationals) throw fail('the saved game does not say which clubs of its database it holds');
   return Array.from({ length: clubs }, (_, i) => dv.getInt32(CLUB_MAP + 4 + 4 * i, true));
 }
 
@@ -245,8 +308,10 @@ function setCount(index, name, count) {
 // What the checks and the merge read of a saved game: the nations, the players of each club, each club's database id, and
 // the club rows as they stand with every nation's last season back (clubRows).
 function careerOf(file, database) {
+  wholeSave(file); wholeDatabase(database);
   const nations = nationsOf(file), tables = tablesOf(file.read('index.dat')), count = (id) => tables[id].count;
   const fromDatabase = databaseClubs(file.read('index.dat'), count(0), count(1));
+  databaseFits(file.read('club.dat'), fromDatabase, database['club.dat']);
   const staff = file.read('staff.dat'), sdv = dvOf(staff), squad = new Uint32Array(count(0));
   for (let at = 0; at + STAFF_SIZE <= staff.length; at += STAFF_SIZE)
     if (sdv.getInt32(at + STAFF_PLAYER, true) >= 0) { const c = sdv.getInt32(at + STAFF_CLUB, true); if (c >= 0 && c < squad.length) squad[c]++; }
@@ -262,7 +327,9 @@ function reasonAgainst({ nations, squad, clubs, today, first, season }, name) {
   if (!NATIONS[name] || !own) return fail('the saved game has no leagues of {nation}', vars);
   if (own.byte) return fail('the leagues of {nation} are in this career already', vars);
   // The clubs and league sizes of a later season are made at a new game, for the nations it is started with.
-  if (season.start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: season.start });
+  // A save of another program has no bosman_season.dat, so the first day counts too.
+  const start = season.start !== DATA_SEASON ? season.start : first.year;
+  if (start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: start });
   if (season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
     return fail('leagues can be added to a career with changing rules only in its first season', vars);
   if (CALENDAR_YEAR.includes(name) && today.year !== first.year) return fail('the leagues of {nation} can be added only in the first year of a career', vars);
@@ -290,22 +357,15 @@ export function nationsToAdd(file, database) {
 }
 
 // Adds these nations' leagues to the saved game (a SaveFile whose PARTS are loaded). database: the bytes of the
-// DATABASE_PARTS that the career was made from. Returns what was done.
+// DATABASE_PARTS that the career was made from; the caller must know the data set, databaseFits refuses only one far off.
+// Returns what was done.
 export function addLeagues(file, names, database) {
   const career = careerOf(file, database), { nations, count, fromDatabase } = career, adding = new Set(names);
   const season = career.today.year, firstSeason = career.first.year;
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;
   if (selectedNow + adding.size > MAX_NATIONS) throw fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: selectedNow });
-  const selected = (after) => (name) => {
-    if (['world', 'continent', 'other'].includes(name)) return true;
-    if (name === 'Europe' || name === 'Oceania') {
-      const home = continentId(file, name);
-      return [...nations].some(([n, x]) => (x.byte || (after && adding.has(n))) && x.continent === home);
-    }
-    return !!nations.get(name)?.byte || (after && adding.has(name));
-  };
-  const before = selected(false), after = selected(true);
+  const before = selection(file, nations), after = selection(file, nations, adding);
 
   const awards = file.read('awards.dat'), read = readAwards(awards, before);
   const objects = AWARD_SLOTS.map(([name], slot) => {
@@ -366,7 +426,7 @@ function joinDivisions(clubs, joinedOne, parts) {
 
 function continentId(file, name) {
   const b = file.read('continent.dat'), dv = dvOf(b);
-  for (let at = 0; at + 198 <= b.length; at += 198) if (text(b, at + 4) === name) return dv.getInt32(at, true);
+  for (let at = 0; at + CONTINENT <= b.length; at += CONTINENT) if (text(b, at + 4) === name) return dv.getInt32(at, true);
   return null;
 }
 
