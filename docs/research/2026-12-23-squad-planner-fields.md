@@ -104,6 +104,17 @@ A disposable game of Rosenborg (Norway, with Brazil, Finland and England), on 9 
   cards)" (Beckham, Manchester United) and "3 match English ban starting on 17.2.02 (Red card)" (Watson, Everton). The planner
   reads the same matches and the same day for both.
 
+## A third save: the fourth season
+
+A disposable game of Ajax (Holland alone), played on holiday to 30 November 2004, against the game's own pages of the club:
+
+- Contract Info: the ends of the 15 players on its first page are the planner's, among them players the game made since the start.
+- Squad: the two in blue are the two out on loan (both at Fortuna; one opened: "On loan from Ajax", a centre back of 22), the
+  three with Inj the two injured and the one back in training.
+- Gaps: none for Ajax. Of the 38 clubs with 24 players or more one has "nobody first" (AS Roma, left midfield: M 20 with left 15 is the best).
+- 12 of 2,738 players looked at have a contract that ended in 2002 or 2003; the 8 that were listed are at small clubs, none Dutch
+  (Holland is the only league played). The planner would call such an end "this season".
+
 ## Not confirmed
 
 - A ban of days that is not world-wide: none in either save, and no caller that makes one was looked for.

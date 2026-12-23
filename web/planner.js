@@ -80,7 +80,11 @@ export function banOf(list) {
 
 // ---- The squad ----
 
-export const loadMembers = (game) => game.file.load(MEMBERS);
+// Reads and unpacks them, with a pause after each: in a large save of a slow phone they are a fifth of a second together.
+export async function loadMembers(game, pause = async () => {}) {
+  await game.file.load(MEMBERS);
+  for (const name of MEMBERS) if (game.file.ready(name)) { game.file.read(name); await pause(); }
+}
 
 export const gameDate = (game) => readDate(game.file.read('general.dat'), GAME_DATE);
 
