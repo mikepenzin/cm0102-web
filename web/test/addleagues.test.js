@@ -24,7 +24,7 @@ const rows = (b, n) => Array.from({ length: b.length / n }, (_, i) => Buffer.fro
 
 // The database: the clubs of the leagues, and one old Korean club (id 900) that no career holds. The career: England is
 // selected, the clubs of the others lost last season (a new game does that), club ids run from 0 in another order.
-function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001] } = {}) {
+function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001], season = null } = {}) {
   const db = [];
   for (const [nation, { leagues }] of Object.entries(NATIONS)) {
     if (!NATION[nation]) continue;
@@ -75,7 +75,8 @@ function career({ squads = 11, active = ['England'], missing = [900], version = 
   const map = 8 + 22 * 0x43 + 1 + 0x1cc;
   index.writeInt32LE(count, map); here.forEach((c, i) => index.writeInt32LE(c[0], map + 4 + 4 * i));
   const general = Buffer.alloc(4007); general.writeInt16LE(today[0], 3944); general.writeInt16LE(today[1], 3946); general.writeInt16LE(194, 3965); general.writeInt16LE(2001, 3967);
-  const members = { 'general.dat': general, 'club.dat': club, 'continent.dat': continent, 'nation.dat': nation, 'staff.dat': staff, 'club_comp_history.dat': history, 'index.dat': index,
+  const bosman = Buffer.alloc(16); if (season) { bosman.writeInt32LE(1, 0); bosman.writeInt32LE(16, 4); bosman.writeInt32LE(season[0], 8); bosman.writeInt32LE(season[1], 12); }
+  const members = { ...(season && { 'bosman_season.dat': bosman }), 'general.dat': general, 'club.dat': club, 'continent.dat': continent, 'nation.dat': nation, 'staff.dat': staff, 'club_comp_history.dat': history, 'index.dat': index,
     'awards.dat': awards, 'discipline.dat': discipline, 'finance.dat': Buffer.from('money stays as it is') };
   return { bytes: pack(members, version), database, here };
 }
@@ -208,4 +209,20 @@ test('from 2002 on the tool joins the divisions that the game joined in 2001; in
   };
   assert.deepEqual(divisions([344, 2001]), { '0 from 0': 18, '1 from 0': 18, '2 from 0': 16, '3 from 0': 16 });
   assert.deepEqual(divisions([1, 2002]), { '0 from 0': 18, '1 from 0': 18, '107 from 2': 16, '107 from 3': 16 });
+});
+
+// The constructor of a calendar-year nation takes the season of the career's first day (0xdd6eca), so in a later year
+// its leagues would run years behind; and the clubs and league sizes of later seasons are made at a new game only.
+test('the dates and careers whose leagues would be of the wrong season are refused, with the reason', () => {
+  const reason = (options, name) => { const c = career(options), e = nationsToAdd(new SaveFile(c.bytes), c.database).get(name); return e && [e.key, e.vars]; };
+  const late = 'the leagues of {nation} can be added only in the first year of a career';
+  assert.equal(reason({ today: [350, 2001] }, 'South Korea'), null);
+  assert.deepEqual(reason({ today: [1, 2002] }, 'South Korea'), [late, { nation: 'South Korea' }]);
+  assert.equal(reason({ today: [1, 2002] }, 'Holland'), null);
+  const start = 'leagues can be added only to a career that starts in 2001, and this one starts in {year}';
+  assert.deepEqual(reason({ season: [2005, 0] }, 'Holland'), [start, { nation: 'Holland', year: 2005 }]);
+  const rules = 'leagues can be added to a career with changing rules only in its first season';
+  assert.equal(reason({ season: [2001, 1], today: [150, 2002] }, 'Holland'), null);
+  assert.deepEqual(reason({ season: [2001, 1], today: [181, 2002] }, 'Holland'), [rules, { nation: 'Holland' }]);
+  assert.equal(reason({ season: [2001, 0], today: [181, 2004] }, 'Holland'), null, 'without changing rules every season is the same');
 });

@@ -18,14 +18,21 @@ export const MAX_NATIONS = 15;            // Select League(s) asks before it goe
 export const MIN_SQUAD = 11;
 const TODAY = 3944, FIRST_DAY = 3965;     // general.dat: the date of the game and of its first day (day of the year, year)
 
+// Nations whose season is a calendar year: their first season is that of the career's first day (0xdd6eca, for example
+// 0x83816f), not of today, so from the next year on they would play years behind the others.
+const CALENDAR_YEAR = ['Finland', 'Japan', 'Norway', 'Russia', 'South Korea', 'Sweden', 'United States'];
+const JULY = 181;                         // 1 July as a day of the year, from 0 (the game's dates)
+
 // Divisions that the game plays as one, [the joined one, its parts]. Their constructors join them in a season of 2001
 // only (Belgium 0x4224ec, Germany 0x5db23e) and keep the old division at club +0x60. A nation's first season is in the
 // year of the save's date (0x832682), so for a save of a later year the tool joins them.
-const JOINED_IN = 2001;
+const DATA_SEASON = 2001;
 const JOINED = { Belgium: [107, [2, 3]], Germany: [105, [18, 19, 20, 21]] };
 
 // The parts that addLeagues reads (SaveFile.load before it, for a saved game read from a Blob), and those of the database.
-export const PARTS = ['general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
+// SEASON is in the saved games of the Bosman Edition only.
+const SEASON = 'bosman_season.dat';
+export const PARTS = [SEASON, 'general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
 export const DATABASE_PARTS = ['club.dat', 'club_comp.dat', 'club_comp_history.dat'];
 
 // The nations of Select League(s). leagues: the divisions that the game plays (their ids in club_comp.dat, the parts
@@ -241,14 +248,21 @@ function careerOf(file, database) {
   for (let at = 0; at + STAFF_SIZE <= staff.length; at += STAFF_SIZE)
     if (sdv.getInt32(at + STAFF_PLAYER, true) >= 0) { const c = sdv.getInt32(at + STAFF_CLUB, true); if (c >= 0 && c < squad.length) squad[c]++; }
   const all = [...nations.values()].filter((n) => !n.byte).map((n) => n.id);
-  return { nations, count, fromDatabase, squad, clubs: clubRows(file, all, database, fromDatabase) };
+  const general = dvOf(file.read('general.dat')), date = (at) => ({ day: general.getInt16(at, true), year: general.getInt16(at + 2, true) });
+  const bosman = file.has(SEASON) ? dvOf(file.read(SEASON)) : null, season = { start: bosman?.getInt32(8, true) ?? DATA_SEASON, rules: !!bosman?.getInt32(12, true) };
+  return { nations, count, fromDatabase, squad, today: date(TODAY), first: date(FIRST_DAY), season, clubs: clubRows(file, all, database, fromDatabase) };
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.
-function reasonAgainst({ nations, squad, clubs }, name) {
+function reasonAgainst({ nations, squad, clubs, today, first, season }, name) {
   const own = nations.get(name), vars = { nation: name };
   if (!NATIONS[name] || !own) return fail('the saved game has no leagues of {nation}', vars);
   if (own.byte) return fail('the leagues of {nation} are in this career already', vars);
+  // The clubs and league sizes of a later season are made at a new game, for the nations it is started with.
+  if (season.start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: season.start });
+  if (season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
+    return fail('leagues can be added to a career with changing rules only in its first season', vars);
+  if (CALENDAR_YEAR.includes(name) && today.year !== first.year) return fail('the leagues of {nation} can be added only in the first year of a career', vars);
   const dv = dvOf(clubs), rows = [];
   for (let at = 0; at + CLUB_SIZE <= clubs.length; at += CLUB_SIZE)
     rows.push({ id: at / CLUB_SIZE, nation: dv.getInt32(at + CLUB_NATION, true), now: dv.getInt32(at + CLUB_DIVISION, true), last: dv.getInt32(at + LAST_DIVISION, true) });
@@ -275,7 +289,7 @@ export function nationsToAdd(file, database) {
 // DATABASE_PARTS that the career was made from. Returns what was done.
 export function addLeagues(file, names, database) {
   const career = careerOf(file, database), { nations, count, fromDatabase } = career, adding = new Set(names);
-  const general = dvOf(file.read('general.dat')), season = general.getInt16(TODAY + 2, true), firstSeason = general.getInt16(FIRST_DAY + 2, true);
+  const season = career.today.year, firstSeason = career.first.year;
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;
   if (selectedNow + adding.size > MAX_NATIONS) throw fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: selectedNow });
@@ -306,7 +320,7 @@ export function addLeagues(file, names, database) {
   const ids = names.map((n) => nations.get(n).id);
   const history = historyRows(file, ids, database, fromDatabase, firstSeason);
   const clubs = clubRows(file, ids, database, fromDatabase);
-  if (season !== JOINED_IN) for (const name of adding) if (JOINED[name]) joinDivisions(clubs, ...JOINED[name]);
+  if (season !== DATA_SEASON) for (const name of adding) if (JOINED[name]) joinDivisions(clubs, ...JOINED[name]);
 
   // Every part is made: change the saved game.
   put(file, 'club.dat', clubs);
