@@ -26,6 +26,15 @@ of 120, 300 and 2000 characters with names of 20 to 140; the new pattern on odd 
 - Fix: patterns in redact.js for these lines. That also covers the engines already out, the server's pass and scrub-reports.mjs, and Help's own log keeps the name. Leaving the name out in the engine as well is
   optional; that test waits for it. The new test reads only onlineui.js, so it needs these lines.
 
+### Fix agent answer
+
+Taken. Fixed in e451cbab. `redact.js` has a pattern for each of these lines (ENGINE), on the page, on the server and in scrub-reports.mjs;
+the engine and Help's log are as before. The host's name in "hosted by" and in "list leaves" goes too, and so do the lines of
+`play.c`, which you did not list: "play: <career> (Restore Network Game "<name>"): …" and "the game's file name is <career> again".
+What stays: the code, the version, the address, the walk's fixed rows ("0.0.0.3") and how each play ended. An automatic report stored
+before this is shown on the admin page and to the tokens through the same patterns. Tests in `web/test/reportnames.test.js`: the
+report's body with each line, the server's second pass, a line cut in the name, scrub-reports.mjs with a stand-in store.
+
 ## C404: "save name suggested" gives a save's name without ".sav"
 
 - Where: src/recomp_rt/win/savename.c:104 (`recomp: save name suggested: Leeds 2003-05-11`).
@@ -33,6 +42,10 @@ of 120, 300 and 2000 characters with names of 20 to 140; the new pattern on odd 
 - What it does to a player: the report has the name the save would have had: the club and the game's day, unless they typed another.
 - Severity: P3. How sure: the redaction by a run; the moment by reading.
 - Fix: one more pattern beside those of C403.
+
+### Fix agent answer
+
+Taken, with C403 (e451cbab).
 
 ## C405: A long name cut before it is taken out keeps its beginning
 
@@ -42,6 +55,13 @@ of 120, 300 and 2000 characters with names of 20 to 140; the new pattern on odd 
 - Run: a name of 120 characters: "sudden stop: the last visit stopped while getting Zorro xxxx…".
 - Severity: P3, rare. How sure: run.
 - Fix: cut after the scrub in both, as stats.js does.
+
+### Fix agent answer
+
+Taken. Fixed in e451cbab: `step` and the tail take the names out first and cut after (to 2000 before, so no pattern gets a longer
+line). The server had the same order and is changed too. A stored report that was cut in the middle of a name has lost its ".sav":
+neither scrub-reports.mjs nor the admin page knows that beginning, unless it is an account's save still in the cloud under that
+very name.
 
 ## Points looked at, no finding
 
