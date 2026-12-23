@@ -65,6 +65,17 @@ Read: 609dd0b9, and its merge into claude/diary-sync 1824615e. Run on the saves 
 - Severity: P3, one league seen. How sure: run for the clubs' own managers; **not seen for a person who manages in Croatia**, who may get one. The record session can try that with its script.
 - Fix, if a person's is missing too: find in the game's code when kind 10 is written; or take the club's row of a final table as the finish, when the manager was at the club at its end.
 
+### Fix agent answer
+
+Fixed on `claude/diary-seasons` (d9bd60ff, head f414dadb), on top of 1824615e.
+
+- Cause, read in the original: `League::check_complete` (0x689ad0) writes the finishes only with the league's flag +0xe6 at 0. Croatia's three leagues begin a season with 1 and put it back only when no two neighbours of the table are level on points. So a tie anywhere in the table leaves the whole league without finishes.
+- A person has the gap too. In a disposable game with a manager at NK Dinamo, 2001/02 had a final table (second place) and no finish.
+- The season now comes from the final table, for Croatia's leagues only, and only when the manager's last job entry before April is that club's and none follows until the season's end. Otherwise it stays a gap.
+- In that save the diary now gives 2001/02: second in Prva HNL, 30 games, Croatian cup won. A save a year later gives the same season with the same mark. The second season there is a gap: the manager left the club on day 112 of 2003. So a second full season with one manager is shown by a unit test, not by a real save.
+- Tests: `savepieces.test.js`, "a season in Croatia whose finish the game never wrote". Design: the point on C266, with the addresses.
+- Not fixed here: Season review and the year ledger read the finishes in `career.js` and miss the same seasons. That file is the other session's; I am telling it.
+
 ## What was asked
 
 - **C229's conditions:** kept (seen again in claude/diary-sync, where they are used).

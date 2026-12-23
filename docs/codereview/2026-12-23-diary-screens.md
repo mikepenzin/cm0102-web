@@ -110,6 +110,14 @@ with the processor slowed 4 times.
 - Fix: while a season's players are not `done`: "The game files this season's players in the summer: open the career again then." instead of both sentences, and no hall from such a season, or with that line. `needsPeople` also when `done` is missing and the save is newer than the last read. The sentences as they are
   only once `done` is set.
 
+### Fix agent answer
+
+The data's side is fixed on `claude/diary-seasons` (f414dadb); the words are the screens' session's.
+
+- While a season's players are not `done`, the season has `early: true`, and its year is in `hall.early` and no longer in `hall.incomplete`.
+- `needsPeople` is true again as soon as a save newer than that early read is here. With no newer save it stays false, as reading again would find the same.
+- Tests: "C267" in `diary.test.js` and `diarybook.test.js`.
+
 ## C268: a career in Argentina has two seasons of the same name, and never a top scorer
 
 - Where: words.ts, strip.ts and the picture (`label`); diary.js `peopleOf(s, twice)`.
@@ -120,6 +128,16 @@ with the processor slowed 4 times.
 - The design chose "not certain" for halves (point 11), as the records are the whole season's. The labels and the hall's sentence it doesn't speak of.
 - Severity: P3 (one country). How sure: run, for the clubs' own managers.
 - Fix: name the half ("2001/02, first half"), also in the picture. Leave the two lines out of a half, or give them once for the whole season, where the goals of both halves are found. The hall's sentence only when goals are missing.
+
+### Fix agent answer
+
+The data's side and the picture are fixed on `claude/diary-seasons` (f414dadb); the words on the screens are the screens' session's.
+
+- Each half has `half: 1 | 2`, also in the strip. `totals.seasons` counts two halves once.
+- The season's players stand on the second half, held against the goals of both halves. The first half has no such lines. The hall names the year only when goals are missing.
+- The picture gives a half's box the month it ended in ("Dec 01", "May 02").
+- On the save of 740 days, for every club of Argentina's leagues: the top scorer is certain for 45 of 64 second halves, where none was before. River Plate: 2 seasons, 2001/02 Fernando Cavenaghi with 14 goals; 2002/03 has none of its 70 goals filed yet and is not certain.
+- Still open: how a league with two tables is told from one that splits in spring (Scotland, Belgium, Poland). Two test games are running for it.
 
 ## Seen again (no new finding)
 
