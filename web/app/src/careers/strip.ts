@@ -2,7 +2,7 @@
 // season finished, a space where the club changes. The mouse or a tap shows a box's season, league and place (tips.ts). A
 // screen reader gets one sentence with all of it.
 import { Component, ElementRef, afterNextRender, inject, input } from '@angular/core';
-import { tipsOf } from './tips';
+import { tipsOf } from '/tips.js';
 import { fetchTrophies, pictureOf } from './trophies';
 import type { Box } from './types';
 import * as w from './words';

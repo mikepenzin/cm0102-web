@@ -450,6 +450,60 @@ try {
     check('signed out: after its Become a Club Legend the page asks for the new level', levels > 0, `${levels} times`);
     await c.close();
   }
+  // The league table on phones, with long names and goals and points of three digits: every column whole (the points too),
+  // in all ten languages and with large letters; the club's name gives way. The cups are pictures, each with its name.
+  const LONG = ["Queen's Park Rangers", 'Wolverhampton Wanderers', 'Inverness Caledonian Thistle', 'Borussia Mönchengladbach', 'Deportivo de La Coruña', 'West Bromwich Albion', 'Sheffield Wednesday'];
+  const longSave = await builtSave({ date: [2003, 200], clubs: LONG, comps: [[7, 'English Premier Division'], [351, 'English FA Cup'], [8000, 'Copa Testa'], [352, 'English League Cup']],
+    managers: [{ first: 'Alex', second: 'Morgan', club: 0, finishes: [[2002, 130, 0, 7, 1], [2003, 130, 0, 7, 2]] }],
+    tables: [2001, 2002].flatMap((y) => LONG.map((_, k) => [y, 7, k, y === 2001 ? k + 1 : [2, 1, 3, 4, 5, 6, 7][k], 46, 33 - k, 6, 7 + k, 134 - k, 100 + k, 105 - 3 * k])),
+    matches: [8000, 352, 351].map((comp, k) => [comp, 0, 2 + k, 2, 1, 2002, 100 + 5 * k]),
+    trophies: [[7, 2002, 0, 1], [8000, 2002, 0, 2], [352, 2002, 0, 1], [351, 2002, 0, 3], [351, 2003, 2, 0]] });
+  for (const width of [320, 375, 430]) {
+    const c = await browser.newContext({ viewport: { width, height: 740 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+    const { p: tp, errors } = await pageWith(c, null);
+    await tp.evaluate((b) => window.Module.FS.writeFile('/user/Long.sav', new Uint8Array(b)), Array.from(longSave));
+    await tp.click('#saves-open');
+    await tp.click('#saves-list tr:has-text("Long.sav") button[data-review]');
+    await tp.waitForSelector('#review [data-review-year="2001"]', { timeout: 15000 });
+    await tp.click('#review [data-review-year="2001"]');
+    await tp.waitForSelector('#review .rv-facts');
+    const cut = () => tp.evaluate(() => {
+      const box = document.querySelector('#review .rv-table').getBoundingClientRect(), out = [];
+      for (const tr of document.querySelectorAll('#review .rv-table tr:not(.gap)')) {
+        for (const [i, cell] of [...tr.cells].entries()) {
+          const r = cell.getBoundingClientRect(), text = document.createRange();
+          text.selectNodeContents(cell);
+          const x = text.getBoundingClientRect();
+          const whole = i === 1 ? r.width >= 44 : x.right <= Math.min(box.right, r.right) + 0.5 && x.left >= Math.max(box.left, r.left) - 0.5;
+          if (!whole) out.push(`${cell.textContent} (${Math.round(x.left)}-${Math.round(x.right)} of ${Math.round(r.left)}-${Math.round(r.right)}, panel ${Math.round(box.right)})`);
+        }
+      }
+      return out.slice(0, 6).join('; ');
+    });
+    const bad = [], speak = (code) => tp.evaluate((l) => import('/i18n.js').then((m) => m.setLanguage(l, { keep: false })), code);
+    for (const code of ['de', 'nl', 'da', 'no', 'sv', 'es', 'pt', 'it', 'fr', 'en']) {
+      await speak(code);
+      const now = await cut();
+      if (now) bad.push(`${code}: ${now}`);
+      if (code === 'nl') await shot(tp, `table-${width}-nl`);
+    }
+    check(`${width} px: the league table has every number whole, the points too, in ten languages`, !bad.length && (await tp.$$('#review .rv-table tr.me td')).length === 9, bad.join(' | ').slice(0, 700));
+    await tp.waitForSelector('#review .rv-cup', { timeout: 5000 }).catch(() => {});
+    await shot(tp, `table-${width}`);
+    const style = await tp.addStyleTag({ content: '#review .rv-table { font-size: 17px !important; }' });
+    const large = await cut();
+    check(`${width} px: and with letters a third larger`, !large, large);
+    await shot(tp, `table-${width}-large`);
+    await style.evaluate((s) => s.remove());
+    const row = await tp.$$eval('#review .rv-trophies .rv-cup', (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label'), x: r.left, y: r.top, w: r.width, h: r.height, drawn: b.querySelector('img')?.naturalWidth > 0 }; }));
+    check(`${width} px: the trophies won are pictures, the league first, with their names`, row.map((x) => x.name).join('|') === 'Champions: English Premier Division|Copa Testa|English FA Cup|English League Cup'
+      && row.every((x) => x.drawn && x.w >= 44 && x.h >= 44) && !(await tp.$('#review .rv-trophy')), JSON.stringify(row));
+    const said = [];
+    for (const x of row) { await tp.touchscreen.tap(x.x + x.w / 2, x.y + x.h / 2); said.push(await tp.locator('#review .cd-tip').innerText({ timeout: 1000 }).catch(() => '')); }
+    check(`${width} px: a tap on each shows its name`, said.length === 4 && said.join('|') === row.map((x) => x.name).join('|'), said.join('|'));
+    check(`${width} px: no page errors`, errors.length === 0, errors.join(' | '));
+    await c.close();
+  }
   // German, Dutch, French and Spanish (the longest labels) on a small phone (360 px; CI's fonts are wider than a
   // desktop's): the row's buttons one height on one line, ⋯ with them, the review and its picture inside the width.
   for (const code of ['de', 'nl', 'fr', 'es']) {

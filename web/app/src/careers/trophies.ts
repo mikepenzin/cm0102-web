@@ -1,9 +1,10 @@
-// The pictures of the trophies (trophyart.js): a file of their own in the build, fetched once the screen stands, so that the first
+// The pictures of the trophies (web/trophyart.js, which Season review shows too): a file of their own, fetched once the screen stands, so that the first
 // opening does not wait for them. Until they are there, and when they can't be had, the screens show the names in words.
 import { signal } from '@angular/core';
+import { trophyArt } from '/review.js';
 import type { Art, Career, Named, Season } from './types';
 
-const pictures = signal<typeof import('./trophyart.js') | null>(null);
+const pictures = signal<Awaited<ReturnType<typeof trophyArt>> | null>(null);
 let asked = false;
 const PAUSE = 700;                      // ms
 export function fetchTrophies(): void {
@@ -11,7 +12,7 @@ export function fetchTrophies(): void {
   asked = true;
   // A pause: arriving while forty careers are still being drawn, they hold the first opening up. After a failure the next
   // drawing asks again.
-  setTimeout(() => import('./trophyart.js').then((m) => pictures.set(m), () => { asked = false; }), PAUSE);
+  setTimeout(() => trophyArt().then((m) => pictures.set(m), () => { asked = false; }), PAUSE);
 }
 export const drawn = (): boolean => pictures() !== null;
 // league: the competition is one, won as champions.
