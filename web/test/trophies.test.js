@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawingOf, svgOf, trophyOf, urlOf } from '../trophies.js';
+import { drawingOf, svgOf, trophyOf, urlOf } from '../app/src/careers/trophyart.js';
 import { allNames } from './trophies-names.mjs';
 
 const keyOf = (id, name, league) => { const { key, mark } = trophyOf({ id, name }, league); return mark ? `${key} ${mark}` : key; };

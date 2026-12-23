@@ -1,14 +1,14 @@
-// The pictures of the trophies (web/trophies.js): a file of their own, fetched once the screen stands, so that the first
+// The pictures of the trophies (trophyart.js): a file of their own in the build, fetched once the screen stands, so that the first
 // opening does not wait for them. Until they are there, and when they can't be had, the screens show the names in words.
 import { signal } from '@angular/core';
 import type { Career, Named, Season } from './types';
 
-const pictures = signal<typeof import('/trophies.js') | null>(null);
+const pictures = signal<typeof import('./trophyart.js') | null>(null);
 let asked = false;
 export function fetchTrophies(): void {
   if (asked) return;
   asked = true;
-  import('/trophies.js').then((m) => pictures.set(m), () => { asked = false; });      // the next drawing asks again
+  setTimeout(() => import('./trophyart.js').then((m) => pictures.set(m), () => { asked = false; }), 150);      // the next drawing asks again
 }
 export const drawn = (): boolean => pictures() !== null;
 // league: the competition is one, won as champions.

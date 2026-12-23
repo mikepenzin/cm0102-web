@@ -497,9 +497,15 @@ buttons and font. In `laptop/` and `iphone15/`:
 | `signed-out.png` | Signed out, once the feature is open to everyone |
 | `locked-signed-in.png`, `locked-signed-out.png` | Not yet a Club Legend |
 
-**The strip** is the career at a glance: one box a season with the place in it, gold for champions, a dash for a year
+**The strip** is the career at a glance: one box a season with the place in it, the league's trophy for champions, a dash for a year
 with no season finished, a small space where the club changes. It has a text for screen readers with every season. On a
-phone it wraps.
+phone it wraps. The mouse or a tap shows a box's season, league and place.
+
+**The trophies** (the owner's wish of 23 December 2026, `docs/shots/career-diary/built/trophies/`): what a season won is a row
+of pictures instead of the gold words, the most important first, the league's among them. The mouse, the keyboard or a tap
+shows the name in a bubble (the next tap, Escape or scrolling closes it); a screen reader has the names always. The titles and
+cups in the totals open the trophy cabinet: each competition once, under its latest name, with how often it was won. Drawn by
+us, no logos. Without the pictures' file the names are there in words, the place in the strip.
 
 **Details the pictures don't show**
 - **No class `tabs` inside the Careers panel:** Saved games' arrow keys answer to `#saves .tabs` (`savesTabKeys` in
@@ -672,7 +678,7 @@ diary.keepWhole(name)                         // before Delete of a save -> { st
 // career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
 { tip, versions: [{ tip, label, half, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
-strip:  [{ year, half, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
+strip:  [{ year, half, comp, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
 totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
                                  //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
 seasons: [season | { gap: true, year, label }]                             // newest first

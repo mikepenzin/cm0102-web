@@ -1,7 +1,7 @@
-// The sheet of all trophies with their names (web/trophies.js), to look at them side by side:
+// The sheet of all trophies with their names (web/app/src/careers/trophyart.js), to look at them side by side:
 // NODE_PATH=$(npm root -g) node web/test/trophies-sheet.mjs <picture.png>
 import { createRequire } from 'node:module';
-import { trophyOf, urlOf } from '../trophies.js';
+import { trophyOf, urlOf } from '../app/src/careers/trophyart.js';
 import { allNames } from './trophies-names.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');

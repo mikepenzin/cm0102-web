@@ -31,20 +31,22 @@ import * as w from './words';
     @let sums = w.totals(c.totals);
     <div class="nums">
       <div>
-        @for (n of sums.career; track $index) { @if (!n.gold || !shelves().length) { <span [class.gold]="n.gold"><b>{{ n.n }}</b> {{ n.label }}</span> } }
-        @if (shelves().length) {
-          <button type="button" class="cab" aria-controls="cd-cabinet" [attr.aria-expanded]="cabinet()" (click)="cabinet.set(!cabinet())">
+        @for (n of sums.career; track $index) { @if (!n.gold || !drawn()) { <span [class.gold]="n.gold"><b>{{ n.n }}</b> {{ n.label }}</span> } }
+        @if (drawn() && c.totals.titles + c.totals.cups) {
+          <button type="button" class="cab" [attr.aria-controls]="cabinet() ? 'cd-cabinet' : null" [attr.aria-expanded]="cabinet()" (click)="cabinet.set(!cabinet())">
             @for (n of sums.career; track $index) { @if (n.gold) { <span class="gold"><b>{{ n.n }}</b> {{ n.label }}</span>{{ ' ' }} } }<i aria-hidden="true" data-raw>▾</i>
           </button>
         }
       </div>
       <div>@for (n of sums.matches; track $index) { <span><b>{{ n.n }}</b> {{ n.label }}</span> }</div>
     </div>
-    <ul class="shelves" id="cd-cabinet" [hidden]="!cabinet() || !shelves().length" data-raw>
+    @if (cabinet() && shelves().length) {
+    <ul class="shelves" id="cd-cabinet" data-raw>
       @for (x of shelves(); track x.comp.id) {
         <li><button type="button" class="cup" [attr.aria-label]="x.comp.name + ': ' + w.number(x.n)" [attr.data-tip]="x.comp.name"><img [src]="x.src" alt=""><span>{{ w.number(x.n) }}</span></button></li>
       }
     </ul>
+    }
     @if (w.totalsNote(c.totals); as note) { <p class="small">{{ note }}</p> }
 
     @if (c.newer) { <p class="small cd-warn">{{ w.why('newer') }}</p> }

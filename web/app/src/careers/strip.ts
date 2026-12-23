@@ -1,7 +1,8 @@
 // A career at a glance: a box a season with the place in it, the league's trophy for champions, a dash for a year with no
 // season finished, a space where the club changes. The mouse or a tap shows a box's season, league and place (tips.ts). A
 // screen reader gets one sentence with all of it.
-import { Component, afterNextRender, input } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, input } from '@angular/core';
+import { tipsOf } from './tips';
 import { fetchTrophies, pictureOf } from './trophies';
 import type { Box } from './types';
 import * as w from './words';
@@ -19,11 +20,15 @@ import * as w from './words';
     .moved { margin-left: 10px; }
   `,
   host: { role: 'img', '[attr.aria-label]': 'w.strip(boxes())', 'data-raw': '' },
-  template: `@for (b of boxes(); track b.year + ':' + $index) {@let cup = cupOf(b);<b [class.won]="!b.gap && b.champions" [class.cup]="cup" [class.none]="b.gap" [class.moved]="!b.gap && b.moved" [attr.data-tip]="w.place(b)">@if (cup) {<img [src]="cup" alt="">} @else {{{ w.box(b) }}}</b>}`,
+  template: `@for (b of boxes(); track b.year + ':' + $index) {@let cup = cupOf(b);<b [class.won]="!b.gap && b.champions" [class.cup]="cup" [class.none]="b.gap" [class.moved]="!b.gap && b.moved" data-tip="">@if (cup) {<img [src]="cup" alt="">} @else {{{ w.box(b) }}}</b>}`,
 })
 export class Strip {
   readonly boxes = input.required<Box[]>();
   protected readonly w = w;
   protected readonly cupOf = (b: Box): string | null => (!b.gap && b.champions ? pictureOf(b.comp, true) : null);
-  constructor() { afterNextRender(fetchTrophies); }
+  constructor() {
+    const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    tipsOf.set(el, (box) => w.place(this.boxes()[[...el.children].indexOf(box)]));
+    afterNextRender(fetchTrophies);
+  }
 }

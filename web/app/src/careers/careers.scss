@@ -47,7 +47,6 @@ p:empty { margin: 0; }
   img { display: block; width: 32px; height: 32px; }
 }
 .shelves { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r);
-  &[hidden] { display: none; }
   .cup { height: auto; min-width: 52px; padding: 6px 4px 4px; }
   img { width: 40px; height: 40px; }
   span { color: var(--warn); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }

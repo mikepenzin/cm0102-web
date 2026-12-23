@@ -1,6 +1,8 @@
 // The small bubble with a name over a picture: every element under `root` with data-tip shows it while the mouse is over
 // it, when the keyboard comes to it, and at a tap; the next tap, Escape or scrolling closes it. One at a time. A screen
 // reader has the name from the element itself, so the bubble is hidden from it. Gives the function that ends it.
+// The texts of a parent's many elements, made only when one is shown: their data-tip is empty (strip.ts).
+export const tipsOf = new WeakMap<Element, (host: Element) => string>();
 export function tips(root: HTMLElement): () => void {
   let at: HTMLElement | null = null, bubble: HTMLElement | null = null;
   const of = (e: Event): HTMLElement | null => (e.target as Element | null)?.closest?.<HTMLElement>('[data-tip]') ?? null;
@@ -22,7 +24,7 @@ export function tips(root: HTMLElement): () => void {
     bubble.className = 'cd-tip';
     bubble.ariaHidden = 'true';
     bubble.dataset['raw'] = '';
-    bubble.textContent = host.dataset['tip'] ?? '';
+    bubble.textContent = host.dataset['tip'] || tipsOf.get(host.parentElement!)?.(host) || '';
     bubble.style.cssText = 'position:fixed;left:0;top:0;z-index:5;max-width:min(260px,calc(100vw - 16px));padding:5px 9px;border-radius:6px;background:var(--text);color:var(--bg);font-size:13px;line-height:1.35;overflow-wrap:anywhere;pointer-events:none';
     (root.closest('dialog') ?? document.body).append(bubble);
     // Over the middle of the picture, or under it where there is no room; never past the window's edge.

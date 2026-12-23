@@ -1135,7 +1135,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
 | `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
 | `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
-| `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "the hall of fame: games, goals and ratings") |
+| `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "a season's trophies are pictures, each with its name", "the titles and cups open the trophy cabinet, the most important first", "the hall of fame: games, goals and ratings") |
 | `plain-pc-download` | Saved games: a save's ⋯ menu, Download for the PC game (without the Bosman Edition) | CI | `test/review-check.mjs` ("open: a save's ⋯ has Download for the PC game, no badge", "open: the copy has a fixtures part a year and no merged part") |
 | `user-files` | Saved games: the tabs Training, Searches and Printouts | CI | `test/userfiles-check.mjs` ("Training: the list of the folder training, with the Early access badge (it is there)", "open: the tab and its list, no badge, no locked line") |
 | `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/uncap_run.py` ("on: values above 20, each in blue"; prematch.sav) |
@@ -1270,13 +1270,19 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   when its career is opened; on an iPhone or iPad with the game running only after "Read them".
 - **What isn't certain says so** on the screen: results that may have changed since, a top scorer with goals missing, a season
   whose save went before its players were read.
+- **The trophies** are pictures (`web/app/src/careers/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
+  plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
+  by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
+  nothing. It is a file of its own in the build, fetched once the screen stands (`trophies.ts` beside it); without it the names are there in
+  words. `tips.ts` is the bubble with the name. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
+  `test/trophies-sheet.mjs`.
 - **Season review** opens from a season (`review.js` `open(name, { place, year })`): the diary's `place` counts from the last
   manager, `Career.managerAt` gives the review's number.
 - **The copy in the account** (Cloud Saves) needs `CM_DIARY_SYNC=on` on the server; off, the tab says that the diary is only in
   this browser for now. Delete account clears the diary of this browser too (`mountAccount` `onDeleted`).
 - **On a phone** the whole panel scrolls (index.html, "Careers on a phone"), and `keyboard.ts` keeps Save note above the
   on-screen keyboard, which on an iPhone covers the page and does not make it smaller.
-- **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`; the component tests `careers.spec.ts`; in
+- **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`, `test/trophies.test.js`; the component tests `careers.spec.ts`; in
   the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
   `test/careers-site.mjs`.
 
