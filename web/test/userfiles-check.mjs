@@ -201,15 +201,27 @@ try {
         .every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1 && b.scrollWidth <= b.clientWidth + 1; });
     });
     check(`phone (${code}): the seven tabs in view, none cut`, fit && (await tabsOf(p)).length === 7);
-    // In two rows whichever is selected (its text is bold, so wider): the rows don't jump at a tap.
-    const rows = await p.evaluate(() => {
-      const bs = [...document.querySelectorAll('#saves .tabs button')], was = bs.map((b) => b.getAttribute('aria-selected'));
-      const seen = bs.map((on) => { for (const b of bs) b.setAttribute('aria-selected', b === on); return new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size; });
-      bs.forEach((b, i) => b.setAttribute('aria-selected', was[i]));
-      return seen;
-    });
-    check(`phone (${code}): in two rows, whichever is selected`, rows.every((n) => n === 2), rows.join());
     await shot(p, `phone-${code}`);
+    await ctx.close();
+  }
+  // In two rows whichever is selected (its text is bold, so wider): the rows don't jump at a tap. In every language, and
+  // with letters a tenth wider too: each system has its own font.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const { p } = await pageWith(ctx, LEGEND);
+    for (const code of ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv']) {
+      const rows = await p.evaluate(async (code) => {
+        await (await import('/i18n.js')).setLanguage(code, { keep: false });
+        const bs = [...document.querySelectorAll('#saves .tabs button')], was = bs.map((b) => b.getAttribute('aria-selected')), r = document.createRange();
+        const most = () => Math.max(...bs.map((on) => { for (const b of bs) b.setAttribute('aria-selected', b === on); return new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size; }));
+        const plain = most();
+        for (const b of bs) { r.selectNodeContents(b); b.style.letterSpacing = `${0.1 * r.getBoundingClientRect().width / b.textContent.length}px`; }
+        const wide = most();
+        bs.forEach((b, i) => { b.style.letterSpacing = ''; b.setAttribute('aria-selected', was[i]); });
+        return { lang: document.documentElement.lang, first: bs[0].textContent, plain, wide };
+      }, code);
+      check(`phone (${code}): the tabs in two rows whichever is selected, with wider letters too`, rows.lang === code && rows.plain === 2 && rows.wide === 2, JSON.stringify(rows));
+    }
     await ctx.close();
   }
 } catch (e) {

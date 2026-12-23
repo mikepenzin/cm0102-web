@@ -442,9 +442,11 @@ try {
     await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
     await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
+    // The tab reads the save's finances first, then draws its search box. Until then the box of the save opened before is
+    // there: what is typed into that one while it is replaced is lost, so the search waits for the new one.
+    await p.evaluate(() => document.getElementById('clubs-search')?.setAttribute('data-before', ''));
     await p.click('#editor-tabs [data-pane="clubs"]');
-    // The tab reads the save's finances first, then draws its search box: the search is typed once it is drawn.
-    await p.waitForFunction(() => document.getElementById('clubs-search') && document.getElementById('clubs-results'));
+    await p.waitForFunction(() => document.querySelector('#clubs-search:not([data-before])') && document.getElementById('clubs-results'));
     await p.fill('#clubs-search', 'juv');
     await p.waitForFunction(() => document.getElementById('clubs-search')?.value === 'juv' && document.querySelector('#clubs-results [data-club]'));
     await p.locator('#clubs-results [data-club]').first().click();
