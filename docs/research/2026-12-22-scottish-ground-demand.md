@@ -1,8 +1,9 @@
 # The ground a club needs in the top division of Scotland (22 December 2026)
 
 From the patch list (docs/features/patcher/exe-fixes and rules-competitions), as a change of our own; nothing of the
-patcher is copied. The owner's decision of 22 December 2026: research the real rule per season, then build it, with
-changing rules on only.
+patcher is copied. Part of the owner's "Implement all patches features" of 22
+December 2026: the real rule per season, with changing rules on only. The owner is asked about it before the main
+site gets it.
 
 ## The real rule
 
