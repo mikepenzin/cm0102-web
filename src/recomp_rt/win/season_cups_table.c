@@ -165,6 +165,13 @@ const SeasonCupRow season_cup_rows[] = {
     {"nir_cup", 2025, 9, "EEEEEEEEE", {90, 19, 0, 0, 24, 0, 0, 0, 0}, {{0}}, "The Irish Cup now has 133 clubs.", 0},
     {"nir_cup", 2026, 10, "EEEEEEEEEE", {68, 30, 0, 0, 0, 28, 0, 0, 0, 0}, {{0}}, "The Irish Cup now has ten rounds. The 28 senior clubs enter in the sixth round.", 0},
     {"nor_cup", 2002, 7, "EEEEEEE", {0}, {{0}}, "Norwegian Cup ties are now settled on the day. Level ties go to extra time and penalties.", 0},
+    {"pol_cup", 2002, 7, "...E...", {0}, {{0}}, "Polish Cup ties are now single matches up to and including the round of 16.", 0},
+    {"pol_cup", 2004, 7, "EEGLLLL", {8, 28, 16, 16, 0, 0, 0}, {{8, 2, 2, 0, 0}}, "The Polish Cup now has a group stage: eight groups of four clubs, home and away. The top two go to a two-leg round of 16.", 0, "24/7 3/8 21/9 6/10 27/10 10/11 27/11 4/12 16/3:28 27/4:7 11/5:7 25/5:7"},
+    {"pol_cup", 2005, 7, "..LLLLL", {0}, {{0}}, "The Polish Cup has no group stage any more. Ties are over two legs from the round of 32 to the final.", 0},
+    {"pol_cup", 2006, 7, "...ELLE", {0}, {{0}}, "Only the quarter-finals and semi-finals of the Polish Cup are now over two legs. The final is a single match.", 0},
+    {"pol_cup", 2012, 7, "...ELLL", {0}, {{0}}, "The Polish Cup final is over two legs this season.", 0},
+    {"pol_cup", 2013, 7, "...ELLE", {0}, {{0}}, "The Polish Cup final is a single match again.", 0},
+    {"pol_cup", 2018, 7, "...EEEE", {0}, {{0}}, "Every Polish Cup tie is now a single match, from the first round to the final.", 0},
     {"pol_lge_cup", 2006, 4, "GLLE", {16, 8, 0, 0}, {{4, 2, 2, 0, 0}}, "The Ekstraklasa Cup is held again: four groups of four top flight clubs, home and away. The top two go to two-leg quarter-finals.", 0, "21/11 26/11 2/12 24/2 27/2 25/3 15/5:14 3/6:4 10/6"},
     {"pol_lge_cup", 2007, 4, "GLLE", {16, 8, 0, 0}, {{4, 2, 2, 0, 0}}, "", 0, "18/9 2/10 23/10 13/11 27/11 4/12 26/2:7 18/3:28 17/5"},
     {"pol_lge_cup", 2008, 4, "GLLE", {16, 8, 0, 0}, {{4, 2, 2, 0, 0}}, "", 0, "3/9 7/9 7/10 12/10 18/11 25/11 24/3:7 21/4:7 13/5"},
@@ -267,4 +274,4 @@ const SeasonCupRow season_cup_rows[] = {
     {"wel_lge_cup", 2024, 6, "PPPPPP", {32, 16, 0, 0, 0, 0}, {{0}}, "The Welsh League Cup now has 48 clubs.", 0, "20/7 3/8 17/9 22/10 30/11 28/2", 4},
     {"wel_lge_cup", 2025, 6, "PPPPPP", {28, 18, 0, 0, 0, 0}, {{0}}, "The Welsh League Cup now has 46 clubs.", 0, "19/7 2/8 10/9 4/11 6/12 28/2", 4},
 };
-const int season_cup_row_count = 263;
+const int season_cup_row_count = 270;

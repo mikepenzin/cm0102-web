@@ -828,6 +828,12 @@ if(NOT WIN32)
         tests/seasons/season_wcq26_stubs.c src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
     target_include_directories(season_wcq26_groups_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_wcq26_groups COMMAND season_wcq26_groups_test)
+    # Every European nation enters the qualifying of the Euro, with changing rules on.
+    add_executable(season_euro_pool_test tests/recomp/heap_top_stub.c tests/seasons/test_season_euro_pool.c
+        tests/seasons/season_wcq26_stubs.c tests/seasons/season_euroq_stubs.c src/recomp_rt/win/season_intl_euroq.c
+        src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
+    target_include_directories(season_euro_pool_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_euro_pool COMMAND season_euro_pool_test)
     # The English names of the nations are forgotten before and after a data load (C228). season_comps.c names every
     # competition of the season code, so what the test does not reach stays unresolved.
     add_executable(season_lng_load_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c

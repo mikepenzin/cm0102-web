@@ -427,6 +427,42 @@ static void class_checks(void)
     CHECK(planned > 300, "%d seasons planned", planned);
 }
 
+/* The Polish Cup (docs/research/rules-0.6.0/pol.tsv): the class plays the round of 16 to the final over two legs
+ * (0x7c8328, 0x7c83cb, 0x7c846c, 0x7c8511); the real cup did so only from 2004/05 to 2005/06. */
+static void polish_cup(void)
+{
+    static const struct { int season; const char *legs; } real[] = {
+        {2002, "1111222"}, {2003, "1111222"}, {2004, "11G2222"}, {2005, "1122222"}, {2006, "1111221"},
+        {2011, "1111221"}, {2012, "1111222"}, {2013, "1111221"}, {2017, "1111221"}, {2018, "1111111"},
+        {2026, "1111111"}, {2060, "1111111"},
+    };
+    CHECK(!season_cups_row("pol_cup", 2001), "Polish Cup 2001/02: the class's rounds");
+    for (size_t i = 0; i < sizeof real / sizeof real[0]; i++) {
+        const SeasonCupRow *r = season_cups_row("pol_cup", real[i].season);
+        CHECK(r && r->rounds == 7, "Polish Cup %d: a row of 7 rounds", real[i].season);
+        for (int k = 0; r && k < r->rounds; k++) {
+            /* the class: legs 1 1 1 2 2 2 2, 14 days between the legs, 7 from the semi-finals on */
+            SeasonCupRound x = {k < 3 ? 3 : 0, k < 3 ? 0 : 3, 0, k < 3 ? 1 : 2, k < 3 ? 0 : k < 5 ? 14 : 7};
+            season_cups_apply(r->types[k], &x);
+            char legs = r->types[k] == 'G' ? 'G' : (char)('0' + x.legs);
+            CHECK(legs == real[i].legs[k], "Polish Cup %d round %d: %c legs, not %c", real[i].season, k + 1, legs,
+                  real[i].legs[k]);
+            if (x.legs == 1 && r->types[k] != 'G')
+                CHECK((x.first & 3) == 3, "Polish Cup %d round %d: extra time and penalties", real[i].season, k + 1);
+        }
+    }
+    const SeasonCupRow *g = season_cups_row("pol_cup", 2004);
+    CHECK(g && season_cup_engine_entrants(g) == 52 && g->groups[0].groups == 8 && g->groups[0].meetings == 2,
+          "Polish Cup 2004/05: the class's 52 clubs, eight groups, home and away");
+    /* The Polish season change comes on day 170 (20 June) and passes over a cup that is not complete (0x5d5ccb), which
+     * then has no edition for a year. The last leg leaves two weeks for a match that the game moves. */
+    int day = 0, month = 0, gap = 0;
+    const char *last = g && g->dates ? strrchr(g->dates, ' ') : NULL;
+    CHECK(last && sscanf(last, " %d/%d:%d", &day, &month, &gap) == 3, "Polish Cup 2004/05: the date of the final");
+    int end = (month == 5 ? 120 : month == 6 ? 151 : 999) + day - 1 + gap;
+    CHECK(end + 14 < 170, "Polish Cup 2004/05: the final ends on day %d, two weeks before day 170", end);
+}
+
 int main(void)
 {
     /* EngFaCup: round 1 (first round proper) replays once, the replay has extra time and penalties; the semi-final
@@ -490,6 +526,7 @@ int main(void)
     phase_checks();
     league_checks();
     class_checks();
+    polish_cup();
     if (failures) {
         printf("%d failures\n", failures);
         return 1;
