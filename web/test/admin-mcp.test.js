@@ -1642,14 +1642,15 @@ test('C220 Restore copies on the store side: no file body through the server, ty
     sessionSecret: 's'.repeat(40),
     log: () => {},
     s3: {
-      // The account is there; no restored file exists yet.
-      head: async (k) => (k === 'accounts/11.json' ? { size: 10, metadata: {} } : k.startsWith('backup/') ? { size: big, metadata: {} } : null),
+      // The account is there; no restored file exists yet. A store without a rename (admin's Restore copies then).
+      head: async (k) => (k === 'accounts/11.json' ? { size: 10, metadata: {} } : k.startsWith('backup/') || copies.some((c) => c[1] === k) ? { size: big, metadata: {}, etag: 'etag' } : null),
       list: async () => files.map((k) => ({ key: prefix + k, size: big })),
       get: () => assert.fail('Restore must not read a body'),
       getBuffer: () => assert.fail('Restore must not read a body'),
-      put: () => assert.fail('Restore must not upload a body'),
+      put: async (k) => (/^meta\/probe-rename-/.test(k) ? 'x' : assert.fail('Restore must not upload a body')),
+      rename: async () => { throw new Error('not implemented'); },
       copy: async (from, to, o) => (copies.push([from, to, o?.metadata ?? null]), 'etag'),
-      delete: async (k) => deleted.push(k),
+      delete: async (k) => { if (!k.startsWith('meta/')) deleted.push(k); },
     },
   });
   assert.deepEqual(await cloud.restoreBackup('11', at), { restored: 4, skipped: 0 });

@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { S3Error } from '../s3.mjs';
 import { fakeSaveBytes } from './fakes.mjs';
 import { NAME, USER, device, realFetch, site } from './twodevices.mjs';
 
@@ -81,7 +82,7 @@ test('the write fails after the copy: the version stays in the cloud, no copy is
     assert.equal((await realFetch(ask.url, { method: 'PUT', headers: ask.headers, body })).status, 200);
     return api(s, 'POST', `/api/saves/${NAME}?direct=done`, { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: ask.key, base, ...over }) });
   };
-  s.watch.before = async (op, from) => { if (op === 'copy' && String(from).startsWith('incoming/')) throw new Error('the store has a bad moment'); };
+  s.watch.before = async (op, from) => { if (op === 'copy' && String(from).startsWith('incoming/')) throw new S3Error(500, 'InternalError', 'the store has a bad moment'); };
   assert.ok((await conflictBody({ over: true })).status >= 500);
   assert.ok(cloudHas(s).equals(fakeSaveBytes(2)));
   assert.deepEqual(kept(s), []);
@@ -222,7 +223,7 @@ test('no connection, or a store that fails: an error, and the version stays kept
   globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(s.a.sync.bringBack(NAME, at), TypeError);
   globalThis.fetch = fetchNow;
-  s.watch.before = async (op, from) => { if (op === 'copy' && String(from).startsWith('backup/')) throw new Error('the store has a bad moment'); };
+  s.watch.before = async (op, from) => { if (op === 'rename' && String(from).startsWith('backup/')) throw new Error('the store has a bad moment'); };
   await assert.rejects(s.a.sync.bringBack(NAME, at));
   s.watch.before = async () => {};
   assert.equal(kept(s).length, 1);
@@ -255,4 +256,57 @@ test('only the signed-in account\'s own replaced versions, by a request of this 
   assert.equal(await back(at, { 'x-cm': '' }), 403);
   assert.equal([...s.store.objects.keys()].filter((k) => k.startsWith('backup/')).length, 3);
   assert.equal(await back(at), 200);
+});
+
+// The store did what it was asked and only its answer was lost, or a step after the write failed (review C423): the kept
+// version stays, and the page, which sends the file again and is refused (409), knows its own upload and tells of the
+// kept one instead of calling its own save the other device's (C424).
+const onSave = (key) => key.startsWith('saves/');
+for (const [what, way, broken] of [
+  ['the head after the write', 'direct', { before: (op, key, _, wrote) => op === 'head' && onSave(key) && wrote }],
+  ['the answer of the copy to the save\'s place', 'direct', { seen: (op, key, to) => op === 'copy' && key.startsWith('incoming/') && onSave(to) }],
+  ['the delete of the upload', 'direct', { before: (op, key, _, wrote) => op === 'delete' && key.startsWith('incoming/') && wrote }],
+  ['the answer of the put', 'server', { seen: (op, key) => op === 'putFile' && onSave(key) }],
+])
+  test(`one failure at the write, ${what}: the other device's version is kept, and the player is told so (${way})`, async (t) => {
+    const s = await evening(t, way);
+    let wrote = false, failed = 0;
+    const fails = (when, ...args) => { if (!failed && when?.(...args, wrote)) { failed++; throw new Error('the connection to the store was lost'); } };
+    s.watch.before = async (op, key, to) => fails(broken.before, op, key, String(to));
+    s.watch.seen = async (op, key, to) => {
+      if ((op === 'copy' && key.startsWith('incoming/')) || (op === 'putFile' && onSave(key))) wrote = true;
+      fails(broken.seen, op, key, String(to));
+    };
+    await s.a.run();
+    await s.a.run();
+    assert.equal(failed, 1);
+    assert.ok(cloudHas(s).equals(fakeSaveBytes(3)));
+    assert.deepEqual(kept(s).map((k) => bytesOf(s, k).equals(fakeSaveBytes(2))), [true], 'the phone\'s evening is kept, once');
+    assert.deepEqual(s.versions().map(([n]) => n), [NAME], 'the laptop\'s own save is not the other device\'s');
+    assert.deepEqual(s.a.names(), [NAME]);
+    const line = s.toasts.filter((x) => x.startsWith('A: '));
+    assert.equal(line.length, 1, s.toasts.join('\n'));
+    assert.match(line[0], /30 days/);
+    assert.deepEqual(s.a.sync.replaced(NAME).map((x) => x.saved), [T], 'and it is in the save\'s menu');
+  });
+
+test('nobody can say whether the write went through: the version stays kept, and a later write leaves one of it', async (t) => {
+  const s = await evening(t);
+  // The store gives no answer to the write, which did not happen; then its head fails as well, then it says "the same".
+  for (const headFails of [true, false]) {
+    let after = false;
+    s.watch.before = async (op, key) => {
+      if (op === 'copy' && key.startsWith('incoming/')) { after = true; throw new Error('no answer in 30000 ms'); }
+      if (headFails && after && op === 'head') throw new Error('no answer in 30000 ms');
+    };
+    const base = (await (await api(s, 'GET', '/api/saves')).json()).saves[0].etag, body = gzipSync(fakeSaveBytes(4)), json = { 'content-type': 'application/json' };
+    const ask = await (await api(s, 'POST', `/api/saves/${NAME}?direct=put`, { headers: json, body: JSON.stringify({ size: body.length, rawSize: fakeSaveBytes(4).length, saved: T + 9e6, base }) })).json();
+    await realFetch(ask.url, { method: 'PUT', headers: ask.headers, body });
+    assert.ok((await api(s, 'POST', `/api/saves/${NAME}?direct=done`, { headers: json, body: JSON.stringify({ key: ask.key, base, over: true }) })).status >= 500);
+    assert.deepEqual(kept(s).map((k) => bytesOf(s, k).equals(fakeSaveBytes(2))), [true]);
+  }
+  s.watch.before = async () => {};
+  await s.a.run();
+  for (let i = 0; i < 100 && kept(s).length > 1; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(kept(s).map((k) => bytesOf(s, k).equals(fakeSaveBytes(2))), [true]);
 });

@@ -30,13 +30,15 @@ export async function site(t, way) {
   const watched = Object.fromEntries(Object.entries(s3).map(([op, f]) => [op, typeof f !== 'function' || op === 'presign' ? f : async (...args) => {
     await watch.before(op, String(args[0]), args[1]);
     const r = await f(...args);
-    await watch.seen(op, String(args[0]));
+    await watch.seen(op, String(args[0]), args[1]);
     return r;
   }]));
   let cloud;
+  const clouds = [];
   const serve = async () => {
     cloud = createCloud({ s3: watched, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
       cloudFor: 'everyone', google: google.google, log: () => {}, direct: way === 'server' ? false : 'given' });
+    clouds.push(cloud);
     assert.equal(await cloud.directReady, way !== 'server');
     const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -56,7 +58,7 @@ export async function site(t, way) {
   globalThis.fetch = (url, opts = {}) => (String(url).startsWith('/')
     ? realFetch(at[opts.headers?.['x-cm-game']] + url, { ...opts, headers: { ...opts.headers, cookie, 'x-cm-game': '' } }) : realFetch(url, opts));
   const versions = () => [...store.objects].filter(([k]) => k.startsWith(`saves/${USER}/`)).map(([k, o]) => [Buffer.from(k.split('/')[2].slice(0, -3), 'base64url').toString(), gunzipSync(o.body)]);
-  return { store, watch, versions, base, cookie, s3, cloud };
+  return { store, watch, versions, base, cookie, s3, cloud, clouds };
 }
 export function device(id, log, toasts = []) {
   const FS = memFS();

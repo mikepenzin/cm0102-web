@@ -187,6 +187,18 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       if (r.status !== 200 || /<Error>/.test(xml)) throw fail(r, `copy ${from} to ${to}`);
       return tag(xml, 'ETag');
     },
+    // An object moved from one key to another on the store in one step (Tigris's RenameObject,
+    // tigrisdata.com/docs/objects/object-rename: PUT <to>?renameObject; on AWS only directory buckets have it), written only
+    // where no object has the key (If-None-Match: *). 'moved'; 'taken' when one has (412), and then nothing moved; 'gone'
+    // when from is not there (404). A try whose answer was lost and that went through is 'gone' or 'taken' at the next: the
+    // caller looks. A store may not know it, or not look at the condition: cloud.mjs finds out (renameHonoursAbsent).
+    async rename(from, to) {
+      const r = await request('PUT', to, { query: { renameObject: '' }, headers: { 'x-amz-rename-source': uriEncode(from), 'if-none-match': '*' } });
+      if (r.status === 412) return 'taken';
+      if (r.status === 404) return 'gone';
+      if (r.status !== 200) throw fail(r, `rename ${from} to ${to}`);
+      return 'moved';
+    },
     // The bucket's CORS rules: pages of origins may PUT and GET with the links of presign (cloud.mjs, "direct").
     async putCors(origins) {
       const xml = `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration><CORSRule>${origins.map((o) => `<AllowedOrigin>${o}</AllowedOrigin>`).join('')}`

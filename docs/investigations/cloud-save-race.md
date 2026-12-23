@@ -18,6 +18,6 @@ Either way the other device's save is gone from the cloud under that name. In th
 - the check and the write of one file take turns in the server (`inTurn`), so the second device is told `changed` and keeps both.
 - Data sets have the same steps and got the same fix; the test covers saves.
 
-**Left open:** two server machines have no turns in common, so the second case stays possible between them: the preview beside the main site (one bucket), or a second machine of the main site. A copy on a condition (If-Match on CopyObject) would close it; Tigris has not been shown to honour that.
+**Left open:** two server machines have no turns in common, so the second case stays possible between them: the preview beside the main site (one bucket), or a second machine of the main site. A copy on a condition (If-Match on CopyObject) would close it; Tigris has not been shown to honour that. (Bringing a file back from the backup does not need it: Tigris documents a rename with If-None-Match, `cloud.mjs` moveFree, 23 December 2026.) An upload through one server that looked (head, then the list of a new save) before a version is brought back through the other, and writes after it, still goes over the version brought back: the time between those requests, milliseconds; `web/test/restorerace.test.js` prints where.
 
 **Not known:** whether a player ever lost a save this way. Nothing in the server's log tells it.
