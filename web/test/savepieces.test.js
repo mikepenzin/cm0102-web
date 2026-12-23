@@ -140,6 +140,49 @@ test('reader: a trophy no match explains is left out and named, never guessed', 
   assert.deepEqual(look.odd, [{ comp: 'English League Cup', year: 2002, won: true, ends: 2 }]);
 });
 
+// C262: the database has the winners of the year the game begins in, from before its first match.
+const firstYear = (more, finish = [2002, 130, LEEDS, PREM, 2]) => spec({ date: [2002, 200], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [finish] }], tables: hundred(LEEDS, finish[3], 2001, { pos: finish[4] }), ...more });
+test('reader: a cup of the year before the game, left in the autumn: not won, and no lost final', async () => {
+  for (const [why, matches] of [
+    ['out against another club', [[LC, YORK, LEEDS, 1, 0, 2001, 300], [FA, LEEDS, YORK, 0, 1, 2001, 330]]],
+    ['out against the club of that final', [[LC, DERBY, LEEDS, 0, 1, 2001, 280], [LC, DERBY, LEEDS, 0, 0, 2001, 300], [FA, LEEDS, DERBY, 0, 1, 2001, 330], [FA, BETIS, BURY, 1, 0, 2001, 333], [LC, YORK, BURY, 1, 0, 2001, 330]]]]) {
+    const { look } = await read(await builtSave(firstYear({ trophies: [[LC, 2001, LEEDS, DERBY], [FA, 2001, DERBY, LEEDS]], matches: [[PREM, LEEDS, YORK, 1, 1, 2001, 250], ...matches] })));
+    assert.deepEqual([cupsOf(look), look.odd], [[[[], []]], []], why);
+  }
+});
+
+test('reader: a final played in the autumn the game begins: won, also right after it', async () => {
+  const matches = [[SUPER, LEEDS, DERBY, 1, 0, 2001, 224], [LIGA, LEEDS, YORK, 1, 0, 2001, 100], [LC, LEEDS, BURY, 2, 0, 2001, 270], [LC, YORK, DERBY, 0, 2, 2001, 277], [LC, DERBY, LEEDS, 1, 0, 2001, 300], [LC, LEEDS, DERBY, 2, 0, 2001, 307]];
+  for (const date of [[2001, 320], [2002, 200]]) {
+    const { look } = await read(await builtSave(firstYear({ date, trophies: [[SUPER, 2001, LEEDS, DERBY], [LC, 2001, LEEDS, DERBY]], matches }, [2001, 310, LEEDS, LIGA, 2])));
+    assert.deepEqual(cupsOf(look), [[[SUPER, LC], []]], date.join('/'));
+  }
+});
+
+test('reader: a league with a winter break: the title of the year before the game is not the first season\'s', async () => {
+  const matches = [[LIGA, LEEDS, DERBY, 2, 0, 2001, 220], [LIGA, LEEDS, YORK, 1, 0, 2001, 340], [LIGA, BURY, LEEDS, 0, 1, 2002, 55], [LIGA, LEEDS, BURY, 1, 0, 2002, 128]];
+  for (const [first, second] of [[LEEDS, DERBY], [DERBY, LEEDS], [LEEDS, YORK]]) {
+    const { look } = await read(await builtSave(firstYear({ matches, trophies: [[LIGA, 2001, first, second], [LIGA, 2002, YORK, BURY]] }, [2002, 130, LEEDS, LIGA, 3])));
+    assert.deepEqual([look.places[0].seasons[0].champ, cupsOf(look), look.odd], [false, [[[], []]], []]);
+  }
+});
+
+test('reader: the club\'s goals with the play-offs, only with every match there; the table\'s when it has more', async () => {
+  const league = [[PREM, LEEDS, DERBY, 2, 0, 2001, 250], [PREM, YORK, LEEDS, 1, 2, 2001, 300], [PREM, LEEDS, YORK, 3, 1, 2002, 40]], playoff = [PREM, LEEDS, DERBY, 2, 1, 2002, 135];
+  const of = async (matches, { gf = 7, goals = 9, ends = 200 } = {}) => {
+    const { r, look } = await read(await builtSave(spec({ date: [2002, ends], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2002, 130, LEEDS, PREM, 1]] }], tables: hundred(LEEDS, PREM, 2001, { row: [3, 3, 0, 0, gf, 2, 9] }),
+      matches, players: [{ first: 'A', second: 'B', records: [[2001, LEEDS, 2, 4, goals, 30, 1]] }] })));
+    const s = look.places[0].seasons[0];
+    const [{ ppl }] = (await r.read([{ place: look.places[0].place, key: keyOf(s.y, s.mark) }], { results: false })).people;
+    return [ppl.all, ppl.done ?? 0];
+  };
+  assert.deepEqual(await of([...league, playoff]), [9, 1]);
+  assert.deepEqual(await of([...league, playoff], { goals: 4 }), [9, 0], 'five goals of players who are gone');
+  assert.deepEqual(await of([...league, playoff], { goals: 10 }), [9, 1]);
+  assert.deepEqual(await of(league, { gf: 8, goals: 8 }), [8, 1], 'Japan: the goals of extra time are in the table alone');
+  assert.deepEqual(await of(league.slice(1), { goals: 7 }), [undefined, 1], 'a match is not there: the table');
+});
+
 test('reader: two titles in a league with a long winter break: a title each season', async () => {
   const matches = [2005, 2006].flatMap((y) => [[LIGA, LEEDS, DERBY, 2, 0, y, 60], [LIGA, LEEDS, YORK, 1, 0, y, 150], [LIGA, BURY, LEEDS, 0, 1, y, 240], [LIGA, LEEDS, BURY, 1, 0, y, 305]]);
   for (const seasons of [1, 2]) {

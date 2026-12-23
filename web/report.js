@@ -28,14 +28,17 @@ const pageNow = (release) => pageInfo({ width: innerWidth, height: innerHeight, 
 // What the player wrote in a report that was not sent, kept in this browser for a month so that a reload does not lose it:
 // the box has it again when it opens. false: this browser keeps nothing (a private window, blocked storage).
 const DRAFT = 'cm0102-report-draft', DRAFT_MS = 30 * 86400e3;
-export function keepDraft(text, storage = globalThis.localStorage, now = Date.now()) {
+// storage is read inside the try: where it is blocked, reading localStorage itself throws.
+export function keepDraft(text, storage = null, now = Date.now()) {
   try {
+    storage ??= globalThis.localStorage;
     if (text.trim()) storage.setItem(DRAFT, JSON.stringify({ text, at: now })); else storage.removeItem(DRAFT);
     return true;
   } catch { return false; }
 }
-export function draftKept(storage = globalThis.localStorage, now = Date.now()) {
+export function draftKept(storage = null, now = Date.now()) {
   try {
+    storage ??= globalThis.localStorage;
     const d = JSON.parse(storage.getItem(DRAFT));
     if (typeof d?.text === 'string' && now - d.at < DRAFT_MS) return d.text.slice(0, 2000);
     if (d) storage.removeItem(DRAFT);
