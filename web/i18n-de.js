@@ -713,6 +713,7 @@ export default {
   "For example: I loaded my save and the game stopped.": "Zum Beispiel: Ich habe meinen Spielstand geladen und das Spiel ist stehen geblieben.",
   "Loaded in the game now? Save here, then load it again in the game: saving in the game first would undo these changes.": "Gerade im Spiel geladen? Speichere hier und lade den Spielstand dann im Spiel neu: Speicherst du zuerst im Spiel, sind diese Änderungen weg.",
   "{name} is as he was.": "{name} ist wieder wie vorher.",
+  "{name} is as he was. Save the game file to keep the changes.": "{name} ist wieder wie vorher. Speichere die Spieldatei, um die Änderungen zu behalten.",
   "Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.": "Club Legend: früher Zugang zu neuen Saisons und Funktionen, Cloud-Speicher und der volle Scout.",
   "Squad Player: Cloud Saves and the full Scout.": "Squad Player: Cloud-Speicher und der volle Scout.",
   "Supporter: thank you for the support.": "Supporter: danke für deine Unterstützung.",

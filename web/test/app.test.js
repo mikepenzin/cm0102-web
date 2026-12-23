@@ -17,8 +17,9 @@ const APP = join(WEB, 'app');
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const sources = (dir = join(APP, 'src')) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts')).map((f) => join(dir, f));
 
-// The modules a script names: import … from '…', import '…', export … from '…' and import('…').
-const importsOf = (code) => [...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
+// The modules a script names: import … from '…', import '…', export … from '…' and import('…'). Not import type … from '…',
+// of which nothing is left in the built file.
+const importsOf = (code) => [...code.replace(/^import type [^;]*;/gm, '').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
 
 // Every module the page has loaded by itself once loader.js runs: its static imports, and theirs.
 function pageGraph() {
@@ -34,7 +35,7 @@ function pageGraph() {
 }
 
 test('the imports are found in every form', () => {
-  assert.deepEqual(importsOf(`import { a } from '/a.js';\nimport * as b from "/b.js"; import '/c.js'; export { d } from '/d.js';
+  assert.deepEqual(importsOf(`import { a } from '/a.js';\nimport type { T } from '/t.js';\nimport * as b from "/b.js"; import '/c.js'; export { d } from '/d.js';
     const e = import('/e.js'); import {\n  f,\n} from '/f.js';`), ['/a.js', '/b.js', '/c.js', '/d.js', '/e.js', '/f.js']);
 });
 

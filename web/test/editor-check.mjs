@@ -457,7 +457,13 @@ try {
     // A phone's head has the short label, the full one as its title (the owner, 7 December 2026).
     check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === (touch ? 'Save (1)' : 'Save the game file (1 changed)')
       && (await p.getAttribute('#editor-save', 'title')) === 'Save the game file (1 changed)', await p.textContent('#editor-save'));
-    await p.click('#editor-save');
+    // Grey from the press until the file is there (review C332): looked at as soon as the page has said that it writes.
+    const pressed = await p.evaluate(() => new Promise((done) => {
+      const b = document.getElementById('editor-save'), note = document.getElementById('editor-note');
+      new MutationObserver((_, o) => { o.disconnect(); setTimeout(() => done({ said: note.textContent, off: b.disabled })); }).observe(note, { childList: true, characterData: true, subtree: true });
+      b.click();
+    }));
+    check(`${label}: the Save button is off while the file is written`, pressed.off && /^Writing/.test(pressed.said), JSON.stringify(pressed));
     await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent));
     const written = await fileOf(p, '/user/Juventus 2001-07-29.sav');
     const g = new SaveGame(new Uint8Array(written));
@@ -468,6 +474,56 @@ try {
     check(`${label}: the save as it was is kept in backups`, old && Buffer.from(old).equals(Buffer.from(save)));
     check(`${label}: a save written leaves the breadcrumb's phase at "editor open"`, (await crumbPhase(p)) === 'editor open', await crumbPhase(p));
     await shot(p, `${label}-saved`);
+    // Undo after the save (review C331): the file has the change, so the value that goes back is a change to save.
+    await p.click('#editor-reset');
+    const undone = await p.textContent('#editor-note');
+    check(`${label}: Undo changes after a save says that the file is still to be saved, and there is a Save button`,
+      /is as he was\. Save the game file to keep the changes\.$/.test(undone) && await p.isVisible('#editor-save'), undone);
+    await p.click('#editor-save');
+    await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent));
+    const back = new SaveGame(new Uint8Array(await fileOf(p, '/user/Juventus 2001-07-29.sav')));
+    check(`${label}: and the file has the value of before again`, back.read(back.search('del piero')[0].row).ca === 181, `${back.read(back.search('del piero')[0].row).ca}`);
+    if (!touch) {      // the keyboard's outline of a tab, inside it: its row cuts off what stands out (review C335)
+      await p.focus('#editor-tabs [data-pane="players"]');
+      await p.keyboard.press('ArrowRight');
+      const ring = await p.evaluate(() => { const s = getComputedStyle(document.activeElement); return { tab: document.activeElement.dataset.pane, style: s.outlineStyle, offset: s.outlineOffset, width: s.outlineWidth }; });
+      check(`${label}: the keyboard's outline of a tab is whole`, ring.tab && ring.style !== 'none' && parseFloat(ring.offset) + parseFloat(ring.width) <= 0.5, JSON.stringify(ring));
+      await p.keyboard.press('ArrowLeft');
+    }
+    // Closed, the save is let go (review C333): nothing of the page holds it beside the game. From the tab of each list.
+    const cdp = await ctx.newCDPSession(p);
+    const openSaves = async () => {        // how many saves are in memory: the browser counts them after its own collection
+      const { result } = await cdp.send('Runtime.evaluate', { expression: "import('/savedit.js').then((m) => m.SaveGame.prototype)", awaitPromise: true, objectGroup: 'saves' });
+      const { objects } = await cdp.send('Runtime.queryObjects', { prototypeObjectId: result.objectId, objectGroup: 'saves' });
+      const n = await cdp.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return this.length; }', returnByValue: true });
+      await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'saves' });
+      return n.result.value;
+    };
+    if (!touch) for (const pane of ['players', 'clubs', 'managers', 'scout']) {
+      if (pane !== 'players') {
+        await p.click('#saves-open');
+        await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-more]');
+        await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-edit]');
+        await p.waitForSelector('#editor[open] .ed-row');
+        await p.click(`#editor-tabs [data-pane="${pane}"]`);
+        await p.waitForTimeout(400);
+        await p.evaluate((x) => document.querySelector({ clubs: '#editor-clubs button', managers: '#editor-managers button' }[x] ?? 'none')?.click(), pane);
+        await p.waitForTimeout(200);
+      }
+      const held = await openSaves();
+      await p.click('#editor-close');
+      await p.waitForSelector('#editor:not([open])', { state: 'attached' });
+      let left = 1;
+      for (let i = 0; i < 10 && left; i++) { await p.waitForTimeout(300); left = await openSaves(); }
+      check(`${label}: after Close from ${pane} the save is out of memory`, held >= 1 && left === 0, `${held} while open, ${left} after`);
+    }
+    if (!touch) {
+      await p.click('#saves-open');
+      await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-more]');
+      await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-edit]');
+      await p.waitForSelector('#editor[open] .ed-row');
+    }
+    await cdp.detach();
     await p.keyboard.press('Escape');                 // the dialog's own close, not the Close button
     await p.waitForSelector('#editor:not([open])', { state: 'attached' });
     await p.waitForFunction(() => !/^editor/.test(JSON.parse(localStorage.getItem('cm0102-visit'))?.crumb?.phase ?? ''), null, { timeout: 3000 }).catch(() => {});   // the close event follows
