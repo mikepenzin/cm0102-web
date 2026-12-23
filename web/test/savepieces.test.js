@@ -349,6 +349,14 @@ test('a league of two tables a season: each half its own table, matches and titl
   // In January: one half so far. The title of 2001, before the game's first match, is not his.
   assert.deepEqual((await of({ ...halves({ pos: [2], titles: [[2002, YORK, LEEDS]], managers: [[2001, 349]] }), date: [2002, 10] })).map((s) => [s[1], s[4]]), [[2, false]]);
 });
+test('a league of two tables a season: which half it is, and the goals of both for the players (C268)', async () => {
+  const one = halves({ pos: [3, 1], titles: [[2002, YORK, BURY], [2002, LEEDS, YORK]] });
+  one.players = [{ first: 'A', second: 'B', records: [[2001, LEEDS, 2, 8, 12, 60, 1]] }];
+  const { r, look } = await read(await builtSave(one)), p = look.places[0];
+  assert.deepEqual(p.seasons.map((s) => s.half), [1, 2]);
+  const { people } = await r.read(p.seasons.map((s) => ({ place: p.place, key: keyOf(s.y, s.mark) })));
+  assert.deepEqual(people.map((x) => [x.ppl.all, x.ppl.done]), [[12, 1], [12, 1]]);
+});
 test('a league of two tables a season: who came in January or in July has his own half only; the marks stay', async () => {
   const spring = halves({ pos: [1, 2], titles: [[2002, LEEDS, BURY], [2002, YORK, LEEDS]] });
   spring.managers[0].finishes = [[2002, 131, LEEDS, HALVES, 2]];

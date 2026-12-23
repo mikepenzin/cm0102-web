@@ -364,7 +364,8 @@ export class SaveReader {
         s.doubt = Boolean(title) && !s.half && autumn && s.y <= start && !(s.pos === 1 && table.some((r) => r.pos === 2 && r.club === title.second));
         s.champ = Boolean(title) && !s.doubt && (!s.half || (all2 ? s.pos === 1 : s.half === 2 && wholeYear));
         // The season's players' records hold both halves: all the goals they can add up to, and when they are put away.
-        s.goals = s.half ? (two ? tables.reduce((n, t2) => n + (t2.find((r) => r.club === s.club)?.gf ?? NaN), 0) : NaN) : own ? own.gf : NaN;
+        const both = (f) => (s.half ? (two ? tables.reduce((n, t2) => n + (t2.find((r) => r.club === s.club)?.[f] ?? NaN), 0) : NaN) : own ? own[f] : NaN);
+        s.goals = both('gf'); s.games = both('p');
         s.ends = s.half ? at(s.y + 1, SEASON_DAY) : s.to;
         s.late = autumn && s.y <= start ? at(s.y + 1, SEASON_DAY) : s.ends;     // perhaps a half
         // A second finish of the same time at the club: its matches begin where the first one's season ends.
@@ -521,11 +522,12 @@ export class SaveReader {
 
   // The goals of the club that its players' league records of a whole season can hold: they count play-offs, which the
   // table does not (C263); the table counts Japan's extra time, which the matches do not. undefined: not every match is
-  // in the save, or the season is a half (the records are of both).
+  // in the save, or only one half of a season is known (the records are of both, and so are these goals).
   allGoals(s) {
-    if (s.half || !s.lg) return undefined;
-    const mine = this.matches.get(s.club).filter((m) => m.comp === s.comp && m.at >= s.from && m.at < s.to);
-    return mine.length < s.lg[0] ? undefined : Math.max(s.lg[4], mine.reduce((n, m) => n + (m.home === s.club ? m.hg : m.ag), 0));
+    if (!s.lg || !(s.games > 0)) return undefined;
+    const from = s.half ? at(s.y, SEASON_DAY) : s.from, to = s.half ? at(s.y + 1, SEASON_DAY) : s.to;
+    const mine = this.matches.get(s.club).filter((m) => m.comp === s.comp && m.at >= from && m.at < to);
+    return mine.length < s.games ? undefined : Math.max(s.goals, mine.reduce((n, m) => n + (m.home === s.club ? m.hg : m.ag), 0));
   }
 
   // ---- What the diary asks ----
@@ -533,7 +535,7 @@ export class SaveReader {
   // The seasons as diary.js addLook takes them; results only where they were read.
   shown(p) {
     return { place: p.place, name: p.name, g: this.g, seasons: p.seasons.map((s) => ({ y: s.y, fin: s.fin, club: [s.club, this.clubs.get(s.club) ?? ''],
-      comp: [s.comp, this.comps.get(s.comp) ?? ''], pos: s.pos, mark: s.mark, lg: s.lg, champ: s.champ, whole: s.whole, over: s.over,
+      comp: [s.comp, this.comps.get(s.comp) ?? ''], pos: s.pos, mark: s.mark, lg: s.lg, champ: s.champ, whole: s.whole, over: s.over, half: s.half,
       ...(s.res ? { res: s.res, rk: s.rk } : {}), ...(s.none ? { none: 1 } : {}) })) };
   }
 
