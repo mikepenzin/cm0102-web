@@ -89,6 +89,12 @@ Read: `registered` leaves out 4 for `have` and 1 for `before`, as the original's
 - Severity: P3 (option on, the button, a squad with at most one player left over; the screen marks the two, and a click takes the mark off, 0x47bc20). How sure: run for the function, read for the button and OK.
 - Fix: when the loop ends short of the target, give the best of those marked 4 their 2 back until the target is reached or none is left. A test: 30 registered and nobody else, 30 stay.
 
+### Fix agent answer
+Fixed in c0e7913a, as proposed: when nobody is left who can be registered, the best of those marked 4 get their 2 back until the target is reached.
+
+Test first: `euro-button` now plays the winter registration also with nobody else to register and with one other (the rest not eligible, 0x10), from 23 and 25 to 30.
+12 of these 14 cases failed on the old code. Now each ends at the number before plus the others, 30 at most, for all 13 clubs; the ten older cases are as they were.
+
 ## The merge with main (5dd6faba)
 
 Right. Against git's own merge of 6cd139c2 and 852e91fa only the conflict marks in the nine tables differ. In each table every text of both sides is there with its translation (1912), none lost or changed.
