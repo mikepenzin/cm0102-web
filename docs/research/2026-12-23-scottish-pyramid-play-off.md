@@ -73,7 +73,8 @@ The 2014 run was played before the squads counted in the draw of the clubs.
 - **A person's club.** A test switch put it in 10th place (`RECOMP_TEST_SCO_PYRAMID=human`); it lost the final on the pitch.
   At the season change: news "East Stirlingshire manager Test Smoke sacked", the history line "Sacked as manager of East
   Stirlingshire", then "Unemployed". The job list is open and a vacant club offers Apply for Job. The club has no fixtures in
-  the next season. The game went on for two more seasons. The news of the season change says who took the place.
+  the next season. The game went on for two more seasons. In another run from the same save the manager
+  applied to two clubs, Forfar offered the job three days later, the manager took it and was still there in February 2018. The news of the season change says who took the place.
 - **A save during the play-off** (made between the draw and the final) loads, and the final is played on its day. A save
   between the final and the season change loads, and the clubs change places.
 - **Same save.** Rules off, a new game over a whole season: all 123 parts equal to main's. A game made by main with changing
