@@ -135,6 +135,15 @@ describe('HubProgress', () => {
     expect(d.el.querySelector<HTMLSelectElement>('#pg-now')!.value).toBe('/user/then.sav');
     expect(x.asked.at(-1)).toEqual({ one: '/user/first.sav', two: '/user/then.sav', scope: { club: 1 } });
   });
+  it('closed while the managers were read: no save is read after that', async () => {
+    const x = fake(), hub = x.page.hub as unknown as { managers(): Promise<unknown[]> };
+    let came = (_: unknown[]): void => {};
+    hub.managers = () => new Promise((r) => { came = r; });
+    const { f } = await open(x);
+    TestBed.resetTestingModule();                      // the tab is taken away
+    came([]); await tick(f);
+    expect(x.started).toEqual([]);
+  });
   it('two careers, too far apart, no second save, a save that is gone, one that is not read', async () => {
     expect(text((await open(fake({ why: 'career' }))).el)).toContain('These two saves are not of one career.');
     TestBed.resetTestingModule();

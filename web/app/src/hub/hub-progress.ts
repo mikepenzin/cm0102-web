@@ -246,6 +246,7 @@ export class HubProgress {
       this.newer.set(own.path);
       if (own.error) throw own.error;                   // damaged, or not stored yet (squadbook.js): not a career with one save
       this.mine = (await this.hub.managers()).find((m) => m.id === this.hub.manager())?.name ?? null;      // the one chosen in Squad Hub
+      if (!here()) return;
       const pair = await book.start(own.path, this.mine);
       if (!here()) return;
       this.older.set(pair?.older ?? '');

@@ -1,7 +1,7 @@
 // Progress between saves on the page (web/README.md, "Progress between saves"): which saves there are, the pair to start with,
 // and the comparison of two of them. It only reads, and one save at a time: a save is open in one worker, the few numbers
 // of it that count are taken, the worker ends, and then comes the next one (an iPhone has no memory for two).
-// It gives facts and keys, never a sentence; the screen (web/app/src/progress/) has the words.
+// It gives facts and keys, never a sentence; the screen (web/app/src/hub/hub-progress.ts) has the words.
 import { lookQueue } from './lookqueue.js';
 import { changes, daysBetween, otherCareer, pairs, rowsOf } from './squadchange.js';
 import { squadReaderOf } from './squadread.js';
