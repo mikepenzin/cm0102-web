@@ -7,7 +7,7 @@ import { language } from './texts';
 
 // What /api/me answers, as far as a screen reads it (web/account.js).
 export interface Me {
-  user?: { email?: string; name?: string } | null;
+  user?: { id?: string; email?: string; name?: string } | null;    // another id: another account, not the same one read again
 }
 // loader.js featureAccess: badge and locked are ready HTML (web/early.js, which escapes what it puts in).
 export interface FeatureAccess {

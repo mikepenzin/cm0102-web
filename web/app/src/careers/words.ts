@@ -94,7 +94,6 @@ export function facts(s: Season): string[] {
 export const version = (v: Version): string => t('To {season} at {club}', { season: v.label, club: v.club });
 export const versions = (n: number): string => tn(n, { one: 'This career has {n} version.', other: 'This career has {n} versions.' });
 
-export const canRead = (s: Season): boolean => Boolean(s.save) && ('unread' in s.results || ('again' in s.results && Boolean(s.results.again)) || unread(s.topScorer));
 
 export function why(code: Why, save?: string | null): string {
   switch (code) {

@@ -47,7 +47,7 @@ export type Why = 'saving' | 'unreadable' | 'newer' | 'gone' | 'notKept';
 export interface Status {
   kept: boolean; cloud: 'on' | 'behind' | 'off' | 'unavailable'; since: number | null;
   reading: { id: string; done: number; of: number } | null;
-  looking?: { done: number; of: number } | null;
+  looking: { done: number; of: number } | null;
   full: 'career' | 'careers' | 'account' | null;
   errors: { save: string; why: Why }[];
 }
@@ -58,7 +58,7 @@ export interface Diary {
   career(id: string, tip?: string | null): Career | null;
   choose(id: string, tip: string): Promise<void>;
   mustAsk(): boolean;
-  toRead?(id: string, tip?: string | null): number;
+  toRead(id: string, tip?: string | null): number;
   readPeople(id: string, tip?: string | null, how?: { signal?: AbortSignal }): Promise<{ read: number; stopped: boolean }>;
   setDraft(id: string, key: string, text: string | null): void;
   setNote(id: string, key: string, text: string): Promise<void>;

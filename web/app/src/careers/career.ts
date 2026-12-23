@@ -135,10 +135,7 @@ export class Career implements OnInit, OnDestroy {
   protected readonly shown = computed(() => { const v = this.career().versions.find((x) => x.shown); return v ? w.version(v) : ''; });
   protected readonly reviews = computed(() => this.account.access('season-review').state !== 'locked');
   // Something of this version is not read yet and still can be.
-  private readonly toRead = computed(() => {
-    const c = this.career(), n = this.part().diary.toRead?.(c.id, c.tip);
-    return n === undefined ? c.seasons.some((s) => !s.gap && w.canRead(s)) : n > 0;
-  });
+  private readonly toRead = computed(() => { const c = this.career(); return this.part().diary.toRead(c.id, c.tip) > 0; });
   protected readonly asking = computed(() => this.ask() && this.toRead());
   protected readonly progress = computed(() => {
     const r = this.status().reading;

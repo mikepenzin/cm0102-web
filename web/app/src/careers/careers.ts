@@ -20,7 +20,7 @@ import * as w from './words';
     } @else if (career(); as c) {
       <cd-career [part]="part" [career]="c" [status]="status()" (back)="close()" (remove)="remove($event)" (changed)="changed()" />
     } @else if (ready()) {
-      <cd-list [diary]="part.diary" [rows]="rows()" [status]="status()" [busy]="busy()" (open)="open($event)" (remove)="remove($event)" />
+      <cd-list [diary]="part.diary" [rows]="rows()" [status]="status()" [busy]="busy() || status().looking !== null" (open)="open($event)" (remove)="remove($event)" />
     } @else if (!account.me()) {
       <p class="small">{{ t('Your careers show here once the page knows whether you are signed in. Check your connection.') }}</p>
     }

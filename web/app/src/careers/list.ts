@@ -1,5 +1,5 @@
 // The careers, the one played last first, with what there is to say of the account and of the saves.
-import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { Badge } from '../early';
 import { Account, PAGE } from '../page';
@@ -7,6 +7,8 @@ import { t } from '../texts';
 import { Strip } from './strip';
 import { whyOf, type Diary, type ListRow, type Status, type Why } from './types';
 import * as w from './words';
+
+const FIRST = 10, STEP = 6;
 
 @Component({
   selector: 'cd-list',
@@ -35,7 +37,7 @@ import * as w from './words';
       </div>
     }
 
-    @for (c of rows(); track c.id) {
+    @for (c of drawn(); track c.id) {
       <article class="car" [attr.aria-labelledby]="'cd-name-' + c.id">
         <h3 class="who" [id]="'cd-name-' + c.id" data-raw>{{ c.name }}</h3>
         <div class="act row">
@@ -103,9 +105,27 @@ export class List {
   protected readonly back = signal<string | null>(null);
   protected readonly failed = signal<Why | null>(null);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+
+  // The first screenful at once, the rest a few at a time: forty careers in one go hold an iPhone up for half a second.
+  private readonly many = signal(FIRST);
+  protected readonly drawn = computed(() => this.rows().slice(0, this.many()));
+  constructor() {
+    effect((done) => {
+      if (this.many() >= this.rows().length) return;
+      const next = setTimeout(() => this.many.update((n) => n + STEP));
+      done(() => clearTimeout(next));
+    });
+  }
 
   // Back from a career: the button it was opened with.
   focus(id: string | null): void {
+    const place = this.rows().findIndex((c) => c.id === id);
+    if (place >= this.many()) {
+      this.many.set(place + 1);
+      afterNextRender(() => this.focus(id), { injector: this.injector });
+      return;
+    }
     const at = [...this.el.querySelectorAll<HTMLElement>('button')].find((b) => id !== null && b.id === `cd-open-${id}`);
     at?.focus();
   }

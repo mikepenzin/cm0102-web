@@ -1,6 +1,6 @@
 // A question over the open screen: const ask = injectAsk(); in the component, then
 //   if (await ask({ title: t('Delete the note?'), text: t('…'), yes: t('Delete'), no: t('Keep it') })) …
-// true for yes; false for no, Escape and a click beside it, and when the screen closes under it.
+// true for yes; false for no, Escape and a click beside it, and when the screen closes under it or has closed already.
 import { Component, DestroyRef, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogClose } from '@angular/material/dialog';
 
@@ -37,6 +37,7 @@ class Ask {
 export function injectAsk(): (q: Question) => Promise<boolean> {
   const dialogs = inject(MatDialog), screen = inject(DestroyRef);
   return (q) => new Promise((answer) => {
+    if (screen.destroyed) { answer(false); return; }   // asked after an await, and the player has left the screen
     // autoFocus 'dialog': no button is outlined before the player does anything (web/README.md, "Focus").
     const ref = dialogs.open(Ask, { data: q, autoFocus: 'dialog', role: 'alertdialog', ariaLabelledBy: 'cm-ask-title',
       ariaDescribedBy: q.text ? 'cm-ask-text' : null, maxWidth: 'min(420px, calc(100vw - 32px))' });

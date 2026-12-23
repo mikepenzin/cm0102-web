@@ -1,7 +1,30 @@
+import { Component, type OnDestroy } from '@angular/core';
+import { injectAsk } from './ask';
 import { openScreen } from './main';
 import { SCREENS } from './screens';
 import { fakePage } from './testing';
 import { Sample } from './sample/sample';
+
+// Screens with one fault each.
+@Component({ selector: 'cm-fails-once', template: '<p>{{ word() }}</p>' })
+class FailsOnce {
+  static fails = 1;
+  protected word(): string { if (FailsOnce.fails-- > 0) throw new Error('the first draw broke'); return 'here'; }
+}
+@Component({ selector: 'cm-bad-end', template: '<p>here</p>' })
+class BadEnd implements OnDestroy {
+  ngOnDestroy(): void { throw new Error('the end broke'); }
+}
+@Component({ selector: 'cm-late', template: '<p>here</p>' })
+class Late {
+  static made = 0;
+  static asks: () => Promise<boolean>;
+  constructor() {
+    const ask = injectAsk();
+    Late.made++;
+    Late.asks = () => ask({ title: 'Too late?', yes: 'Yes', no: 'No' });
+  }
+}
 
 const wait = () => new Promise((r) => setTimeout(r, 30));
 
@@ -10,9 +33,56 @@ describe('openScreen', () => {
   let host: HTMLElement;
   beforeEach(() => {
     SCREENS['sample'] = async () => Sample;
+    SCREENS['once'] = async () => FailsOnce;
+    SCREENS['bad-end'] = async () => BadEnd;
+    SCREENS['late'] = async () => Late;
     host = document.body.appendChild(document.createElement('div'));
   });
-  afterEach(() => { host.remove(); delete SCREENS['sample']; });
+  afterEach(() => { host.remove(); for (const name of ['sample', 'once', 'bad-end', 'late']) delete SCREENS[name]; });
+
+  it('a start that failed once: the next opening starts it again (first here: later the application is there)', async () => {
+    const real = document.head.appendChild;
+    let fails = 1;
+    document.head.appendChild = function <T extends Node>(n: T): T { if (fails-- > 0) throw new Error('no room for the styles'); return real.call(this, n) as T; };
+    try {
+      await expect(openScreen('late', host, page)).rejects.toThrow(/no room/);
+      expect(host.innerHTML).toBe('');
+    } finally { document.head.appendChild = real; }
+    const off = await openScreen('late', host, page);
+    expect(host.textContent).toBe('here');
+    off();
+  });
+
+  it('a first draw that failed leaves nothing behind, and the next opening is whole', async () => {
+    await expect(openScreen('once', host, page)).rejects.toThrow(/first draw/);
+    expect(host.innerHTML).toBe('');
+    const off = await openScreen('once', host, page);
+    expect(host.textContent).toBe('here');
+    off();
+    expect(host.innerHTML).toBe('');
+  });
+
+  it('a screen whose end throws is taken away all the same', async () => {
+    const off = await openScreen('bad-end', host, page);
+    expect(off).toThrow(/the end broke/);
+    expect(host.innerHTML).toBe('');
+  });
+
+  it('a question asked after the screen has gone: no, and nothing comes up', async () => {
+    const off = await openScreen('late', host, page);
+    off();
+    expect(await Late.asks()).toBe(false);
+    await wait();
+    expect(document.querySelectorAll('#cm-ask-title, .cdk-overlay-container').length).toBe(0);
+  });
+
+  it('a screen closed while it loaded is not made', async () => {
+    const made = Late.made;
+    const off = await openScreen('late', host, page, undefined, () => true);
+    expect(Late.made).toBe(made);
+    expect(host.innerHTML).toBe('');
+    off();
+  });
 
   it('draws the screen with its data and takes all of it away', async () => {
     const off = await openScreen('sample', host, page, { rows: ['2001/02'] });
