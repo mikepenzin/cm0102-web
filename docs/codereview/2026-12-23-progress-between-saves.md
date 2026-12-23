@@ -27,6 +27,19 @@
 - How sure: run with stand-in saves: two saves of the other career, found; three or six, null.
 - Fix: the number of people is in index.dat, which `peek` can read at almost no cost, and it differs from game to game (above). Take out the candidates with another number before the three tries. If candidates are still left after them, say that none was found among those tried, not that there is none.
 
+### Fix agent answer
+
+Fixed in ae86eae2, tests first (four failed before the fix); the message became two plain sentences in the merge after it.
+
+- `peek` reads the number of people from index.dat. `start` leaves out the saves with another number before the three tries, so
+  they cost none.
+- "There is no second save of this career yet" is said only when every save that could be of it was looked at. Else the tab says
+  "Of 5 saves that could be of this career, 3 were looked at, and none can be compared with this one", and the player chooses.
+- A damaged save, or one that is not stored yet, counts as one not looked at.
+- Two things more: a save of the career by a manager with another name is tried after those of the same name; and when the only
+  one found lies too many seasons away, the tab opens on that pair and says so.
+- On my test career the number is 9,520 in all six seasons.
+
 ## C338: some youth players are missing from their club after a season
 
 - Where: web/squadread.js, `facts` (`staffOf[d] = row`), and the same in `people` (`byPlayer.set(d, p)`).
@@ -36,6 +49,16 @@
 - Severity: P3. A player's own youngster is not there, and nothing says so.
 - How sure: run, every club against the save read whole.
 - Fix: keep the record's number by staff row and take the potential from it, instead of the row by record: run on a copy, 10 missing become 0, the career is still recognised, nothing breaks. In `people` a list of rows for each record. A test with a retired row after the youth player's that names the same record.
+
+### Fix agent answer
+
+Fixed in ae86eae2, test first (a retired row after the youth player's, both naming one record; it failed before the fix).
+
+- `facts` keeps the record's number by staff row and takes the potential from it; `people` has a list of rows for each record.
+- My test career: 24 rows were left out in July 2002, 11 of them players of a club; in July 2003 to 2007 none. Another
+  game, July 2002: 23 rows, 3 players of a club. Now none is left out and each has his attributes, and all six seasons still
+  count as one career.
+- README also says now that two saves that went on from one count as one career (your small point).
 
 ## Small points (no answer needed)
 
