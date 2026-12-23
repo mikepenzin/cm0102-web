@@ -32,6 +32,7 @@ interface Step { text: string; more?: string; picture?: Picture }
               @if (files()) {
                 <div class="row"><button type="button" id="install-download" [disabled]="busy()" (click)="download()">{{ busy() ? t('Making the zip…') : t('Download all') }}</button>
                   <span class="small">{{ tn(saves()!.saves, { one: '{n} save', other: '{n} saves' }) }}</span></div>
+                @if (left().length) { <p class="warn" id="install-left-out" role="alert">{{ t("Left out, because the browser's storage no longer has them: {names}.", { names: left().join(', ') }) }}</p> }
                 @if (account.me()?.user?.cloud) { <p class="small">{{ t('Those marked In the cloud also come when you sign in there.') }}</p> }
               }
             </section>
@@ -70,6 +71,7 @@ export class Install {
   protected readonly how = signal(this.part.now());
   protected readonly saves = signal<Saves | null>(null);
   protected readonly asked = signal(false);
+  protected readonly left = signal<string[]>([]);
   protected readonly size = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly apple = /iPhone|iPod/.test(navigator.userAgent);
@@ -122,7 +124,7 @@ export class Install {
 
   protected async download(): Promise<void> {
     this.busy.set(true);
-    try { await this.part.downloadAll(); } catch (err) {
+    try { this.left.set(await this.part.downloadAll()); } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       this.page.log(`page: install: Download all failed: ${why}`);
       this.page.toast(t('Not downloaded: {why}', { why }), { kind: 'bad' });

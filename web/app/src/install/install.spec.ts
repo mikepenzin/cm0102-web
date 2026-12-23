@@ -7,12 +7,12 @@ import type { How, InstallPart, Saves } from './types';
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 // The screen in a browser of this kind. saves: what is stored there; none: the storage does not answer.
-async function screen({ how = {} as Partial<How>, saves = { saves: 2, older: 0, sets: 0 } as Saves | null, cloud = false, locked = false, playing = false, download = async () => {} } = {}) {
+async function screen({ how = {} as Partial<How>, saves = { saves: 2, older: 0, sets: 0 } as Saves | null, cloud = false, locked = false, playing = false, download = async (): Promise<string[]> => [] } = {}) {
   TestBed.resetTestingModule();
   const calls: string[] = [], on: (() => void)[] = [];
   let now: How = { kind: 'ios-safari', ipad: false, version: 26, ...how };
   const part: InstallPart = { now: () => now, onChange: (f) => { on.push(f); return () => { calls.push('off'); }; }, ask: async () => { calls.push('ask'); }, playing: () => playing, host: 'cm0102.app',
-    saves: async () => saves, size: async () => '467 MB', downloadAll: async () => { calls.push('download'); await download(); } };
+    saves: async () => saves, size: async () => '467 MB', downloadAll: async () => { calls.push('download'); return download(); } };
   const page = Object.defineProperty(fakePage(), 'install', { value: part });
   page.account = { user: { email: 'tom@example.com', cloud } } as never;
   if (locked) page.features['install-app'] = { state: 'locked', badge: '', locked: '<i>later</i>' };
@@ -49,6 +49,14 @@ describe('the Install screen', () => {
 
   it('says how Cloud Saves bring them, only to a player who has it', async () => {
     expect(text((await screen({ cloud: true })).el.querySelector('#install-saves'))).toContain('Those marked In the cloud also come');
+  });
+
+  it('names what Download all left out (review C415)', async () => {
+    const s = await screen({ download: async () => ['Newest.sav', 'Old.sav'] });
+    expect(s.el.querySelector('#install-left-out')).toBeNull();
+    s.el.querySelector<HTMLElement>('#install-download')!.click();
+    await s.settle();
+    expect(text(s.el.querySelector('#install-left-out'))).toBe("Left out, because the browser's storage no longer has them: Newest.sav, Old.sav.");
   });
 
   it('with a game in play: save it first, on an iPhone also with no save yet; in Chrome before the app is opened', async () => {

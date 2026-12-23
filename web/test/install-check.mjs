@@ -4,6 +4,8 @@
 // shortcuts: signed out, without a connection, with a game in this tab or another. install-site.mjs has the page.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/install-check.mjs
+import { readFile } from 'node:fs/promises';
+import { zipEntries } from '../zip.js';
 import { chromium, openHelp, openPage, openSteps, startSite, toGame } from './install-site.mjs';
 
 let ok = true;
@@ -12,6 +14,11 @@ const site = await startSite(), b = await chromium.launch();
 const TWO = ['Leeds 2004.sav', 'Betis 2009.sav'];
 const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/\s+/g, ' ');
 const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
+// The names in the zip that the press gives.
+const zipNames = async (p, press) => {
+  const [zip] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), press()]);
+  return zipEntries(new Uint8Array(await readFile(await zip.path()))).map((e) => e.name).sort();
+};
 const isOpen = (p, id) => until(p, (x) => document.getElementById(x)?.open === true, id);
 const logOf = (p) => p.evaluate(() => document.getElementById('log')?.textContent ?? '');
 // Nothing sticks out of the open window sideways.
@@ -64,7 +71,7 @@ const scenes = [
     await p.waitForSelector('#install .cm-app #install-download');
     const t = await text(p, '#install-body');
     check('the steps on an iPhone: the saves first, with what brings them, then Share, Add to Home Screen, Add', t.indexOf('Your saves do not come along by themselves') >= 0
-      && t.indexOf('Your saves do not come along') < t.indexOf('Tap •••') && t.indexOf('Tap •••') < t.indexOf('In the list, tap Add to Home Screen') && /Those marked In the cloud also come/.test(t) && /2 saves/.test(t) && /folder Databases/.test(t), t);
+      && t.indexOf('Your saves do not come along') < t.indexOf('Tap •••') && t.indexOf('Tap •••') < t.indexOf('In the list, tap Add to Home Screen') && /Those marked In the cloud also come/.test(t) && /3 saves/.test(t) && /folder Databases/.test(t), t);
     check('the Early access badge is beside the title', (await text(p, '#install h2')) === 'Install the game Early access', await text(p, '#install h2'));
     const step = await p.evaluate(() => { const b = document.getElementById('install-body').getBoundingClientRect(), s = document.querySelector('#install-steps li').getBoundingClientRect(); return { step: [s.top, s.bottom], body: b.bottom }; });
     check('with saves too, the whole first step is seen without scrolling', step.step[1] <= step.body, step);
@@ -74,6 +81,28 @@ const scenes = [
     check('Download all gives the zip', /\.zip$/.test(zip.suggestedFilename()), zip.suggestedFilename());
     await p.locator('#install-close').click();
     check('Close closes the sheet and lets the screen go', await until(p, () => !document.getElementById('install').open && !document.querySelector('#install .cm-app')));
+  }),
+  // Review C415: the sheet took what the browser's storage gave and named nothing it left out.
+  scene('saves the storage lacks', { browser: 'iphone', saves: TWO, gone: ['Gone.sav'] }, async ({ p }) => {
+    const sheet = async () => {
+      await openSteps(p);
+      await p.waitForSelector('#install-download');
+      return { t: await text(p, '#install-saves'), names: await zipNames(p, () => p.locator('#install-download').click()) };
+    };
+    const saves = (names) => names.filter((n) => /^[^/]+\.sav$/.test(n));
+    const leftOut = () => until(p, () => /^Left out, because the browser's storage no longer has them: Gone\.sav\.$/.test(document.getElementById('install-left-out')?.textContent.trim()));
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent, null, { timeout: 30000 });
+    const before = await sheet();
+    check('before the game runs: the zip has what the storage has, the count is the zip\'s', saves(before.names).join() === [...TWO].sort().join() && /2 saves/.test(before.t), before);
+    check('and the save that the storage lost is named', await leftOut());
+    await p.locator('#install-close').click();
+    await toGame(p);
+    // The browser's storage is full: this save is in the tab alone.
+    await p.evaluate(() => window.Module.FS.writeFile('/user/Newest.sav', new Uint8Array(900).fill(9)));
+    const now = await sheet();
+    check('while it runs: a save that only this tab has is in the zip too, and in the count', TWO.every((n) => now.names.includes(n)) && now.names.includes('Newest.sav')
+      && now.t.includes(`${saves(now.names).length} saves`), now);
+    check('no file twice, and the lost one is named', new Set(now.names).size === now.names.length && !now.names.includes('Gone.sav') && await leftOut());
   }),
   scene('nothing of the steps before they are opened', { browser: 'mac', saves: TWO }, async ({ p }) => {
     await toGame(p);
@@ -135,6 +164,7 @@ const scenes = [
   }),
   ...['iphoneChrome', 'iphoneInApp', 'iphone18'].map((browser) => scene(browser, { browser }, async ({ p }) => {
     await toGame(p);
+    await p.evaluate(() => { const { FS } = window.Module; for (const n of FS.readdir('/user')) if (/\.sav$/.test(n)) FS.unlink(`/user/${n}`); });   // the stand-in engine writes one
     await openSteps(p);
     await p.waitForSelector(browser === 'iphoneInApp' ? '#install-elsewhere' : '#install-steps');
     const t = await text(p, '#install-body');
@@ -189,6 +219,19 @@ const scenes = [
   scene('the shortcut Online', { browser: 'chrome', path: '/?open=online' }, async ({ p }) => {
     await toGame(p);
     check('the shortcut Online opens the Online window', await until(p, () => document.querySelector('dialog[open]')?.id?.startsWith('online')), await p.evaluate(() => document.querySelector('dialog[open]')?.id));
+  }),
+  // Review C415's file, "seen": the shortcut's window waited for Help to close and then came up in a game begun meanwhile.
+  scene('a shortcut that waits, and a game begins', { browser: 'chrome', who: 'openOut', path: '/?open=saves' }, async ({ p }) => {
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent, null, { timeout: 30000 });
+    await p.evaluate(() => document.getElementById('help').showModal());
+    await p.evaluate(() => document.getElementById('go').click());
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await p.waitForTimeout(2500);
+    await p.evaluate(() => { window.__inGame = true; });
+    await p.waitForTimeout(700);
+    await p.evaluate(() => document.getElementById('help').close());
+    await p.waitForTimeout(1000);
+    check('a shortcut\'s window does not come up in a game begun while it waited', !(await p.evaluate(() => document.getElementById('saves').open)));
   }),
   scene('a made-up shortcut', { browser: 'chrome', who: 'openOut', path: '/?open=delete' }, async ({ p }) => {
     await toGame(p);
