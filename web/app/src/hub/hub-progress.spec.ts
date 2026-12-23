@@ -60,10 +60,10 @@ describe('HubProgress', () => {
     const { el, f } = await open(fake()), [one, two] = el.querySelectorAll<HTMLButtonElement>('pg-row .line');
     one.click(); await tick(f);
     expect(one.getAttribute('aria-expanded')).toBe('true');
-    expect([...el.querySelectorAll('.more li')].map(text)).toEqual(['Acceleration10 → 13+3', 'Finishing10 → 12+2', 'Pace10 → 11+1', 'Set Pieces10 → 11+1']);
-    expect(text(el.querySelector('.more'))).toContain('The other 27 attributes did not change.');
+    expect([...el.querySelectorAll('.details li')].map(text)).toEqual(['Acceleration10 → 13+3', 'Finishing10 → 12+2', 'Pace10 → 11+1', 'Set Pieces10 → 11+1']);
+    expect(text(el.querySelector('.details'))).toContain('The other 27 attributes did not change.');
     two.click(); await tick(f);
-    expect(el.querySelectorAll('.more').length).toBe(1);
+    expect(el.querySelectorAll('.details').length).toBe(1);
     expect(one.getAttribute('aria-expanded')).toBe('false');
   });
   it('hidden attributes only with the option of the game, and never in the sum', async () => {
@@ -73,7 +73,7 @@ describe('HubProgress', () => {
     TestBed.resetTestingModule();
     const { el, f } = await open(fake({ hidden: true }));
     el.querySelector<HTMLButtonElement>('pg-row .line')!.click(); await tick(f);
-    expect(text(el.querySelector('.more ul'))).toContain('Corners Hidden10 → 14+4');
+    expect(text(el.querySelector('.details ul'))).toContain('Corners Hidden10 → 14+4');
     expect(text(el.querySelector('pg-row .sum'))).toBe('+7');
   });
   it('filters and sorts', async () => {

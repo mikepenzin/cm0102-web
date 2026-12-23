@@ -104,10 +104,12 @@ const legend = () => inPage('Club Legend', LAPTOP, {}, async (p) => {
   // By the keyboard: a player opens in place.
   await p.focus('pg-row .line >> nth=0');
   await p.keyboard.press('Enter');
-  check('Enter opens a player in place', /10 → 13/.test(await says(p, 'pg-row .more', /→/)) && (await p.getAttribute('pg-row .line >> nth=0', 'aria-expanded')) === 'true');
-  check('no hidden attribute while the game does not show them', !/Hidden/.test(await text(p, 'pg-row .more')));
+  check('Enter opens a player in place', /10 → 13/.test(await says(p, 'pg-row .details', /→/)) && (await p.getAttribute('pg-row .line >> nth=0', 'aria-expanded')) === 'true');
+  const out = await wider(p);
+  check('every button is whole, no text on another', out.length === 0, out);
+  check('no hidden attribute while the game does not show them', !/Hidden/.test(await text(p, 'pg-row .details')));
   await p.keyboard.press('Space');
-  check('Space closes him', await until(p, () => !document.querySelector('pg-row .more')));
+  check('Space closes him', await until(p, () => !document.querySelector('pg-row .details')));
   await p.selectOption('#pg-sort', 'loss');
   check('sorted by the most lost', await until(p, () => document.querySelector('pg-row .who b')?.textContent.trim() === 'Old Man'), await names(p));
   await p.click('#pg-show-moves');
@@ -129,7 +131,7 @@ const legend = () => inPage('Club Legend', LAPTOP, {}, async (p) => {
 const hidden = () => inPage('the hidden attributes option', LAPTOP, { settings: 'hidden_attributes = on\n' }, async (p) => {
   await tab(p);
   await p.click('pg-row .line >> nth=0');
-  const more = await says(p, 'pg-row .more', /Consistency/);
+  const more = await says(p, 'pg-row .details', /Consistency/);
   check('hidden attributes, marked, when the game shows them too', /Consistency\s*Hidden/i.test(more) && !/Current Ability|Potential|Loyalty/i.test(more), more);
 });
 const alone = () => inPage('a career with one save', LAPTOP, { saves: [ALONE], on: ALONE }, async (p) => {
@@ -150,21 +152,28 @@ const phone = () => inPage('a phone', PHONE, { stored: true }, async (p) => {
   await p.tap('#editor-tab-progress');
   check('a phone: the players', /32 players compared/.test(await says(p, '#editor-progress .tot', /32/)), await text(p, '#editor-progress'));
   await p.tap('pg-row .line >> nth=0');
-  check('a tap opens a player', /10 → 13/.test(await says(p, 'pg-row .more', /→/)));
+  check('a tap opens a player', /10 → 13/.test(await says(p, 'pg-row .details', /→/)));
   const out = await wider(p);
   check('nothing sticks out', out.length === 0, out);
   const low = await p.evaluate(() => [...document.querySelectorAll('#editor-progress button, #editor-progress select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 40; }).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().height)}`).slice(0, 5));
   check('what is tapped is tall enough', low.length === 0, low);
 });
+// What sticks out of the panel, is cut by a part of it that hides what it does not hold, or lies on its neighbour's text.
 const wider = (p) => p.evaluate(() => {
-  const box = document.getElementById('editor-progress'), edge = box.getBoundingClientRect().right + 1;
-  return [...(box.scrollWidth > box.clientWidth + 1 ? [`the panel by ${box.scrollWidth - box.clientWidth}`] : []), ...[...box.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName}.${e.className}: ${e.textContent.slice(0, 40)}`).slice(0, 4)];
+  const box = document.getElementById('editor-progress'), edge = box.getBoundingClientRect().right + 1, at = (e) => e.getBoundingClientRect();
+  const name = (e) => `${e.tagName}.${e.className}: ${e.textContent.slice(0, 40)}`, all = [...box.querySelectorAll('*')].filter((e) => at(e).width);
+  const cut = (e) => { for (let a = e.parentElement; a !== box; a = a.parentElement) if (getComputedStyle(a).overflowY !== 'visible' && (at(e).bottom > at(a).bottom + 1 || at(e).right > at(a).right + 1)) return true; return false; };
+  const covers = (a, b) => Math.min(at(a).right, at(b).right) - Math.max(at(a).left, at(b).left) > 1 && Math.min(at(a).bottom, at(b).bottom) - Math.max(at(a).top, at(b).top) > 1;
+  return [...(box.scrollWidth > box.clientWidth + 1 ? [`the panel by ${box.scrollWidth - box.clientWidth}`] : []), ...all.filter((e) => at(e).right > edge).map((e) => `out: ${name(e)}`).slice(0, 4),
+    ...all.filter((e) => e.matches('button, select, input') && cut(e)).map((e) => `cut: ${name(e)}`).slice(0, 4),
+    ...all.filter((e) => e.matches('li, .line, .move, .details') && [...e.children].some((a, k, list) => list.slice(k + 1).some((b) => covers(a, b)))).map((e) => `one on another: ${name(e)}`).slice(0, 4),
+    ...all.filter((e) => e.matches('pg-row ul') && at(e).width < at(e.closest('pg-row')).width * 0.8).map(() => 'the list of attributes is squeezed')];
 });
 const fits = (lang) => () => inPage(`a phone in ${lang}`, PHONE, { stored: true, lang }, async (p) => {
   await p.tap('#editor-tab-progress');
   await says(p, '#editor-progress .tot', /32/);
   await p.tap('pg-row .line >> nth=0');
-  await p.waitForSelector('pg-row .more');
+  await p.waitForSelector('pg-row .details');
   const list = await wider(p);
   await p.tap('#pg-show-moves');
   await p.waitForSelector('#editor-progress .move');
@@ -185,7 +194,7 @@ const sweep = () => inPage('another language', LAPTOP, { lang: 'de', table: mark
   await tab(p);
   await says(p, '#editor-progress .tot', /32/);
   await p.click('pg-row .line >> nth=0');
-  await p.waitForSelector('pg-row .more');
+  await p.waitForSelector('pg-row .details');
   const seen = { list: await english(p) };
   await p.click('#pg-show-moves'); await p.waitForSelector('#editor-progress .move'); seen.moves = await english(p);
   await p.selectOption('#pg-players', 'club'); await p.waitForSelector('#pg-club'); seen.club = await english(p);

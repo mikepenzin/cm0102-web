@@ -24,7 +24,7 @@ import * as w from './words';
       <span class="chev" aria-hidden="true" data-raw>▾</span>
     </button>
     @if (open()) {
-      <div class="more">
+      <div class="details">
         @if (where()) { <p class="small" data-raw>{{ where() }}</p> }
         <p class="small wage-line">{{ t('Wage a week') }}: @if (d.wage) { <i>{{ w.money(c.was.wage) }} →</i> }{{ ' ' }}{{ w.money(c.now.wage) }}</p>
         @if (d.pos) { <p class="small">{{ t('Position') }}: <span data-raw>{{ c.was.pos }} → {{ c.now.pos }}</span></p> }

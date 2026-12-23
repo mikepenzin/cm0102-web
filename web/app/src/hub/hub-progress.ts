@@ -73,7 +73,7 @@ const both = (c: Change): c is Both => c.status === 'stayed';
           } @else {
             <p class="tot">{{ w.span(r.days) }} · {{ stayed() }}: <b class="up">{{ better() }}</b>, <b class="dn">{{ worse() }}</b>@if (moves()) { · {{ moves() }} }<cm-badge [feature]="KEY" /></p>
             @if (thenAt()) { <p class="small">{{ thenAt() }}</p> }
-            <div class="bar">
+            <div class="tools">
               <div class="chips" role="group" [attr.aria-label]="t('Show')">
                 @for (s of shows(); track s[0]) { <button type="button" [id]="'pg-show-' + s[0]" [attr.aria-pressed]="show() === s[0]" (click)="show.set(s[0]); limit.set(STEP)">{{ s[1] }}</button> }
               </div>
