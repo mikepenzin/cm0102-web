@@ -1,6 +1,7 @@
 import { setLanguage } from '/i18n.js';
 import { SaveGame } from '/savedit.js';
 import { squadSave } from '/test/planner-fake.mjs';
+import { painted } from '../painted';
 import { draw, fakePage, type FakePage } from '../testing';
 import { HubPlanner } from './hub-planner';
 import type { HubManager, HubPart, Told } from './types';
@@ -18,9 +19,10 @@ async function screen({ prepare = (_: FakePage) => {}, managers = async (): Prom
   prepare(page);
   Element.prototype.scrollIntoView ??= () => {};            // jsdom has none
   const { f, el } = await draw(HubPlanner, { page });
-  const shown = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => { setTimeout(r); }); await f.whenStable(); } };
+  const shown = async () => { for (let i = 0; i < 6; i++) { await painted(); await f.whenStable(); } };
+  const first = { title: text(el.querySelector('h3')), status: text(el.querySelector('[role="status"]')), reserves: Boolean(el.querySelector('#planner-reserves')), asked: [...asked] };
   await shown();
-  return { el, page, model, opened, asked, shown, now, tell: (w: Told) => on.forEach((fn) => fn(w)) };
+  return { el, first, page, model, opened, asked, shown, now, tell: (w: Told) => on.forEach((fn) => fn(w)) };
 }
 
 describe('the Squad planner', () => {
@@ -32,6 +34,12 @@ describe('the Squad planner', () => {
     expect(el.querySelectorAll('.group').length).toBe(10);
     [...el.querySelectorAll<HTMLElement>('.player')].find((b) => text(b).startsWith('Max Centre'))!.click();
     expect(opened).toEqual([5]);
+  });
+
+  it('shows its frame and a reading line before it reads the save', async () => {
+    const { el, first } = await screen();
+    expect(first).toEqual({ title: 'Planner', status: 'Reading the squad…', reserves: true, asked: [] });
+    expect(el.querySelector('[role="status"]')).toBeNull();
   });
 
   it('reads nothing of the save for a player who does not have it, and all once they do', async () => {

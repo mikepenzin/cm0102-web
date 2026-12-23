@@ -26,6 +26,7 @@ interface Drawn { key: GroupKey; players: Placed[]; cover: Placed[]; nobody: boo
       </section>
     } @else { <p class="small">{{ t('No gaps in the first team.') }}</p> }
 
+    @if (whole()) {
     <nav class="jumps" [attr.aria-label]="t('Positions')">
       @for (j of jumps; track j[1]) { <button type="button" data-raw [attr.data-jump]="j[1]" (click)="jump(j[1])">{{ j[0] }}</button> }
     </nav>
@@ -57,12 +58,14 @@ interface Drawn { key: GroupKey; players: Placed[]; cover: Placed[]; nobody: boo
         </div>
       }
     </div>
+    }
   `,
 })
 export class PlannerSquad {
   readonly plan = input.required<Plan>();
   readonly ability = input(true);                   // the ability number shows (not with Show attributes as: Hidden)
   readonly reserves = input(false);                 // the reserves show too
+  readonly whole = input(true);                     // the positions too, not only the gaps
   readonly open = output<number>();                 // a player's staff row
   protected readonly t = t;
   protected readonly w = w;

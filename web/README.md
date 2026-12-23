@@ -374,7 +374,8 @@ own: every write of the storage (the vault's round, the user folder's sync, stor
 who holds the lock (`navigator.locks.query`, stillMine) and stops the tab when it is not this one.
 
 The browser may delete the saves by itself, without asking: when the disk runs low (unless it agreed to keep the
-site's storage, `navigator.storage.persist`), when browsing data is cleared, when a private window closes, and in
+site's storage, `navigator.storage.persist`, see `keepAsk` in `notkept.js`: Firefox asks the player, so it is asked with the first
+save of a visit and not over the game in full screen, the others at the start, which never waits more than two seconds for an answer), when browsing data is cleared, when a private window closes, and in
 Safari after 7 days without a visit unless the page is on the home screen. Saved games and Help say so
 (`storageWarning`, `saves.js`), with the advice to download the saves to keep or to use Cloud Saves.
 
@@ -1427,6 +1428,8 @@ Scout): the squad of the human manager's club by position and side, and its gaps
   with the addresses in the original: `../docs/research/2026-12-23-squad-planner-fields.md`.
 - `app/src/hub/hub-planner.ts` is the tab (who has it, the manager, the reserves), `planner-squad.ts` the picture,
   `planner-words.ts` its sentences.
+- It opens in steps, each on screen before the next is worked out (`app/src/painted.ts`), and none moves what is there: its
+  heading with a quiet reading line, the gaps, the positions. The save's members are unpacked one by one in between.
 - What it takes of the page is `plannerPart` in `loader.js`: `member()` is the one place that makes it a part of Membership
   (`() => true` there gives it to everyone), `ability()` is false with the game's option Show attributes as: Hidden.
 - A player stands under his best position (the highest rating, then the better side, then the middle of the pitch from the
