@@ -84,6 +84,9 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     await s3.put('backgrounds/index.json', Buffer.from(JSON.stringify({ sets: [set] })), { type: 'application/json' });
   }
   const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early });
+  // The version this server runs, for the fixes of the error reports' causes: made-up names.
+  const stats = createStats({ store: statsStore(null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
+  await stats.noteVersion();
   const mails = [];
   const news = (await import('../server.mjs')).newsLinks('v'.repeat(40));          // the draw's news stop links, as the server makes them
   const draw = withDraw ? (await import('../draw.mjs')).createDraw({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } },
@@ -96,7 +99,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     await new Promise((r) => probe.close(r));
   }
   const server = createApp({ yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
-    stats: createStats({ store: statsStore(null) }), statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online, appDir,
+    stats, statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online, appDir,
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;

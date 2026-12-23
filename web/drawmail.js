@@ -91,12 +91,16 @@ export function resultsMail(t, { name, winner, month, next, email, joinUrl, site
   };
 }
 
+// The careers of the diary (careerfiles.mjs) beside the cloud saves, in the emails that say until when those stay.
+const withCareers = (t) => t('The careers of your diary are in the cloud until then too: Account downloads them in one file. The ones in your browsers stay as they are.');
+
 // surely: the cloud saves are deleted on keepUntil (the draw's two weeks); else (an award under the original rules of its
 // draw, draw.mjs originalTerms) they are kept until keepUntil and may go after it.
 // own: the level the account has apart from the prize when it keeps Cloud Saves. 'squad': it goes back to Squad Player,
 // the cloud saves stay with it, only early access ends (Become a Club Legend keeps it). 'legend': a Club Legend already
 // (a gift, or one who joined after winning): early access and cloud saves stay, and nothing asks it to become one.
-export function reminderMail(t, { until, keepUntil, surely = true, own = null, email, joinUrl, site }) {
+// careers: how many careers of the diary go with the cloud saves (none: no word of them), here and in the two below.
+export function reminderMail(t, { until, keepUntil, surely = true, own = null, careers = 0, email, joinUrl, site }) {
   const title = t('Your month of Club Legend ends on {date}', { date: until });
   const body = t('Your month of Club Legend, won in the draw, ends on {date}.', { date: until });
   const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you joined the monthly draw on {site}.', { site });
@@ -117,23 +121,24 @@ export function reminderMail(t, { until, keepUntil, surely = true, own = null, e
       text: surely ? t('Your cloud saves stay in the cloud until {date}; then they are deleted for good.', { date: keepUntil })
         : t('Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.', { date: keepUntil }),
       sub: t('The saves in your browsers stay, and the Scout shows the first 3 players again.') };
+  const after = careers && !own ? [withCareers(t)] : [];
   const keep = own === 'squad'
     ? t('To keep early access, become a Club Legend on Buy Me a Coffee with this account\'s email, {email}: your level turns on by itself.', { email })
     : t('To keep it all, become a Club Legend on Buy Me a Coffee with this account\'s email, {email}: your level turns on by itself, and your cloud saves stay.', { email });
   return {
     subject: title,
-    text: [body, `${box.title}: ${box.text} ${box.sub}`, `${t('What Club Legend gives')}:\n${perksText(t, true)}`, `${keep}\n${joinUrl}`, sign].join('\n\n'),
-    html: card({ emblem: '⏳', title, paras: [body], box, perks: perksOf(t, true), perksTitle: t('What Club Legend gives'), cta: keep,
+    text: [body, `${box.title}: ${box.text} ${box.sub}`, ...after, `${t('What Club Legend gives')}:\n${perksText(t, true)}`, `${keep}\n${joinUrl}`, sign].join('\n\n'),
+    html: card({ emblem: '⏳', title, paras: [body], box, after, perks: perksOf(t, true), perksTitle: t('What Club Legend gives'), cta: keep,
       button: { label: t('Become a Club Legend'), href: joinUrl }, sign, footer, preheader: body }),
   };
 }
 
 // When Cloud Saves end (cloudend.mjs; the terms): the goodbye to an account whose membership ended. Sorry to see the
 // player go, an ask for a word on why (a reply reaches contact), then the files in the cloud by kind (saves, tactics, data
-// sets, own background pictures; a kind with none is not named, so never "0 saves"), the day deletion can start, and how
+// sets, own background pictures, careers of the diary; a kind with none is not named, so never "0 saves"), the day deletion can start, and how
 // to download them before it: Account, signed in with the same Google account (cloud.mjs keptOf, read only); Saved
 // games downloads only what that browser holds. Join again to keep them. tn: the language's counts.
-export function cloudEndMail(t, tn, { email, saves = 0, tactics = 0, sets = 0, pictures = 0, on, site, contact, joinUrl }) {
+export function cloudEndMail(t, tn, { email, saves = 0, tactics = 0, sets = 0, pictures = 0, careers = 0, on, site, contact, joinUrl }) {
   const title = t('We\'re sorry to see you go');
   const body = t('Your membership of CM 01/02 Web has ended. Thank you for supporting the site while it ran.');
   const ask = contact
@@ -144,6 +149,7 @@ export function cloudEndMail(t, tn, { email, saves = 0, tactics = 0, sets = 0, p
     tactics ? tn(tactics, { one: '{n} tactic', other: '{n} tactics' }) : '',
     sets ? tn(sets, { one: '{n} data set', other: '{n} data sets' }) : '',
     pictures ? tn(pictures, { one: '{n} background picture', other: '{n} background pictures' }) : '',
+    careers ? tn(careers, { one: '{n} career of your diary', other: '{n} careers of your diary' }) : '',
   ].filter(Boolean).join(' · ');
   const box = { title: t('Your files in the cloud'), text: files,
     sub: t('Deletion can start on {date}: download them before {date}.', { date: on }) };
@@ -151,6 +157,7 @@ export function cloudEndMail(t, tn, { email, saves = 0, tactics = 0, sets = 0, p
     t('To download them before {date}: open {site} and sign in with the same Google account, then open Account and press Download beside each file, or Download all.', { date: on, site }),
     t('Saved games downloads only what is in that browser: files that are only in the cloud download from Account. The saves in your browsers stay.'),
     ...(pictures ? [t('Your own background pictures do not download from Account: keep your own copies of them.')] : []),
+    ...(careers ? [t('The careers of your diary download from Account in one file. The ones in your browsers stay as they are.')] : []),
   ];
   const back = t('Changed your mind? Join again on Buy Me a Coffee with this account\'s email, {email}, before {date}: Cloud Saves turn on by themselves, and your cloud saves stay.', { email, date: on });
   const sign = t('The CM 01/02 Web team'), footer = t('You get this email because your membership on {site} ended.', { site });
@@ -207,17 +214,18 @@ export function signupMail(t, { name, email, site, joinUrl, contact }) {
 
 // Christmas 2026 (christmas.mjs): after the Christmas week as a Club Legend, to an account whose cloud saves came only
 // through Christmas. The prize's warm words, never a goodbye: the saves stay until a day, download them, or keep them
-// with a membership. until: the last day they stay.
-export function christmasMail(t, { until, email, site, joinUrl }) {
+// with a membership. until: the last day they stay. onlyCareers: no other file, so no word of how the saves download.
+export function christmasMail(t, { until, email, careers = 0, onlyCareers = false, site, joinUrl }) {
   const title = t('Hope you enjoyed Christmas as a Club Legend');
   const body = t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date: until });
-  const how = t('Saved games and Account download them, one save at a time, as the .sav files the game reads. The saves in your browsers stay as they are.');
+  const how = [...(onlyCareers ? [] : [t('Saved games and Account download them, one save at a time, as the .sav files the game reads. The saves in your browsers stay as they are.')]),
+    ...(careers ? [withCareers(t)] : [])];
   const keep = t('To keep them in the cloud, become a member on Buy Me a Coffee with this account\'s email, {email}: Cloud Saves turn on by themselves, and your cloud saves stay.', { email });
   const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you have cloud saves on {site}.', { site });
   return {
     subject: title,
-    text: [body, how, `${keep}\n${joinUrl}`, site, sign].join('\n\n'),
-    html: card({ emblem: '🎄', title, paras: [body, how], cta: keep, button: { label: t('Open CM 01/02'), href: site },
+    text: [body, ...how, `${keep}\n${joinUrl}`, site, sign].join('\n\n'),
+    html: card({ emblem: '🎄', title, paras: [body, ...how], cta: keep, button: { label: t('Open CM 01/02'), href: site },
       button2: joinUrl && joinUrl !== site ? { label: t('Become a member'), href: joinUrl } : null, sign, footer, preheader: body }),
   };
 }
