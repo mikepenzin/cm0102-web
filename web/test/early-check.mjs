@@ -254,10 +254,36 @@ try {
     check('All reports: the answer reaches the player, though the report has left the list', got.answers?.some((x) => x.key === old && x.text === 'Please try the next version.'), JSON.stringify(got));
     await rows.first().locator('[data-state]').selectOption('fixed');
     await p.waitForFunction(() => !document.querySelector('#person-rows [data-state]').disabled);
+    // Stop, then Go on before the step on its way is back: one search goes on, not two (review C294; with two server machines
+    // both would be answered). The server stands in: six steps of ten files, one report each, half a second a step.
+    await p.click('#person-x');
+    {
+      const steps = [];
+      await p.route('**/api/admin/person-reports', async (r) => {
+        const { before } = r.request().postDataJSON(), i = before ? Number(/-(\d)\.json$/.exec(before)[1]) : 0;
+        steps.push(i);
+        await new Promise((ok) => setTimeout(ok, 500));
+        const key = `reports/2026-12-0${8 - i}/1-${i}.json`;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ reports: [{ key, at: `2026-12-0${8 - i}T00:00:00Z`, id: 'g:7100002', message: `step ${i}`, browser: '', engine: '' }],
+          looked: 10, read: 10, failed: 0, from: '2026-09-24', before: i === 5 ? null : `reports/2026-12-0${8 - i}/1-${i + 1}.json` }) }).catch(() => {});
+      });
+      await p.locator('#people [data-all-reports="g:7100002"]').click();
+      await p.waitForFunction(() => person?.looked === 10);
+      await p.waitForTimeout(350);                                  // the second step is on its way
+      await p.click('#person-stop');
+      check('All reports: Stop is at once, and says so', /^Stopped\./.test(await p.textContent('#person-status')) && await p.isVisible('#person-on'), await p.textContent('#person-status'));
+      await p.click('#person-on');
+      await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
+      await p.waitForTimeout(700);
+      const end = await p.textContent('#person-status');
+      check('All reports: Stop and Go on at once: each step counted once', /6 reports found, 0 sent by the player, in 60 files/.test(end) && await rows.count() === 6 && steps.length === 7, `${end} ${steps}`);
+      await p.unroute('**/api/admin/person-reports');
+    }
     await p.click('#person-x');
     await p.locator('#people [data-all-reports="g:7100002"]').click();
     await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
     check('All reports: the state and the answer are there at the next look', await rows.first().locator('[data-state]').inputValue() === 'fixed' && await rows.first().locator('[data-answered]').count() === 1);
+    await p.click('#person-x');
     await b.close();
   }
 
@@ -948,6 +974,89 @@ try {
     check('replay the start: one visit only; the next is as usual (no panel: the account saw the latest)',
       !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
     await r.c.close();
+  }
+
+  // ---- Answers by email, at the end: its reports stay in the list. ----
+  {
+    const cookie = await account('7100020', 'boss@example.com');
+    const b = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    await b.addCookies([{ name: 'cm_session', value: cookie.split('=').slice(1).join('='), url: BASE }]);
+    const p = await b.newPage();
+    p.on('pageerror', (e) => check('answers by email: no error in the page', false, e.message));
+
+    // Answers by email (answermail.mjs): the filter of those that wait, the email at Save answer, a refused one, the ready answer of a
+    // fixed report. The emails stay in site.mails.
+    const send = (body, cookie) => fetch(`${BASE}/api/report/send`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', cookie }, body: JSON.stringify({ log: [], ...body }) });
+    await send({ note: 'The first to wait' }, freeCookie);
+    await send({ note: 'The second to wait' }, freeCookie);
+    site.mails.length = 0;
+    await p.goto(`${BASE}/admin#errors`);
+    await p.reload();
+    await p.waitForSelector('#reports tr.rep');
+    const wait = async () => (await p.isVisible('#n-waiting')) ? Number.parseInt(await p.textContent('#n-waiting'), 10) : 0, waited = await wait();
+    await p.click('[data-ek="waiting"]');
+    const errs = p.locator('#reports tr.rep'), notes = await errs.allTextContents(), err = (text) => p.locator('#reports tr.rep', { hasText: text }), abox = p.locator('#reports tr.answer-box');
+    check('Errors: the tab counts the sent reports with no answer; the filter shows them, the oldest first', waited >= 2 && notes.length === waited
+      && notes.findIndex((x) => /The first to wait/.test(x)) < notes.findIndex((x) => /The second to wait/.test(x)) && notes.every((x) => /Sent by the player/.test(x)), `${waited} ${notes.length}`);
+    await err('The first to wait').locator('[data-answer]').click();
+    check('Errors: the email is on for a report the player sent', await abox.locator('[data-answer-mail]').isChecked());
+    await shot(p, 'answer-box');
+    site.mailFails.why = 'the mail service refused it (422)';
+    await abox.locator('[data-answer-text]').fill('Thank you, <i>looking</i> into it.');
+    await abox.locator('[data-answer-save]').click();
+    await p.waitForFunction(() => /The email was not sent: the mail service refused it \(422\)\./.test(document.querySelector('#reports [data-answer-note]')?.textContent ?? ''));
+    check('Errors: a refused email: said, the answer saved, the text and the tick kept', await abox.locator('[data-answer-text]').inputValue() === 'Thank you, <i>looking</i> into it.' && await abox.locator('[data-answer-mail]').isChecked() && site.mails.length === 0);
+    site.mailFails.why = null;
+    await abox.locator('[data-answer-save]').click();
+    await p.waitForFunction(() => !document.querySelector('#reports tr.answer-box'));
+    check('Errors: pressed again, one email to the player\'s address; the report waits no more', site.mails.length === 1 && site.mails[0].to === 'free@example.com' && await wait() === waited - 1 && await err('The first to wait').count() === 0);
+    await p.click('[data-ek="sent"]');
+    check('Errors: the answer says when it was emailed', /emailed just now/.test(await err('The first to wait').textContent()));
+    await err('The first to wait').locator('[data-answer]').click();
+    check('Errors: an edit sends no email unless ticked', !await abox.locator('[data-answer-mail]').isChecked());
+    await err('The first to wait').locator('[data-answer]').click();
+    await err('The second to wait').locator('[data-state]').selectOption('fixed');
+    await p.waitForSelector('#reports tr.answer-box');
+    const ready = await abox.locator('[data-answer-text]').inputValue();
+    check('Errors: set to Fixed, the ready answer is in the box, and nothing is sent', /^The fault you reported is fixed now\. Your save should go on from there\./.test(ready) && site.mails.length === 1 && !await err('The second to wait').locator('[data-answered]').count(), ready);
+    await shot(p, 'answer-ready');
+    // A cause: how many of its sent reports wait, one press to them.
+    await send({ message: 'A fault of the ready answers', note: 'The third to wait' }, freeCookie);
+    await p.reload();
+    await p.waitForSelector('#reports tr.rep');
+    const group = p.locator('#groups [data-cause]', { hasText: 'A fault of the ready answers' });
+    if (!await group.count()) await p.click('#groups-more button');
+    await group.locator('[data-group]').click();
+    const waitingButton = (await group.locator('[data-cause-waiting]').textContent()).trim();
+    await group.locator('[data-cause-waiting]').click();
+    check('Errors: a cause counts its sent reports not answered, and shows them', waitingButton === '1 sent, not answered: answer them one by one' && await errs.count() === 1 && /The third to wait/.test(await errs.first().textContent()), waitingButton);
+    const m = await b.newPage();
+    await m.setContent(site.mails[0].html);
+    check('the email: the answer as text', /Thank you, <i>looking<\/i> into it\./.test(await m.textContent('body')) && /The first to wait/.test(await m.textContent('body')));
+    await shot(m, 'answer-email');
+    await m.goto(`${BASE}/api/report/mail-off?${/mail-off\?(\S+)/.exec(site.mails[0].text)[1]}`);
+    await m.getByRole('button', { name: 'Stop these emails' }).click();
+    await m.getByText('Stopped: no more emails with answers.').waitFor();
+    await shot(m, 'answer-stopped');
+    await m.getByRole('button', { name: 'Send them again' }).click();
+    await m.getByText('Answers to your reports come by email again.').waitFor();
+    check('the email\'s stop link: stops, and starts again', true);
+    await b.close();
+
+    // The player: the email's link opens Help on the answer; before a report is sent, the box says how an answer comes.
+    for (const [who, cookie_, want] of [['signed in', freeCookie, /you find the answer in Help, and it comes by email to the address of your account\./], ['signed out', null, /This report does not say who sent it|in Help, in this browser\. Sign in first, and it comes by email too\./]]) {
+      const g = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      if (cookie_) await g.addCookies([{ name: 'cm_session', value: cookie_.split('=').slice(1).join('='), url: BASE }]);
+      const q = await g.newPage();
+      await q.goto(`${BASE}/?help=answers`);
+      await q.waitForSelector('#help[open]', { timeout: 30000 });
+      if (cookie_) check('the email\'s link opens Help on the answer, and leaves the address clean', /Thank you, <i>looking<\/i> into it\./.test(await q.textContent('#help-answers')) && !/help=/.test(q.url()), q.url());
+      await q.click('#help-report-open');
+      const said = await q.textContent('#report-answer');
+      check(`the report box, ${who}: how an answer comes`, want.test(said), said);
+      await shot(q, `report-box-${who.replace(' ', '-')}`);
+      await g.close();
+    }
   }
 } finally {
   await browser.close();

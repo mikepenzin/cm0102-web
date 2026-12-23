@@ -134,6 +134,21 @@ test('a file that cannot be read is counted and passed; one search at a time; a 
   assert.ok(!(await s.personReports('g:42')).error, 'and the next search may start');
 });
 
+test('a day that is slow to list: a step still gets on, and the search ends', async (t) => {
+  const store = memoryStore();
+  const mine = [0, 1, 2].map((i) => old(store, NOW - i * 1000, 'g:42'));
+  const s = createStats({ store, now: () => NOW });
+  await s.ready;
+  const list = store.list, real = Date.now;
+  let clock = real();
+  t.after(() => { Date.now = real; });
+  Date.now = () => clock;
+  store.list = async (p) => { clock += 5000; return list(p); };                  // each longer than a whole step may take
+  const { found, steps } = await all(s, 'g:42');
+  assert.deepEqual(found.map((r) => r.key), mine);
+  assert.ok(steps.length <= 92, String(steps.length));
+});
+
 test('against the store\'s own protocol: the start of a file only', async (t) => {
   const fake = await fakeS3();
   t.after(() => fake.close());

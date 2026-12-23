@@ -99,7 +99,12 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     port = probe.address().port;
     await new Promise((r) => probe.close(r));
   }
-  const server = createApp({ ...(preview ? { channel: 'preview', previewAudience: async () => preview.audience(), admins: [preview.admin] } : { admins }), yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
+  // The developer's answers by email (answermail.mjs), kept in mails as the draw's; mailFails.why: refused, with that word.
+  const mailFails = { why: null };
+  const { createAnswerMail } = await import('../answermail.mjs'), { answerLinks } = await import('../server.mjs');
+  const answerMail = createAnswerMail({ stats, cloud, links: answerLinks('v'.repeat(40)), site: `http://127.0.0.1:${port ?? 0}`,
+    mail: { on: true, send: async (m) => { if (mailFails.why) { m.onFail(mailFails.why); return false; } mails.push(m); return true; } } });
+  const server = createApp({ answerMail, ...(preview ? { channel: 'preview', previewAudience: async () => preview.audience(), admins: [preview.admin] } : { admins }), yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
     stats, statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online, appDir,
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
@@ -111,5 +116,5 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     google.close();
     rmSync(tmp, { recursive: true, force: true });
   };
-  return { BASE, NEW, tmp, s3, google, close, draw, mails, newsToken: news.newsToken };
+  return { BASE, NEW, tmp, s3, google, close, draw, mails, mailFails, newsToken: news.newsToken };
 }

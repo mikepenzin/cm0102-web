@@ -7,7 +7,6 @@ export default {
   "The answer is in Help too, when you are signed in.": "A resposta também está na Ajuda, quando você entra na sua conta.",
   "You get this email because of a report from your account on {site}.": "Você recebe este e-mail por causa de um relatório da sua conta em {site}.",
   "Stop emails with answers": "Parar de receber e-mails com respostas",
-  "Your report": "Seu relatório",
   "Open Help": "Abrir a Ajuda",
   "Stop emails with answers?": "Parar de receber e-mails com respostas?",
   "Answers to your reports stay in Help, when you are signed in.": "As respostas aos seus relatórios continuam na Ajuda, quando você entra na sua conta.",

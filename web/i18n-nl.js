@@ -7,7 +7,6 @@ export default {
   "The answer is in Help too, when you are signed in.": "Het antwoord staat ook in Help, als je bent ingelogd.",
   "You get this email because of a report from your account on {site}.": "Je krijgt deze e-mail vanwege een melding van je account op {site}.",
   "Stop emails with answers": "Stop met e-mails met antwoorden",
-  "Your report": "Je melding",
   "Open Help": "Help openen",
   "Stop emails with answers?": "Stoppen met e-mails met antwoorden?",
   "Answers to your reports stay in Help, when you are signed in.": "Antwoorden op je meldingen blijven in Help staan, als je bent ingelogd.",

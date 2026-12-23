@@ -311,7 +311,7 @@ export function reportingEndpoints(origin) {
   return `default="${at}", crash-reporting="${at}"`;
 }
 
-async function statsRoute(req, res, url, { answerMail = null, stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t),
+export async function statsRoute(req, res, url, { answerMail = null, stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t),
   onlineRunning = null }) {
   const path = url.pathname;
   if (path === '/api/crash') { await crashRoute(req, res, { stats, release }); return; }

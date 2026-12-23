@@ -951,7 +951,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       const root = data.people[who]?.account ?? who;
       const ids = new Set([who, root, ...Object.values(data.people).filter((p) => p.account === root).map((p) => p.id)]), marks = new Set([...ids].map(markOf));
       const start = Date.now(), from = oldest().slice(0, 10), files = [], n = { looked: 0, read: 0, failed: 0 };
-      const full = () => n.read > FIND_FILES - 2 * FIND_AT_ONCE || files.length >= FIND_WHOLE || Date.now() - start > FIND_MS || gone();
+      // The time counts once the step got somewhere, or a day that is slow to list would be asked for without end.
+      let moved = false;
+      const full = () => gone() || (moved && (n.read > FIND_FILES - 2 * FIND_AT_ONCE || files.length >= FIND_WHOLE || Date.now() - start > FIND_MS));
       // The file, when it is one of the person's; else null.
       const look = async (key) => {
         const mark = markIn(key);
@@ -964,10 +966,17 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
           }
           n.read++;
           const r = await reportFile(key);
-          return r && ids.has(r.id) ? { key, r } : null;
+          return r && ids.has(r.id) ? entryOf(key, r) : null;            // its log is not kept: a step may find many
         } catch { n.failed++; return null; }                       // the count says it; the next search may read it
       };
+      const entryOf = (key, r) => {
+        const { needsLog, ...cause } = causeOf({ ...r, log: r.log ?? [], key });
+        return { at: r.at, id: r.id, message: r.message, browser: r.browser, engine: r.engine, key, ...(r.sent ? { sent: true, note: r.note ?? '' } : {}),
+          ...(r.save?.done ? { save: { name: r.save.name, size: r.save.size, rawSize: r.save.rawSize } } : {}), cause, ...releaseIn(r, r.where),
+          ...(r.channel ? { channel: r.channel } : {}), ...(r.game ? { game: r.game } : {}) };
+      };
       let at = before || `reports/${day(now() + 86400000)}/`, d = before ? dayOfKey(before) : day(now()), end = false;
+      if (before.endsWith('/')) d = day(Date.parse(d) - 86400000);           // that day was looked through
       for (; !end; d = day(Date.parse(d) - 86400000)) {
         if (d < from) { end = true; break; }
         if (full()) break;
@@ -979,17 +988,14 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
           for (; i < keys.length && part.length < FIND_AT_ONCE; i++) { n.looked++; const mark = markIn(keys[i]); if (!mark || marks.has(mark)) part.push(keys[i]); }
           files.push(...(await Promise.all(part.map(look))).filter(Boolean));
           at = keys[i - 1];
+          moved = true;
         }
         if (i < keys.length) break;
         at = `reports/${d}/`;
+        moved = true;
       }
       const known = files.length ? await decisions() : null;
-      const reports = files.map(({ key, r }) => {
-        const { needsLog, ...cause } = causeOf({ ...r, log: r.log ?? [], key });
-        return rowOf({ at: r.at, id: r.id, message: r.message, browser: r.browser, engine: r.engine, key, ...(r.sent ? { sent: true, note: r.note ?? '' } : {}),
-          ...(r.save?.done ? { save: { name: r.save.name, size: r.save.size, rawSize: r.save.rawSize } } : {}), cause, ...releaseIn(r, r.where),
-          ...(r.channel ? { channel: r.channel } : {}), ...(r.game ? { game: r.game } : {}) }, known);
-      });
+      const reports = files.map((entry) => rowOf(entry, known));
       return { reports, before: end ? null : at, from, ...n };
     } finally { finding = false; }
   }

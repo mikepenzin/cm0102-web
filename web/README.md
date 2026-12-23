@@ -661,12 +661,28 @@ Answer button on each report: the text (2000 characters at most, English as writ
 so) goes to `reports/answers.json`, by the id the report itself carries (`g:<sub>` for an account, `a:<uuid>` for a
 browser); a report with no id (`a:unknown`) can't be answered. `PUT /api/admin/report-answer { key, text }` (an empty
 text takes it away) is the admin's only: the admin page (`x-cm`, same site) or the admin token, not the support token.
-The page asks `GET /api/report/answers` at its start and at each change of account: the signed-in account's answers by
+The page asks `GET /api/report/answers` (its `mail`: whether an answer can come by email too) at its start and at each change of account: the signed-in account's answers by
 its session, and this browser's by its id (`?anon=`, sent only when the statistics are allowed, as the reports). An
 answer not seen yet gives a toast once a visit and the dot on Help's button; Help lists the answers (as text, never
 HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the page's own ids only). A new text is unseen
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
+
+**Answers by email (`answermail.mjs`, `drawmail.js` `answerMail`; 23 December 2026).** An answer in Help reaches only a player who comes
+back. Beside Save answer, for a report of an account, "Also send it by email" (ticked for a report the player sent, not for
+an automatic one, nor when an answer is edited) sends it once, at that press: `PUT /api/admin/report-answer { key, text, email: true }`
+from the admin page of a signed-in admin only; a token or the MCP saves the answer and sends nothing. The email: the report's day,
+the player's words (500 characters; else the error's, with the names taken out), the answer as written, a link to Help
+(`/?help=answers` opens it), a stop link; no log, no save's name, no picture. In the language of the account's draw entry, else
+English. The answer is saved first and stays: a failed email is said in the box, which stays open to try again; `emailed` is
+kept with the answer and shown in the list. Two presses, or two servers, send one (`mailClaim`). The stop link
+(`/api/report/mail-off`, a sealed token; also a mail app's one click) asks on a GET, stops on a POST and can start them again;
+who stopped is in `reports/nomail.json` by account id until the account goes. The log names neither the address nor the player.
+It needs `RESEND_API_KEY`, `CM_PUBLIC_URL` and `CM_SESSION_SECRET` (`CM_MAIL_FROM`, `CM_CONTACT` as for the others); without them the box
+says that the server sends none. Send to the developer says how an answer would come (Help, email, or none: a guest with the
+statistics off). The Errors tab: "Sent, not answered" (every state but No need to fix, the oldest first; its count is on the tab),
+the same count on an open cause, and at Fixed a ready answer in the box, which goes only when it is saved. Tests:
+`test/answermail.test.js`, `early-check.mjs`.
 
 **All reports of a person (`stats.mjs` `personReports`; 23 December 2026).** The list keeps the last 200 reports (and the last
 200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports looks through the files
@@ -2381,8 +2397,9 @@ draw; else English):
 | Goodbye (`cloudEndMail`) | a membership has ended: sorry, tell us why, the cloud saves kept until a day, Join again | cloudend.mjs |
 | You won (`winnerMail`) | the monthly draw: the prize, its dates, what it gives | draw.mjs |
 | The end is near (`reminderMail`) | five days before a prize ends: the day the cloud saves go, Become a Club Legend; to a winner with Cloud Saves of its own: a Squad Player (who pays, or a gift) goes back to that level with the cloud saves kept, a Club Legend keeps it all and is not asked to join; no word of deleting. A membership that could not be read: no reminder and no deletion that hour, tried again the next | draw.mjs |
+| An answer to your report (`answerMail`) | an admin saves an answer to a report of an account with "Also send it by email" ticked: each by that press, none by itself | answermail.mjs |
 
-`node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad|reminder-legend]`
+`node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad|reminder-legend|results|answer]`
 on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its subject; with no kind, the winner's.
 
 ## When Cloud Saves end

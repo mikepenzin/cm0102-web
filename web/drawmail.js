@@ -26,7 +26,7 @@ export function card({ emblem, title, lead, paras = [], box = null, after = [], 
       ${paras.map((s) => p(s)).join('')}
       ${box ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;"><tr><td style="background:#1b2a22;border:1px solid ${C.accent};border-radius:12px;padding:14px 16px;">
         <div style="${FONT}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.accent};margin:0 0 4px;">${esc(box.title)}</div>
-        <div style="${FONT}font-size:16px;line-height:1.5;font-weight:600;color:${C.text};">${esc(box.text)}</div>
+        <div style="${FONT}font-size:16px;line-height:1.5;font-weight:600;color:${C.text};white-space:pre-line;">${esc(box.text)}</div>
         ${box.sub ? `<div style="${FONT}font-size:13px;line-height:1.5;color:${C.muted};margin-top:4px;">${esc(box.sub)}</div>` : ''}</td></tr></table>` : ''}
       ${after.map((s) => p(s)).join('')}
       ${perks.length ? `${perksTitle ? `<div style="${FONT}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 8px;">${esc(perksTitle)}</div>` : ''}
@@ -237,12 +237,11 @@ export function answerMail(t, { on, sent, said, answer, helpUrl, stopUrl, site, 
   const says = t('The developer answers:'), again = t('The answer is in Help too, when you are signed in.');
   const ask = contact ? t('Questions or ideas? Just reply to this email.') : '', sign = t('The CM 01/02 Web team');
   const footer = t('You get this email because of a report from your account on {site}.', { site }), stop = t('Stop emails with answers');
-  const lines = answer.split(/\n+/).filter((l) => l.trim());
   return {
     subject: title,
     text: [title, `${lead}${said ? `\n${said}` : ''}`, `${says}\n${answer}`, `${again}\n${helpUrl}`, ask, sign, footer, `${stop}: ${stopUrl}`].filter(Boolean).join('\n\n'),
-    html: card({ emblem: '💬', title, lead, box: said ? { title: t('Your report'), text: said } : null, after: [says, ...lines], button: { label: t('Open Help'), href: helpUrl },
-      note: [again, ask].filter(Boolean).join(' '), sign, footer, preheader: lines[0], stop: { label: stop, href: stopUrl } }),
+    html: card({ emblem: '💬', title, lead, paras: said ? [`“${said}”`] : [], box: { title: says, text: answer }, button: { label: t('Open Help'), href: helpUrl },
+      note: [again, ask].filter(Boolean).join(' '), sign, footer, preheader: answer.split('\n')[0], stop: { label: stop, href: stopUrl } }),
   };
 }
 // The page of that email's stop link: asks, stops at a press (a mail scanner opens links), and can start them again.

@@ -7,7 +7,6 @@ export default {
   "The answer is in Help too, when you are signed in.": "Svaret er også i Hjælp, når du er logget ind.",
   "You get this email because of a report from your account on {site}.": "Du får denne e-mail på grund af en rapport fra din konto på {site}.",
   "Stop emails with answers": "Stop e-mails med svar",
-  "Your report": "Din rapport",
   "Open Help": "Åbn Hjælp",
   "Stop emails with answers?": "Stop e-mails med svar?",
   "Answers to your reports stay in Help, when you are signed in.": "Svar på dine rapporter er stadig i Hjælp, når du er logget ind.",
