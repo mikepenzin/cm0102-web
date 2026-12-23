@@ -150,6 +150,14 @@ try {
   check('changed on both sides, the save here the newer: it goes up over the cloud\'s, nothing comes down, no second copy',
     cloudBytes(harbour)?.equals(newerHere) && same(await localBytes(a, harbour), newerHere) && getsAfter === getsBefore
       && !(await localNames(a)).some((n) => /other device/.test(n)), `${getsAfter - getsBefore} downloads; ${(await localNames(a)).join(', ')}`);
+  // The version it went over is kept on the server for 30 days, and the player is told which save, which one stayed and how
+  // to get the other back.
+  const replacedKeys = [...s3fake.objects.keys()].filter((k) => k.startsWith('backup/') && k.includes('/replaced/') && k.endsWith(keyOf(harbour)));
+  check('the other device\'s version is kept in the backup, not in the player\'s list', replacedKeys.length === 1, replacedKeys.join(' '));
+  await waitFor('the line of the later save', async () => /was also saved on another device, earlier/.test(await toasts(a)));
+  check('a message says that the later save was kept, and how to get the other one back',
+    /Harbour City 2001-07-14\.sav was also saved on another device, earlier\. The later save, from this device, was kept\. The other one can be brought back for 30 days: Help, Send to the developer\./.test(await toasts(a)), await toasts(a));
+  await shot(a, 'replaced-save');
 
   // Two devices at once, the other device's save the newer: another device saves Harbour City (its time a minute ahead),
   // while this one saves it too. Both versions are kept, so neither device's game is lost.
@@ -160,7 +168,7 @@ try {
   await waitFor('both versions', () => cloudBytes(other) !== null && cloudBytes(harbour)?.equals(here));
   check('changed on both sides: this device\'s save under its name, in both places', same(await localBytes(a, harbour), here) && cloudBytes(harbour)?.equals(here));
   check('the other device\'s save as "(other device)", in both places', same(await localBytes(a, other), elsewhere) && cloudBytes(other)?.equals(elsewhere));
-  await waitFor('the message', async () => /was also saved on another device/.test(await toasts(a)));
+  await waitFor('the message', async () => /was also saved on another device\. That version is kept as/.test(await toasts(a)), 30000);   // the line before it stays 15 s
   check('a message names the kept copy', /That version is kept as Harbour City 2001-07-14 \(other device\)\.sav/.test(await toasts(a)), await toasts(a));
   const removedAgain = s3fake.objects.has(keyOf('From iPad.sav'));
   check('the removed save did not go up again', !removedAgain);
