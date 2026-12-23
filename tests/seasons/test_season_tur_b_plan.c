@@ -112,6 +112,21 @@ int main(int argc, char **argv)
     same("ladder", 2023, season_tur_b_ladder(season_tur_b_form(2023)), 10);
     same("a listed name", 2002, season_tur_b_group_of(2002, "Karsiyaka"), 0);
     same("a part of a name", 2002, season_tur_b_group_of(2002, "Karsiy"), -1);
+    /* Data of another season: few clubs of the list. A group below half its real size makes all groups fill. */
+    const TurBForm *f9 = season_tur_b_form(2009);                       /* 11, 11, 12, 11 */
+    int late[TUR_B_GROUPS] = {1, 1, 0, 4}, own[TUR_B_GROUPS] = {11, 10, 10, 11}, half[TUR_B_GROUPS] = {6, 6, 6, 6},
+        under[TUR_B_GROUPS] = {11, 5, 12, 11}, full[TUR_B_GROUPS] = {11, 11, 12, 11};
+    same("the data of 2025 in 2009 is short", 2009, season_tur_b_short(f9, late), 1);
+    same("its own data is not", 2009, season_tur_b_short(f9, own), 0);
+    same("half is not", 2009, season_tur_b_short(f9, half), 0);
+    same("one group below half", 2009, season_tur_b_short(f9, under), 1);
+    same("the group with the most places left", 2009, season_tur_b_open_group(f9, late), 2);
+    same("the first of equal ones", 2009, season_tur_b_open_group(f9, half), 2);
+    same("the one short", 2009, season_tur_b_open_group(f9, under), 1);
+    same("no place left", 2009, season_tur_b_open_group(f9, full), -1);
+    int filled = 6;
+    for (int k; (k = season_tur_b_open_group(f9, late)) >= 0; filled++) late[k]++;
+    same("filled to the real size", 2009, filled, 45);
     if (argc > 2) forms(argv[1]), rows(argv[2]);
     if (!failed) printf("ok\n");
     return failed;

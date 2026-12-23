@@ -52,3 +52,13 @@ data, not of the start. Both cases lacked one club.
 The change: `season_cup_sizes_ita_cup_short` (season_cup_sizes_west.c) counts those clubs by the same rule and gives the places
 left to Italian clubs that are not in the list, the highest division first, then the highest reputation. With 16 such clubs it
 does nothing. `test_season_cup_west.c` has the case; both starts are made now.
+
+## The Turkish third tier: few clubs of the season's list (fixed)
+
+**tur_second_b..cpp 81**, the data of December 2025 started in 2009/10. A new game puts only the clubs of the season's real list in the
+groups (`start_groups`, season_tur_groups.c), and this data has 6 of the 45: groups of 1, 1, 0 and 4. The form was not played, and
+the original's own form (0x8ff4c0, five groups of 10) had no clubs. Other later data gave games with groups of 2 to 4 clubs.
+
+The change: when a group has less than half of its real clubs, the clubs that the data itself has in the third tier fill the groups to
+their real sizes, the highest reputation first. A data set in its own season has 7 of 10 or more, so it is not touched. Played with the
+2025 data from 2009 and the 2023 data from 2002 into the next season: no box.
