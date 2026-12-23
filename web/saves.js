@@ -660,14 +660,17 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   const allLabel = () => { allButton.textContent = tx(nextPart ? { key: 'Download part {part} of {parts}', vars: { part: nextPart + 1, parts: partsNow } } : { key: 'Download all' }); };
   allButton.onclick = async (e) => {
     const b = e.currentTarget;
-    const everything = allFiles(FS);
-    if (!everything.length) { say({ key: 'There is nothing to download yet.' }); return; }
+    const everything = allFiles(FS), have = new Set(everything.map((f) => f.name));
+    // The saves that the browser could no longer read at the start are not in the folder: named too, not passed over.
+    const gone = unreadableSaves().map((x) => x.name).filter((n) => !have.has(n));
+    if (!everything.length && !gone.length) { say({ key: 'There is nothing to download yet.' }); return; }
     const parts = zipParts(everything), part = Math.min(nextPart, parts.length - 1), of = parts.length > 1 ? ` (${part + 1} of ${parts.length})` : '';
-    let files = parts[part];
+    let files = parts[part] ?? [];
     b.disabled = true;
     let done = 0, shown = -1;
     try {
       const { entries, lost } = await blobsOf(FS, files, log);
+      lost.push(...gone);
       if (!entries.length) {
         throw Object.assign(new Error(`the browser's storage no longer has ${lost.join(', ')}`), { key: 'the browser\'s storage no longer has {names}', vars: { names: lost.join(', ') } });
       }

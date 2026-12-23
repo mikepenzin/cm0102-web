@@ -2149,7 +2149,9 @@ so where there is nothing to press (installed already, Firefox on a computer, an
   no saves there is no word of it, and a storage that does not answer in 2 s names Saved games. With a game in play it
   says to save that first. Download all there takes the game's folder while the game runs in the tab (a save the browser
   did not store is only there) and what the storage has beyond it; before the start, the storage alone. The count is of
-  what the zip will hold, and what the storage lost is named. The move card's Download all does the same.
+  what the zip will hold. What is missing is always said, with why: files the storage lost, by name; a storage that did
+  not answer; more than one zip, of which a browser can drop one. The move card's Download all does the same, and
+  Saved games' names the saves the browser could no longer read at the start as well.
   In Chrome and Edge the app uses the same profile, storage included (web.dev, "WebAPKs on
   Android"; Firefox on Android not checked): no such part, only a word to save a game in play before the app is opened.
 - With a phone on its side the bar is a column at the right, and the browser tip ends before it: no button is covered

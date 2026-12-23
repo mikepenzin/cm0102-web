@@ -52,11 +52,11 @@ describe('the Install screen', () => {
   });
 
   it('names what Download all left out (review C415)', async () => {
-    const s = await screen({ download: async () => ['Newest.sav', 'Old.sav'] });
+    const s = await screen({ download: async () => ['Left out: Newest.sav.', 'Two zips.'] });
     expect(s.el.querySelector('#install-left-out')).toBeNull();
     s.el.querySelector<HTMLElement>('#install-download')!.click();
     await s.settle();
-    expect(text(s.el.querySelector('#install-left-out'))).toBe("Left out, because the browser's storage no longer has them: Newest.sav, Old.sav.");
+    expect(text(s.el.querySelector('#install-left-out'))).toBe('Left out: Newest.sav. Two zips.');
   });
 
   it('with a game in play: save it first, on an iPhone also with no save yet; in Chrome before the app is opened', async () => {

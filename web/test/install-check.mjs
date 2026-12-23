@@ -104,6 +104,15 @@ const scenes = [
       && now.t.includes(`${saves(now.names).length} saves`), now);
     check('no file twice, and the lost one is named', new Set(now.names).size === now.names.length && !now.names.includes('Gone.sav') && await leftOut());
   }),
+  scene('a storage that does not answer', { browser: 'iphone', noStorage: true }, async ({ p }) => {
+    await toGame(p);
+    await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
+    await openSteps(p);
+    await p.waitForSelector('#install-download');
+    const names = await zipNames(p, () => p.locator('#install-download').click());
+    check('a storage that does not answer: the tab\'s saves are in the zip, and the sheet says that others may be missing', names.some((n) => /\.sav$/.test(n))
+      && await until(p, () => /did not answer: saves that are only there may be missing/.test(document.getElementById('install-left-out')?.textContent)), names);
+  }),
   scene('nothing of the steps before they are opened', { browser: 'mac', saves: TWO }, async ({ p }) => {
     await toGame(p);
     const has = () => p.evaluate(() => performance.getEntriesByType('resource').filter((r) => /\/app\/install-/.test(r.name)).map((r) => r.initiatorType));

@@ -2129,4 +2129,6 @@ export default {
   "Full screen, and it starts without a connection once it has run.": "Fullskjerm, og det starter uten tilkobling når det har kjørt én gang.",
   "A window of its own, and it starts without a connection once it has run.": "Et eget vindu, og det starter uten tilkobling når det har kjørt én gang.",
   "Your saves stay: Safari deletes a site's files after 7 days without a visit, but not an app's.": "Lagringene dine blir: Safari sletter filene til et nettsted etter 7 dager uten besøk, men ikke filene til en app.",
+  "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Nettleserens lager svarte ikke: lagringer som bare er der, mangler kanskje i zip-filen.",
+  "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer ble laget, hver med nummeret sitt i navnet: sjekk at alle har kommet.",
 };

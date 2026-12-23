@@ -351,7 +351,10 @@ const folderHere = () => (running && !handedOver ? window.Module?.FS : null);
 async function filesHere() {
   const FS = folderHere(), { entries, lost } = FS ? await blobsOf(FS, allFiles(FS), log) : { entries: [], lost: [] };
   const stored = exportFiles(indexedDB, { skip: new Set([...entries.map((f) => f.name), ...lost]), lost });
-  return { files: [...entries, ...await (FS ? stored.catch((e) => { log(`page: Download all: the browser's storage did not answer: ${e.message}`); return []; }) : stored)], lost };
+  if (!FS) return { files: await stored, lost };
+  const more = await Promise.race([stored, new Promise((r, no) => { setTimeout(() => no(new Error('no answer in 20 s')), 20000); })])
+    .catch((e) => { log(`page: Download all: the browser's storage did not answer: ${e.message}`); return null; });
+  return { files: [...entries, ...(more ?? [])], lost, unsure: !more && !folderRead };
 }
 // The same counted, as the zip will have them ({ saves, older, sets }), or null: nothing known.
 async function countHere() {
@@ -362,10 +365,13 @@ async function countHere() {
   const { saves, older, sets } = moveSummary([...names, ...more].map((n) => `/user/${n}`));
   return { saves, older, sets };
 }
+// Resolves to what the player must know of it, as sentences: what is missing from the zip and why. None: all is in it.
 async function downloadAllHere(from = 'the move card') {
-  const { files, lost } = await filesHere();
-  if (!files.length && lost.length) return lost;
-  if (!files.length) { toast(t('This browser keeps no saves at this address.')); return lost; }
+  const { files, lost, unsure } = await filesHere();
+  const said = [lost.length ? t('Left out, because the browser\'s storage no longer has them: {names}.', { names: lost.join(', ') }) : null,
+    unsure ? t('The browser\'s storage did not answer: saves that are only there may be missing from the zip.') : null].filter(Boolean);
+  if (!files.length && said.length) return said;
+  if (!files.length) { toast(t('This browser keeps no saves at this address.')); return said; }
   const parts = zipParts(files), day = new Date().toISOString().slice(0, 10);
   for (let i = 0; i < parts.length; i++) {
     const zip = await zipOfBlobs(parts[i].map((f) => ({ name: f.name, blob: f.blob })));
@@ -376,7 +382,9 @@ async function downloadAllHere(from = 'the move card') {
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
   }
   log(`page: ${from}: Download all, ${files.length} files in ${parts.length} zip${parts.length > 1 ? 's' : ''}${lost.length ? `, ${lost.length} left out` : ''}`);
-  return lost;
+  // One press, more than one file: a browser may ask before the second, or drop it.
+  if (parts.length > 1) said.push(t('{n} zips were made, each with its number in the name: check that all of them arrived.', { n: parts.length }));
+  return said;
 }
 
 // The move to the new address (move.js; docs/specs/2026-11-29-move-to-cm0102-app-spec.md). The old address shows the
@@ -478,7 +486,7 @@ async function moveStep(info) {
       ${phase === 'notice' ? `<button id="move-later">${esc(t('Later'))}</button>` : ''}</div>`);
   const wire = () => {
     on('move-go', start); on('move-there', goThere); on('move-later', later);
-    on('move-download', () => downloadAllHere().then((lost) => { if (lost.length) toast(t('Left out, because the browser\'s storage no longer has them: {names}.', { names: lost.join(', ') }), { kind: 'bad', ms: 12000 }); }).catch((e) => { log(`page: the move card: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); }));
+    on('move-download', () => downloadAllHere().then((said) => { if (said.length) toast(said.join(' '), { kind: 'bad', ms: 12000 }); }).catch((e) => { log(`page: the move card: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); }));
   };
   async function start() {
     if (running && !confirm(t('Save your game first: the move copies what is saved. Move now?'))) return;
