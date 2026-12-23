@@ -876,6 +876,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_nl_rules.c src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_friendly_part_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME season_friendly_part COMMAND season_friendly_part_test)
+    # The ground of a club that goes up to the top division of Scotland, by season.
+    add_executable(season_sco_ground_test tests/seasons/test_season_sco_ground.c
+        src/recomp_rt/win/season_sco_ground_rules.c)
+    target_include_directories(season_sco_ground_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_sco_ground COMMAND season_sco_ground_test)
     # Wembley is closed until 17 March 2007, with changing rules on.
     add_executable(season_wembley_test tests/seasons/test_season_wembley.c src/recomp_rt/win/season_wembley_rules.c)
     target_include_directories(season_wembley_test PRIVATE src/recomp_rt/win)
