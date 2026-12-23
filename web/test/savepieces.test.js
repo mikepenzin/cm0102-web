@@ -216,6 +216,25 @@ test('reader: a season in Croatia whose finish the game never wrote: from the fi
   assert.deepEqual(shown(await of([start], { nations: ['England', 'Brazil'] })), []);
 });
 
+// Poland's first division plays two groups to November and two more to May, and writes finishes only after the first (0x689b78).
+test('reader: Poland: the place in the autumn\'s group is no finish; the season is the final table\'s', async () => {
+  const LIGA1 = 81, start = [2001, 194, LEEDS, 1], autumn = [2001, 307, LEEDS, LIGA1, 2];
+  const of = async (more = {}) => {
+    const { look } = await read(await builtSave(spec({ comps: [...COMPS, [LIGA1, 'I liga', 1]], nations: ['England', 'Poland'], date: [2002, 200], tables: hundred(LEEDS, LIGA1, 2001),
+      managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [autumn], jobs: [start] }], trophies: [[LIGA1, 2001, YORK, DERBY], [LIGA1, 2002, LEEDS, DERBY]],
+      matches: [[LIGA1, LEEDS, DERBY, 2, 0, 2001, 250], [LIGA1, YORK, LEEDS, 0, 1, 2002, 134]], ...more })));
+    return (look.places[0]?.seasons ?? []).map((s) => [s.y, s.fin, s.pos, s.champ, s.res?.rec.slice(0, 3)]);
+  };
+  assert.deepEqual(await of(), [[2001, [2002, 169], 1, true, [2, 0, 0]]]);
+  for (const date of [[2001, 340], [2002, 40], [2002, 160]]) assert.deepEqual(await of({ date, tables: hundred(LEEDS, LIGA1, 2001, { pos: 2 }), trophies: [] }), [], 'not over');
+  // The title of May is not the next autumn's; one who left in the winter has no season there.
+  const two = { date: [2003, 200], tables: [...hundred(LEEDS, LIGA1, 2001), ...hundred(LEEDS, LIGA1, 2002, { pos: 3 })], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [autumn, [2002, 307, LEEDS, LIGA1, 1]], jobs: [start] }] };
+  assert.deepEqual((await of(two)).map((s) => s.slice(0, 4)), [[2001, [2002, 169], 1, true], [2002, [2003, 169], 3, false]]);
+  assert.deepEqual(await of({ managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [autumn], jobs: [start, [2002, 20, LEEDS, 2]] }] }), []);
+  // Another nation's: a place that the final table doesn't have is no season to keep.
+  assert.deepEqual(await of({ nations: ['England', 'Norway'] }), []);
+});
+
 test('reader: two leagues finished in one season at one club: two seasons, and no match in both', async () => {
   const { r, look } = await read(await builtSave(spec({ managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2005, 305, LEEDS, LIGA, 1], [2006, 130, LEEDS, PREM, 1]] }],
     tables: [...hundred(LEEDS, LIGA, 2005), ...hundred(LEEDS, PREM, 2005)], trophies: [[LIGA, 2005, LEEDS, DERBY], [PREM, 2006, LEEDS, DERBY]],

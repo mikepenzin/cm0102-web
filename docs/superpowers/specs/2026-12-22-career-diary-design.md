@@ -827,6 +827,12 @@ splits inside a slice, names of functions not listed here.
     than that read is here.
 21. **Two halves are one season** (C268): `half` on each (kept as `h`), `totals.seasons` counts them once, and the season's
     players stand on the second half, held against the goals of both. The first has none. One half alone has them too.
+22. **A finish that is none** (found in a test game with the leagues that split). Poland's first division plays two groups of
+    eight to November and two more to May (0x7c9450, 0x7c9b60). The game writes the finishes after the first two only
+    (0x689b3d, 0x689b78): the place in the autumn's group. The reader drops it and takes the season from the final table,
+    under the conditions of point 19 (C266). In any other league, a place of the autumn that the final table doesn't have
+    gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
+    rules keep one table and finish once, at the end.
 
 ## Found on the way (today's features, not part of this work)
 
