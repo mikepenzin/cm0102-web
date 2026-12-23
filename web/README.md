@@ -783,8 +783,10 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
 - A save changed on two devices since they last synced: when the one in this browser is the newer (its time against
   the time the cloud's was saved), it goes up over the cloud's and nothing comes down. The server keeps the version it
   goes over for 30 days (`cloud.mjs` keepReplaced: `backup/<id>/<time>/replaced/…`, copied on the store before the write;
-  the newest 3 of a save, 10 of an account), and a message tells the player; an admin brings it back on the admin page
-  (Cloud backups), beside the later save, as "<name> (other device).sav". Without that copy nothing is written over: both
+  the newest 3 of a save, 10 of an account), and a message tells the player, who brings it back in Saved games (the save's ⋯ menu,
+  "Bring back the other device's version", `POST /api/saves/<name>?back=<time>`; the list's `replaced` says which there
+  are), beside the later save, as "<name> (other device).sav"; an admin can as well (Cloud backups on the admin page). With
+  the cloud full it stays kept. Data sets have the same rule and no such copy yet (open). Without that copy nothing is written over: both
   are kept, as below. These copies go with the save (Remove from the cloud, Delete), with the account, and after 30 days.
   When the cloud's is the newer, both are kept, nothing is lost: the other
   device's version as "<name> (other device).sav", in both places. A player asked for it (21 November 2026): "if the

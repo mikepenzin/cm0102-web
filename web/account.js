@@ -269,6 +269,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   let chain = Promise.resolve(), busy = new Set(), held = new Set(), stopped = false, full = false, last = null, count = null, max = null;
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
   let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
+  let replacedOnes = [];                          // the versions that a later save went over, kept 30 days: { name, at, saved }
   let newerSaves = [];                            // the list's saves of a newer release, made on the preview (planSync)
   const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
@@ -443,8 +444,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     log(`page: ${name} is in the cloud (${(j.size / 1048576).toFixed(1)} MB compressed, ${way})`);
     // The cloud's was another device's, and an earlier one: the server kept it (one of before says nothing, and no line then).
     if (j.replaced) {
+      if (j.replaced.at) replacedOnes = [{ name, at: j.replaced.at, saved: j.replaced.saved }, ...replacedOnes];
       log(`page: cloud saves: ${name} went over another device's earlier save, which the server keeps 30 days`);
-      toast(t('{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.', { name }), { ms: 15000 });
+      toast(t('{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.', { name }), { ms: 15000 });
     }
     return { up: true };
   }
@@ -523,7 +525,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const r = await call('/api/saves', { cache: 'no-store', signal });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return; }
     if (!r.ok) throw fail('the cloud list', r);
-    const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [], deleted = [] } = await r.json();
+    const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [], deleted = [], replaced = [] } = await r.json();
+    replacedOnes = Array.isArray(replaced) ? replaced : [];
     notes = Array.isArray(unsent) ? unsent : [];
     newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game, ...(s.withdrawn ? { withdrawn: true } : {}) }));
     limits = { packed: maxPacked, raw: maxRaw };
@@ -711,12 +714,31 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     },
     // deleted: the player deletes the save (Saved games' Delete), not only takes it out of the cloud: the server keeps a
     // marker, and the account's other browsers remove its older copies made before it (review C142).
+    // The versions of a save that a later one went over and the server still keeps, the newest first (Saved games, ⋯).
+    replaced(name) { return stopped ? [] : replacedOnes.filter((r) => r.name === name); },
+    // One of them back, beside the save, in the cloud and in this browser. { name } its new name, { gone } when it is kept
+    // no more, { full: n } when the cloud has no room (it stays kept); throws when the cloud was not reached.
+    async bringBack(name, stamp) {
+      const beside = `${name.slice(0, -4)} (other device)`.toLowerCase();
+      const taken = listSaves(FS).saves.map((f) => f.name).filter((n) => n.toLowerCase().startsWith(beside));
+      const r = await call(`${at(name)}?back=${encodeURIComponent(stamp)}`, { method: 'POST', headers: { ...CHANGE, 'content-type': 'application/json' }, body: JSON.stringify({ taken }) });
+      if (r.status === 507) return { full: (await r.json()).max };
+      if (!r.ok && r.status !== 404) throw fail(`${name} back`, r);
+      const got = r.ok ? await r.json() : null;
+      replacedOnes = replacedOnes.filter((x) => !(x.name === name && x.at === stamp));
+      changed();
+      if (!got) return { gone: true };
+      log(`page: cloud saves: the other device's ${name} is back as ${got.name}`);
+      await this.run({ replace: false });
+      return { name: got.name };
+    },
     async remove(name, { deleted = false } = {}) {
       const r = await call(`${at(name)}${deleted ? '?deleted=1' : ''}`, { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
       const f = listSaves(FS).saves.find((s) => s.name === name);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;
       if (!f) delete state.saves[name];
+      replacedOnes = replacedOnes.filter((x) => x.name !== name);   // its replaced versions went with it
       if (state.lost) for (const n of Object.keys(state.lost)) if (n.toLowerCase() === name.toLowerCase()) delete state.lost[n];   // the player's own removal: its older copies may go
       pruneMarks();
       full = false;

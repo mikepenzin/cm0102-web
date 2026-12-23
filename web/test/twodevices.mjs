@@ -63,7 +63,8 @@ export function device(id, log, toasts = []) {
   const sync = createCloudSync({ FS, sync: () => {}, log: (l) => log.push(`${id}: ${l}`), toast: (text) => toasts.push(`${id}: ${text}`), account: 'two@example.com', device: { id: `device-${id}-0001`, name: id },
     game: id });                                                   // the tab's release: here it tells the two devices' calls apart
   return {
-    save(bytes, time) { FS.writeFile(`/user/${NAME}`, bytes); FS.utime(`/user/${NAME}`, time, time); },
+    sync,
+    save(bytes, time, name = NAME) { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, time, time); },
     run: (opts = {}) => sync.run({ replace: false, ...opts }),
     names: () => FS.readdir('/user').filter((n) => n.endsWith('.sav')).sort(),
     read: (name = NAME) => Buffer.from(FS.readFile(`/user/${name}`)),

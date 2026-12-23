@@ -598,7 +598,15 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     };
     const row = (f, i, kind) => `<tr><td>${esc(f.name)}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
       ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
-        `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}${pc && kind === 'save' ? pcItem(i) : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
+        `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}${pc && kind === 'save' ? pcItem(i) : ''}${kind === 'save' ? backItems(f, i) : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
+    // The versions of another device that a later save went over, while the cloud keeps them (account.js replaced).
+    // The latest first, by the time that the other device saved it (else the time it was gone over).
+    const savedAt = (r) => r.saved ?? Date.parse(r.at.replace(/T(\d\d)-(\d\d)-(\d\d)-/, 'T$1:$2:$3.'));
+    const backItems = (f, i) => [...(c?.replaced?.(f.name) ?? [])].sort((x, y) => savedAt(y) - savedAt(x)).map((r) => {
+      const d = new Date(savedAt(r)), locale = dateLocale();
+      return `<button type="button" role="menuitem" data-back="${esc(r.at)}" data-i="${i}">${esc(tx({ key: 'Bring back the other device\'s version ({date}, {time})',
+        vars: { date: d.toLocaleDateString(locale, { dateStyle: 'medium' }), time: d.toLocaleTimeString(locale, { timeStyle: 'short' }) } }))}</button>`;
+    }).join('');
     // Download for the PC game: the item, with the Early access badge for a Club Legend; locked: its name dimmed and the
     // locked line, no button (it does nothing).
     const pcItem = (i) => {
@@ -772,6 +780,25 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       r.disabled = true;
       try { await cloud().remove(name); say({ key: '{name} is no longer in the cloud. It stays in this browser.', vars: { name } }); log(`page: ${name} removed from the cloud`); }
       catch (err) { if (err?.paused) pausedSay(name, false); else say({ key: '{name} was not removed: {why}', vars: { name, why: errText(err) } }, true); }
+      render();
+      return;
+    }
+    const bk = e.target.closest('button[data-back]');
+    if (bk && cloud()) {
+      const name = shown.saves[Number(bk.dataset.i)]?.name;
+      if (!name) return;
+      bk.disabled = true;
+      say({ key: 'Bringing back the other device\'s version of {name}…', vars: { name } });
+      try {
+        const got = await cloud().bringBack(name, bk.dataset.back);
+        if (got.name) say({ key: '{name} of the other device is back as {other}, beside the later save.', vars: { name, other: got.name } });
+        else if (got.full) say({ key: 'The cloud holds {n} saves at most, so the other device\'s version of {name} was not brought back. It stays kept for now: remove a save from the cloud, then try again.', vars: { n: got.full, name } }, true);
+        else say({ key: 'The other device\'s version of {name} is not kept any more: it was brought back already, or its 30 days are over.', vars: { name } });
+      } catch (err) {
+        log(`page: the other device's ${name} was not brought back: ${err.message}`);
+        say(err?.paused ? { key: 'Reload the page to bring back the other device\'s version of {name}: cloud sync waits for a reload (Reload, above).', vars: { name } }
+          : { key: 'The cloud was not reached, so the other device\'s version of {name} was not brought back. It stays kept: try again when you are online.', vars: { name } }, true);
+      }
       render();
       return;
     }

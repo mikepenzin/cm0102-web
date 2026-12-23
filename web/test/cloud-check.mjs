@@ -156,7 +156,7 @@ try {
   check('the other device\'s version is kept in the backup, not in the player\'s list', replacedKeys.length === 1, replacedKeys.join(' '));
   await waitFor('the line of the later save', async () => /was also saved on another device, earlier/.test(await toasts(a)));
   check('a message says that the later save was kept, and how to get the other one back',
-    /Harbour City 2001-07-14\.sav was also saved on another device, earlier\. The later save, from this device, was kept\. The other one can be brought back for 30 days: Help, Send to the developer\./.test(await toasts(a)), await toasts(a));
+    /Harbour City 2001-07-14\.sav was also saved on another device, earlier\. The later save, from this device, was kept\. You can bring the other one back for 30 days: Saved games, ⋯ beside the save\./.test(await toasts(a)), await toasts(a));
   await shot(a, 'replaced-save');
 
   // Two devices at once, the other device's save the newer: another device saves Harbour City (its time a minute ahead),
@@ -437,6 +437,44 @@ try {
   const lateLine = () => c.evaluate(() => window.__shown.find((x) => /earlier\. The later save/.test(x.text)));
   await waitFor('its line', lateLine, 30000);
   check('a later save sent while the game starts: its line shows once the start box is gone', (await lateLine())?.covered === false, JSON.stringify(await c.evaluate(() => window.__shown)));
+
+  // The player's own way back, in the save's ⋯ menu: only for the save that has one; with no connection it says so and
+  // the version stays; then it comes back beside the later save, once, and the item goes.
+  {
+    const menuOf = (name) => `#saves-list tr:has(td:first-child:text-is("${name}"))`;
+    const backOf = (name) => `${menuOf(name)} button[data-back]`;
+    const lateAt = [...s3fake.objects.keys()].filter((k) => k.includes('/replaced/')).sort().at(-1).split('/')[2], lateItem = `${menuOf(harbour)} button[data-back="${lateAt}"]`;
+    const inCloud = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('saves/4000004/')).length;
+    await c.click('#saves-open');
+    await waitFor('the item', async () => (await c.locator(backOf(harbour)).count()) > 0);
+    const items = await c.locator(backOf(harbour)).count();           // this save was gone over before in this check, too: the newest is first
+    check('only the save that a later one went over has the item', (await c.locator('#saves-list button[data-back]').count()) === items && items <= 3, String(items));
+    await c.click(`${menuOf(harbour)} [data-more]`);
+    check('it shows in the menu, with the time of the other device\'s save', await c.isVisible(backOf(harbour))
+      && /^Bring back the other device's version \(.+, .+\)$/.test((await c.textContent(backOf(harbour))).trim()), await c.textContent(backOf(harbour)));
+    await shot(c, 'replaced-menu');
+    const cloudCount = inCloud();
+    await c.context().setOffline(true);
+    await c.click(lateItem);
+    await waitFor('the word of no connection', async () => /The cloud was not reached/.test(await c.textContent('#saves-note')));
+    check('no connection: it says so, and that the version stays kept', /not reached, so the other device's version of Harbour City 2001-07-14\.sav was not brought back\. It stays kept/.test(await c.textContent('#saves-note'))
+      && (await c.locator(backOf(harbour)).count()) === items, await c.textContent('#saves-note'));
+    await c.context().setOffline(false);
+    await c.click(`${menuOf(harbour)} [data-more]`);
+    await c.click(lateItem);
+    await waitFor('the version back', async () => /is back as/.test(await c.textContent('#saves-note')));
+    const backAs = /is back as (.+\.sav), beside the later save\./.exec(await c.textContent('#saves-note'))?.[1];
+    check('it is back beside the later save, in the list and in the cloud, and the later save is as it was',
+      /^Harbour City 2001-07-14 \(other device\).*\.sav$/.test(backAs ?? '') && same(await localBytes(c, backAs), fakeSaveBytes(78)) && cloudBytes(backAs)?.equals(fakeSaveBytes(78))
+        && cloudBytes(harbour)?.equals(late) && (await c.locator(menuOf(backAs)).count()) === 1 && inCloud() === cloudCount + 1, await c.textContent('#saves-note'));
+    check('and its item is gone from the menu', (await c.locator('#saves-list button[data-back]').count()) === items - 1);
+    await shot(c, 'replaced-back');
+    await c.setViewportSize({ width: 320, height: 568 });
+    if (items > 1) { await c.click(`${menuOf(harbour)} [data-more]`); await shot(c, 'replaced-menu-phone'); await c.keyboard.press('Escape'); }
+    await c.setViewportSize({ width: 1200, height: 800 });
+    if (!await c.isVisible('#saves')) await c.click('#saves-open');
+    await c.click('#saves-close');
+  }
 
   // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section
   // "Sold as a Buy Me a Coffee membership" below has one), and no script of a payment provider loads. ----

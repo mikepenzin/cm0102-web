@@ -41,7 +41,7 @@ for (const way of ['direct', 'server'])
     assert.equal(line.length, 1, s.toasts.join('\n'));
     assert.match(line[0], /Career\.sav/);
     assert.match(line[0], /later/);
-    assert.match(line[0], /Send to the developer/);
+    assert.match(line[0], /Saved games/);
     assert.match(line[0], /30 days/);
   });
 
@@ -166,4 +166,93 @@ test('a second Restore takes the next free name', async (t) => {
   s.b.save(fakeSaveBytes(4), T + 2 * 3600e3); await s.b.run();
   for (const { at } of (await s.cloud.backupsOf(USER)).reverse()) await s.cloud.restoreBackup(USER, at);
   assert.deepEqual(s.versions().map(([n]) => n).sort(), ['Career (other device) (2).sav', 'Career (other device).sav', NAME]);
+});
+
+// The player's own way back (Saved games, a save's ⋯ menu): cloud.replaced(name) and cloud.bringBack(name, at).
+const OTHER = 'Career (other device).sav';
+test('the player brings it back beside the later save: known at once, on the other device too, and gone from the menu after', async (t) => {
+  const s = await evening(t);
+  assert.deepEqual(s.a.sync.replaced(NAME), []);
+  await s.a.run();
+  const [r, ...more] = s.a.sync.replaced(NAME);
+  assert.deepEqual(more, []);
+  assert.equal(r?.saved, T, 'with the time that the other device saved it');
+  await s.a.run();
+  assert.deepEqual(s.a.sync.replaced(NAME), [r], 'the list says the same');
+  await s.b.run();
+  assert.deepEqual(s.b.sync.replaced(NAME), [r]);
+  assert.deepEqual(await s.a.sync.bringBack(NAME, r.at), { name: OTHER });
+  assert.ok(cloudHas(s).equals(fakeSaveBytes(3)), 'the later save is as it was');
+  assert.ok(s.a.read().equals(fakeSaveBytes(3)));
+  assert.ok(cloudHas(s, OTHER).equals(fakeSaveBytes(2)));
+  assert.ok(s.a.read(OTHER).equals(fakeSaveBytes(2)), 'it is in this browser');
+  assert.deepEqual(s.a.sync.replaced(NAME), []);
+  assert.deepEqual(kept(s), []);
+});
+
+test('pressed twice, and on two devices at once: it comes back once', async (t) => {
+  const s = await evening(t);
+  await s.a.run();
+  await s.b.run();
+  const { at } = s.a.sync.replaced(NAME)[0];
+  const got = await Promise.all([s.a, s.a, s.b, s.b].map((d) => d.sync.bringBack(NAME, at)));
+  assert.equal(got.filter((x) => x.name === OTHER).length, 1, JSON.stringify(got));
+  assert.equal(got.filter((x) => x.gone).length, 3);
+  assert.deepEqual(s.versions().map(([n]) => n).sort(), [OTHER, NAME]);
+});
+
+test('the cloud is full: it says so, and the version stays kept until there is room', async (t) => {
+  const s = await evening(t);
+  await s.a.run();
+  const { at } = s.a.sync.replaced(NAME)[0];
+  const filler = (i) => `saves/${USER}/${Buffer.from(`Full ${i}.sav`).toString('base64url')}.gz`;
+  for (let i = 0; i < 29; i++) await s.s3.put(filler(i), gzipSync('x'));
+  assert.deepEqual(await s.a.sync.bringBack(NAME, at), { full: 30 });
+  assert.equal(kept(s).length, 1);
+  assert.equal(s.versions().length, 30);
+  await s.s3.delete(filler(0));
+  for (let i = 1; i < 29; i++) await s.s3.delete(filler(i));
+  assert.deepEqual(await s.a.sync.bringBack(NAME, at), { name: OTHER });
+});
+
+test('no connection, or a store that fails: an error, and the version stays kept', async (t) => {
+  const s = await evening(t);
+  await s.a.run();
+  const { at } = s.a.sync.replaced(NAME)[0], fetchNow = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(s.a.sync.bringBack(NAME, at), TypeError);
+  globalThis.fetch = fetchNow;
+  s.watch.before = async (op, from) => { if (op === 'copy' && String(from).startsWith('backup/')) throw new Error('the store has a bad moment'); };
+  await assert.rejects(s.a.sync.bringBack(NAME, at));
+  s.watch.before = async () => {};
+  assert.equal(kept(s).length, 1);
+  assert.equal(s.a.sync.replaced(NAME).length, 1, 'still in the menu');
+  assert.deepEqual(await s.a.sync.bringBack(NAME, at), { name: OTHER });
+});
+
+test('a save of this browser that is not in the cloud keeps its name: the version takes the next one', async (t) => {
+  const s = await evening(t);
+  await s.a.run();
+  s.a.save(fakeSaveBytes(9), T, OTHER);                            // only here: not sent yet
+  const { at } = s.a.sync.replaced(NAME)[0];
+  assert.deepEqual(await s.a.sync.bringBack(NAME, at), { name: 'Career (other device) (2).sav' });
+  assert.ok(s.a.read(OTHER).equals(fakeSaveBytes(9)));
+  assert.ok(s.a.read('Career (other device) (2).sav').equals(fakeSaveBytes(2)));
+});
+
+test('only the signed-in account\'s own replaced versions, by a request of this site', async (t) => {
+  const s = await evening(t);
+  await s.a.run();
+  const { at } = s.a.sync.replaced(NAME)[0], b64 = Buffer.from(NAME).toString('base64url');
+  const theirs = '2026-12-20T00-00-00-000Z';
+  await s.s3.put(`backup/8/${theirs}/replaced/saves/8/${b64}.gz`, gzipSync('x'));
+  await s.s3.put(`backup/${USER}/${theirs}/saves/${USER}/${b64}.gz`, gzipSync('x'));      // a deletion's: the admin's Restore only
+  const back = (stamp, headers = {}, name = NAME) => realFetch(`${s.base}/api/saves/${encodeURIComponent(name)}?back=${encodeURIComponent(stamp)}`,
+    { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', cookie: s.cookie, 'x-cm': '1', ...headers } }).then((r) => r.status);
+  for (const stamp of [theirs, '../8/' + theirs, '', 'x', `${at}/../../8`]) assert.equal(await back(stamp), 404, stamp);
+  assert.equal(await back(at, {}, 'Other.sav'), 404);
+  assert.equal(await back(at, { cookie: '' }), 401);
+  assert.equal(await back(at, { 'x-cm': '' }), 403);
+  assert.equal([...s.store.objects.keys()].filter((k) => k.startsWith('backup/')).length, 3);
+  assert.equal(await back(at), 200);
 });
