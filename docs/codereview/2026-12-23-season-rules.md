@@ -2,7 +2,7 @@
 
 Date: 23 December 2026 (UTC).
 
-**Verdict: claude/season-rules 948b0799 is ready to merge, but must not be deployed, on the preview either, before claude/ledger-season-rules is in too** (C282). The ledger branch's new head is still to be reviewed. The first look was at 661e1d7f and 327096b4; the rest of this file is about those, but for "The merge" and C282.
+**Verdict: claude/season-rules 948b0799 and claude/ledger-season-rules 20b0a0f5 are ready to merge, once the second one's CI is green. Merge one right after the other, and deploy neither alone, on the preview either** (C282). C281 is Fixed. C283 (P3) can follow. The first look was at 661e1d7f and 327096b4; "Read", "Run" and "What is right" are about those.
 
 **Read:** web/seasonrules.js, the ledger branch's changes to yearledger.js, yearbook.js, yearcard.js, career.js and review.js, the parts of career.js and savepieces.js that ask the rules, the new text in nine languages.
 
@@ -72,6 +72,26 @@ of both stay, as for entries with different matches. Test: "two entries of one s
 
 On the season's name (last part): the page writes a state championship of May 2002 as "2002/03" where it said "2001/02" (review.js:169), not "2002".
 
+### Reviewer verdict (23 December 2026): Fixed (20b0a0f5)
+
+Run again on the real saves, after the live page's ledger and for 8 rounds beside it:
+- Argentina, January 2004: titles wrong for 0 of 49 managers (3 before). Turkey, July 2003: matches wrong for 0 of 98 (39 before).
+- Brazil at three dates: careers, seasons and titles right for all, as before. Atlético Goianiense still have 48 matches for 36 in November 2002: a state championship without its table yet, so not this case. In the save of July 2003 it is right.
+- The live page's ledger, read by this page before the summer and again after it: right for all in Argentina, Turkey and Brazil.
+- Two devices, each with a save of its own date: right, and no upload after the first round. After a merge the first read adds the new mark (`h`) to an autumn half, a second changes nothing.
+- Season review is the same as on 948b0799: 1,845 seasons on two saves, none different.
+
+The 12 careers with only that one autumn: agreed, leave them.
+
+## C283: Season review calls a state championship of May 2002 "2002/03"
+
+- Where: web/review.js:40 and :169, `seasonText(s.year)`; the shared picture and text use the same name.
+- What goes wrong: the championship is over before the season 2002/03 begins. The live page wrote "2001/02". The diary writes "2002", so the two screens give one title two names.
+- Run: the save of July 2003, Internacional: "Brazilian Gaúcho State Championship", finished in 2002, is shown as 2002/03 (live: the one of 2001 as 2000/01).
+- Severity: P3. The place, matches and title are right, only the name is not.
+- How sure: certain. Found through the author's note under C281; I had it wrong here before.
+- Fix: for a season with `spring`, the year alone, as the diary does.
+
 ## Small points (no answer needed)
 
 - Beside **main's** page (the preview's present code) on one cloud, a Brazilian state title can come back twice for a while: 19 of 166 managers after 8 rounds. The next read puts all but one right (Atlético Paranaense). Only an admin's old tab can do this.
@@ -81,4 +101,4 @@ On the season's name (last part): the page writes a state championship of May 20
 
 Nothing goes, but two things they have seen change, **for the owner to know before everyone gets it:**
 - The year card counts a Brazilian year as one season, where the live page counted the state championship and the national league as seasons of two years. A number can go down: ABC from 4 to 3.
-- A state championship is called by the year it was played in: "2001" where Season review said 2000/01.
+- A state championship is shown under the season after it: the one of May 2002 as "2002/03", where the live page said "2001/02" (C283). *Corrected: this said that it is called "2001" by the year it was played in, which is wrong.*
