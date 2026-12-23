@@ -163,6 +163,10 @@ try {
   await a.waitForSelector('#view-overview .cards');
   const cards = (await a.textContent('#view-overview .cards')).replace(/\s+/g, ' ');
   check('Overview: the members card by level', /1 Squad Player/.test(cards), cards.slice(0, 400));
+  const versions = (await a.textContent('#browser-versions')).replace(/\s+/g, ' ');
+  check('Overview: the browsers by version, small groups without their number', /Chrome, Edge119 and later/.test(versions) && /Safari on iPhone/.test(versions)
+    && /Not known/.test(versions) && !/ [12] (·|[A-Z])/.test(versions), versions.slice(0, 500));
+  await shot(a, 'overview-browsers');
   // Error reports: the developer's answer to a report (web/README.md, "Answers to reports"). A report with no id can't
   // be answered.
   {
