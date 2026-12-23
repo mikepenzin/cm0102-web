@@ -168,5 +168,6 @@ test('value for money: an edited player is priced again; a save with nobody at a
   assert.deepEqual(index, scoutPrices(scoutIndex(game), game));
   assert.equal(names(scout(index, { ...NONE, caMin: 140, order: 'worth' })).at(-1), 'Bargain Test');
   const alone = await open([P('Free', 22, 110, 140, { club: -1 })]);
-  assert.equal(scout(scoutPrices(scoutIndex(alone), alone), { ...NONE, order: 'worth' }).rows[0].saves, 0);
+  const [only] = scout(scoutPrices(scoutIndex(alone), alone), { ...NONE, order: 'worth' }).rows;
+  assert.equal(only.saves, -(only.value + 52 * only.wage), 'nobody to compare him with: the usual cost is 0');
 });
