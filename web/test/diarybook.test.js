@@ -7,7 +7,7 @@ import { createDiary, LOOK_AFTER_MS } from '../diarybook.js';
 import { createDiaryStore } from '../diarystore.js';
 import { createLookQueue } from '../lookqueue.js';
 import { createYearLedger } from '../yearbook.js';
-import { cleanCareer, isRemoved, keyOf, MAX_CAREERS, sameFacts, setNote } from '../diary.js';
+import { careerView, cleanCareer, isRemoved, keyOf, MAX_CAREERS, sameFacts, setNote } from '../diary.js';
 import { careerOf, FA, look as placeOf, people, results, season } from './diary-fake.mjs';
 import { fakeIdb } from './idb-fake.mjs';
 import { memFS } from './memfs.mjs';
@@ -87,6 +87,21 @@ function device({ idb = fakeIdb(), cloud = null, phone = false, memoryOnly = new
 const cloudOn = (s) => ({ cloud: true, since: s.since });
 const names = (d) => d.diary.list().map((c) => c.name);
 const only = (d) => d.diary.list()[0];
+
+// Forty careers cost a slow phone a third of the tab's opening, when all are worked out before the first is drawn.
+test('the list works out a career when its row is read, once, and in the order of the last play', async () => {
+  const made = [], d = await device().start();
+  for (const [place, who] of ['Ann One', 'Ben Two', 'Cat Three'].entries()) d.put(`${who}.sav`, three, { who, place });
+  await d.diary.refresh();
+  const again = await device({ idb: d.idb, view: (rec, tip) => { made.push(rec.name); return careerView(rec, tip); } }).start(), rows = again.diary.list();
+  assert.deepEqual([rows.length, made], [3, []]);
+  const first = rows[0].name;
+  assert.deepEqual([made, rows[0].totals.seasons, rows[0].versions, made.length], [[first], 3, 1, 1]);
+  assert.equal(again.diary.list()[0].name, first);
+  assert.equal(made.length, 1, 'the same career is not worked out again');
+  const at = rows.map((r) => r.at);
+  assert.deepEqual(at, [...at].sort((x, y) => y - x));
+});
 
 test('a look: a career from a save, kept in the browser, and there again at the next visit without its save', async () => {
   const d = await device().start();

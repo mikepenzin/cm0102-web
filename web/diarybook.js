@@ -56,7 +56,7 @@ const changed = (e, rec) => ({ etag: null, sent: 0, ...e, rec, rev: (e?.rev ?? 0
 export function createDiary({ FS, dir, log = () => {}, saving = () => false, phone = () => false, running = () => false, allowed = () => true,
   now = () => Date.now(), wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), setTimer = setTimeout, clearTimer = clearTimeout,
   every = setInterval, stopEvery = clearInterval, fetch = globalThis.fetch.bind(globalThis), queue = lookQueue, store = createDiaryStore({ log }), openReader = readerOf,
-  readBlob = readBlobOf, storedBlob = storedBlobOf, channel = null } = {}) {
+  readBlob = readBlobOf, storedBlob = storedBlobOf, channel = null, view: viewCareer = careerView } = {}) {
   let account, who = null, epoch = 0, entries = new Map(), looked = {}, drafts = new Map();
   let cloudOn = false, cloud = 'off', since = null, stuck = null, tooBig = false, reading = null, errors = [], timer = null, sendTimer = null;
   let known = () => {}, loaded = new Promise((r) => { known = r; }), looking = Promise.resolve(), syncing = null, syncAgain = false;
@@ -408,16 +408,27 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
 
   function viewOf(id, tip) {
     const e = entries.get(id), rec = e && shown(e);
-    if (!rec || isRemoved(rec)) return null;
+    return !rec || isRemoved(rec) ? null : viewIn(id, rec, tip);
+  }
+  function viewIn(id, rec, tip) {
     const chosen = tip ?? looked.chosen?.[id] ?? null, kept = views.get(rec);
     if (kept?.chosen === chosen) return kept.view;
-    const view = careerView(rec, chosen);
+    const view = viewCareer(rec, chosen);
     views.set(rec, { chosen, view });
     return view;
   }
   const row = (id, v, here) => ({ id, name: v.name, at: v.seen, newer: v.newer, clubs: v.clubs, strip: v.strip, totals: v.totals,
     save: (here.find((s) => s.tip === v.tip) ?? here[0])?.name ?? null,
     needsPeople: v.seasons.some((s) => s.topScorer?.unread && here.some((s2) => s2.path.includes(s.key))) });
+  // A row of the list, worked out when it is first read: a career costs a slow phone some ms, and the screen draws the ones
+  // in view first.
+  function listRow(id, rec) {
+    let made = null;
+    const all = () => (made ??= { ...row(id, viewIn(id, rec, null), savesOf(id, rec)), versions: versionsOf(rec).length });
+    const out = { id };
+    for (const k of ['name', 'at', 'newer', 'clubs', 'strip', 'totals', 'save', 'needsPeople', 'versions']) Object.defineProperty(out, k, { enumerable: true, get: () => all()[k] });
+    return out;
+  }
   const noteOf = (id, key) => entries.get(id)?.rec?.n?.[key];
   // The career this device may change, inside its transaction.
   const mineOf = (entry) => {
@@ -503,10 +514,8 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     },
 
     list() {
-      return [...entries.keys()].map((id) => {
-        const v = viewOf(id, null);
-        return v && { ...row(id, v, savesOf(id, shown(entries.get(id)))), versions: versionsOf(shown(entries.get(id))).length };
-      }).filter(Boolean).sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
+      return [...entries].map(([id, e]) => ({ id, rec: shown(e) })).filter(({ rec }) => rec && !isRemoved(rec))
+        .sort((a, b) => b.rec.seen - a.rec.seen || (a.id < b.id ? -1 : 1)).map(({ id, rec }) => listRow(id, rec));
     },
     career(id, tip = null) {
       const v = viewOf(id, tip);
