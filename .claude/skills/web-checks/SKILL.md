@@ -7,7 +7,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, early-check.mjs, careers-check.mjs, careers-account-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, early-check.mjs, careers-check.mjs, careers-account-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -27,6 +27,7 @@ lines and the last line ("… check: all ok").
 | review-check.mjs | ~1 min | Season review (review.js, career.js), the Saved games row and its ⋯ menu (saves.js, setspanel.js) |
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
+| notkept-check.mjs | ~1 min | notkept.js, the storing of the saves in loader.js (sync, storeEverything, leaveStored, the watcher), the start with site data blocked |
 | whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |
 | myreports-check.mjs | ~30 s | myreports.js, Your reports in Help, `/api/report/mine` |

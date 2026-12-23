@@ -55,7 +55,15 @@
     // The order of the folder's syncs in window.__syncLog: 'read' and 'read done' (IDBFS into memory), 'store' (memory
     // into IDBFS, which removes from IndexedDB what memory lacks). window.__slowRead (ms) makes the read slow, as a
     // large folder's is.
+    // Each opens a database first, as the real getDB does: a browser that refuses the page's data fails it (review C273).
     syncfs(populate, cb) {
+      let r;
+      try { r = window.indexedDB?.open('cm0102-stand-in', 1); } catch (e) { setTimeout(() => cb(e), 5); return; }
+      if (!r) { setTimeout(() => cb('Unsupported environment'), 5); return; }
+      r.onerror = (e) => { e.preventDefault(); cb(r.error); };
+      r.onsuccess = () => { r.result.close(); M.FS.syncfsStored(populate, cb); };
+    },
+    syncfsStored(populate, cb) {
       window.__syncs[populate ? 'load' : 'store']++;
       (window.__syncLog ??= []).push(populate ? 'read' : 'store');
       // window.__userSeed: { path: bytes } of files the stored user folder holds (a visit before this one).
