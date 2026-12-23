@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer.
 
-**Verdict:** ready to merge once CI is green on this head (it has not run there). No finding.
+**Verdict:** ready to merge; CI is green on this head. No finding.
 
 **Read:** the whole diff: appscreens.js, modal.js, in-screen.ts, app-size.mjs, the changed expectations.
 
