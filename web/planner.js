@@ -15,16 +15,16 @@ export const YOUNG = 30;                        // the gaps ask for a player und
 const [GK, SW, D, DM, M, AM, F, WB, RIGHT, LEFT, CENTRE] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];   // savedit.js POSITIONS
 // The groups in the order they are shown: the positions of each, and its side (none: any).
 export const GROUPS = [
-  { key: 'gk', of: [GK] },
-  { key: 'rb', of: [D, WB], side: RIGHT },
-  { key: 'cb', of: [D, SW], side: CENTRE },
-  { key: 'lb', of: [D, WB], side: LEFT },
-  { key: 'dm', of: [DM] },
-  { key: 'rm', of: [M, AM], side: RIGHT },
-  { key: 'cm', of: [M], side: CENTRE },
-  { key: 'lm', of: [M, AM], side: LEFT },
-  { key: 'am', of: [AM], side: CENTRE },
-  { key: 'st', of: [F] },
+  { group: 'gk', of: [GK] },
+  { group: 'rb', of: [D, WB], side: RIGHT },
+  { group: 'cb', of: [D, SW], side: CENTRE },
+  { group: 'lb', of: [D, WB], side: LEFT },
+  { group: 'dm', of: [DM] },
+  { group: 'rm', of: [M, AM], side: RIGHT },
+  { group: 'cm', of: [M], side: CENTRE },
+  { group: 'lm', of: [M, AM], side: LEFT },
+  { group: 'am', of: [AM], side: CENTRE },
+  { group: 'st', of: [F] },
 ];
 // Equal ratings: the middle of the pitch before the sides, from the back.
 const TIES = ['gk', 'cb', 'dm', 'cm', 'am', 'st', 'rb', 'lb', 'rm', 'lm'];
@@ -35,11 +35,11 @@ export function placesOf(pos) {
   const top = Math.max(...pos.slice(0, 8)), from = Math.min(COUNTS, top);
   const topSide = Math.max(pos[RIGHT], pos[LEFT], pos[CENTRE]), sideFrom = Math.min(COUNTS, topSide);
   const out = [];
-  for (const { key, of, side } of GROUPS) {
+  for (const { group, of, side } of GROUPS) {
     const rated = of.filter((p) => pos[p] >= from && (side === undefined || p === SW || pos[side] >= sideFrom));
     if (!rated.length) continue;
     const rating = Math.max(...rated.map((p) => pos[p]));
-    out.push({ group: key, rating, side: side === undefined || rated.every((p) => p === SW) ? 0 : pos[side] });
+    out.push({ group, rating, side: side === undefined || rated.every((p) => p === SW) ? 0 : pos[side] });
   }
   out.sort((a, b) => b.rating - a.rating || b.side - a.side || TIES.indexOf(a.group) - TIES.indexOf(b.group));
   return top < COUNTS ? out.slice(0, 1) : out;
@@ -109,9 +109,9 @@ export function readBans(b, staffCount) {
 // A player's ban from his club's matches: { matches } still to serve, { until } a day, either with { from } when it starts
 // later; null for none. The slots of his record are the domestic bodies (0, 1), the continental (2) and the international
 // one (3): its ban counts when it is world-wide (ban +0x13 bit 2, 90 or 180 days for an assault on the referee,
-// Discipline::handle_referee_assault 0x55e448); without the bit it is from his national team's matches only (0x7e86c2). A slot names an entry of a ruling body, the entry him and
-// his ban (RulingBody::is_player_banned 0x7e85b0); which body it is the save does not say, so it is the one whose entry
-// at that place is his, and none when two are.
+// Discipline::handle_referee_assault 0x55e448); without the bit it is from his national team's matches only (0x7e86c2).
+// A slot names an entry of a ruling body, the entry him and his ban (RulingBody::is_player_banned 0x7e85b0); which body it
+// is the save does not say, so it is the one whose entry at that place is his, and none when two are.
 export function banOf(bans, id, today) {
   if (!bans || id >= bans.staffCount) return null;
   const { b, dv } = bans, found = [];
@@ -177,7 +177,7 @@ export function squadOf(game, club) {
 // Those out on loan are not here, but count for the last two: they come back.
 // ability: false (the game's option Show attributes as: Hidden): by name instead, for the order would give it away.
 export function plan(squad, { ability = true } = {}) {
-  const groups = GROUPS.map(({ key }) => {
+  const groups = GROUPS.map(({ group: key }) => {
     const players = squad.flatMap((p) => {
       const at = p.places.findIndex((x) => x.group === key);
       return at < 0 ? [] : [{ ...p, rating: p.places[at].rating, cover: at > 0, best: p.places[0].group }];

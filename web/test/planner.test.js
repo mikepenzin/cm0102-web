@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { banOf, endsIn, GROUPS, injuryOf, placesOf, plan, readBans, squadOf } from '../planner.js';
 import { SaveGame, writeDate } from '../savedit.js';
 import { fakeSaveGame } from './fakes.mjs';
+import { disciplineDat, injuryDat, squadSave } from './planner-fake.mjs';
 
 const pos = (o) => ['GK', 'SW', 'D', 'DM', 'M', 'AM', 'F', 'WB', 'R', 'L', 'C', 'FR'].map((k) => o[k] ?? 1);
 const groups = (o) => placesOf(pos(o)).map((x) => x.group);
@@ -50,18 +51,6 @@ test('a contract ends this season, next season or later', () => {
   assert.equal(endsIn(day(2003, 2, 1), aug, true), null);
 });
 
-// injury.dat: the persons, the count, the injuries. injuries: [[person, type, start, injured days, all days]].
-function injuryDat(staff, injuries) {
-  const b = Buffer.alloc(staff * 31 + 4 + injuries.length * 0x30);
-  for (let i = 0; i < staff; i++) { b.writeInt16LE(10000, i * 31 + 8); b.writeInt16LE(9000, i * 31 + 0x0a); b.writeInt32LE(-1, i * 31 + 0x0e); }
-  b.writeInt32LE(injuries.length, staff * 31);
-  injuries.forEach(([id, type, start, out, all], k) => {
-    const o = staff * 31 + 4 + k * 0x30;
-    b.writeInt32LE(k, id * 31 + 0x0e); b[o] = type; writeDate(b, o + 0x20, start); b.writeInt16LE(all, o + 0x28); b.writeInt16LE(out, o + 0x2a);
-  });
-  return b;
-}
-
 test('an injury: out, back in training, over; a holiday is none', () => {
   const b = injuryDat(4, [[1, 3, day(2001, 12, 20), 21, 28], [2, 0x51, day(2001, 12, 20), 21, 28]]);
   const at = (id, d) => injuryOf(b, 4, id, d);
@@ -74,18 +63,6 @@ test('an injury: out, back in training, over; a holiday is none', () => {
   assert.equal(injuryOf(b, 4, 9, day(2001, 12, 25)), null, 'no such person');
   assert.equal(injuryOf(b.subarray(0, 4 * 31), 4, 1, day(2001, 12, 25)), null, 'a short member');
 });
-
-// discipline.dat: bodies: [[[person, ban]]], slots: [[person, slot, entry]], bans: [{ matches, served, days, start }].
-function disciplineDat(staff, { bodies = [], slots = [], bans = [] }) {
-  const people = Buffer.alloc(staff * 29);
-  for (let i = 0; i < staff; i++) for (let s = 0; s < 4; s++) { people[i * 29 + s * 5] = 0xff; people.writeInt32LE(-1, i * 29 + s * 5 + 1); }
-  for (const [id, s, j] of slots) { people[id * 29 + s * 5] = 1; people.writeInt32LE(j, id * 29 + s * 5 + 1); }
-  const body = (list) => { const b = Buffer.alloc(4 + list.length * 14 + 2 + 0x70, 0x20); b.writeInt32LE(list.length, 0);
-    list.forEach(([id, ban], j) => { b.writeInt32LE(id, 4 + j * 14); b.writeInt16LE(ban, 4 + j * 14 + 6); }); b.writeUInt16LE(1, 4 + list.length * 14); return b; };
-  const ban = ({ matches = -1, served = 0, days = -1, start = day(2001, 9, 1), flags = 0 }) => { const b = Buffer.alloc(20); b.writeInt8(matches, 0); b.writeInt8(served, 1); b.writeInt16LE(days, 2); writeDate(b, 4, start); b[0x13] = flags; return b; };
-  const n = (v) => { const b = Buffer.alloc(2); b.writeInt16LE(v, 0); return b; };
-  return Buffer.concat([people, ...bodies.map(body), n(bans.length), ...bans.map(ban), n(1), Buffer.alloc(8), n(0)]);
-}
 
 test('a ban: matches left, a day, one to come; national-team bans are not shown', () => {
   const today = day(2001, 9, 10);
@@ -160,7 +137,7 @@ const gapsOf = (list) => Object.fromEntries(plan(list).gaps.map(({ group, ...g }
 
 test('the plan: best place, the reserves after the first team, then loans out, then cover', () => {
   const { groups: g } = plan([P('Kid', 'lb', { ability: 95, reserve: true }), P('Cover', 'cb', { also: ['lb'], ability: 190 }), P('B', 'lb', { ability: 90 }), P('Away', 'lb', { ability: 150, loan: { out: true } }), P('A', 'lb', { ability: 120 })]);
-  assert.deepEqual(g.map((x) => x.key), GROUPS.map((x) => x.key));
+  assert.deepEqual(g.map((x) => x.key), GROUPS.map((x) => x.group));
   const lb = g.find((x) => x.key === 'lb').players;
   assert.deepEqual(lb.map((p) => [p.name, p.cover, p.best]), [['A', false, 'lb'], ['B', false, 'lb'], ['Kid', false, 'lb'], ['Away', false, 'lb'], ['Cover', true, 'cb']]);
 });
@@ -180,4 +157,13 @@ test('the gaps, one a group, the worst first, of the first team', () => {
   assert.deepEqual(gapsOf([P('A', 'lb', { ends: 'this' }), P('B', 'lb', { loan: { in: true } })]).lb, { gap: 'leaving' }, 'but he goes back');
   assert.equal(gapsOf([P('A', 'lb', { ends: 'this' }), P('B', 'lb', { ends: 'this' }), P('C', 'lb', { loan: { out: true } })]).lb, undefined, 'one comes back');
   assert.equal(gapsOf([P('A', 'lb', { age: 33 }), P('C', 'lb', { age: 34 }), P('B', 'lb', { age: 20, loan: { out: true } })]).lb, undefined, 'one out on loan comes back');
+});
+
+test('the squad save of the browser check reads as the tab shows it', async () => {
+  const game = new SaveGame(await squadSave());
+  const squad = squadOf(game, 0), by = Object.fromEntries(squad.map((p) => [p.name.split(' ')[1], p]));
+  assert.equal(squad.length, 20);
+  assert.deepEqual([by.Out.loan?.out, by.In.loan?.in, by.Hurt.injury, by.Hole.injury, by.Card.ban, by.Fury.ban, by.Kid.reserve],
+    [true, true, 'injured', 'recovering', { matches: 2 }, { until: day(2001, 9, 29) }, true]);
+  assert.deepEqual(Object.fromEntries(plan(squad).gaps.map(({ group, gap }) => [group, gap])), { lb: 'one', rm: 'none', lm: 'cover', st: 'old', am: 'leaving' });
 });

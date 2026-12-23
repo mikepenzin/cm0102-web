@@ -654,6 +654,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     pane = which;
     clearTimeout(timer);                              // a search typed in Players does not fill the list behind the Scout
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
+    buttonOf(pane).scrollIntoView({ block: 'nearest', inline: 'nearest' });       // the row of tabs scrolls on a phone
     const players = pane === 'players', screen = screenOf(pane);
     dialog.querySelector('.ed-search').hidden = !players;
     dialog.querySelector('.ed-filters').hidden = !players;

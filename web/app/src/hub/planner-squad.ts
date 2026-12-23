@@ -1,6 +1,6 @@
 // The squad by position and side, with its gaps: the picture of the Squad planner (web/planner.js has the facts). It
 // draws what it is given and says which player was pressed.
-import { Component, ElementRef, computed, inject, input, model, output } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output } from '@angular/core';
 import { t } from '../texts';
 import type { Group, GroupKey, Placed, Plan } from './planner-types';
 import * as w from './planner-words';
@@ -61,7 +61,7 @@ interface Drawn { key: GroupKey; players: Placed[]; cover: Placed[] }
 export class PlannerSquad {
   readonly plan = input.required<Plan>();
   readonly ability = input(true);                   // the ability number shows (not with Show attributes as: Hidden)
-  readonly reserves = model(false);
+  readonly reserves = input(false);                 // the reserves show too
   readonly open = output<number>();                 // a player's staff row
   protected readonly t = t;
   protected readonly w = w;

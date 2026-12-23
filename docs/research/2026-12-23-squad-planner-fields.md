@@ -89,7 +89,17 @@ that bit (0x55d2b8..0x55d2c1, 0x7e86c2). No other caller that makes a ban of day
 
 A ban can hold for some competitions only (its four scope bytes, +0x0c): the planner says he has a ban, not in which match.
 
+## A second save: a league of one calendar year
+
+A disposable game of Rosenborg (Norway, with Brazil, Finland and England), on 9 February 2002:
+
+- Contracts: Norway's end in November most often (1.11, 11.11, 24.11), Finland's on 15.11, Brazil's in December, England's on 30.6
+  and 1.6. The planner says "this season" for those of November 2002 and "next season" for those of 2003, June 2003 too.
+- Bans: 11 bodies, 137 bans, one place fits. 112 players are banned for matches from now, 12 for matches from a later day.
+- One ban of days: the world-wide one of slot 3 (body 0, 90 days from 1 January 2002, bit 2 of +0x13 set), over on 1 April
+  2002. The game's own Injuries & Bans tab says "2 months global ban (Misconduct)" for him.
+
 ## Not confirmed
 
-- A ban of days and a ban to come were read in the code and in made-up bytes (`web/test/planner.test.js`), not met in the save.
-- The leagues of one calendar year, on a save of a club there.
+- A ban of days that is not world-wide: none in either save, and no caller that makes one was looked for.
+- The twelve bans to come were not compared with the game's screen.

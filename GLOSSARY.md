@@ -431,8 +431,16 @@ What the page keeps of a player's careers as a manager, season by season, with t
 _Avoid_: history, career log, timeline
 
 **Squad Hub**:
-The page's dialog for the players of a saved game (Players: view and change them; Scout) and for data sets for new games. Its bar button was called Editor.
+The page's dialog for the players of a saved game (Players: view and change them; Scout; Planner) and for data sets for new games. Its bar button was called Editor.
 _Avoid_: Editor (for the dialog), tools
+
+**Squad planner**:
+Squad Hub's view of the squad of the human manager's club by position and side, with its gaps. On screen it is the tab **Planner**.
+_Avoid_: depth chart, squad builder
+
+**Gap**:
+What the Squad planner says a position of the first team lacks: nobody, nobody first, only one player, every contract or loan ends this season, or nobody under 30.
+_Avoid_: hole, weakness
 
 **Scout**:
 Squad Hub's tab that finds a saved game's players by age, position, potential, ability and attributes. A free player sees the first 3 matches; a member sees the best 100.
@@ -499,7 +507,7 @@ Option `compare_without_asking`: Set as 1st or 2nd player in comparison, under C
 _Avoid_: quick comparison, comparison prompt
 
 **Attribute display**:
-How the game's screens show attributes (option `attribute_display`): `numbers`, 1 to 20 as the original; `stars`, one to five; `hidden`, a dash for each. It changes no attribute, and Squad Hub keeps its numbers.
+How the game's screens show attributes (option `attribute_display`): `numbers`, 1 to 20 as the original; `stars`, one to five; `hidden`, a dash for each. It changes no attribute, and Squad Hub keeps its numbers, but for the Squad planner: with `hidden` it leaves the ability out.
 _Avoid_: blind mode, star mode
 
 **Clear Future line**:
