@@ -13,7 +13,7 @@
 //   looks, and never while the game saves (C229). A read that never answers is ended, so the ledger's turn comes.
 // - A career of a newer page is kept as it came (newer), beside what this page knows (rec), and is never sent (C246).
 import { addLook, addPeople, bringBack, careerId, careerView, cleanCareer, cleanNote, findCareer, isNewer, isRemoved, keyOf, MAX_CAREERS,
-  mergeCareers, pathTo, removeCareer, sameCareer, sameFacts, seasonName, setNote, settleNote, VERSION, versionsOf } from './diary.js';
+  mergeCareers, pathTo, removeCareer, sameCareer, sameFacts, seasonName, setNote, settled, settleNote, VERSION, versionsOf } from './diary.js';
 import { createDiaryStore } from './diarystore.js';
 import { lookQueue } from './lookqueue.js';
 import { listSaves, readBlob as readBlobOf, storedBlob as storedBlobOf } from './saves.js';
@@ -151,7 +151,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
   }
   // A place of a read save into its career: { id, tip }, or { full } when there is no room for it, or null.
   async function keepPlace(p, at) {
-    for (const s of p.seasons) if (s.over && !s.whole) log(`page: career diary: a season kept with a gap in its table (league ${s.comp[0]}, ${s.y})`);
+    for (const s of p.seasons) if (!s.whole && settled(s, p.g)) log(`page: career diary: a season kept with a gap in its table (league ${s.comp[0]}, ${s.y})`);
     if (!p.seasons.length) return null;
     const fresh = careerId(p.place, p.seasons[0].mark), keys = p.seasons.map((s) => keyOf(s.y, s.mark));
     for (const id of new Set([findCareer(known2(), p)?.id ?? fresh, fresh])) {

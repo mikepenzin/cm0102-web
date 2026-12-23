@@ -189,7 +189,8 @@ break of more than 60 days. Each read one and two seasons later gives the same a
 
 **When a season is first stored:** at once when the final table holds the manager's club at the place of the finish and
 has every place from 1 to the last. If it doesn't, the look waits only until the season is settled, then stores it with
-the table as it is, and logs it. A gap at that point is there for good, so its mark is as steady as any (C239).
+the table as it is, and logs it. A gap at that point is there for good, so its mark is as steady as any (C239). While the
+club has no row in the table at all, the season waits longer: point 23.
 
 **Size,** measured on made-up seasons of 25 players:
 
@@ -835,6 +836,16 @@ leagues in one season (both are in the unit tests), and an iPhone.
     under the conditions of point 18a (C266). In any other league, a place of the autumn that the final table doesn't have
     gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
     rules keep one table and finish once, at the end.
+23. **A finish before its table** (C276, found in real saves). The finish is written when the league's own table is complete
+    (0x689b3d, 0x689b93). The final table goes into the club history only when every later stage is over too, and then the
+    tables of all its stages in one go (`League::update_for_date` 0x6849aa to 0x6849fa, `Club_History::record_comp_season`
+    0x442e80, its stages 0x44304a to 0x443073). So Argentina's finish of December has no table until May or June, and a
+    league with play-offs has none until they are over. The mark is made from the table: read in between, the career came
+    twice. Now such a season is not kept yet, nor any after it. When the league begins its new season its old table can't
+    come any more: that is by 1 August (Argentina, 0x66791f), so a season still without one on 1 October is kept as it
+    is (Poland's second division, in some games). In the first winter there may be no part `club league history.tmp`:
+    that is no table yet, not a broken save. Other marks: Croatia's and Poland's seasons without a finish are made from
+    the table itself, so they can't be early.
 
 **The screens (S4 and S6):**
 
