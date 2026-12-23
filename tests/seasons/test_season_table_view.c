@@ -4,7 +4,7 @@
  * - the first update of any league after a table screen restores all leagues: a play-off can read the rows of a division
  *   whose own update comes later that day.
  * - a loaded league or group: the save has the rows in the view's order and not the view (+0xad 0). They go back; rows that
- *   are in order are not written.
+ *   are in order are not written, nor a league whose places no sort has written.
  * ctest season_table_view. */
 #include "win.h"
 #include "season_names.h"
@@ -28,6 +28,7 @@ static int failures;
 #define TABLE 0x22000u
 #define OBJECTS 0x23000u
 #define OTHER 0x24000u
+#define POSITIONS 0x25000u
 #define ROW 0x3bu
 #define N 10
 
@@ -48,13 +49,17 @@ static void make(uint32_t view)
         int place = away[i];
         memset(g_mem + row, 0x40 + place, ROW);
         g_mem[row + 4] = (uint8_t)place;
+        g_mem[row + 0x11] = 5;                                          /* played */
+        wr32(g_mem, row + 9, POSITIONS + 0x40u * (uint32_t)i);          /* the place after each match */
+        memset(g_mem + POSITIONS + 0x40u * (uint32_t)i, 0x30, 0x40);
+        g_mem[POSITIONS + 0x40u * (uint32_t)i + 4] = (uint8_t)place;
     }
 }
 
 static int in_order(const uint8_t *t)
 {
     for (int i = 0; i < N; i++)
-        if (t[ROW * i] != 0x40 + i || t[ROW * i + 4] != i || t[ROW * i + ROW - 1] != 0x40 + i) return 0;
+        if (t[ROW * i] != 0x40 + i || t[ROW * i + 4] != i || t[ROW * i + ROW - 1] != 0x40 + i || t[ROW * i + 0x11] != 5) return 0;
     return 1;
 }
 
@@ -96,6 +101,18 @@ int main(void)
     make(0);
     g_mem[TABLE + ROW * 3 + 4] = 0;
     CHECK(!season_table_view_loaded(LEAGUE) && g_mem[TABLE + ROW * 3 + 8] == 0x45, "a loaded league with a place twice changes");
+    make(0);
+    g_mem[POSITIONS + 0x40 * 3 + 4] = 0;
+    CHECK(!season_table_view_loaded(LEAGUE) && same_as_view(), "a loaded league that is never sorted changes (Spanish Lower Division)");
+    make(0);
+    for (int i = 0; i < N; i++) g_mem[TABLE + ROW * (uint32_t)i + 0x11] = 0;
+    CHECK(!season_table_view_loaded(LEAGUE) && same_as_view(), "a loaded league that has not played changes");
+    make(0);
+    wr32(g_mem, TABLE + 9, 0);
+    CHECK(!season_table_view_loaded(LEAGUE) && same_as_view(), "a loaded league with no places after each match changes");
+    make(0);
+    wr32(g_mem, TABLE + 9, 0);
+    CHECK(season_table_view_loaded_group(LEAGUE) == 1 && in_order(g_mem + TABLE), "a loaded group keeps the view of the save");
     make(0);
     wr16(g_mem, LEAGUE + 0x3e, 0);
     CHECK(!season_table_view_loaded(LEAGUE), "a loaded league of no rows");

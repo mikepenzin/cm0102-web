@@ -33,6 +33,8 @@
 #define COMP_TABLE 0xb1u
 #define ROW_SIZE 0x3bu
 #define ROW_PLACE 4u
+#define ROW_POSITIONS 9u
+#define ROW_PLAYED 0x11u
 #define MAX_ROWS 64
 
 static int readable(uint32_t p) { return rt_readable(p); }
@@ -72,7 +74,34 @@ int season_table_view_restore(uint32_t league)
     return moved;
 }
 
-int season_table_view_loaded(uint32_t league) { return readable(league) ? rows_back(league) : 0; }
+/* A sort for the overall view writes a row's place twice: at +4, and as its place after its last match (+9, a byte a match,
+ * 0x682af1..0x682b0f). A league that nothing sorts has only the first, from the making of its table, and its rows are in
+ * another order all season (the Spanish Lower Division). 1 when the rows that have played have both, and one has played. */
+static int sorted_overall(uint32_t league, int positions)
+{
+    uint32_t table = rd32(g_mem, league + COMP_TABLE);
+    int n = (int16_t)rd16(g_mem, league + COMP_CLUBS), some = 0;
+    if (!readable(table) || n < 2 || n > MAX_ROWS) return 0;
+    for (int i = 0; i < n; i++) {
+        uint32_t row = table + (uint32_t)i * ROW_SIZE, at = rd32(g_mem, row + ROW_POSITIONS);
+        int played = (int8_t)g_mem[row + ROW_PLAYED];
+        if (played <= 0) continue;
+        if (positions && (!readable(at) || g_mem[at + (uint32_t)played - 1] != g_mem[row + ROW_PLACE])) return 0;
+        some = 1;
+    }
+    return some;
+}
+
+int season_table_view_loaded(uint32_t league)
+{
+    return readable(league) && sorted_overall(league, 1) ? rows_back(league) : 0;
+}
+
+/* The load of a group does not read the places after each match, so only +4 counts. */
+int season_table_view_loaded_group(uint32_t group)
+{
+    return readable(group) && sorted_overall(group, 0) ? rows_back(group) : 0;
+}
 
 void season_table_view_restore_all(void)
 {

@@ -7,8 +7,9 @@
 /* The rows back in the league's order, and the view overall. 1 when they were in a view's order. */
 int season_table_view_restore(uint32_t league);
 
-/* After the load of a league or a group. 1 when the save held the rows in a view's order. */
+/* After the load of a league, or of a group. 1 when the save held the rows in a view's order. */
 int season_table_view_loaded(uint32_t league);
+int season_table_view_loaded_group(uint32_t group);
 
 /* As above for every league of the game: before the season change. */
 void season_table_view_restore_all(void);

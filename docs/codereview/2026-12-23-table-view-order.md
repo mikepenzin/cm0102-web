@@ -51,6 +51,10 @@ a test build had already put right while saving.
 - Main draws the right clubs from that save too: with view 0 the club records (0x447430, called at 0x684abc) sort the league at the
   first daily update after the load. As the reviewer found, that comes after the draw (0x6849e0) in the same update, so only a save
   made on the day of the draw goes wrong. The comment in the code says so now. I did not make main fail in a game.
+- My check of ordinary saves with all nations showed one league that moved although nobody looked: the Spanish Lower Division, which
+  nothing sorts, so its place bytes are those of the making of its table. A league now goes back only when each row's place is also its
+  place after its last match (+9, written by the same sort, 0x682b0f). A group's load does not read +9, so a group needs only to have
+  played; no group moved in those saves.
 - After a split the place byte is right too: the same sort writes it (0x682aee), with the split's own compare.
 - `docs/faults/faults.tsv`: main is merged in.
 

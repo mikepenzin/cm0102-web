@@ -144,5 +144,5 @@ RT_WRAP(0068b720, league_stage_load)
 {
     uint32_t obj = cpu.ecx;
     o_0068b720();
-    if (!rt_unwinding) season_table_view_loaded(obj);
+    if (!rt_unwinding) season_table_view_loaded_group(obj);
 }
