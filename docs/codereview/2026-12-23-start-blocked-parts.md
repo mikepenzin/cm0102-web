@@ -145,6 +145,16 @@ Not run: Firefox, Safari, a phone; cloud-check, online-check; Join and the edito
 - Severity: P2 (the case of C273). How sure: run.
 - Fix: `savesLineHtml()` there, and then not a second time in the text above. A step in notkept-check that ends the game both ways.
 
+### Fix agent answer
+
+Taken. Fixed in 2cc3bc86. The box says where the saves are once, beside its buttons (`savesLineHtml`), and no longer in the text above.
+With the storage refused and nothing at risk it does not say that saves stay either. notkept-check ends the game both ways (failed first).
+
+The other places that said so without asking, found in the look the orchestrator asked for: Settings, Account (the line without Cloud
+Saves, Sign out, Delete account and its question, a save too large for the cloud) and Cloud Saves paused. Each now gives the "NOT
+saved" line while that is so. Delete account mattered most: the cloud can hold the only stored copy (a step in notkept-check). Left as
+it is: "Your saves stay in this browser" in the list of what the free plan has, a description of the plan.
+
 ## C409: The move card's "Go to …" leaves without a question, and the save is gone
 
 - Where: `web/loader.js:433`, `goThere`: `leaving = true; location.href = to`. `leaving` also turns off the browser's own question. It does not go through `goWhenKept`.
@@ -153,12 +163,25 @@ Not run: Firefox, Safari, a phone; cloud-check, online-check; Join and the edito
 - Severity: P2 (a lost save; few players, but the ones this branch is for). How sure: run for the first, read for the second.
 - Fix: `const goThere = () => goWhenKept(() => { location.href = to; })`. Case 4 of notkept-check already stands at the old address: a save and a click there show it.
 
+### Fix agent answer
+
+Taken. Fixed in 2cc3bc86, through `leaveStored`, so a write still on its way is waited for first. As the game may be in play there, the
+question also has "Stay here this time". notkept-check, case 4: a save, Go to, stay, Go to again, go on (failed first).
+Other places that leave by themselves: they run before the engine, go through `goWhenKept` or `leaveStored`, or (signing in, the
+admin's test switches in Help) leave the browser's own question on.
+
 ## C410: "The save did not reach this browser's storage" when it did
 
 - Where: `web/loader.js:1782`. With the vault on, `folderWrote` gives false for every failed write of the user folder, so the toast comes, although that folder then holds no saves, only settings and the like.
 - Shown, real JSPI engine, only the folder's write failing: the toast "The save did not reach this browser's storage", then "Saved in this browser". The save is in the vault.
 - Severity: P3 (main does the same; a write that fails for the folder and not for the vault is rare; the false word is on the careful side). How sure: run, with the failure put in by hand.
 - Fix: with the vault on, only the log, or a text about settings.
+
+### Fix agent answer
+
+Taken. Fixed in 2cc3bc86: with the vault on the message is "Your settings and tactics did not reach this browser's storage" (ten
+languages). notkept-check marks the page's vault active over the stand-in engine and fails the folder's write; that is not the real
+engine, and this step was written after the fix.
 
 ## Small points (no answer needed)
 
