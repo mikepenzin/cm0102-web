@@ -1391,6 +1391,9 @@ nothing.
   that turns out to be of another career gives way to the next.
 - **Hidden attributes** are never counted. An opened player lists those of the game's own option Hidden attributes column when
   it is on, without the two of the person (Adaptability and Loyalty).
+- **Show attributes as: Hidden** (`attribute_display`) hides them here too: no attribute, no sum, no better and worse, and no
+  sorting by them; value, wage, age, contract and who came and went stay. Stars are numbers here, as in the rest of Squad Hub.
+- **On a phone** the choices are one line with Choose others until they are opened, so that the players come first.
 - **On an iPhone or iPad** a save that is only in the game's memory is not copied for this: the tab says that it is not stored yet.
 - **Tests:** `test/squadchange.test.js`, `hub-progress.spec.ts`, in the browser `test/progress-check.mjs`.
 
@@ -1889,7 +1892,9 @@ A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `scree
 - its panel beside the others: `<div id="editor-<tab>" role="tabpanel" aria-labelledby="editor-tab-<tab>" data-app hidden>`.
 
 `editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width, and takes it
-away at another tab, another file and Close. So a screen lives within one open file. `web/app/src/sample/hub-sample.ts` is one.
+away at another tab, another file and Close. So a screen lives within one open file. `showPlayer(row)` opens a player's
+form in Players, and Back there leads to the tab that called it: the screen is made again, so it keeps its own place (a
+variable of its module). `web/app/src/sample/hub-sample.ts` is one.
 
 ### The budget
 

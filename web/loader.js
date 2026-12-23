@@ -2596,8 +2596,14 @@ function runEngine(files, info) {
       progressPart = {
         book: createSquadBook({ files: () => hub.saves(), saving: () => crumbs.saving(), log,
           blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readBlob(FS, path)) }),
-        // The game's own option Hidden attributes column, as settings.txt has it now.
-        hiddenOn: () => { try { return featureAccess('hidden-attributes').state !== 'locked' && optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' })).hidden_attributes === 'on'; } catch { return false; } },
+        // What the game shows of the attributes by its own options, as settings.txt has them now (an option still locked for this
+        // player runs at its default). Stars are numbers here, as in the rest of Squad Hub.
+        attributes: () => {
+          let o = {};
+          try { o = optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' })); } catch { /* none yet: the defaults */ }
+          const on = (feature, option, value) => o[option] === value && featureAccess(feature).state !== 'locked';
+          return on('attribute-display', 'attribute_display', 'hidden') ? 'none' : on('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual';
+        },
       };
       const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,

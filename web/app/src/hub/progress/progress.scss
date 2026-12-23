@@ -23,7 +23,9 @@ select, input { font: inherit; font-size: 16px; min-width: 0; width: 100%; heigh
   [aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
 }
 .cols, .line { display: grid; grid-template-columns: minmax(0, 1.5fr) 72px minmax(0, 2.6fr) 150px 150px 74px 16px; gap: 0 14px; align-items: center; text-align: left; }
-.cols { padding: 0 12px 2px; color: var(--muted); font-size: 12px; span:nth-child(n+4) { text-align: right; } }
+:host(.plain) .line, .cols.plain { grid-template-columns: minmax(0, 1fr) 190px 190px 74px 16px; }
+.cols { padding: 0 12px 2px; color: var(--muted); font-size: 12px; span:nth-child(n+4) { text-align: right; } &.plain span:nth-child(n+2) { text-align: right; } }
+.fold, .file { display: none; }
 :host(pg-row) { border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 4px; }
 :host(pg-row.on) { border-color: var(--accent); }
 .line { width: 100%; height: auto; min-height: 46px; padding: 6px 12px; background: none; border: 0; font-weight: 400; white-space: normal;
@@ -49,11 +51,14 @@ h4 { margin: 14px 0 4px; font-size: 13px; color: var(--muted); text-transform: u
 @media (pointer: coarse) { select, input, .tools select, .chips button { height: 44px; } }
 @media (max-width: 760px) {
   .pick { grid-template-columns: auto minmax(0, 1fr); align-items: center;
+    &.folded { display: none; }
+    .file { display: block; grid-column: 2; overflow-wrap: anywhere; font-size: 12px; }
     label { display: contents; } .to { display: none; } .squad > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .squad select { grid-column: 1 / -1; }
   }
   .tools label { margin: 0; width: 100%; } .tools select { flex: 1; }
+  .fold { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .cols { display: none; }
-  .line { grid-template-columns: minmax(0, 1fr) auto 14px; gap: 3px 10px; padding: 9px 12px; align-items: baseline; }
+  .line, :host(.plain) .line { grid-template-columns: minmax(0, 1fr) auto 14px; gap: 3px 10px; padding: 9px 12px; align-items: baseline; }
   .who { grid-area: 1 / 1; b { display: inline; margin-right: 6px; } }
   .sum { grid-area: 1 / 2; text-align: right; }
   .chev { grid-area: 1 / 3; }

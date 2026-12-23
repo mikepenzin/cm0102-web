@@ -2247,4 +2247,7 @@ export default {
   "{n} month": {"one":"{n} maand","other":"{n} maanden"},
   "{n} day": {"one":"{n} dag","other":"{n} dagen"},
   "{n} other attribute did not change.": {"one":"{n} ander attribuut veranderde niet.","other":"De andere {n} attributen veranderden niet."},
+  "{from} to {to}": "{from} tot {to}",
+  "Choose others": "Andere kiezen",
+  "Your game options hide the attributes, so they are hidden here too.": "Je spelopties verbergen de attributen, dus ook hier zijn ze verborgen.",
 };

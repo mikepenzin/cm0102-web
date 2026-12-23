@@ -2247,4 +2247,7 @@ export default {
   "{n} month": {"one":"{n} måned","other":"{n} måneder"},
   "{n} day": {"one":"{n} dag","other":"{n} dage"},
   "{n} other attribute did not change.": {"one":"{n} anden egenskab ændrede sig ikke.","other":"De andre {n} egenskaber ændrede sig ikke."},
+  "{from} to {to}": "{from} til {to}",
+  "Choose others": "Vælg andre",
+  "Your game options hide the attributes, so they are hidden here too.": "Dine spilindstillinger skjuler egenskaberne, så de er også skjult her.",
 };

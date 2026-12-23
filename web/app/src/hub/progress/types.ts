@@ -24,5 +24,7 @@ export interface Book {
 }
 export interface ProgressPart {
   readonly book: Book;
-  hiddenOn(): boolean;                 // the game's own option Hidden attributes column is on
+  // What the game's own options show of the attributes: none (Show attributes as: Hidden), the usual ones, or some hidden ones
+  // too (Hidden attributes column).
+  attributes(): 'none' | 'usual' | 'more';
 }

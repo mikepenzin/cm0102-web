@@ -134,6 +134,13 @@ const hidden = () => inPage('the hidden attributes option', LAPTOP, { settings: 
   const more = await says(p, 'pg-row .details', /Consistency/);
   check('hidden attributes, marked, when the game shows them too', /Consistency\s*Hidden/i.test(more) && !/Current Ability|Potential|Loyalty/i.test(more), more);
 });
+const none = () => inPage('attributes hidden in the game', LAPTOP, { settings: 'attribute_display = hidden\nhidden_attributes = on\n' }, async (p) => {
+  await tab(p);
+  await p.click('pg-row .line >> nth=0');
+  await says(p, 'pg-row .details', /Contract/);
+  const all = await text(p, '#editor-progress');
+  check('no attribute and no sum of them while the game hides them', /Your game options hide the attributes/.test(all) && !/better|worse|Pace|Consistency|10 →|[+−]\d/.test(all) && /£4\.0m/.test(all), all.slice(0, 500));
+});
 const alone = () => inPage('a career with one save', LAPTOP, { saves: [ALONE], on: ALONE }, async (p) => {
   await tab(p);
   check('a career with one save says what to do', /There is no second save of this career yet\./.test(await says(p, '#editor-progress .box', /second/)), await text(p, '#editor-progress'));
@@ -151,10 +158,16 @@ const open = () => inPage('open to everyone', LAPTOP, { who: 'open' }, async (p)
 const phone = () => inPage('a phone', PHONE, { stored: true }, async (p) => {
   await p.tap('#editor-tab-progress');
   check('a phone: the players', /32 players compared/.test(await says(p, '#editor-progress .tot', /32/)), await text(p, '#editor-progress'));
+  const fold = await text(p, '.fold');
+  check('a phone: the pair in one line, the players in view', /^14 Jul 2001 to 10 Jul 2002 · My squad Choose others$/.test(fold) && await p.evaluate(() => document.querySelector('pg-row').getBoundingClientRect().bottom < innerHeight) && !(await p.isVisible('#pg-then')), fold);
+  await p.tap('#pg-change');
+  check('its button opens the choices, the first of them in focus', await until(p, () => document.activeElement?.id === 'pg-then') && await p.isVisible('#pg-players'));
+  const wage = p.locator('pg-row .wage-line');
   check('the choices have their names for a screen reader', (await Promise.all(['Then', 'Now', 'Players', 'Sort by'].map((n) => p.locator('#editor-progress').getByRole('combobox', { name: n, exact: true }).count()))).every((n) => n === 1));
   await p.tap('pg-row .line >> nth=0');
   check('a tap opens a player', /10 → 13/.test(await says(p, 'pg-row .details', /→/)));
   const out = await wider(p);
+  check('an opened player shows his wage on a phone', await wage.isVisible());
   check('nothing sticks out', out.length === 0, out);
   const low = await p.evaluate(() => [...document.querySelectorAll('#editor-progress button, #editor-progress select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 40; }).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().height)}`).slice(0, 5));
   check('what is tapped is tall enough', low.length === 0, low);
@@ -173,9 +186,12 @@ const wider = (p) => p.evaluate(() => {
 const fits = (lang) => () => inPage(`a phone in ${lang}`, PHONE, { stored: true, lang }, async (p) => {
   await p.tap('#editor-tab-progress');
   await says(p, '#editor-progress .tot', /32/);
+  const fold = await wider(p);
+  await p.tap('#pg-change');
+  await p.waitForSelector('#pg-then');
   await p.tap('pg-row .line >> nth=0');
   await p.waitForSelector('pg-row .details');
-  const list = await wider(p);
+  const list = [...fold, ...await wider(p)];
   await p.tap('#pg-show-moves');
   await p.waitForSelector('#editor-progress .move');
   const all = [...list, ...await wider(p)];
@@ -208,8 +224,9 @@ const notStored = () => inPage('a phone, a save not stored yet', PHONE, {}, asyn
   check('a phone does not copy a save that is only in the game', /not here any more, or it is not stored yet/.test(await says(p, '#editor-progress [role="alert"]', /stored/)), await text(p, '#editor-progress'));
 });
 
-const only = process.argv[2];                    // one part alone: its place, 0 to 3
-for (const group of [[legend, phone, hidden], [alone, () => locked('free', 'a Free player', /Become a Club Legend/), () => locked('out', 'signed out', /Sign in/)], [open, notStored, sweep], ['de', 'fr', 'nl'].map(fits)].filter((_, i) => only === undefined || i === Number(only))) await Promise.all(group.map((f) => f()));
+const only = process.argv[2];                    // one part alone: its place, 0 to 4
+const parts = [[legend, phone], [hidden, none, alone], [() => locked('free', 'a Free player', /Become a Club Legend/), () => locked('out', 'signed out', /Sign in/), open], [notStored, sweep], ['de', 'fr', 'nl'].map(fits)];
+for (const [i, group] of parts.entries()) if (only === undefined || i === Number(only)) await Promise.all(group.map((f) => f()));
 await browser.close();
 await site.close?.();
 console.log(ok ? 'progress check: all ok' : 'progress check: FAILED');

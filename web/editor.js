@@ -640,6 +640,8 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const screenOf = (which) => buttonOf(which)?.dataset.screen ?? null;       // the Angular screen of a tab; null: drawn here
   const panelOf = (which) => $(buttonOf(which).getAttribute('aria-controls'));
   let screenOn = null;                                // the panel with an Angular screen in it
+  // A player whose form an Angular tab opened: { pane, row }. Back in the form leads to that tab.
+  let cameFrom = null;
   function closeScreen() { if (screenOn) screens.close(screenOn); screenOn = null; }
   function setPane(which, show = true) {
     closeScreen();
@@ -652,8 +654,10 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       body.classList.remove('detail');
     }
     pane = which;
+    cameFrom = null;
     clearTimeout(timer);                              // a search typed in Players does not fill the list behind the Scout
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
+    buttonOf(pane).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // on a phone the row scrolls
     const players = pane === 'players', screen = screenOf(pane);
     dialog.querySelector('.ed-search').hidden = !players;
     dialog.querySelector('.ed-filters').hidden = !players;
@@ -961,6 +965,12 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     body.classList.add('detail');
     form.scrollTop = 0;
     form.querySelector('.ed-back').onclick = () => { body.classList.remove('detail'); current = null; if (pane === 'scout') runScout(); else results(); };
+    if (row !== null && cameFrom?.row === row) {
+      const back = form.querySelector('.ed-back'), to = cameFrom.pane;
+      back.classList.add('to-tab');
+      back.textContent = `← ${buttonOf(to).textContent}`;
+      back.onclick = () => setPane(to);
+    }
     if (row === null) {
       form.onchange = null;                           // the form is the one of the player shown before: not his any more
       $('editor-reset').onclick = () => show(null);
@@ -1240,7 +1250,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     // The account changed (account.js): the Scout's matches for the account as it is now.
     redraw() { if (dialog.open && hub.model && !screenOf(pane)) drawPane(); },
     // A player's form, in the tab Players: for a tab that names him (hub.showPlayer).
-    showPlayer(row) { if (!hub.model) return; if (pane !== 'players') setPane('players'); show(row); },
+    showPlayer(row) { if (!hub.model) return; const from = screenOf(pane) ? pane : null; if (pane !== 'players') setPane('players'); cameFrom = from && { pane: from, row }; show(row); },
     open() { openModal(dialog); say(''); showHome(); },
   };
 }

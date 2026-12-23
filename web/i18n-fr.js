@@ -2247,4 +2247,7 @@ export default {
   "{n} month": {"one":"{n} mois","many":"{n} mois","other":"{n} mois"},
   "{n} day": {"one":"{n} jour","many":"{n} jours","other":"{n} jours"},
   "{n} other attribute did not change.": {"one":"{n} autre attribut n'a pas changé.","many":"Les {n} autres attributs n'ont pas changé.","other":"Les {n} autres attributs n'ont pas changé."},
+  "{from} to {to}": "du {from} au {to}",
+  "Choose others": "Changer",
+  "Your game options hide the attributes, so they are hidden here too.": "Les options de votre jeu cachent les attributs : ils sont donc cachés ici aussi.",
 };

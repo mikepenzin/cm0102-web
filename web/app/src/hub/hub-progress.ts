@@ -1,6 +1,6 @@
 // The Progress tab of Squad Hub: the players of a club or of a Short List in two saves of one career, what they won and
 // lost, who joined and who left (web/README.md, "Progress between saves"). It reads through page.progress and writes nothing.
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { t, tn } from '../texts';
@@ -26,21 +26,25 @@ const both = (c: Change): c is Both => c.status === 'stayed';
       <cm-locked [feature]="KEY" />
     } @else {
       @if (saves().length) {
-        <div class="pick">
+        @if (folded()) {
+          <p class="fold"><span>{{ t('{from} to {to}', { from: w.day(before()!.date), to: w.day(facts()!.date) }) }} · {{ whose() }}</span>
+            <button type="button" id="pg-change" (click)="unfold()">{{ t('Choose others') }}</button></p>
+        }
+        <div class="pick" [class.folded]="folded()">
           <label><span>{{ t('Then') }}</span><select id="pg-then" (change)="choose('older', $event)">
             @if (!older()) { <option value="" selected>{{ t('Choose a save') }}</option> }
             @for (s of saves(); track s.path) { <option [value]="s.path" [selected]="s.path === older()" [disabled]="!s.date || s.path === newer()" data-raw>{{ w.save(s) }}</option> }
-          </select></label>
+          </select><small class="file" aria-hidden="true" data-raw>{{ file(older()) }}</small></label>
           <span class="to" aria-hidden="true" data-raw>→</span>
           <label><span>{{ t('Now') }}</span><select id="pg-now" (change)="choose('newer', $event)">
             @if (!newer()) { <option value="" selected>{{ t('Choose a save') }}</option> }
             @for (s of saves(); track s.path) { <option [value]="s.path" [selected]="s.path === newer()" [disabled]="!s.date || s.path === older()" data-raw>{{ w.save(s) }}</option> }
-          </select></label>
+          </select><small class="file" aria-hidden="true" data-raw>{{ file(newer()) }}</small></label>
           @if (facts(); as f) {
-            <label class="squad"><span>{{ t('Players') }}</span><select id="pg-players" (change)="who.set(value($event))">
+            <label class="squad"><span>{{ t('Players') }}</span><select id="pg-players" (change)="who.set(value($event)); folded.set(false)">
               @for (m of f.managers; track m.place) {
-                @if (m.club >= 0) { <option [value]="'m' + m.place" [selected]="who() === 'm' + m.place">{{ f.managers.length > 1 ? t('Squad of {name}', { name: m.name }) : t('My squad') }}</option> }
-                @if (m.list.length) { <option [value]="'l' + m.place" [selected]="who() === 'l' + m.place">{{ f.managers.length > 1 ? t('Short List of {name}', { name: m.name }) : t('My Short List') }}</option> }
+                @if (m.club >= 0) { <option [value]="'m' + m.place" [selected]="who() === 'm' + m.place">{{ squadOf(m.name) }}</option> }
+                @if (m.list.length) { <option [value]="'l' + m.place" [selected]="who() === 'l' + m.place">{{ listOf(m.name) }}</option> }
               }
               <option value="club" [selected]="who() === 'club'">{{ t('Another club') }}</option>
             </select></label>
@@ -71,7 +75,8 @@ const both = (c: Change): c is Both => c.status === 'stayed';
               }
             </div>
           } @else {
-            <p class="tot">{{ w.span(r.days) }} · {{ stayed() }}: <b class="up">{{ better() }}</b>, <b class="dn">{{ worse() }}</b>@if (moves()) { · {{ moves() }} }<cm-badge [feature]="KEY" /></p>
+            <p class="tot">{{ w.span(r.days) }} · {{ stayed() }}@if (numbers) {: <b class="up">{{ better() }}</b>, <b class="dn">{{ worse() }}</b>}@if (moves()) { · {{ moves() }} }<cm-badge [feature]="KEY" /></p>
+            @if (!numbers) { <p class="small">{{ t('Your game options hide the attributes, so they are hidden here too.') }}</p> }
             @if (thenAt()) { <p class="small">{{ thenAt() }}</p> }
             <div class="tools">
               <div class="chips" role="group" [attr.aria-label]="t('Show')">
@@ -80,14 +85,14 @@ const both = (c: Change): c is Both => c.status === 'stayed';
               @if (show() !== 'moves') {
                 <label>{{ t('Sort by') }} <select id="pg-sort" (change)="sort.set(value($event))">
                   @for (s of sorts(); track s[0]) { <option [value]="s[0]" [selected]="sort() === s[0]">{{ s[1] }}</option> }
-                  <optgroup [label]="t('One attribute')">@for (k of attributes(); track k) { <option [value]="'a' + k" [selected]="sort() === 'a' + k">{{ w.attribute(k) }}</option> }</optgroup>
+                  @if (numbers) { <optgroup [label]="t('One attribute')">@for (k of attributes(); track k) { <option [value]="'a' + k" [selected]="sort() === 'a' + k">{{ w.attribute(k) }}</option> }</optgroup> }
                 </select></label>
               }
             </div>
             @if (show() !== 'moves') {
               @if (rows().length) {
-                <div class="cols" aria-hidden="true"><span>{{ t('Player') }}</span><span>{{ t('Change') }}</span><span>{{ t('What changed most') }}</span><span>{{ t('Value') }}</span><span>{{ t('Wage a week') }}</span><span>{{ t('Age') }}</span><span></span></div>
-                @for (c of rows().slice(0, limit()); track c.row) { <pg-row [change]="c" [clubs]="r.clubs" [extra]="hidden()" [open]="at() === c.row" (toggle)="at.set(at() === c.row ? null : c.row)" /> }
+                <div class="cols" [class.plain]="!numbers" aria-hidden="true"><span>{{ t('Player') }}</span>@if (numbers) { <span>{{ t('Change') }}</span><span>{{ t('What changed most') }}</span> }<span>{{ t('Value') }}</span><span>{{ t('Wage a week') }}</span><span>{{ t('Age') }}</span><span></span></div>
+                @for (c of rows().slice(0, limit()); track c.row) { <pg-row [change]="c" [clubs]="r.clubs" [numbers]="numbers" [extra]="extra" [open]="at() === c.row" (toggle)="at.set(at() === c.row ? null : c.row)" /> }
                 @if (rows().length > limit()) { <button type="button" id="pg-more" (click)="limit.set(limit() + STEP)">{{ t('Show more') }}</button> }
               } @else { <p class="small">{{ t('No player here.') }}</p> }
             }
@@ -114,13 +119,15 @@ export class HubProgress {
   private readonly account = inject(Account);
   private readonly part = this.page.progress;
   private readonly hub = inject(Hub);
+  private readonly injector = inject(Injector);
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly locked = computed(() => this.account.access(KEY).state === 'locked');
   protected readonly saves = signal<SaveRow[]>([]);
   protected readonly older = signal('');
   protected readonly newer = signal('');
   protected readonly facts = signal<Facts | null>(null);  // of the newer save
-  private readonly before = signal<Facts | null>(null);   // of the older one
+  protected readonly before = signal<Facts | null>(null);   // of the older one
   protected readonly who = signal('');
   protected readonly club = signal('');
   protected readonly result = signal<Compared | null>(null);
@@ -128,11 +135,14 @@ export class HubProgress {
   protected readonly fail = signal<Fail | null>(null);
   protected readonly alone = signal(false);
   protected readonly show = signal<Show>('all');
-  protected readonly sort = signal('gain');
   protected readonly limit = signal(STEP);
   protected readonly at = signal<number | null>(null);
   protected readonly unsaved = computed(() => this.hub.changes() > 0);
-  protected readonly hidden = signal(this.part.hiddenOn());
+  protected readonly numbers = this.part.attributes() !== 'none';        // the game's own options, as they are when the tab opens
+  protected readonly extra = this.part.attributes() === 'more';
+  protected readonly sort = signal(this.numbers ? 'gain' : 'value');
+  // On a phone the choices are one line until the player wants others: the players come first.
+  protected readonly folded = signal(false);
 
   protected readonly names = computed(() => {
     const word = this.club().trim().toLowerCase(), f = this.facts();
@@ -159,8 +169,8 @@ export class HubProgress {
     const n = (key: string): number => this.groups().find((g) => g.key === key)?.list.length ?? 0;
     return [n('in') && tn(n('in'), { one: '{n} joined', other: '{n} joined' }), n('out') && tn(n('out'), { one: '{n} left', other: '{n} left' }), n('end') && tn(n('end'), { one: '{n} retired', other: '{n} retired' })].filter(Boolean).join(', ');
   });
-  protected readonly shows = computed<[Show, string][]>(() => [['all', t('All')], ['better', t('Better')], ['worse', t('Worse')], ['moves', t('Joined and left')]]);
-  protected readonly sorts = computed<[string, string][]>(() => [['gain', t('Attributes, most gained')], ['loss', t('Attributes, most lost')], ['value', t('Value, most gained')], ['wage', t('Wage, highest first')], ['age', t('Age, youngest first')], ['name', t('Name')]]);
+  protected readonly shows = computed<[Show, string][]>(() => [['all', t('All')], ...(this.numbers ? [['better', t('Better')], ['worse', t('Worse')]] as [Show, string][] : []), ['moves', t('Joined and left')]]);
+  protected readonly sorts = computed<[string, string][]>(() => [...(this.numbers ? [['gain', t('Attributes, most gained')], ['loss', t('Attributes, most lost')]] as [string, string][] : []), ['value', t('Value, most gained')], ['wage', t('Wage, highest first')], ['age', t('Age, youngest first')], ['name', t('Name')]]);
   protected readonly attributes = computed(() => (this.kept()[0]?.diff.attrs ?? []).map((_, k) => k).filter(w.isShown));
   protected readonly rows = computed(() => {
     const s = this.sort(), k = Number(s.slice(1)), show = this.show();
@@ -192,6 +202,19 @@ export class HubProgress {
       const scope = this.scope(), busy = this.busy();
       untracked(() => { if (!busy && scope && this.older() && this.newer() && this.before()) void this.compare(scope); });
     });
+  }
+
+  protected squadOf(name: string): string { return this.facts()!.managers.length > 1 ? t('Squad of {name}', { name }) : t('My squad'); }
+  protected listOf(name: string): string { return this.facts()!.managers.length > 1 ? t('Short List of {name}', { name }) : t('My Short List'); }
+  protected whose(): string {
+    const who = this.who(), m = this.facts()?.managers.find((x) => String(x.place) === who.slice(1));
+    return !m ? this.club() : who[0] === 'm' ? this.squadOf(m.name) : this.listOf(m.name);
+  }
+  // A name that a phone's select may cut, whole.
+  protected file(path: string): string { return this.saves().find((s) => s.path === path)?.name ?? ''; }
+  protected unfold(): void {
+    this.folded.set(false);
+    afterNextRender(() => this.el.querySelector<HTMLElement>('#pg-then')?.focus(), { injector: this.injector });
   }
 
   protected value(e: Event): string { return (e.target as HTMLInputElement | HTMLSelectElement).value; }
@@ -229,10 +252,12 @@ export class HubProgress {
       this.newer.set(pair?.newer ?? own.path);
       if (!pair) { this.alone.set(true); return; }
       await this.load(here);
+      if (here()) this.folded.set(this.result()?.why === null);
     });
   }
 
   protected choose(which: 'older' | 'newer', e: Event): void {
+    this.folded.set(false);
     this[which].set(this.value(e));
     this.alone.set(false);
     if (this.older() && this.newer()) void this.doing(() => t('Reading the two saves…'), (here) => this.load(here));

@@ -24,7 +24,7 @@ const SAVES: SaveRow[] = [['/user/now.sav', 2003], ['/user/then.sav', 2002], ['/
 const CLUBS: [number, string][] = [[1, 'Test Rovers'], [2, 'Other Town']];
 
 interface Fake { page: FakePage; asked: { one: string; two: string; scope: Scope }[]; started: unknown[]; unsaved: number; tell(what: Told): void }
-function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { older: string; newer: string } | null, why = null as Compared['why'], fail = null as Error | null, unread = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }], hidden = false } = {}): Fake {
+function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { older: string; newer: string } | null, why = null as Compared['why'], fail = null as Error | null, unread = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }], shows = 'usual' as ReturnType<ProgressPart['attributes']> } = {}): Fake {
   const page = fakePage(), ears = new Set<(what: Told) => void>();
   const f: Fake = { page, asked: [], started: [], unsaved: 0, tell: (what) => ears.forEach((x) => x(what)) };
   const facts = (path: string): Facts => ({ date: SAVES.find((s) => s.path === path)!.date!, managers, clubs: CLUBS });
@@ -32,7 +32,7 @@ function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { 
     saves: async () => (unread ? SAVES.map((s) => ({ ...s, date: null, managers: [], error: unread })) : SAVES), facts: async (p) => { if (fail) throw fail; return facts(p); }, start: async (...a) => { f.started.push(a); return pair; }, stop: () => {},
     compare: async (one, two, scope) => { f.asked.push({ one, two, scope }); return { older: one, newer: two, days: 365, why, list: why ? null : LIST, clubs: new Map(CLUBS) }; },
   };
-  const part: ProgressPart = { book, hiddenOn: () => hidden };
+  const part: ProgressPart = { book, attributes: () => shows };
   const hub = { on: (fn: (what: Told) => void) => { ears.add(fn); return () => ears.delete(fn); }, file: () => ({ kind: 'save', name: 'now.sav', model: {} }), changes: () => f.unsaved,
     managers: async () => managers.map((m) => ({ id: 100 + m.place, name: m.name, club: m.club })), manager: () => 100 + managers.at(-1)!.place } as unknown as HubPart;
   Object.defineProperty(page, 'hub', { value: hub });
@@ -71,10 +71,32 @@ describe('HubProgress', () => {
     off.el.querySelector<HTMLButtonElement>('pg-row .line')!.click(); await tick(off.f);
     expect(text(off.el)).not.toContain('Hidden');
     TestBed.resetTestingModule();
-    const { el, f } = await open(fake({ hidden: true }));
+    const { el, f } = await open(fake({ shows: 'more' }));
     el.querySelector<HTMLButtonElement>('pg-row .line')!.click(); await tick(f);
     expect(text(el.querySelector('.details ul'))).toContain('Corners Hidden10 → 14+4');
     expect(text(el.querySelector('pg-row .sum'))).toBe('+7');
+  });
+  it('no attribute anywhere while the game hides them', async () => {
+    const d = await open(fake({ shows: 'none' })), { el, f } = d;
+    expect(names(el)).toEqual(['Up Lad', 'Old Man', 'Same Boy']);
+    el.querySelector<HTMLButtonElement>('pg-row .line')!.click(); await tick(f);
+    expect(text(el)).toContain('Your game options hide the attributes, so they are hidden here too.');
+    expect(text(el.querySelector('pg-row'))).toBe('Up LadM CValue £1.0m → £3.0m £5,000Age 20 → 21▾Wage a week: £5,000Contract until 30 Jun 2004');
+    expect(el.querySelector('.details ul, .sum, .top, .up, .dn, #pg-show-better, #pg-show-worse, optgroup')).toBeNull();
+    expect(text(el)).not.toMatch(/Acceleration|better|worse|Attributes, most/);
+  });
+  it('a pair in one line first; choosing others opens the choices and stays', async () => {
+    const d = await open(fake()), { el, f } = d;
+    expect(text(el.querySelector('.fold'))).toBe('1 Jul 2002 to 1 Jul 2003 · My squadChoose others');
+    expect(el.querySelector('.pick')!.classList).toContain('folded');
+    el.querySelector<HTMLButtonElement>('#pg-change')!.click(); await tick(f);
+    expect(el.querySelector('.fold')).toBeNull();
+    expect(document.activeElement?.id).toBe('pg-then');
+    expect([...el.querySelectorAll('.file')].map(text)).toEqual(['then.sav', 'now.sav']);
+    await pick(d, '#pg-then', '/user/first.sav');
+    expect(el.querySelector('.pick')!.classList).not.toContain('folded');
+    TestBed.resetTestingModule();
+    expect((await open(fake({ why: 'career' }))).el.querySelector('.fold')).toBeNull();
   });
   it('filters and sorts', async () => {
     const d = await open(fake()), { el, f } = d;
