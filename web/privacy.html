@@ -56,8 +56,8 @@
   visit, a game started or loaded, a saved game, signed in, a member), which days you came back in the four weeks after
   your first visit, and the last day you opened each window; and for each day, how many times each window was opened,
   with no id. Nothing you type is sent for them. If you are signed in, the statistics count for your account, and the random id of the
-  browser (when you allowed them in it) is linked to it. If the game stops on an error, its message and the last lines of the game's log go to the
-  server too. If you are signed in, that error report is linked to your account and names the saved game you were
+  browser (when you allowed them in it) is linked to it. If the game stops on an error, its message, the last lines of the game's log and the version of
+  the site's page you had open go to the server too. If you are signed in, that error report is linked to your account and names the saved game you were
   playing (its file name). To find the cause of the error, the developer may open that saved game from your cloud saves
   (or, if there is none, the one you saved last before the error). It is used only for that, and the developer's
   copy is deleted afterwards. Without an account, no saved game and no name of one is sent. No IP address is kept.</p>
@@ -102,12 +102,14 @@
   <h2>Send to the developer (only when you press it)</h2>
   <p>After an error, and in Help, Send to the developer sends a report that you start yourself: the engine log of this
   visit (what the game wrote while it ran), the error's message, what you write in the box, the size of the page and the
-  device's memory as the browser tells them, your browser's name and system, and the engine's version. If you choose a
-  saved game in the dialog, that file goes too: it holds the game world and your manager's name as you typed it. (An
+  device's memory as the browser tells them, your browser's name and system, and the versions of the engine
+  and of the site's page. If you choose a saved game in the dialog, that file goes too: it holds the game world and your manager's name as you typed it. (An
   error report that the page sends by itself, with the statistics, is different: when you are signed in, it can lead the
   developer to open your cloud save, as Usage statistics above says.) With
   the statistics allowed, the browser's random id goes with the report, and when you are signed in, your account. No IP
-  address is kept. We use reports only to find and fix errors; they are not sold or given to anyone, and the report and
+  address is kept. One person can send 20 reports a day: when a report comes with neither the random id nor an account,
+  the server counts it by a scrambled form of the IP address, in its memory only, until the day ends. What you wrote in
+  a report that was not sent stays in your browser for up to a month, so that you can send it later. We use reports only to find and fix errors; they are not sold or given to anyone, and the report and
   its saved game are deleted after 90 days. When a report comes, the developer gets a short notice through a messaging
   service: the error's message, your browser's name and system, the game's engine version, whether you wrote a note,
   and the name and size of the saved game you sent. What you wrote, the log and the saved game itself stay on this site.</p>

@@ -11,7 +11,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
 import { fakeDataSet } from './fakes.mjs';
-import { careerSave } from './career-fake.mjs';
+import { CUP, FINISHES, OTHER, careerSave } from './career-fake.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -252,6 +252,60 @@ try {
     await p.click('#editor-close');
     check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));
     await ctx.close();
+  }
+  // Two leagues finished in one season at two clubs (one in November, one in May): both listed, each with its review.
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const { p, errors } = await pageWith(c, null);
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/Two clubs 2003-06-30.sav', new Uint8Array(b)),
+      Array.from(await careerSave({ finishes: [[310, 2001, 4, OTHER, CUP], ...FINISHES] })));
+    await p.click('#saves-open');
+    await p.click('#saves-list tr:has-text("Two clubs 2003-06-30.sav") button[data-review]');
+    await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+    const list = await p.$$eval('#review .rv-seasons li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ').trim()));
+    const heads = [];
+    for (const k of [1, 2]) {
+      await p.click(`#review .rv-seasons li:nth-child(${k + 1}) button`);
+      heads.push(await p.textContent('#review .rv-head .rv-big'));
+      await p.click('[data-review-back="seasons"]');
+    }
+    check('two leagues finished in one season: both listed, each opens its own review', list.filter((l) => l.startsWith('2001/02')).length === 2
+      && heads[0].startsWith('Juventus') && !heads[1].startsWith('Juventus') && heads.every((h) => h.endsWith('2001/02')), `${list.join(' | ')} -> ${heads.join(', ')}`);
+    await shot(p, 'two-leagues');
+    // Each of the two has a share link of its own.
+    await c.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const sent = [], own = [];
+    await c.route('**/api/shares?*', async (r) => {
+      sent.push(new URL(r.request().url()).searchParams.get('title'));
+      await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: `a1b2c3d4e5f6071${sent.length}`, url: `https://cm0102.app/s/a1b2c3d4e5f6071${sent.length}` }) });
+    });
+    for (const k of [1, 2]) {
+      await p.click(`#review .rv-seasons li:nth-child(${k + 1}) button`);
+      await p.click('#review [data-review-picture]');
+      await p.click('#review [data-review-share]');
+      await p.waitForFunction(() => /\/s\/a1b2/.test(document.getElementById('review-text')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+      own.push((await p.textContent('#review-text')).match(/\/s\/\w+/)?.[0]);
+      await p.click('[data-review-back="review"]');
+      await p.click('[data-review-back="seasons"]');
+    }
+    check('two leagues finished in one season: a share link for each club', sent.length === 2 && own[0] && own[1] && own[0] !== own[1], `${sent.join(' | ')} ${own.join(' ')}`);
+    // Retired players are gone from the save: the made-up save has 20 of Juventus's 70 league goals of 2001/02.
+    const last = async (sel) => { const e = await p.$(sel); return e ? (await e.textContent()).replace(/\s+/g, ' ').trim() : null; };
+    await p.click('#review .rv-seasons li:nth-child(2) button');
+    const line = await last('#review [data-unsure]'), note = await last('#review [data-unsure-players]');
+    check('an old season with players gone: the top scorer stays, marked not certain with the goals found, and the facts about players too',
+      /Del Piero, 20 goals/.test(await p.textContent('#review-body')) && /Not certain: .* 20 league goals, the club scored 70\./.test(line) && /are not certain\.$/.test(note), `${line} | ${note}`);
+    await shot(p, 'unsure');
+    await p.click('#review-close');
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/All there 2002-06-30.sav', new Uint8Array(b)), Array.from(await careerSave({ gf: 21 })));
+    await p.click('#saves-open').catch(() => {});
+    await p.click('#saves-list tr:has-text("All there 2002-06-30.sav") button[data-review]');
+    await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+    await p.click('#review .rv-seasons li:nth-child(2) button');
+    check('a season whose goals are all there: nothing about certain', /Del Piero, 20 goals/.test(await p.textContent('#review-body'))
+      && await last('#review [data-unsure]') === null && await last('#review [data-unsure-players]') === null);
+    check('two leagues: no page errors', errors.length === 0, errors.join(' | '));
+    await c.close();
   }
   // Early access: a player who has it not yet sees the locked line; a Club Legend the badge.
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });

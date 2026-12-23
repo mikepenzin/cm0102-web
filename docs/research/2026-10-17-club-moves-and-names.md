@@ -139,6 +139,6 @@ The original never gets past this case for an illness type: for other types add_
 - Slice 18: every list whose real count differs from the count of its class (`club_list` lines of the expected files), the MLS, the Belgian mapping of Q292, the Swedish, Finnish, Portuguese, Spanish and Turkish groups, Ligue 1 with 18 clubs from 2023/24 (the class takes 20, so two clubs of the pool fill it).
 - Slice 20: 3. Liga, the single Serie C, the second Greek group, Liga 3, Primera Federación.
 - Slice 21: the Scottish cup entrants, guests and pyramid play-off, and the academy sides of `eng-academy.tsv` (Q336): cup entrants, not divisions.
-- Wembley for a 2003 to 2006 start (slice 11 table 3): not in this slice.
+- Wembley for a 2003 to 2006 start (slice 11 table 3): not in this slice. Done on 22 December 2026: [note](2026-12-22-wembley-closed.md).
 - Slice 11c (`history-0.6.0/no-winner.tsv`): 10 of its 197 rows name a club of `missing.tsv` (Ersboda SK in six databases, Dalkurd FF in four). They become fillable only when the new club records come in.
 - Known test problem: the load check of `season_change_run.py` ("the save did not load and play on") presses Space about 400 times with no save; it passed once after 41 presses. It fails on main too (2026-10-18, 423ec0f): the game stays on the news screen after the Next Unread clicks. Not this slice.

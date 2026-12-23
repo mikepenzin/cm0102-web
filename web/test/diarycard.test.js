@@ -1,0 +1,94 @@
+// Tests of a career's picture and text to share (diarycard.js): what they say, what they leave out, and that every box
+// of the strip fits. Run: cd web && npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addLook, addPeople, careerView, keyOf, setNote } from '../diary.js';
+import { cardOf, careerText, careerTitle, createCareerShare, NO_YEARS, ONE_ROW, SHOWN, stripLayout } from '../diarycard.js';
+import { MARGIN, PICTURE } from '../sharing.js';
+import { BETIS, FA, LC, LEEDS, LIGA, look, people, PREM, results, season } from './diary-fake.mjs';
+
+const recOf = (seasons, name = 'Tom Hartley') => addLook(null, look(seasons, { name }), { at: Date.UTC(2026, 11, 20), day: '2026-12-20' }).rec;
+const viewOf = (seasons, name) => careerView(recOf(seasons, name));
+const champions = (y, more = []) => season(y, { pos: 1, seed: y, res: results(25, { won: [PREM, ...more] }) });
+const long = (n) => Array.from({ length: n }, (_, i) => season(2001 + i, { seed: i }));
+
+test('the text: titles, cups, seasons and clubs, one or many, and none', () => {
+  const both = [season(2001), champions(2002, [FA]), champions(2003, [FA, LC]), season(2004, { club: BETIS, comp: LIGA, seed: 4 })];
+  assert.equal(careerText(viewOf(both)), '🏆 2 titles and 3 cups in 4 seasons: Tom Hartley at Leeds United and Real Betis.\nCan you do better? Play Championship Manager 01/02 in your browser: https://cm0102.app');
+  assert.match(careerText(viewOf([champions(2001)]), 'https://cm0102.app/s/1'), /^🏆 1 title in 1 season: Tom Hartley at Leeds United\.\n.*https:\/\/cm0102\.app\/s\/1$/);
+  assert.match(careerText(viewOf([season(2001, { res: results(20, { won: [FA] }) })])), /^🏆 1 cup in 1 season: /);
+  assert.match(careerText(viewOf([season(2001)])), /^1 season in Championship Manager 01\/02: Tom Hartley at Leeds United\./);
+  const clubs = [LEEDS, BETIS, [3, 'Port Vale'], LEEDS, [5, 'Ajax'], [6, 'PSV']].map((club, i) => season(2001 + i, { club, seed: i }));
+  assert.match(careerText(viewOf(clubs)), /Tom Hartley at Leeds United, Ajax, PSV and 2 more\./, 'a club managed twice is one club');
+  assert.equal(careerTitle(viewOf(both)), 'Tom Hartley, 2001/02 – 2004/05');
+  assert.equal(careerTitle(viewOf([season(2001)])), 'Tom Hartley, 2001/02');
+});
+
+test('two halves of a season: one season, each box with the month it ended in', () => {
+  const list = [season(2001, { fin: [2001, 349], half: 1 }), season(2001, { fin: [2002, 131], half: 2, seed: 5 }), season(2002, { seed: 6 })], card = cardOf(viewOf(list));
+  assert.deepEqual([card.seasons, card.boxes.map((b) => b.year)], [2, ['Dec 01', 'May 02', '02/03']]);
+});
+
+test('what is not certain is left out: cups and wins without every result, the best scorer without every player', () => {
+  const list = [champions(2001, [FA]), season(2002, { seed: 2, res: results(21, { won: [LC] }) })];
+  assert.deepEqual([cardOf(viewOf(list)).cups, cardOf(viewOf(list)).wins], [2, 46]);
+  const unread = cardOf(viewOf([list[0], { ...list[1], res: undefined }]));
+  assert.deepEqual([unread.titles, unread.cups, unread.wins], [1, 0, null]);
+  let rec = recOf(list);
+  const k = list.map((s) => keyOf(s.y, s.mark));
+  rec = addPeople(rec, k[0], people([[1, 'Mats Ekberg', 38, 40, 280, 3], [2, 'Another', 30, 20, 200, 0]])).rec;
+  assert.equal(cardOf(careerView(rec)).best, null, 'a season not read');
+  rec = addPeople(rec, k[1], people([[1, 'Mats Ekberg', 38, 38, 280, 3], [2, 'Another', 30, 21, 200, 0]])).rec;
+  assert.deepEqual(cardOf(careerView(rec)).best, { name: 'Mats Ekberg', goals: 78 });
+});
+
+test('a note is nowhere in what is shared', () => {
+  const s = season(2001), rec = setNote(recOf([s]), keyOf(s.y, s.mark), 'secret words', 5);
+  const view = { ...careerView(rec) };
+  view.seasons[0].draft = { t: 'secret draft', stale: false };
+  assert.equal(view.seasons[0].note.text, 'secret words');
+  assert.ok(!`${JSON.stringify(cardOf(view))}${careerText(view)}${careerTitle(view)}`.includes('secret'));
+});
+
+test('the strip: a space where the club or a year changes; every box inside the picture at any length', () => {
+  const card = cardOf(viewOf([season(2001), season(2002, { seed: 1 }), season(2004, { seed: 2 }), season(2005, { seed: 3, club: BETIS })]));
+  assert.deepEqual(card.boxes.map((b) => [b.year, b.space]), [['01/02', false], ['02/03', false], ['04/05', true], ['05/06', true]]);
+  for (const n of [1, ONE_ROW, ONE_ROW + 1, 32, NO_YEARS - 1, NO_YEARS, SHOWN]) {
+    for (const space of [false, true]) {
+      const all = stripLayout(Array.from({ length: n }, (_, i) => ({ space: space && i > 0 })), 328);
+      assert.ok(all.every((b, i) => b.x >= MARGIN && b.x + b.box <= PICTURE.width - MARGIN + 0.5 && b.box >= 28 && b.y + b.tall < 515
+        && all.slice(i + 1).every((o) => o.y !== b.y || o.x >= b.x + b.box + 4 || o.x + o.box <= b.x - 4)), `${n} seasons, spaces ${space}`);
+    }
+  }
+  const more = cardOf(viewOf(long(61)));
+  assert.deepEqual([more.seasons, more.boxes.length, more.boxes[0].year, more.years], [61, SHOWN, '02/03', ['2001/02', '2061/62']]);
+});
+
+test('Share on a computer: the picture goes up as a career, the text with its link is copied, once; no name in the log', async () => {
+  const { createCanvas } = await import('@napi-rs/canvas');
+  const was = Object.fromEntries(['document', 'navigator', 'fetch', 'ClipboardItem'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  const sent = [], logs = [], toasts = [];
+  let clip = '';
+  set('document', { createElement: () => Object.assign(createCanvas(1, 1), { toBlob(fn, type) { fn(new Blob([this.toBuffer('image/jpeg')], { type })); } }) });
+  set('ClipboardItem', class { constructor(x) { this.x = x; } });
+  set('navigator', { clipboard: { write: async ([i]) => { clip = await (await i.x['text/plain']).text(); }, writeText: async (x) => { clip = x; } } });
+  set('fetch', async (url, o) => { sent.push([url, o.body.size]); return new Response(JSON.stringify({ url: 'https://cm0102.app/s/00112233445566aa' })); });
+  try {
+    const share = createCareerShare({ log: (x) => logs.push(x), toast: (x) => toasts.push(x) }), view = viewOf([champions(2001, [FA])]), shown = [];
+    assert.ok(share.text(view).endsWith('https://cm0102.app'));
+    await share.send(view, { onLink: (u) => shown.push(u) });
+    await share.send(view);
+    const q = new URL(sent[0][0], 'http://x').searchParams;
+    assert.deepEqual([sent.length, q.get('kind'), q.get('title')], [1, 'career', 'Tom Hartley, 2001/02']);
+    assert.ok(sent[0][1] > 5000 && clip.endsWith('/s/00112233445566aa') && shown.length === 1 && toasts.length === 2);
+    assert.equal(share.text(view), clip);
+    await share.copy(view);
+    assert.equal(share.text(view), clip);
+    assert.ok(!/Hartley|cm0102\.app|Leeds/.test(logs.join()), logs.join());
+    await share.send(viewOf([champions(2001, [FA]), season(2002, { seed: 3 })]));
+    assert.equal(sent.length, 2, 'played on: another picture, another link');
+    await share.send(viewOf([season(2001, { seed: 9 })]), { still: () => false });
+    assert.ok(clip.includes('2 seasons'), 'left before its link came: the clipboard keeps what it had');
+  } finally { for (const [k, d] of Object.entries(was)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } }
+});

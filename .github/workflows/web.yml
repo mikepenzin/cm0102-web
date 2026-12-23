@@ -42,6 +42,27 @@ jobs:
       - name: PC game by address, end to end
         run: node tests/online/pc_e2e.mjs
 
+  # The Angular screens (web/app; web/README.md, "Angular screens"): their component tests, both builds, the tests of the
+  # output. The unit tests above need none of it.
+  angular:
+    name: Angular
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/app/package-lock.json
+      - name: Build the screens of the site, and the checks' with the sample
+        run: node web/build-app.mjs && node web/build-app.mjs --check
+      - name: Component tests
+        working-directory: web/app
+        run: npx ng test
+      - name: The tests of the output
+        run: node web/test/app-build.mjs --again
+
   # The browser checks, in groups that each take about as long as the longest one (page-check). Each group sets itself up
   # (npm ci, Playwright's Chromium) and runs its checks one after another, all of them even after one fails, and fails
   # at the end if any did. A new check goes into a group here (web/README.md, "Tests").
@@ -56,9 +77,9 @@ jobs:
           - name: page check
             timeout: 30
             checks: page-check.cjs
-          - name: christmas, phone host, invite card
+          - name: Angular screens, christmas, phone host, invite card
             timeout: 20
-            checks: christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
           - name: cloud and draw
             timeout: 20
             checks: cloud-check.mjs draw-check.mjs
@@ -67,7 +88,7 @@ jobs:
             checks: vault-check.cjs editor-check.mjs ownclub-check.mjs scout-check.mjs early-check.mjs focus-check.mjs
           - name: review, end, memory, move, tour, news, settings, backgrounds, language
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
+            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -92,6 +113,9 @@ jobs:
           else
             npx --yes playwright@1.63.0 install --with-deps chromium
           fi
+      - name: The Angular screens, with the checks' sample
+        if: contains(matrix.checks, 'app-check')
+        run: node web/build-app.mjs --check
       # Each check as before: NODE_PATH="$(npm root -g)" node web/test/<check>; its time is in its group's log.
       - name: The checks
         run: |

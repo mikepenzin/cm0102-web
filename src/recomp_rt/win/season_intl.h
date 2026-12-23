@@ -249,6 +249,11 @@ uint32_t season_intl_marks_size(void);         /* 0: no mark, no field */
 void season_intl_marks_write(uint8_t *out);
 int season_intl_marks_read(const uint8_t *in, uint32_t n);
 
+/* The pool of a Euro qualifying at its draw, after the original's collect_entrants 0x57f600 (season_intl_euroq.c;
+ * called by its wrap in season_nl.c): every European nation enters, with changing rules on. 1 when it acted. */
+int season_intl_euroq_pool(uint32_t self);
+void season_intl_euroq_log_groups(uint32_t self);     /* after the draw 0x57dab0: a test log */
+
 /* The classes of the code sites (cls of the calls above). */
 enum {
     INTL_WORLD_CUP, INTL_EURO, INTL_CONFED, INTL_COPA, INTL_ACN, INTL_ASIAN, INTL_OFC, INTL_OLYMPICS,

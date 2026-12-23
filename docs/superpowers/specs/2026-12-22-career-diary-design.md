@@ -144,8 +144,9 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
     now: RES,                           // read before the season was settled (below); dropped once res has one
     res: { 'a1b2c3d4': RES },           // settled: one entry, or more if the days after the league were replayed
     pr,                                 // which entry of up's res this season follows
+    h: 1,                               // or 2: a half of a league with two tables a season
     none: 1,                            // settled, and the fixtures were already gone: no results to be had
-    ppl: { g, done, p: [[statsIndex, name, apps, goals, ratingSum, mom]],         // every player with a league game
+    ppl: { g, done, all, p: [[statsIndex, name, apps, goals, ratingSum, mom]],         // every player with a league game
            in: [name, fee, from], out: [name, fee, to] },                          // absent: not read yet
   } },
   n: { '2001.9f3a2c1d': { t, at, p: ['<at>.<8 hex of its text>'], alt: [{ t, at }] } },    // the notes (section 5), apart from the facts
@@ -174,7 +175,7 @@ a cup can end for a club in one year: a final won in March, the next edition los
 takes the later one, which moves the cup to the wrong season. The rule, in `career.js` first (before S2) and the same in
 the new reader:
 1. **The league of the season itself:** the row belongs to the season whose finish has the same club, the same league
-   and the row's year.
+   and the row's year. (Two tables a season, and a title that may be the database's: "Changed while it was built", 11.)
 2. **Any other competition:** of the club's runs of matches that ended in the row's year, the one whose last match was
    against the row's other finalist.
 3. If more than one run fits, the last match must also fit the row (the winner did not lose it); if several still do,
@@ -261,6 +262,15 @@ its own (a server rolled back). This is what keeps a preview's records safe from
   `career-diary` is early. `<id>` must match `/^[0-9a-f]{24}$/`. There is no DELETE: a removal is a PUT of the tombstone
   (section 6). After a PUT is written the server checks `hasAccount`, as `shares.mjs` does, and deletes the object if
   the account is gone (C237).
+- **The switch** (the owner, 22 December 2026: everything stays on the preview until they say go, and the preview and the
+  live site share one store). The server answers these routes only with `CM_DIARY_SYNC=on`. Without it, each answers 404
+  `{ off: true }` and nothing is read or written. The page then asks once a visit, keeps the diary in this browser,
+  and says so (`status().cloud` is `'unavailable'`). At the first visit after it is on, everything kept goes up once.
+  Turned off again, what the account has stays there and here. The account's deletion works in either position.
+- **A 409 `changed`:** the page reads the account's copy, merges it and sends again. A sync raises `rev` only if the merged
+  career differs from the account's (file times alone don't count), so two devices don't answer each other for ever.
+- **An error or no connection:** `status().cloud` is `'behind'`. Nothing asks again by itself: the next look, note or
+  visit does.
 - Guest and account diaries are never merged, as the ledger's (the owner's ask of 10 December 2026: on a shared browser
   the first account to sign in may be someone else's). After signing in, the account's diary reads the saves in the
   browser, so only notes and careers without a save stay behind with the guest. **Second step, before the feature opens
@@ -345,18 +355,19 @@ these rules):
 A save not changed since its last read is skipped. For a changed one the look reads the finishes first, and goes on only
 if there is a new season or one not settled.
 
-**The year ledger's own look moves to the new reader in S3.** It is today's heavier one: about 156 MB on the 448 MB
+**The year ledger's own look moves to the new reader** in a small slice of its own after S2 and S3 (branch
+`claude/ledger-light-read`), so that it can be reviewed alone. It is today's heavier one: about 156 MB on the 448 MB
 save, after each save, on iPhones too. `openLight` in `createYearLedger` takes another reader. What the ledger records
-must not change: S3 compares both readers on the same saves.
+must not change: that slice compares both readers on the same saves.
 
 **When the player opens a career,** the seasons show at once from what is kept. Then the players of the seasons that
 have no `ppl`, or were read unsettled, are read (C231):
 - **On a computer or an Android device:** by itself, with a bar and Stop.
 - **On an iPhone or iPad with the game running:** only by a button. "Read this career's results and players? Save your
   game first: it can need a lot of memory." **Read them** / **Not now** (`ask.png`). Before Play, by itself.
-- **Three seasons at a time,** newest first; each part is stored before the next is read, so a Stop, a save or a closed
-  tab loses nothing. The 181 MB above was all 30 seasons at once; three at a time may hold less. That was not measured:
-  S2 measures it, on a phone too.
+- **Ten seasons at a time,** newest first; each part is stored before the next is read, so a Stop, a save or a closed
+  tab loses nothing. Measured with the finished reader: three, ten or all thirty at once need the same memory (30 to
+  50 MB), and each part costs one pass over the players' records, so ten is three times as fast as three.
 - A save of the game ends this read as it ends a look; it goes on afterwards where it stopped.
 - On such a phone the same button also reads the results that rule 4 above left out.
 
@@ -518,9 +529,10 @@ phone it wraps.
 
 **The picture,** 1200×675, in Season review's colours: years, number of seasons, manager, the last three clubs, titles
 and cups (left out at none), the strip with years, wins, best scorer, cm0102.app. Up to 11 seasons: one row. More: two
-rows of smaller boxes (`picture-long.png`), and without years from 40 on. More than 60: the last 60, "the last 60
-seasons" beside the number. A long name shrinks to fit, as in Season review. The wins are left out if a season's results
-are unknown. The best scorer is left out unless certain: their goals must be more
+rows of smaller boxes (`picture-long.png`), and without years from 40 on. More than 60: the last 60, ", the last 60 shown" beside the
+number. A long name shrinks to fit, as in Season review. The wins and the cups are left out while
+`totals.sure` is false: a season not read could hold one more cup, and a final played again one less. The league titles
+always stay. A club managed twice is named once. The best scorer is left out unless certain: their goals must be more
 than the second scorer's and all *missing* goals of the career together (C249: the second may have retired before one of
 the seasons was read).
 
@@ -533,6 +545,15 @@ of `season-review`; anything else works as today.
 How the server tells them apart: the owner's object (`shares/users/<sub>/<ms>-<id>`), empty for a season, holds the word
 `career` for a career. Its size is in the store's list, so nothing more is read. The key stays as it is, so account
 deletion finds both kinds, also on a live server that is older than the preview.
+
+**That older server must not run beside this one for long** (found while it was built). It counts every object under the
+account's prefix and keeps the newest 100 of all of them. With the key unchanged nothing can hide a career from it: with
+60 shared careers, the 41st season shared on the live site removes the oldest career's link (tried with both versions on
+one store). Under 100 links in all, nothing goes. So `web/shares.mjs` goes to the live site before careers can be shared
+on the preview; it changes nothing there, as no page sends `kind=career` yet.
+
+While `features.js` does not know `career-diary`, only a Club Legend can make a career's link. The page's log names a
+shared career by its code: no name, and no link, because the link shows the name.
 
 **Texts** (English; the build adds the nine others with the skill `web-languages`): as in the mockups. The shared text:
 "🏆 2 titles and 4 cups in 8 seasons: Tom Hartley at Leeds United and Real Betis." and Season review's second line.
@@ -599,23 +620,41 @@ in one row must fit in ten languages, or wrap as they do now on a phone.
 ```js
 mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining, openReview, share, toast })
 // -> { show(), hide(), destroy() }   nothing is asked before closing: a note being written is already kept (section 5)
-// openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career), save(career), copy(career) }
+// openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career, { still, onLink }), save(career), copy(career) }
+//   = createCareerShare({ log, toast }) of diarycard.js. still(): the player still sees this picture, else a link that comes
+//   late is not used; onLink(url): write text(career) again, it has the link now
 // diary (diarybook.js). Everything that answers at once answers from what is kept; after await diary.ready.
 diary.list()                                  // [row], last played first
 diary.career(id, tip?)                        // the career, or null (removed, or another account's)
 diary.choose(id, tip)                         // the version to show, remembered on this device
 diary.mustAsk()                               // true on an iPhone or iPad with the game running: show the button, don't call
                                               //   readPeople by itself
-diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onProgress(0..1); throws { key, vars }
-                                              //   results and players, three seasons at a time, each part kept
+diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onProgress(0..1); throws { why } (below)
+                                              //   results and players, ten seasons at a time, each part kept
 diary.setDraft(id, seasonKey, text)           // at every change of the box; null: discarded. career() has it as the season's draft
 diary.setNote(id, seasonKey, text)            // '' deletes it; a promise, resolved when it is kept and the draft gone
 diary.dropAlt(id, seasonKey, { id, use })     // id: which of note.others; use: take its text, else drop it
 diary.remove(id); diary.removed()             // [{ id, saves: [name] }] removed careers that a save here still has
 diary.bringBack(id)                           // a promise, resolved when its save has been read again
-diary.status()                                // { kept: true|false, cloud: 'on'|'off'|'behind', since, reading: null|{ done, of },
-                                              //   full: null|'career'|'careers'|'account', errors: [{ save, key, vars }] }
+diary.toRead(id, tip?)                        // -> how many seasons a read would look for; 0: nothing to ask for
+diary.status()                                // { kept: true|false, since, reading: null|{ done, of }, errors: [{ save, why }],
+                                              //   looking: null|{ done, of }: the looks at the saves, also those still to start;
+                                              //     "No careers yet" only while it is null
+                                              //   cloud: 'on' | 'behind' (since: when it last failed) | 'off' (signed out, or no
+                                              //     Cloud Saves) | 'unavailable' (the server's switch is off),
+                                              //   full: null|'career'|'careers'|'account' }
+// why, a code and never a text: 'saving' (the game is saving: again later), 'unreadable' (this save), 'newer' (a newer page
+// wrote this career: reload), 'gone' (the career or season is no longer here), 'notKept' (this browser did not write it;
+// a draft stays). i18n-strings.mjs reads every key: '…' in web/*.js as a text, so codes have another name.
 diary.onChange(fn)                            // -> stop()
+
+// The joining up (S6, loader.js):
+createDiary({ FS, dir, log, saving, phone, running, allowed, channel: new BroadcastChannel('cm0102-diary') })
+diary.setAccount(id|null, { cloud, since })   // once /api/me has answered, and at each change of account or level. Nothing is
+                                              //   shown, looked at or written before the first call
+diary.soon()                                  // at the start and after each save: a look 45 s later
+diary.refresh(); diary.sync()                 // a look now; the account's copy now
+diary.forget()                                // Delete account: this account's diary goes from this browser
 ```
 
 **What the screens get**
@@ -730,11 +769,71 @@ Where the code, or a case the design had not thought of, asked for something els
    doesn't read matches). `readPeople` then reads them again, `totals.sure` is false, and no win, cup or trophy milestone
    is given after such a season. Early results stay also when the matches have left the save since.
 6. **A chosen version that is played on stays chosen.**
+7. **The players are read ten seasons at a time, not three** (section 3): the memory does not depend on it.
+8. **A player's League records of a season at the club are added up.** A player who left on loan and came back has two;
+   `Career.people` lists that player twice. They count the play-offs, which the table does not, so every club of the play-offs would stay uncertain. `ppl.all` is the
+   club's goals in all its matches of that league (the table's, when that has more: Japan's extra time), kept only when
+   every match is in the save; the players are held against it. Not for a half: its players' records are of both.
+9. **Second in one's own league is no lost final,** though `club_comp_history.dat` has it as one: the place says it.
+10. **A trophy from before the game's first match is nobody's** (C262, found in real saves). A new game's database names the
+    winners of the year it begins in. A row of the save's first year counts only when the club's run ended against the
+    row's other finalist and no two other clubs played in that competition from 6 days before to 60 days after: that was
+    the final, not a tie of the autumn against the same club. Else the row is the database's, left out and not named. And
+    a season's own league never goes through the cup rule: a winter break of 70 days (Croatia) looks like the end of a run.
+11. **A league with two tables a season** (Argentina: August to December, February to May). Found in a real save: both
+    tables carry the season's first year in the clubs' rows, and both titles are rows of the year after. Read as one season,
+    the December finish got May's title, and May's finish got December's table. Now each half is a season of its own, with
+    its table, its matches and its title, as the original shows two finishes. Their players' records are the whole
+    season's, so the diary treats them as it does two leagues in one season (point 3): counted once, never shown as certain,
+    and not complete before the summer.
+12. **A title that may be the database's waits for a sign.** The database names a winner of 2001 for Argentina's second
+    division, from before the save's first match; the same club won the first half in December 2001 and would have been
+    champions for good (a title is never taken back by a merge). So in the save's first season an autumn title counts only when it
+    names the table's first two, or when the club played in that league before the summer (Japan plays its title off, and
+    the winner of 2001 was eighth in the table).
+
+**On real saves** (a disposable game played by the native engine, `real.mjs`): one career saved a year apart has the same
+mark for the same season; one branched off from the first save shares that season and differs from the next one on; the
+players' goals found are 61 of 62, 57 of 58 and 54 of 58; no trophy was left unplaced and no league table had a gap. Every
+fact is the one `career.js` gives. Numbers in `docs/research/2026-12-22-career-diary-measure/README.md`. A second game with
+six nations (England, Argentina, Norway, Italy, Finland, Japan), two seasons: every club read as if a manager had it, 658
+seasons (`every.mjs`). No table has a gap, no trophy is unplaced, every league's title is at the right club and season, and no club has
+fewer matches than its table says (88 have more: play-offs). Not seen in a real save yet: a change of club, two different
+leagues in one season (both are in the unit tests), and an iPhone.
+
+13. **Errors are codes,** `why`, not `{ key, vars }` (the interface above).
+14. **The switch `CM_DIARY_SYNC`,** off until the owner says so (section 1).
+15. **The first `since` a browser's diary sees is taken over,** not read as a difference: a diary kept before the page knew
+    of `since` is not cleared.
+16. **`diary.js` and `lookqueue.js` are in `PAGE_FILES` already:** the server imports the first, `yearbook.js` the second.
+    S6 adds `diarybook.js`, `diarystore.js`, `savepieces.js` and `diaryworker.js`.
+17. **A read of a save that gives no answer is ended after five minutes,** so the ledger's and the diary's next one can come.
+18. **Until `features.js` knows `career-diary`,** the routes are a Club Legend's only, so that a server deployed before S6
+    opens nothing to everyone.
 
 ### Left to the builder
 
 The inside of the worker's messages, the exact spacing on the screens, loading placeholders under half a second, file
 splits inside a slice, names of functions not listed here.
+19. **A season whose finish the game never wrote** (C266, found in real saves). `League::check_complete` (0x689ad0) writes the
+    managers' finishes (`add_league_finish_records` 0x86a070) only with the league's flag +0xe6 at 0. Croatia's three
+    leagues begin a season with 1 (0x51497e, 0x515e80, 0x516f9e) and put it back only when no two neighbours of the table
+    are level on points (0x514da8, 0x516238, 0x517358), so most seasons there have a final table and no finish. The reader
+    takes such a season from the table, for Croatia's leagues only, when the manager's last job entry (kind 150,
+    0x869aa0: 1 is taken) before April is that club's and none follows until the season's end. One who changes jobs in those
+    weeks has a gap. Its finish has the last day of a season (169), the same in every save.
+20. **Players read too early** (C267). The game puts the players' records away in the summer. Until `ppl.done`, the view says
+    `early` (a season, and the hall's years) and not `incomplete`, and `needsPeople` is true again once a save newer
+    than that read is here, of the summer after the season or later (`wants[].from`; C271).
+21. **Two halves are one season** (C268): `half` on each (kept as `h`), `totals.seasons` counts them once, and the season's
+    players stand on the second half, held against the goals of both. The first has none, also
+    when it is alone in the career: the records go on to May, after the manager had left (C270).
+22. **A finish that is none** (found in a test game with the leagues that split). Poland's first division plays two groups of
+    eight to November and two more to May (0x7c9450, 0x7c9b60). The game writes the finishes after the first two only
+    (0x689b3d, 0x689b78): the place in the autumn's group. The reader drops it and takes the season from the final table,
+    under the conditions of point 19 (C266). In any other league, a place of the autumn that the final table doesn't have
+    gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
+    rules keep one table and finish once, at the end.
 
 ## Found on the way (today's features, not part of this work)
 
@@ -747,5 +846,7 @@ splits inside a slice, names of functions not listed here.
 5. **Today's light read** takes about 156 MB on such a save after each save. S3 moves it to the new reader (section 3).
 6. **Season review leaves out the second league** when a manager finished two in one season (`Career.seasons`).
 7. **A trophy can be shown in the wrong season** (C230). Fixed in `career.js` at the start of S2.
+8. **Season review of an Argentine season** shows the December finish only, and counts the matches from January to December,
+   so from the second season on two different halves are added together (`Career.seasons` and `windowOf`).
 
 1 to 3 and 6 are read from the code, 4 and 5 measured on stand-in saves.

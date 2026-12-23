@@ -832,6 +832,12 @@ if(NOT WIN32)
         tests/seasons/season_wcq26_stubs.c src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
     target_include_directories(season_wcq26_groups_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_wcq26_groups COMMAND season_wcq26_groups_test)
+    # Every European nation enters the qualifying of the Euro, with changing rules on.
+    add_executable(season_euro_pool_test tests/recomp/heap_top_stub.c tests/seasons/test_season_euro_pool.c
+        tests/seasons/season_wcq26_stubs.c tests/seasons/season_euroq_stubs.c src/recomp_rt/win/season_intl_euroq.c
+        src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
+    target_include_directories(season_euro_pool_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_euro_pool COMMAND season_euro_pool_test)
     # The English names of the nations are forgotten before and after a data load (C228). season_comps.c names every
     # competition of the season code, so what the test does not reach stays unresolved.
     add_executable(season_lng_load_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
@@ -880,6 +886,15 @@ if(NOT WIN32)
         src/recomp_rt/win/season_nl_rules.c src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_friendly_part_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME season_friendly_part COMMAND season_friendly_part_test)
+    # The ground of a club that goes up to the top division of Scotland, by season.
+    add_executable(season_sco_ground_test tests/seasons/test_season_sco_ground.c
+        src/recomp_rt/win/season_sco_ground_rules.c)
+    target_include_directories(season_sco_ground_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_sco_ground COMMAND season_sco_ground_test)
+    # Wembley is closed until 17 March 2007, with changing rules on.
+    add_executable(season_wembley_test tests/seasons/test_season_wembley.c src/recomp_rt/win/season_wembley_rules.c)
+    target_include_directories(season_wembley_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_wembley COMMAND season_wembley_test)
     # The days a qualifier may take (0.6.2 item 168): only a national side of its nation takes the day.
     add_executable(season_side_busy_test tests/recomp/heap_top_stub.c tests/seasons/test_season_side_busy.c
         src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_stage_plan.c

@@ -5,6 +5,7 @@
 // yet: a toast once a visit, and the dot on Help's button; Help lists the answers, and opening it marks them seen.
 // The answer is the developer's text as written (English), shown as text, never as HTML.
 import { onLanguage, t } from './i18n.js';
+import { onModal } from './modal.js';
 
 const CHANGE = { 'content-type': 'application/json', 'x-cm': '1' };
 
@@ -65,7 +66,7 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
     helpOpen?.classList.remove('answer');
   }
 
-  help?.addEventListener('toggle', () => { if (help.open) seen(); else draw(); });
+  if (help) onModal(help, seen, draw);
   onLanguage(draw);
   // refresh(): again, for the same account (one request at a time). accountChanged(): signed in, out, or another
   // account: what was shown goes at once (the list, the dot; the toast may come again), and a new request is made.

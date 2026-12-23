@@ -5,7 +5,8 @@
 // Around the game: layout.js sizes the canvas, touch.js turns touches into the mouse, keyboard.js routes the keys and
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
-import { openModal } from './modal.js';
+import { onModal, openModal } from './modal.js';
+import { mountAppScreens } from './appscreens.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
@@ -41,6 +42,7 @@ import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
+import { mountMyReports } from './myreports.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
 import { reloadForNewer, serverPlay, updateAsk, watchRelease } from './release.js';
@@ -720,6 +722,13 @@ const featureAccess = (key) => {
   return { state, badge: state === 'early' ? ` ${badgeHtml()}` : '',
     locked: state === 'locked' ? lockedHtml(account.me.early.features[key], { signedIn: Boolean(account.me?.user), offer: account.me?.offer ?? null }) : '' };
 };
+// The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
+// web/app/src/page.ts. A screen's own part goes in here under its name.
+const appPage = { log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+  signIn: () => account.open(), joining: () => account.waitForLegend() };
+let appMainSet;                                       // files.json app, once start() has it: the screens of this tab's release
+const appMain = new Promise((r) => { appMainSet = r; });
+const appScreens = mountAppScreens({ main: () => appMain, page: appPage, onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`) });
 // Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
 // there are a feature in early access (features.js 'game-options').
 // The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
@@ -776,7 +785,7 @@ $('pinch-on').addEventListener('change', () => {
 drawPinchHelp();
 account.ready.then(drawPinchHelp);                       // the first answer of /api/me (its early days)
 account.onAccountChange(drawPinchHelp);
-$('help').addEventListener('toggle', () => { if ($('help').open) drawPinchHelp(); });
+onModal($('help'), drawPinchHelp);
 onLanguage(drawPinchHelp);
 $('settings-open').onclick = () => settings.open('options');
 $('help-account').onclick = () => { $('help').close(); account.open(); };
@@ -1104,7 +1113,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
     const help = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), yearcard: openYearCard })[where]?.();
+      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), 'my-reports': () => help('help-myreports'), yearcard: openYearCard })[where]?.();
   } });
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
 // the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
@@ -2837,6 +2846,7 @@ async function start() {
     const r = await fetch('/files.json');
     info = await r.json();
     tabGameSet(r.ok ? info?.game ?? null : null);
+    appMainSet(info?.app ?? null);
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
     if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
     mountReplay(info);
@@ -2845,7 +2855,7 @@ async function start() {
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
-  catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
+  catch (e) { tabGameSet(null); appMainSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
   mountOnline(info);
   info.chosen = pickEngine(info);
@@ -2894,6 +2904,9 @@ async function start() {
       who: () => stats?.who?.() ?? {}, signedIn: () => Boolean(account.me?.user), toast, log });
     // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
     // Membership or statistics changed): asked again.
+    const mine = mountMyReports({ box: $('help-myreports'), badge: $('help-myreports-badge'), body: $('help-myreports-body'), help: $('help'),
+      access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, onAnswered: () => answers.refresh(), log });
+    account.onAccountChange(() => mine.accountChanged());
     let answersFor = account.me?.user?.email ?? null;
     answers.refresh();
     account.onAccountChange((me) => {

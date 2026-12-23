@@ -614,27 +614,25 @@ static int superseded(int count, int id)
 
 void o_00919e30(void);
 
-/* The European nations of a campaign's pool, in nation order (out may be NULL to count): every European nation
- * whose national team names it, less Russia from the 2026 cycle (it played the qualifying groups of 2022), less an
- * old record that a later one replaces, less the hosts of the World Cup of the campaign. log: 1 for the lines of
- * the pool. */
-static int europe_nations(uint32_t self, uint32_t *out, int max, int log)
+/* The senior teams of the European nations, in nation order (out may be NULL to count): every European nation whose
+ * national team names it, less an old record that a later one replaces, less the hosts. russia: NULL leaves Russia
+ * in, else Russia stays out and *russia becomes 1 when the data holds it. log: the start of the log lines, or NULL. */
+static int european_teams(const int *hosts, int n_hosts, int *russia, uint32_t *out, int max, const char *log)
 {
     uint32_t nations = rd32(g_mem, NATIONS);
-    int count = (int)rd32(g_mem, NATION_COUNT), hosts[6], n_hosts, n = 0, russia = 0;
+    int count = (int)rd32(g_mem, NATION_COUNT), n = 0;
     if (!readable(nations) || count <= 0 || count > 1000) return 0;
-    n_hosts = season_intl_host_ids(rd32(g_mem, KEY_WORLD_CUP), year_of(self) + 2, hosts);
     for (int id = 0; id < count && n < max; id++) {
         uint32_t nation = nations + (uint32_t)id * NATION_SIZE, c = rd32(g_mem, nation + 0x71u);
         if (!readable(c) || rd32(g_mem, c) != rd32(g_mem, 0x9cfa10u)) continue;
-        if (season_lng_nation_is(id, "Russia") && season_wcq26(self)) {
-            russia = 1;
+        if (russia && season_lng_nation_is(id, "Russia")) {
+            *russia = 1;
             continue;
         }
         if (superseded(count, id)) {
             if (log)
-                fprintf(stderr, "recomp: season intl: wc qualifying %d: Europe leaves out %s (a later record of it "
-                                "is in the data)\n", year_of(self) + 2, win_str(nation + 4u));
+                fprintf(stderr, "recomp: season intl: %s: Europe leaves out %s (a later record of it is in the "
+                                "data)\n", log, win_str(nation + 4u));
             continue;
         }
         int host = 0;
@@ -647,9 +645,19 @@ static int europe_nations(uint32_t self, uint32_t *out, int max, int log)
         if (out) out[n] = team;
         n++;
     }
+    return n;
+}
+
+/* The European nations of a World Cup campaign's pool: less Russia from the 2026 cycle (it played the qualifying
+ * groups of 2022), less the hosts of the World Cup of the campaign. log: 1 for the lines of the pool. */
+static int europe_nations(uint32_t self, uint32_t *out, int max, int log)
+{
+    int hosts[6], russia = 0, n_hosts = season_intl_host_ids(rd32(g_mem, KEY_WORLD_CUP), year_of(self) + 2, hosts);
+    char line[40];
+    snprintf(line, sizeof line, "wc qualifying %d", year_of(self) + 2);
+    int n = european_teams(hosts, n_hosts, season_wcq26(self) ? &russia : NULL, out, max, log ? line : NULL);
     if (log)
-        fprintf(stderr, "recomp: season intl: wc qualifying %d: Europe pool of %d nations (%s, %d hosts out)\n",
-                year_of(self) + 2, n,
+        fprintf(stderr, "recomp: season intl: %s: Europe pool of %d nations (%s, %d hosts out)\n", line, n,
                 russia ? "Russia out" : season_wcq26(self) ? "no Russia in the data" : "Russia in", n_hosts);
     return n;
 }
@@ -718,14 +726,11 @@ static int wide_size(uint32_t self, int g)
 
 #define NATIONS_MAX 128                 /* europe_nations of any data (55 European nations in 2025) */
 
-/* The pool +0xee of a campaign made again: its European nations (europe_nations), sorted by the original's compare
- * (0x91a0b0), the best `room` of them; the pool size +0xf2 the count. The original's pool block is freed. Returns
- * the count, or -1 when no pool was made. */
-static int pool_again(uint32_t self, int room, int log)
+/* Puts n teams into the pool +0xee of a campaign: sorted by the original's compare (0x91a0b0; the Euro's 0x57f8f5),
+ * the best `room` of them; the pool size +0xf2 the count. The original's pool block is freed. Returns the count, or
+ * -1 when no pool was made. what: the start of a log line, or NULL. */
+static int pool_put(uint32_t self, const uint32_t *teams, int n, int room, const char *what)
 {
-    uint32_t teams[NATIONS_MAX];
-    int n = europe_nations(self, teams, NATIONS_MAX, log);
-    if (rt_unwinding) return -1;
     uint32_t pool = game_malloc(4u * (uint32_t)(n > POOL_MAX ? n : POOL_MAX));
     if (rt_unwinding || !pool) return -1;
     for (int k = 0; k < n; k++) wr32(g_mem, pool + 4u * (uint32_t)k, teams[k]);
@@ -733,9 +738,7 @@ static int pool_again(uint32_t self, int room, int log)
     call_cdecl(GAME_QSORT, 4, qa);
     if (rt_unwinding) return -1;
     if (n > room) {
-        if (log)
-            fprintf(stderr, "recomp: season intl: wc qualifying %d: Europe keeps the best %d of %d nations\n",
-                    year_of(self) + 2, room, n);
+        if (what) fprintf(stderr, "recomp: season intl: %s: Europe keeps the best %d of %d nations\n", what, room, n);
         n = room;
     }
     game_free(rd32(g_mem, self + EU_POOL));
@@ -743,6 +746,27 @@ static int pool_again(uint32_t self, int room, int log)
     wr32(g_mem, self + EU_POOL, pool);
     wr32(g_mem, self + EU_POOL_SIZE, (uint32_t)n);
     return n;
+}
+
+/* The pool of a World Cup campaign made again: its European nations (europe_nations), the best `room` of them. */
+static int pool_again(uint32_t self, int room, int log)
+{
+    uint32_t teams[NATIONS_MAX];
+    int n = europe_nations(self, teams, NATIONS_MAX, log);
+    if (rt_unwinding) return -1;
+    char line[40];
+    snprintf(line, sizeof line, "wc qualifying %d", year_of(self) + 2);
+    return pool_put(self, teams, n, room, log ? line : NULL);
+}
+
+int season_wcq26_euro_pool(uint32_t self, const int *hosts, int n_hosts, int room)
+{
+    uint32_t teams[NATIONS_MAX];
+    char line[40];
+    snprintf(line, sizeof line, "euro qualifying %d", year_of(self) + 2);
+    int n = european_teams(hosts, n_hosts, NULL, teams, NATIONS_MAX, logging() ? line : NULL);
+    if (rt_unwinding) return -1;
+    return pool_put(self, teams, n, room, logging() ? line : NULL);
 }
 
 static void wide_pool(uint32_t self)

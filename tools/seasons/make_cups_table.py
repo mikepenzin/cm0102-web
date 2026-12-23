@@ -81,6 +81,7 @@ CLASSES = {"eng_fa_cup", "eng_cc_cup", "eng_fa_trophy", "sco_fa_cup", "bel_fa_cu
            "spa_cup", "spa_super", "tur_cup", "rus_cup", "ita_cup", "hol_cup",
            "den_cup", "jap_emp_cup", "jap_j_cup",   # 0.7.4 slice 23
            "nir_cup", "pol_lge_cup", "fin_cup", "sco_chal_cup", "wel_lge_cup", "kor_league_cup",   # 0.7.4 slice 24
+           "pol_cup",                           # its rounds of 16 to the final over two legs, only in some seasons
            "ita_c_cup", "gre_cup"}  # 0.7.4 slice 23: League classes, engine rows only (season_cup_engine.c)
 FIRST, LAST = 2002, 2099
 HEADER = ["file", "season", "rounds", "types", "sentence"]
@@ -113,6 +114,7 @@ ENGINE_COUNT = {"bel_fa_cup": 112, "ita_cup": None, "hol_cup": None,
                 "spa_cup": 83, "sco_fa_cup": 50,    # the counts of slice 24's read of the classes
                 "nir_cup": 32,          # NirCup 0x78a870: 32 (+0x3e at 0x78aca5)
                 "pol_lge_cup": 36,      # PolLgeCup 0x7ca7a0: 36 in 2001, else 34 (0x7cad47, 0x7cad4f)
+                "pol_cup": 52,          # PolCup 0x7c8040: 8, 28, 16 (collect_entrants 0x7c8550 fills 52, 0x7c8569)
                 "fin_cup": 76,          # FinCup 0x592510 (collect_entrants 0x592a20 takes 76, 0x592a34)
                 "sco_chal_cup": 30,     # ScoChalCup 0x7ecc40 (0x7ed01b)
                 "wel_lge_cup": None, "kor_league_cup": None,    # League classes
