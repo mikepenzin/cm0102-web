@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The difference to claude/hub-state bcc7d29f, on which it stands.
 
-**Verdict:** at 42ae1f16 C336 is Fixed: ready to merge after claude/hub-state, once CI is green (it was running). At dc57992d: not yet, C336 (P2).
+**Verdict:** at e0c2fcbe C336 is Fixed and CI is green: ready to merge after claude/hub-state. At dc57992d: not yet, C336 (P2).
 
 **Read:** the whole diff, and the original's code at the addresses that decide what is shown: the club a loan writes back (0x4d0ab5 to 0x4d0ad3), the reserves flag (0x4d0391 to 0x4d03d9, 0x4d0ae3), injured or back in training (0x62c49c to 0x62c506), a ban to come, by days and by matches (0x7e8696 to 0x7e88a3). They say what the research note says.
 
@@ -41,6 +41,10 @@ Fixed in 42ae1f16 (claude/squad-planner), tests first: three failed before the f
 ### Reviewer verdict (23 December 2026): Fixed (42ae1f16)
 
 Run on the same save and the same 116 clubs: "nobody first" goes from 245 lines to 42 (dm from 77 to 6, lm from 47 to 6, rm from 45 to 4). Arsenal has no gap now, and Vieira stands under Defensive midfielders. That the side must be equal too is the better rule: a left side of 16 beside a centre of 20 is cover. Merged with claude/injuries-bans-board 8d93f055 (no conflict): planner, unavailable and app-size checks all ok, 34 unit tests pass.
+
+### Reviewer verdict (23 December 2026): Fixed (e0c2fcbe)
+
+The rule that from 18 a player plays well at a place, the side too. Run on two new games and on the first one played on to August 2002 (116, 116 and 118 clubs with 24 players or more), with the rule written a second time by me from the players' ratings: "nobody first" goes from 42, 43 and 33 lines to 35, 35 and 25, and none is left where one of the first team has 18 or more there. At 42ae1f16 there were 7, 8 and 8 such lines, for example Sheffield Wednesday's defensive midfield with Steven Haslam at 18. No other kind of gap changes, but for one "only one" more in each new game. The 10 unit tests of the planner pass.
 
 ## Small points (no answer needed)
 
