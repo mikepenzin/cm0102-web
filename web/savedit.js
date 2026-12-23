@@ -666,6 +666,12 @@ export function contractClubs(game, row) {
   const of = (o) => (o === undefined ? null : { club: c.dv.getInt32(o + 4, true), end: readDate(c.b, o + 0x2d), reserve: (c.b[o + 0x35] & 0x40) !== 0 });
   return { main: of(st ? contractAt(c, st.main) : c?.at.get(row)), loan: of(st ? contractAt(c, st.loan) : undefined) };
 }
+// The staff rows with a contract at a club, a main one or a loan: whom contractClubs is worth asking of the whole world.
+export function contractedTo(game, club) {
+  const c = contractsOf(game), out = new Set();
+  for (let r = 0; c && r < c.n; r++) { const o = c.start + r * CONTRACT_SIZE; if (c.dv.getInt32(o + 4, true) === club) out.add(c.dv.getInt32(o, true)); }
+  return out;
+}
 // injury.dat: 31 bytes a staff id; fitness +0x08, match condition +0x0a (0..10000), fatigue +0x0c (`Injury::get_condition`
 // 0x62c590; the words of the profile from fatigue, 0x875efc..: above 1,225 exhausted, below -750 lacking match practice
 // when he has played under 10 games).

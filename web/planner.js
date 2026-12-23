@@ -1,7 +1,7 @@
 // The Squad planner of Squad Hub: a club's squad of a saved game by position and side, and its gaps. It only reads.
 // Every field and its address: docs/research/2026-12-23-squad-planner-fields.md. It runs in the page and in Node (the
 // tests), uses no DOM and makes no text: groups, signs and gaps are keys, the tab has their words.
-import { clubNationName, contractClubs, readDate } from './savedit.js';
+import { clubNationName, contractClubs, contractedTo, readDate } from './savedit.js';
 import { SUMMER } from './seasonrules.js';
 import { bansOf, injuryOf, today as dayOf } from './unavailable.js';
 
@@ -86,9 +86,11 @@ export const gameDate = (game) => readDate(game.file.read('general.dat'), GAME_D
 export function squadOf(game, club) {
   const today = gameDate(game), now = dayOf(game), calendar = SUMMER.includes(clubNationName(game, club));
   const bans = bansOf(game, now);                 // null: this save's bans can't be read, so none is shown
-  const out = [];
+  const out = [], theirs = contractedTo(game, club);
   for (const p of game.players()) {
-    const here = p.clubId === club, { main, loan } = contractClubs(game, p.row);
+    const here = p.clubId === club;
+    if (!here && !theirs.has(p.row)) continue;
+    const { main, loan } = contractClubs(game, p.row);
     if (!here && !(loan && main?.club === club)) continue;
     const f = game.read(p.row), end = main?.end ?? null;
     const away = loan && main && main.club !== p.clubId, ban = banOf(bans?.get(p.row));
