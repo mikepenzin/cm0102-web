@@ -91,7 +91,7 @@ import * as w from './words';
           @if (s.gap) { <p class="gap">{{ t('{season}: no season finished at a club.', { season: s.label }) }}</p> }
           @else {
             <article class="sea" [attr.aria-labelledby]="'cd-year-' + s.key">
-              <h4 class="year" [id]="'cd-year-' + s.key" data-raw>{{ s.label }}</h4>
+              <h4 class="year" [id]="'cd-year-' + s.key">{{ w.label(s) }}</h4>
               @if (s.review && reviews()) { <button type="button" class="review" [attr.aria-describedby]="'cd-year-' + s.key" (click)="part().openReview(s.review)">{{ t('Season review') }}</button> }
               <div class="main">
                 <p class="fin" data-raw>{{ w.finish(s) }}</p>

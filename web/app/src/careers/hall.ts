@@ -37,6 +37,8 @@ import * as w from './words';
     } @else { <p>{{ t('No players yet: the diary has not read them from the save.') }}</p> }
     <div class="notes small">
       @if (lists().length) { <p>{{ t('League games of the seasons you finished at the club. Ratings: 30 league games or more.') }}</p> }
+      @if (early().later.length) { <p>{{ t('{seasons}: the game adds the players to the save in the summer, so not all are counted here yet.', { seasons: w.years(early().later) }) }}</p> }
+      @if (early().never.length) { <p>{{ t('{seasons}: the save went before the game had added all players, so not all are counted here.', { seasons: w.years(early().never) }) }}</p> }
       @if (hall().incomplete.length) { <p>{{ t('{seasons}: some players had left the save before the diary read it, so they are not counted here.', { seasons: w.years(hall().incomplete) }) }}</p> }
       @if (unread().later.length) { <p>{{ t('{seasons}: players not read yet.', { seasons: w.years(unread().later) }) }}</p> }
       @if (unread().never.length) { <p>{{ t('{seasons}: the save went before the diary read the players.', { seasons: w.years(unread().never) }) }}</p> }
@@ -48,10 +50,10 @@ export class Hall {
   protected readonly w = w;
   protected readonly hall = computed(() => this.career().hall);
   // A season whose save is gone can't be read any more.
-  protected readonly unread = computed(() => {
-    const saved = new Set(this.career().seasons.filter((s) => !s.gap && s.save).map((s) => s.year)), all = this.hall().unread;
-    return { later: all.filter((y) => saved.has(y)), never: all.filter((y) => !saved.has(y)) };
-  });
+  private readonly saved = computed(() => new Set(this.career().seasons.filter((s) => !s.gap && s.save).map((s) => s.year)));
+  private split(all: number[]): { later: number[]; never: number[] } { return { later: all.filter((y) => this.saved().has(y)), never: all.filter((y) => !this.saved().has(y)) }; }
+  protected readonly unread = computed(() => this.split(this.hall().unread));
+  protected readonly early = computed(() => this.split(this.hall().early));
   protected readonly t = t;
   protected readonly tn = tn;
   protected readonly lists = computed(() => [

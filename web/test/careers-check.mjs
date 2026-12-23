@@ -5,8 +5,8 @@
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/careers-check.mjs
 import { builtSave } from './career-fake.mjs';
-import { chromium, cloudOf, devices, openCareer, openPage, openTab, startSite, toGame, writeSaves } from './careers-site.mjs';
-import { long, madeUp } from './diarybook-fake.mjs';
+import { chromium, cloudOf, ME, devices, openCareer, openPage, openTab, startSite, toGame, writeSaves } from './careers-site.mjs';
+import { long, madeUp, removed } from './diarybook-fake.mjs';
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
@@ -172,7 +172,7 @@ const save = () => inPage(LAPTOP, { label: 'a real save', saves: { 'Harbour 2003
   await p.click('#saves-list tr:has-text("Harbour 2003.sav") button[data-more]');
   await p.click('#saves-list tr:has-text("Harbour 2003.sav") button[data-delete]');
   await until(p, () => !document.querySelector('#saves-list')?.textContent.includes('Harbour 2003.sav'));
-  check('Delete of its save says the career stays', /Its career stays in Careers\./.test(asked), asked);
+  check('Delete of its save says the career stays', /Its career stays in Careers/.test(asked) && !/only a part|not read/.test(asked), asked);
   await p.click('#tab-careers');
   check('and it does', await until(p, () => /Anna Testa[\s\S]*Its save is not on this device/.test(document.querySelector('#careers')?.innerText)), await text(p, '#careers'));
 });
@@ -229,8 +229,81 @@ const many = (label, dev, lang) => { const made = madeUp({ many: 37 }), sixty = 
   check(`${label}: its picture, nothing sticks out`, (await sideways(p)).length === 0, await sideways(p));
 }); };
 
+// Delete of a save (C314): on a phone with the game running its career is not read by itself, and the question says so.
+const phoneDelete = () => inPage(PHONE, { label: 'iPhone, Delete of a save', stored: true, saves: { 'Harbour 2003.sav': real }, cloud: cloudOf() }, async ({ p }) => {
+  await openTab(p);
+  await until(p, () => document.querySelector('#careers')?.textContent.includes('Anna Testa'));
+  check('iPhone: the list says that results and players are not kept yet', !/save is not on this device/.test(await text(p, '#careers')) && await until(p, () => /Open it once to keep its results and players too\./.test(document.querySelector('#careers').textContent)), await text(p, '#careers'));
+  const ask = async () => { let asked = ''; p.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await p.click('#tab-saves'); await p.click('#saves-list tr:has-text("Harbour 2003.sav") button[data-more]');
+    await p.click('#saves-list tr:has-text("Harbour 2003.sav") button[data-delete]'); for (let i = 0; i < 100 && !asked; i++) await p.waitForTimeout(100); return asked; };
+  const before = await ask();
+  check('iPhone: Delete says what goes with the save, and how to keep it', /only a part of its career: .* 6 seasons .*open the career in Careers first\./.test(before) && !/stays in Careers/.test(before), before);
+  await p.click('#tab-careers');
+  for (const who of ['Anna Testa', 'Tom Hartley']) {
+    await p.locator('#careers .car', { hasText: who }).locator('.act button').first().click();
+    await p.getByRole('button', { name: 'Read them' }).click();
+    await until(p, () => !document.querySelector('#careers .cd-box') && !/not read yet/.test(document.querySelector('#careers')?.textContent));
+    await p.click('cd-career .back .link');
+  }
+  const after = await ask();
+  check('iPhone: once read, its career stays', /Its career stays in Careers/.test(after) && !/only a part/.test(after), after);
+});
+
+// A save that can't be read, and a browser with no room left (C315, C316).
+const trouble = () => { const made = madeUp(); made.careers[0] = removed(made.tom.rec); return inPage(LAPTOP, { label: 'trouble', made, cloud: cloudOf() }, async ({ p }) => {
+  await openTab(p);
+  await until(p, () => document.querySelectorAll('#careers .car').length === 2 && !document.querySelector('.cd-looking'));
+  await p.getByRole('button', { name: 'Bring back a career…' }).click();
+  await p.locator('.cd-gone button').first().click();
+  check('bringing back from a save that can not be read says so', await until(p, () => /could not be read/.test(document.querySelector('.cd-back-again ~ .cd-warn')?.textContent ?? '')), await text(p, '#careers'));
+  check('and leaves no nameless career, but the way to try again', (await p.locator('#careers .car').count()) === 2 && (await p.locator('.cd-gone').count()) === 1 && (await p.locator('#careers .who').allInnerTexts()).every((x) => x.trim()));
+  await openCareer(p, made.anna.rec.id);
+  await p.evaluate(() => { const was = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (window.__noRoom) throw new DOMException('full', 'QuotaExceededError'); return was.apply(this, a); }; window.__noRoom = true; });
+  const sea = p.locator('#careers .sea').first();
+  await sea.locator('cd-note .link').click();
+  await sea.locator('textarea').fill('Nowhere to go');
+  check('no room in the browser: the note is not said to be kept', await until(p, () => /storage is full, so this note is not kept/.test(document.querySelector('#careers .sea').textContent)) && !/Kept in this browser/.test(await text(p, '#careers .sea >> nth=0')), await text(p, '#careers .sea >> nth=0'));
+  await sea.getByRole('button', { name: 'Save note' }).click();
+  await p.waitForTimeout(300);
+  check('Save note keeps the text in the box', (await sea.locator('textarea').inputValue()) === 'Nowhere to go');
+  await p.evaluate(() => { window.__noRoom = false; });
+  await sea.getByRole('button', { name: 'Save note' }).click();
+  check('and it is saved once there is room', await until(p, () => document.querySelector('#careers .sea cd-note .text')?.textContent === 'Nowhere to go'));
+}); };
+
+// Delete account in every state of the page (C313): before the game's files are there, beside a tab that has the game, after
+// a start that failed. Nothing of the account's diary stays in the browser, another player's does.
+const keysOf = (p) => p.evaluate(() => new Promise((done) => { const r = indexedDB.open('cm0102-diary'); r.onsuccess = () => { const t = r.result.transaction(['careers', 'looked', 'drafts']), out = [];
+  for (const s of ['careers', 'looked', 'drafts']) t.objectStore(s).getAllKeys().onsuccess = (e) => out.push(...e.target.result); t.oncomplete = () => { r.result.close(); done(out); }; }; }));
+const deleteAccount = async (ctx, p) => {
+  await ctx.unroute('**/api/me');
+  let there = true;
+  await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(there ? ME.legend : ME.out) }));
+  await ctx.route('**/api/account', (r) => { there = false; return r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  p.on('dialog', (d) => d.accept().catch(() => {}));
+  await p.evaluate(() => document.getElementById('account-open').click());
+  await p.evaluate(() => { document.getElementById('account-delete').click(); document.getElementById('delete-confirm').click(); });
+  return until(p, () => /Your account and its cloud saves are deleted/.test(document.getElementById('account-note').textContent));
+};
+const deleted = (how) => { const made = madeUp(); return inPage(LAPTOP, { label: `Delete account, ${how}`, made, cloud: cloudOf(), drafts: { [`${made.tom.rec.id}/${made.tom.keys[0]}`]: { t: 'half', at: 1, base: 0 } } }, async ({ ctx, p }) => {
+  await until(p, () => localStorage.getItem('cm0102-diary-who') === 'acc-1');
+  const had = await keysOf(p);
+  let q = p;
+  if (how === 'the game in another tab') q = await ctx.newPage(); else await p.goto('about:blank');
+  if (how === 'at the start box') await ctx.route('**/files.json', () => {});                  // the game's files never come
+  if (how === 'a start that failed') await ctx.route('**/files.json', (r) => r.abort());
+  await q.goto(site.BASE);
+  await until(q, () => document.getElementById('account-open')?.hidden === false && document.getElementById('account-open').textContent.trim() !== 'Sign in');
+  if (how === 'the game in another tab') await until(q, () => /open in another tab/i.test(document.body.innerText));
+  check(`Delete account, ${how}: no diary on this page, one in the browser`, (await q.evaluate(() => !window.__fake)) && had.some((k) => k.startsWith('acc-1/')), had);
+  check(`Delete account, ${how}: it says that it is done`, await deleteAccount(ctx, q), await text(q, '#account-note'));
+  if (q !== p) { await writeSaves(p, null, { 'Harbour 2003.sav': real }).catch(() => {}); await p.evaluate(() => document.getElementById('saves-open').click()); await p.click('#tab-careers'); await p.waitForTimeout(1500); }
+  const left = await keysOf(q);
+  check(`Delete account, ${how}: nothing of its diary is left`, !left.some((k) => k === 'acc-1' || k.startsWith('acc-1/')) && !(await q.evaluate(() => Object.values({ ...localStorage }).includes('acc-1') || localStorage.getItem('cm0102-diary-gone'))), left);
+}); };
+
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, phone, typing, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+const parts = [legend, save, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();

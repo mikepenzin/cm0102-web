@@ -32,13 +32,16 @@ const clean = (text: string): string => text.replace(/\r\n?/g, '\n').trim();
     @if (note?.text && (box() === null || season().draft?.stale)) { <p class="text" data-raw>{{ note!.text }}</p> }
     @if (!locked()) {
       @if (box() !== null) {
-        <textarea #area rows="3" [value]="box()" [attr.aria-label]="t('Your note on {season}', { season: season().label })" [attr.aria-describedby]="id('left')" (input)="typed(area.value)" (focus)="typing(area)"></textarea>
+        <textarea #area rows="3" [value]="box()" [attr.aria-label]="t('Your note on {season}', { season: w.label(season()) })" maxlength="20000" [attr.aria-describedby]="id('left')" (input)="typed(area.value)" (focus)="typing(area)"></textarea>
         <div class="row" #acts>
           <button type="button" class="primary" [attr.aria-disabled]="busy() || left() < 0" (click)="save()">{{ t('Save note') }}</button>
           <button type="button" (click)="discard()">{{ same() ? t('Cancel') : t('Discard') }}</button>
           <span class="small" [class.cd-warn]="left() < 0" [id]="id('left')">{{ left() < 0 ? tn(-left(), { one: '{n} character too many', other: '{n} characters too many' }) : tn(left(), { one: '{n} character left', other: '{n} characters left' }) }}</span>
         </div>
-        @if (!same()) { <p class="small">{{ kept() ? t('Not saved yet. Kept in this browser.') : t('Not saved yet.') }}</p> }
+        @if (!same()) {
+          @if (season().draft?.lost; as lost) { <p class="small cd-warn" role="alert">{{ lost === 'full' ? t("Your browser's storage is full, so this note is not kept: it goes when you leave the page. Delete saves you no longer need, then press Save note.") : t('Your browser did not keep this note: it goes when you leave the page. Press Save note to try again.') }}</p> }
+          @else { <p class="small">{{ kept() ? t('Not saved yet. Kept in this browser.') : t('Not saved yet.') }}</p> }
+        }
       } @else {
         <button type="button" class="link" #open (click)="edit()">{{ note?.text ? t('Edit note') : t('Write a note') }}</button>
       }
@@ -63,13 +66,14 @@ export class Note {
 
   protected readonly t = t;
   protected readonly tn = tn;
+  protected readonly w = w;
   protected readonly busy = signal(false);
   private readonly text = signal<string | null>(null);         // what is in the box since it was opened here
   private readonly code = signal<ReturnType<typeof whyOf> | null>(null);
   protected readonly box = computed(() => this.text() ?? this.season().draft?.t ?? null);
   protected readonly same = computed(() => clean(this.box() ?? '') === (this.season().note?.text ?? ''));
   protected readonly left = computed(() => NOTE_LENGTH - clean(this.box() ?? '').length);
-  protected readonly failed = computed(() => { const c = this.code(); return c ? w.why(c) : ''; });
+  protected readonly failed = computed(() => { const c = this.code(); return c && !(this.season().draft?.lost && (c === 'noRoom' || c === 'notKept')) ? w.why(c) : ''; });
   private readonly area = viewChild<ElementRef<HTMLTextAreaElement>>('area');
   private readonly open = viewChild<ElementRef<HTMLElement>>('open');
   private readonly acts = viewChild<ElementRef<HTMLElement>>('acts');

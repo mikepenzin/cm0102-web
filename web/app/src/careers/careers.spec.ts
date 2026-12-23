@@ -97,6 +97,48 @@ describe('the Careers screen', () => {
     expect(await first({ results: { value: res }, topScorer: { unsure: 'goals', found: 20, of: 70 }, signing: { unsure: 'goals', found: 20, of: 70 } }))
       .toEqual(['25 won, 11 drawn, 13 lost', 'Top scorer: not certain, 20 of the 70 league goals found in the save', 'Biggest signing: not certain, some players of this season are no longer in the save']);
     expect((await first({ results: { value: res }, topScorer: { unsure: 'goals', found: 20, of: null }, signing: null }))[1]).toBe('Top scorer: not certain');
+    // C267: the game puts the players away in the summer: still to come, not gone.
+    const may = { results: { value: res }, topScorer: { unsure: 'goals', found: 5, of: 63 }, signing: { unsure: 'goals', found: 5, of: 63 }, early: true } as const;
+    expect(await first(may)).toEqual(['25 won, 11 drawn, 13 lost', "The game adds this season's players to the save in the summer: open the career again then."]);
+    expect((await first({ ...may, save: null })).at(-1)).toBe("The save went before the game had added this season's players.");
+    // C268: the players of a half are the whole season's.
+    expect((await first({ results: { value: res }, half: 2, topScorer: { value: { name: 'F. Cavenaghi', goals: 14 } }, signing: null })).slice(1)).toEqual(['Both halves of the season:', 'Top scorer: F. Cavenaghi, 14 league goals']);
+    expect(await first({ results: { value: res }, half: 1, topScorer: null, signing: null })).toHaveLength(1);
+  });
+
+  it('C268: the two halves of a season have names of their own', async () => {
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x, i) => (x.gap || i > 1 ? x : { ...x, label: '2002/03', half: i ? 1 : 2 })), strip: c.strip.map((b) => (b.gap ? b : { ...b, half: 1 })) }) } });
+    await s.open();
+    expect([...s.el.querySelectorAll('.year')].slice(0, 2).map(text)).toEqual(['2002/03, second half', '2002/03, first half']);
+    expect(s.el.querySelector('cd-strip')!.getAttribute('aria-label')).toContain('2001/02, first half: 5th');
+  });
+
+  it('C314, C267: what a career in the list still needs of its save', async () => {
+    const line = async (part: object) => { const s = await screen({ tweak: { list: () => s0.real.list().map((c, i) => (i ? c : { ...c, needsPeople: false, needsResults: false, early: [], ...part })) } }); return text(s.el.querySelector('.where')); };
+    const s0 = await screen();
+    expect(await line({})).toBe('Leeds 2010-07-02.sav');
+    expect(await line({ needsPeople: true })).toContain('Open it once to keep its players too.');
+    expect(await line({ needsPeople: true, needsResults: true })).toContain('Open it once to keep its results and players too.');
+    expect(await line({ early: [2009] })).toContain('2009/10: the game adds the players to the save in the summer. Open the career again then to keep them.');
+  });
+
+  it('C315: a note the browser has no room for is never said to be kept', async () => {
+    const lost = { now: 'full' as 'full' | 'failed' }, s = await screen({ tweak: { setNote: async () => { throw no('noRoom'); },
+      facts: (c) => ({ ...c, seasons: c.seasons.map((x) => (x.gap || !x.draft ? x : { ...x, draft: { ...x.draft, lost: lost.now } })) }) } });
+    await s.open();
+    const sea = s.el.querySelector('.sea')!;
+    await s.press('Write a note', sea);
+    await s.type('Half a thought');
+    s.f.componentInstance['changed']();
+    await s.shown();
+    expect(text(sea)).toContain("Your browser's storage is full, so this note is not kept");
+    expect(text(sea)).not.toContain('Kept in this browser');
+    await s.press('Save note', sea);
+    expect([s.el.querySelector('textarea')!.value, text(sea.querySelector('[role=status]'))]).toEqual(['Half a thought', '']);
+    lost.now = 'failed';
+    s.f.componentInstance['changed']();
+    await s.shown();
+    expect(text(sea)).toContain('Your browser did not keep this note');
   });
 
   it('a note: a draft while it is typed, cut by nothing, kept when it could not be written', async () => {
@@ -227,12 +269,14 @@ describe('the Careers screen', () => {
   });
 
   it('the hall of fame: which seasons are not in it', async () => {
-    const s = await screen({ tweak: { facts: (c) => ({ ...c, hall: { ...c.hall, incomplete: [2003, 2004], unread: [2001, 2009] }, seasons: c.seasons.map((x) => (!x.gap && x.year === 2001 ? { ...x, save: null } : x)) }) } });
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, hall: { ...c.hall, early: [2001, 2008], incomplete: [2003, 2004], unread: [2001, 2009] }, seasons: c.seasons.map((x) => (!x.gap && x.year === 2001 ? { ...x, save: null } : x)) }) } });
     await s.open();
     await s.press('Hall of fame', s.el);
     const notes = text(s.el.querySelector('cd-hall .notes'));
     expect(notes).toMatch(/2003.04, 2004.05: some players had left the save/);
     expect(notes).toContain('2009/10: players not read yet.');
+    expect(notes).toContain('2008/09: the game adds the players to the save in the summer, so not all are counted here yet.');
+    expect(notes).toContain('2001/02: the save went before the game had added all players, so not all are counted here.');
     expect(notes).toContain('2001/02: the save went before the diary read the players.');
   });
 

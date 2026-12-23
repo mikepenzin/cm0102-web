@@ -1021,10 +1021,11 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     };
   }
   async function reallyDelete() {
+    const id = me?.user?.id;
     const r = await fetch('/api/account', { method: 'DELETE', headers: CHANGE }).catch(() => null);
     if (!r?.ok) { say((await r?.json().catch(() => null))?.error ?? t('The account was not deleted: try again.'), true); return; }
     cloud?.stop();
-    await Promise.resolve(onDeleted()).catch(() => {});             // what this browser keeps under the account (the Career diary)
+    await Promise.resolve(onDeleted(id)).catch(() => {});           // what this browser keeps under the account (the Career diary)
     await refresh();
     say(t('Your account and its cloud saves are deleted. The saves in this browser stay.'));
     log('page: account deleted');

@@ -114,3 +114,23 @@ export function createDiaryStore({ idb = globalThis.indexedDB, log = () => {} } 
     },
   };
 }
+
+// Delete account: that account's diary goes from this browser, also when the page has none (the game's files are not there
+// yet, the game is open in another tab, the start failed; C313). What could not be erased now is noted by its id and
+// erased at the next visit: eraseLeft(). tell(id): the other tabs, whose diary must not write it again.
+const GONE = 'cm0102-diary-gone';
+const left = (storage) => { try { const l = JSON.parse(storage.getItem(GONE) ?? '[]'); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const note = (storage, l) => { try { if (l.length) storage.setItem(GONE, JSON.stringify(l)); else storage.removeItem(GONE); } catch { /* not kept: this visit only */ } };
+export async function eraseDiary(id, { store, storage = globalThis.localStorage, tell = () => {}, log = () => {} } = {}) {
+  if (!id) return;
+  note(storage, [...new Set([...left(storage), id])]);
+  tell(id);
+  const s = store ?? createDiaryStore({ log });
+  await s.ready;
+  if (!s.kept) return;
+  try { await s.clear(id); } catch (e) { log(`page: career diary: the deleted account's not erased yet: ${e?.name ?? 'error'}`); return; }
+  note(storage, left(storage).filter((x) => x !== id));
+}
+export async function eraseLeft({ storage = globalThis.localStorage, ...opts } = {}) {
+  for (const id of left(storage)) await eraseDiary(id, { storage, ...opts });
+}

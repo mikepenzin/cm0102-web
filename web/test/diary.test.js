@@ -520,3 +520,9 @@ test('diary: results read early stay when the matches have left the save; a chos
   rec = see(rec, on, 4);
   assert.equal(versionsOf(rec, k(other[2]))[0].tip, k(on[3]));
 });
+
+test('C268: two halves of a season are known once the results of both are', () => {
+  const half = (h, more) => ({ ...season(2001, { fin: h === 1 ? [2001, 340] : [2002, 150], seed: h, ...more }), half: h });
+  const both = careerView(see(null, [half(1), half(2)])).totals, one = careerView(see(null, [half(1), half(2, { res: null })])).totals;
+  assert.deepEqual([both.seasons, both.known, one.seasons, one.known], [1, 1, 1, 0]);
+});

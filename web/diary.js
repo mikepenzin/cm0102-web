@@ -277,7 +277,7 @@ export const bringBack = (rec, now) => (isRemoved(rec) && !isNewer(rec) ? { v: r
 
 // ---- What the screens show ----
 
-const seasonName = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+export const seasonName = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
 // The seasons up to this one, the first of them first.
 export function pathTo(rec, tip) {
   const out = [];
@@ -352,7 +352,7 @@ export function careerView(rec, chosen = null) {
   const [shown] = versionsOf(rec, chosen), path = shown?.path ?? [];
   const totals = { seasons: path.length, known: 0, titles: 0, cups: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
   const seasons = [], strip = [], wants = [], players = new Map(), counted = new Set();
-  const incomplete = [], unread = [], early = [];
+  const incomplete = [], unread = [], early = [], firsts = new Set();      // firsts: the first halves whose results are known
   // The other half of a half, at the same club, is in the path too.
   const half = (s, h) => s.h === 3 - h && path.some((k) => rec.s[k].h === h && rec.s[k].y === s.y && rec.s[k].club[0] === s.club[0] && rec.s[k].comp[0] === s.comp[0]);
   totals.seasons -= path.filter((k) => half(rec.s[k], 1)).length;
@@ -372,7 +372,8 @@ export function careerView(rec, chosen = null) {
     if (r.res) {
       const [w, d, l, gf, ga] = r.res.rec;
       if (sure && cups && !totals.cups) milestones.push({ kind: 'cup' });
-      totals.known++; totals.cups += cups;
+      if (half(s, 2)) firsts.add(`${s.club[0]}|${s.y}`); else if (!half(s, 1) || firsts.has(`${s.club[0]}|${s.y}`)) totals.known++;      // two halves: once both are
+      totals.cups += cups;
       totals.wins += w; totals.draws += d; totals.losses += l; totals.gf += gf; totals.ga += ga;
       if (sure) {
         for (const n of crossed(TROPHIES, before.trophies, totals.titles + totals.cups)) milestones.push({ kind: 'trophies', n });

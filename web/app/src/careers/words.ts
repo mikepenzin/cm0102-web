@@ -3,13 +3,15 @@
 import { feeText, ordinal } from '/review.js';
 import { seasonText } from '/career.js';
 import { language, t, tn } from '../texts';
-import type { Box, Club, Fact, Milestone, Row, Season, Status, Totals, Unsure, Version, Why } from './types';
+import type { Box, Club, Fact, Half, Milestone, Row, Season, Status, Totals, Unsure, Version, Why } from './types';
 
 const locale = (): string => (language() === 'en' ? 'en-GB' : language());
 export const number = (n: number): string => new Intl.NumberFormat(locale()).format(n);
 export const rating = (n: number): string => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayText = (ms: number): string => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 export const season = (year: number): string => seasonText(year);
+// A season's name, a half's too: an Argentine league has a table for August to December and one for February to May.
+export const label = (s: { label: string; half: Half }): string => (s.half === 1 ? t('{season}, first half', { season: s.label }) : s.half === 2 ? t('{season}, second half', { season: s.label }) : s.label);
 // 2001/02, 2004/05 – 2009/10: seasons one after another in one piece, so that sixty of them stay a line.
 export function years(all: number[]): string {
   const runs: [number, number][] = [];
@@ -54,7 +56,7 @@ export function totalsNote(c: Totals): string {
 export const box = (b: Box): string => (b.gap || !b.pos ? '–' : String(b.pos));
 export function strip(boxes: Box[]): string {
   const places = boxes.map((b) => (b.gap ? t('{season}: no season finished at a club', { season: season(b.year) })
-    : `${season(b.year)}: ${b.pos ? place(b.pos) : '–'}`));
+    : `${label({ label: season(b.year), half: b.half })}: ${b.pos ? place(b.pos) : '–'}`));
   return t('League places by season: {places}', { places: places.join(', ') });
 }
 
@@ -84,14 +86,19 @@ export function facts(s: Season): string[] {
   else if (noResults) out.push(s.save ? t('Results not read yet') : t("The save went before the diary read this season's results."));
   else if (noPlayers) out.push(s.save ? t('Players not read yet') : t("The save went before the diary read this season's players."));
   const top = s.topScorer, signing = s.signing;
+  // Not all players are in the save before the summer: what is missing is still to come, not gone.
+  const early = s.early && [top, signing].some((f) => f && 'unsure' in f);
+  // A half's players are the whole season's.
+  if (s.half && [top, signing].some((f) => f && ('value' in f || ('unsure' in f && !early)))) out.push(t('Both halves of the season:'));
   if (top && 'value' in top) out.push(tn(top.value.goals, { one: 'Top scorer: {name}, {n} league goal', other: 'Top scorer: {name}, {n} league goals' }, { name: top.value.name }));
-  else if (top && 'unsure' in top) out.push(goalsKnown(top) ? t('Top scorer: not certain, {found} of the {of} league goals found in the save', { found: number(top.found), of: number(top.of!) }) : t('Top scorer: not certain'));
+  else if (top && 'unsure' in top && !early) out.push(goalsKnown(top) ? t('Top scorer: not certain, {found} of the {of} league goals found in the save', { found: number(top.found), of: number(top.of!) }) : t('Top scorer: not certain'));
   if (signing && 'value' in signing) out.push(t('Biggest signing: {name}, {fee}', { name: signing.value.name, fee: feeText(signing.value.fee) }));
-  else if (signing && 'unsure' in signing) out.push(goalsKnown(signing) ? t('Biggest signing: not certain, some players of this season are no longer in the save') : t('Biggest signing: not certain'));
+  else if (signing && 'unsure' in signing && !early) out.push(goalsKnown(signing) ? t('Biggest signing: not certain, some players of this season are no longer in the save') : t('Biggest signing: not certain'));
+  if (early) out.push(s.save ? t("The game adds this season's players to the save in the summer: open the career again then.") : t("The save went before the game had added this season's players."));
   return out;
 }
 
-export const version = (v: Version): string => t('To {season} at {club}', { season: v.label, club: v.club });
+export const version = (v: Version): string => t('To {season} at {club}', { season: label(v), club: v.club });
 export const versions = (n: number): string => tn(n, { one: 'This career has {n} version.', other: 'This career has {n} versions.' });
 
 
@@ -101,6 +108,7 @@ export function why(code: Why, save?: string | null): string {
     case 'unreadable': return save ? t('{save} could not be read', { save }) : t('The save could not be read');
     case 'newer': return t('Reload the page to change this career.');
     case 'gone': return t('This career is no longer in the diary.');
+    case 'noRoom': return t("Your browser's storage is full. Delete saves you no longer need, then try again.");
     case 'notKept': return t('Your browser did not keep this. Try again.');
   }
 }
@@ -111,3 +119,10 @@ export function cloud(s: Status): string {
   return '';
 }
 export const reading = (done: number, of: number): string => t('Reading your saves… {n} of {of}', { n: number(done), of: number(of) });
+
+// What a career in the list still needs of its save.
+export function toOpen(c: Row): string {
+  if (c.needsResults) return t('Open it once to keep its results and players too.');
+  if (c.needsPeople) return t('Open it once to keep its players too.');
+  return c.early.length ? t('{seasons}: the game adds the players to the save in the summer. Open the career again then to keep them.', { seasons: years(c.early) }) : '';
+}

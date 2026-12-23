@@ -3,7 +3,8 @@
 // "What the screens get". The diary gives facts and keys, never sentences; words.ts makes the sentences.
 export interface Named { id: number; name: string }
 export interface Gap { gap: true; year: number; label: string }
-export type Box = { gap?: undefined; year: number; pos: number; champions: boolean; moved: boolean } | { gap: true; year: number };
+export type Half = 1 | 2 | null;            // of a league with two tables a season (Argentina)
+export type Box = { gap?: undefined; year: number; half: Half; pos: number; champions: boolean; moved: boolean } | { gap: true; year: number };
 export interface Club extends Named { from: number; to: number }
 export interface Totals {
   seasons: number; titles: number; cups: number; wins: number; draws: number; losses: number; gf: number; ga: number;
@@ -15,7 +16,8 @@ export interface Row {
   newer: boolean;                        // written by a newer page: shown, never changed
   clubs: Club[]; strip: Box[]; totals: Totals;
   save: string | null;                   // a save on this device that has it
-  needsPeople: boolean;
+  needsPeople: boolean; needsResults: boolean;
+  early: number[];                       // years whose players the save gets only in the summer
 }
 export interface ListRow extends Row { versions: number }
 
@@ -28,22 +30,22 @@ export interface OtherNote { id: string; text: string; at: number }
 export interface ReviewOf { save: string; place: number; year: number; club?: number }
 export interface Season {
   gap?: undefined;
-  key: string; year: number; label: string; club: Named; comp: Named; pos: number; champions: boolean;
+  key: string; year: number; label: string; half: Half; early: boolean; club: Named; comp: Named; pos: number; champions: boolean;
   results: { value: Results; again?: boolean } | { none: true } | Unread;
   topScorer: Fact<{ name: string; goals: number }>;
   signing: Fact<{ name: string; fee: number }>;
   milestones: Milestone[];
   note: { text: string; at: number; others: OtherNote[] } | null;
-  draft: { t: string; stale: boolean } | null;
+  draft: { t: string; stale: boolean; lost?: 'full' | 'failed' } | null;      // lost: the browser did not write it
   save: string | null;
   review: ReviewOf | null;
 }
-export interface Version { tip: string; label: string; club: string; seasons: number; save: string | null; shown: boolean }
+export interface Version { tip: string; label: string; half: Half; club: string; seasons: number; save: string | null; shown: boolean }
 export interface HallRow { name: string; club: string; games: number; goals: number; rating: number }
-export interface Hall { games: HallRow[]; goals: HallRow[]; rating: HallRow[]; incomplete: number[]; unread: number[] }
+export interface Hall { games: HallRow[]; goals: HallRow[]; rating: HallRow[]; early: number[]; incomplete: number[]; unread: number[] }
 export interface Career extends Row { tip: string; versions: Version[]; seasons: (Season | Gap)[]; hall: Hall; best: { name: string; goals: number } | null }
 
-export type Why = 'saving' | 'unreadable' | 'newer' | 'gone' | 'notKept';
+export type Why = 'saving' | 'unreadable' | 'newer' | 'gone' | 'notKept' | 'noRoom';
 export interface Status {
   kept: boolean; cloud: 'on' | 'behind' | 'off' | 'unavailable'; since: number | null;
   reading: { id: string; done: number; of: number } | null;

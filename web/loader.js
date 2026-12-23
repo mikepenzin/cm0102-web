@@ -62,6 +62,7 @@ import { PRETEND_DAYS, cardOn } from './christmas.js';
 import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
 import { accountGate, createYearLedger } from './yearbook.js';
 import { createDiary } from './diarybook.js';
+import { eraseDiary, eraseLeft } from './diarystore.js';
 import { createCareerShare } from './diarycard.js';
 import { mountSnow } from './snow.js';
 
@@ -708,7 +709,7 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 
 // ---- The account and the cloud saves (account.js). ----
 
-const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; }, onDeleted: () => diary?.forget() });
+const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; }, onDeleted: (id) => forgetDiary(id) });
 // After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
@@ -743,6 +744,14 @@ closeCareers = () => appScreens.close($('careers'));
 // this browser; with neither the diary stays shut: a player who is signed in must not find a second one.
 const DIARY_WHO = 'cm0102-diary-who';
 let diaryAt = '';
+// Delete account: its diary goes from this browser in every state of the page, also with no diary made yet (diarystore.js).
+async function forgetDiary(id) {
+  try { if (diaryWho() === id) localStorage.removeItem(DIARY_WHO); } catch { /* nothing kept */ }
+  diaryAt = '';
+  await diary?.forget();
+  await eraseDiary(id, { log, tell: (gone) => { try { const c = new BroadcastChannel('cm0102-diary'); c.postMessage({ gone }); c.close(); } catch { /* no other tab hears it */ } } });
+}
+eraseLeft({ log }).catch((err) => log(`page: career diary: ${err?.message ?? err}`));
 const diaryLocked = () => featureAccess('career-diary').state === 'locked';
 const diaryWho = () => { try { return localStorage.getItem(DIARY_WHO); } catch { return null; } };
 function diaryFollows() {
@@ -2428,7 +2437,7 @@ function runEngine(files, info) {
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
         userFiles: () => featureAccess('user-files').state !== 'locked',
-        inDiary: (name) => Boolean(diary) && !diaryLocked() && diary.list().some((c) => c.save === name) });
+        keepCareer: (name) => (diary && !diaryLocked() ? diary.keepWhole(name) : null) });
       account.onAccountChange(() => savesPanel.redraw());
       mountTacticsPanel({ FS, sync, log, cloud: () => tacticSync });
       // Training, Searches and Printouts of Saved games (userfiles.js): early access 'user-files'.

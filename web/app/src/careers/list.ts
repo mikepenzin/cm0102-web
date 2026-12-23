@@ -53,9 +53,9 @@ const FIRST = 10, STEP = 6;
         </div>
         <p class="where small">
           @if (c.newer) { <span class="cd-warn">{{ w.why('newer') }}</span> }
-          @else if (!c.save) { {{ t('Its save is not on this device. The diary keeps this career.') }} }
+          @else if (!c.save) { @if (!busy()) { {{ t('Its save is not on this device. The diary keeps this career.') }} } }
           @else {
-            @if (c.needsPeople) { <span class="cd-warn">{{ t('Open it once to keep its players too.') }}</span>{{ ' ' }} }<span data-raw>{{ c.save }}</span>
+            @if (w.toOpen(c); as why) { <span class="cd-warn">{{ why }}</span>{{ ' ' }} }<span data-raw>{{ c.save }}</span>
           }
         </p>
       </article>
