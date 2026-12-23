@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC). The Career diary's S2: web/savepieces.js reads a save a piece at a time in a worker (diaryworker.js); savedit.js exports `tablesOf`.
 
-**Verdict:** ready after C262. The page doesn't use this code yet, so the finding doesn't have to hold the merge of claude/diary-sync, which contains it.
+**Verdict:** ready after C262. C266 is a question first. The page doesn't use this code yet, so the finding doesn't have to hold the merge of claude/diary-sync, which contains it.
 
 **Read:** savepieces.js, diaryworker.js and the line in savedit.js whole.
 
@@ -13,7 +13,11 @@
 - **Players:** more right than career.js today (C265 in the review of year-ledger-fixes).
 - **Trophies:** three clubs have one they did not win, and three a lost final they did not play: C262.
 
-**Not seen:** a person who changes clubs in a real save (made-up saves only), a second season (that game is still playing), a real iPhone.
+- **The same game after 740 days** (190 clubs, 429 seasons): no other wrong trophy in the second season. River Plate's third half and the clubs promoted between Argentina's leagues are right.
+- **The game's own manager** (Arsenal, on holiday), read into one diary from the three saves in turn: one career, two seasons, 70 wins, a League Cup, Henry with 44 goals, all as Season review says. After 320 days, before the
+  players are put away, the diary calls the top scorer not certain, where the live site names Vieira with 3 goals.
+
+**Not seen:** a person who changes clubs in a real save (made-up saves only), a real iPhone.
 
 ## C262: a trophy from before the game began is given to the manager's first season
 
@@ -27,6 +31,15 @@
 - Severity: P2. How sure: run, on a real save; the 1,361 rows of the save before its first match show which are the database's.
 - Fix: in the save's first calendar year (`since`, with `start` of `marks()`), take a row only when a run ended against its other finalist; with none, it is the database's. And leave out a season's own league for both of its years, unless it is a half.
   Tests: a league with a winter break of over 60 days and a title of the year before; a cup won the year before and left in the autumn.
+
+## C266: no club in Croatia has a finished 2002/03 season in the save, so a manager there would miss it
+
+- Where: savepieces.js `managers` and career.js `seasons`: a season is a league finish (kind 10) in the staff history.
+- What was seen: after 740 days the save has Croatia's final table of 2002 (16 clubs, 30 games each) and its champion of 2003, but no kind 10 for any of the 16 clubs in 2003. In 2002 there was one for each. England,
+  Norway and Argentina have theirs in both years.
+- What it would do to a player: the season is in neither the diary nor Season review, on the live site too.
+- Severity: P3, one league seen. How sure: run for the clubs' own managers; **not seen for a person who manages in Croatia**, who may get one. The record session can try that with its script.
+- Fix, if a person's is missing too: find in the game's code when kind 10 is written; or take the club's row of a final table as the finish, when the manager was at the club at its end.
 
 ## What was asked
 
