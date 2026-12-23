@@ -64,6 +64,12 @@ import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './year
 import { accountGate, createYearLedger } from './yearbook.js';
 import { mountSnow } from './snow.js';
 
+// Where the browser refuses the page's data, reading one of these can itself throw, and even typeof then stops the start.
+// A refused one counts as missing from here on: the page and the engine know what to do without it (the start box warns).
+for (const [owner, part] of [[window, 'indexedDB'], [navigator, 'serviceWorker']]) {
+  try { void owner[part]; } catch { Object.defineProperty(owner, part, { value: undefined, configurable: true }); }
+}
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const mb = (n) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
@@ -1415,7 +1421,7 @@ function keepCopy({ withEngine, onlyAtStartBox = false }) {
 }
 async function keepCopyNow(info, withEngine, onlyAtStartBox) {
   const release = info.release;
-  if (typeof release !== 'string' || !/^[\w.-]{1,64}$/.test(release) || !info.chosen || !('serviceWorker' in navigator)) return;
+  if (typeof release !== 'string' || !/^[\w.-]{1,64}$/.test(release) || !info.chosen || !navigator.serviceWorker) return;
   const shell = await openCache(SHELL), engines = await openCache(COPY_ENGINES);
   if (!shell || !engines) { log('page: the copy for a start without a connection is not made: this browser gives no cache'); return; }
   const not = (why) => { log(`page: the copy for a start without a connection is not made: ${why}`); return false; };
@@ -2974,7 +2980,7 @@ async function start() {
     log(`page: blocked: ${said}`); stats.report(`blocked: ${said}`, [], 'requirements'); blocked(problems); return;
   }
   await moveStep(info);
-  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
+  if (navigator.serviceWorker && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);

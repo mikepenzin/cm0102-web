@@ -2960,6 +2960,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+  It also starts the page in browsers that refuse its data, where reading localStorage, indexedDB or
+  navigator.serviceWorker itself throws.
 - `NODE_PATH=$(npm root -g) node web/test/myreports-check.mjs [folder]`: Your reports in Help: locked signed out and below
   Club Legend, a Club Legend's list with each state, gone at sign-out, a browser's own once it is open to everyone.
 - `NODE_PATH=$(npm root -g) node web/test/reportlimit-check.mjs [folder]`: the 21st sent report of a day: the message, and
