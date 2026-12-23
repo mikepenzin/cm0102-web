@@ -1,6 +1,8 @@
 """check_people.py <save.sav>...: do the numbers that a person's row holds in discipline.dat and injury.dat point to rows
 that are there, and to rows of that person? A number brought from another game does not, and the match engine stops on it
-(box at 0x7e8651, is_player_banned). And does each player with a club stand in that club's list? Prints each fault; the exit code is 1 when there is one."""
+(box at 0x7e8651, is_player_banned). And does each player with a club stand in that club's list? And has each club of a played nation that is in a European cup enough registered players
+(+0x6d = 2) once the season's registration is done (box at 0x6b8973, "Only 10 home players")? Prints each fault; the exit code is 1 when there is one."""
+import collections
 import struct
 import sys
 
@@ -45,6 +47,12 @@ def faults(path):
     for i in range(people):
         if I(staff, 110 * i + 0x39) >= 0 and I(staff, 110 * i + 0x61) >= 0 and i not in listed:
             out.append(f"person {i}: a player of club {I(staff, 110 * i + 0x39)}, not in its list")
+    nation = bytes(s.get("nation.dat"))
+    registered = collections.Counter(I(staff, 110 * i + 0x39) for i in range(people) if staff[110 * i + 0x6D] == 2)
+    for c in range(len(club) // 581):
+        home = I(club, 581 * c + 0x53)
+        if registered and I(club, 581 * c + 0x1DB) >= 0 and home >= 0 and nation[290 * home + 0x11C] and registered[c] < 14:
+            out.append(f"club {c}: in a European cup with {registered[c]} registered players")
     return out
 
 
