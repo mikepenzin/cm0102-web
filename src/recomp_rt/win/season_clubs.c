@@ -179,6 +179,7 @@ typedef struct {
     uint32_t at, nation, db_div, div;
     int id, national;
     int kept;                       /* 1 when a list keeps it in its division */
+    int renamed;                    /* 1 for a listed club found by its name of another season (by_other_season) */
 } Club;
 
 /* The clubs of the moves that run (items 121, 122: season_esp_barred reads the planned division of a club). */
@@ -560,6 +561,35 @@ static int by_exception(const Club *club, int count, uint32_t nation, const char
         if (hits == 1) return hit;
     }
     return -1;
+}
+
+/* The club that a row of season_club_names gives to a listed club that no other rule finds: the one club of the nation
+ * with one of the row's names that no list row of the season has (used), else -1. "Zenith St. Petersburg" of the 2004
+ * list is "Zenit St. Petersburg" in the data from September 2008. */
+static int by_other_season(const Club *club, int count, uint32_t nation, const ClubRow *row, const char *used)
+{
+    size_t word = strcspn(row->division, " ");
+    int hits = 0, hit = -1;
+    for (int x = 0; x < season_club_names_count; x++) {
+        const SeasonClubNames *s = &season_club_names[x];
+        if (strlen(s->word) != word || strncmp(s->word, row->division, word) || strcmp(s->real, row->real)) continue;
+        for (int i = 0; i < count; i++) {
+            if (club[i].national || club[i].nation != nation || used[i]) continue;
+            const char *have = win_str(club[i].at + CLUB_NAME);
+            size_t n = strnlen(have, 52);
+            for (const char *p = s->names;; p++) {
+                size_t m = strcspn(p, "\t");
+                if (n && n == m && !strncmp(p, have, n)) {
+                    hits++, hit = i;
+                    break;
+                }
+                p += m;
+                if (!*p) break;
+            }
+        }
+        break;
+    }
+    return hits == 1 ? hit : -1;
 }
 
 /* 1 when the two lists of words (space between) have a word in common. */
@@ -1071,7 +1101,25 @@ static void move_clubs(int season)
                         same_name(club[i].at + CLUB_NAME, rows[j].club))
                         k = i, by_plain++;
             }
-        if (k < 0) {
+        if (k >= 0) div[t].found++, by_list[r - first] = k;
+    }
+    /* A listed club that no rule above finds, by its names in the lists of the other seasons and in the reviewed name
+     * tables (season_club_names), when no row of the season has the club. */
+    char *placed = calloc((size_t)count, 1);
+    for (int r = first; placed && r <= last; r++)
+        if (by_list[r - first] >= 0) placed[by_list[r - first]] = 1;
+    for (int r = first; r <= last; r++) {
+        int t = to_div[r - first], k = by_list[r - first];
+        if (t < 0 || k >= 0) continue;
+        if (placed) k = by_other_season(club, count, div[t].nation, &rows[r], placed);
+        if (k >= 0) {
+            placed[k] = 1;
+            club[k].renamed = 1;
+            by_plain++;
+            if (log) fprintf(stderr, "recomp: club moves: by another season: %d/%02d\t%s\t%s\t%s (%d)\n", season,
+                             (season + 1) % 100, rows[r].division, rows[r].real, win_str(club[k].at + CLUB_NAME),
+                             club[k].id);
+        } else {
             unmatched++;
             div[t].missing++;
             if (season_clubs_reserve_name(rows[r].real) || season_clubs_reserve_name(rows[r].club))
@@ -1092,13 +1140,15 @@ static void move_clubs(int season)
         div[t].found++;
         by_list[r - first] = k;
     }
+    free(placed);
     /* Keep: in each target, the listed clubs that the database has there first, then the others, up to the
-     * count of the division. A club in two lists keeps the first. */
-    for (int pass = 0; pass < 2; pass++)
+     * count of the division. A club in two lists keeps the first. The clubs of by_other_season come last: with more
+     * listed clubs than places they put out no club that the list finds by its own name. */
+    for (int pass = 0; pass < 3; pass++)
         for (int r = first; r <= last; r++) {
             int k = by_list[r - first], t = to_div[r - first];
             if (k < 0 || t < 0 || club[k].kept) continue;
-            if ((pass == 0) != (club[k].db_div == div[t].at)) continue;
+            if (pass != (club[k].renamed ? 2 : club[k].db_div != div[t].at)) continue;
             if (div[t].kept >= div[t].want) continue;
             club[k].kept = 1;
             club[k].div = div[t].at;
