@@ -322,15 +322,18 @@ function careerOf(file, database) {
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.
-function reasonAgainst({ nations, squad, clubs, today, first, season }, name) {
+function reasonAgainst({ nations, squad, clubs, today, first, season, source }, name) {
   const own = nations.get(name), vars = { nation: name };
   if (!NATIONS[name] || !own) return fail('the saved game has no leagues of {nation}', vars);
   if (own.byte) return fail('the leagues of {nation} are in this career already', vars);
   // The clubs and league sizes of a later season are made at a new game, for the nations it is started with.
   // A save of another program has no bosman_season.dat, so the first day counts too.
   const start = season.start !== DATA_SEASON ? season.start : first.year;
-  if (start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: start });
-  if (season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
+  // source: the start year of a new game that the nation's clubs and people come from. A load makes an added nation in the
+  // season of the year of the save's date (0x832682), so a source of that year has its clubs and league sizes.
+  const sameSeason = source !== null && source === today.year;
+  if (!sameSeason && start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: start });
+  if (!sameSeason && season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
     return fail('leagues can be added to a career with changing rules only in its first season', vars);
   if (CALENDAR_YEAR.includes(name) && today.year !== first.year) return fail('the leagues of {nation} can be added only in the first year of a career', vars);
   if (name === 'United States' && today.day >= ALL_STARS) return fail('the leagues of {nation} can be added only before 26 July of the first year', vars);
@@ -359,9 +362,9 @@ export function nationsToAdd(file, database) {
 // Adds these nations' leagues to the saved game (a SaveFile whose PARTS are loaded). database: the bytes of the
 // DATABASE_PARTS that the career was made from; the caller must know the data set, databaseFits refuses only one far off.
 // Returns what was done.
-export function addLeagues(file, names, database) {
-  const career = careerOf(file, database), { nations, count, fromDatabase } = career, adding = new Set(names);
-  const season = career.today.year, firstSeason = career.first.year;
+export function addLeagues(file, names, database, { source = null } = {}) {
+  const career = { ...careerOf(file, database), source }, { nations, count, fromDatabase } = career, adding = new Set(names);
+  const season = career.today.year, firstSeason = source ?? career.first.year;
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;
   if (selectedNow + adding.size > MAX_NATIONS) throw fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: selectedNow });

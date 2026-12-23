@@ -29,12 +29,12 @@ for i in range(SD):
         else: comers[I(ds, 110 * i + 0x39)].append(i)
 left_out = set()
 for i, men in comers.items():
-    others = sum(v >= 0 and I(ds, 110 * v + 0x61) < 0 for v in (I(dc, 581 * i + o) for o in range(0xbf, 0x187, 4)))
+    others = sum(0 <= v < SD and I(ds, 110 * v + 0x61) < 0 for v in (I(dc, 581 * i + o) for o in range(0xbf, 0x187, 4)))
     left_out |= set(sorted(men, key=lambda m: -ability(m))[max(0, 50 - others - own_at[club(i)]):])
 for i in range(SD):
     if i in left_out: continue
     if byKey[key(ds, i)]: staff_of[i] = byKey[key(ds, i)].pop(0)        # the donor's person is in the career
-    elif I(ds, i * 110 + 0x39) in theirs: staff_of[i] = SH + len(new); new.append(i)
+    elif i < SD - 16 and I(ds, i * 110 + 0x39) in theirs: staff_of[i] = SH + len(new); new.append(i)
 staff = lambda v: staff_of.get(v, -1)
 W = {'player.dat': (70, 0x61), 'Preferences.dat': (52, 0x65), 'nonplayer.dat': (68, 0x69)}
 rowsA = {n: len(A.get(n)) // w for n, (w, _) in W.items()}; PA, PD = rowsA['player.dat'], len(D.get('player.dat')) // 70
@@ -56,18 +56,6 @@ for i in new:
         q = bytearray(dcon[8 + 80 * m:88 + 80 * m]); P(q, 0, staff(i)); P(q, 4, club(I(q, 4))); P(g, 0, nc + len(contracts)); contracts.append(q)
     P(g, 4, -1); grow.append(g)
 J = b''.join; K = len(new)
-
-# The donor is a first day (July 2001). The new people's dates move by the seasons the career has played, so that a
-# contract with three years to go still has three years to go.
-day, year = struct.unpack_from('<hh', ag, 3944); LATER = year - (day < 194) - 2001
-def later(r, at):
-    d, y = struct.unpack_from('<hh', r, at)
-    if 0 <= d <= 366 and 1990 <= y <= 2020: struct.pack_into('<h', r, at + 2, y + LATER)
-    return r
-for r in srow:
-    for at in (49, 62, 70): later(r, at)
-for r in contracts:
-    for at in (37, 45): later(r, at)
 
 def after(name, at, add, count_at=None):
     b = get(A, name); b = b[:at] + J(add) + b[at:]
@@ -98,8 +86,8 @@ after('general.dat', 4007 + 79 * SH, grow, 4003)
 # injury_history.tmp at +20 and +24; the injury at +14), and those tables stay the career's. New people start with none.
 after('discipline.dat', 29 * SH, [b'\xff' * 28 + b'\0'] * K)
 for n in ('awol.dat', 'dispute.dat'): after(n, 4 + SH, [b'\0'] * K, 0)
-after('fog.dat', 9 + 9 * SH, [later(bytearray(D.get('fog.dat')[9 + 9 * i:18 + 9 * i]), 1) for i in new])
-dinj = get(D, 'injury.dat'); after('injury.dat', 31 * SH, [later(dinj[31 * i:31 * i + 14], 0) + b'\xff' * 14 + dinj[31 * i + 28:31 * i + 31] for i in new])
+after('fog.dat', 9 + 9 * SH, [D.get('fog.dat')[9 + 9 * i:18 + 9 * i] for i in new])
+dinj = get(D, 'injury.dat'); after('injury.dat', 31 * SH, [dinj[31 * i:31 * i + 14] + b'\xff' * 14 + dinj[31 * i + 28:31 * i + 31] for i in new])
 NPD = len(D.get('nonplayer.dat')) // 68; dsr = get(D, 'staff records.dat')       # a row of 210 for each non-player, then 16 more
 rec = [dsr[210 * k:210 * k + 210] for _, k in sub['nonplayer.dat']]; print('non-player records not empty', sum(any(r) for r in rec), 'of', len(rec))
 after('staff records.dat', 210 * rowsA['nonplayer.dat'], [bytes(210)] * len(rec))
@@ -150,7 +138,7 @@ for i, men in comers.items():
     for m in (goal + [m for m in men if m not in goal])[:max(0, 25 - registered[n])]: st[110 * staff(m) + 0x6d] = 2; entered += 1
 A.put('staff.dat', st)
 print('left out, no place', len(left_out), '; registered for Europe', entered)
-print('seasons later', LATER, '; at another club by now', gone, '; the career\'s own players given a place', placed)
+print('at another club by now', gone, '; the career\'s own players given a place', placed)
 for c in range(CA):
     for o in range(0x9b, 0x1db, 4):
         v = I(ac, c * 581 + o)

@@ -12,7 +12,7 @@ old, new, nations = savio.Save(sys.argv[1]), savio.Save(sys.argv[2]), {int(x) fo
 a, b = bytes(old.get("club.dat")), bytes(new.get("club.dat"))
 clubs, me, now = len(a) // 581, len(old.get("staff.dat")) // 110 - 1, len(new.get("staff.dat")) // 110 - 1
 PEOPLE = set(range(0x9B, 0xB3)) | set(range(0xBF, 0x1DB))
-DIVISION = set(range(0x57, 0x63))
+DIVISION = set(range(0x57, 0x65))
 faults, moved = collections.defaultdict(list), collections.Counter()
 for k in range(clubs):
     x, y = a[581 * k:581 * k + 581], b[581 * k:581 * k + 581]

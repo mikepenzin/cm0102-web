@@ -40,6 +40,32 @@ def club(r):
     for o in list(range(0x9b, 0xb3, 4)) + list(range(0xbf, 0x1e4, 4)): P(r, o, -1)
     for o in range(0xb3, 0xbf, 4): P(r, o, ref(I(r, o)))
 insert('club.dat', 0, 0, 581, fix=club)
+# The donor is a new game that starts in the year of the career's date: that is the season in which a load makes an added
+# nation (0x832682), so its divisions, contracts and ages are right (sizes change after 2001). The nation's clubs that the
+# career holds already take their division from it too: division, last season's division and place, the division before a join,
+# professional or not (+0x64).
+year = lambda s, o: struct.unpack_from('<h', s.get('general.dat'), o)[0]
+assert year(A, 3946) == year(D, 3967), 'the donor starts in another year than the career is in'
+# Without changing rules a career keeps the sizes of its first season (France 18 in 2001, 20 in 2002), so there the divisions
+# come from a second donor, of the career's first year: DIVISIONS=<save>.
+import os
+V = savio.Save(os.environ['DIVISIONS']) if os.environ.get('DIVISIONS') else D
+dv, mv = V.get('club.dat'), V.get('index.dat')
+mv = [I(mv, 1947 + 4 * i) for i in range(len(dv) // 581)]
+if V is not D: assert year(V, 3967) == year(A, 3967), 'the divisions are of another year than the career started in'
+if year(A, 3946) > 2001:
+    b = get(A, 'club.dat'); now = {x: i for i, x in enumerate(ma + [md[i] for i in new])}
+    for i, x in enumerate(mv):
+        if x in now and I(dv, i * 581 + 0x53) in NATIONS: b[now[x] * 581 + 0x57:now[x] * 581 + 0x65] = dv[i * 581 + 0x57:i * 581 + 0x65]
+    # France's First Division: the original adds two clubs in 2002 (0x5bc2b0), when a career that started in 2001 has no
+    # changing rules. The best clubs by reputation (+0x80) of the Second Division, the National and the CFA go up.
+    if V is not D and year(A, 3967) == 2001 and 70 in NATIONS:
+        rest = [k for k in range(0, len(b), 581) if I(b, k + 0x53) == 70]
+        for up, below in ((11, 12), (12, 13), (13, 357)):
+            best = sorted((k for k in rest if I(b, k + 0x57) == below), key=lambda k: -struct.unpack_from('<h', b, k + 0x80)[0])[:2]
+            for k in best: P(b, k + 0x57, up)
+            rest = [k for k in rest if k not in best]
+    A.put('club.dat', b)
 P(ia, 1943, TA + K)
 A.put('index.dat', ia[:1947 + 4 * CA] + b''.join(struct.pack('<i', md[i]) for i in new) + ia[1947 + 4 * CA:])
 ia = get(A, 'index.dat')
@@ -66,7 +92,8 @@ insert('staff records.dat', *g('staff records.dat', 8, 4), 8)
 insert('club history.dat', 4, 4, 16)
 def no_records(r): P(r, 0, -1); P(r, 4, -1)          # the places of its two rows of 907 bytes in the lists before
 insert('club records.dat', *g('club records.dat', 106, 8), 106, fix=no_records)
-insert('fine.dat', 8, 8, 1); f = get(A, 'fine.dat'); A.put('fine.dat', f)
+fines = lambda s: 8 + 14 * I(s.get('fine.dat'), 0)        # the list of fines comes first (0x5a5180), empty on the first day only
+insert('fine.dat', fines(A), fines(D), 1)
 insert('finance.dat', 0, 0, 359)
 f = get(A, 'finance.dat')
 for i in range(CA, TA + K): P(f, 359 * i + 8, i)                                 # +8: the row's own number
@@ -127,6 +154,15 @@ for m in list(A.members):
         for c in cols:
             if CA <= I(a, r + c) < TA: P(a, r + c, I(a, r + c) + K); n += 1
     A.put(m.name, a); moved += n; log.append((m.name, 'national ids moved', n))
+# Plain numbers in the game, which a save with other ids does not show
+import national_ids
+career = savio.Save(sys.argv[1])
+for part, at in national_ids.places(career, CA).items():
+    x, a = career.get(part), get(A, part)
+    for q in at:
+        if I(a, q) == I(x, q): P(a, q, I(a, q) + K); moved += 1
+        else: print('moved twice', part, q)
+    A.put(part, a)
 print('added', K, 'clubs to', CA, '; national ids moved', moved)
 for x in log: print('  ', x)
 A.save(sys.argv[3])
