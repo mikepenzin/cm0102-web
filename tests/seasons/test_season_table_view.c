@@ -1,6 +1,8 @@
 /* A look at the Home or Away table (src/recomp_rt/win/season_table_view.c), on a small league in memory. The checks:
  * - after a view the rows are in the league's order again, whole rows, and the view is overall;
  * - the base game, the overall view, a league that was never sorted and a Cup (its +0xad is a pointer) stay as they are.
+ * - the first update of any league after a table screen restores all leagues: a play-off can read the rows of a division
+ *   whose own update comes later that day.
  * ctest season_table_view. */
 #include "win.h"
 #include "season_names.h"
@@ -23,6 +25,7 @@ static int failures;
 #define RECORD 0x21000u
 #define TABLE 0x22000u
 #define OBJECTS 0x23000u
+#define OTHER 0x24000u
 #define ROW 0x3bu
 #define N 10
 
@@ -73,6 +76,17 @@ int main(void)
     wr32(g_mem, OBJECTS + 8, LEAGUE);
     season_table_view_restore_all();
     CHECK(in_order(g_mem + TABLE), "the home view stays in the rows of a league of the game");
+
+    make(1);
+    wr32(g_mem, 0xadadfcu, OBJECTS);
+    wr32(g_mem, 0xadadf8u, 3);
+    wr32(g_mem, OBJECTS + 8, LEAGUE);
+    season_table_view_shown();
+    season_table_view_update(OTHER);
+    CHECK(in_order(g_mem + TABLE), "another league's update leaves the view in the rows");
+    make(2);
+    season_table_view_update(LEAGUE);
+    CHECK(in_order(g_mem + TABLE), "a league outside the game's list (a group) keeps the view");
 
     season_game = 0;
     make(2);

@@ -10,4 +10,10 @@ int season_table_view_restore(uint32_t league);
 /* As above for every league of the game: before the season change. */
 void season_table_view_restore_all(void);
 
+/* A table screen was built: its league may have the order of a view. */
+void season_table_view_shown(void);
+
+/* Before the daily update of a league: after a table screen every league, else this one (a group is in no list). */
+void season_table_view_update(uint32_t league);
+
 #endif

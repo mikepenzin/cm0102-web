@@ -66,3 +66,17 @@ void season_table_view_restore_all(void)
     for (int i = 0; readable(objects) && i < slots; i++)
         season_table_view_restore(rd32(g_mem, objects + 4u * (uint32_t)i));
 }
+
+/* The first update after a table screen restores every league, not only its own: a play-off can read the rows of the division
+ * above (season_bel_second_po.c), whose own update may come later that day. A load frees the leagues and sorts the new ones,
+ * so the flag needs no place in the save. */
+static int shown;
+
+void season_table_view_shown(void) { shown = 1; }
+
+void season_table_view_update(uint32_t league)
+{
+    if (shown) season_table_view_restore_all();
+    shown = 0;
+    season_table_view_restore(league);
+}

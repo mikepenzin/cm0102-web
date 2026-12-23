@@ -785,7 +785,7 @@ void o_006847c0(void);
 RT_WRAP(006847c0, league_update_for_date)
 {
     uint32_t self = cpu.ecx;
-    season_table_view_restore(self);            /* before the day's play-offs take clubs by their row */
+    season_table_view_update(self);             /* before the day's play-offs take clubs by their row */
     o_006847c0();
     if (rt_unwinding) return;
     Cpu saved = cpu;
