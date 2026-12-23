@@ -94,10 +94,11 @@ after('staff records.dat', 210 * rowsA['nonplayer.dat'], [bytes(210)] * len(rec)
 sr = get(A, 'staff records.dat'); after('staff records.dat', len(sr) - 4 - 8 * TA - 8 * 16, [b'\xff' * 8] * K)
 dtr = get(D, 'transfer.dat'); o, od = savio.transfer_tables(get(A, 'transfer.dat'), TA, SA)[3], savio.transfer_tables(dtr, TD, SD)[3]
 after('transfer.dat', o + 8 * SH, [dtr[od + 8 * i:od + 8 * i + 8] for i in new])
-# the players: a season row (39 bytes, no history yet), languages, training
+# the players: a season row (39 bytes), languages, training. The row starts with six numbers of rows in the season's figures
+# (0x7c3920) and the places of the past seasons in their file: the donor's mean nothing here, so a new player starts with none.
 ps, dps = get(A, 'player stats.dat'), get(D, 'player stats.dat'); a, d = 8 + 32 * I(ps, 4), 8 + 32 * I(dps, 4)
 players = [k for _, k in sub['player.dat']]
-season = [dps[d + 4 + 39 * k:d + 4 + 39 * k + 24] + b'\xff' * 8 + bytes(7) for k in players]
+season = [b'\xff' * 32 + bytes(7) for k in players]
 end = a + 4 + 39 * PA; used = I(ps, end + 40); dend = d + 4 + 39 * PD
 said = [dps[dend + 44 + 6 * k:dend + 50 + 6 * k] for k in range(I(dps, dend + 40))]; speak = []; fresh = set(new)
 for r in said:

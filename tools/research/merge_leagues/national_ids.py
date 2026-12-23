@@ -66,6 +66,8 @@ def places(s, first):
             at = [4 + 12 * k + c for k in range(10000) for c in (0, 4)]
         elif n == "news.dat":                             # 0x787dd8
             at = [4 + 223 * k + 5 + 4 * j for k in range(I(b, 0)) for j in NEWS.get(I(b, 4 + 223 * k), ())]
+        elif n == "man_conf.dat":                         # the job lists (0x68e920): vacancies, departures, bans, ultimatums
+            at = man_lists(b)
         elif n == "media.dat":                            # 0x72b779
             o = 4 + 25 * I(b, 0)
             at = [o + 4 + 23 * k + 12 for k in range(I(b, o))]
@@ -77,6 +79,18 @@ def places(s, first):
         at = [p for p in at if nat(I(b, p))]
         if at:
             out[n] = at
+    return out
+
+
+def man_lists(b):
+    """man_conf.dat after the clubs' rows of 73 bytes: five lists, each a count and its rows. The club: vacancies (38 bytes)
+    +14, departures (6) +2, ultimatums (4) +0; the others name persons."""
+    o = 4 + 73 * I(b, 0); out = []
+    for width, club in ((38, 14), (6, 2), (14, None), (4, 0), (25, None)):
+        n = I(b, o); o += 4
+        out += [o + width * k + club for k in range(n) if club is not None]
+        o += width * n
+    assert o == len(b), "man_conf.dat ends elsewhere"
     return out
 
 

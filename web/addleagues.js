@@ -329,14 +329,15 @@ function reasonAgainst({ nations, squad, clubs, today, first, season, source }, 
   // The clubs and league sizes of a later season are made at a new game, for the nations it is started with.
   // A save of another program has no bosman_season.dat, so the first day counts too.
   const start = season.start !== DATA_SEASON ? season.start : first.year;
-  // source: the start year of a new game that the nation's clubs and people come from. A load makes an added nation in the
-  // season of the year of the save's date (0x832682), so a source of that year has its clubs and league sizes.
-  const sameSeason = source !== null && source === today.year;
+  // source: a new game that the nation's clubs and people come from, { year: its start, sizes: Map(division: clubs) }. A load
+  // makes an added nation in the season of the year of the save's date (0x832682), so a source of that year has its clubs and
+  // league sizes, a nation that plays by the calendar year included.
+  const sameSeason = source?.year === today.year;
   if (!sameSeason && start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: start });
   if (!sameSeason && season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
     return fail('leagues can be added to a career with changing rules only in its first season', vars);
-  if (CALENDAR_YEAR.includes(name) && today.year !== first.year) return fail('the leagues of {nation} can be added only in the first year of a career', vars);
-  if (name === 'United States' && today.day >= ALL_STARS) return fail('the leagues of {nation} can be added only before 26 July of the first year', vars);
+  if (!sameSeason && CALENDAR_YEAR.includes(name) && today.year !== first.year) return fail('the leagues of {nation} can be added only in the first year of a career', vars);
+  if (!sameSeason && name === 'United States' && today.day >= ALL_STARS) return fail('the leagues of {nation} can be added only before 26 July of the first year', vars);
   const dv = dvOf(clubs), rows = [];
   for (let at = 0; at + CLUB_SIZE <= clubs.length; at += CLUB_SIZE)
     rows.push({ id: at / CLUB_SIZE, nation: dv.getInt32(at + CLUB_NATION, true), now: dv.getInt32(at + CLUB_DIVISION, true), last: dv.getInt32(at + LAST_DIVISION, true) });
@@ -346,9 +347,9 @@ function reasonAgainst({ nations, squad, clubs, today, first, season, source }, 
     const here = rows.filter((c) => c.now === league), full = here.filter((c) => squad[c.id] >= MIN_SQUAD).length;
     // A few small clubs without a squad are in the database itself; a career without the nation's people has nearly none.
     if (full < here.length * 0.75 || !full) return fail('this career has no players for the leagues of {nation}', vars);
-    if (here.length < clubsOf) short = true;
+    if (here.length < (sameSeason && season.rules ? source.sizes.get(league) ?? 0 : clubsOf)) short = true;
   }
-  for (const [divisions, need, last] of CUPS[name] ?? [])
+  if (!sameSeason || !season.rules) for (const [divisions, need, last] of CUPS[name] ?? [])
     if (ofNation.filter((c) => !divisions.length || divisions.includes(last ? c.last : c.now)).length < need) short = true;
   return short ? fail('this career does not hold all the clubs that the leagues of {nation} need', vars) : null;
 }
@@ -364,7 +365,7 @@ export function nationsToAdd(file, database) {
 // Returns what was done.
 export function addLeagues(file, names, database, { source = null } = {}) {
   const career = { ...careerOf(file, database), source }, { nations, count, fromDatabase } = career, adding = new Set(names);
-  const season = career.today.year, firstSeason = source ?? career.first.year;
+  const season = career.today.year, firstSeason = source?.year ?? career.first.year;
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;
   if (selectedNow + adding.size > MAX_NATIONS) throw fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: selectedNow });

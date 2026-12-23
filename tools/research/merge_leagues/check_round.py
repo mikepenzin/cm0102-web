@@ -2,7 +2,7 @@
 of the new save as it was written? A plain career comes back byte for byte. In a career with added leagues only these may
 differ: memory addresses (some rows hold them, 0x70000000 and up), and the parts that the added nations' matches of days
 gone by go into at the load (fixtures, club_dates.tmp, tactics.dat), the names of the leagues in general.dat, the running
-places in index.dat, the order of the rows of the two histories, and club +0x64 (professional or not), which the engine
+places in index.dat, the order of the rows of the two histories (one list in the game), and club +0x64 (professional or not), which the engine
 sets at every load. Anything else was put in a wrong place: this found
 the club fines table (Fine::load 0x5a5180), which stands after a list that is empty on the first day only. A table that is
 too short is not seen at once: the game writes past its end, and stops weeks later or never. Exit code 1 on a fault."""
@@ -14,7 +14,27 @@ import savio
 
 new, back = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
 PLAYED = ("fixtures_2", "club_dates.tmp", "tactics.dat")
+HISTORY = ("nation_comp_history.dat", "club_comp_history.dat")
+rows = lambda b: [b[i + 4:i + 26] for i in range(0, len(b) - 25, 26)]
+history = lambda s: sorted(r for n in HISTORY for r in rows(bytes(s.get(n))))
 there = {m.name for m in back.members}
+# With its first South American nation a load makes the season's Libertadores places (0x4c61b0, 0x4c6430): the parts of
+# conmebol_seeding.tmp and clubs +0x1db to +0x1df; it then clears the last division it used (+0x5b, +0x5f: 0x4c63d4).
+year = lambda s: struct.unpack_from("<h", s.get("conmebol_seeding.tmp"), 111)[0] if "conmebol_seeding.tmp" in there else 0
+south = year(new) != year(back)
+clubs = bytes(new.get("club.dat")); T = len(clubs) // 581 + 426
+first = savio.transfer_tables(new.get("transfer.dat"), T, len(new.get("staff.dat")) // 110)[0]
+
+
+def raised(x, y, p):
+    """transfer.dat, a club's row of 9 bytes, +5: a load raises the number to the club's reputation (+0x80)."""
+    r, c = divmod(p - first, 9)
+    if not 0 <= r < len(clubs) // 581 or c not in (5, 6):
+        return False
+    h = lambda b, o: struct.unpack_from("<h", b, o)[0]
+    return h(y, first + 9 * r + 5) == h(clubs, 581 * r + 0x80) > h(x, first + 9 * r + 5)
+
+
 faults = 0
 for m in new.members:
     if m.name.endswith(".parts") or m.name.startswith(PLAYED):
@@ -28,9 +48,14 @@ for m in new.members:
         continue
     d = np.nonzero(np.frombuffer(x, np.uint8) != np.frombuffer(y, np.uint8))[0]
     heap = lambda b, o: 0x70000000 <= struct.unpack_from("<I", b, o)[0] < 0xF0000000
-    if m.name in ("club_comp_history.dat", "nation_comp_history.dat"):
-        rows = lambda b: sorted(b[i + 4:i + 26] for i in range(0, len(b) - 25, 26))
-        if rows(x) == rows(y):
+    if m.name == "transfer.dat":
+        d = [p for p in d if not raised(x, y, int(p))]
+    if south and m.name == "conmebol_seeding.tmp":
+        continue
+    if south and m.name == "club.dat":
+        d = [p for p in d if not (0x1db <= p % 581 < 0x1e0 or 0x5b <= p % 581 < 0x60)]
+    if m.name in HISTORY:                          # one list in the game, cut in two by count: any order, either file
+        if history(new) == history(back):
             continue
     mine = {"general.dat": lambda p: 4 <= p < 520, "club.dat": lambda p: p % 581 == 0x64,
             "index.dat": lambda p: p < 8 + 67 * 22 and 0x3b <= (p - 8) % 67 < 0x3f}.get(m.name, lambda p: False)

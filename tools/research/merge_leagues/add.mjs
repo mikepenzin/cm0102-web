@@ -12,7 +12,9 @@ if (process.env.DONOR) {
   const donor = new SaveFile(new Uint8Array(readFileSync(process.env.DONOR))), view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
   const index = view(donor.read('index.dat')), ids = Array.from({ length: donor.read('club.dat').length / 581 }, (_, i) => index.getInt32(1947 + 4 * i, true));
   const table = nationsOf(donor), ours = new Set(nations.map((n) => table.get(n).id));
-  source = view(donor.read('general.dat')).getInt16(3967, true);
+  const sizes = new Map(), rows = view(donor.read('club.dat'));
+  for (let o = 0; o < rows.byteLength; o += 581) sizes.set(rows.getInt32(o + 0x57, true), (sizes.get(rows.getInt32(o + 0x57, true)) ?? 0) + 1);
+  source = { year: view(donor.read('general.dat')).getInt16(3967, true), sizes };
   // The donor's rows with the clubs in the ids of the database, as addLeagues reads them.
   const clubs = database['club.dat'], at = new Map(), mine = donor.read('club.dat');
   for (let o = 0; o < clubs.length; o += 581) at.set(view(clubs).getInt32(o, true), o);

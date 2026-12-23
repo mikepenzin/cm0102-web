@@ -88,9 +88,12 @@ def ranks():
     order = sorted(order + list(range(CA, CA + K)), key=lambda x: -rep(x))      # stable: equal ones keep the career's order
     A.put('general.dat', b[:at] + b''.join(struct.pack('<i', x) for x in order))
 ranks()
-insert('staff records.dat', *g('staff records.dat', 8, 4), 8)
-insert('club history.dat', 4, 4, 16)
-def no_records(r): P(r, 0, -1); P(r, 4, -1)          # the places of its two rows of 907 bytes in the lists before
+# Lists kept in a file of their own (FILE_LLIST, 0x58e280): the donor's places mean nothing in the career's files, so an added
+# club starts with none. A donor whose season is under way has some (check_lists.py).
+def no_list(r): r[:] = b'\xff' * len(r)
+insert('staff records.dat', *g('staff records.dat', 8, 4), 8, fix=no_list)
+insert('club history.dat', 4, 4, 16, fix=no_list)
+def no_records(r): r[:16] = b'\xff' * 16              # its two rows of 907 bytes in the lists before, its list of past seasons
 insert('club records.dat', *g('club records.dat', 106, 8), 106, fix=no_records)
 fines = lambda s: 8 + 14 * I(s.get('fine.dat'), 0)        # the list of fines comes first (0x5a5180), empty on the first day only
 insert('fine.dat', fines(A), fines(D), 1)
