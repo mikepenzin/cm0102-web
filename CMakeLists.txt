@@ -853,6 +853,10 @@ if(NOT WIN32)
     target_include_directories(season_club_editions_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_club_editions COMMAND season_club_editions_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
     set_tests_properties(season_club_editions PROPERTIES FIXTURES_REQUIRED rules_table)
+    # The club moves leave no class and no cup short (ire_prm..cpp 82, bel_third..cpp 758, por_cup..cpp 74).
+    add_executable(season_clubs_short_test tests/seasons/test_season_clubs_short.c src/recomp_rt/win/season_clubs.c)
+    target_include_directories(season_clubs_short_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_clubs_short COMMAND season_clubs_short_test)
     # The whole season part of a save (0.6.1 items 4 and 10): its write keeps inside its size.
     add_executable(season_part_test tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
         src/recomp_rt/win/season_change.c src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_years.c
