@@ -5,6 +5,8 @@ Only what this branch adds. The diary's own code (reading, keeping, syncing) is 
 
 **Verdict:** not ready to merge: C313 and C314 first, C315 in the same push. C316 is small. It also waits for the last heads of claude/angular-f4 and -f5, which must be merged into it.
 
+**Second look, 951ab0d3 (23 December 2026):** C313 to C316 are Fixed. Not ready yet for one reason: two of its jobs on GitHub are red (userfiles-check, C319; scout-check, in the small points, looks like chance). The other jobs are green, page-check among them. C318 is small and goes well in the same push. For the preview nothing here stands in the way once CI is green.
+
 **Read:** web/app/src/careers whole; diarybook.js, diarystore.js, diarycard.js and sharing.js as far as the screens use them; the versions, totals and milestones of diary.js; the changes of loader.js, saves.js, review.js, index.html, features.js, whatsnew.js, privacy.html; the
 German texts; the design, sections 5 to 9.
 
@@ -34,6 +36,10 @@ Fixed on `claude/diary-screens` (951ab0d3).
 - When the browser can't erase it at that moment, the id is noted in this browser and the diary is erased at the next visit.
 - Checks: careers-check "Delete account, at the start box / the game in another tab / a start that failed: nothing of its diary is left"; "C313" in diarybook.test.js, which failed before.
 
+### Reviewer verdict (23 December 2026): Fixed
+Read, and run on 951ab0d3: at the start box, with the game in another tab and after a failed start nothing of the account's diary is left. When the browser can't erase at the start box, the account is noted and its diary goes at the next visit.
+With the game running that last step does not happen: C318, new.
+
 ## C314: Delete of a save says "Its career stays in Careers." when most of it goes
 
 - Where: saves.js:758, `inDiary` in loader.js:2380.
@@ -56,6 +62,10 @@ Fixed on `claude/diary-screens` (951ab0d3), as the orchestrator decided: the car
 - Found on the way: "Its career stays in Careers." was English in all languages, as the text scan reads only `key: '…'` in saves.js. All of these are in the nine tables now.
 - Checks: careers-check "iPhone: Delete says what goes with the save, and how to keep it" and "iPhone: once read, its career stays"; two tests "C314" in diarybook.test.js, which failed before.
 
+### Reviewer verdict (23 December 2026): Fixed
+Run on 951ab0d3: an iPhone with the game running says that the results or players of 3 seasons go with the save, and how to keep them. On a computer a save never looked at is read whole before the question, and everything it promised was there after the delete. A damaged save says that
+Careers could not read it. Two deletes one after the other each get their own question. The wait was 10 seconds at most in my runs (the diary leaves 5 seconds between two saves), with a line that says what it does.
+
 ## C315: "Kept in this browser." also when the browser keeps nothing
 
 - Where: note.ts, the line under the box; diarybook.js `writeDraft`, which only logs a failed write.
@@ -72,6 +82,9 @@ Fixed on `claude/diary-screens` (951ab0d3).
 - The season's draft has `lost` when its last write failed. The box keeps the text and says "Your browser's storage is full, so this note is not kept: it goes when you leave the page", with what to do; another failure has its own words. Never "Kept in this browser" then.
 - A draft is kept whole to 20,000 characters, and the box takes no more than that.
 - Checks: careers-check "no room in the browser: the note is not said to be kept" and the two after it; "C315" in diarybook.test.js (failed before) and in the component tests.
+
+### Reviewer verdict (23 December 2026): Fixed
+Run on 951ab0d3: with a full browser the box says that the note is not kept and what to do; after a reload it is gone, as it said. A note of 5,000 letters is kept whole as a draft.
 
 ## C316: a career brought back from a save that can't be read becomes a nameless, empty one
 
@@ -91,6 +104,9 @@ Fixed on `claude/diary-screens` (951ab0d3).
 - Checks: careers-check "bringing back from a save that can not be read says so" and "leaves no nameless career"; "C316" in diarybook.test.js, which failed before.
 
 **From the small points:** German "{clubs} und {n} weitere" is in. Left as they are: End and Home, the 40 KB at every start, a guest's notes at the sign-in (the design's second step).
+
+### Reviewer verdict (23 December 2026): Fixed
+Run on 951ab0d3: with a damaged save no nameless career comes; it stays under "Bring back a career", with the reason, and with the save whole again it comes back.
 
 ## Small points (no answer needed)
 
@@ -122,6 +138,45 @@ Nothing is taken away. Season review, its picture and its links work through sha
 ## The old code beside the new
 
 The main site doesn't know the tab, and its own address keeps its own IndexedDB, so nothing there meets the diary's. What the diary writes to the account is the other reviewer's part. shares.mjs and the deletion of careers are in main.
+
+# Second look @ 951ab0d3
+
+23 December 2026 (UTC), by the second reviewer.
+
+**Read:** the diff 83afc19f..951ab0d3 of diarybook.js, diarystore.js, saves.js, loader.js, review.js, privacy.html, i18n.js and web/app/src/careers; the file lists of server.mjs against main (nothing lost). Not read here: diary-seasons (career.js, yearledger.js, savepieces.js), which the other
+reviewer has.
+
+**Run** (Chromium, the stand-in engine): careers-check 98 ok, careers-account-check 18 ok, userfiles-check and scout-check all ok here. My cases: Delete account with a browser that can't erase, with the game running and before it; Delete of a save on an iPhone, of a damaged one, of one never
+looked at, two at once; Bring back of a damaged save, then of the whole one; a full browser; notes left at once by reload, close and another page; another account while a note is open; offline; HTML names; 41 careers and one of 60 seasons on a phone slowed 4 times (the list in 0.3 s).
+
+**Not run:** WebKit or a real iPhone, two real devices, a real save from May.
+
+## C318: Delete account with the game running: a diary that can't be erased at that moment is not tried again
+
+**Where:** web/loader.js, `forgetDiary`: `await diary?.forget()` stands before `eraseDiary(id, …)`; web/diarybook.js `forget` (its `store.clear` can throw); web/account.js:1028 swallows the error.
+**What goes wrong:** when the browser refuses the erase, `forget` throws, so `eraseDiary` never runs: the account is not noted in `cm0102-diary-gone`, and nothing is written in the log. The page says that the account is deleted, the diary with the names and notes stays in the browser for good, and
+the privacy page says that it is removed there. Run, with an erase that fails: with the game running the note is empty and the 3 careers are still there after the next visit; before the game's files have come the same case is noted, and the next visit erases it.
+**Severity:** P3, privacy: only when the browser fails at that moment, but with the game running, which is the ordinary state.
+**How sure:** certain (run).
+**Fix:** let `forgetDiary` go on when `forget` throws (log it), or have `forget` only stop the diary and leave the erasing to `eraseDiary`. A check with an erase that fails, with the game running, beside "Delete account, at the start box".
+
+## C319: CI is red on this head: the seven tabs in French take three rows there
+
+**Where:** web/test/userfiles-check.mjs:211 ("phone (fr): in two rows, whichever is selected: 3,3,3,3,3,3,3"); web/index.html, the tabs' rule for up to 480 px.
+**What goes wrong:** two rows in French at 390 px fit only with some system fonts: here yes, on GitHub's machine no. So a player may see three rows too; nothing is cut, it only takes more room. But merged like this, main's checks are red after every push, and a real fault hides behind it.
+**Severity:** P3 for a player; to be green before the merge.
+**How sure:** certain (the log of the run on 951ab0d3); which phones get three rows I don't know.
+**Fix:** a little less room between the French labels or shorter ones, so that it fits with room to spare, or a check that asks for what must be true on every machine (nothing cut, and no jump: the same number of rows whichever tab is selected).
+
+## Small points of the second look (no answer needed)
+
+- scout-check.mjs is red in the same CI run: 30 seconds without a result at line 449 (Clubs, Swedish, the search "juv" typed after the save is opened again). It passes here, and this branch does not touch it; run the job again, and if it comes back, look at whether the search box is drawn a second time
+  after the text went in.
+- After a Bring back that failed because the save had changed since the last look, "Reading your saves… 0 of 1" stays (20 seconds in my run, with nothing being read) until the next look: the old mark is put back, so the save counts as not looked at. With an unchanged save it does not happen.
+
+## What can a player no longer see or do after it?
+
+Nothing. Delete of a save asks as before, for a player with the diary after a short wait; Season review shows both clubs of a year where it showed one; the free player's Delete is as before.
 
 # Real saves in the screens @ 91e39c97
 
