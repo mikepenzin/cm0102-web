@@ -40,11 +40,15 @@ The change, in season_clubs.c:
 Both act only where the new game stopped before. `test_season_clubs_short.c` runs the real `move_clubs` on a small club
 table.
 
-## One with another cause (not fixed)
+## The Coppa Italia: too few clubs with a place of last season (fixed)
 
-**comp_stats..CPP 1664**, the data of September 2010 started in 2005/06. 0x4a2540 gets no club (the test at 0x4a2551, push
-0x680 at 0x4a257c). The addresses on the stack are those of the Coppa Italia: `ItaCup::ItaCup` 0x63e900 calls
-`select_entrants` 0x63faf0 (0x63e996) for 48 places (0x63fb0c) and then gives each entrant to the statistics (0x640389,
-0x6403c7, 0x64041e). It chooses them by the division and the place of the **last** season (club +0x5b and +0x5f), which the
-data gives for 2009/10 and not for 2004/05. An empty place seems to come from there (not proved: the list was not read). The review met the same
-box with the data of December 2025 started in 2018, so it is no single case. Open.
+**comp_stats..CPP 1664**, the data of September 2010 started in 2005/06 and of December 2025 started in 2018/19. 0x4a2540 gets
+no club (the test at 0x4a2551, push 0x680 at 0x4a257c). `ItaCup::ItaCup` 0x63e900 calls `select_entrants` 0x63faf0 (0x63e996)
+for 48 places (0x63fb0c) and gives each entrant to the statistics (0x640389, 0x6403c7, 0x64041e). The last 16 places go to the
+clubs whose last season (club +0x5b and +0x5f) was Serie B placed 1 or 2 or Serie A placed 9 to 14 (0x63fdca..0x63fe67), then
+Serie A placed 1 to 8 (0x63fe8a..0x63feee); nothing fills a place that they leave. The last season in the data is that of the
+data, not of the start. Both cases lacked one club.
+
+The change: `season_cup_sizes_ita_cup_short` (season_cup_sizes_west.c) counts those clubs by the same rule and gives the places
+left to Italian clubs that are not in the list, the highest division first, then the highest reputation. With 16 such clubs it
+does nothing. `test_season_cup_west.c` has the case; both starts are made now.
