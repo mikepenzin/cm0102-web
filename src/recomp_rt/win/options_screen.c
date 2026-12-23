@@ -288,6 +288,8 @@ static const Row rows[] = {
     {TRANSFERS_TAB, OPT_NO_PRICE_COMPLAINTS, ROW_SWITCH, "No price complaints", "Your players accept any\nasking price you set"},
     {4, OPT_TACTICS_POSITIONS, ROW_SWITCH, "Positions in tactics", "In every view\nWhen the screen opens next"},
     {4, OPT_MIDDLE_SCORES, ROW_SWITCH, "Scores in the middle", "When a match screen\nopens next"},
+    {4, OPT_ANY_SQUAD_STATUS, ROW_SWITCH, "Any squad status", "Contract tab of a profile\nAlso at computer clubs"},
+    {4, OPT_FACILITIES_NUMBER, ROW_SWITCH, "Facilities as a number", "Training Ground, out of 20\nWhen a club opens next"},
 #else
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "Wonderkids", "Find, Player: type School\nlists wonderkids only"},
@@ -304,6 +306,8 @@ static const Row rows[] = {
     {4, OPT_NO_PRICE_COMPLAINTS, ROW_SWITCH, "Any asking price", "Your players do not\ncomplain about it"},
     {4, OPT_TACTICS_POSITIONS, ROW_SWITCH, "Tactics view", "Positions in every view\nWhen the screen opens next"},
     {4, OPT_MIDDLE_SCORES, ROW_SWITCH, "Middle scores", "Match: the two scores\nside by side"},
+    {4, OPT_ANY_SQUAD_STATUS, ROW_SWITCH, "Any squad status", "Contract tab of a profile\nAlso at computer clubs"},
+    {4, OPT_FACILITIES_NUMBER, ROW_SWITCH, "Facilities 1-20", "Training Ground, out of 20\nWhen a club opens next"},
 #endif
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */

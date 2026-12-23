@@ -991,7 +991,8 @@
   .ed-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ed-head h2 { margin: 0; }
   #editor-note { margin: 0; min-height: 1.2em; white-space: pre-line; }
-  .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 14px; }
+  .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 0 14px; }
+  .ed-list, .ed-form { grid-row: 2; }                 /* under the tabs, which go over both columns */
   .ed-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   #editor-search { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
     border-radius: var(--r); padding: 8px 10px; }
@@ -1017,12 +1018,14 @@
   .oc-style { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
+  .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab: no panel beside it */
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
   .ed-form .ed-title h3 { margin: 0; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 650; }
   .ed-form h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted);
     text-transform: uppercase; letter-spacing: .05em; }
   .ed-form h4 .small { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .ed-title .ed-back { display: none; padding: 0; margin-bottom: 4px; }
+  .ed-title .ed-back.to-tab { display: inline-flex; }     /* to an Angular tab, which the form is not beside */
   /* The fields: one system for every form of Squad Hub (players, staff, clubs). A field is a row of its words and
      its control; the columns are wide enough that the words seldom wrap. The control's width says its kind: a 1-20
      rating or a small count (64px), money or a reputation (.big, 128px), a date (.when), a choice (.choice). Ticks
@@ -1078,6 +1081,10 @@
   #editor-league-locked { margin: 6px 0 0; }
   /* The Editor's two tabs over the list of a saved game: Players and the Scout (scout.js). */
   .ed-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+  #editor-tabs { grid-column: 1 / -1; margin-bottom: 8px; overflow-x: auto; scrollbar-width: thin; }     /* Squad Hub's own row; a player's form has tabs too */
+  #editor-tabs button { flex: none; white-space: nowrap; }
+  #editor-tabs button:focus-visible { outline-offset: -2px; }                     /* inside: the row cuts what stands out of it */
+  .ed-list > [data-app] { overflow: auto; min-height: 0; }
   .ed-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 34px; padding: 0 12px; color: var(--muted); }
   .ed-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   @media (pointer: coarse) { .ed-tabs button { height: 44px; } }
@@ -1096,9 +1103,11 @@
   .scout-filters input, .scout-filters select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
     border-radius: var(--r-sm); padding: 4px 6px; min-width: 0; }
   .scout-filters input { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+  .scout-filters input.scout-money { width: 116px; }
   .scout-filters select { flex: 1; max-width: 100%; }
   #scout-results { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
   /* A Scout result and its star: on the manager's Short List or not (shortlist.js) */
+  .scout-export { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
   .scout-item { display: flex; gap: 4px; align-items: stretch; }
   .scout-item .ed-row { flex: 1; min-width: 0; }
   .sl-star { flex: none; width: 44px; height: auto; padding: 0; justify-content: center; font-size: 18px; line-height: 1; color: var(--muted); }
@@ -1176,7 +1185,7 @@
   @media (max-width: 760px) {
     .ed-grid label.wide { grid-column: 1 / -1; }
     .ed-body { grid-template-columns: 1fr; }
-    .ed-body.detail .ed-list { display: none; } .ed-body:not(.detail) .ed-form { display: none; }
+    .ed-body.detail :is(.ed-list, #editor-tabs) { display: none; } .ed-body:not(.detail) .ed-form { display: none; }
     .ed-title .ed-back { display: inline-flex; }
     /* A phone: one short head (the file's name on one line, small buttons), and one way back: from a player, the
        form's own "← Players"; the Editor's start is a step further. */
@@ -1481,13 +1490,15 @@
     <p id="editor-note" class="small" role="status"></p>
     <div id="editor-home"></div>
     <div class="ed-body" hidden>
-      <div class="ed-list"><div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
-          <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
-          <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
-          <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
-          <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
-          <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
-          <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
+      <div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
+        <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
+        <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
+        <button type="button" role="tab" id="editor-tab-planner" data-pane="planner" data-screen="hub-planner" aria-selected="false" aria-controls="editor-planner" tabindex="-1" data-t>Planner</button>
+        <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
+        <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
+        <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
+        <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
+      <div class="ed-list">
         <div class="ed-search"><input id="editor-search" type="search" placeholder="Search a player or a club" aria-label="Search a player or a club" data-t-attr="placeholder,aria-label" autocomplete="off" spellcheck="false">
         <button id="editor-add" type="button" hidden data-t>Add a player</button></div>
         <!-- The players' filters: Nationality (features.js 'nationality'), League and Club ('league-club'). -->
@@ -1497,6 +1508,7 @@
         <div id="editor-league-locked" class="small" hidden></div>
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
+        <div id="editor-planner" role="tabpanel" aria-labelledby="editor-tab-planner" data-app hidden></div>
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>
         <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div>
         <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div>
@@ -1597,6 +1609,10 @@
     <div class="dlg-body">
     <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span><span id="help-version" hidden></span></p>
     <p class="small" id="help-yearcard-row" hidden><button id="help-yearcard" class="link" data-t>Your 2026 in CM</button> · <span data-t>a card of your year, made from your saved games, to share.</span></p>
+    <div id="help-testsite" hidden>
+      <h3 data-t>This is a test version of the site</h3>
+      <div id="help-testsite-text"></div>
+    </div>
     <div id="help-answers" hidden>
       <h3 data-t>Answers to your reports</h3>
       <p class="small" data-t>The developer read what you sent and answered:</p>
@@ -1629,6 +1645,8 @@
     <p class="small"><span data-t>Save in the game as usual. The saves stay in this browser.</span><span id="help-storage"></span> <span data-t>Saved games
     downloads them as files and uploads them again, also to and from the desktop game, and its Edit button changes the
     players of a save: ability, attributes, positions, age.</span></p>
+    <p class="small" data-t>The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the
+    game. It is off until you choose one, and it saves over the save you play.</p>
     <h3 data-t>Squad Hub</h3>
     <p class="small" data-t>Squad Hub shows, scouts and changes the players of a saved game, or makes a data set for new games: your own copy
     of the database, where you change players and add new ones. Saved games lists the data sets: Use one for your next

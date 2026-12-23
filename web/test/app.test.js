@@ -16,8 +16,9 @@ const APP = join(WEB, 'app');
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const sources = (dir = join(APP, 'src')) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts')).map((f) => join(dir, f));
 
-// The modules a script names: import … from '…', import '…', export … from '…' and import('…').
-const importsOf = (code) => [...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
+// The modules a script names: import … from '…', import '…', export … from '…' and import('…'). Not import type … from '…',
+// of which nothing is left in the built file.
+const importsOf = (code) => [...code.replace(/^import type [^;]*;/gm, '').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
 
 // Every module the page has loaded by itself once loader.js runs: its static imports, and theirs.
 function pageGraph() {
@@ -33,7 +34,7 @@ function pageGraph() {
 }
 
 test('the imports are found in every form', () => {
-  assert.deepEqual(importsOf(`import { a } from '/a.js';\nimport * as b from "/b.js"; import '/c.js'; export { d } from '/d.js';
+  assert.deepEqual(importsOf(`import { a } from '/a.js';\nimport type { T } from '/t.js';\nimport * as b from "/b.js"; import '/c.js'; export { d } from '/d.js';
     const e = import('/e.js'); import {\n  f,\n} from '/f.js';`), ['/a.js', '/b.js', '/c.js', '/d.js', '/e.js', '/f.js']);
 });
 
@@ -264,6 +265,11 @@ test('the size of a screen: what its first opening fetches, what is shared, what
   assert.deepEqual(two, { shared: 81, screens: [{ name: 'a', first: 89, own: 8 }, { name: 'b', first: 111, own: 30 }] });
   assert.deepEqual(budgetOf(two).filter(([, n, limit]) => n > limit), [["b's own files", 30, 25]]);
   assert.deepEqual(budgetOf(two, { b: 6 }).filter(([, n, limit]) => n > limit), [], 'b takes the place of a plain screen of 6 kB');
+  // The tabs of one window (hub-…): what only they use together is theirs, each with all of it; what another window uses too is shared.
+  const hub = Object.fromEntries(Object.entries({ ...code, 'main-AAAAAAA1.js': code['main-AAAAAAA1.js'].replace('./a-', './hub-a-').replace('./b-', './hub-b-') }).map(([f, c]) => [f.replace(/^([ab])-A/, 'hub-$1-A'), c]));
+  assert.deepEqual(sizesOf(hub, 'main-AAAAAAA1.js', (f) => kb[f.replace('hub-', '')]), { shared: 61, screens: [{ name: 'hub-a', first: 89, own: 28 }, { name: 'hub-b', first: 111, own: 50 }] });
+  const three = { ...hub, 'main-AAAAAAA1.js': `${hub['main-AAAAAAA1.js']};import("./c-AAAAAAA1.js")`, 'c-AAAAAAA1.js': 'import"./tabs.js"' };
+  assert.equal(sizesOf(three, 'main-AAAAAAA1.js', (f) => kb[f.replace('hub-', '')] ?? 0).shared, 81);
   // The table of screens in a file that main imports (review C309), and a screen that is not in the build.
   const moved = { ...code, 'main-AAAAAAA1.js': 'import"./angular.js"', 'angular.js': `${code['angular.js'] ?? ''};${code['main-AAAAAAA1.js'].replace(/import"[^"]*";?/g, '')}` };
   assert.deepEqual(sizesOf(moved, 'main-AAAAAAA1.js', (f) => kb[f]).screens.map((s) => s.name), ['a', 'b']);

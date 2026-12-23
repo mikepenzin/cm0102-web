@@ -63,15 +63,15 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
   if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
   await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(draw) }));
-  // The signing route (yearlink.mjs), as the server answers it: 'ok' at once, 'slow' after 2.5 s, 'fail' a 500.
+  // The signing route (yearlink.mjs), as the server answers it: 'ok' at once, 'slow' after 2.5 s, 'fail' a 500, 'main' the main site's address.
   await ctx.route('**/api/yearcard/link', async (r) => {
     if (link === 'fail') { await r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }); return; }
     if (link === 'slow') await new Promise((ok) => setTimeout(ok, 2500));
     posted.push(r.request().postData());
     const d = Buffer.from(r.request().postData() ?? '').toString('base64url');
     // A short link, as the server makes it, on another address than the page's: the page shares its own site's address
-    // with the id (review C90: a link made on the preview names the preview).
-    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: d ? 'https://elsewhere.example/y/Sh0rtL1nk_9' : null }) }).catch(() => {});
+    // with the id (review C90), or the main site's when the server names that ('main', review C328).
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: d ? `https://${link === 'main' ? 'cm0102.app' : 'elsewhere.example'}/y/Sh0rtL1nk_9` : null }) }).catch(() => {});
   });
   await ctx.route('**/api/saves/kept', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Arsenal.sav', size: 1000 }] }) }));
   if (channel) {
@@ -1043,7 +1043,7 @@ try {
   }
   // The signed link: asked for as the card is drawn. Failed: the shares carry the bare address. Slow: an icon tapped
   // meanwhile opens its window at once and goes on to the signed link when it comes.
-  for (const mode of ['fail', 'slow']) {
+  for (const mode of ['fail', 'slow', 'main']) {
     const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, link: mode });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
@@ -1053,6 +1053,10 @@ try {
       await p.waitForTimeout(800);
       const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => decodeURIComponent(a.href)));
       check('the signed link failed: each icon shares the bare address', hrefs.every((h) => /https:\/\/cm0102\.app(?!\/y)/.test(h)) && hrefs.every((h) => !/\/y\/2026/.test(h)), hrefs.join(' '));
+    } else if (mode === 'main') {
+      await p.waitForFunction(() => [...document.querySelectorAll('#yearcard-actions [data-post]')].every((a) => /Sh0rtL1nk_9/.test(a.href)), null, { timeout: 5000 }).catch(() => {});
+      const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => decodeURIComponent(a.href)));
+      check('C328: the server names the main site (the preview\'s does): each icon shares that address', hrefs.length > 0 && hrefs.every((h) => h.includes('https://cm0102.app/y/Sh0rtL1nk_9')), hrefs.join(' '));
     } else {
       await ctx.route('https://x.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'x' }));
       const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), p.click('[data-post="x"]')]);

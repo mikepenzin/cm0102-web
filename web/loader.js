@@ -15,6 +15,7 @@ import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNa
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
+import { createHub } from './hub.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -23,6 +24,7 @@ import { mountUserFiles } from './userfiles.js';
 import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
+import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
@@ -59,7 +61,7 @@ import { gameFileUnread, refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
 import { reloadOnce, takeReloadNote } from './memreload.js';
-import { previewGateHtml, previewOfferHtml } from './preview.js';
+import { previewGateHead, previewGateHtml, previewOfferHtml, testSiteBoxHtml, testSiteNoteHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 import { PRETEND_DAYS, cardOn } from './christmas.js';
 import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
@@ -775,8 +777,13 @@ const featureAccess = (key) => {
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+let hub = null;                                        // what is open in Squad Hub (hub.js), then too
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get planner() { return plannerPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
+// Squad Hub's Planner. member: it is a part of Membership, as the Scout; for every player it would be () => true, here alone.
+// ability: not with the game's option Show attributes as: Hidden (the running game's, else the one kept).
+const plannerPart = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open(),
+  ability: () => featureAccess('attribute-display').state === 'locked' || (settings.value('attribute_display') ?? optionStore.current().attribute_display) !== 'hidden' };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
 const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, get: (url) => getAppFile(url), onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`),
@@ -1053,14 +1060,41 @@ function drawBehind() {
 $('cloud-status').addEventListener('click', () => (cloudBar.paused ? reloadForSync() : $('saves-open').click()));
 onLanguage(drawBehind);
 // The preview site for a player it is not for (files.json 403, preview.js): its box in place of the game, with Sign in;
-// once the account is one it is for (a Club Legend, or an admin while the preview is the owner's beta), the page starts
-// again. Only then: a Club Legend on an admins-only preview stays at the box, with no reload.
+// once the account is one it is for (the server says: a Club Legend, an admin, or anyone while it is for every signed-in
+// player), the page starts again; any other account stays at the box, with no reload, and reads its own words.
 function showPreviewGate(answer) {
-  const admins = answer.for === 'admins';
-  log(`page: the preview is for ${admins ? 'admins' : 'Club Legends'} (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
-  status(() => (admins ? t('This is a test version of the site, for admins only.') : t('This is the preview of the next update, for Club Legends.')));
-  overlay(() => previewGateHtml(answer), '', { 'preview-signin': () => account.open() });
-  account.onAccountChange((me) => { if (admins ? me?.user?.admin : me?.early?.legend) location.reload(); });
+  let saves = false;
+  const getSaves = () => downloadAllHere('the preview\'s box').then((said) => { if (said.length) toast(said.join(' '), { kind: 'bad', ms: 12000 }); })
+    .catch((e) => { log(`page: the preview's box: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); });
+  const box = () => overlay(() => previewGateHtml(answer, { saves }), '', { 'preview-signin': () => account.open(), 'preview-saves': getSaves });
+  const draw = () => {
+    log(`page: the preview is for ${{ admins: 'admins', players: 'signed-in players' }[answer.for] ?? 'Club Legends'} (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
+    status(() => previewGateHead(answer));
+    box();
+  };
+  draw();
+  countHere().then((n) => { if (n && n.saves + n.older + n.sets > 0) { saves = true; box(); } }).catch(() => {});
+  account.onAccountChange(async () => {
+    const r = await fetch('/files.json').catch(() => null);
+    if (r?.ok) { location.reload(); return; }
+    const now = await r?.json().catch(() => null);
+    if (now?.preview) { answer = now; draw(); }
+  });
+}
+// A player's page on a preview for every signed-in player (files.json testSite): what this site is, once in this browser
+// before the game, and in Help.
+const TESTSITE_KEY = 'cm0102-testsite-told';
+async function testSiteNote(info) {
+  if (!info.testSite) return;
+  const draw = () => { $('help-testsite-text').innerHTML = testSiteNoteHtml(); };
+  draw();
+  onLanguage(draw);
+  $('help-testsite').hidden = false;
+  try { if (localStorage.getItem(TESTSITE_KEY)) return; } catch { /* not kept: told at each start */ }
+  status(() => t('This is a test version of the site'));
+  await new Promise((ok) => overlay(testSiteBoxHtml, '', { 'testsite-ok': ok }));
+  try { localStorage.setItem(TESTSITE_KEY, '1'); } catch { /* told again next time */ }
+  overlay(() => `<div class="row"><i class="spin"></i>${t('Checking the files…')}</div>`);
 }
 // Settings, Account: the preview of the next update while one runs (preview.js, features.js 'preview').
 function drawPreviewOffer() {
@@ -2558,13 +2592,18 @@ function runEngine(files, info) {
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
-      const editor = mountEditor({ openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
+      // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
+      hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
+        onSetChange: () => setSync?.run(), onShowPlayer: (row) => editor.showPlayer(row) });
+      const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
+        exportAccess: () => featureAccess('scout-export'),     // the Scout's rows as a spreadsheet
+        worthAccess: () => featureAccess('value-for-money'),   // the Scout's order Value for money
         leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
         managerAccess: () => featureAccess('manager-attributes'),
         clubAccess: () => featureAccess('club-finances'),
@@ -3151,8 +3190,15 @@ async function start() {
     mountReplay(info);
     mountPretend(info);
     if (replay) log(`page: replaying the start as a ${replay} player`);
-    // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
-    if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
+    // The Club Legends preview (preview.js): the game is for a Club Legend or an admin, or for
+    // every signed-in player; the others get its box.
+    if (r.status === 403 && info?.preview) {
+      // An invite in the address waits in the tab's note: the sign-in comes back to the bare address (review C329).
+      if (new URLSearchParams(location.search).has('join')) takeInvite({ search: location.search, storage: tabStorage });
+      showPreviewGate(info);
+      return;
+    }
+    if (!r.ok) throw new Error(`files.json: HTTP ${r.status}`);      // the preview's store down (503), say: review C327
   }
   catch (e) { tabGameSet(null); appInfoSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
@@ -3275,6 +3321,7 @@ async function start() {
     log(`page: blocked: ${said}`); stats.report(`blocked: ${said}`, [], 'requirements'); blocked(problems); return;
   }
   await moveStep(info);
+  await testSiteNote(info);
   if (navigator.serviceWorker && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);

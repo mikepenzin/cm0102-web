@@ -496,7 +496,7 @@ export async function blobsOf(FS, files, log = () => {}) {
   return { entries, lost };
 }
 
-const saveLink = (blob, name) => {
+export const saveLink = (blob, name) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

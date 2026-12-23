@@ -20,6 +20,12 @@ export const FEATURES = [
   { key: 'league-club', name: 'League and club filter',
     title: 'League and club filter', where: 'squad-hub',
     line: "The Players list by a club's league and by club." },     // Squad Hub: the Players list by a club's league and by club (editor.js)
+  { key: 'value-for-money', name: 'Scout: value for money',
+    title: 'Value for money', where: 'squad-hub',
+    line: 'The Scout puts first the players who cost least for their ability.' },     // Squad Hub, Scout: Sort by, Value for money, and Value up to (scout.js scoutPrices)
+  { key: 'scout-export', name: 'Scout: export to a spreadsheet',
+    title: 'Export to a spreadsheet', where: 'squad-hub',
+    line: "The Scout's list as a file for Excel and other spreadsheets." },     // Squad Hub, Scout: the button over the rows (editor.js exportShown, scout.js sheetFile)
   { key: 'manager-attributes', name: 'Manager attributes',
     title: 'Manager attributes', where: 'squad-hub',
     line: "Change any manager's or coach's attributes, on the Staff tab." }, // Squad Hub, Managers tab: any manager's or coach's attributes, changed
@@ -29,6 +35,9 @@ export const FEATURES = [
   { key: 'own-club', name: 'Create your own club',
     title: 'Create your own club', where: 'squad-hub',
     line: 'Replace a club of any league with your own: its name, kits and ground, and a squad of new players in a style you choose.' }, // Squad Hub, a data set: the Create club tab (ownclub.js) and Create player
+  { key: 'squad-planner', name: 'Squad planner',
+    title: 'Squad planner', where: 'squad-hub',
+    line: "Your club's squad by position: contracts, loans, injuries and the gaps, on the Planner tab." }, // Squad Hub, a saved game: the Planner tab (planner.js, web/app/src/hub/hub-planner.ts)
   { key: 'player-details', name: 'Player details',
     title: 'Player details', where: 'squad-hub',
     line: "Change a player's details, reputation, personality and contract." },        // Squad Hub, a player: details, reputation, personality, contract (GK editor's)
@@ -108,6 +117,12 @@ export const FEATURES = [
   { key: 'no-price-complaints', name: 'Option: no price complaints',
     title: 'No price complaints', where: 'patches',
     line: "Your players no longer get upset about the asking price you set. Off by default. In an online game the host's setting holds for everyone." },
+  { key: 'any-squad-status', name: 'Option: squad status of every player',
+    title: 'Squad status of every player', where: 'patches',
+    line: "See what a computer club thinks of its player: his squad status, on the Contract tab of his profile. Off by default. In an online game, on the host's own screens only." },
+  { key: 'facilities-number', name: 'Option: training facilities as a number',
+    title: 'Training facilities as a number', where: 'patches',
+    line: "A club's General Info shows its training facilities out of 20, after the words. Off by default. In an online game, on the host's own screens only." },
   { key: 'squad-size-limit', name: 'Option: squad size limit',
     title: 'Squad size limit', where: 'patches',
     line: 'Up to 60 or 75 players in your club\'s squad, chosen for each new game. 50 by default.' },

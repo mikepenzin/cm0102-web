@@ -18,7 +18,7 @@ const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `early-${name}.png`), fullPage: true }); } };
 
 const TOKEN = 'an-admin-token-of-16-chars-x';
-const site = await startDemoSite({ adminToken: TOKEN, features: [{ key: 'demo-feature', name: 'Demo feature' }] });
+const site = await startDemoSite({ adminToken: TOKEN, admins: ['boss@example.com'], keepStats: true, features: [{ key: 'demo-feature', name: 'Demo feature' }] });
 const { BASE, google } = site;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
@@ -205,6 +205,86 @@ try {
     check('Errors: Remove the answer: gone for the player too', gone.answers?.length === 0, JSON.stringify(gone));
   }
   await ctx.close();
+
+  // ---- People, a person's All reports (stats.mjs personReports): a signed-in admin finds a report that has left the list, opens
+  // it, answers it and sets its state. ----
+  {
+    const cookie = await account('7100020', 'boss@example.com');
+    const b = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    await b.addCookies([{ name: 'cm_session', value: cookie.split('=').slice(1).join('='), url: BASE }]);
+    const p = await b.newPage();
+    p.on('pageerror', (e) => check('All reports: no error in the page', false, e.message));
+    const at = (days) => new Date(Date.now() - days * 86400e3), file = async (days, id, more) => {
+      const d = at(days), key = `reports/${d.toISOString().slice(0, 10)}/${d.getTime()}-old${Math.floor(days * 10)}.json`;
+      await site.s3.put(key, Buffer.from(JSON.stringify({ at: d.toISOString(), id, message: 'The game stopped', engine: 'jspi 1', browser: 'Chrome 143, Windows', log: ['the old log'], ...more }, null, 1)));
+      return key;
+    };
+    const old = await file(70, 'g:7100002', { sent: true, message: 'No error box: sent from Help', note: 'It stops after six seasons, my third report' });
+    await file(71, 'g:7100002'); await file(70.5, 'g:7100001', { note: 'of someone else', sent: true });
+    const asked = [];
+    p.on('request', (r) => { if (/person-reports/.test(r.url())) asked.push(r.url()); });
+    await p.goto(`${BASE}/admin#people`);
+    await p.waitForSelector('#people tr.person');
+    await p.locator('#people tr.person', { hasText: 'free@example.com' }).click();
+    await p.locator('#people [data-all-reports="g:7100002"]').click();
+    await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
+    const status = await p.textContent('#person-status'), rows = p.locator('#person-rows tr.rep');
+    check('All reports: the old reports of this person, the newest first, and how far it looked', /back to \d{4}-\d\d-\d\d\. 2 reports found, 1 sent by the player, in \d+ files\.$/.test(status)
+      && await rows.count() === 2 && /Sent by the player.*my third report/s.test(await rows.first().textContent()), status);
+    check('All reports: no one else\'s', !/someone else/.test(await p.textContent('#person-rows')));
+    check('All reports: the id is in no address', asked.length > 0 && asked.every((u) => !/7100002/.test(u)));
+    await shot(p, 'all-reports');
+    const fits = () => p.evaluate(() => { const d = document.getElementById('person-reports'), l = d.querySelector('.person-list'), t = l.querySelector('table'); return d.scrollWidth <= d.clientWidth + 1 && t.getBoundingClientRect().right <= l.getBoundingClientRect().right - 10; });
+    check('All reports: nothing past the window\'s side', await fits());
+    await p.setViewportSize({ width: 390, height: 800 });
+    check('All reports on a phone: nothing past the window\'s side', await fits());
+    await shot(p, 'all-reports-phone');
+    await p.setViewportSize({ width: 1200, height: 800 });
+    await p.click('#person-sent');
+    check('All reports: only those the player sent', await rows.count() === 1);
+    await rows.first().locator('button[data-report]').click();
+    await p.waitForFunction(() => /the old log/.test(document.getElementById('report').textContent));
+    check('All reports: Open shows the whole report', /The player wrote:\s*It stops after six seasons/.test(await p.textContent('#report')));
+    await p.click('#report-x');
+    await rows.first().locator('[data-answer]').click();
+    await p.fill('#person-rows [data-answer-text]', 'Please try the next version.');
+    await p.click('#person-rows [data-answer-save]');
+    await p.waitForSelector('#person-rows [data-answered]');
+    const got = await (await fetch(`${BASE}/api/report/answers`, { headers: { 'x-cm': '1', cookie: freeCookie } })).json();
+    check('All reports: the answer reaches the player, though the report has left the list', got.answers?.some((x) => x.key === old && x.text === 'Please try the next version.'), JSON.stringify(got));
+    await rows.first().locator('[data-state]').selectOption('fixed');
+    await p.waitForFunction(() => !document.querySelector('#person-rows [data-state]').disabled);
+    // Stop, then Go on before the step on its way is back: one search goes on, not two (review C294; with two server machines
+    // both would be answered). The server stands in: six steps of ten files, one report each, half a second a step.
+    await p.click('#person-x');
+    {
+      const steps = [];
+      await p.route('**/api/admin/person-reports', async (r) => {
+        const { before } = r.request().postDataJSON(), i = before ? Number(/-(\d)\.json$/.exec(before)[1]) : 0;
+        steps.push(i);
+        await new Promise((ok) => setTimeout(ok, 500));
+        const key = `reports/2026-12-0${8 - i}/1-${i}.json`;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ reports: [{ key, at: `2026-12-0${8 - i}T00:00:00Z`, id: 'g:7100002', message: `step ${i}`, browser: '', engine: '' }],
+          looked: 10, read: 10, failed: 0, from: '2026-09-24', before: i === 5 ? null : `reports/2026-12-0${8 - i}/1-${i + 1}.json` }) }).catch(() => {});
+      });
+      await p.locator('#people [data-all-reports="g:7100002"]').click();
+      await p.waitForFunction(() => person?.looked === 10);
+      await p.waitForTimeout(350);                                  // the second step is on its way
+      await p.click('#person-stop');
+      check('All reports: Stop is at once, and says so', /^Stopped\./.test(await p.textContent('#person-status')) && await p.isVisible('#person-on'), await p.textContent('#person-status'));
+      await p.click('#person-on');
+      await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
+      await p.waitForTimeout(700);
+      const end = await p.textContent('#person-status');
+      check('All reports: Stop and Go on at once: each step counted once', /6 reports found, 0 sent by the player, in 60 files/.test(end) && await rows.count() === 6 && steps.length === 7, `${end} ${steps}`);
+      await p.unroute('**/api/admin/person-reports');
+    }
+    await p.click('#person-x');
+    await p.locator('#people [data-all-reports="g:7100002"]').click();
+    await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
+    check('All reports: the state and the answer are there at the next look', await rows.first().locator('[data-state]').inputValue() === 'fixed' && await rows.first().locator('[data-answered]').count() === 1);
+    await b.close();
+  }
 
   // ---- The admin page: its tabs, its refresh, and a slow server (docs/research/admin-memory.md) ----
   {

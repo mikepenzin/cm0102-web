@@ -5,6 +5,15 @@ import { randomBytes, createHash } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createAdminMcp, UNTRUSTED_WARNING, markUntrusted } from '../admin-mcp.mjs';
+// Where the page after Allow or Deny goes on to: a page of ours, no redirect (admin-mcp.mjs goOn).
+const onward = async (res) => {
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('location'), null);
+  const html = (await res.text()).replace(/&#(\d+);/g, (x, n) => String.fromCharCode(n));
+  const [, link] = /<a href="([^"]+)">Continue to Claude<\/a>/.exec(html);
+  assert.ok(html.includes('<meta http-equiv="refresh" content="0;url=' + link + '">'));
+  return link;
+};
 
 const etagOf = (b) => createHash('md5').update(b).digest('hex');
 export async function fixture(t, extra = {}) {
@@ -63,7 +72,7 @@ export async function fixture(t, extra = {}) {
     const ticket = html.match(/name="ticket" value="([^"]+)"/)?.[1];
     assert.ok(ticket, html);
     const consent = await post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin');
-    const code = new URL(consent.headers.get('location')).searchParams.get('code');
+    const code = new URL(await onward(consent)).searchParams.get('code');
     return { ...fields, code_verifier, code, grant_type: 'authorization_code' };
   }
   const exchange = (data) => post('/oauth/token', data);
@@ -1146,7 +1155,7 @@ test('G08 local interop: the MCP SDK OAuth client discovers, authorizes with S25
   // The person's browser: signed in, consents.
   const html = await (await fetch(authUrl, { headers: { cookie: 'admin' } })).text();
   const ticket = html.match(/name="ticket" value="([^"]+)"/)[1];
-  const back = new URL((await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin')).headers.get('location'));
+  const back = new URL(await onward(await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin')));
   assert.equal(back.searchParams.get('state'), 'st');
   await transport.finishAuth(back.searchParams.get('code'));
   const first = saved;
@@ -1163,7 +1172,7 @@ test('G08 local interop: the MCP SDK OAuth client discovers, authorizes with S25
   // Consent rejection reaches the client as access_denied with the state.
   const html2 = await (await fetch(authUrl, { headers: { cookie: 'admin' } })).text();
   const t2 = html2.match(/name="ticket" value="([^"]+)"/)[1];
-  const denied = new URL((await f.post('/oauth/authorize', { ticket: t2, decision: 'deny' }, 'admin')).headers.get('location'));
+  const denied = new URL(await onward(await f.post('/oauth/authorize', { ticket: t2, decision: 'deny' }, 'admin')));
   assert.equal(denied.searchParams.get('error'), 'access_denied');
   assert.equal(denied.searchParams.get('state'), 'st');
 });
@@ -1697,7 +1706,7 @@ test('C220 Restore copies on the store side: no file body through the server, ty
   const page = await (await fetch(origin + '/oauth/authorize?' + q, { headers: { cookie: 'admin' } })).text();
   assert.ok(page.includes('admin:read') && !page.includes('admin:write'), 'the consent page shows read only');
   const ticket = page.match(/name="ticket" value="([^"]+)"/)[1];
-  const back = new URL((await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin')).headers.get('location'));
+  const back = new URL(await onward(await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin')));
   assert.equal(back.origin + back.pathname, callback);
   assert.equal(back.searchParams.get('state'), 'opaque-value');
   const form = (data, headers = {}) =>
@@ -1960,4 +1969,44 @@ test('a replaced save in the backups: its name, which a player writes, is under 
   assert.equal(r.content[0].text, UNTRUSTED_WARNING);
   assert.deepEqual(JSON.parse(r.content[1].text).backups, [{ at: b.at, files: 1, bytes: 9, untrusted: { replaced: [evil] } }]);
   assert.deepEqual((await f.call('restore', { sub: '21', at: b.at })).current, { at: b.at, files: 1, bytes: 9, untrusted: { replaced: [evil] } });
+});
+test('the page after Allow: escaped, not stored, nothing in the log; a spent or old ticket is said in words', async (t) => {
+  const lines = [],
+    callback = "https://claude.ai/api/mcp/auth_callback?a='\"><script>1</script>&b=2";
+  const f = await fixture(t, { clients: { local: [callback] }, log: (l) => lines.push(l) });
+  const origin = new URL(f.resource).origin;
+  const open = async () => {
+    const q = new URLSearchParams({
+      client_id: 'local',
+      redirect_uri: callback,
+      resource: f.resource,
+      response_type: 'code',
+      state: '"><b>&amp;',
+      code_challenge_method: 'S256',
+      code_challenge: 'z'.repeat(43),
+    });
+    const page = await (await fetch(origin + '/oauth/authorize?' + q, { headers: { cookie: 'admin' } })).text();
+    return page.match(/name="ticket" value="([^"]+)"/)[1];
+  };
+  const ticket = await open();
+  const res = await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin');
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+  const raw = await res.clone().text();
+  assert.ok(!/<script|<b>/.test(raw), raw);
+  const to = new URL(await onward(res));
+  assert.equal(to.origin, 'https://claude.ai');
+  assert.equal(to.searchParams.get('state'), '"><b>&amp;');
+  const code = to.searchParams.get('code');
+  assert.ok(code && !lines.some((l) => l.includes(code)));
+  const words = 'This page was already used or is too old: go back to Claude and press Connect again.';
+  const again = await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin');
+  assert.equal(again.status, 409);
+  assert.match(again.headers.get('content-type'), /text\/html/);
+  assert.ok((await again.text()).includes(words));
+  const late = await open();
+  f.advance(300001);
+  const old = await f.post('/oauth/authorize', { ticket: late, decision: 'deny' }, 'admin');
+  assert.equal(old.status, 400);
+  assert.ok((await old.text()).includes(words));
 });

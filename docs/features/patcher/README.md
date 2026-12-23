@@ -32,6 +32,8 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 
 Not in the patcher, asked for as if it were (23 December 2026): players who get unhappy when their asking price is raised. No patch does it under any name; the option `no_price_complaints` is our own (docs/research/2026-12-23-asking-price.md).
 
+Nor are these two in it, asked for the same day: the squad status of a computer club's player on his profile, and a club's training facilities as a number. The options `any_squad_status` and `facilities_number` are our own (docs/research/2026-12-23-squad-status-and-facilities.md).
+
 ## A screen only (the kind of the earlier options)
 
 | Folder | What it does |
