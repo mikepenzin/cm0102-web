@@ -7,7 +7,7 @@
 1. Another device's save that lands after the copy and before the last head: the page is told that device's version as its own. Its next save finds nothing changed and goes up over the other's. No "(other device)" copy, no message.
 2. Another device's save that lands after the check and before the copy (through the server: before the write): it is written over at once.
 
-Either way the other device's save is gone from the cloud. That device still has it in its browser, and at its next sync takes the older game of this name as a newer one, or keeps both, by the times of the saves. The time in between is a few requests to the store, more when the store is slow. It takes two devices of one account that send the same save name within that time.
+Either way the other device's save is gone from the cloud under that name. In that device's browser it stays until the game is started there again: its record says the save is in the cloud and unchanged here, so the cloud's version (this device's) then replaces it (account.js planSync, "changed in the cloud, not here"). What may be left are the browser's own older copies of the save and the bucket's snapshots (web/README.md); neither was looked at here. The time in between is a few requests to the store, more when the store is slow. It takes two devices of one account that send the same save name within that time.
 
 **Shown:**
 - `web/test/cloudrace.test.js`: the page's own sync on two devices, the real server, the stand-in store. The second device's sync starts right after the nth store request of the first one's upload, for every n. On the code before: lost after head, copy and delete (direct), after head (through the server), after copy and delete (two servers).
