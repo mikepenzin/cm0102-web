@@ -438,6 +438,10 @@ _Avoid_: Editor (for the dialog), tools
 Squad Hub's tab that finds a saved game's players by age, position, potential, ability and attributes. A free player sees the first 3 matches; a member sees the best 100.
 _Avoid_: search (for the Scout), player finder, Genie Scout
 
+**Injuries and bans**:
+Squad Hub's tab for a saved game: who can't play for the manager's club and for its next opponent, why, and how long it still takes, in the game's own words for time.
+_Avoid_: unavailable list, suspensions (for bans)
+
 **Settings file**:
 The file settings.txt in the save folder. Each line sets one option, such as `display = classic`. The options screen writes to the same file.
 _Avoid_: config, preferences file, ini

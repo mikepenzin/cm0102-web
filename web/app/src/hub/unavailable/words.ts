@@ -1,7 +1,7 @@
 // The words of the injuries and bans: what web/unavailable.js gives as numbers and names. The injuries are the original's
 // (0x62ef30), in its order: the first two forms of one injury differ in the game only by their place in the body.
 import { timeLeft } from '/unavailable.js';
-import { language, t, tn } from '../texts';
+import { language, t, tn } from '../../texts';
 import type { Ban, Injury, Match, TimeLeft } from './types';
 
 const INJURIES: (() => string)[] = [
@@ -48,7 +48,7 @@ export const ban = (x: Ban): string => (x.matches === undefined ? time(x.days ??
 
 export function scope(x: Ban): string {
   switch (x.scope) {
-    case 'all': return t('every match');
+    case 'all': return t('all competitions');
     case 'domestic': return t('domestic matches');
     case 'league': return t('league matches');
     case 'cup': return t('cup matches');

@@ -2288,7 +2288,7 @@ export default {
   "about a month": "ongeveer een maand",
   "about a year": "ongeveer een jaar",
   "not known": "onbekend",
-  "every match": "alle wedstrijden",
+  "all competitions": "alle competities",
   "domestic matches": "binnenlandse wedstrijden",
   "league matches": "competitiewedstrijden",
   "cup matches": "bekerwedstrijden",

@@ -2288,7 +2288,7 @@ export default {
   "about a month": "circa un mese",
   "about a year": "circa un anno",
   "not known": "non si sa",
-  "every match": "tutte le partite",
+  "all competitions": "tutte le competizioni",
   "domestic matches": "partite nazionali",
   "league matches": "partite di campionato",
   "cup matches": "partite di coppa",

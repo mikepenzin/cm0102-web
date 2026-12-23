@@ -2288,7 +2288,7 @@ export default {
   "about a month": "omtrent en måned",
   "about a year": "omtrent et år",
   "not known": "ikke kjent",
-  "every match": "alle kamper",
+  "all competitions": "alle turneringer",
   "domestic matches": "nasjonale kamper",
   "league matches": "seriekamper",
   "cup matches": "cupkamper",

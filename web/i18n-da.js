@@ -2288,7 +2288,7 @@ export default {
   "about a month": "cirka en måned",
   "about a year": "cirka et år",
   "not known": "vides ikke",
-  "every match": "alle kampe",
+  "all competitions": "alle turneringer",
   "domestic matches": "nationale kampe",
   "league matches": "ligakampe",
   "cup matches": "pokalkampe",

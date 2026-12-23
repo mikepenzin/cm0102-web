@@ -1,12 +1,12 @@
 // One club's two lists: the injured, the soonest back first, and the banned.
 import { Component, input } from '@angular/core';
-import { t } from '../texts';
+import { t } from '../../texts';
 import type { Club } from './types';
 import * as w from './words';
 
 @Component({
   selector: 'cm-missing',
-  styleUrl: './unavailable.scss',
+  styleUrl: '../hub-unavailable.scss',
   template: `
     <h3 data-raw>{{ club().name }}</h3>
     @if (club().injured.length) {

@@ -79,9 +79,9 @@ jobs:
           - name: page check
             timeout: 30
             checks: page-check.cjs
-          - name: Angular screens, install, careers, christmas, phone host, invite card
+          - name: Angular screens, install, careers, injuries and bans, christmas, phone host, invite card
             timeout: 20
-            checks: app-check.mjs install-check.mjs careers-check.mjs careers-account-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs install-check.mjs careers-check.mjs careers-account-check.mjs unavailable-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
           - name: cloud and draw
             timeout: 20
             checks: cloud-check.mjs draw-check.mjs
@@ -116,7 +116,7 @@ jobs:
             npx --yes playwright@1.63.0 install --with-deps chromium
           fi
       - name: The Angular screens, with the checks' sample
-        if: contains(matrix.checks, 'app-check')
+        if: contains(matrix.checks, 'app-check') || contains(matrix.checks, 'i18n-check')
         run: node web/build-app.mjs --check
       # Each check as before: NODE_PATH="$(npm root -g)" node web/test/<check>; its time is in its group's log.
       - name: The checks

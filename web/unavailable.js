@@ -1,6 +1,6 @@
 // Who can't play: a club's injured and banned players in an opened save, and the club's next match (web/README.md,
 // "Injuries and bans"). It reads and never writes; it runs in the page and in Node and uses no DOM and no words of its
-// own: the screen says them (web/app/src/unavailable/words.ts).
+// own: the screen says them (web/app/src/hub/unavailable/words.ts).
 //
 // Facts of the original, cm0102.exe 3.9.68 (docs/research/2026-12-23-injuries-and-bans-in-a-save.md has the reads):
 // - injury.dat (0x62ab00): 31 bytes a staff id, +0x0e the row of his injury or -1; then int32 n and n injuries of 0x30
@@ -189,7 +189,7 @@ export function unavailable(game) {
   return humanManagers(game).map((row) => {
     const id = s.dv.getInt32(row * STAFF_SIZE + 0x39, true), { first, second } = managerName(game, row) ?? { first: '', second: '' };
     const match = game.clubs.has(id) ? nextMatch(game, id, now) : null;
-    return { manager: `${first} ${second}`.trim(), own: game.clubs.has(id) ? club(id) : null, match,
+    return { id: row, manager: `${first} ${second}`.trim(), own: game.clubs.has(id) ? club(id) : null, match,
       other: match && game.clubs.has(match.club) ? club(match.club) : null };
   });
 }

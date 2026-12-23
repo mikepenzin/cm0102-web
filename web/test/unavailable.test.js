@@ -1,7 +1,7 @@
 // The injured and banned players of a save (unavailable.js), read from a small save in the game's layouts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SaveGame } from '../savedit.js';
+import { SaveGame, humanManagers } from '../savedit.js';
 import { bansOf, disciplineOf, injuryOf, loadUnavailable, nextMatch, scopeOf, timeLeft, today, unavailable } from '../unavailable.js';
 import { BURY, FRIENDLY, LEEDS, YORK, disciplineDat, unavailableSave } from './unavailable-fake.mjs';
 
@@ -78,7 +78,8 @@ test('the board: the manager\'s club and the next opponent, the soonest back fir
 });
 
 test('no club, no match, no injuries, a save whose bans can\'t be read, a save with no date', async () => {
-  assert.deepEqual(unavailable(await open({ club: null })), [{ manager: 'Anna Testa', own: null, match: null, other: null }]);
+  const jobless = await open({ club: null });
+  assert.deepEqual(unavailable(jobless), [{ id: humanManagers(jobless)[0], manager: 'Anna Testa', own: null, match: null, other: null }]);
   const free = unavailable(await open({ matches: [], injuries: [], bans: [] }))[0];
   assert.deepEqual([free.own.injured, free.own.banned, free.match, free.other], [[], [], null, null]);
   const g = await open(), b = g.file.read('discipline.dat');

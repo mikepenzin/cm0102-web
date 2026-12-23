@@ -2288,7 +2288,7 @@ export default {
   "about a month": "ungefär en månad",
   "about a year": "ungefär ett år",
   "not known": "okänt",
-  "every match": "alla matcher",
+  "all competitions": "alla tävlingar",
   "domestic matches": "inhemska matcher",
   "league matches": "ligamatcher",
   "cup matches": "cupmatcher",
