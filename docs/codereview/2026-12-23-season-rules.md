@@ -74,6 +74,14 @@ goes to the spring by the rule that was there (`settle`).
 - **Please look again on the real saves:** I have none. Above all Turkey in July 2003, where both halves of 2002/03 may lack their table; my test
   is of January.
 
+Added in 83a16d3a and b1e2efd0, after the diary session's run on real Brazilian saves (28 of 97 careers had matches twice after a Season review):
+- An entry with `t: 1` was never asked for again, so an autumn half that the preview's page had kept would have stayed wrong too. A half or a
+  league of Brazil without `h` is now always asked for (`wantsRead`).
+- A national league that the save has not whole takes its own days by the same rule as the autumn half.
+- The careers with one finish, that autumn (the 12 above), are right now as well: with no mark, only when the matches are the very same.
+- A state title that the older page had in the state championship and in the national league counts once (`stateTitles`).
+- Random careers: 5,608 beside the live code and 5,690 beside the preview's: no matches wrong, no title missing.
+
 Found on the way and fixed in the same commit, in main already: when two entries of one season had the same matches and neither had `t`, the merge took the
 first one's cups, so a won title could go missing in one order of the two (a title was missing in 5 of 1,536 random Polish careers and in 7 of the 968 winters; now in none) until the next read. Now the titles
 of both stay, as for entries with different matches. Test: "two entries of one season with the same matches", failing first.
