@@ -1,5 +1,5 @@
-"""add_clubs.py <career.sav> <donor.sav> <out.sav> <plain.sav> <shifted.sav>: append the donor's clubs of one nation (Holland) that the career
-lacks, clubs only (no people). Rows of each per-club table come from the donor; references to people are cleared.
+"""add_clubs.py <career.sav> <donor.sav> <out.sav> <plain.sav> <shifted.sav> <nation id>...: append the donor's clubs of these nations
+that the career lacks, clubs only (no people). Rows of each per-club table come from the donor; references to people are cleared.
 National teams' ids follow the last club, so all of them move by the number of clubs added. PROTOTYPE, stage 2."""
 import struct, sys
 import savio
@@ -11,8 +11,8 @@ CA, CD = len(A.get('club.dat')) // 581, len(D.get('club.dat')) // 581
 NT = 426; TA, TD = CA + NT, CD + NT
 ia, idd = get(A, 'index.dat'), get(D, 'index.dat')
 ma, md = [I(ia, 1947 + 4 * i) for i in range(CA)], [I(idd, 1947 + 4 * i) for i in range(CD)]
-da = get(D, 'club.dat'); HOL = 84
-new = [i for i, x in enumerate(md) if x not in set(ma) and I(da, i * 581 + 0x53) == HOL]
+da = get(D, 'club.dat'); NATIONS = {int(x) for x in sys.argv[6:]}
+new = [i for i, x in enumerate(md) if x not in set(ma) and I(da, i * 581 + 0x53) in NATIONS]
 K = len(new)
 # donor club id -> career club id
 there = {x: i for i, x in enumerate(ma)}

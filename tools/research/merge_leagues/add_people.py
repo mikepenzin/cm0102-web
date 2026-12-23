@@ -1,11 +1,11 @@
-"""people.py <donor.sav> <in.sav> <out.sav> : after clubs.py, append the donor's people of every Dutch club that the
-career lacks, with their rows, and give the Dutch clubs the donor's squads. PROTOTYPE, stage 2, first-day careers."""
+"""add_people.py <donor.sav> <in.sav> <out.sav> <nation id>...: after add_clubs.py, append the donor's people of every club of these nations that the
+career lacks, with their rows, and give those clubs the donor's squads. PROTOTYPE, stage 2."""
 import struct, sys, collections
 import savio
 I = lambda b, o: struct.unpack_from('<i', b, o)[0]
 P = lambda b, o, v: struct.pack_into('<i', b, o, v)
 D, A = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
-get = lambda s, n: bytearray(s.get(n)); HOL = 84; NT = 426
+get = lambda s, n: bytearray(s.get(n)); NATIONS = {int(x) for x in sys.argv[4:]}; NT = 426
 ac, dc = get(A, 'club.dat'), get(D, 'club.dat'); CA, CD = len(ac) // 581, len(dc) // 581; TA, TD = CA + NT, CD + NT
 ia, idd = get(A, 'index.dat'), get(D, 'index.dat')
 there = {I(ia, 1947 + 4 * i): i for i in range(CA)}
@@ -17,10 +17,10 @@ key = lambda b, i: bytes(b[i * 110 + 4:i * 110 + 16])
 byKey = collections.defaultdict(list)
 for i in range(SA): byKey[key(as_, i)].append(i)
 SH = SA - 16                      # the last 16 rows are the human managers' (0x7654a7, 0x5ff5e0): the new people go in before them
-staff_of, new, dutch = {}, [], {i for i in range(CD) if I(dc, i * 581 + 0x53) == HOL}
+staff_of, new, theirs = {}, [], {i for i in range(CD) if I(dc, i * 581 + 0x53) in NATIONS}
 for i in range(SD):
     if byKey[key(ds, i)]: staff_of[i] = byKey[key(ds, i)].pop(0)        # the donor's person is in the career
-    elif I(ds, i * 110 + 0x39) in dutch: staff_of[i] = SH + len(new); new.append(i)
+    elif I(ds, i * 110 + 0x39) in theirs: staff_of[i] = SH + len(new); new.append(i)
 staff = lambda v: staff_of.get(v, -1)
 W = {'player.dat': (70, 0x61), 'Preferences.dat': (52, 0x65), 'nonplayer.dat': (68, 0x69)}
 rowsA = {n: len(A.get(n)) // w for n, (w, _) in W.items()}; PA, PD = rowsA['player.dat'], len(D.get('player.dat')) // 70
@@ -107,13 +107,13 @@ for q in own:
 langs = J(sorted(own + speak, key=lambda q: I(q, 0))); P(ps, a, PA + len(players)); P(ps, end + 36, cap); P(ps, end + 40, cap)
 A.put('player stats.dat', ps[:end] + J(season) + ps[end:end + 44] + langs)
 dt = get(D, 'training.dat'); after('training.dat', 6 * PA, [dt[6 * k:6 * k + 6] for k in players])
-# the Dutch clubs: chairman, directors, manager, squad, coaches, scouts, physios, team as the donor has them
+# those clubs: chairman, directors, manager, squad, coaches, scouts, physios, team as the donor has them
 # A person the career has at another club by now stays there; a player it has at one of these clubs gets a free place.
 st = get(A, 'staff.dat'); at_club = lambda v: I(st, 110 * v + 0x39); plays = lambda v: I(st, 110 * v + 0x61) >= 0
-done = {club(i) for i in dutch}; own_men = collections.defaultdict(list); gone = placed = 0
+done = {club(i) for i in theirs}; own_men = collections.defaultdict(list); gone = placed = 0
 for v in range(SH):
     if at_club(v) in done: own_men[at_club(v)].append(v)
-for i in dutch:
+for i in theirs:
     n = club(i); c = n * 581
     if n < 0: continue
     for o in list(range(0x9b, 0xb3, 4)) + list(range(0xbf, 0x1db, 4)):
