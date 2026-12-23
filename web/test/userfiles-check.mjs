@@ -1,6 +1,6 @@
 // The browser check of the tabs Training, Searches and Printouts of Saved games (userfiles.js; features.js 'user-files',
 // Club Legends first): the page with the stand-in engine and files in the user folder's training, search and print
-// folders. A Club Legend: the six tabs in order, Saves first; each tab's list, the badge, Upload (refusals with their
+// folders. A Club Legend: the seven tabs in order, Saves first; each tab's list, the badge, Upload (refusals with their
 // reason, a password noted), Download, Delete; Printouts without Upload; Download all with the three folders; Upload a
 // save's zip bringing training/ and search/ back. A player below Club Legend: the locked line, no list, nothing stored. Signed out:
 // the locked line with Sign in. The key's day passed: the tabs, no badge. A phone: every tab in view.
@@ -87,7 +87,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true });
     const { p, errors } = await pageWith(ctx, LEGEND);
-    check('Club Legend: six tabs in order, Saves first and open', JSON.stringify(await tabsOf(p)) === JSON.stringify(['saves', 'tactics', 'training', 'searches', 'printouts', 'sets'])
+    check('Club Legend: seven tabs in order, Saves first and open', JSON.stringify(await tabsOf(p)) === JSON.stringify(['saves', 'careers', 'tactics', 'training', 'searches', 'printouts', 'sets'])
       && await p.getAttribute('#saves', 'data-tab') === 'saves' && await p.isVisible('#saves-list'), JSON.stringify(await tabsOf(p)));
     await tab(p, 'training');
     check('Training: the list of the folder training, with the Early access badge (it is there)', /Pre-season/.test(await p.textContent('#uf-training .uf-list'))
@@ -147,7 +147,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const { p, errors } = await pageWith(ctx, FREE);
-    check('below Club Legend: Saves, Tactics and Databases as before, Saves open', (await tabsOf(p)).join() === 'saves,tactics,training,searches,printouts,sets'
+    check('below Club Legend: Saves, Careers, Tactics and Databases, Saves open', (await tabsOf(p)).join() === 'saves,careers,tactics,training,searches,printouts,sets'
       && await p.getAttribute('#saves', 'data-tab') === 'saves' && await p.isVisible('#saves-upload'));
     for (const t of ['training', 'searches', 'printouts']) {
       await tab(p, t);
@@ -200,8 +200,43 @@ try {
       return [...document.querySelectorAll('#saves .tabs [data-tab]')].filter((b) => b.offsetParent !== null)
         .every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1 && b.scrollWidth <= b.clientWidth + 1; });
     });
-    check(`phone (${code}): the six tabs in view, none cut`, fit && (await tabsOf(p)).length === 6);
+    check(`phone (${code}): the seven tabs in view, none cut`, fit && (await tabsOf(p)).length === 7);
     await shot(p, `phone-${code}`);
+    await ctx.close();
+  }
+  // In two rows whichever is selected (its text is bold, so wider): the rows don't jump at a tap. In every language, in
+  // this machine's font and in a wide one (DejaVu Sans, as on many Linux machines), each with letters a tenth wider too:
+  // two rows, and no name cut, out of the window or over its neighbour.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const { p } = await pageWith(ctx, LEGEND);
+    for (const code of ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv']) {
+      const got = await p.evaluate(async (code) => {
+        await (await import('/i18n.js')).setLanguage(code, { keep: false });
+        const bs = [...document.querySelectorAll('#saves .tabs button')], was = bs.map((b) => b.getAttribute('aria-selected')), r = document.createRange();
+        const d = document.getElementById('saves').getBoundingClientRect(), bad = [], rows = [];
+        for (const font of ['', '"DejaVu Sans"']) {
+          for (const b of bs) { b.style.fontFamily = font; b.style.letterSpacing = ''; }
+          for (const wide of [0, 0.1]) {
+            for (const b of bs) { r.selectNodeContents(b); b.style.whiteSpace = 'nowrap'; b.style.letterSpacing = `${wide * r.getBoundingClientRect().width / b.textContent.length}px`; b.style.whiteSpace = ''; }
+            for (const on of bs) {
+              for (const b of bs) b.setAttribute('aria-selected', b === on);
+              const at = bs.map((b) => b.getBoundingClientRect());
+              rows.push(new Set(at.map((a) => Math.round(a.top))).size);
+              bs.forEach((b, i) => {
+                r.selectNodeContents(b);
+                const t = r.getBoundingClientRect(), a = at[i], next = at[i + 1];
+                if (a.left < d.left || a.right > d.right || t.left < a.left || t.right > a.right || t.top < a.top || t.bottom > a.bottom || a.width < 43.9 || a.height < 43.9
+                  || (next && next.top === a.top && next.left < a.right - 0.1)) bad.push(`${b.textContent} (${font || 'own'}, ${wide})`);
+              });
+            }
+          }
+        }
+        bs.forEach((b, i) => { b.style.letterSpacing = b.style.fontFamily = ''; b.setAttribute('aria-selected', was[i]); });
+        return { lang: document.documentElement.lang, first: bs[0].textContent, tabs: bs.length, rows: [...new Set(rows)], bad: [...new Set(bad)] };
+      }, code);
+      check(`phone (${code}): the tabs in two rows whichever is selected, none cut, with wider letters too`, got.lang === code && got.tabs === 7 && got.rows.join() === '2' && !got.bad.length, JSON.stringify(got));
+    }
     await ctx.close();
   }
 } catch (e) {

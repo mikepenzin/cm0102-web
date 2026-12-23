@@ -91,6 +91,21 @@ test('diary: a season waits for its whole table while it runs, and is kept once 
   assert.equal(Object.keys(see(null, [three[0], three[1], { ...half, over: true }]).s).length, 3);
 });
 
+// C276: the finish comes with the league's last round, the final table only after every later stage (0x6849aa to 0x6849fa):
+// in Argentina in December and in May. A mark made between them is of no table, and the career would be there twice.
+test('diary: C276: a finish without its final table is no season yet, also after the new year and in the summer; then it is the same career', () => {
+  const table = { fin: [2003, 340], y: 2003 }, done = { ...season(2003), ...table }, none = { ...done, mark: 'f'.repeat(32), whole: false, lg: null };
+  const at2 = (seasons, g) => addLook(null, { ...look(seasons), g }, { at: at(1), day }).rec;
+  for (const g of [2003350, 2004013, 2004147, 2004180, 2004272]) {
+    assert.equal(at2([none], g), null, String(g));
+    assert.deepEqual(Object.keys(at2([three[0], none], g).s), [k(three[0])], 'the seasons before it are kept');
+  }
+  const rec = addLook(at2([three[0], none], 2004013), { ...look([three[0], done]), g: 2004150 }, { at: at(2), day }).rec;
+  assert.deepEqual(Object.keys(rec.s).length, 2);
+  assert.equal(Object.keys(at2([three[0], none], 2004273).s).length, 2, 'one that never comes stops no career');
+  assert.equal(Object.keys(at2([three[0], none, season(2004)], 2005200).s).length, 3);
+});
+
 // ---- Settled results ----
 
 test('diary: results read before the season was over are read again, and settled ones never change', () => {
@@ -534,4 +549,10 @@ test('diary: results read early stay when the matches have left the save; a chos
   let rec = see(see(null, three, 9), other, 3);
   rec = see(rec, on, 4);
   assert.equal(versionsOf(rec, k(other[2]))[0].tip, k(on[3]));
+});
+
+test('C268: two halves of a season are known once the results of both are', () => {
+  const half = (h, more) => ({ ...season(2001, { fin: h === 1 ? [2001, 340] : [2002, 150], seed: h, ...more }), half: h });
+  const both = careerView(see(null, [half(1), half(2)])).totals, one = careerView(see(null, [half(1), half(2, { res: null })])).totals;
+  assert.deepEqual([both.seasons, both.known, one.seasons, one.known], [1, 1, 1, 0]);
 });

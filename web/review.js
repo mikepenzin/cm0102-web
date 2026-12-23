@@ -131,7 +131,7 @@ export function drawPicture(canvas, r) {
 }
 
 // FS, readBlob(FS, path), dir: the saves (saves.js). access(): { state, badge, locked } (loader.js featureAccess).
-// signIn(), joining(): early.js's links. onCareer(career): a career opened (the year ledger's facts, yearbook.js). Returns open(name) and known(file)/check(files, onLearn) for the Saved games
+// signIn(), joining(): early.js's links. onCareer(career): a career opened (the year ledger's facts, yearbook.js). Returns open(name, season) and known(file)/check(files, onLearn) for the Saved games
 // button (dimmed when the save has no finished season).
 export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, signIn = () => {}, joining = () => {}, onCareer = () => {} }) {
   const dialog = $('review'), body = $('review-body'), title = $('review-title');
@@ -234,7 +234,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     share.made(shareItem(r))?.then((url) => showText(r, url), () => {});   // a link made before: its text
   }
 
-  // Share and Save picture (sharing.js), a link for each season of a save's version. Whether r is still the review in the
+  // Share and Save picture (sharing.js), a link for each season (a year at a club) of a save's version. Whether r is still the review in the
   // picture view: the dialog open, the same season.
   const share = createSharer({ log, toast, what: 'season review' });
   const current = (r) => dialog.open && review === r && view === 'picture';
@@ -243,18 +243,21 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     file: () => `${r.clubName} ${seasonName(r).replace('/', '-')}.png`, fileTitle: () => t('My season in Championship Manager 01/02'),
     still: () => current(r), onLink: (url) => showText(r, url) });
 
+  // club: whose season, where a manager finished two in one year; half: 1 or 2 in a league with two tables a season. A save
+  // from its first winter doesn't know yet that December's finish is a half: there it is the season with none.
+  function showSeason(year, club, half = 0) {
+    busy = true;
+    const whole = half === 1 && career.seasons(manager).some((s) => s.year === year && s.club === club && !s.running && !s.half);
+    try { review = { ...career.review(manager, year, club, whole ? 0 : half), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
+    catch (err) { log(`page: season review of ${file}: ${err.message}`); toast(t('This season cannot be reviewed: {why}', { why: t(err.key ?? err.message, err.vars) })); }
+    busy = false;
+  }
   body.addEventListener('click', async (e) => {
     const early = e.target.closest('[data-early-signin]');
     if (early) { close(); signIn(); return; }
     if (e.target.closest('.early-join')) { joining(); return; }
     const y = e.target.closest('[data-review-year]');
-    if (y && !busy) {
-      busy = true;
-      try { review = { ...career.review(manager, Number(y.dataset.reviewYear), Number(y.dataset.reviewClub), Number(y.dataset.reviewHalf)), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
-      catch (err) { log(`page: season review of ${file}: ${err.message}`); toast(t('This season cannot be reviewed: {why}', { why: t(err.key ?? err.message, err.vars) })); }
-      busy = false;
-      return;
-    }
+    if (y && !busy) { showSeason(Number(y.dataset.reviewYear), Number(y.dataset.reviewClub), Number(y.dataset.reviewHalf)); return; }
     const back = e.target.closest('[data-review-back]');
     if (back) { view = back.dataset.reviewBack; draw(); return; }
     if (e.target.closest('[data-review-picture]')) { view = 'picture'; draw(); log(`page: season review picture of ${file} ${review.year}`); return; }
@@ -268,8 +271,10 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
 
   // Each open is a request of its own: a slow read of an earlier save (or one whose dialog was closed) is dropped
   // when it ends, never drawn over the save open now.
+  // season: { place, year, club, half }: at once that season of the manager in that place of the game (the Careers tab); the list of
+  // seasons is one step back, and is what shows when the season is not in the save after all.
   let request = 0;
-  async function open(name) {
+  async function open(name, season = null) {
     const mine = ++request;
     file = name; career = null; review = null; view = 'seasons'; manager = null;
     // The save's version (its size and time): a save replaced under the same name gets links of its own.
@@ -284,7 +289,9 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       if (mine !== request) { log(`page: season review of ${name} read after it was left (${Date.now() - t0} ms)`); return; }
       career = read;
       log(`page: season review of ${name} opened in ${Date.now() - t0} ms`);
+      if (season) manager = read.managerAt(season.place);
       draw();
+      if (season) showSeason(season.year, season.club, season.half);
       try { onCareer(read); } catch { /* the review first */ }
     } catch (err) {
       log(`page: season review of ${name}: ${err.message}`);

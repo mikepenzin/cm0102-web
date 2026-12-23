@@ -4,10 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDiary, LOOK_AFTER_MS } from '../diarybook.js';
-import { createDiaryStore } from '../diarystore.js';
+import { createDiaryStore, eraseDiary, eraseLeft } from '../diarystore.js';
 import { createLookQueue } from '../lookqueue.js';
 import { createYearLedger } from '../yearbook.js';
-import { cleanCareer, isRemoved, keyOf, MAX_CAREERS, sameFacts, setNote } from '../diary.js';
+import { careerView, cleanCareer, isRemoved, keyOf, MAX_CAREERS, sameFacts, setNote } from '../diary.js';
 import { careerOf, FA, look as placeOf, people, results, season } from './diary-fake.mjs';
 import { fakeIdb } from './idb-fake.mjs';
 import { memFS } from './memfs.mjs';
@@ -53,7 +53,7 @@ function device({ idb = fakeIdb(), cloud = null, phone = false, memoryOnly = new
   const d = { FS, games, idb, timers, logs, reads, saving: false, now: T0, running: true, open: 0, most: 0, hold: null, queue };
   let tickNo = 0;
   d.put = (name, seasons, { place = 0, who = 'Tom Hartley', g = 2010200, ppl = {}, error = null } = {}) => {
-    games.set(name, { g, error, ppl, places: [{ ...placeOf(seasons, { place, name: who }) }] });
+    games.set(name, { g, error, ppl, places: [{ ...placeOf(seasons, { place, name: who }), g }] });
     FS.writeFile(`${DIR}/${name}`, name + ' '.repeat(++tickNo)); FS.utime(`${DIR}/${name}`, 0, T0 + tickNo * 60000);
   };
   d.openReader = (name) => {
@@ -94,7 +94,7 @@ test('a look: a career from a save, kept in the browser, and there again at the 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id);
   assert.deepEqual([c.name, c.totals.seasons, c.save, c.seasons.map((s) => s.year)], ['Tom Hartley', 3, 'hartley.sav', [2003, 2002, 2001]]);
-  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003 });
+  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id, half: null });
   assert.equal(d.diary.status().cloud, 'off');
   const again = await device({ idb: d.idb }).start();
   assert.equal(again.diary.career(only(again).id).totals.cups, 1);
@@ -268,7 +268,7 @@ test('a note is kept with its draft gone in one write; when it cannot be written
   const back = await device({ idb: d.idb }).start();
   assert.deepEqual(back.diary.career(id).seasons[1].draft, { t: 'The final', stale: false });
   d.idb.faults.puts = 1;
-  await assert.rejects(d.diary.setNote(id, key, 'The final'), (e) => e.why === 'notKept');
+  await assert.rejects(d.diary.setNote(id, key, 'The final'), (e) => e.why === 'noRoom');
   assert.deepEqual([s().note, s().draft.t], [null, 'The final']);
   await d.diary.setNote(id, key, 'The final');
   await settle();
@@ -520,8 +520,8 @@ test('a diary kept signed out is not the account\'s, and signing in clears nothi
   assert.deepEqual([d.diary.list().length, s.kept.size], [0, 0]);
   await d.diary.setAccount(null);
   assert.equal(d.diary.list().length, 1);
-  await d.diary.forget();
-  assert.deepEqual([d.diary.list(), d.idb.raw('careers').size], [[], 0]);
+  d.diary.forget();
+  assert.deepEqual(d.diary.list(), []);
 });
 
 test('the limits: the 201st career finds no room and says so, until one is removed; the account\'s own is said too', async () => {
@@ -619,6 +619,197 @@ test('an account deleted here: no look that was still to come writes its diary a
   d.put('a.sav', three);
   await d.diary.refresh();
   d.diary.soon();
-  await d.diary.forget();
+  d.diary.forget();
+  await eraseDiary('gone', { store: createDiaryStore({ idb: d.idb }), storage: { getItem: () => null, setItem() {}, removeItem() {} } });
   assert.deepEqual([d.timers.size, [...d.idb.raw('careers').keys()]], [0, []]);
+});
+
+test('C313: a deleted account\'s diary goes without a diary on the page, or at the next visit; another tab does not write it again', async () => {
+  const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const ears = [], channel = () => { const c = { onmessage: null, postMessage: (data) => { for (const x of ears) if (x !== c) x.onmessage?.({ data }); } }; ears.push(c); return c; };
+  const d = await device({ channel: channel() }).start('gone', { cloud: false });
+  d.put('a.sav', three);
+  await d.diary.refresh();
+  d.diary.setDraft(only(d).id, keyFor(three[0]), 'half');
+  await settle();
+  await d.store.change('other', null, () => ({ looked: { since: 'x' } }));
+  const left = () => ['careers', 'looked', 'drafts'].flatMap((s) => [...d.idb.raw(s).keys()]).filter((k) => k === 'gone' || k.startsWith('gone/'));
+  assert.equal(left().length, 3);
+  const said = channel(), opts = { store: createDiaryStore({ idb: d.idb }), storage, tell: (id) => said.postMessage({ gone: id }) };
+  d.idb.faults.puts = 1;
+  await eraseDiary('gone', opts);
+  assert.equal(left().length, 3, 'the browser did not write');
+  await eraseLeft(opts);
+  assert.deepEqual([left(), kept.size, d.idb.raw('looked').size], [[], 0, 1], 'erased at the next visit, the other player\'s stays');
+  // The tab with the game: its next look writes nothing until it knows who plays.
+  assert.deepEqual(d.diary.list(), []);
+  d.put('a.sav', [...three, season(2004)]);
+  d.diary.soon();
+  const late = d.fire(LOOK_AFTER_MS);
+  await settle();
+  assert.deepEqual(left(), []);
+  await d.diary.setAccount('gone', { cloud: false });
+  await late;
+  await d.diary.refresh();
+  assert.equal(only(d).totals.seasons, 4, 'an account made anew begins its own');
+});
+
+test('C314: Delete of a save reads its career whole first; what still goes with it is said', async () => {
+  const ppl = (g, done = 1) => Object.fromEntries(three.map((s) => [keyFor(s), people([[1, 'Mats Ekberg', 30, 59, 210, 1]], { g, ...(done ? {} : { done: 0 }) })]));
+  const d = await device().start();
+  assert.deepEqual(await d.diary.keepWhole('no.sav'), { state: 'none' });
+  d.put('a.sav', three, { ppl: ppl(2010200) });
+  assert.deepEqual(await d.diary.keepWhole('a.sav'), { state: 'whole' }, 'never looked at before');
+  assert.ok(d.diary.career(only(d).id).seasons.every((s) => s.topScorer.value), 'its players are in the diary');
+  // The seasons of a save since its last look come too.
+  d.put('a.sav', [...three, season(2004, { seed: 4 })], { g: 2005139, ppl: { ...ppl(2010200), [keyFor(season(2004, { seed: 4 }))]: { ...people([[1, 'Mats Ekberg', 30, 5, 210, 1]]), g: 2005139, done: 0 } } });
+  assert.deepEqual(await d.diary.keepWhole('a.sav'), { state: 'early', seasons: ['2004/05'] }, 'the game has not put the last players away');
+  // The same career in a save that is no older: nothing goes.
+  d.put('b.sav', [...three, season(2004, { seed: 4 })], { g: 2005139 });
+  await d.diary.refresh();
+  assert.deepEqual(await d.diary.keepWhole('a.sav'), { state: 'whole' });
+  d.put('new.sav', []);
+  assert.deepEqual(await d.diary.keepWhole('new.sav'), { state: 'none' }, 'no finished season');
+  await d.diary.remove(only(d).id);
+  assert.deepEqual(await d.diary.keepWhole('a.sav'), { state: 'none' }, 'removed: nothing is promised');
+});
+
+// Argentina from December to May, a league before its play-offs: the finish is there, the final table not yet (C276).
+test('C276: a season that waits for its final table goes with its save, and Delete says which', async () => {
+  const late = (y) => ({ ...season(y), whole: false, lg: null, mark: 'f'.repeat(32) }), at = { g: 2004200 };
+  const ppl = Object.fromEntries(three.map((s) => [keyFor(s), people([[1, 'Mats Ekberg', 30, 59, 210, 1]], { g: 2004200 })]));
+  const d = await device().start();
+  d.put('first.sav', [late(2003)], at);
+  assert.deepEqual(await d.diary.keepWhole('first.sav'), { state: 'none', waits: ['2003/04'] }, 'the career is not in Careers yet');
+  assert.deepEqual(d.diary.list(), []);
+  d.put('copy.sav', [late(2003)], at);
+  await d.diary.refresh();
+  assert.deepEqual(await d.diary.keepWhole('first.sav'), { state: 'none' }, 'another save here has it too');
+  d.put('b.sav', [...three.slice(0, 2), late(2003)], { ...at, place: 1, who: 'Ann One', ppl });
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'whole', waits: ['2003/04'] });
+  // A later save of the career has the table: the season is in Careers.
+  d.put('c.sav', three, { place: 1, who: 'Ann One', g: 2005001, ppl });
+  await d.diary.refresh();
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'whole' });
+  await d.diary.remove(d.diary.list()[0].id);
+  assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'none' }, 'removed: nothing is said');
+});
+
+test('C280: another career of the same club, or another ending, has another season that waits', async () => {
+  const late = (pos, w, more = {}) => ({ ...season(2003, { pos, res: results(w) }), whole: false, lg: null, mark: 'f'.repeat(32), ...more }), at = { g: 2004200 };
+  const waits = { waits: ['2003/04'] }, goes = async (d, name) => { await d.diary.refresh(); const { waits: w } = await d.diary.keepWhole(name); return w ? { waits: w } : {}; };
+  const d = await device().start();
+  d.put('old.sav', [season(2003, { pos: 5, res: results(20) }), season(2004)]);            // kept, with its table
+  d.put('new.sav', [late(9, 12)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'another place');
+  d.put('new.sav', [late(5, 19)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'the same place, other results');
+  d.put('new.sav', [late(5, 20)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), {}, 'the season that is kept');
+  d.put('new.sav', [late(5, 20)], { ...at, who: 'Ann One' });
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'another manager');
+  d.put('two.sav', [late(1, 25)], { ...at, who: 'Ann One' });
+  assert.deepEqual([await goes(d, 'new.sav'), await goes(d, 'two.sav')], [waits, waits], 'two that wait');
+  // Seasons before it tell the careers apart, also where a phone has not read the results.
+  const p = await device({ phone: true }).start();
+  p.put('a.sav', [season(2002, { seed: 1 }), late(5, 20)], at);
+  p.put('b.sav', [season(2002, { seed: 2 }), late(5, 20)], at);
+  assert.deepEqual([await goes(p, 'a.sav'), await goes(p, 'b.sav')], [waits, waits]);
+  p.put('copy.sav', [season(2002, { seed: 1 }), late(5, 20)], at);
+  assert.deepEqual([await goes(p, 'a.sav'), await goes(p, 'b.sav')], [{}, waits], 'a copy of the first');
+});
+
+test('C314: what can not be read before a Delete is never promised', async () => {
+  const d = await device({ phone: true }).start();
+  d.put('a.sav', three);
+  assert.deepEqual(await d.diary.keepWhole('a.sav'), { state: 'part', n: 3 }, 'a phone with the game running');
+  assert.ok(!d.reads.some((r) => r.call === 'read'), 'reads nothing heavy by itself');
+  assert.equal(only(d).needsResults, true);
+  d.running = false;
+  assert.equal((await d.diary.keepWhole('a.sav')).state, 'early', 'read, but the save has no players yet');
+  assert.equal(only(d).needsResults, false);
+  const only2 = await device({ phone: true, memoryOnly: new Set(['m.sav']) }).start();
+  only2.put('m.sav', three);
+  assert.deepEqual(await only2.diary.keepWhole('m.sav'), { state: 'unread' });
+  const bad = await device().start();
+  bad.put('x.sav', three, { error: Object.assign(new Error('cut'), { key: 'cut' }) });
+  assert.deepEqual(await bad.diary.keepWhole('x.sav'), { state: 'bad' });
+  bad.put('y.sav', three);
+  await bad.diary.refresh();
+  bad.saving = true;
+  bad.put('y.sav', [...three, season(2004)]);
+  assert.deepEqual(await bad.diary.keepWhole('y.sav'), { state: 'unread' }, 'the game is saving: not waited for');
+});
+
+test('C315: a draft or a note the browser had no room for says so, and is no longer lost once it is written', async () => {
+  const d = await device().start();
+  d.put('a.sav', three);
+  await d.diary.refresh();
+  const { id } = only(d), key = keyFor(three[0]), draft = () => d.diary.career(id).seasons[2].draft;
+  d.idb.faults.puts = 1;
+  d.diary.setDraft(id, key, 'half');
+  await settle();
+  assert.deepEqual(draft(), { t: 'half', stale: false, lost: 'full' });
+  d.idb.faults.puts = 2;
+  await assert.rejects(d.diary.setNote(id, key, 'half'), (e) => e.why === 'noRoom');
+  await settle();
+  assert.equal(draft().lost, 'full');
+  d.diary.setDraft(id, key, 'half of it');
+  await settle();
+  assert.deepEqual(draft(), { t: 'half of it', stale: false });
+  const long = 'x'.repeat(5000);
+  d.diary.setDraft(id, key, long);
+  await settle();
+  assert.equal((await device({ idb: d.idb }).start()).diary.career(id).seasons[2].draft.t.length, 5000, 'whole after a reload');
+});
+
+test('C316: a career whose save can not be read stays removed, and is no nameless one meanwhile', async () => {
+  const d = await device().start();
+  d.put('a.sav', three);
+  await d.diary.refresh();
+  const { id } = only(d);
+  await d.diary.remove(id);
+  await d.diary.refresh();
+  d.put('a.sav', three, { error: Object.assign(new Error('cut'), { key: 'cut' }) });
+  const seen = [];
+  d.diary.onChange(() => seen.push([d.diary.list().length, d.diary.career(id), d.diary.removed().map((x) => x.saves.join())]));
+  d.now += 1000;
+  await assert.rejects(d.diary.bringBack(id), (e) => e.why === 'unreadable' && e.save === 'a.sav');
+  assert.ok(seen.length && seen.every(([n, c, r]) => n === 0 && c === null && r[0] === 'a.sav'), JSON.stringify(seen));
+  assert.deepEqual(d.diary.removed(), [{ id, saves: ['a.sav'] }]);
+  d.put('a.sav', three);
+  await d.diary.refresh();
+  assert.deepEqual([d.diary.list(), d.diary.removed()], [[], [{ id, saves: ['a.sav'] }]], 'its seasons are still known as removed');
+  d.now += 1000;
+  await d.diary.bringBack(id);
+  assert.deepEqual([only(d).totals.seasons, d.diary.removed()], [3, []]);
+});
+
+test('Season review opens for both of two leagues finished in one season at two clubs, and once for one club', async () => {
+  const d = await device().start(), a = season(2001), b = season(2002);
+  const other = { ...season(2002, { seed: 5 }), club: [77, 'Other Town'], fin: [2002, 300] }, half = { ...season(2002, { seed: 6 }), fin: [2003, 140] };
+  d.put('a.sav', [a, other, { ...b, fin: [2003, 120] }, half]);
+  await d.diary.refresh();
+  const c = d.diary.career(only(d).id), got = c.seasons.filter((s) => s.year === 2002).map((s) => [s.club.id, s.review?.club ?? null]);
+  assert.deepEqual(got.reverse(), [[77, 77], [b.club[0], b.club[0]], [b.club[0], null]]);
+});
+
+test('Season review opens for each half of a season in a league with two tables, and for a second half alone', async () => {
+  const half = (y, h) => ({ ...season(y, { half: h, fin: h === 1 ? [y, 349] : [y + 1, 131], seed: h }) });
+  const d = await device().start();
+  d.put('a.sav', [half(2001, 2), half(2002, 1), half(2002, 2)]);
+  await d.diary.refresh();
+  const c = d.diary.career(only(d).id);
+  assert.deepEqual(c.seasons.map((s) => [s.year, s.half, s.review?.year, s.review?.half]).reverse(), [[2001, 2, 2001, 2], [2002, 1, 2002, 1], [2002, 2, 2002, 2]]);
+});
+
+// Forty careers cost a slow phone a third of the tab's opening, when all are worked out before the first is drawn.
+test('the ids of the list come without working out a career; row(id) gives one, and list() them all in that order', async () => {
+  const d = await device().start(); let asked = 0;
+  for (const [place, who] of ['Ann One', 'Ben Two', 'Cat Three'].entries()) d.put(`${who}.sav`, three, { who, place });
+  await d.diary.refresh();
+  const again = await device({ idb: d.idb, view: (rec, tip) => { asked++; return careerView(rec, tip); } }).start(), ids = again.diary.ids();
+  assert.deepEqual([ids.length, asked], [3, 0]);
+  assert.deepEqual([again.diary.row(ids[0]).id, asked], [ids[0], 1]);
+  assert.deepEqual(again.diary.list().map((c) => c.id), ids);
 });
