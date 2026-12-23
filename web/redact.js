@@ -41,6 +41,12 @@ export function withoutNames(lines, names = []) {
     // Names the page does not know (a save gone, one in the cloud only): any "….sav" after a separator.
     // A name may hold brackets ("X (before edit).sav"): it runs from the last separator before ".sav".
     s = s.replace(/([/\\:]\s?|^)([^/\\:\n]*?\.sav(?:\.\d+)?)(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${SAVE}`);
+    // More saves after it in the same line, with no separator before them: a list ("no longer has A.sav, B.sav"), or the
+    // name it was downloaded under ("A.sav for the PC game as B.sav").
+    for (let was = ''; was !== s;) {
+      was = s;
+      s = s.replace(/(\[a save\](?: for the PC game as|,)?\s?)(?!\[a save\])[^/\\:\n[]*(?:\[(?!a save\])[^/\\:\n[]*)*?\.sav(?:\.\d+)?(?=$|[\s:),'"\]])/i, (_, before) => `${before}${SAVE}`);
+    }
     // The names of the other files a player brings (training schedules, searches, tactics, a zip): the page's log lines
     // carry none of them now (userfiles.js fileLine); this is a second net, the same shape as the save names above.
     s = s.replace(/(\b(?:from|as)\s|[/\\:]\s?|^)((?:(?!\b(?:from|as)\s)[^/\\:\n])*?\.(?:tsh|pls|tct|zip))(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${FILE}`);
