@@ -342,7 +342,8 @@ export class SaveReader {
       const index = await this.whole('club history.dat'), iv = dvOf(index), clubs = Math.max(0, Math.min(iv.getInt32(0, true), Math.floor((index.length - 4 + 8) / 16)));
       const heads = new Int32Array(clubs), lasts = new Int32Array(clubs);
       for (let c = 0; c < clubs; c++) { heads[c] = iv.getInt32(4 + c * 16, true); lasts[c] = iv.getInt32(8 + c * 16, true); }
-      await follow(this.file, this.need('club league history.tmp'), { step: LEAGUE_NODE, nextAt: 0x15, heads, lasts, guard: 1000, how: this.how }, (c, dv, b, o) => {
+      // In the first winter the save has no such part yet: no league is over with all its stages (C276).
+      if (this.file.has('club league history.tmp')) await follow(this.file, 'club league history.tmp', { step: LEAGUE_NODE, nextAt: 0x15, heads, lasts, guard: 1000, how: this.how }, (c, dv, b, o) => {
         const y = dv.getInt16(o + 4, true), rows = want.get(dv.getInt32(o, true) * 65536 + y)?.find((t) => !t.some((r) => r.club === c));
         start = Math.min(start, y);
         if (rows) {

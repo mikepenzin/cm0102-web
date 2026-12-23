@@ -432,6 +432,16 @@ test('a second table that carries the first one\'s results: its matches are all 
   assert.deepEqual(people.map((x) => [x.ppl.all, x.ppl.done]), [[8, 1], [8, 1]]);
 });
 
+test('C276: a career read in January, before its league has a table, and again when it has: one career, one season each', async () => {
+  const whole = halves({ pos: [3, 1], titles: [[2002, YORK, BURY], [2002, LEEDS, YORK]] }), first = halves({ pos: [3], titles: [], managers: [[2001, 349]] });
+  let rec = null; const kept = [];
+  for (const spec of [{ ...first, tables: [], date: [2002, 13] }, { ...first, tables: [], date: [2002, 88], without: ['club league history.tmp'] }, { ...first, date: [2002, 147] }, whole]) {
+    const { look } = await read(await builtSave(spec));
+    rec = addLook(rec, { ...look.places[0], g: look.g }, { at: kept.length + 1, day: '2026-12-23' }).rec;
+    kept.push(rec && Object.values(rec.s).map((s) => s.fin.join('/')).sort());
+  }
+  assert.deepEqual(kept, [null, null, ['2001/349'], ['2001/349', '2002/131']]);
+});
 test('a league of two tables a season: which half it is, and the goals of both for the players (C268)', async () => {
   const one = halves({ pos: [3, 1], titles: [[2002, YORK, BURY], [2002, LEEDS, YORK]] });
   one.players = [{ first: 'A', second: 'B', records: [[2001, LEEDS, 2, 8, 12, 60, 1]] }];
