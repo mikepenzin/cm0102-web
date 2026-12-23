@@ -33,6 +33,7 @@ import { createBackgrounds } from './backgrounds.mjs';
 import { createShares } from './shares.mjs';
 import { askRunning, createOnlinePass } from './onlinepass.mjs';
 import { createLinkDownload } from './linkdownload.mjs';
+import { MOVED, movedFiles } from './appfiles.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
 import { MAX_SENT_SAVE, REPORT_STATES, createStats, reportInLog, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
@@ -64,7 +65,7 @@ export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', '
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs'];
+export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -726,7 +727,7 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
 }
 
 export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR }) {   // appDir: the built Angular screens
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR, movedScreens = MOVED }) {   // appDir: the built Angular screens; movedScreens: appfiles.mjs
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -939,6 +940,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
           shell: SHELL,
           app: inv.app.main ? `/app/${inv.app.main}` : null,               // the Angular screens' entry (null: not built)
           appFiles: inv.app.files.map((f) => `/app/${f}`),                 // all their files; not in shell, which is copied before the game runs
+          appMoved: movedFiles(inv.app, movedScreens).map((f) => `/app/${f}`),   // those of them that windows of the page need (appfiles.mjs)
           coffee: coffeeUrl(site.coffee),
           youtube: youtubeUrl(site.youtube),                                // the video guides (CM_YOUTUBE_URL)
           maker: site.seller ? String(site.seller).slice(0, 80) : null,

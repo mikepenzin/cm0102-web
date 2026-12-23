@@ -24,7 +24,7 @@ const withDialogs = (html) => html
   .replace('<button id="help-open"', '<button id="sample-open" data-app-open="sample">Sample</button><button id="sample2-open" data-app-open="sample2">Second</button><button id="help-open"');
 
 const fronts = [];
-const site = await startDemoSite({ appDir, features: [{ key: 'own-club', name: 'Create your own club', title: 'Create your own club', where: 'squad-hub', line: 'x' }] });
+const site = await startDemoSite({ appDir, movedScreens: ['sample'], features: [{ key: 'own-club', name: 'Create your own club', title: 'Create your own club', where: 'squad-hub', line: 'x' }] });
 // An address of the site for one part of the check, with what goes wrong there: gone (addresses that give 404, as a file
 // of the release before after a deploy), release (the server has gone to that one), changed (with other screens: the same
 // ones under other names), gameFile (one game file has another version there), down (no connection),

@@ -1626,8 +1626,9 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox, withoutApp = false)
   navigator.serviceWorker.controller?.postMessage({ type: 'copied' });
 }
 // ---- The Angular screens' files in the copy (the owner, 22 December 2026), so that a screen opens without a connection too,
-// also one the player never opened: in the background once a game has run a while, never on a connection with data saving
-// on, never while the game loads or saves. They are fetched and not run. ----
+// also one the player never opened: in the background once a game has run a while, never while the game loads or saves. On a
+// connection with data saving on only those of windows the page had before as plain ones (files.json appMoved), which were
+// in the copy from the first start. They are fetched and not run. ----
 const hasAppScreens = (info) => Boolean(info?.appFiles?.length && document.querySelector('dialog [data-app]'));
 // May the pointer move to this release? First its cache takes the files an older release's copy has: a name says the
 // contents. false: some are missing still, while the copy in use has all of its own, so moving would take screens away. Only
@@ -1636,19 +1637,21 @@ const hasAppScreens = (info) => Boolean(info?.appFiles?.length && document.query
 async function appFilesTaken(info, was) {
   if (!hasAppScreens(info)) return true;
   const files = await openCache(`${SHELL}-r-${info.release}`);
-  let missing = 0;
+  const missing = [];
   for (const url of info.appFiles) {
     if (await files.match(url)) continue;
     const kept = await caches.match(url, { ignoreVary: true }).catch(() => null);
-    if (kept) await files.put(url, kept); else missing++;
+    if (kept) await files.put(url, kept); else missing.push(url);
   }
-  if (!missing || !was || was === info.release) return true;
-  const old = await openCache(`${SHELL}-r-${was}`), list = await (await old?.match('/files.json'))?.json().catch(() => null), its = list?.appFiles ?? [];
-  if (!its.length) return true;
+  if (!missing.length || !was || was === info.release) return true;
+  const old = await openCache(`${SHELL}-r-${was}`), list = await (await old?.match('/files.json'))?.json().catch(() => null);
+  if (!list) return true;
   const here = new Set(info.files.map(fileUrl));
   if (!Array.isArray(list.files) || list.files.some((f) => !unusedFile(f.path) && !here.has(fileUrl(f)))) return true;
-  for (const url of its) if (!(await old.match(url))) return true;
-  return false;
+  const has = async (urls = []) => { for (const url of urls) if (!(await old.match(url))) return false; return true; };
+  if (list.appFiles?.length && await has(list.appFiles)) return false;
+  // A window of the page's own: the older copy opens it, as a plain one or with its files, and the new one would not yet.
+  return !(missing.some((url) => info.appMoved?.includes(url)) && await has(list.appMoved));
 }
 // A file of a screen the player opens: from the server, and into the release's copy beside it.
 async function getAppFile(url) {
@@ -1678,18 +1681,16 @@ async function keepAppFiles(info) {
   if (!files) return;
   let kept = 0;
   const saveData = Boolean(navigator.connection?.saveData);
-  if (saveData) not('data saving is on');
-  else {
-    for (const url of info.appFiles) {
-      if (await files.match(url)) continue;
-      if (!(await quiet())) return;
-      const r = await fetch(url, { priority: 'low' }).catch(() => null);
-      if (!r?.ok) { not(`${url} ${r ? `gave ${r.status}` : 'did not come'}`); return; }
-      await files.put(url, r);
-      kept++;
-    }
+  if (saveData) not('data saving is on (the windows the page had before are)');
+  for (const url of saveData ? info.appMoved ?? [] : info.appFiles) {
+    if (await files.match(url)) continue;
+    if (!(await quiet())) return;
+    const r = await fetch(url, { priority: 'low' }).catch(() => null);
+    if (!r?.ok) { not(`${url} ${r ? `gave ${r.status}` : 'did not come'}`); return; }
+    await files.put(url, r);
+    kept++;
   }
-  // The copy may have waited for them (appFilesTaken); with data saving on it goes on without them, or it would stay for ever.
+  // The copy may have waited for them (appFilesTaken); with data saving on it goes on without the rest, or it would stay for ever.
   if (!(await quiet())) return;
   copying = copying.then(() => keepCopyNow(info, true, false, saveData)).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
   await copying;
