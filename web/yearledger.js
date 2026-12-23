@@ -318,7 +318,7 @@ const byTime = (a, b) => a.year - b.year || a.half - b.half || (a.key < b.key ? 
 
 // Whether a whole read could tell more of a season than its entry e has: games, the season's matches in the save now;
 // half: the half it is (career.js), and the entry may be from before the halves.
-export const wantsRead = (e, games = 0, half = 0) => !e || e.p === 1 || !e.f.record || !e.t || games > e.f.record.p || (half > 0 && !e.h && e.t === 2);
+export const wantsRead = (e, games = 0, half = 0) => !e || e.p === 1 || !e.f.record || !e.t || games > e.f.record.p || (half > 0 && !e.h);
 
 // An entry as o knows better, when it is surely the same season: with o's place, when it has the one that an older page gave it
 // (q), and the later year (an older page has a Brazilian state championship in the year before).
@@ -436,9 +436,10 @@ export function fill(ledger, careers, day) {
     for (const r of c.seasons) {
       if (r.running) continue;
       const sk = seasonKeyOf(r), e = ledger.careers[k]?.s?.[sk], now = { d: e?.d ?? day, ...read(r) };
-      // An autumn half with no table yet: an older page's entry holds the spring's matches and titles too. The half's own
-      // days take its place when the save has every match that it counted; a match gone from the save, and it stays.
-      if (c.mark && r.sinceJanuary && e && e.p !== 1 && !e.h && e.f.record && more(e.f.record, r.sinceJanuary) >= 0) now.h = 1;
+      // An autumn half with no table yet, or a national league of Brazil that the save has not whole: an older page's entry
+      // holds the matches and titles of the year's first months too. The season's own days take its place when the save has
+      // every match that it counted; a match gone from the save, and it stays.
+      if (c.mark && r.sinceJanuary && e && e.p !== 1 && !e.h && e.f.record && more(e.f.record, r.sinceJanuary) >= 0) now.h = partOf(r);
       sure.set(sk, (name) => now.t === 2 && !r.unplaced?.includes(name));
       if (e && now.t === 2 && isOthers(ledger, k, sk) && !oneSeason(e, now)) { ledger.careers[k].s[sk] = now; changed++; continue; }
       if (e && e.p !== 1) {
