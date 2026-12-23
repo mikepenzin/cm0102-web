@@ -88,8 +88,10 @@ No error box in any of them.
 
 Read in the original's code: 0x539ae0 (the filter of a new game, and the count at 0xae2384 that it leaves), 0x4afce0 and
 0x4afd80 (the winners' table), 0x4224ec (Belgium joins its divisions with 2001 only), 0x832682 (the season is the year of the
-save's date), 0x81d5dd. The last one is a warning for some computers only (it also asks [0xae2d04] below 15), not a limit of
-the engine. 15 is a careful choice of the tool; the comment and the document should say so.
+save's date), 0x81d5dd. That last one only decides whether Select All can be pressed: a button when fewer than 15 nations are
+selected ([0xae2d04]) and the memory is enough, else a label. It does not ask anything, and Select All itself goes past 15.
+So 15 is a careful choice of the tool, not a limit found in the engine there; the comment at `MAX_NATIONS` ("asks before it
+goes past 15") should say so. 15 nations loaded and played here.
 
 ## Not tested
 
