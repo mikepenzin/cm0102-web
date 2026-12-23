@@ -5,7 +5,7 @@ import type { CareersPart } from './careers/types';
 import type { HubPart } from './hub/types';
 import type { InstallPart } from './install/types';
 import { MATERIAL } from './in-screen';
-import type { ProgressPart } from './progress/types';
+import type { ProgressPart } from './hub/progress/types';
 import { PAGE, type FeatureAccess, type Me, type Page } from './page';
 
 export interface FakePage extends Page {

@@ -1,0 +1,167 @@
+// Progress between saves on the page, in a real browser with the stand-in engine (early access 'squad-progress'): the tab
+// Progress of Squad Hub, its badge, the pair it opens with, the players who gained and lost, one opened by the keyboard and by
+// a tap, another club, who joined and left; two games told apart; a career with one save; who sees the locked line; no save is
+// written; nothing sticks out on a phone. The saves are made here, in the game's own layout.
+// Needs Playwright and the checks' build: node web/build-app.mjs --check, then
+// NODE_PATH=$(npm root -g) node web/test/progress-check.mjs
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FEATURES } from '../features.js';
+import { writeDate } from '../savedit.js';
+import { appIn } from '../server.mjs';
+import { SquadReader } from '../squadread.js';
+import { startDemoSite } from './demo-site.mjs';
+import { fakeSaveGame } from './fakes.mjs';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
+if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
+
+let ok = true;
+const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
+const LATER = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10);
+const user = { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } };
+const me = (u, legend, day) => ({ auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, user: u, early: { legend, features: day ? { 'squad-progress': day } : {} } });
+const free = { ...user, level: 'free', cloud: false };
+const ME = { legend: me(user, true, LATER), free: me(free, false, LATER), out: me(null, false, LATER), open: me(free, false, null) };
+
+// ---- The saves: a season apart, another game, and a club of thirty players ----
+const P = (first, second, fill, more = {}) => ({ first, second, ca: 100, pa: 150, gk: 1, born: [1980, 3, 4], club: 0, fill, ...more });
+const boss = [{ first: 'Test', second: 'Boss', club: 0, shortlist: [3], removed: [] }];
+const CREW = Array.from({ length: 30 }, (_, i) => P(`Crew${i}`, `Member${i}`, 10, { pa: 100 + i }));
+async function saveOf(players, year, day) {
+  const how = { managers: boss, contracts: true };
+  const general = Buffer.from(await (await SquadReader.open(new Blob([await fakeSaveGame(players, how)]))).whole('general.dat'));
+  writeDate(general, 0xf85, { year, month: 7, day });
+  return [...await fakeSaveGame(players, { ...how, replace: { 'general.dat': general } })];
+}
+const squad = (a, b, c, d, more = {}) => [P('Up', 'Lad', a, more), P('Old', 'Man', b, more), P('In', 'Coming', 9, { club: c, ...more }), P('Gone', 'Now', 9, { club: d, ...more }), ...CREW.map((p) => ({ ...p, ...(more.pa ? { pa: p.pa + 40 } : {}) }))];
+const THEN = 'Career 2001.sav', NOW = 'Career 2002.sav', OTHER = 'Another game.sav', ALONE = 'Alone.sav';
+const files = { [THEN]: await saveOf(squad(10, 12, 1, 0), 2001, 14), [NOW]: await saveOf(squad(13, 11, 0, 1), 2002, 10), [OTHER]: await saveOf(squad(9, 9, 0, 0, { pa: 171 }), 2003, 9) };
+
+const site = await startDemoSite({ appDir, features: FEATURES.filter((f) => f.key === 'squad-progress') }), browser = await chromium.launch();
+const LAPTOP = { viewport: { width: 1280, height: 800 } }, PHONE = devices['iPhone 15'];
+const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/[ \u00a0\n]+/g, ' ').trim();
+const says = async (p, at, re) => { let x = ''; for (let i = 0; i < 100; i++) { x = await text(p, at); if (re.test(x)) break; await p.waitForTimeout(100); } return x; };
+const names = async (p) => p.locator('pg-row .who b').allInnerTexts();
+const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
+const sum = (p) => p.evaluate(() => { const { FS } = window.Module; return FS.readdir('/user').filter((n) => n.endsWith('.sav')).map((n) => { const s = FS.stat(`/user/${n}`), b = FS.readFile(`/user/${n}`); let h = 0; for (const x of b) h = (h * 31 + x) | 0; return `${n} ${s.size} ${s.mtime.getTime()} ${h}`; }).join('\n'); });
+
+// The page, the saves in the user folder, and Squad Hub open on one of them.
+async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = NOW, stored = false, settings = '' } = {}) {
+  ctx.setDefaultTimeout(15000);
+  await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME[who]) }));
+  await ctx.route('**/api/saves**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [], used: 0 }) }));
+  // stored: the saves count as written to the browser's disk (vault.js), which the stand-in engine has not: a phone reads no other.
+  if (stored) await ctx.route((u) => u.pathname === '/saves.js', async (r) => {
+    const res = await r.fetch(), was = await res.text(), now = was.replace(/(export async function storedBlob\(FS, path\) \{)/, '$1 return new Blob([FS.readFile(path)]);');
+    if (now === was) throw new Error('storedBlob is not in saves.js as this check knows it');
+    await r.fulfill({ response: res, body: now });
+  });
+  await ctx.addInitScript(() => { try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1'], ['cm0102-lang', 'en']]) localStorage.setItem(k, v); } catch { /* none */ } });
+  const p = await ctx.newPage(), errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(site.BASE);
+  await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 15000 });
+  if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
+  await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent, null, { timeout: 15000 });
+  await p.evaluate(({ list, text: txt }) => {
+    const { FS } = window.Module;
+    for (const n of FS.readdir('/user')) if (n.endsWith('.sav')) FS.unlink(`/user/${n}`);      // the stand-in's own save is no real one
+    for (const [name, bytes] of list) FS.writeFile(`/user/${name}`, new Uint8Array(bytes));
+    if (txt) FS.writeFile('/user/settings.txt', txt);
+  }, { list: saves.map((n) => [n, files[n === ALONE ? NOW : n]]), text: settings });
+  await p.click('#saves-open');
+  await p.click(`#saves-list tr:has-text("${on}") button[data-more]`);
+  await p.click(`#saves-list tr:has-text("${on}") button[data-edit]`);
+  await p.waitForSelector('#editor[open] .ed-row');
+  return { p, errors };
+}
+const inPage = async (label, dev, opts, fn) => {
+  const ctx = await browser.newContext(dev);
+  try {
+    const o = await openHub(ctx, opts);
+    await fn(o.p);
+    const wrong = [...o.errors, ...(await o.p.evaluate(() => document.getElementById('log')?.textContent ?? '')).split('\n').filter((l) => /a screen's error/.test(l))];
+    check(`${label}: no error on the page`, wrong.length === 0, wrong.join('\n'));
+  } catch (e) { check(`${label}: ran to its end`, false, e.message.split('\n').slice(0, 6).join(' | ')); } finally { await ctx.close(); }
+};
+const tab = async (p) => { await p.click('#editor-tab-progress'); await p.waitForSelector('#editor-progress .cm-app hub-progress > *'); };
+
+const legend = () => inPage('Club Legend', LAPTOP, {}, async (p) => {
+  const before = await sum(p);
+  await tab(p);
+  const tot = await says(p, '#editor-progress .tot', /joined/);
+  check('Club Legend: the tab Progress with the badge', (await text(p, '#editor-progress .early-badge')) === 'Early access' && (await p.getAttribute('#editor-tab-progress', 'aria-selected')) === 'true');
+  check('it opens on the save before, a season earlier, and says what changed', /^12 months · 32 players compared: 1 better, 1 worse · 1 joined, 1 left/.test(tot), tot);
+  check('the save of another game is not the one it chose', (await p.inputValue('#pg-then')) === `/user/${THEN}` && (await p.inputValue('#pg-now')) === `/user/${NOW}`);
+  check('the most gained first', (await names(p))[0] === 'Up Lad', await names(p));
+  // By the keyboard: a player opens in place.
+  await p.focus('pg-row .line >> nth=0');
+  await p.keyboard.press('Enter');
+  check('Enter opens a player in place', /10 → 13/.test(await says(p, 'pg-row .more', /→/)) && (await p.getAttribute('pg-row .line >> nth=0', 'aria-expanded')) === 'true');
+  check('no hidden attribute while the game does not show them', !/Hidden/.test(await text(p, 'pg-row .more')));
+  await p.keyboard.press('Space');
+  check('Space closes him', await until(p, () => !document.querySelector('pg-row .more')));
+  await p.selectOption('#pg-sort', 'loss');
+  check('sorted by the most lost', await until(p, () => document.querySelector('pg-row .who b')?.textContent.trim() === 'Old Man'), await names(p));
+  await p.click('#pg-show-moves');
+  const moves = await says(p, '#editor-progress .move', /Gone Now/);
+  check('who joined and who left', /In Coming .*from Italy/.test(moves) && /Gone Now .*to Italy/.test(moves), moves);
+  await p.selectOption('#pg-players', 'club');
+  await p.fill('#pg-club', 'Italy');
+  check('another club', /^12 months · 0 players compared: .* 1 joined, 1 left/.test(await says(p, '#editor-progress .tot', /0 players/)), await text(p, '#editor-progress .tot'));
+  await p.selectOption('#pg-now', `/user/${OTHER}`);
+  check('two games are told apart, in plain words', /These two saves are not of one career\./.test(await says(p, '#editor-progress .box', /career/)) && !(await p.locator('pg-row').count()), await text(p, '#editor-progress'));
+  // Another tab and back; the tabs by the arrow keys.
+  await p.focus('#editor-tab-progress');
+  await p.keyboard.press('ArrowLeft');
+  check('the arrow keys leave the tab, and its screen is gone', await until(p, () => document.getElementById('editor-progress').hidden && !document.querySelector('#editor-progress hub-progress')));
+  await p.keyboard.press('ArrowRight');
+  check('and come back to it', /32 players/.test(await says(p, '#editor-progress .tot', /32 players/)));
+  check('no save was written', (await sum(p)) === before);
+});
+const hidden = () => inPage('the hidden attributes option', LAPTOP, { settings: 'hidden_attributes = on\n' }, async (p) => {
+  await tab(p);
+  await p.click('pg-row .line >> nth=0');
+  const more = await says(p, 'pg-row .more', /Consistency/);
+  check('hidden attributes, marked, when the game shows them too', /Consistency\s*Hidden/i.test(more) && !/Current Ability|Potential|Loyalty/i.test(more), more);
+});
+const alone = () => inPage('a career with one save', LAPTOP, { saves: [ALONE], on: ALONE }, async (p) => {
+  await tab(p);
+  check('a career with one save says what to do', /There is no second save of this career yet\./.test(await says(p, '#editor-progress .box', /second/)), await text(p, '#editor-progress'));
+});
+const locked = (who, name, button) => inPage(name, LAPTOP, { who }, async (p) => {
+  await tab(p);
+  const line = await says(p, '#editor-progress', /everyone from/);
+  check(`${name}: the locked line, no list and no save read`, /Club Legends have it now/.test(line) && !(await p.locator('#editor-progress select, #editor-progress pg-row').count()), line);
+  check(`${name}: what they can do`, button.test(line), line);
+});
+const open = () => inPage('open to everyone', LAPTOP, { who: 'open' }, async (p) => {
+  await tab(p);
+  check('open: the players, no badge', /32 players compared/.test(await says(p, '#editor-progress .tot', /32/)) && !(await p.locator('#editor-progress .early-badge').count()));
+});
+const phone = () => inPage('a phone', PHONE, { stored: true }, async (p) => {
+  await p.tap('#editor-tab-progress');
+  check('a phone: the players', /32 players compared/.test(await says(p, '#editor-progress .tot', /32/)), await text(p, '#editor-progress'));
+  await p.tap('pg-row .line >> nth=0');
+  check('a tap opens a player', /10 → 13/.test(await says(p, 'pg-row .more', /→/)));
+  const wide = await p.evaluate(() => {
+    const box = document.getElementById('editor-progress'), edge = box.getBoundingClientRect().right + 1;
+    return [...(box.scrollWidth > box.clientWidth + 1 ? [`the panel by ${box.scrollWidth - box.clientWidth}`] : []), ...[...box.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName}.${e.className}`).slice(0, 4)];
+  });
+  check('nothing sticks out', wide.length === 0, wide);
+  const low = await p.evaluate(() => [...document.querySelectorAll('#editor-progress button, #editor-progress select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 40; }).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().height)}`).slice(0, 5));
+  check('what is tapped is tall enough', low.length === 0, low);
+});
+const notStored = () => inPage('a phone, a save not stored yet', PHONE, {}, async (p) => {
+  await p.tap('#editor-tab-progress');
+  check('a phone does not copy a save that is only in the game', /not here any more, or it is not stored yet/.test(await says(p, '#editor-progress [role="alert"]', /stored/)), await text(p, '#editor-progress'));
+});
+
+for (const group of [[legend, phone, hidden], [alone, () => locked('free', 'a Free player', /Become a Club Legend/), () => locked('out', 'signed out', /Sign in/)], [open, notStored]]) await Promise.all(group.map((f) => f()));
+await browser.close();
+await site.close?.();
+console.log(ok ? 'progress check: all ok' : 'progress check: FAILED');
+process.exit(ok ? 0 : 1);

@@ -9,13 +9,14 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readBlob, storedBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
+import { createSquadBook } from './squadbook.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -776,8 +777,8 @@ const featureAccess = (key) => {
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
-let hub = null;                                        // what is open in Squad Hub (hub.js), then too
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+let hub = null, progressPart = null;                   // what is open in Squad Hub (hub.js) and its tab Progress (squadbook.js), then too
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
@@ -2590,6 +2591,14 @@ function runEngine(files, info) {
       // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
         onSetChange: () => setSync?.run(), onShowPlayer: (row) => editor.showPlayer(row) });
+      // Its tab Progress (squadbook.js): two saves compared, each read from the browser's stored copy, one at a time. On an iPhone
+      // a save that is in the game's memory only is not copied for it.
+      progressPart = {
+        book: createSquadBook({ files: () => hub.saves(), saving: () => crumbs.saving(), log,
+          blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readBlob(FS, path)) }),
+        // The game's own option Hidden attributes column, as settings.txt has it now.
+        hiddenOn: () => { try { return featureAccess('hidden-attributes').state !== 'locked' && optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' })).hidden_attributes === 'on'; } catch { return false; } },
+      };
       const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).

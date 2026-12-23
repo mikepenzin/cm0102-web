@@ -13,7 +13,7 @@ const stopped = () => Object.assign(new Error('stopped'), { stopped: true });
 const no = (why) => Object.assign(new Error(`progress: ${why}`), { why });
 const sigOf = (f) => `${f.path}:${f.size}:${+f.mtime}`;
 
-// files(): the saves and the older copies, [{ path, name, size, mtime, copy }]; blobOf(path): the stored file, a Blob, or null
+// files(): the saves and the older copies, [{ path, name, size, mtime }]; blobOf(path): the stored file, a Blob, or null
 // (gone, or not stored yet). saving(): whether the game writes a save; no read runs beside it. The rest: the tests' stand-ins.
 export function createSquadBook({ files, blobOf, saving = () => false, log = () => {}, openReader = squadReaderOf, queue = lookQueue,
   wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), every = setInterval, stopEvery = clearInterval }) {

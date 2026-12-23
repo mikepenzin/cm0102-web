@@ -40,14 +40,13 @@ test('the reader: the date, the managers, the lists, a number a person, the club
 test('the reader: a player as the game shows him', async () => {
   const [del, , , , , coach] = await (await open()).people([0, 1, 2, 3, 4, 5]);
   const { attrs, positions, ...rest } = del;
-  assert.deepEqual(rest, { row: 0, name: 'Alessandro Del Piero', club: 0, born: { year: 1974, month: 11, day: 9 }, retired: false, age: 26, value: 4000000, wage: 0, contract: null, loan: -1, pos: del.pos });
+  assert.deepEqual(rest, { row: 0, name: 'Alessandro Del Piero', club: 0, born: { year: 1974, month: 11, day: 9 }, retired: false, age: 26, value: 4000000, wage: 20000, contract: { year: 2004, month: 6, day: 30 }, pos: del.pos, at: 0 },
+    'the wage and the end of his contract are of the contract, not of the staff row, whose own are 0');
   assert.equal(attrs.length, ATTRIBUTES.length);
   assert.equal(attrs[0], 12);
   assert.equal(positions.length, 12);
   assert.ok(!('ca' in del) && !('pa' in del), 'the abilities do not leave the reader');
   assert.equal(coach.out, true);
-  const [buffon] = await (await open()).people([1]);
-  assert.equal(buffon.loan, 1, 'his loan contract is with Italy');
 });
 
 test('records that no piece holds whole are read whole', async () => {
@@ -73,7 +72,7 @@ test('one career: attributes, value and age up and down', async () => {
 test('only the attributes the game shows are counted', () => {
   assert.equal(SHOWN.length, 31);
   assert.ok(SHOWN.every((k) => ATTRIBUTES[k].group !== 'Hidden'));
-  const person = (attrs) => ({ row: 1, name: 'A B', born: null, club: 0, attrs, value: 0, wage: 0, age: 20, pos: 'D C', retired: false });
+  const person = (attrs) => ({ row: 1, name: 'A B', born: null, club: 0, at: 0, attrs, value: 0, wage: 0, age: 20, pos: 'D C', retired: false });
   const flat = ATTRIBUTES.map(() => 10), hidden = ATTRIBUTES.map((a) => (a.group === 'Hidden' ? 15 : 10));
   const [x] = changes([person(flat)], [person(hidden)], { club: 0 });
   assert.deepEqual([x.diff.up, x.diff.down, x.diff.sum], [0, 0, 0]);
@@ -86,6 +85,19 @@ test('joined, left, released', async () => {
   assert.deepEqual([of('Paolo Montero').status, of('Paolo Montero').to], ['left', 1]);
   assert.deepEqual([of('Alessandro Del Piero').status, of('Alessandro Del Piero').to], ['left', -1]);
   assert.ok(of('Paolo Montero').diff, 'who left is still compared');
+});
+
+test('a loaned player is his own club\'s, and of the squad he plays for', async () => {
+  // The fake lends Buffon: his contract is with Juventus (0); as in a real save, his staff row then has the club he plays for.
+  const lent = { 1: { club: 1, fill: 15 } }, facts = await (await open(alter(lent))).facts();
+  assert.deepEqual([facts.club[1], facts.at[1], facts.club[3], facts.at[3]], [0, 1, 1, 1], 'Thuram is no loan: his club is the row\'s');
+  const own = (await compare(alter({ 1: { club: 1 } }), alter(lent))).list.find((x) => x.row === 1);
+  assert.deepEqual([own.status, own.now.club, own.now.at], ['stayed', 0, 1], 'lent, and still compared in his own squad');
+  assert.ok(own.diff.sum > 0);
+  const there = (await compare(alter({ 1: { club: 1 } }), alter(lent), { club: 1 })).list.find((x) => x.row === 1);
+  assert.equal(there.status, 'stayed', 'and in the squad he plays for');
+  const [came] = changes([{ ...own.was, club: 0, at: 0 }], [own.now], { club: 1 });
+  assert.deepEqual([came.status, came.from], ['joined', 0]);
 });
 
 test('a number given to a youth player is another person', async () => {
@@ -116,10 +128,10 @@ test('two separate games are told from one career, and one too far apart', async
   assert.equal(await of(SQUAD.map((p) => ({ ...p, pa: p.pa + 3 }))), 'career', 'the same people, other potentials');
   assert.equal(await of(SQUAD.slice(1)), 'career', 'another number of people');
   assert.equal(await of(SQUAD.map((p) => ({ ...p, second: `${p.second}x` }))), 'apart', 'nobody in both');
-  // On the size of a real game: every league, where a new game rolls about one potential in thirty again; and one edited in Squad Hub.
+  // On the size of a real game: another game has two in three of the potentials at the most; Squad Hub edits a few of one's own.
   const n = 50000, big = (roll, gone = 0) => ({ who: Int32Array.from({ length: n }, (_, i) => (i < gone ? -i : i)), pa: Int16Array.from({ length: n }, (_, i) => (i % roll ? 100 : 120)) });
-  assert.equal(otherCareer(big(1e9), big(30)), 'career');
-  assert.equal(otherCareer(big(1e9), big(1000)), null);
+  assert.equal(otherCareer(big(1e9), big(3)), 'career');
+  assert.equal(otherCareer(big(1e9), big(20)), null, 'one in twenty edited');
   assert.equal(otherCareer(big(1e9), big(1e9, n - 100)), null, 'a hundred players left of a long career');
   assert.equal(otherCareer(big(1e9), big(1e9, n - 5)), 'apart');
 });

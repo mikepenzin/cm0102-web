@@ -1,6 +1,6 @@
 // One player of the Progress tab: a row that opens in place to each attribute that changed.
 import { Component, computed, input, output } from '@angular/core';
-import { t } from '../texts';
+import { t } from '../../texts';
 import type { Change } from './types';
 import * as w from './words';
 
@@ -31,7 +31,7 @@ import * as w from './words';
         @if (c.now.contract; as end) {
           <p class="small">{{ was() && was() !== w.day(end) ? t('Contract until {date} (was {before})', { date: w.day(end), before: was() }) : t('Contract until {date}', { date: w.day(end) }) }}</p>
         }
-        @if (c.now.loan >= 0 && loan()) { <p class="small">{{ t('On loan at {club}', { club: loan() }) }}</p> }
+        @if (c.now.at !== c.now.club && loan()) { <p class="small">{{ t('On loan at {club}', { club: loan() }) }}</p> }
         <ul>
           @for (k of all(); track k) {
             <li><span>{{ w.attribute(k) }}@if (!w.isShown(k)) { <small> {{ t('Hidden') }}</small> }</span><span class="num"><i>{{ c.was.attrs[k] }} →</i> {{ c.now.attrs[k] }}</span>
@@ -56,5 +56,5 @@ export class Row {
   protected readonly all = computed(() => [...this.moved(), ...(this.extra() ? w.moved(this.change().diff, w.isExtra) : [])]);
   protected readonly where = computed(() => w.where(this.change(), this.clubs()));
   protected readonly was = computed(() => w.day(this.change().was.contract));
-  protected readonly loan = computed(() => this.clubs().get(this.change().now.loan) ?? '');
+  protected readonly loan = computed(() => this.clubs().get(this.change().now.at) ?? '');
 }

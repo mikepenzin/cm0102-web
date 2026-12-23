@@ -17,7 +17,7 @@ export const daysBetween = (a, b) => dayOf(b) - dayOf(a);
 // data set or of two) or 'apart' (so many seasons lie between them that hardly a player is in both). How it is known, measured
 // on test careers (docs/research/2026-12-23-progress-player-numbers.md): the game makes the table of people once, at the new
 // game, so its length stays; and each new game rolls the potential of many players, which a career then never changes.
-export const FEW = 20, SAME_POTENTIAL = 0.99;
+export const FEW = 20, SAME_POTENTIAL = 0.9;
 export function otherCareer(a, b) {
   if (a.who.length !== b.who.length) return 'career';
   let same = 0, equal = 0;
@@ -37,13 +37,14 @@ export function samePerson(was, now) {
   return a === b || (a !== null && b !== null && b < a);
 }
 
-// The staff rows to read in both saves. scope: { club } (the squad then and now) or { list: staff rows } (a Short List).
+// The staff rows to read in both saves. scope: { club } (the squad then and now: its own players, the ones on loan elsewhere too,
+// and the ones it has on loan) or { list: staff rows } (a Short List).
 // A list names the people of the newer save.
 export function rowsOf(older, newer, scope) {
   if (scope.list) return [...new Set(scope.list)].filter((r) => r >= 0 && r < newer.who.length).sort((a, b) => a - b);
   const out = [];
   for (let i = 0; i < newer.who.length; i++) {
-    if ((older.club[i] === scope.club && older.pa[i] >= 0) || (newer.club[i] === scope.club && newer.pa[i] >= 0)) out.push(i);
+    if ([older, newer].some((f) => f.pa[i] >= 0 && (f.club[i] === scope.club || f.at[i] === scope.club))) out.push(i);
   }
   return out;
 }
@@ -59,11 +60,11 @@ function change(was, now) {
 
 // What happened to each: [{ row, name, status, was, now, diff }]; was and now are people()'s, null where he was no player
 // of the save; diff only where he is in both. For a club, status is 'stayed', 'joined' (from: the club's id he was at, -1
-// free), 'left' (to: likewise), 'new' (not in the older save at all: a youth player) or 'retired'. For a list, 'stayed' or
+// free), 'left' (to: likewise; his own club, also for one on loan), 'new' (not in the older save at all: a youth player) or 'retired'. For a list, 'stayed' or
 // 'new'. A number that went from one player of the club to another gives two lines.
 export function changes(olderPeople, newerPeople, scope) {
   const old = new Map(olderPeople.map((p) => [p.row, p])), out = [];
-  const player = (p) => Boolean(p && !p.out);
+  const player = (p) => Boolean(p && !p.out), of = (p) => player(p) && !p.retired && (p.club === scope.club || p.at === scope.club);
   for (const now of newerPeople) {
     const was = old.get(now.row), same = was && samePerson(was, now);
     if (scope.list) {
@@ -71,7 +72,7 @@ export function changes(olderPeople, newerPeople, scope) {
       out.push(same && player(was) ? { row: now.row, name: now.name, status: 'stayed', was, now, diff: change(was, now) } : { row: now.row, name: now.name, status: 'new', was: null, now });
       continue;
     }
-    const here = player(now) && !now.retired && now.club === scope.club, before = player(was) && !was.retired && was.club === scope.club;
+    const here = of(now), before = of(was);
     if (same && player(was) && player(now) && !now.retired) {
       if (!here && !before) continue;
       const diff = change(was, now), base = { row: now.row, name: now.name, was, now, diff };

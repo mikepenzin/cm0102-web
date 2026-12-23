@@ -1,8 +1,8 @@
 // The sentences and numbers of the Progress tab, made at every drawing, so that they follow the language.
-import { attributeNames } from '/editor.js';
+import { attributeNames } from '/playerwords.js';
 import { feeText } from '/review.js';
 import { ATTRIBUTES } from '/savedit.js';
-import { language, t, tn } from '../texts';
+import { language, t, tn } from '../../texts';
 import type { Change, Day, Diff, SaveRow } from './types';
 
 const locale = (): string => (language() === 'en' ? 'en-GB' : language());
@@ -29,7 +29,7 @@ export function span(days: number): string {
 export function where(c: Change, clubs: Map<number, string>): string {
   const club = (id: number): string => clubs.get(id) ?? '';
   switch (c.status) {
-    case 'joined': return club(c.from) ? t('from {club}', { club: club(c.from) }) : t('had no club');
+    case 'joined': return c.now.at !== c.now.club && club(c.from) ? t('from {club}, on loan', { club: club(c.from) }) : club(c.from) ? t('from {club}', { club: club(c.from) }) : t('had no club');
     case 'left': return club(c.to) ? t('to {club}', { club: club(c.to) }) : t('has no club');
     case 'new': return t('a new player');
     case 'retired': return t('no longer plays');

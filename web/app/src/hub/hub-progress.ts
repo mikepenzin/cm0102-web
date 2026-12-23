@@ -4,9 +4,10 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { t, tn } from '../texts';
-import { Row } from './row';
-import type { Change, Compared, Facts, SaveRow, Scope } from './types';
-import * as w from './words';
+import { Hub } from './hub';
+import { Row } from './progress/row';
+import type { Change, Compared, Facts, SaveRow, Scope } from './progress/types';
+import * as w from './progress/words';
 
 const KEY = 'squad-progress';
 const STEP = 40;                       // rows drawn at once: a list can be a whole Short List
@@ -16,9 +17,9 @@ type Fail = 'gone' | 'unreadable';
 const both = (c: Change): c is Both => c.status === 'stayed';
 
 @Component({
-  selector: 'pg-progress',
+  selector: 'hub-progress',
   imports: [Badge, Locked, Row],
-  styleUrl: './progress.scss',
+  styleUrl: './progress/progress.scss',
   template: `
     @if (locked()) {
       <p>{{ t('Who grew and who faded between two saves of your career: attributes, value, wage, and who came and went.') }}</p>
@@ -104,7 +105,7 @@ const both = (c: Change): c is Both => c.status === 'stayed';
     }
   `,
 })
-export class Progress {
+export class HubProgress {
   protected readonly KEY = KEY;
   protected readonly STEP = STEP;
   protected readonly t = t;
@@ -112,7 +113,7 @@ export class Progress {
   private readonly page = inject(PAGE);
   private readonly account = inject(Account);
   private readonly part = this.page.progress;
-  private readonly hub = signal(0);                       // the changes of Squad Hub's open file
+  private readonly hub = inject(Hub);
 
   protected readonly locked = computed(() => this.account.access(KEY).state === 'locked');
   protected readonly saves = signal<SaveRow[]>([]);
@@ -130,9 +131,8 @@ export class Progress {
   protected readonly sort = signal('gain');
   protected readonly limit = signal(STEP);
   protected readonly at = signal<number | null>(null);
-  protected readonly unsaved = computed(() => (this.hub(), this.part.unsaved()));
-  protected readonly hidden = computed(() => (this.hub(), this.part.hiddenOn()));
-  private readonly open = computed(() => (this.hub(), this.part.open()));
+  protected readonly unsaved = computed(() => this.hub.changes() > 0);
+  protected readonly hidden = signal(this.part.hiddenOn());
 
   protected readonly names = computed(() => {
     const word = this.club().trim().toLowerCase(), f = this.facts();
@@ -179,18 +179,14 @@ export class Progress {
     return m && was && was.club !== m.club && clubs?.get(was.club) ? t('You managed {then} then. This is the squad of {now}.', { then: clubs.get(was.club)!, now: clubs.get(m.club) ?? '' }) : '';
   });
 
+  private mine: string | null = null;
   private gone = false;
   private turn = 0;
 
   constructor() {
-    const off = this.part.onChange(() => this.hub.update((n) => n + 1));
-    inject(DestroyRef).onDestroy(() => { this.gone = true; off(); this.part.book.stop(); });
-    // Another open file, or open to this player now: the list of the saves and the pair to start with.
-    effect(() => {
-      const open = this.open();
-      if (this.locked() || !open) return;
-      untracked(() => { void this.begin(open); });
-    });
+    inject(DestroyRef).onDestroy(() => { this.gone = true; this.part.book.stop(); });
+    // Open to this player, now or once they signed in: the list of the saves and the pair to start with.
+    effect(() => { if (!this.locked()) untracked(() => { void this.begin(); }); });
     // Another squad of the same two saves.
     effect(() => {
       const scope = this.scope(), busy = this.busy();
@@ -215,13 +211,17 @@ export class Progress {
     } finally { if (here()) this.busy.set(null); }
   }
 
-  private begin(open: string): Promise<void> {
+  private begin(): Promise<void> {
     this.result.set(null);
     this.alone.set(false);
     return this.doing(() => t('Reading your saves…'), async (here) => {
       const book = this.part.book, saves = await book.saves((n, of) => { if (here()) this.busy.set(() => t('Reading your saves: {n} of {of}', { n, of })); });
       if (!here()) return;
-      const pair = await book.start(open);
+      const name = this.hub.save().name, open = saves.find((s) => !s.older && s.name === name)?.path;
+      if (open === undefined) throw Object.assign(new Error(`${name} is not among the saves`), { why: 'gone' });
+      const own = (await this.hub.managers()).find((m) => m.id === this.hub.manager())?.name ?? null;      // the one chosen in Squad Hub
+      this.mine = own;
+      const pair = await book.start(open, own);
       if (!here()) return;
       this.saves.set([...saves].sort((a, b) => (b.date ? Date.UTC(b.date.year, b.date.month, b.date.day) : 0) - (a.date ? Date.UTC(a.date.year, a.date.month, a.date.day) : 0) || a.name.localeCompare(b.name)));
       this.older.set(pair?.older ?? '');
@@ -248,7 +248,7 @@ export class Progress {
     this.before.set(null);
     this.facts.set(b);
     const has = (v: string): boolean => v === 'club' || b.managers.some((m) => (v === 'm' + m.place && m.club >= 0) || (v === 'l' + m.place && m.list.length > 0));
-    if (!has(this.who())) { const m = b.managers.find((x) => x.club >= 0) ?? b.managers.find((x) => x.list.length); this.who.set(m ? (m.club >= 0 ? 'm' : 'l') + m.place : 'club'); }
+    if (!has(this.who())) { const m = b.managers.find((x) => x.name === this.mine && (x.club >= 0 || x.list.length)) ?? b.managers.find((x) => x.club >= 0) ?? b.managers.find((x) => x.list.length); this.who.set(m ? (m.club >= 0 ? 'm' : 'l') + m.place : 'club'); }
     this.before.set(a);
     const scope = this.scope();
     if (scope) await this.put(scope, here); else this.result.set(null);

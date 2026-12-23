@@ -24,7 +24,7 @@
             "optimization": true,
             "inlineStyleLanguage": "scss",
             "define": { "CM_BUILD": "'dev'" },
-            "externalDependencies": ["/career.js", "/editor.js", "/i18n.js", "/review.js", "/savedit.js", "/tips.js"]
+            "externalDependencies": ["/career.js", "/i18n.js", "/playerwords.js", "/review.js", "/savedit.js", "/tips.js"]
           },
           "configurations": {
             "check": {

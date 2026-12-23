@@ -1,7 +1,7 @@
 // The reader of Progress between saves (web/README.md, "Progress between saves"): what squadchange.js compares, from one
 // save, a piece at a time (savepieces.js: no part of the save is ever whole in memory, but its few small ones). Read only.
 // - peek(): the game's date and its managers, from the save's own summary: a few kB, to tell the saves of a career apart;
-// - facts(): one number for each person of the save (who he is), his potential and club, the clubs' names, the human
+// - facts(): one number for each person of the save (who he is), his potential, his club and the one he plays for, the clubs' names, the human
 //   managers and their Short Lists. The potential is only there to tell two careers apart; the page never shows it;
 // - people(rows): these players as the game shows them.
 // The layouts are savedit.js's and shortlist.js's (their heads name the original's functions). No i18n import, nothing of the
@@ -67,22 +67,24 @@ export class SquadReader {
       await this.rows(list.file, NAME, (_, b, o, k) => { out[k] = textNumber(b, o, 51); });
       names.push(out);
     }
-    const who = new Int32Array(n), club = new Int32Array(n), pa = new Int16Array(n).fill(-1), at = new Int32Array(players.count).fill(-1);
+    const who = new Int32Array(n), at = new Int32Array(n), pa = new Int16Array(n).fill(-1), staffOf = new Int32Array(players.count).fill(-1);
     await this.rows(staff.file, STAFF, (dv, b, o, row) => {
       const d = dv.getInt32(o + 0x61, true);
       let h = FNV;
       names.forEach((list, k) => { h = mix(h, list[dv.getInt32(o + 4 + 4 * k, true)] ?? 0); });
       who[row] = mix(h, dv.getInt32(o + 0x10, true));                 // the day and the year he was born
-      club[row] = dv.getInt32(o + 0x39, true);
-      if (d >= 0 && d < players.count) at[d] = row;
-      else if (row >= first && b[o + 0x5f] !== 0) places.push({ place: n - 1 - row, row, club: club[row], names: [0, 1, 2].map((k) => dv.getInt32(o + 4 + 4 * k, true)) });
+      at[row] = dv.getInt32(o + 0x39, true);
+      if (d >= 0 && d < players.count) staffOf[d] = row;
+      else if (row >= first && b[o + 0x5f] !== 0) places.push({ place: n - 1 - row, row, club: at[row], names: [0, 1, 2].map((k) => dv.getInt32(o + 4 + 4 * k, true)) });
     });
-    await this.rows(players.file, PLAYER, (dv, _, o, d) => { if (at[d] >= 0) pa[at[d]] = Math.max(0, dv.getInt16(o + 7, true)); });
+    await this.rows(players.file, PLAYER, (dv, _, o, d) => { if (staffOf[d] >= 0) pa[staffOf[d]] = Math.max(0, dv.getInt16(o + 7, true)); });
+    const club = at.slice();
+    for (const [row, c] of await this.contracts((_, lent) => lent)) if (c.club !== null) club[row] = c.club;
     const clubs = [];
     for (const t of [0, 1]) await this.rows(this.table(t, CLUB).file, CLUB, (dv, b, o) => { clubs.push([dv.getInt32(o, true), latin1(b, o + 4, 51)]); });
     const lists = await this.shortLists(), text = await this.namesOf(places.map((p) => p.names));
     const managers = places.map((p, i) => ({ place: p.place, name: text[i], club: p.club, list: lists.get(p.row) ?? [] })).filter((m) => m.name).sort((a, b) => a.place - b.place);
-    return { date, managers, who, pa, club, clubs };
+    return { date, managers, who, pa, club, at, clubs };
   }
 
   // The Short List of each manager's staff row: the staff rows on it.
@@ -106,40 +108,54 @@ export class SquadReader {
     return list.map(([f, s, c]) => text[2].get(c) || `${text[0].get(f) ?? ''} ${text[1].get(s) ?? ''}`.trim());
   }
 
-  // These players: [{ row, name, club, born, age, value, wage, contract, retired, loan (the club's id, -1 none), pos (the text),
-  // positions (12 ratings), attrs (ATTRIBUTES' order) }]. A row without a player's record is { row, name, club, retired, out: true }.
+  // What the game knows of these people beside their row: Map row -> { retired, wage, end, club }, the last three of the main
+  // contract (null without one). want(row, lent): lent, whether he is on loan. general.dat's record of a person names his main
+  // contract and his loan's (get_loan_contract 0x4cf6f9). His staff row has a wage of its own (+0x4e) that the game does not keep:
+  // it is 0 for most of a new game. Its club (+0x39) is the one he plays for, so on a loan only the contract names his own club.
+  async contracts(want) {
+    const out = new Map(), main = new Map();
+    if (!this.file.has('general.dat')) return out;
+    await this.spaced('general.dat', STATES, STATE, this.table(6, STAFF).count, (dv, b, o, row) => {
+      if (!want(row, dv.getInt32(o + 4, true) >= 0)) return;
+      const c = { row, retired: ((b[o + 0x0b] >> 4) & 3) === 2, wage: 0, end: null, club: null };
+      out.set(row, c);
+      if (dv.getInt32(o, true) >= 0) main.set(dv.getInt32(o, true), c);
+    });
+    if (!main.size || !this.file.has('contract.dat')) return out;
+    const int = async (o) => dvOf(await bytesAt(this.file, 'contract.dat', o, 4, this.how)).getInt32(0, true);
+    const from = 4 + (await int(0)) * TALK;
+    await this.spaced('contract.dat', from + 4, CONTRACT, await int(from), (dv, b, o, k) => {
+      const c = main.get(k);
+      if (c && dv.getInt32(o, true) === c.row) Object.assign(c, { club: dv.getInt32(o + 4, true), wage: dv.getInt32(o + 0x0c, true), end: readDate(b, o + 0x2d) });
+    });
+    return out;
+  }
+
+  // These players: [{ row, name, club (his own), at (the one he plays for: another one on loan), born, age, value, wage, contract
+  // (its end), retired, pos (the text), positions (12 ratings), attrs (ATTRIBUTES' order) }]. A row without a player's record is
+  // { row, name, club, at, retired, out: true }.
   async people(rows) {
-    const staff = this.table(6, STAFF), players = this.table(10, PLAYER), want = new Set(rows), found = new Map(), at = new Map(), loans = new Map();
+    const staff = this.table(6, STAFF), players = this.table(10, PLAYER), want = new Set(rows), found = new Map(), byPlayer = new Map();
     await this.rows(staff.file, STAFF, (dv, b, o, row) => {
       if (!want.has(row)) return;
-      const d = dv.getInt32(o + 0x61, true), p = { row, name: '', club: dv.getInt32(o + 0x39, true), born: readDate(b, o + 0x10), retired: false,
-        ids: [0, 1, 2].map((k) => dv.getInt32(o + 4 + 4 * k, true)), staff: b.slice(o, o + STAFF) };
+      const d = dv.getInt32(o + 0x61, true), at = dv.getInt32(o + 0x39, true);
+      const p = { row, name: '', club: at, at, born: readDate(b, o + 0x10), retired: false, ids: [0, 1, 2].map((k) => dv.getInt32(o + 4 + 4 * k, true)), staff: b.slice(o, o + STAFF) };
       found.set(row, p);
-      if (d >= 0 && d < players.count) at.set(d, p); else p.out = true;
+      if (d >= 0 && d < players.count) byPlayer.set(d, p); else p.out = true;
     });
     await this.rows(players.file, PLAYER, (dv, b, o, d) => {
-      const p = at.get(d);
+      const p = byPlayer.get(d);
       if (!p) return;
       const s = p.staff, sv = dvOf(s), ability = dv.getInt16(o + 5, true), positions = [...b.subarray(o + 0x0f, o + 0x1b)];
-      Object.assign(p, { age: sv.getUint16(0x18, true), value: sv.getInt32(0x52, true), wage: sv.getInt32(0x4e, true), contract: readDate(s, 0x46), loan: -1, positions, pos: positionText(positions),
+      Object.assign(p, { age: sv.getUint16(0x18, true), value: sv.getInt32(0x52, true), wage: 0, contract: null, positions, pos: positionText(positions),
         attrs: ATTRIBUTES.map((a) => shown(a, a.from === 'staff' ? s[a.off] : b[o + a.off], ability, positions[0])) });
     });
-    if (this.file.has('general.dat')) {
-      // Whole records of the table need its own start: the bytes before it go with the first piece.
-      await this.spaced('general.dat', STATES, STATE, staff.count, (dv, b, o, row) => {
-        const p = found.get(row);
-        if (!p) return;
-        p.retired = ((b[o + 0x0b] >> 4) & 3) === 2;
-        if (dv.getInt32(o + 4, true) >= 0 && !p.out) loans.set(dv.getInt32(o + 4, true), p);
-      });
-    }
-    if (loans.size && this.file.has('contract.dat')) {
-      const talks = dvOf(await bytesAt(this.file, 'contract.dat', 0, 4, this.how)).getInt32(0, true), from = 4 + talks * TALK;
-      const count = dvOf(await bytesAt(this.file, 'contract.dat', from, 4, this.how)).getInt32(0, true);
-      await this.spaced('contract.dat', from + 4, CONTRACT, count, (dv, _, o, k) => {
-        const p = loans.get(k);
-        if (p && dv.getInt32(o, true) === p.row) p.loan = dv.getInt32(o + 4, true);
-      });
+    const lent = new Set();
+    for (const [row, c] of await this.contracts((r, l) => { if (l) lent.add(r); return want.has(r); })) {
+      const p = found.get(row);
+      if (!p) continue;
+      p.retired = c.retired;
+      if (!p.out) Object.assign(p, { wage: c.wage, contract: c.end }, lent.has(row) && c.club !== null ? { club: c.club } : {});
     }
     const list = rows.map((row) => found.get(row)).filter(Boolean), names = await this.namesOf(list.map((p) => p.ids));
     return list.map(({ ids, staff: _, ...p }, i) => ({ ...p, name: names[i] }));

@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage, type FakePage } from '../testing';
-import { Progress } from './progress';
-import type { Book, Change, Compared, Diff, Facts, Person, ProgressPart, SaveRow, Scope } from './types';
+import { HubProgress } from './hub-progress';
+import type { Book, Change, Compared, Diff, Facts, Person, ProgressPart, SaveRow, Scope } from './progress/types';
+import type { HubPart, Told } from './types';
 
 const N = 43;                             // savedit.js ATTRIBUTES: 31 shown, then 12 hidden
 const day = (year: number, month = 7, d = 1): { year: number; month: number; day: number } => ({ year, month, day: d });
-const person = (row: number, name: string, more: Partial<Person> = {}): Person => ({ row, name, club: 1, born: day(1980), age: 20, value: 1_000_000, wage: 5000, contract: day(2004, 6, 30), loan: -1, pos: 'M C', attrs: Array<number>(N).fill(10), ...more });
+const person = (row: number, name: string, more: Partial<Person> = {}): Person => ({ row, name, club: 1, at: 1, born: day(1980), age: 20, value: 1_000_000, wage: 5000, contract: day(2004, 6, 30), pos: 'M C', attrs: Array<number>(N).fill(10), ...more });
 const diff = (was: Person, now: Person): Diff => {
   const attrs = now.attrs.map((v, k) => v - was.attrs[k]), shown = attrs.slice(0, 31), up = shown.filter((x) => x > 0).reduce((a, b) => a + b, 0), down = -shown.filter((x) => x < 0).reduce((a, b) => a + b, 0);
   return { attrs, up, down, sum: up - down, value: now.value - was.value, wage: now.wage - was.wage, age: now.age - was.age, pos: was.pos !== now.pos };
@@ -19,24 +20,27 @@ const LIST: Change[] = [stayed(1, 'Up Lad', { 0: 3, 11: 2, 20: 1, 24: 1, 32: 4 }
   { row: 4, name: 'In Coming', status: 'joined', from: 2, was: person(4, 'In Coming'), now: person(4, 'In Coming'), diff: diff(person(4, ''), person(4, '')) },
   { row: 5, name: 'Gone Now', status: 'left', to: -1, was: person(5, 'Gone Now'), now: person(5, 'Gone Now'), diff: diff(person(5, ''), person(5, '')) },
   { row: 6, name: 'Last Match', status: 'retired', was: person(6, 'Last Match'), now: null }, { row: 6, name: 'First Match', status: 'new', was: null, now: person(6, 'First Match') }];
-const SAVES: SaveRow[] = [['/user/now.sav', 2003], ['/user/then.sav', 2002], ['/user/first.sav', 2001]].map(([path, y]) => ({ path: path as string, name: (path as string).slice(6), copy: false, date: day(y as number), managers: ['Test Boss'], error: null }));
+const SAVES: SaveRow[] = [['/user/now.sav', 2003], ['/user/then.sav', 2002], ['/user/first.sav', 2001]].map(([path, y]) => ({ path: path as string, name: (path as string).slice(6), older: false, date: day(y as number), managers: ['Test Boss'], error: null }));
 const CLUBS: [number, string][] = [[1, 'Test Rovers'], [2, 'Other Town']];
 
-interface Fake { page: FakePage; asked: { one: string; two: string; scope: Scope }[]; hidden: boolean; unsaved: boolean; path: string; changed(): void }
-function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { older: string; newer: string } | null, why = null as Compared['why'], fail = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }] } = {}): Fake {
-  const page = fakePage(), ears = new Set<() => void>();
-  const f: Fake = { page, asked: [], hidden: false, unsaved: false, path: '/user/now.sav', changed: () => ears.forEach((x) => x()) };
+interface Fake { page: FakePage; asked: { one: string; two: string; scope: Scope }[]; started: unknown[]; unsaved: number; tell(what: Told): void }
+function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { older: string; newer: string } | null, why = null as Compared['why'], fail = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }], hidden = false } = {}): Fake {
+  const page = fakePage(), ears = new Set<(what: Told) => void>();
+  const f: Fake = { page, asked: [], started: [], unsaved: 0, tell: (what) => ears.forEach((x) => x(what)) };
   const facts = (path: string): Facts => ({ date: SAVES.find((s) => s.path === path)!.date!, managers, clubs: CLUBS });
   const book: Book = {
-    saves: async () => SAVES, facts: async (p) => { if (fail) throw fail; return facts(p); }, start: async () => pair, stop: () => {},
+    saves: async () => SAVES, facts: async (p) => { if (fail) throw fail; return facts(p); }, start: async (...a) => { f.started.push(a); return pair; }, stop: () => {},
     compare: async (one, two, scope) => { f.asked.push({ one, two, scope }); return { older: one, newer: two, days: 365, why, list: why ? null : LIST, clubs: new Map(CLUBS) }; },
   };
-  const part: ProgressPart = { book, open: () => f.path, unsaved: () => f.unsaved, onChange: (fn) => { ears.add(fn); return () => ears.delete(fn); }, hiddenOn: () => f.hidden };
+  const part: ProgressPart = { book, hiddenOn: () => hidden };
+  const hub = { on: (fn: (what: Told) => void) => { ears.add(fn); return () => ears.delete(fn); }, file: () => ({ kind: 'save', name: 'now.sav', model: {} }), changes: () => f.unsaved,
+    managers: async () => managers.map((m) => ({ id: 100 + m.place, name: m.name, club: m.club })), manager: () => 100 + managers.at(-1)!.place } as unknown as HubPart;
+  Object.defineProperty(page, 'hub', { value: hub });
   Object.defineProperty(page, 'progress', { value: part });
   return f;
 }
 const tick = async (f: { whenStable(): Promise<unknown> }): Promise<void> => { for (let i = 0; i < 12; i++) await Promise.resolve(); await new Promise((r) => { setTimeout(r, 0); }); await f.whenStable(); };
-const open = async (x: Fake) => { const d = await draw(Progress, { page: x.page }); await tick(d.f); return d; };
+const open = async (x: Fake) => { const d = await draw(HubProgress, { page: x.page }); await tick(d.f); return d; };
 const text = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const names = (el: HTMLElement): string[] => [...el.querySelectorAll('pg-row .who b')].map(text);
 const pick = async (d: Awaited<ReturnType<typeof open>>, id: string, value: string): Promise<void> => {
@@ -44,7 +48,7 @@ const pick = async (d: Awaited<ReturnType<typeof open>>, id: string, value: stri
   s.value = value; s.dispatchEvent(new Event('change')); await tick(d.f);
 };
 
-describe('Progress', () => {
+describe('HubProgress', () => {
   it('opens on the chosen pair and my squad, the most gained first', async () => {
     const x = fake(), { el } = await open(x);
     expect(x.asked).toEqual([{ one: '/user/then.sav', two: '/user/now.sav', scope: { club: 1 } }]);
@@ -63,10 +67,12 @@ describe('Progress', () => {
     expect(one.getAttribute('aria-expanded')).toBe('false');
   });
   it('hidden attributes only with the option of the game, and never in the sum', async () => {
-    const x = fake(), { el, f } = await open(x), line = el.querySelector<HTMLButtonElement>('pg-row .line')!;
-    line.click(); await tick(f);
-    expect(text(el)).not.toContain('Hidden');
-    x.hidden = true; x.changed(); await tick(f);
+    const off = await open(fake());
+    off.el.querySelector<HTMLButtonElement>('pg-row .line')!.click(); await tick(off.f);
+    expect(text(off.el)).not.toContain('Hidden');
+    TestBed.resetTestingModule();
+    const { el, f } = await open(fake({ hidden: true }));
+    el.querySelector<HTMLButtonElement>('pg-row .line')!.click(); await tick(f);
     expect(text(el.querySelector('.more ul'))).toContain('Corners Hidden10 → 14+4');
     expect(text(el.querySelector('pg-row .sum'))).toBe('+7');
   });
@@ -135,8 +141,15 @@ describe('Progress', () => {
     expect(el.querySelector('.early-badge')).not.toBeNull();
   });
   it('changes not saved are said', async () => {
-    const x = fake();
-    x.unsaved = true;
-    expect(text((await open(x)).el)).toContain('Changes that you have not saved yet are not counted.');
+    const x = fake(), { el, f } = await open(x);
+    expect(text(el)).not.toContain('not saved yet');
+    x.unsaved = 2; x.tell('changes'); await tick(f);
+    expect(text(el)).toContain('Changes that you have not saved yet are not counted.');
+  });
+  it('of two managers, the one chosen in Squad Hub', async () => {
+    const x = fake({ managers: [{ place: 0, name: 'Else Who', club: 2, list: [] }, { place: 1, name: 'Test Boss', club: 1, list: [] }] }), { el } = await open(x);
+    expect(x.started).toEqual([['/user/now.sav', 'Test Boss']]);
+    expect(x.asked[0].scope).toEqual({ club: 1 });
+    expect([...el.querySelectorAll('#pg-players option')].map(text)).toEqual(['Squad of Else Who', 'Squad of Test Boss', 'Another club']);
   });
 });

@@ -5,7 +5,7 @@ import { ErrorHandler, Injectable, InjectionToken, inject, signal } from '@angul
 import type { CareersPart } from './careers/types';
 import type { HubPart } from './hub/types';
 import type { InstallPart } from './install/types';
-import type { ProgressPart } from './progress/types';
+import type { ProgressPart } from './hub/progress/types';
 import { language } from './texts';
 
 // What /api/me answers, as far as a screen reads it (web/account.js).
@@ -29,7 +29,7 @@ export interface Page {
   readonly careers: CareersPart;                  // the Careers tab of Saved games: the diary, its picture, Season review
   readonly hub: HubPart;                          // Squad Hub: what is open, for its Angular tabs (hub/hub.ts; web/hub.js)
   readonly install: InstallPart;                  // Install the game: the steps, and the saves to bring (web/install.js)
-  readonly progress: ProgressPart;                // the Progress tab of Squad Hub: the comparison and the open file (web/squadbook.js)
+  readonly progress: ProgressPart;                // the Progress tab of Squad Hub: the comparison of two saves (web/squadbook.js)
 }
 
 export const PAGE = new InjectionToken<Page>('page');

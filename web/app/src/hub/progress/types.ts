@@ -1,10 +1,11 @@
 // What the Progress tab of Squad Hub gets from the page (page.progress): the saves and their comparison (web/squadbook.js,
 // squadchange.js), which give facts and keys, never sentences; words.ts makes the sentences.
 export interface Day { year: number; month: number; day: number }
-export interface SaveRow { path: string; name: string; copy: boolean; date: Day | null; managers: string[]; error: unknown }
+export interface SaveRow { path: string; name: string; older: boolean; date: Day | null; managers: string[]; error: unknown }
 export interface Manager { place: number; name: string; club: number; list: number[] }
 export interface Facts { date: Day; managers: Manager[]; clubs: [number, string][] }
-export interface Person { row: number; name: string; club: number; born: Day | null; age: number; value: number; wage: number; contract: Day | null; loan: number; pos: string; attrs: number[] }
+// club: his own; at: the one he plays for, another one while he is on loan.
+export interface Person { row: number; name: string; club: number; at: number; born: Day | null; age: number; value: number; wage: number; contract: Day | null; pos: string; attrs: number[] }
 export interface Diff { attrs: number[]; up: number; down: number; sum: number; value: number; wage: number; age: number; pos: boolean }
 export type Change = { row: number; name: string } & (
   | { status: 'stayed'; was: Person; now: Person; diff: Diff }
@@ -21,11 +22,7 @@ export interface Book {
   compare(one: string, two: string, scope: Scope): Promise<Compared>;
   stop(): void;
 }
-// The file open in Squad Hub: its path, whether it has changes that are not saved, and a call at each change of them.
 export interface ProgressPart {
   readonly book: Book;
-  open(): string | null;
-  unsaved(): boolean;
-  onChange(fn: () => void): () => void;
   hiddenOn(): boolean;                 // the game's own option Hidden attributes column is on
 }
