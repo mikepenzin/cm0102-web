@@ -65,6 +65,13 @@ async function dataSets(p, label) {
   await p.waitForSelector('#editor .ed-row', { timeout: 30000 });
   check(`${label}: New data set copies the game's data and opens it`,
     (await p.$$eval('.ed-row b', (b) => b.map((x) => x.textContent))).join() === 'Gianluigi Buffon,Alessandro Del Piero,Mario Rossi' && await p.isVisible('#editor-add'));
+  {                                                   // the keys: the tabs a data set shows, and none of a save's hidden ones
+    await p.focus('#editor-tabs [data-pane="players"]');
+    const went = [];
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight']) { await p.keyboard.press(key); went.push(await p.evaluate(() => document.querySelector('#editor-tabs [aria-selected="true"]')?.dataset.pane)); }
+    check(`${label}: a data set's tabs by the keys: Create club, Create player, and round to Players`, went.join() === 'ownclub,ownplayer,players', went.join());
+    if (went.at(-1) !== 'players') await p.click('#editor-tabs [data-pane="players"]');
+  }
   await p.fill('#editor-search', 'del piero');
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
@@ -74,6 +81,7 @@ async function dataSets(p, label) {
     /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form')));
   check(`${label}: a data set player has his names, nation, club and contract too`, (await p.inputValue('[data-f="first"]')) === 'Alessandro'
     && (await p.inputValue('[data-f="club"]')) === 'Juventus (Italy)' && (await p.inputValue('[data-f="Pace"]')) === '12');
+  check(`${label}: the Club field suggests the data set's clubs`, await p.$eval('[data-f="club"]', (i) => [...(i.list?.options ?? [])].some((o) => o.value === 'AC Milan (Italy)')));
   await p.fill('[data-f="Finishing"]', '20');
   await p.fill('[data-f="club"]', 'AC Milan (Italy)');
   await p.fill('[data-f="common"]', 'Pinturicchio');

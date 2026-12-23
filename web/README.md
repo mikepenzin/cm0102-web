@@ -453,7 +453,9 @@ The page sends a heartbeat each minute while the game runs (`stats.js`): the sec
 tab visible and an input in the last 5 minutes), how many saves, older copies and data sets the browser keeps,
 with their size, and the browser's language (`navigator.language`, at most 16 characters: the admin page's
 Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
-page needs). A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
+page needs). Browsers, beside it, counts the same people by the last browser they used, from which version down (`browserGroups`: numbers
+only, 1 or 2 people as "fewer than 3"; the admin tool `overview` has it too). Most iPads are in the row of the Mac, and a Chrome
+on one in Chrome's: an iPad asks for the desktop site and calls itself a Mac. A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
 An automatic report holds no name of a save or a data set (`redact.js`: the page and the server both take them out).
 Nor the name of an online game, its host or its managers, which the engine's own lines have (`redact.js` ENGINE; a new line of the engine
 with such a name needs its pattern there and in `test/reportnames.test.js`). The names go before a text is cut, on the page
@@ -1155,7 +1157,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
 | `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
 | `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
-| `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "the hall of fame: games, goals and ratings") |
+| `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "a season's trophies are pictures, each with its name", "the titles and cups open the trophy cabinet, the most important first", "the hall of fame: games, goals and ratings") |
 | `plain-pc-download` | Saved games: a save's ⋯ menu, Download for the PC game (without the Bosman Edition) | CI | `test/review-check.mjs` ("open: a save's ⋯ has Download for the PC game, no badge", "open: the copy has a fixtures part a year and no merged part") |
 | `user-files` | Saved games: the tabs Training, Searches and Printouts | CI | `test/userfiles-check.mjs` ("Training: the list of the folder training, with the Early access badge (it is there)", "open: the tab and its list, no badge, no locked line") |
 | `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/uncap_run.py` ("on: values above 20, each in blue"; prematch.sav) |
@@ -1232,21 +1234,34 @@ tables in a season when more than one of its clubs has a second row (`doubled`; 
 have, whose second division plays 24 matches, then 14, with one club less); a December finish of the
 season after such a one is a first half too. The first December of a save cannot be told yet and reads as a whole season.
 The matches of a first half are those from day 170 to 31 December, of a second those from 1 January to day 169. With a
-title for each half the winner is the half's first (`halfTitle`); with one a season (the second division) it is the second
+title for each half the winner is the half's first (`titleOf`); with one a season (the second division) it is the second
 half's, once the season is over. The players' records are one a season: both halves show the same ones, a line says so, and
 "not certain" compares them with both halves' goals. As a league's finish in the save's first autumn can meet the
 database's title of that same year (the season before), that title counts only when it names the table's first two, or the
 league had matches before the summer (`olderTitle`).
 
-**A season whose finish the game never wrote** (`Career.unwritten`, review C266, the rule of the diary's reader): in Croatia's
+**What a season is** (`seasonrules.js`): the year, the halves, whose a title or a final is, and the leagues with rules of
+their own are one module, which the Career diary's reader (`savepieces.js`) asks too, so both say the same of a save.
+
+**Brazil:** a state championship ends by May and its table and title have that same year, so it is the season of the
+calendar year, and the national league is the second of that year (`n`). The players' records are of the year, both leagues
+together (`shared`), and "not certain" compares them with both leagues' goals. `was` on a season and `older` on a career say
+how the page before showed them, for the year ledger.
+
+**A season whose finish the game never wrote** (`seasonsOf`, review C266): in Croatia's
 three leagues the game writes the managers' finishes only when no two neighbours of the final table are level on points
-(the addresses are in career.js). Such a season comes from the final table, when the manager had taken the club's job before
+(the addresses are in seasonrules.js). Such a season comes from the final table, when the manager had taken the club's job before
 April and no job of his changed until the season's end; with any doubt it stays out. The Season review button counts it too.
 Poland's first division plays 2001/02 in two groups to November and two more to May, and the game writes the finishes after
 the first two, with the place in the autumn's group. There the final table's season takes the finish's place, on the same
 conditions; with any doubt (he left in the winter, the season is not over) the season stays as the finish has it. The year
 ledger puts the place of a kept one right (`rightPlaces`). In a save's first winter such a finish is there with no league
 table at all: the Season review button stays off.
+
+**A season's name** (`called`, by `seasonName` and `oneYear` of `seasonrules.js`): "2002" for a league played within one calendar
+year (Sweden, Brazil, Japan and others, told by the date of the finish), "2002/03" for any other; the same in Season review, its
+picture, Careers, and the year story and its card (seasonnames.test.js; careers-check.mjs compares the two windows for a
+Brazilian, a Swedish and an English save). A career's rules and exceptions: the Career diary's design, point 30.
 
 **Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
 editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
@@ -1290,13 +1305,20 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   when its career is opened; on an iPhone or iPad with the game running only after "Read them".
 - **What isn't certain says so** on the screen: results that may have changed since, a top scorer with goals missing, a season
   whose save went before its players were read.
+- **The trophies** are pictures (`web/app/src/careers/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
+  plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
+  by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
+  nothing. It is a file of its own in the build, fetched once the screen stands (`trophies.ts` beside it); without it the names are there in
+  words. `tips.ts` is the bubble with the name. The shared picture gets them from the screen
+  (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
+  `test/trophies-sheet.mjs`.
 - **Season review** opens from a season (`review.js` `open(name, { place, year })`): the diary's `place` counts from the last
   manager, `Career.managerAt` gives the review's number.
 - **The copy in the account** (Cloud Saves) needs `CM_DIARY_SYNC=on` on the server; off, the tab says that the diary is only in
   this browser for now. Delete account clears the diary of this browser too (`mountAccount` `onDeleted`).
 - **On a phone** the whole panel scrolls (index.html, "Careers on a phone"), and `keyboard.ts` keeps Save note above the
   on-screen keyboard, which on an iPhone covers the page and does not make it smaller.
-- **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`; the component tests `careers.spec.ts`; in
+- **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`, `test/trophies.test.js`; the component tests `careers.spec.ts`; in
   the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
   `test/careers-site.mjs`.
 
@@ -3044,6 +3066,25 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   or ahead of the clock is no real one, and the look's day counts. An imported save has the time of the import, one from
   Cloud Saves the time it was saved at. A merge keeps the earliest day, so this can move a season from the later year's
   story to the earlier one.
+- **Brazil: a state championship and the national league in one year** (seasonrules.js; `was`, `older`). Every season that the
+  page of 22 December shows keeps the key it has there, and the career its key too (`seasonKeyOf`, `identityOf`): a state
+  championship of May 2002 that it kept as `2001/<club>` stays there. So nothing kept moves, that page finds its own, and no
+  career is there twice. Only the facts have the right year (2002; `placed` and `rightPlaces` put a kept one's right). A
+  state championship which that page left out has the key `<year>/<club>/s1`, and counts no later than the seasons after it
+  (`dayFor`, in a merge too). A whole read of either league has `h: 3` and wins over that page's whole facts, which have the
+  matches and cups of both leagues (`halved`); the cups go to the season they belong to. A page or server from before keeps every
+  entry and drops `h`. The story counts one season per year and club, with the titles of both leagues.
+  **Needs the owner before the main site:** a career in Brazil that began with a state championship shows one season fewer in
+  "Your year": a manager with the state championship of May 2002 and the national league of December 2002 has 2 seasons today and 1 then.
+- **An autumn half whose table isn't in the save yet** (from December to the summer; Argentina, Turkey's third level): the page
+  of 22 December kept January to December as one season, so the spring's matches and title would be there twice. The half's own
+  days take that entry's place (`h: 1`, `t: 1`) when the save still has every match that the entry counted (`sinceJanuary`,
+  career.js review); otherwise the entry stays until the table comes. The same for a national league of Brazil that the save has
+  not whole (`h: 3`). A half or a league of Brazil without `h` is asked for again at each Season review (`wantsRead`). In
+  a career with no mark yet (its only finish is that autumn) only when the matches are the very same.
+- **A state title that the older page had twice**, in the state championship and in the national league of that calendar year,
+  goes from the national league once the state championship was read whole (`stateTitles`, for good: `v`).
+- **Two entries with the same matches, neither with `t`** keep the titles of both when they merge, a won one over the same one lost.
 - **Another place an older page gave a season** (`q` on an entry; career.js `wasPos`): Poland's autumn group, or December's
   place for a manager who came to an Argentine club in January. That page keeps the same season with the other place, so
   `mergeLedgers` takes an entry with the place `q` for the same season, with this one's place and the earliest day
@@ -3058,7 +3099,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   year's card is unchanged: it still reads the saves.
 - **Privacy:** only what the card already reads, on the player's device or in their own cloud saves (privacy.html,
   "Your year card").
-- Checks: `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
+- Checks: `test/ledger-brazil.test.js` (Brazil's two leagues a year, beside the page of 22 December), `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
   before beside it), `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
   the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
   kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,

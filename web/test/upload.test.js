@@ -64,9 +64,9 @@ test('what is no save is named, with what to do', async () => {
   assert.match(await why('Matt.rar', Buffer.from('Rar!\x1a\x07\x01\x00rest')), /a RAR archive.*unpack it first/i);
   assert.match(await why('Matt.7z', Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 4])), /a 7-Zip archive.*unpack it first/i);
   assert.match(await why('Matt.sav', Buffer.from('<!DOCTYPE html><html><body>Download</body></html>')), /a web page, not a save/);
-  assert.match(await why('staff.dat', Buffer.alloc(5000, 1)), /a file of a data set.*Data sets/);
+  assert.match(await why('staff.dat', Buffer.alloc(5000, 1)), /a file of a data set.*the tab Databases/);
   const set = await writeZip(['staff.dat', 'club.dat', 'index.dat'].map((n) => ({ name: `Update/${n}`, data: Buffer.alloc(100, 1) })));
-  assert.match(await why('Update 2026.zip', set), /a data set.*Data sets/);
+  assert.match(await why('Update 2026.zip', set), /a data set.*the tab Databases/);
   assert.match(await why('photo.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])), /a picture \(PNG\)/);
   assert.match(await why('Pics.zip', await writeZip([{ name: 'a.jpg', data: Buffer.from([0xff, 0xd8, 0xff, 0]) }])), /holds no saved game: a\.jpg/);
   assert.match(await why('Matt.sav', Buffer.alloc(0)), /empty \(0 bytes\)/);

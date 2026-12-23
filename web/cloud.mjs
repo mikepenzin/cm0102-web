@@ -430,10 +430,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // admin page's statistics some seven reads an account, each minute: 14,000 requests and 55 s for 2,000 accounts,
   // docs/research/admin-memory.md.) Calls at the same moment share one pass. { at: when the list was asked, records:
   // Map key -> the record (not to be changed: the next call gives the same object), failed: the keys not read }.
+  // fresh: never the answer of a pass already on its way, whose list may be older than this call (an approval of the
+  // Admin MCP checks the state again once it holds it: another machine may have changed it since that list).
   const snaps = new Map();                 // prefix -> { byKey: Map key -> { etag, value }, running }
-  function snapshot(prefix) {
+  function snapshot(prefix, fresh = false) {
     const snap = snaps.get(prefix) ?? { byKey: new Map(), running: null };
     snaps.set(prefix, snap);
+    if (fresh && snap.running) return snap.running.catch(() => {}).then(() => snapshot(prefix));   // the one after it
     snap.running ??= (async () => {
       const at = Date.now();
       const listed = (await s3.list(prefix)).filter((o) => o.key.endsWith('.json'));
@@ -453,8 +456,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     })().finally(() => { snap.running = null; });
     return snap.running;
   }
-  async function allLinks() {
-    const { records } = await snapshot('links/');
+  async function allLinks(fresh = false) {
+    const { records } = await snapshot('links/', fresh);
     return [...records.values()].filter((l) => l && l.sub && /^[0-9a-f]{64}$/.test(l.member ?? ''));
   }
   // A Buy Me a Coffee membership: whether it runs now, its site level (levels.mjs, CM_LEVELS), and whether it gives
@@ -554,9 +557,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // itself with no read of the store for an account, and nothing of the list goes into the minute's memory that
   // sign-in and the players' gates read (review C111: a list asked before an account was deleted put the account
   // back there for a minute). A record the list could not read is read from the store, as before the lists.
-  async function plansOf(subs) {
-    const [acc, gr, li, pr, me] = await Promise.all([snapshot('accounts/'), snapshot('grants/'), snapshot('links/'), snapshot('prizes/'),
-      coffee ? snapshot('members/') : null]);
+  async function plansOf(subs, { fresh = false } = {}) {
+    const [acc, gr, li, pr, me] = await Promise.all([snapshot('accounts/', fresh), snapshot('grants/', fresh), snapshot('links/', fresh), snapshot('prizes/', fresh),
+      coffee ? snapshot('members/', fresh) : null]);
     const from = (snap, key, read) => (snap && !snap.failed.has(key) ? snap.records.get(key) ?? null : read());
     const reads = {
       account: (sub) => from(acc, accountKey(sub), () => account(sub, true)),
@@ -605,7 +608,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     const m = await memberAt(memberKeyOf(hash), true);
     if (!m?.email) return { status: 404, error: 'no such membership' };
-    const other = (await allLinks()).find((l) => l.member === hash && l.sub !== sub);
+    const other = (await allLinks(true)).find((l) => l.member === hash && l.sub !== sub);
     if (other) return { status: 409, error: `this membership is linked to g:${other.sub}: unlink it there first` };
     // The account of the membership's own email has it already (planOf): a link elsewhere would give two accounts the
     // level (review C71).
@@ -914,8 +917,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // Every account record in the store, for the admin page: People lists each account, whether or not it sends
   // statistics (an account that said No to them shows what its record holds). [{ sub, email, name, created, seen }].
-  async function allAccounts() {
-    const list = [...(await snapshot('accounts/')).records.values()];
+  async function allAccounts({ fresh = false } = {}) {
+    const list = [...(await snapshot('accounts/', fresh)).records.values()];
     return list.filter((r) => r && r.sub).map((r) => ({ sub: r.sub, email: r.email ?? '', name: r.name ?? '', created: r.created ?? null, seen: r.seen ?? null }));
   }
 
@@ -1007,12 +1010,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
-  async function memberships() {
+  async function memberships({ fresh = false } = {}) {
     if (!coffee) return { on: false, levels: null, members: [], last: null };
     // The four reads at once. Which account has each: the one an admin linked it to, and the one whose Google email
     // is the membership's.
-    const [all, last, links, accountList] = await Promise.all([snapshot('members/'),
-      s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null), allLinks().catch(() => []), allAccounts().catch(() => [])]);
+    const [all, last, links, accountList] = await Promise.all([snapshot('members/', fresh),
+      s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null), allLinks(fresh).catch(() => []), allAccounts({ fresh }).catch(() => [])]);
     const list = [...all.records.values()].map((m) => (m?.email ? settled(m) : null));
     const linkedTo = new Map(links.map((l) => [l.member, `g:${l.sub}`]));
     const byEmail = new Map(accountList.map((a) => [normalEmail(a.email), `g:${a.sub}`]));

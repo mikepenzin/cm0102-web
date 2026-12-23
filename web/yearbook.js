@@ -14,7 +14,7 @@ import { openSeasons } from './career.js';
 import { lookQueue } from './lookqueue.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
-import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, FIRST_YEAR, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
+import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, FIRST_YEAR, identityOf, isOthers, keyIn, mergeLedgers, partOf, record, sameLedger, seasonKeyOf, takeOldDays, unseen, wantsRead } from './yearledger.js';
 
 export const LEDGER_KEY = 'cm0102-year-ledger';
 const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
@@ -44,8 +44,8 @@ function careersIn(career) {
     const seasons = career.seasons(m.id);
     if (!seasons.length) continue;
     const first = seasons.at(-1);
-    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos,
-      wasPos: first.wasPos ?? 0, row: first.running ? null : career.leagueRowOf?.(first) ?? null, older: career.older?.(m.id) ?? null, seasons });
+    out.push({ id: m.id, manager: m.name, ...identityOf(career, m.id, seasons), pos: first.running ? 0 : first.pos,
+      wasPos: first.wasPos ?? 0, row: first.running ? null : career.leagueRowOf?.(first) ?? null, seasons });
   }
   return out;
 }
@@ -201,14 +201,14 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     // done stay in the ledger they were read for.
     fillFrom: (career) => change(async (k, gone) => {
       const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
-        .filter((x) => { const key = keyIn(k.ledger, c), sk = seasonKey(x.year, x.clubName, x.second); return wantsRead(k.ledger.careers[key]?.s?.[sk], career.gamesOf?.(x), x.half) || isOthers(k.ledger, key, sk); })
+        .filter((x) => { const key = keyIn(k.ledger, c), sk = seasonKeyOf(x); return wantsRead(k.ledger.careers[key]?.s?.[sk], career.gamesOf?.(x), partOf(x)) || isOthers(k.ledger, key, sk); })
         .map((x) => ({ c, x })));
       const read = [];
       if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }
       for (const { c, x } of want) {
         if (gone()) break;
         try {
-          const r = career.review(c.id, x.year, x.club, x.half), was = read.find((y) => y.id === c.id);
+          const r = career.review(c.id, x.year, x.club, x.half, x.n ?? 1), was = read.find((y) => y.id === c.id);
           if (was) was.seasons.push(r); else read.push({ ...c, seasons: [r] });
         } catch { /* no facts: it stays light */ }
         await giveWay();

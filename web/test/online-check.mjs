@@ -570,6 +570,37 @@ try {
     check(`My games, ${name}: the locked line, no rows, no request to the lobby`, locked.test(r.text) && !r.hosted && !r.joined && !r.asked, r.text.slice(0, 160));
     if (name.startsWith('signed out')) check('My games, signed out: the locked line has Sign in', /Sign in/.test(r.text));
   }
+  // The locked lines' links work, in each tab that has one: Sign in opens the account in place of the window, and Become a
+  // Club Legend makes the page ask for the new level (account.js waitForLegend).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    let asked = 0;
+    await ctx.route('**/api/me', (r) => { asked++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...ME.out, early: { legend: false, features: { ...EARLY_GAMES, ...EARLY_MINE }, opened: {} } }) }); });
+    await ctx.route('https://example.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));
+    const p = await ctx.newPage();
+    await p.goto(site.BASE);
+    await p.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await p.reload();
+    await p.waitForSelector('#online-open:not([hidden])');
+    for (const [name, tab, body] of [['Open games', 'games', '#online-games-body'], ['My games', 'mine', '#online-mine-body'], ['Host a game', 'play', '#settings-online-body']]) {
+      await p.click('#online-open');
+      await p.click(`#online-tab-${tab}`);
+      await p.click(`${body} [data-early-signin]`);
+      const open = await p.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join());
+      check(`${name}, signed out: Sign in on the locked line opens the account`, open === 'account', open);
+      await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
+    }
+    await p.click('#online-open');
+    await p.click('#online-tab-games');
+    asked = 0;
+    const tab = ctx.waitForEvent('page');
+    await p.click('#online-games-body .early-join');
+    await (await tab).close();
+    await p.bringToFront();
+    await p.waitForTimeout(5500);                     // it asks every 5 s, and when the player is back
+    check('Become a Club Legend on a locked line: the page asks for the new level from then on', asked > 0, `${asked}`);
+    await ctx.close();
+  }
   const mOpen = await myGames(ME.freeOpen);
   check('My games, open to everyone: the rows, no badge', mOpen.hosted === 2 && mOpen.joined === 2 && !mOpen.badge);
   check('My games: no page errors', [mLegend, mOpen].every((r) => !r.errors.length), [mLegend, mOpen].flatMap((r) => r.errors).join('; '));

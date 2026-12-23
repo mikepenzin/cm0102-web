@@ -94,7 +94,7 @@ test('a look: a career from a save, kept in the browser, and there again at the 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id);
   assert.deepEqual([c.name, c.totals.seasons, c.save, c.seasons.map((s) => s.year)], ['Tom Hartley', 3, 'hartley.sav', [2003, 2002, 2001]]);
-  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id, half: null });
+  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id, half: null, comp: c.seasons[0].comp.id });
   assert.equal(d.diary.status().cloud, 'off');
   const again = await device({ idb: d.idb }).start();
   assert.equal(again.diary.career(only(again).id).totals.cups, 1);
@@ -794,15 +794,13 @@ test('Season review opens for both of two leagues finished in one season at two 
   assert.deepEqual(got.reverse(), [[77, 77], [b.club[0], b.club[0]], [b.club[0], null]]);
 });
 
-test('C279: Season review opens for the Brazilian championship it shows, under its own year for it', async () => {
+test('C279: Season review opens for both championships of a Brazilian year, each by its league', async () => {
   const d = await device().start(), NAT = [84, 'Campeonato Brasileiro'], STATE = [186, 'Campeonato Paraense'];
   const nat = (y) => ({ ...season(y, { seed: y }), comp: NAT, fin: [y, 334] }), state = (y) => ({ ...season(y, { seed: y + 9 }), comp: STATE, fin: [y, 140] });
   d.put('a.sav', [state(2002), nat(2002), state(2003), nat(2003)]);
   await d.diary.refresh();
-  // Season review has a club's first finish of June to June: 2001 the state's of May 2002, 2002 the national's of November
-  // 2002 (not the state's of May 2003), 2003 the national's.
-  assert.deepEqual(d.diary.career(only(d).id).seasons.map((s) => [s.year, s.comp.id, s.review?.year ?? null]).reverse(),
-    [[2002, 186, 2001], [2002, 84, 2002], [2003, 186, null], [2003, 84, 2003]]);
+  assert.deepEqual(d.diary.career(only(d).id).seasons.map((s) => [s.year, s.comp.id, s.review?.year, s.review?.comp]).reverse(),
+    [[2002, 186, 2002, 186], [2002, 84, 2002, 84], [2003, 186, 2003, 186], [2003, 84, 2003, 84]]);
 });
 
 test('Season review opens for each half of a season in a league with two tables, and for a second half alone', async () => {

@@ -54,6 +54,7 @@ export function contentActions(api, upload, progress, now = Date.now) {
     );
   return {
     database: {
+      target: () => ['library'],
       effect:
         'Add a validated ZIP, edit metadata, permanently remove a database, or process the next batch of missing cards.',
       schema: {
@@ -117,6 +118,7 @@ export function contentActions(api, upload, progress, now = Date.now) {
       },
     },
     background: {
+      target: () => ['backgrounds'],
       effect: 'Change a background set. Published changes are visible immediately. Deletions remove stored pictures.',
       schema: {
         action: z.enum(['create', 'rename', 'upload', 'publish', 'unpublish', 'remove_picture', 'delete']),
@@ -212,6 +214,7 @@ export function contentActions(api, upload, progress, now = Date.now) {
       },
     },
     opening: {
+      target: (a) => [a.kind === 'database' ? 'library' : 'early'],
       effect: 'Set a UTC opening day. Null opens access now (today, as the panel\'s Open now). Permanent Club Legend restrictions cannot change.',
       schema: { kind: z.enum(['feature', 'database']), key: z.string().regex(/^[\w.-]{1,100}$/), day },
       async current(a) {

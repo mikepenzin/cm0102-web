@@ -37,11 +37,11 @@ import * as w from './words';
     } @else { <p>{{ t('No players yet: the diary has not read them from the save.') }}</p> }
     <div class="notes small">
       @if (lists().length) { <p>{{ t('League games of the seasons you finished at the club. Ratings: 30 league games or more.') }}</p> }
-      @if (early().later.length) { <p>{{ t('{seasons}: the game adds the players to the save in the summer, so not all are counted here yet.', { seasons: w.years(early().later) }) }}</p> }
-      @if (early().never.length) { <p>{{ t('{seasons}: the save went before the game had added all players, so not all are counted here.', { seasons: w.years(early().never) }) }}</p> }
-      @if (hall().incomplete.length) { <p>{{ t('{seasons}: some players had left the save before the diary read it, so they are not counted here.', { seasons: w.years(hall().incomplete) }) }}</p> }
-      @if (unread().later.length) { <p>{{ t('{seasons}: players not read yet.', { seasons: w.years(unread().later) }) }}</p> }
-      @if (unread().never.length) { <p>{{ t('{seasons}: the save went before the diary read the players.', { seasons: w.years(unread().never) }) }}</p> }
+      @if (early().later.length) { <p>{{ t('{seasons}: the game adds the players to the save in the summer, so not all are counted here yet.', { seasons: w.years(early().later, career().strip) }) }}</p> }
+      @if (early().never.length) { <p>{{ t('{seasons}: the save went before the game had added all players, so not all are counted here.', { seasons: w.years(early().never, career().strip) }) }}</p> }
+      @if (hall().incomplete.length) { <p>{{ t('{seasons}: some players had left the save before the diary read it, so they are not counted here.', { seasons: w.years(hall().incomplete, career().strip) }) }}</p> }
+      @if (unread().later.length) { <p>{{ t('{seasons}: players not read yet.', { seasons: w.years(unread().later, career().strip) }) }}</p> }
+      @if (unread().never.length) { <p>{{ t('{seasons}: the save went before the diary read the players.', { seasons: w.years(unread().never, career().strip) }) }}</p> }
     </div>
   `,
 })
