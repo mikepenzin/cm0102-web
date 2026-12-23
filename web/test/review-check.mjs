@@ -11,7 +11,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
 import { fakeDataSet } from './fakes.mjs';
-import { CUP, FINISHES, OTHER, careerSave } from './career-fake.mjs';
+import { builtSave, CUP, FINISHES, halves, LEEDS, OTHER, YORK, careerSave } from './career-fake.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -288,6 +288,32 @@ try {
     check('a season whose goals are all there: nothing about certain', /Del Piero, 20 goals/.test(await p.textContent('#review-body'))
       && await last('#review [data-unsure]') === null && await last('#review [data-unsure-players]') === null);
     check('two leagues: no page errors', errors.length === 0, errors.join(' | '));
+    await c.close();
+  }
+  // A league with two tables a season (Argentina): December and May are two seasons, each its own table and title.
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const { p, errors } = await pageWith(c, null);
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/Halves 2002-07-20.sav', new Uint8Array(b)), Array.from(await builtSave(halves({ pos: [3, 1], titles: [[2002, YORK, LEEDS], [2002, LEEDS, YORK]],
+      players: [{ first: 'Al', second: 'Good', common: '', records: [[2001, LEEDS, 2, 8, 11, 60, 2]] }] }))));
+    await p.click('#saves-open');
+    await p.click('#saves-list tr:has-text("Halves 2002-07-20.sav") button[data-review]');
+    await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+    const text = async (sel) => (await p.textContent(sel)).replace(/\s+/g, ' ').trim();
+    const list = await p.$$eval('#review .rv-seasons li:has(button)', (ls) => ls.map((l) => l.querySelector('.rv-what').textContent.replace(/\s+/g, ' ').trim()));
+    check('two tables a season: both halves listed with their month, the title at its own', list.join(' | ')
+      === 'Leeds · May 2002 · 1st in the Argentine First Division · Argentine First Division | Leeds · December 2001 · 3rd in the Argentine First Division', list.join(' | '));
+    await shot(p, 'halves');
+    const seen = [];
+    for (const h of [1, 2]) {
+      await p.click(`#review [data-review-half="${h}"]`);
+      seen.push([await text('#review .rv-head .rv-big'), await text('#review .rv-table tr.me'), /4 games: 4 won/.test(await text('#review .rv-facts')), await text('#review [data-halves]')]);
+      if (h === 2) { await shot(p, 'halves-review'); await p.click('[data-review-picture]'); seen.push(await text('#review-text')); await shot(p, 'halves-picture'); await p.click('[data-review-back="review"]'); }
+      await p.click('[data-review-back="seasons"]');
+    }
+    check('two tables a season: each half has its own table, matches and text, and says whose the players\' facts are', seen[0][0] === 'Leeds 2001/02 (December 2001)' && seen[1][0] === 'Leeds 2001/02 (May 2002)'
+      && seen[0][1].startsWith('3') && seen[1][1].startsWith('1') && seen[0][2] && seen[1][2] && /both halves\.$/.test(seen[0][3]) && seen[2].startsWith('🏆 Champions! Leeds won the Argentine First Division 2001/02 (May 2002)') && seen[2].includes('Al Good scored 11 goals. (2001/02)'), JSON.stringify(seen));
+    check('two tables a season: no page errors', errors.length === 0, errors.join(' | '));
     await c.close();
   }
   // Early access: a player who has it not yet sees the locked line; a Club Legend the badge.

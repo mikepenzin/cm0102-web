@@ -42,7 +42,7 @@ function careersIn(career) {
     const seasons = career.seasons(m.id);
     if (!seasons.length) continue;
     const first = seasons.at(-1);
-    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos, seasons });
+    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos, ...career.wasPos?.(first), seasons });
   }
   return out;
 }
@@ -189,14 +189,14 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     // done stay in the ledger they were read for.
     fillFrom: (career) => change(async (k, gone) => {
       const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
-        .filter((x) => { const e = k.ledger.careers[keyIn(k.ledger, c)]?.s?.[seasonKey(x.year, x.clubName)]; return wantsRead(e, career.gamesOf?.(x)); })
+        .filter((x) => { const e = k.ledger.careers[keyIn(k.ledger, c)]?.s?.[seasonKey(x.year, x.clubName, x.second)]; return wantsRead(e, career.gamesOf?.(x), x.half); })
         .map((x) => ({ c, x })));
       const read = [];
       if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }
       for (const { c, x } of want) {
         if (gone()) break;
         try {
-          const r = career.review(c.id, x.year, x.club), was = read.find((y) => y.id === c.id);
+          const r = career.review(c.id, x.year, x.club, x.half), was = read.find((y) => y.id === c.id);
           if (was) was.seasons.push(r); else read.push({ ...c, seasons: [r] });
         } catch { /* no facts: it stays light */ }
         await giveWay();

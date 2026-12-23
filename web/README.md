@@ -1120,6 +1120,20 @@ Two leagues finished in one season at two clubs (one that ends in November, then
 that year, each with its own Review, in the list, the year card and the year ledger. For one club a season counts once,
 its first finish. The career's first season (the ledger's and the year card's key) stays the one finished first.
 
+**A league with two tables a season** (Argentina: August to December, then February to May): each half is a season of its
+own in the list, the review, the year card and the year ledger, with its own table, matches and title; its name has the
+month it ended in ("2001/02 (December 2001)"). How the save keeps them was seen in saves of the game's own engine (the
+Career diary's design, "Found on the way", 8), not read from its code: the clubs' rows of both halves name the season's
+first year, the first half's first, and a title of either is a row of the year after. `Career.halfOf`: a league had two
+tables in a season when most of its clubs have a second row after as many matches (`doubled`); a December finish of the
+season after such a one is a first half too. The first December of a save cannot be told yet and reads as a whole season.
+The matches of a first half are those from day 170 to 31 December, of a second those from 1 January to day 169. With a
+title for each half the winner is the half's first (`halfTitle`); with one a season (the second division) it is the second
+half's, once the season is over. The players' records are one a season: both halves show the same ones, a line says so, and
+"not certain" compares them with both halves' goals. As a league's finish in the save's first autumn can meet the
+database's title of that same year (the season before), that title counts only when it names the table's first two, or the
+league had matches before the summer (`olderTitle`).
+
 **Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
 editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
 the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that
@@ -2712,6 +2726,13 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   gain for one cup; else it stays. `v` on an entry: the cups moved away from it. `t` on an entry: 2, its trophies are placed by
   that rule; 1, read since, but not surely. A page or server from before drops `t` and `v`; the merge with it settles. `fillFrom`
   reads a kept season again only when it has no `t`, or the save now has more of its matches (`wantsRead`, `gamesOf`).
+- **Two halves of a season** (Season review, "A league with two tables a season"): the first half keeps the key
+  `<year>/<club>`, the second has `<year>/<club>/2` when the first is the manager's too (one who came in January keeps the
+  plain key). A page from before 23 December 2026 has one entry, December's finish with all matches of that calendar year.
+  A whole read of the half in full, in a career surely the same, puts `h: 1` or `2` on the entry and wins over one without
+  (`halved`): the half's record and matches; the day and the players' facts stay; the cups move as above, or stay where no
+  season gains them. A second half found later counts no later than the seasons after it (`dayFor`). A page or server
+  from before keeps both entries and drops `h`; the merge with it settles. The year story counts both halves as one season.
 - **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
   after the last save (`soon()`, from the saves' watcher in loader.js: a debounce, each save moves it, review C97), and
   when the year card opens. Every look first waits while the game writes a save (breadcrumb.js `crumbs.saving()`, the
@@ -2747,7 +2768,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   year's card is unchanged: it still reads the saves.
 - **Privacy:** only what the card already reads, on the player's device or in their own cloud saves (privacy.html,
   "Your year card").
-- Checks: `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
+- Checks: `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
+  before beside it), `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
   the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
   kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,
   the sync with a 409 and a failure, one look after saves), `test/cloud.test.js` (the route: 409, checks, 401, 403,
@@ -2868,7 +2890,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
   a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
   season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's
-  button; the locked line for a player who has it not yet, and a Club Legend's badge.
+  button; both halves of a league with two tables a season; the locked line for a player who has it not yet, and a Club
+  Legend's badge.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on
   the demo site: People's levels (paid, a gift and both), Give Club Legend and Take back, the level chips, Members'
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free
