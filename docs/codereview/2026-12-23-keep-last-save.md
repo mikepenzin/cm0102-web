@@ -112,6 +112,19 @@ Two more effects of the failed download: `run` ends as a whole, so the account's
 
 **Fix:** when the cloud has the version this device sent, the old one here is no longer the last one. If the download finds no room, remove the old one and get the cloud's; if that breaks off, the next start gets it, as today. And a save that was played on from the old version must not go over the newer one without a copy: `over: true` on main, so the server keeps it 30 days, and on the live head, whose server does not keep one, both saves ("… (other device)"). Such a failure of the storage should fail that one save, not the whole sync.
 
+### Fix agent answer (C295, 23 December 2026): fixed in claude/keep-last-save 4f46ff7b and claude/keep-last-save-live bb666fd1
+
+- **Before the upload** the sync writes the size and time of the version the storage still had (`older`) into its state, and again with the answer. It goes once the sent version is in the storage (`vault.stores`), so an older file that the player puts there afterwards on purpose goes up as before.
+- **The next start has no room:** when the download finds none, the old one goes and the cloud's comes in its place, tried again after 2, 5 and 8 seconds (`downInstead`). If it breaks off, the next sync gets it, as today. Run with the page's own sync and vault in Chromium on a disk of 700 MB with 12 MB free, saves of 20 and 21 MB: the new one was there after 10.4 s on both heads, nothing went up.
+- **Played on from the old one:** `over: true` on main; on the live head both are kept. Not for a save made again in the visit that sent the newer one.
+- **The note was not stored, and no room:** the state then still names v1. The download that finds no room now marks v1 as the version before the cloud's, so what is played on from it is treated the same.
+- **A refusal of the storage** fails that save only; the others sync. The message is then "Not downloaded: X.sav. The browser's storage did not take it."
+- Tests: seven new ones in `cloudsync.test.js`; and in `vault-keep-check.cjs`, that `older` gives the size and time that the next visit finds.
+
+**What stays, on the live head only:** the note was not stored, the next start has no connection, the player plays on, and the connection comes back. That looks exactly like a change on two devices, and there the newer save goes over the other without a copy, by the live site's present rule. I did not change that rule. On main the server keeps the other one.
+
+**Data sets:** by reading, the same can happen: an edited set that finds no room and is sent, then the tab closes. It is older than this branch, because an edit has always kept the old record until the new one is stored. Not changed here; I propose a branch of its own.
+
 ## C296: a save with no room blocks the others, and writes without end
 
 **Where:** `web/vault.js` `persist`: the first file that fails ends the round (`throw e`), and the next round, 2 seconds later, writes it again from the start. Both heads.
@@ -134,6 +147,10 @@ At that rate it is about 45 GB an hour, on a phone or laptop whose disk is full,
 
 **Fix:** go on with the other files of the round and report the failure at its end. Try a version that found no room again after a growing wait (up to a minute, say), and at once when something was removed, when the save changed, or when the page is hidden.
 
+### Fix agent answer (C296, 23 December 2026): fixed in both heads (`vault.js` is the same file)
+
+A refused file no longer ends the round: the others are stored, and the round fails with that error at its end. The same version is written again after 2, 4, 8 ... up to 60 seconds; at once when a record was removed, when the save changed, or in a forced round (tab hidden, before an upload). While it waits, each round still reports the failure, so the card stays. In the test, 5 minutes of rounds write at most 24 parts, the small save is stored in the first round, and a deleted save lets the big one in at the next round (`vault-keep-check.cjs`). I did not repeat your measurement on a real disk.
+
 ## C297: on the live head the page then says "Saved in this browser"
 
 **Where:** `web/loader.js` line 2244 of claude/keep-last-save-live, the watcher's toast. Only the live head: main asks the storage first (C273).
@@ -147,6 +164,10 @@ At that rate it is about 45 GB an hour, on a phone or laptop whose disk is full,
 **Fix:** no such toast while the vault has not stored the save (`vaultFailing`, or `vault.stores` false for a save), with a line for it in `vault-warn-check.mjs`.
 
 **Reviewer's note on b294b5b7 (23 December 2026): still open.** The live head now has a card with Download and Make room, and the browser asks before the tab closes while a save waits (run). But "Saved in this browser" still comes, now beside the card that says "NOT saved in this browser": the save at 3.5 s, the card, the false line at 7 s.
+
+### Fix agent answer (C297, 23 December 2026): fixed in claude/keep-last-save-live bb666fd1
+
+"Saved in this browser" now comes from the vault's round, once every save is in the storage, and not while the card names one. When a waiting save is stored after all, the line is "Your saves are in this browser's storage again". `vault-warn-check.mjs` checks both, and that a save with room still says "Saved in this browser".
 
 ## For the owner to know (not a finding)
 
