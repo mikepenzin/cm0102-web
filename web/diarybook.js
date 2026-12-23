@@ -390,6 +390,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
   function sync() {
     if (syncing) { syncAgain = true; return syncing; }
     if (sendTimer) { clearTimer(sendTimer); sendTimer = null; }
+    const began = epoch;                                         // another now, at the end: this account's own sync is still to come (C261)
     syncing = (async () => {
       await loaded;
       const mine = epoch;
@@ -400,7 +401,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
         if (mine !== epoch || !cloudOn) return;
         if (again) behind('other devices kept writing'); else { cloud = 'on'; since = null; emit(); }
       } catch (e) { if (mine === epoch && cloudOn) behind(e?.message ?? String(e)); }
-    })().finally(() => { syncing = null; if (syncAgain) { syncAgain = false; if (cloudOn && cloud === 'on') sync(); } });
+    })().finally(() => { syncing = null; if (syncAgain) { syncAgain = false; if (cloudOn && (cloud === 'on' || began !== epoch)) sync(); } });
     return syncing;
   }
 
@@ -496,6 +497,8 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     async forget() {
       const w = who;
       epoch++;
+      for (const t of [timer, sendTimer]) if (t) clearTimer(t);
+      timer = sendTimer = null;
       cloudOn = false; cloud = 'off'; entries = new Map(); looked = {}; drafts = new Map(); notWritten.clear();
       await store.clear(w);
       channel?.postMessage?.(w);

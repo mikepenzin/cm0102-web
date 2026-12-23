@@ -145,7 +145,7 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
     res: { 'a1b2c3d4': RES },           // settled: one entry, or more if the days after the league were replayed
     pr,                                 // which entry of up's res this season follows
     none: 1,                            // settled, and the fixtures were already gone: no results to be had
-    ppl: { g, done, p: [[statsIndex, name, apps, goals, ratingSum, mom]],         // every player with a league game
+    ppl: { g, done, all, p: [[statsIndex, name, apps, goals, ratingSum, mom]],         // every player with a league game
            in: [name, fee, from], out: [name, fee, to] },                          // absent: not read yet
   } },
   n: { '2001.9f3a2c1d': { t, at, p: ['<at>.<8 hex of its text>'], alt: [{ t, at }] } },    // the notes (section 5), apart from the facts
@@ -770,10 +770,15 @@ Where the code, or a case the design had not thought of, asked for something els
 6. **A chosen version that is played on stays chosen.**
 7. **The players are read ten seasons at a time, not three** (section 3): the memory does not depend on it.
 8. **A player's League records of a season at the club are added up.** A player who left on loan and came back has two;
-   `Career.people` lists that player twice.
+   `Career.people` lists that player twice. They count the play-offs, which the table does not, so every club of the play-offs would stay uncertain. `ppl.all` is the
+   club's goals in all its matches of that league (the table's, when that has more: Japan's extra time), kept only when
+   every match is in the save; the players are held against it. Not for a half: its players' records are of both.
 9. **Second in one's own league is no lost final,** though `club_comp_history.dat` has it as one: the place says it.
-10. **A trophy from before the game's first fixtures is no missing one.** A new game's database names the winners of
-    2001; the manager wasn't there. Only a row of the manager's own time that can't be placed is counted and logged.
+10. **A trophy from before the game's first match is nobody's** (C262, found in real saves). A new game's database names the
+    winners of the year it begins in. A row of the save's first year counts only when the club's run ended against the
+    row's other finalist and no two other clubs played in that competition from 6 days before to 60 days after: that was
+    the final, not a tie of the autumn against the same club. Else the row is the database's, left out and not named. And
+    a season's own league never goes through the cup rule: a winter break of 70 days (Croatia) looks like the end of a run.
 11. **A league with two tables a season** (Argentina: August to December, February to May). Found in a real save: both
     tables carry the season's first year in the clubs' rows, and both titles are rows of the year after. Read as one season,
     the December finish got May's title, and May's finish got December's table. Now each half is a season of its own, with
