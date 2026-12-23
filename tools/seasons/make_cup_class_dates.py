@@ -20,7 +20,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "test
 CLASSES = [("bel_fa_cup", 0x41D310, 0xFF), ("den_cup", 0x550C70, 0xFF), ("fin_cup", 0x592510, 0xFF),
            ("gre_cup", 0x5E8BF0, 0xA), ("hol_cup", 0x5F36E0, 0x13), ("ita_c_cup", 0x63CF90, 0xF),
            ("ita_cup", 0x63EC50, 7), ("jap_emp_cup", 0x661FF0, 0xFF), ("jap_j_cup", 0x665640, 0xFF),
-           ("kor_league_cup", 0x66C240, 1), ("nir_cup", 0x78A870, 0xFF), ("pol_lge_cup", 0x7CA7A0, 0xFF),
+           ("kor_league_cup", 0x66C240, 1), ("nir_cup", 0x78A870, 0xFF), ("pol_cup", 0x7C8040, 0xFF),
+           ("pol_lge_cup", 0x7CA7A0, 0xFF),
            ("rus_cup", 0x7E9530, 0xFF), ("sco_chal_cup", 0x7ECC40, 0xFF), ("sco_fa_cup", 0x7ED5D0, 0xFF),
            ("spa_cup", 0x84D220, 0xFF), ("tur_cup", 0x8FC670, 0xFF), ("wel_lge_cup", 0x9261E0, 5)]
 FIRST, LAST = 2002, 2032

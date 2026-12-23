@@ -1,6 +1,6 @@
 // Made-up careers for the diary's tests: seasons as a look at a save finds them (savepieces.js readSave), each with a
 // final table of its own. No save is read.
-import { resultKey, seasonMark } from '../diary.js';
+import { addLook, resultKey, seasonMark } from '../diary.js';
 
 export const LEEDS = [3747, 'Leeds United'], BETIS = [1200, 'Real Betis'], PREM = [7, 'English Premier Division'], LIGA = [40, 'Spanish First Division'];
 export const FA = [351, 'English FA Cup'], LC = [352, 'English League Cup'];
@@ -22,3 +22,5 @@ const read = (s) => ({ rk: s.res ? resultKey([[s.y, ...s.res.rec, ...s.res.won.m
 export const look = (seasons, { place = 0, name = 'Tom Hartley' } = {}) => ({ place, name, g: 2010200, seasons: seasons.map(read) });
 // The players of a season: [index, name, games, goals, rating points, man of the match].
 export const people = (p, more = {}) => ({ g: 2010200, done: 1, p, ...more });
+// A whole career's record, n seasons long; seed: another career.
+export const careerOf = (seed, n) => addLook(null, look(Array.from({ length: n }, (_, i) => season(2001 + i, { seed, res: results(15 + i + (seed % 5)) }))), { at: 1000 + seed, day: '2026-12-22' }).rec;

@@ -17,7 +17,8 @@
 //                                played again
 //       pr,                      which entry of up's res this season follows
 //       none: 1,                 over, and its matches had already left the save
-//       ppl: { g, done, p: [[stats index, name, apps, goals, rating points, man of the match]], in: [name, fee, from],
+//       ppl: { g, done, all: the club's goals in all its matches of that league, play-offs too (known only with every match
+//              there), p: [[stats index, name, apps, goals, rating points, man of the match]], in: [name, fee, from],
 //              out: [name, fee, to] } }
 //     RES = { g, rec: [w, d, l, gf, ga], won: [[comp, name]], lost: [[comp, name]], big, bad: [us, them, opponent, comp
 //             name, 1 at home] }  g: the game's date at the read, year * 1000 + day
@@ -104,7 +105,7 @@ function cleanPeople(p) {
   const players = p.p.filter((x) => Array.isArray(x) && Number.isInteger(x[0]))
     .map((x) => [x[0], name(x[1]), int(x[2], 0, 999), int(x[3], 0, 999), int(x[4], 0, 99999), int(x[5], 0, 999)])
     .sort((a, b) => b[3] - a[3] || b[2] - a[2] || a[0] - b[0]).slice(0, MAX_PLAYERS).sort((a, b) => a[0] - b[0]);
-  return given({ g: int(p.g, 0), done: p.done === 1 ? 1 : undefined, p: players, in: cleanMove(p.in), out: cleanMove(p.out) });
+  return given({ g: int(p.g, 0), done: p.done === 1 ? 1 : undefined, all: Number.isInteger(p.all) ? int(p.all, 0, 999) : undefined, p: players, in: cleanMove(p.in), out: cleanMove(p.out) });
 }
 // Whether season a (key ka) finished before season b: a chain of seasons never runs in a circle.
 const earlier = (a, ka, b, kb) => a.fin[0] - b.fin[0] || a.fin[1] - b.fin[1] || (ka < kb ? -1 : ka > kb ? 1 : 0);
@@ -275,7 +276,8 @@ export const bringBack = (rec, now) => (isRemoved(rec) && !isNewer(rec) ? { v: r
 // ---- What the screens show ----
 
 const seasonName = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
-function pathTo(rec, tip) {
+// The seasons up to this one, the first of them first.
+export function pathTo(rec, tip) {
   const out = [];
   for (let k = tip; k && rec.s[k]; k = rec.s[k].up) out.push(k);
   return out.reverse();
@@ -308,15 +310,17 @@ function resultsOn(rec, key, next) {
 const comp = ([id, n]) => ({ id, name: n });
 const match = (m) => (m ? { us: m[0], them: m[1], opponent: m[2], comp: m[3], home: m[4] === 1 } : null);
 const rate = (points, games) => Math.round((points / games) * 100) / 100;
-// The people of a season (more goals found than the table has: other matches are among them, and nothing is certain):
-// each fact { value }, { unsure: 'goals', found, of }, { unread: true } or null (there is none).
+// The people of a season. Their goals count play-offs, which the table does not: they are held against ppl.all (more than
+// that: nobody is missing), else against the table (more: other matches are among them, and nothing is certain). Each fact:
+// { value }, { unsure: 'goals', found, of }, { unread: true } or null (there is none).
 function peopleOf(s, twice) {
   if (!s.ppl) { const u = { unread: true }; return { topScorer: u, playerOfSeason: u, signing: u, sale: u, missing: null }; }
-  const found = goalsOf(s.ppl), of = s.lg && !twice ? s.lg[4] : null, missing = of === null ? null : of - found;
+  const found = goalsOf(s.ppl), all = twice ? undefined : s.ppl.all, of = all ?? (s.lg && !twice ? s.lg[4] : null);
+  const missing = of === null ? null : all === undefined ? of - found : Math.max(0, of - found);
   const unsure = { unsure: 'goals', found, of }, whole = missing !== null && missing >= 0 && missing <= FEW_GOALS;
-  const all = s.ppl.p.map(([, n, apps, goals, points, mom]) => ({ name: n, games: apps, goals, rating: apps ? rate(points, apps) : 0, mom })).filter((p) => p.games);
-  const top = [...all].sort((a, b) => b.goals - a.goals || a.games - b.games || b.rating - a.rating)[0];
-  const best = all.filter((p) => p.games >= MIN_GAMES).sort((a, b) => b.rating - a.rating || b.games - a.games)[0];
+  const squad = s.ppl.p.map(([, n, apps, goals, points, mom]) => ({ name: n, games: apps, goals, rating: apps ? rate(points, apps) : 0, mom })).filter((p) => p.games);
+  const top = [...squad].sort((a, b) => b.goals - a.goals || a.games - b.games || b.rating - a.rating)[0];
+  const best = squad.filter((p) => p.games >= MIN_GAMES).sort((a, b) => b.rating - a.rating || b.games - a.games)[0];
   const fact = (sure, v) => (sure && (!v || v.name) ? (v ? { value: v } : null) : unsure);
   return { missing,
     topScorer: fact(missing !== null && missing >= 0 && (top?.goals ? top.goals > missing : missing === 0), top?.goals ? top : null),
