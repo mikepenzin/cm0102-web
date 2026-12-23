@@ -35,6 +35,9 @@
 #include "rules.h"
 #include "manager_options.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+
 #define STAFF_TABLE 0xae23bcu
 #define STAFF_COUNT 0xae2364u
 #define STAFF_SIZE 0x6eu
@@ -165,6 +168,16 @@ RT_WRAP(00826f20, manager_first_club)
             wr16(g_mem, np + NP_POTENTIAL, START_ABILITY);
         }
     }
+    /* Your manager's potential is 200 (RULE_MANAGER_POTENTIAL_200): the most the game gives. With both options on the
+     * ability still starts at 10 and grows, under a potential that is at its top. */
+    if (rule_on(RULE_MANAGER_POTENTIAL_200) && staff && rt_arg(1) && human_row(staff)) {
+        uint32_t np = rd32(g_mem, staff + STAFF_NON_PLAYER);
+        if (np) wr16(g_mem, np + NP_POTENTIAL, 200);
+    }
+    if (getenv("RECOMP_PATCH_RULES_LOG") && staff && rt_arg(1) && human_row(staff) &&
+        rd32(g_mem, staff + STAFF_NON_PLAYER))
+        fprintf(stderr, "recomp: patch rules: manager potential %u\n",
+                rd16(g_mem, rd32(g_mem, staff + STAFF_NON_PLAYER) + NP_POTENTIAL));
     o_00826f20();
 }
 
@@ -198,14 +211,15 @@ RT_WRAP(00695240, manager_after_match)
     o_00695240();
     if (!np || rt_unwinding) return;
     uint32_t potential = rd16(g_mem, np + NP_POTENTIAL);
-    if (potential >= 200) return;
+    int full = potential >= 200 && rule_on(RULE_MANAGER_POTENTIAL_200) && rd16(g_mem, np + NP_ABILITY) < 200;
+    if (potential >= 200 && !full) return;
     uint32_t range[1] = {won ? 3u : 10u};
     Cpu saved = cpu;
     uint32_t draw = rt_callback(GAME_RANDOM, 1, range);
     if (rt_unwinding) return;
     cpu = saved;
     if (draw) return;
-    wr16(g_mem, np + NP_POTENTIAL, potential + 1);
+    if (!full) wr16(g_mem, np + NP_POTENTIAL, potential + 1);
     uint32_t ability = rd16(g_mem, np + NP_ABILITY);
     if (ability <= potential) wr16(g_mem, np + NP_ABILITY, ability + 1);
 }

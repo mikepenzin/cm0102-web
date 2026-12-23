@@ -13,6 +13,8 @@ regens get short (common) names; the regen fixes and Tapani's regen code; your o
 
 ## How it would work in the Bosman Edition
 
+**Built** (22 December 2026): `makeyourpotential200` as the rule option `manager_potential_200`. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 New-game settings (the pregen count is read at Start new game). The name fix for Brazil could be for everyone
 (long names cut on screens). `makeyourpotential200` is a cheat for the player's own manager: Max's call.
 

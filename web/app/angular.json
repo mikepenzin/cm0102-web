@@ -24,7 +24,7 @@
             "optimization": true,
             "inlineStyleLanguage": "scss",
             "define": { "CM_BUILD": "'dev'" },
-            "externalDependencies": ["/i18n.js"]
+            "externalDependencies": ["/career.js", "/i18n.js", "/review.js"]
           },
           "configurations": {
             "check": {

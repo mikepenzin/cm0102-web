@@ -12,6 +12,8 @@ Removes or loosens the limits on foreign and non-EU players: in the match squad,
 
 ## How it would work in the Bosman Edition
 
+**Built** (22 December 2026): rule options `no_foreign_limits_in` (one nation, or the EU) and `basque_clubs_any_player`; everywhere: `no_foreign_limits`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 The match squad limit and the signing caps are rules of each nation (docs/research/2026-10-16-sweep-rulebooks.md:
 the restriction record byte +5, TRANSFER_RULES +0x13 and +0x14; src/recomp_rt/win/foreign.c). Where the game decides
 a work permit was not traced yet. A "no foreign limits" setting would be a new-game setting that writes those values.

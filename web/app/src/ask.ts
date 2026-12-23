@@ -9,6 +9,7 @@ export interface Question {
   text?: string;
   yes: string;
   no: string;
+  danger?: boolean;                      // yes takes something away: its button is red, not the green of a yes
 }
 
 @Component({
@@ -16,6 +17,8 @@ export interface Question {
   imports: [MatDialogClose],
   styles: `
     :host { display: block; padding: 18px 20px 16px; }
+    #cm-ask-text { white-space: pre-line; }
+    .danger { color: var(--bad); border-color: var(--bad); }
   `,
   template: `
     <h2 id="cm-ask-title">{{ q.title }}</h2>
@@ -23,7 +26,7 @@ export interface Question {
     <div class="row">
       <span class="spacer"></span>
       <button type="button" id="cm-ask-no" [mat-dialog-close]="false">{{ q.no }}</button>
-      <button type="button" id="cm-ask-yes" class="primary" [mat-dialog-close]="true">{{ q.yes }}</button>
+      <button type="button" id="cm-ask-yes" [class.primary]="!q.danger" [class.danger]="q.danger" [mat-dialog-close]="true">{{ q.yes }}</button>
     </div>
   `,
 })
@@ -37,7 +40,7 @@ export function injectAsk(): (q: Question) => Promise<boolean> {
     if (screen.destroyed) { answer(false); return; }   // asked after an await, and the player has left the screen
     // autoFocus 'dialog': no button is outlined before the player does anything (web/README.md, "Focus").
     const ref = dialogs.open(Ask, { data: q, autoFocus: 'dialog', role: 'alertdialog', ariaLabelledBy: 'cm-ask-title',
-      ariaDescribedBy: q.text ? 'cm-ask-text' : null, maxWidth: 'calc(100vw - 32px)' });
+      ariaDescribedBy: q.text ? 'cm-ask-text' : null, maxWidth: 'min(420px, calc(100vw - 32px))' });
     const off = screen.onDestroy(() => ref.close(false));
     ref.afterClosed().subscribe((yes) => { off(); answer(yes === true); });
   });

@@ -60,17 +60,19 @@ export function priceText(price) {
 
 // A count with its noun: forms { one, other } in English; the table keeps the language's plural categories under the
 // English one-form ({ one, few, many, other }, as Intl.PluralRules names them). {n} is the count.
+const rules = new Map();                                        // a language's: slow to make, and a list asks for many
+const category = (code, count) => { if (!rules.has(code)) rules.set(code, new Intl.PluralRules(code)); return rules.get(code).select(count); };
 export function tn(count, forms, vars = {}) {
   const all = { ...vars, n: count };
   const entry = table[forms.one];
   if (entry && typeof entry === 'object') {
     let cat = 'other';
-    try { cat = new Intl.PluralRules(lang).select(count); } catch { /* the language's rules unknown: other */ }
+    try { cat = category(lang, count); } catch { /* the language's rules unknown: other */ }
     const s = entry[cat] ?? entry.other;
     if (s) return fill(s, all);
   }
   let cat = 'other';
-  try { cat = new Intl.PluralRules('en').select(count); } catch { /* other */ }
+  try { cat = category('en', count); } catch { /* other */ }
   return fill(cat === 'one' ? forms.one : forms.other, all);
 }
 
