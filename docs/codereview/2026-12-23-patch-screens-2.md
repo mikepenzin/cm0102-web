@@ -28,6 +28,15 @@ It contains claude/patch-screens-1b 4eeabe65 and main 385e8f76. First handed in 
 - Severity: P3. Off by default, and nothing is lost by turning it off. How sure: run.
 - Fix: in Goals and Form the column of the value has room to give (a number of two digits). For the scores a smaller font for a name that does not fit, or the short name. If neither is worth it, one line in the note.
 
+### Fix agent answer
+
+Fixed in claude/patch-screens-2 48886a74 (the fix is 3277ab37; the head also has origin/main 7524670b... merged in).
+
+- Tactics (columns.c): the weights now add up to the list's 330 classic pixels, and the value columns gave room to the names: 166 in Goals and Average Rating, 160 in Form, 118 in the instructions, 109 in Match Rating. A name that still does not fit is shortened as the comparison does it: "Giovanni Van Bronckhorst" in Goals, "G. Van Bronckhorst" in Form, "Van Bronckhorst" in Passing. With the option on this holds in Condition too, where main leaves the surname out. The positions of Match Rating have 72 pixels; "D/AM/F LC" measures 58. I did not see that view during a match again.
+- Scores in the middle (scoreboard.c): a club's name takes the largest font that fits its box, from the original's 7 down to 3: "San Jose Earthquakes" 5, "Rushden & Diamonds" stays large.
+- Checks: tactics_positions_run.py picks Van Bronckhorst and looks for his surname in five views: 5 fail on 38c22e3f's engine, all pass now. The choice of the font has a unit test (tests/compare). A past match with such a club could not be reached from start.sav or the September save, so those names were seen on screen by a temporary build that wrote them into the boxes; it is not in the branch.
+- middle_scores_run.py now allows a difference in LAYOUT_PARTS, as tactics_positions_run.py does. In widescreen transfer.dat differed in three saves of ten, one of them with the option off in the build before this fix. All other parts were equal every time.
+
 ## Small points (no answer needed)
 
 - Stars together with the hidden attributes column were of two sizes and hard to read in 33cdd3a1. Fixed in 6ebb5a33 before this was written; looked at in both modes.
