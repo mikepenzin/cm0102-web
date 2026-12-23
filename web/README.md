@@ -1182,6 +1182,24 @@ running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
 
+The game removes retired players from the save (0x7a59e0, docs/research/2026-11-26-condition-retirement-fields.md), so an
+old season's squad can be incomplete. `Career.unsureOf` compares the players' league goals with the club's in its
+matches of that league, when the save has them all (play-off goals are a player's league goals, and not in the table;
+review C263), else in the final table: up to 3 more of the club's are own goals; with more, the review says under the facts that the player of the season
+and the biggest signing and sale are not certain, and beside the top scorer, when a player who is gone could have scored
+as many, how many of the goals were found. The names stay. The picture and the text give only numbers that are true
+("scored 20 goals"), so they are as before.
+
+Two leagues finished in one season at two clubs (one that ends in November, then one that ends in May) are two seasons of
+that year, each with its own Review, in the list, the year card and the year ledger. For one club a season counts once,
+its first finish. The career's first season (the ledger's and the year card's key) stays the one finished first.
+
+**Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
+editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
+the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that
+year against the row's other finalist; of several, one whose last match the row's winner did not lose, the earliest; with
+none against the finalist, the year's only run, else the last. So a cup stays in its season however late the save is read.
+
 **Share** goes as a song does from Spotify: the text with a link, and the app it goes to (WhatsApp, X, Discord,
 iMessage, Reddit) shows the picture as the link's preview (`shares.mjs`). The page sends the picture (JPEG) with its
 title and text once for a season and a language (`POST /api/shares`); the link `/s/<id>` is a small page with the
@@ -2869,6 +2887,21 @@ every season of the saves: a season finished in 2026 and one in 2024 look the sa
 a small ledger, so that next December's story counts only what a player achieved that year. No feature of its own: it
 shows nothing and takes nothing (no `features.js` key; the story that reads it will be one).
 
+- **Two careers of one name:** the key is the manager and the first season's year and club, which two careers can share.
+  `Career.mark` (8 hex digits, from the first finished season and its row in the final table) tells them apart: the career
+  that has the key carries it in `m`, another gets the key `<key>~<mark>`. A page or a server from before the marks (22
+  December 2026) keeps both and drops `m`, which the next look puts back. A ledger from before: the entry stays whole with
+  the career whose first season ended in the place kept there, with matches that can hold the club's row in that final table
+  (`keyIn`; when neither tells, the first read, and a whole read that shows it wrong gives the entry back); the other career
+  gets its own entry with the days its seasons had (`takeOldDays`, at this browser's first look and first merge with the
+  cloud), and a season both entries hold counts once (`careersOfYear`). A career with no finished season has no mark and
+  goes by the key. The light read takes the clubs' league rows for it (`club history.dat`, `club league history.tmp`).
+  A first season played again from an older save is another career, as in the Career diary. `o: 1` on a season: a save of
+  that career has it, so it is its own; one without it may be the other career's (review C258). In a merge, a career with a mark
+  goes to its own key when the entry it meets there has no mark and surely another first season; of two seasons that are
+  surely two (`another`) the career's own whole one stays, never the earlier day's; and a whole read of a career takes the
+  place of facts that another career has as its own (`isOthers`). `careersOfYear` leaves out what an entry holds of a
+  career that has it itself.
 - **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
   career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
   finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of
@@ -2881,7 +2914,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   running game, on any device. A look records a new season with its day and what the light read has (year, club,
   league, place), marked `p: 1`. Its whole facts are filled (`fill`) when the player opens the year card (its careers,
   `mountYearCard` `onCareers`) or a Season review (its career, `mountReview` `onCareer`: only its seasons without facts
-  are reviewed), which read the save anyway; the day stays the first seen. A season whose save goes before that keeps
+  are reviewed), which read the save anyway; the day stays the first seen. After a Season review it goes one season at a
+  time and gives way to the page in between (`fillFrom`; the players of all the seasons in one pass, in slices of 12 ms,
+  `Career.readPeople`): 30 seasons of a made-up save of 60,000 players held the page for 526 ms in one go before, 16 ms
+  at most now. A change of account stops it; the seasons done stay in their account's ledger. A season whose save goes before that keeps
   only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
   at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
   side.
@@ -2890,6 +2926,17 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   MB compressed in an England game by 2011, docs/research/2026-12-07-save-size.md). Not measured on a 448 MB save (none
   in this session); the whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
   fixtures) happens only when the player asks.
+- **Facts read too early, or with a cup in the wrong season:** a season's whole facts are not the last word. A later whole
+  read of the same season (same league and place, a record with at least as much in every column) adds what is new: the
+  record, the trophies, a bigger win, defeat or fee; the players stay from the read that had them, and the day stays. A cup
+  kept in the wrong season (read before `Career.trophies` was corrected, review C230) moves when the career is surely the
+  same (its mark), every league match of the season is in the save (`review().full`), the records are equal, and the
+  season before or after at the same club gains the cup by it (or the next one along seasons in a row that had it), one
+  gain for one cup; else it stays. A cup kept twice (the season before or after has it by today's rule) goes from the season
+  that did not have it, when besides that the save places every final of the club in that cup in those years by a match of its
+  own (`Career.unplaced`; review C259). `v` on an entry: the cups moved away from it. `t` on an entry: 2, its trophies are placed by
+  that rule; 1, read since, but not surely. A page or server from before drops `t` and `v`; the merge with it settles. `fillFrom`
+  reads a kept season again only when it has no `t`, or the save now has more of its matches (`wantsRead`, `gamesOf`).
 - **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
   after the last save (`soon()`, from the saves' watcher in loader.js: a debounce, each save moves it, review C97), and
   when the year card opens. Every look first waits while the game writes a save (breadcrumb.js `crumbs.saving()`, the
@@ -3057,7 +3104,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
-  after the save is deleted; an iPhone that asks before the heavy read; forty careers and sixty seasons, in German too.
+  after the save is deleted; two clubs in one season; an iPhone that asks before the heavy read, and what Delete of a save
+  says before and after it; no room for a note, a save that can't be read brought back; Delete account at the start box, in a
+  tab beside the game and after a failed start; forty careers and sixty seasons, in German too.
+- `NODE_PATH=$(npm root -g) node web/test/careers-account-check.mjs` (the same build): the diary in the account, with the
+  real server and the stand-ins of Google and the store: a career and its notes between a computer and a phone, Delete
+  account with the phone still open and writing, and the same Google account made anew.
 - `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
   a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
   season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's

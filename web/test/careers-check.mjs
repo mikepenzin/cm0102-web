@@ -303,7 +303,95 @@ const deleted = (how) => { const made = madeUp(); return inPage(LAPTOP, { label:
 }); };
 
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+// Two finishes in one season, each at another club: two seasons, and each button opens its own club's.
+const twoClubs = await builtSave({ date: [2003, 200], clubs: ['Harbour City', 'Bury', 'York City'], comps: [[LEAGUE, 'English Second Division'], [LEAGUE + 1, 'Spanish First Division']],
+  managers: [{ first: 'Anna', second: 'Testa', club: BURY, finishes: [[2002, 125, HARBOUR, LEAGUE, 3], [2002, 131, BURY, LEAGUE + 1, 2], [2003, 130, BURY, LEAGUE + 1, 1]] }],
+  tables: [[2001, LEAGUE, HARBOUR, 3, 2, 0, 1, 1, 1, 3, 1], [2001, LEAGUE + 1, BURY, 2, 2, 1, 1, 0, 3, 1, 4], [2002, LEAGUE + 1, BURY, 1, 2, 2, 0, 0, 4, 0, 6]],
+  matches: [[LEAGUE, HARBOUR, YORK, 0, 2, 2001, 300], [LEAGUE + 1, BURY, YORK, 3, 1, 2001, 301], [LEAGUE + 1, BURY, YORK, 4, 0, 2002, 300]] });
+const two = () => inPage(LAPTOP, { label: 'two clubs in one season', saves: { 'Two clubs.sav': twoClubs } }, async ({ p, logs }) => {
+  await openTab(p);
+  await openAnna(p);
+  await until(p, () => document.querySelectorAll('#careers .sea .review').length === 3);
+  const rows = await p.locator('#careers .sea').evaluateAll((l) => l.map((s) => `${s.querySelector('.fin').textContent.split(' · ')[1].trim()} ${s.querySelector('.year').textContent.trim()}`)), opened = [];
+  check('both seasons of one year are there', rows.length === 3 && rows.filter((r) => r.endsWith('2001/02')).length === 2, rows);
+  for (let i = 0; i < rows.length; i++) {
+    await p.locator('#careers .sea').nth(i).locator('.review').click();
+    await p.waitForSelector('#review[open] .rv-big');
+    opened.push((await text(p, '#review .rv-big')).trim());
+    await p.keyboard.press('Escape');
+    await until(p, () => !document.querySelector('#review[open]'));
+  }
+  check('and each button opens its own club\'s season', opened.length === 3 && opened.join() === rows.join(), { rows, opened, logs: logs.filter((l) => /review/.test(l)) });
+  // The same from the save's own row: Season review's list.
+  await p.click('#tab-saves');
+  await p.click('#saves-list tr:has-text("Two clubs.sav") button[data-more]');
+  await p.locator('#saves-list tr:has-text("Two clubs.sav") button', { hasText: 'Season review' }).click();
+  await p.waitForSelector('#review[open] [data-review-year]');
+  const clubs = [];
+  for (let i = 0; i < 3; i++) {
+    await p.locator('#review [data-review-year]').nth(i).click();
+    await p.waitForSelector('#review .rv-big');
+    clubs.push((await text(p, '#review .rv-big')).trim());
+    await p.locator('#review [data-review-back]').first().click();
+    await p.waitForSelector('#review [data-review-year]');
+  }
+  check('Season review\'s own list too', clubs.slice().sort().join() === rows.slice().sort().join(), clubs);
+});
+
+const openAnna = (p) => p.locator('#careers .car', { hasText: 'Anna Testa' }).locator('.act button').first().click();
+const empty = () => inPage(PHONE, { label: 'nothing yet', cloud: cloudOf() }, async ({ p }) => {
+  await openTab(p);
+  check('nothing yet: when a career comes in', await until(p, () => /No careers yet[\s\S]*when its first season ends/.test(document.querySelector('#careers')?.innerText)), await text(p, '#careers'));
+});
+
+const phone = () => inPage(PHONE, { label: 'iPhone, a real save', stored: true, saves: { 'Harbour 2003.sav': real }, cloud: cloudOf() }, async ({ p }) => {
+  await openTab(p);
+  await until(p, () => document.querySelector('#careers')?.textContent.includes('Anna Testa'));
+  await openAnna(p);
+  check('iPhone with the game running: asked before the heavy read', await until(p, () => /Read this career's results and players\?\s*Save your game first/.test(document.querySelector('#careers .cd-box')?.innerText)) && /not read yet/.test(await text(p, '#careers')), await text(p, '#careers'));
+  await p.getByRole('button', { name: 'Read them' }).click();
+  check('and read after the yes', await until(p, () => /Top scorer: \w/.test(document.querySelector('#careers')?.textContent) && !document.querySelector('#careers .cd-box')), await text(p, '#careers'));
+});
+
+// A phone: the whole panel scrolls, the tabs with it, and Close stays; with the on-screen keyboard open (made up here: the
+// visible part gets smaller, the page does not) Save note is above it, for the last season too.
+const typing = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPhone, a note', made, cloud: cloudOf() }, async ({ p }) => {
+  await openTab(p);
+  await openCareer(p, made.tom.rec.id);
+  const at = await p.evaluate(() => { const d = document.getElementById('saves'), y = (s) => d.querySelector(s).getBoundingClientRect(); d.scrollTo(0, 400);
+    return { tabs: y('.tabs').bottom, name: y('cd-career .big').top, dialog: d.getBoundingClientRect().top, close: y('#saves-close').bottom, high: innerHeight }; });
+  check('iPhone: the whole panel scrolls: the tabs go, the name and Close stay', at.tabs < 0 && at.name >= at.dialog && at.name < at.dialog + 60 && at.close < at.high, at);
+  await p.locator('#careers cd-note').last().locator('.link').click();
+  await p.waitForSelector('#careers textarea:focus');
+  const keyboard = (px) => p.evaluate((k) => { Object.defineProperty(window.visualViewport, 'height', { get: () => innerHeight - k, configurable: true }); window.visualViewport.dispatchEvent(new Event('resize')); }, px);
+  await keyboard(336);
+  const save = await p.evaluate(() => { const r = document.querySelector('#careers cd-note .primary').getBoundingClientRect(), hit = document.elementFromPoint(r.left + 10, r.top + r.height / 2); return { bottom: r.bottom, keyboard: visualViewport.height, seen: hit?.closest('button')?.className }; });
+  check('iPhone with the keyboard open: Save note is above it and in view', save.bottom <= save.keyboard && save.seen === 'primary', save);
+  await p.locator('#careers textarea').fill('Typed on a phone.');
+  await p.locator('#careers cd-note .primary').click();
+  await keyboard(0);
+  check('the note is saved, and the panel is its old size', await until(p, () => /Typed on a phone\./.test(document.querySelector('#careers').textContent) && !document.querySelector('#careers textarea') && !document.getElementById('saves').style.maxHeight), await text(p, '#careers'));
+}); };
+
+// Forty careers with long names, sixty seasons, in the longest language too.
+const many = (label, dev, lang) => { const made = madeUp({ many: 37 }), sixty = long(60); made.careers.push(sixty.rec); return inPage(dev, { label, made, lang, cloud: cloudOf() }, async ({ p }) => {
+  await openTab(p);
+  await until(p, () => document.querySelectorAll('#careers .car').length === 41);      // drawn a few at a time
+  check(`${label}: forty careers and one, nothing sticks out`, (await p.locator('#careers .car').count()) === 41 && (await sideways(p)).length === 0, await sideways(p));
+  const small = await p.$$eval('#careers .car button', (bs) => bs.map((b) => b.getBoundingClientRect()).filter((r) => r.height < 32 || r.width < 32).length);
+  check(`${label}: its buttons are large enough`, small === 0, small);
+  await openCareer(p, sixty.rec.id);
+  check(`${label}: sixty seasons, nothing sticks out`, (await p.locator('#careers .sea').count()) === 60 && (await sideways(p)).length === 0, await sideways(p));
+  await p.click('#cd-tab-hall');
+  await p.waitForSelector('cd-hall li');
+  check(`${label}: its hall of fame, nothing sticks out`, (await p.locator('cd-hall li').count()) > 3 && (await sideways(p)).length === 0, [await p.locator('cd-hall li').count(), ...await sideways(p)]);
+  await p.click('#cd-share');
+  await p.waitForSelector('cd-picture canvas');
+  check(`${label}: its picture, nothing sticks out`, (await sideways(p)).length === 0, await sideways(p));
+}); };
+
+// Three at a time: each part has its own browser context.
+const parts = [legend, save, two, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();
