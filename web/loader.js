@@ -40,7 +40,7 @@ import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
-import { mountVisitMark, newGameStops } from './lastvisit.js';
+import { createLastNote, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -127,7 +127,8 @@ let progress = null;                                   // the game's long jobs i
 // The sudden stops in a row while a new game is made (lastvisit.js, newGameStops): the count starts again once a new
 // game is made.
 const newGameCount = newGameStops({ storage: (() => { try { return localStorage; } catch { return null; } })() });
-const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })(),
+const lastNote = createLastNote();                      // where the last visit was last, kept through a kill of the browser
+const visit = mountVisitMark({ note: lastNote, storage: (() => { try { return localStorage; } catch { return null; } })(),
   onNewGameMade: () => { newGameCount.made(); log('page: the new game is made: the count of new-game stops starts again'); },
   scrub: (tail) => withoutNames(tail, namesIn(window.Module?.FS)) });   // the next visit's automatic report (review C70)
 // The game's steps of a new game (its first one starts the new game, the end of the last is made + 2 minutes). A load
@@ -3219,14 +3220,16 @@ async function start() {
   // problem repeatedly occurred"). The player hears it before the next start, the log and the statistics have it.
   // A mark of a tab that plays now is no sudden stop: it is read only when no tab holds the game (a closed tab's lock goes
   // with it).
+  const wasLast = await lastNote.last();              // before the question below: a tab that begins meanwhile has its own mark
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
-  const lastStop = otherPlays ? null : visit.takeLastStop();
+  const lastStop = otherPlays ? null : visit.takeLastStop(wasLast);
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
   // The phone says nothing to the page: an Android phone's visit that was in the background is told in plain words (the
-  // report still goes, as before).
-  if (closedInBackground(lastStop)) {
+  // report still goes, as before). Not where only the last note knows it (byNote): the browser itself was killed seconds
+  // after, most often by the player who swiped it away.
+  if (closedInBackground(lastStop) && !lastStop.byNote) {
     log('page: the last visit was in the background when it stopped: the phone probably closed the game to free memory (Android)');
     warnings.unshift(() => t('Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.'));
   }
