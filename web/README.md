@@ -1137,6 +1137,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
 | `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
 | `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
+| `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "the hall of fame: games, goals and ratings") |
 | `plain-pc-download` | Saved games: a save's ⋯ menu, Download for the PC game (without the Bosman Edition) | CI | `test/review-check.mjs` ("open: a save's ⋯ has Download for the PC game, no badge", "open: the copy has a fixtures part a year and no merged part") |
 | `user-files` | Saved games: the tabs Training, Searches and Printouts | CI | `test/userfiles-check.mjs` ("Training: the list of the folder training, with the Early access badge (it is there)", "open: the tab and its list, no badge, no locked line") |
 | `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/uncap_run.py` ("on: values above 20, each in blue"; prematch.sav) |
@@ -1258,6 +1259,34 @@ docs/superpowers/specs/2026-12-03-season-review-design.md.
 A save with no finished season shows the button dimmed (aria-disabled): a press says why. To know it, the page reads a
 few MB of each save once (`hasSeasonReview`: the header, the tables and the staff history) and keeps the answer in this
 browser (`cm0102-review-known`, by name, size and time). A feature in early access, `season-review`.
+
+## The Career diary (Careers)
+
+Saved games' second tab, **Careers**: every career the player has as a manager, season by season, kept also when its save is
+deleted. features.js `career-diary`, Club Legends first. The design, with every rule and why:
+`docs/superpowers/specs/2026-12-22-career-diary-design.md`.
+
+- **Who does what:** `diary.js` the career as a record, its merging and its view; `savepieces.js` and `diaryworker.js` read a
+  save in pieces; `diarystore.js` the browser's IndexedDB (`cm0102-diary`); `diarybook.js` the diary of the page (looks at
+  the saves, notes, removing, the account's copy); `diarycard.js` the picture; `careers.mjs` and `careerfiles.mjs` the server.
+  The screen is Angular: `web/app/src/careers/` (`careers.ts` the tab, `list.ts`, `career.ts`, `note.ts`, `hall.ts`,
+  `picture.ts`, and `words.ts`, which alone makes sentences of the diary's facts).
+- **In the page** (`loader.js`): `createDiary` once the game's files are there; `diaryFollows` gives it the account at each
+  change. With no answer of `/api/me` (offline) it is the account of the last visit (`cm0102-diary-who`); with none kept the
+  diary stays shut and the tab says why. While the feature is locked nothing is looked at, asked or kept.
+- **When it reads:** a while after the start and after each save, and when the tab opens. The players of a season are read
+  when its career is opened; on an iPhone or iPad with the game running only after "Read them".
+- **What isn't certain says so** on the screen: results that may have changed since, a top scorer with goals missing, a season
+  whose save went before its players were read.
+- **Season review** opens from a season (`review.js` `open(name, { place, year })`): the diary's `place` counts from the last
+  manager, `Career.managerAt` gives the review's number.
+- **The copy in the account** (Cloud Saves) needs `CM_DIARY_SYNC=on` on the server; off, the tab says that the diary is only in
+  this browser for now. Delete account clears the diary of this browser too (`mountAccount` `onDeleted`).
+- **On a phone** the whole panel scrolls (index.html, "Careers on a phone"), and `keyboard.ts` keeps Save note above the
+  on-screen keyboard, which on an iPhone covers the page and does not make it smaller.
+- **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`; the component tests `careers.spec.ts`; in
+  the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
+  `test/careers-site.mjs`.
 
 ## The Scout
 
@@ -3143,9 +3172,18 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   of Saved games: Use (through settings.txt and through the runtime call), Download, Upload of a zip and of the 20
   files, Delete. The cloud check adds a data set uploaded on one device that comes to the other.
 - `NODE_PATH=$(npm root -g) node web/test/userfiles-check.mjs [screenshot folder]`: the tabs Training, Searches and
-  Printouts of Saved games (early access `user-files`): the six tabs, Saves first; each list, Upload with its refusals and
+  Printouts of Saved games (early access `user-files`): the seven tabs, Saves first; each list, Upload with its refusals and
   a search's password, Download, Delete; Download all's three folders; a zip's training/ through Upload a save; the
   locked line (signed in and signed out), the open tabs without the badge; a phone in English and French.
+- `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
+  made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
+  a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
+  after the save is deleted; two clubs in one season, and the two halves of one; an iPhone that asks before the heavy read, and what Delete of a save
+  says before and after it; no room for a note, a save that can't be read brought back; Delete account at the start box, in a
+  tab beside the game and after a failed start; forty careers and sixty seasons, in German too.
+- `NODE_PATH=$(npm root -g) node web/test/careers-account-check.mjs` (the same build): the diary in the account, with the
+  real server and the stand-ins of Google and the store: a career and its notes between a computer and a phone, Delete
+  account with the phone still open and writing, and the same Google account made anew.
 - `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
   a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
   season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's

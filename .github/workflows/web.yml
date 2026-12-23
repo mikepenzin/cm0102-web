@@ -79,9 +79,9 @@ jobs:
           - name: page check
             timeout: 30
             checks: page-check.cjs
-          - name: Angular screens, christmas, phone host, invite card
+          - name: Angular screens, careers, christmas, phone host, invite card
             timeout: 20
-            checks: app-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs careers-check.mjs careers-account-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
           - name: cloud and draw
             timeout: 20
             checks: cloud-check.mjs draw-check.mjs

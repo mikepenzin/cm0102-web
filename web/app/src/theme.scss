@@ -55,7 +55,8 @@
   --mat-menu-item-hover-state-layer-color: var(--raised-hi);
   --mat-menu-item-focus-state-layer-color: var(--raised-hi);
   .mat-mdc-menu-panel { border: 1px solid var(--line-hi); }
-  .mat-mdc-menu-item { min-height: 36px; border-radius: 0; }
+  .mat-mdc-menu-item { height: auto; min-height: 36px; border-radius: 0; }
+  .mat-mdc-menu-item.danger { --mat-menu-item-label-text-color: var(--bad); }
   .mat-mdc-menu-item:active:not(:disabled) { transform: none; }
 
   // Questions (ask.ts): our dialog's frame. Its contents are the page's own h2, p and buttons.

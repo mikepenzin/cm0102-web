@@ -38,6 +38,7 @@
       for (const p of [...files.keys(), ...dirs]) if (p.startsWith(`${dir}/`)) names.add(p.slice(dir.length + 1).split('/')[0]);
       return [...names];
     },
+    utime(path, atime, mtime) { files.get(path).mtime = new Date(mtime); },
     stat(path) {
       if (files.has(path)) return { mode: FILE, size: files.get(path).size, mtime: files.get(path).mtime };
       if (dirs.has(path)) return { mode: DIR, size: 0, mtime: new Date(0) };

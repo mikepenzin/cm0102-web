@@ -72,6 +72,7 @@ export function accountTag(email) {
 const ICON = {
   'squad-hub': '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14 8 2 2"/>',
   saves: '<path d="M12 4v10m0 0-3.5-3.5M12 14l3.5-3.5M5 17v1.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V17"/>',
+  careers: '<path d="M6 4h12v16l-6-3.5L6 20V4Z"/><path d="M9.5 9h5M9.5 12.5h5"/>',
   options: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
   patches: '<path d="M5 7h14M5 12h14M5 17h9"/><circle cx="17.5" cy="17" r="2"/>',
   colours: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><circle cx="12" cy="16" r="3"/>',

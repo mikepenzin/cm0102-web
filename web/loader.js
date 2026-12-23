@@ -62,6 +62,9 @@ import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, set
 import { PRETEND_DAYS, cardOn } from './christmas.js';
 import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
 import { accountGate, createYearLedger } from './yearbook.js';
+import { createDiary } from './diarybook.js';
+import { eraseDiary, eraseLeft } from './diarystore.js';
+import { createCareerShare } from './diarycard.js';
 import { mountSnow } from './snow.js';
 
 const $ = (id) => document.getElementById(id);
@@ -689,7 +692,7 @@ const backToGame = () => { if (!document.querySelector('dialog[open]') && docume
 $('bar').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#kbd-open')) setTimeout(backToGame); });
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', backToGame);
 $('help-open').onclick = () => openModal($('help'));
-// Saved games in tabs (index.html): Saves, Tactics, Training, Searches, Printouts, Databases. The tab chosen stays for the visit.
+// Saved games in tabs (index.html): Saves, Careers, Tactics, Training, Searches, Printouts, Databases. The tab chosen stays for the visit.
 function showSavesTab(tab) {
   const d = $('saves');
   d.dataset.tab = tab;
@@ -697,7 +700,9 @@ function showSavesTab(tab) {
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     b.tabIndex = b.dataset.tab === tab ? 0 : -1;       // one stop in the Tab order; the arrows go between the tabs
   }
+  if (tab === 'careers') openCareers(); else closeCareers();
 }
+let openCareers = () => {}, closeCareers = () => {};   // the Angular screen of that tab, once the page's account is there (below)
 showSavesTab('saves');
 $('saves-open').addEventListener('click', () => showSavesTab('saves'));     // Saved games opens on the saves
 $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showSavesTab(b.dataset.tab); });
@@ -705,7 +710,7 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 
 // ---- The account and the cloud saves (account.js). ----
 
-const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
+const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; }, onDeleted: (id) => forgetDiary(id) });
 // After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
@@ -724,7 +729,8 @@ const featureAccess = (key) => {
 };
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
-const appPage = { log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
+const appPage = { get careers() { return careersPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
@@ -733,6 +739,33 @@ const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, get: (u
 // New version before the engine runs (an Angular screen offers it there too): nothing to store, the page loads again. The
 // set-up after the start puts its own in this place.
 $('update').onclick = () => { leaving = true; location.reload(); };
+openCareers = () => { if (careersPart && !$('careers').querySelector('.cm-app')) appScreens.open('careers', { host: $('careers') }); };
+closeCareers = () => appScreens.close($('careers'));
+// Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in
+// this browser; with neither the diary stays shut: a player who is signed in must not find a second one.
+const DIARY_WHO = 'cm0102-diary-who';
+let diaryAt = '';
+// Delete account: its diary goes from this browser in every state of the page, also with no diary made yet (diarystore.js).
+async function forgetDiary(id) {
+  try { if (diaryWho() === id) localStorage.removeItem(DIARY_WHO); } catch { /* nothing kept */ }
+  diaryAt = '';
+  diary?.forget();
+  await eraseDiary(id, { log, tell: (gone) => { try { const c = new BroadcastChannel('cm0102-diary'); c.postMessage({ gone }); c.close(); } catch { /* no other tab hears it */ } } });
+}
+eraseLeft({ log }).catch((err) => log(`page: career diary: ${err?.message ?? err}`));
+const diaryLocked = () => featureAccess('career-diary').state === 'locked';
+const diaryWho = () => { try { return localStorage.getItem(DIARY_WHO); } catch { return null; } };
+function diaryFollows() {
+  if (!diary) return;
+  const user = account.me?.user, id = account.me ? user?.id ?? null : diaryWho();
+  if (!account.me && !id) return;
+  const locked = diaryLocked(), at = JSON.stringify([id, user?.cloud, user?.since, locked]);
+  if (at === diaryAt) return;
+  diaryAt = at;
+  if (account.me) try { if (locked) localStorage.removeItem(DIARY_WHO); else localStorage.setItem(DIARY_WHO, id ?? 'guest'); } catch { /* not kept */ }
+  diary.setAccount(id === 'guest' ? null : id, { cloud: Boolean(user?.cloud), since: user?.since ?? null });
+  diary.soon();
+}
 // Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
 // there are a feature in early access (features.js 'game-options').
 // The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
@@ -1115,7 +1148,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
   showMe: (where) => {
     log(`page: what's new: Show me ${where}`);
     const help = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
-    ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
+    ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), careers: () => { $('saves-open').click(); showSavesTab('careers'); }, options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
       online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), 'my-reports': () => help('help-myreports'), yearcard: openYearCard })[where]?.();
   } });
@@ -2333,6 +2366,7 @@ function runEngine(files, info) {
           sync();
           cloudAfterSave();
           yearLedger?.soon();                          // the year ledger looks a while later (yearbook.js)
+          diary?.soon();                               // and the Career diary (diarybook.js)
         }
         seen = now;
       }, 2000);
@@ -2347,6 +2381,15 @@ function runEngine(files, info) {
         onCareer: (career) => yearLedger?.fillFrom(career),     // the year ledger's facts of its seasons (yearbook.js)
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => review.redraw());
+      // The Career diary (diarybook.js) and its screen, the tab Careers of Saved games (web/app/src/careers/): early access
+      // 'career-diary'. While it is locked nothing is looked at, asked or kept.
+      diary = createDiary({ FS, dir: SAVE_DIR, log, saving: () => crumbs.saving(), phone: () => appleMobile() !== null, running: () => running,
+        allowed: () => (account.me ? !diaryLocked() : diaryWho() !== null),
+        channel: typeof BroadcastChannel === 'function' ? new BroadcastChannel('cm0102-diary') : null });
+      careersPart = { diary, share: createCareerShare({ log, toast }), openReview: ({ save, place, year, club, half }) => review.open(save, { place, year, club, half }) };
+      $('careers').hidden = false;
+      account.ready.then(diaryFollows);
+      account.onAccountChange(diaryFollows);
       const editor = mountEditor({ openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
@@ -2398,7 +2441,8 @@ function runEngine(files, info) {
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
-        userFiles: () => featureAccess('user-files').state !== 'locked' });
+        userFiles: () => featureAccess('user-files').state !== 'locked',
+        keepCareer: (name) => (diary && !diaryLocked() ? diary.keepWhole(name) : null) });
       account.onAccountChange(() => savesPanel.redraw());
       mountTacticsPanel({ FS, sync, log, cloud: () => tacticSync });
       // Training, Searches and Printouts of Saved games (userfiles.js): early access 'user-files'.
