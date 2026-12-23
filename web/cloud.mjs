@@ -1150,7 +1150,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   let spooled = 0;
   // The writes of one file (a save, a data set), one after the other: the check that the cloud still has the version the
   // page knew and the write over it are two requests to the store, and another device's write between them would be lost
-  // unseen (docs/investigations/cloud-save-race.md). In this process only: a second machine has turns of its own.
+  // unseen (docs/investigations/cloud-save-race.md). In this process only: a second machine has turns of its own, and
+  // between two the store's condition on the write holds (writeSave).
   // Nothing in a turn may wait for the page: its request is read whole before (a phone that lost its connection halfway
   // would hold every later upload of the file, review C419).
   const turns = new Map();                   // key -> the last write's end
