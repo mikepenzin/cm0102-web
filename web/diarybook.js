@@ -59,7 +59,7 @@ const changed = (e, rec) => ({ etag: null, sent: 0, ...e, rec, rev: (e?.rev ?? 0
 export function createDiary({ FS, dir, log = () => {}, saving = () => false, phone = () => false, running = () => false, allowed = () => true,
   now = () => Date.now(), wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), setTimer = setTimeout, clearTimer = clearTimeout,
   every = setInterval, stopEvery = clearInterval, fetch = globalThis.fetch.bind(globalThis), queue = lookQueue, store = createDiaryStore({ log }), openReader = readerOf,
-  readBlob = readBlobOf, storedBlob = storedBlobOf, channel = null } = {}) {
+  readBlob = readBlobOf, storedBlob = storedBlobOf, channel = null, view: viewCareer = careerView } = {}) {
   let account, who = null, epoch = 0, entries = new Map(), looked = {}, drafts = new Map();
   let cloudOn = false, cloud = 'off', since = null, stuck = null, tooBig = false, reading = null, errors = [], timer = null, sendTimer = null;
   let known = () => {}, loaded = new Promise((r) => { known = r; }), looking = Promise.resolve(), syncing = null, syncAgain = false;
@@ -417,7 +417,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     if (!rec || isRemoved(rec)) return null;
     const chosen = tip ?? looked.chosen?.[id] ?? null, kept = views.get(rec);
     if (kept?.chosen === chosen) return kept.view;
-    const view = careerView(rec, chosen);
+    const view = viewCareer(rec, chosen);
     views.set(rec, { chosen, view });
     return view;
   }
@@ -561,9 +561,9 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       const seasons = v.seasons.map((s) => {
         if (s.gap) return s;
         const save = (here.find((h) => h.tip === v.tip && h.path.includes(s.key)) ?? here.find((h) => h.path.includes(s.key)))?.name ?? null;
-        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year);
-        // Season review shows one season a year, the first that finished (career.js seasons).
-        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year } : null,
+        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year && rec.s[k].club[0] === s.club.id);
+        // Season review shows a club's first finish of a year (career.js seasons).
+        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year, club: s.club.id } : null,
           draft: d ? { t: d.t, stale: d.base !== (rec.n[s.key]?.at ?? 0), ...(lost.has(`${id}/${s.key}`) ? { lost: lost.get(`${id}/${s.key}`) } : {}) } : null };
       });
       return { ...row(id, v, here), tip: v.tip, versions, seasons, hall: v.hall, best: v.best };

@@ -7,7 +7,7 @@ import { createDiary, LOOK_AFTER_MS } from '../diarybook.js';
 import { createDiaryStore, eraseDiary, eraseLeft } from '../diarystore.js';
 import { createLookQueue } from '../lookqueue.js';
 import { createYearLedger } from '../yearbook.js';
-import { cleanCareer, isRemoved, keyOf, MAX_CAREERS, sameFacts, setNote } from '../diary.js';
+import { careerView, cleanCareer, isRemoved, keyOf, MAX_CAREERS, sameFacts, setNote } from '../diary.js';
 import { careerOf, FA, look as placeOf, people, results, season } from './diary-fake.mjs';
 import { fakeIdb } from './idb-fake.mjs';
 import { memFS } from './memfs.mjs';
@@ -94,7 +94,7 @@ test('a look: a career from a save, kept in the browser, and there again at the 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id);
   assert.deepEqual([c.name, c.totals.seasons, c.save, c.seasons.map((s) => s.year)], ['Tom Hartley', 3, 'hartley.sav', [2003, 2002, 2001]]);
-  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003 });
+  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id });
   assert.equal(d.diary.status().cloud, 'off');
   const again = await device({ idb: d.idb }).start();
   assert.equal(again.diary.career(only(again).id).totals.cups, 1);
@@ -737,4 +737,24 @@ test('C316: a career whose save can not be read stays removed, and is no nameles
   d.now += 1000;
   await d.diary.bringBack(id);
   assert.deepEqual([only(d).totals.seasons, d.diary.removed()], [3, []]);
+});
+
+test('Season review opens for both of two leagues finished in one season at two clubs, and once for one club', async () => {
+  const d = await device().start(), a = season(2001), b = season(2002);
+  const other = { ...season(2002, { seed: 5 }), club: [77, 'Other Town'], fin: [2002, 300] }, half = { ...season(2002, { seed: 6 }), fin: [2003, 140] };
+  d.put('a.sav', [a, other, { ...b, fin: [2003, 120] }, half]);
+  await d.diary.refresh();
+  const c = d.diary.career(only(d).id), got = c.seasons.filter((s) => s.year === 2002).map((s) => [s.club.id, s.review?.club ?? null]);
+  assert.deepEqual(got.reverse(), [[77, 77], [b.club[0], b.club[0]], [b.club[0], null]]);
+});
+
+// Forty careers cost a slow phone a third of the tab's opening, when all are worked out before the first is drawn.
+test('the ids of the list come without working out a career; row(id) gives one, and list() them all in that order', async () => {
+  const d = await device().start(); let asked = 0;
+  for (const [place, who] of ['Ann One', 'Ben Two', 'Cat Three'].entries()) d.put(`${who}.sav`, three, { who, place });
+  await d.diary.refresh();
+  const again = await device({ idb: d.idb, view: (rec, tip) => { asked++; return careerView(rec, tip); } }).start(), ids = again.diary.ids();
+  assert.deepEqual([ids.length, asked], [3, 0]);
+  assert.deepEqual([again.diary.row(ids[0]).id, asked], [ids[0], 1]);
+  assert.deepEqual(again.diary.list().map((c) => c.id), ids);
 });
