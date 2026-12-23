@@ -1,6 +1,10 @@
 // The words for what the data calls in English (savedit.js, dataset.js): a player's attributes, their groups, and the
 // positions. In the page's language, built when they are shown, so another language shows at the next drawing.
-import { t } from './i18n.js';
+import { language, t } from './i18n.js';
+
+// Money as the game's English shows it (£5.3k, £1.2m), the number in the page's language.
+export const moneyText = (n) => new Intl.NumberFormat(language() === 'en' ? 'en-GB' : language(), { style: 'currency', currency: 'GBP', notation: 'compact',
+  currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(n);
 
 export const GROUPS = ['Technical', 'Mental', 'Physical', 'Goalkeeping', 'Hidden'];
 export const groupNames = () => ({ Technical: t('Technical'), Mental: t('Mental'), Physical: t('Physical'), Goalkeeping: t('Goalkeeping'), Hidden: t('Hidden') });
