@@ -838,6 +838,17 @@ splits inside a slice, names of functions not listed here.
     of eight. Both phases have a table and a finish, so they are read as two halves, and the title is the second one's. The
     rows of the groups of eight carry the first phase's results but count only their own 14 matches: the reader gives the
     matches of the results in the row, and counts the goals once.
+24. **Brazil** (found in a test game). A state championship ends by May, and its table and title have that same year; every
+    other league that ends in spring has the year before. So for Brazil's leagues a finish of spring 2002 is season 2002,
+    named "2002", from January to June, and the national league of 2002 follows it. Read as elsewhere, the finish of 2002
+    got the table of 2001. Some states (Bahia, Pernambuco) play two tables in one spring: two halves, in the order of the
+    manager's finishes. A half without a match (Bahia's big clubs join only for the second) is no season. The state's and
+    the national season share the players' records of the year, so neither names a top scorer (point 3).
+25. **A title or cup of the first year, by its final** (C262, refined). The national title of Brazil comes from play-offs after
+    the table: in the save's first year it counts when the club played more than the table's rounds and its last match was
+    the final against the other club of the only title of that year. In a short cup the finalists' own semi-finals, days
+    before, no longer hide the final. Two short cups of July 2001 are still left out (the German league cup, the FAI Super
+    Cup): their other matches are too close to tell. That is a gap, never a wrong trophy.
 
 ## Found on the way (today's features, not part of this work)
 

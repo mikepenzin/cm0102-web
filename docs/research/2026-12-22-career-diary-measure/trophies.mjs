@@ -21,7 +21,7 @@ for (const f of process.argv.slice(4)) {
     for (const [comp, won, x] of got) { const is = (z) => z.comp === comp && (z.first === club) === !!won && z.year >= x.y && z.year <= x.y + 1;
       // Its final is in the season, in the row's year: the game's row, or one of the database whose result came again.
       const met = (z) => is(z) && fx.some((m) => m.comp === comp && m.year === z.year && m.at >= x.from && m.at < x.to && [m.home, m.away].sort().join() === [z.first, z.second].sort().join());
-      const own2 = left.findIndex(met), twin = own2 < 0 && comp !== x.comp && rows.some((z) => z.db && met(z)), i = own2 >= 0 ? own2 : left.findIndex(is); if (twin) same++; else if (i < 0) wrong.push(`${p.name} ${won ? 'won' : 'lost'} ${c.compName(comp)} in ${x.y} (${x.pos}. of ${c.compName(x.comp)} ${x.fin.join('/')})`); else left.splice(i, 1); }
+      const own2 = left.findIndex(met), twin = own2 < 0 && rows.some((z) => z.db && met(z)), i = own2 >= 0 ? own2 : left.findIndex(is); if (twin) same++; else if (i < 0) wrong.push(`${p.name} ${won ? 'won' : 'lost'} ${c.compName(comp)} in ${x.y} (${x.pos}. of ${c.compName(x.comp)} ${x.fin.join('/')})`); else left.splice(i, 1); }
     for (const z of left) { const last = fx.filter((m) => m.comp === z.comp && [m.home, m.away].sort().join() === [z.first, z.second].sort().join()).at(-1);
       const w = last && p.seasons.find((x) => last.at >= x.from && last.at < x.to), own = p.seasons.some((x) => x.comp === z.comp); if (own && z.second === club) continue;   // second in the league: not a lost final
       if (w || !last) missed.push(`${p.name} ${z.first === club ? 'won' : 'lost'} ${c.compName(z.comp)} ${z.year} ${last ? `final ${last.year}/${last.day}` : 'no final match'}${own ? ' (own league)' : ''}`); }
