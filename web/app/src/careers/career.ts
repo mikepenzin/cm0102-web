@@ -75,7 +75,7 @@ import * as w from './words';
         <button type="button" role="tab" id="cd-tab-hall" aria-controls="cd-hall" [attr.aria-selected]="hall()" [tabIndex]="hall() ? 0 : -1" (click)="hall.set(true)">{{ t('Hall of fame') }}</button>
       </div>
       <span class="acts">
-        <button type="button" class="primary" id="cd-share" (click)="sharing.set(true)">{{ t('Share') }}</button>
+        @if (some()) { <button type="button" class="primary" id="cd-share" (click)="sharing.set(true)">{{ t('Share') }}</button> }
         @if (!c.newer) {
           <button type="button" class="dots" [matMenuTriggerFor]="more" [attr.aria-label]="t('More')"><span aria-hidden="true" data-raw>⋯</span></button>
           <mat-menu #more="matMenu"><ng-template matMenuContent><button mat-menu-item class="danger" (click)="remove.emit(c.id)">{{ t('Remove from the diary') }}</button></ng-template></mat-menu>
@@ -135,6 +135,8 @@ export class Career implements OnInit, OnDestroy {
 
   protected readonly shown = computed(() => { const v = this.career().versions.find((x) => x.shown); return v ? w.version(v) : ''; });
   protected readonly reviews = computed(() => this.account.access('season-review').state !== 'locked');
+  // A season for the picture: without one it has no years to name.
+  protected readonly some = computed(() => this.career().seasons.some((s) => !s.gap));
   // Something of this version is not read yet and still can be.
   private readonly toRead = computed(() => { const c = this.career(); return this.part().diary.toRead(c.id, c.tip) > 0; });
   protected readonly asking = computed(() => this.ask() && this.toRead());

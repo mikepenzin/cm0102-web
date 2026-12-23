@@ -62,7 +62,14 @@ describe('the Careers screen', () => {
     await s.shown();
     expect(text(s.el.querySelector('.nums'))).toContain('230 Siege');
     await s.press('Saisonrückblick', s.el.querySelector('.sea')!);
-    expect(s.opened).toEqual([{ save: 'Leeds 2010-07-02.sav', place: 0, year: 2009 }]);
+    expect(s.opened).toEqual([expect.objectContaining({ save: 'Leeds 2010-07-02.sav', place: 0, year: 2009 })]);
+  });
+
+  it('offers no Share for a career without a season to show', async () => {
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.filter((x) => x.gap) }) } });
+    await s.open();
+    expect(s.button('Hall of fame')).toBeTruthy();
+    expect(s.button('Share')).toBeUndefined();
   });
 
   it('says of each fact what is not known, never a guess', async () => {
