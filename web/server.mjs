@@ -35,7 +35,7 @@ import { askRunning, createOnlinePass } from './onlinepass.mjs';
 import { createLinkDownload } from './linkdownload.mjs';
 import { MOVED, movedFiles } from './appfiles.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
-import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
+import { MAX_SENT_SAVE, REPORT_STATES, createStats, reportInLog, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
 import { createNotifier } from './notify.mjs';
 import { createPreview, gameIn, shareSite, weekLive } from './preview.mjs';
@@ -58,7 +58,7 @@ const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'
 // are not in its kept copy.
 const INSTALL_PICTURES = ['shortcut-continue.png', 'shortcut-online.png', 'shortcut-saves.png', 'shot-career-wide.png', 'shot-saves-wide.png', 'shot-career-narrow.png', 'shot-saves-narrow.png'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...INSTALL_PICTURES, 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // What search engines and AI assistants read (web/test/seo.test.js): robots, sitemap, llms.txt and the link-preview picture.
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
@@ -628,6 +628,18 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
     return;
   }
+  if (path === '/api/admin/person-reports') {
+    // POST { id, before }: one step of the search for a person's reports of the last 90 days (stats.mjs personReports), for the
+    // admin page of a signed-in admin only: not the tokens, not the MCP. A POST, so the id is in no address; it is in no log.
+    if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST' }); return; }
+    const from = req.headers.origin;
+    if (!forPage || req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'only from the admin page, signed in' }); return; }
+    const body = await readJson(req, 1024);
+    const r = await stats.personReports(body?.id, { before: String(body?.before ?? ''), gone: () => res.destroyed });
+    if (r.error) { json(res, r.status ?? 400, { error: r.error }); return; }
+    await bigJson(req, res, { ...r, reports: reportsFor(r.reports) });
+    return;
+  }
   if (path === '/api/admin/report-answer') {
     // PUT { key, text }: the developer's answer to a report (stats.mjs setAnswer; an empty text takes it away), from the
     // admin page or the admin token; not the support token (above). The log names the report, not the text or the player.
@@ -638,7 +650,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     }
     const body = await readJson(req, 16 << 10);
     const r = await stats.setAnswer(body?.key, body?.text, user?.email ?? 'admin token');
-    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${r.key}`);
+    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${reportInLog(r.key)}`);
     json(res, r.error ? r.status ?? 400 : 200, r.error ? { error: r.error } : r);
     return;
   }
@@ -658,7 +670,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const found = sub && cloud?.reportSave ? await cloud.reportSave(sub, at, r.play ?? null) : null;
     if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account: none named, none from before it' : 'no such report' }); return; }
     const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
-    log(`admin: report-save ${key}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
+    log(`admin: report-save ${reportInLog(key)}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
     res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': found.r.headers['content-length'],
       'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved ?? ''), 'X-Save-Chosen': found.chosen, 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
       'Cache-Control': 'no-store' });

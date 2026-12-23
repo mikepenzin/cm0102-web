@@ -35,6 +35,9 @@ export const FEATURES = [
   { key: 'own-club', name: 'Create your own club',
     title: 'Create your own club', where: 'squad-hub',
     line: 'Replace a club of any league with your own: its name, kits and ground, and a squad of new players in a style you choose.' }, // Squad Hub, a data set: the Create club tab (ownclub.js) and Create player
+  { key: 'squad-planner', name: 'Squad planner',
+    title: 'Squad planner', where: 'squad-hub',
+    line: "Your club's squad by position: contracts, loans, injuries and the gaps, on the Planner tab." }, // Squad Hub, a saved game: the Planner tab (planner.js, web/app/src/hub/hub-planner.ts)
   { key: 'player-details', name: 'Player details',
     title: 'Player details', where: 'squad-hub',
     line: "Change a player's details, reputation, personality and contract." },        // Squad Hub, a player: details, reputation, personality, contract (GK editor's)

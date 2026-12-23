@@ -28,7 +28,7 @@ const SHOTS = args[1] ? resolve(args[1]) : null;
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
-const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { careerSave } = await import('./career-fake.mjs');
+const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs');
 const sites = { careers: await careers.startSite(), install: await installs.startSite() };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
 // Firefox asks the player whether the site may keep its storage, and the start waits for the answer: answered here.
@@ -42,6 +42,16 @@ const CASES = {
     const listed = await o.p.locator('#careers .who').count();
     await careers.openCareer(o.p, made.tom.rec.id);
     return { ...o, seen: listed === 3 && await o.p.locator('#careers .sea').count() > 0 };
+  },
+  // The squad, and a gap pressed.
+  async 'hub-planner'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Turin.sav': await squadSave() } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Turin.sav"]');
+    await o.p.click('#editor-tab-planner');
+    await o.p.waitForSelector('#editor-planner .player');
+    await o.p.click('#editor-planner [data-gap="lm"]');
+    return { ...o, seen: await o.p.locator('#editor-planner .player').count() > 5 && await o.p.evaluate(() => document.activeElement?.id) === 'planner-lm' };
   },
   // Firefox on a computer has no steps to show, so it says that it is a Mac's Safari; what draws them is the browser's own.
   async install(b) {

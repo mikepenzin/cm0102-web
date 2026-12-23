@@ -58,8 +58,9 @@ int season_sizes_plays_short(const char *f) { (void)f; return 0; }
 int season_start_year(void) { return year; }
 void season_tur_groups_scan(void) {}
 int season_tur_groups_tagged(uint32_t c) { (void)c; return 0; }
-/* The rows of the test's season: 16 clubs in the two Portuguese leagues, 12 in the Irish Premier Division. */
-int season_sizes_clubs(const char *f, int s) { (void)s; return !strncmp(f, "por_", 4) ? 16 : !strncmp(f, "bel_", 4) ? 18 : -1; }
+/* The rows of the test's season: 16 clubs in the two Portuguese leagues and the Russian Premier Division, 12 in the Irish
+ * Premier Division. */
+int season_sizes_clubs(const char *f, int s) { (void)s; return !strncmp(f, "por_", 4) || !strcmp(f, "rus_prm") ? 16 : !strncmp(f, "bel_", 4) ? 18 : -1; }
 int season_sizes_data_clubs(const char *f, int s) { (void)s; return !strcmp(f, "ire_prm") ? 12 : -1; }
 void season_closed_plan(const char *l, int s, int w, const ClosedClub *c, int n, int *a, ClosedResult *r)
 { (void)l, (void)s, (void)w, (void)c, (void)n, (void)a, (void)r; }
@@ -74,8 +75,8 @@ uint32_t rt_callback(uint32_t fn, int n, const uint32_t *a) { return fn == 0x540
 #define CLUB 0x245u
 #define COMP 0x6bu
 #define NATION 0x122u
-enum { IRE, BEL, POR, NATIONS };
-enum { IRE_PRM, IRE_FIRST, BEL_1, BEL_2, BEL_A, BEL_B, BEL_4, POR_PRM, POR_2, POR_N, POR_C, POR_S, POR_3, LOWER, COMPS };
+enum { IRE, BEL, POR, RUS, NATIONS };
+enum { IRE_PRM, IRE_FIRST, BEL_1, BEL_2, BEL_A, BEL_B, BEL_4, POR_PRM, POR_2, POR_N, POR_C, POR_S, POR_3, LOWER, RUS_PRM, RUS_WEST, COMPS };
 static const struct { const char *name; int nation, rank; uint32_t key; } COMP_ROW[COMPS] = {
     {"Irish Premier Division", IRE, 10, 0}, {"Irish First Division", IRE, 8, 0},
     {"Belgian First Division", BEL, 15, 0}, {"Belgian Second Division", BEL, 10, 0},
@@ -86,6 +87,7 @@ static const struct { const char *name; int nation, rank; uint32_t key; } COMP_R
     {"Portuguese Second Division B Central", POR, 8, 0x9cf618u},
     {"Portuguese Second Division B South", POR, 8, 0x9cf61cu},
     {"Portuguese Third Division", POR, 4, 0x9cf620u}, {"A Lower Division", -1, 0, 0x9cf764u},
+    {"Russian Premier Division", RUS, 1, 0}, {"Russian Second Division - West", RUS, 3, 0},
 };
 static int clubs;
 
@@ -182,6 +184,22 @@ static void test_no_free_club(void)
     check("Belgian Third Division B (its class takes 16)", holds(BEL_B), 16);
 }
 
+/* The data of September 2022 ranks the Russian Premier Division below the zones, so no division is below it (F146, C439). */
+static void test_nothing_below(void)
+{
+    fresh();
+    year = 2008;
+    add(14, RUS, RUS_PRM, "Prem");      /* clubs 0 to 13 */
+    add(12, RUS, RUS_WEST, "West");     /* clubs 14 to 25, the best first */
+    strcpy(win_str(club_at(15) + 4), "West II");
+    moves("2008\tRussian Premier Division\t0\tPrem 0\tPrem 0\n");
+    check("Russian Premier Division with nothing below it", holds(RUS_PRM), 16);
+    check("the zone", holds(RUS_WEST), 10);
+    check("the zone's best club goes up", rd32(g_mem, club_at(14) + 0x57u) == comp_at(RUS_PRM), 1);
+    check("a second team stays", rd32(g_mem, club_at(15) + 0x57u) == comp_at(RUS_WEST), 1);
+    check("the next first team goes up", rd32(g_mem, club_at(17) + 0x57u) == comp_at(RUS_PRM), 1);     /* 16, "West 2", counts as a second team */
+}
+
 /* The Portuguese Cup has 164 places (0x7ce234). */
 static void portugal(int lower)
 {
@@ -214,6 +232,7 @@ int main(void)
     if (!g_mem) return 2;
     test_no_free_club();
     test_por_cup();
+    test_nothing_below();
     if (!fails) printf("season_clubs_short: ok\n");
     return fails != 0;
 }

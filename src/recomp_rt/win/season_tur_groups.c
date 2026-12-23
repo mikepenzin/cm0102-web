@@ -90,6 +90,7 @@
 #define CLUB_LAST 0x5bu             /* club_comp pointer: last division */
 #define CLUB_POSITION 0x5fu         /* last position */
 #define CLUB_GROUP 0x60u            /* club_comp pointer: the group (TurFirst::create_table 0x8fddc0) */
+#define CLUB_REPUTATION 0x80u
 #define COMPS 0x00ae23d0u           /* the club_comp records, 0x6b bytes each */
 #define COMP_COUNT 0x00ae2378u
 #define COMP_SIZE 0x6bu
@@ -507,7 +508,35 @@ static void log_groups(uint32_t obj)
 /* 0.7.4 slice 17b: a new game in a season with a form. Each club of the season's list, outside the Premier Division and
  * Category A, goes to the division of its real group, and every other club of the third tier to the Lower Division (L28:
  * no club that did not play there). A season with no list (from 2027/28) keeps the clubs of the data, the first of each
- * group, up to the form's size. */
+ * group, up to the form's size.
+ * Data started in another season has few clubs of the list: the data of December 2025 has 1, 1, 0 and 4 of the 45 of 2009/10,
+ * so the form was not played, the class wanted its 50 and the game stopped at tur_second_b..cpp 81 (0x8ff6af). So when a
+ * group has less than half of its real clubs, the clubs that the data itself has in the third tier fill the groups to
+ * their real sizes, the highest reputation first, and after them clubs of the Lower Division while a group is still below
+ * half. A data set in its own season has never less than 7 of 10. */
+#define START_POOL 1024
+
+static int by_club_reputation(const void *a, const void *b)
+{
+    uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+    int rx = (int16_t)rd16(g_mem, x + CLUB_REPUTATION), ry = (int16_t)rd16(g_mem, y + CLUB_REPUTATION);
+    return rx != ry ? (rx < ry) - (rx > ry) : (x > y) - (x < y);
+}
+
+/* Returns the clubs that came in. pool: the clubs that may come, best first. */
+static int fill_groups(const TurBForm *f, int *in, const uint32_t *g, uint32_t *pool, int n, int to_half)
+{
+    int came = 0;
+    qsort(pool, (size_t)n, sizeof *pool, by_club_reputation);
+    for (int i = 0, k; i < n && (!to_half || season_tur_b_short(f, in)) && (k = season_tur_b_open_group(f, in)) >= 0; i++) {
+        wr32(g_mem, pool[i] + CLUB_DIVISION, g[k]);
+        wr32(g_mem, pool[i] + CLUB_GROUP, 0);
+        in[k]++;
+        came++;
+    }
+    return came;
+}
+
 static int start_groups(int year)
 {
     const TurBForm *f = form_of_year(year);
@@ -518,7 +547,8 @@ static int start_groups(int year)
     for (int k = 0; k < TABLES; k++) g[k] = group_record(k);
     if (!lower || !b || !prm || !a || !g[0] || !g[4]) return 0;
     uint32_t nation = 0;
-    int in[TABLES] = {0}, out = 0, n = club_count(), season = row_season(year), listed = season_tur_b_listed(season);
+    static uint32_t pool[START_POOL];
+    int in[TABLES] = {0}, out = 0, npool = 0, n = club_count(), season = row_season(year), listed = season_tur_b_listed(season);
     for (int i = 0; i < n && !nation; i++)
         if (rd32(g_mem, club_at(i) + CLUB_DIVISION) == prm) nation = rd32(g_mem, club_at(i) + CLUB_NATION);
     for (int i = 0; i < n; i++) {
@@ -537,8 +567,24 @@ static int start_groups(int year)
         } else if (here) {
             wr32(g_mem, club + CLUB_DIVISION, lower);
             wr32(g_mem, club + CLUB_GROUP, 0);
+            if (npool < START_POOL) pool[npool++] = club;
             out++;
         }
+    }
+    if (season_tur_b_short(f, in)) {
+        int found = 0;
+        for (int k = 0; k < f->groups; k++) found += in[k];
+        int own = fill_groups(f, in, g, pool, npool, 0), below = 0;
+        if (season_tur_b_short(f, in)) {
+            npool = 0;
+            for (int i = 0; i < n && npool < START_POOL; i++)
+                if (rd32(g_mem, club_at(i) + CLUB_DIVISION) == lower && rd32(g_mem, club_at(i) + CLUB_NATION) == nation)
+                    pool[npool++] = club_at(i);
+            below = fill_groups(f, in, g, pool, npool, 1);
+        }
+        out -= own;
+        fprintf(stderr, "recomp: turkish groups: %d/%02d: the data has only %d clubs of the season's list: %d clubs of its third "
+                "tier and %d of the Lower Division fill the groups\n", year, (year + 1) % 100, found, own, below);
     }
     for (int k = 0; k < f->groups; k++)
         fprintf(stderr, "recomp: turkish groups: %d/%02d Group %c: %d clubs of the real %d\n", year, (year + 1) % 100,
