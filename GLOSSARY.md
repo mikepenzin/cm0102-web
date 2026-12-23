@@ -482,6 +482,22 @@ _Avoid_: attribute categories, sections
 How Player History's career list shows a player's appearances (option `history_appearances`): `split`, starts with substitute appearances in brackets, as the original ("10 (10)"); `total`, one number ("20"); `league`, his league appearances only. The lower part of the screen keeps the split.
 _Avoid_: combined apps, apps total
 
+**Compare without asking**:
+Option `compare_without_asking`: Set as 1st or 2nd player in comparison, under Compare Players in a player's Action menu, sets him at once, without the original's question. Off by default.
+_Avoid_: quick comparison, comparison prompt
+
+**Attribute display**:
+How the game's screens show attributes (option `attribute_display`): `numbers`, 1 to 20 as the original; `stars`, one to five; `hidden`, a dash for each. It changes no attribute, and Squad Hub keeps its numbers.
+_Avoid_: blind mode, star mode
+
+**Clear Future line**:
+Option `clear_future_line`: on a player's Transfer tab, the Future line that names a team mate is drawn like the other lines, without its darker band. Off by default.
+_Avoid_: transparent line
+
+**More offer amounts**:
+Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, and the Asking Price list of Set Transfer Status gets the same amounts. Off by default.
+_Avoid_: offer drop-down
+
 **Contract back**:
 Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. And in any contract talks, while no offer of yours waits for the player's answer, Offer Contract lets you choose the squad status again (the original keeps the first status of the talks, so a player with no interest in it can only be offered it again). Off by default.
 _Avoid_: re-offer, renegotiate, contract edit

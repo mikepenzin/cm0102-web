@@ -64,7 +64,8 @@ test('answers: at most 20 a player, the newest kept', async () => {
   let t = Date.parse('2026-12-08T10:00:00Z');
   const s = createStats({ store: memoryStore(), now: () => t });
   const keys = [];
-  for (let i = 0; i < 22; i++) { t += 1000; const { key } = await s.send({ anon: A, note: String(i) }, null); keys.push(key); await s.setAnswer(key, `answer ${i}`, 'admin'); }
+  for (let i = 0; i < 22; i++) { t += 3600e3;           // over two days: 20 reports a person a day
+    const { key } = await s.send({ anon: A, note: String(i) }, null); keys.push(key); await s.setAnswer(key, `answer ${i}`, 'admin'); }
   const mine = await s.answersOf([`a:${A}`]);
   assert.equal(mine.length, 20);
   assert.deepEqual(mine.map((a) => a.text).slice(0, 2), ['answer 21', 'answer 20'], 'the newest first');

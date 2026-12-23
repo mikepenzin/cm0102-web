@@ -129,11 +129,11 @@ Its design asks for `mountCareers(host, {…}) -> { show(), hide(), destroy() }`
 
 | The diary's interface | Here |
 |---|---|
-| `show()` | `open('careers', $('saves'), panel)`, from `showSavesTab`; the dialog is open already, and `openModal` then does nothing |
-| `hide()`, `destroy()` | `leave()`: ends the opening without closing the dialog. `showSavesTab` calls it for every other tab. Showing it again draws it afresh |
+| `show()` | `open('careers', { host: panel, data })`, from `showSavesTab`; the dialog is open already, and `openModal` then does nothing |
+| `hide()`, `destroy()` | `close(panel)`: ends the opening without closing the dialog. `showSavesTab` calls it for every other tab. Showing it again draws it afresh |
 | `{ diary, access, openReview, share, … }` | `page.careers`, typed in page.ts; `t`, `tn` and the language come from texts.ts |
 
-`leave()` is a small addition to the sketch below and was not tried. `showSavesTab('saves')` runs while loader.js is still loading (loader.js:699), so the
+As built (F2, `web/appscreens.js`): `open(name, { host, data })`, where a screen with a dialog of its own needs no `host`, and `close(host)`. Both are tested. `showSavesTab('saves')` runs while loader.js is still loading (loader.js:699), so the
 screens must be mounted before that line, or the call must do nothing until they are.
 
 **Escape cannot always be held back.** In Chromium, a dialog whose `cancel` event is refused closes all the same at the third Escape in a row (tried; the browser's documentation says so too). So a screen is never asked

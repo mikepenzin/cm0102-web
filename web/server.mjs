@@ -40,8 +40,8 @@ import { createNotifier } from './notify.mjs';
 import { createPreview, gameIn } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
-import { createDraw } from './draw.mjs';
-import { createChristmas } from './christmas.mjs';
+import { createDraw, entryKey } from './draw.mjs';
+import { createChristmas, recordKey } from './christmas.mjs';
 import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
 import { createMailer } from './mail.mjs';
@@ -54,14 +54,14 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'sharing.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // What search engines and AI assistants read (web/test/seo.test.js): robots, sitemap, llms.txt and the link-preview picture.
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
+export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -83,7 +83,7 @@ function manifest(path) {
 
 // The files the page loads, the ones missing or of the wrong size, and the engine's files: engine and suspend of the
 // main build, engines of every build there is (the main one first).
-export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv') }) {
+export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv'), appDir = null }) {
   const files = [], missing = [];
   for (const m of manifest(manifestPath)) {
     const disk = join(gameDir, m.path);
@@ -103,7 +103,7 @@ export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath 
   const main = engineIn(buildDir, '/engine/');
   const engines = [main, engineIn(asyncifyDir, '/engine/asyncify/')].filter((e) => e.js && e.wasm);
   // game: the release of the engines (preview.mjs), kept with each cloud save.
-  return { files, missing, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines, game: gameIn(buildDir, ROOT) };
+  return { files, missing, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines, game: gameIn(buildDir, ROOT), app: appIn(appDir) };
 }
 
 // The engine of a build folder: its two files, how it suspends (CM0102_WEB_SUSPEND in CMakeCache.txt: jspi or
@@ -121,9 +121,24 @@ function engineIn(dir, base) {
   return e;
 }
 
+// The built Angular screens (web/build-app.mjs; web/README.md, "Angular screens"): the scripts of the folder and its entry,
+// main-<hash>.js. A name carries a hash of the contents, so a file under one name never changes. main is null when the
+// folder is not there: the screens are not built. ng build --watch leaves old files: the newest entry counts.
+const APP_DIR = join(HERE, 'app/dist');
+export const APP_LICENCES = '3rdpartylicenses.txt';
+export function appIn(dir) {
+  let names = [];
+  try { if (dir) names = readdirSync(dir).filter((n) => /^[\w-]+\.js$/.test(n)).sort(); } catch { /* not built */ }
+  const time = (n) => statSync(join(dir, n)).mtimeMs;
+  const mains = names.filter((n) => /^main-[\w-]+\.js$/.test(n));
+  const main = mains.length > 1 ? mains.reduce((a, b) => (time(b) > time(a) ? b : a)) : mains[0] ?? null;
+  return { dir, main, files: main ? names : [] };
+}
+
 // immutable: the request named the file's current version, so the browser may keep it for good.
 // The release this server serves (/version.json, release.js): the page files and the engines, by name, size and time,
-// so a deploy that changes neither keeps it and one that changes either gives a new one. Every machine of a deploy runs
+// so a deploy that changes neither keeps it and one that changes either gives a new one; and the Angular screens' files, by
+// name alone (it holds a hash of the contents). Every machine of a deploy runs
 // the same image, so they agree.
 function releaseOf(inv) {
   const h = createHash('sha256');
@@ -131,7 +146,16 @@ function releaseOf(inv) {
     try { const st = statSync(join(HERE, f)); h.update(`${f}:${st.size}:${Math.floor(st.mtimeMs)}\n`); } catch { h.update(`${f}:none\n`); }
   }
   for (const e of inv.engines) h.update(`${e.base}:${e.version}\n`);
+  for (const f of inv.app.files) h.update(`app/${f}\n`);
   return h.digest('hex').slice(0, 12);
+}
+
+// The version another site of ours runs, from its files.json: { release, game, engines } as reports/versions.json has it.
+export async function versionOf(url, fetch = globalThis.fetch) {
+  const r = await fetch(`${url.replace(/\/+$/, '')}/files.json`, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`${r.status}`);
+  const { release, game = null, engines = [] } = await r.json();
+  return { release, game, engines: Object.fromEntries(engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) };
 }
 
 // The version of online play (online.js, the engine's net_lobby.c version()): what the host's tab and a joiner's must
@@ -354,7 +378,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     }
     const body = await readJson(req, path === '/api/report/send' ? 2 << 20 : 4 << 10);
     if (path === '/api/report/send') {
-      const { status, ...r } = await stats.send(body, user, req.headers['user-agent']);
+      const { status, ...r } = await stats.send(body, user, req.headers['user-agent'], addressKey(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? ''));
       json(res, r.error ? status ?? 400 : 201, r);
     } else {
       const { status = 200, ...r } = path === '/api/report/save' ? await stats.saveLink(body, Boolean(await cloud?.directReady) || Boolean(cloud?.isDirect?.()), cloud?.presign ?? null) : await stats.saveDone(body);
@@ -398,6 +422,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     || (req.method === 'PUT' && path === '/api/admin/errors') || (req.method === 'GET' && path === '/api/admin/online-running'))) {
     req.resume(); json(res, 403, { error: 'the support token reads the error reports, sets their state and reads the online-running count only' }); return;
   }
+  // An administrator's address (who set a state) goes to the admin page of a signed-in one only: not to a token, nor to the
+  // admin MCP (admin-tools.mjs panelApi), which get 'admin'.
+  const forPage = Boolean(user) && !bearer && req.panelReadOnly !== true;
+  const byOf = (list) => list?.map((h) => (String(h.by ?? '').includes('@') ? { ...h, by: 'admin' } : h));
+  const reportsFor = (list) => (forPage ? list : list.map((r) => (r.past ? { ...r, past: byOf(r.past) } : r)));
+  const causesFor = (list) => (forPage ? list : list.map((c) => ({ ...c, history: byOf(c.history) })));
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
   if (path === '/api/admin/draw') {
     // The Draw tab (draw.mjs): its view, and the switches (only from the admin page, or with the token).
@@ -408,7 +438,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       req.resume(); json(res, 403, { error: 'not from the admin page' }); return;
     }
     const body = await readJson(req, 1024);
-    const r = await draw.admin(String(body.action ?? ''), body.month ?? null);
+    const r = await draw.admin(String(body.action ?? ''), body.month ?? null, body.sub ?? null);
     json(res, r.status ?? 200, r);
     return;
   }
@@ -433,6 +463,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   if (path === '/api/admin/stats' && req.method === 'GET') {
     const sum = await stats.summary();
+    sum.reports = reportsFor(sum.reports);
+    sum.causes = causesFor(sum.causes);
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
     sum.accountsOn = Boolean(cloud?.planOfSub);
     // Every signed-in account is listed, even one with no play record (not counted, or not played): what its account record holds
@@ -567,7 +599,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       // { keys: [...], state }: several at once (the page's selection; at most 100), { saved, failed }.
       const body = await readJson(req, 16 << 10);
       const by = user?.email ?? (support ? 'support token' : 'admin token');
-      const r = Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
+      // { cause, state, fixedIn?, key? }: a whole cause (stats.mjs setCause), and the version its fix is in.
+      const r = body?.cause !== undefined ? await stats.setCause(body.cause, body.state, by, body.fixedIn, body.key) : Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
       json(res, r.error ? r.status ?? 400 : 200, r);
       return;
     }
@@ -578,7 +611,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
     const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
-    await bigJson(req, res, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
+    // ?causes=1: also the causes of all listed reports and the versions a fix can name.
+    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(all)), versions: await stats.versionList() } : {};
+    await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
     return;
   }
   if (path === '/api/admin/report-answer') {
@@ -668,13 +703,13 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
 }
 
 export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null }) {
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR }) {   // appDir: the built Angular screens
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
   const wwwHost = (() => { try { const h = new URL(canonical).host; return h && !h.startsWith('www.') ? `www.${h}` : null; } catch { return null; } })();
   const oldHosts = new Set((moveInfo?.from ?? []).map((o) => { try { return new URL(o).host; } catch { return null; } }).filter(Boolean));
-  let inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath });
+  let inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });
   let released = { at: 0, release: null };              // /version.json's answer and when it was worked out
   const adminSet = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const token = adminToken && adminToken.length >= 16 ? adminToken : null;
@@ -850,7 +885,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
         // Every open page asks every 10 minutes and when it comes back into view: the answer is kept 10 s, not worked
         // out (every game file looked at) for each.
         if (Date.now() - released.at >= releaseCacheMs) {
-          inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath });
+          inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });
           released = { at: Date.now(), release: releaseOf(inv), play: playVersionOf(inv) };
         }
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -858,7 +893,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
         return;
       }
       if (path === '/files.json') {
-        inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath });   // a rebuild or new files count without a restart
+        inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });   // a rebuild or new files count without a restart
         const body = JSON.stringify({
           files: inv.files.map(({ path: p, size, v: version }) => ({ path: p, size, v: version })),
           totalBytes: inv.files.reduce((a, f) => a + f.size, 0),
@@ -870,6 +905,8 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
           engines: inv.engines.map((e) => ({ base: e.base, suspend: e.suspend, version: e.version, bytes: e.wasm.size })),
           asyncifyReads: ASYNCIFY_READS.includes(asyncifyReads) ? asyncifyReads : 'webkit',   // CM_ASYNCIFY_READS
           shell: SHELL,
+          app: inv.app.main ? `/app/${inv.app.main}` : null,               // the Angular screens' entry (null: not built)
+          appFiles: inv.app.files.map((f) => `/app/${f}`),                 // all their files; not in shell, which is copied before the game runs
           coffee: coffeeUrl(site.coffee),
           youtube: youtubeUrl(site.youtube),                                // the video guides (CM_YOUTUBE_URL)
           maker: site.seller ? String(site.seller).slice(0, 80) : null,
@@ -886,6 +923,15 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
         });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(body);
+        return;
+      }
+      if (path.startsWith('/app/')) {                                      // the Angular screens: only names of the built folder
+        const name = path.slice(5), app = appIn(appDir);
+        if (app.files.includes(name)) { sendFile(req, res, join(appDir, name), TYPES['.js'], true); return; }
+        if (name === APP_LICENCES && app.main && existsSync(join(appDir, name))) { sendFile(req, res, join(appDir, name), TYPES['.txt']); return; }
+        // An old tab after a deploy, or a server without a build. Never kept: the next build may bring the name.
+        res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-cache' });
+        res.end('not found');
         return;
       }
       const asked = /^(\/engine\/(?:asyncify\/)?)cm0102_recomp\.(js|wasm)$/.exec(path);
@@ -924,7 +970,8 @@ const recordOf = async (s3, sub) => {
   const b = await s3.getBuffer(`${FORGET}${sub}.json`);
   return b ? JSON.parse(b.toString()) : null;
 };
-export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3], gen = randomUUID(), exists = null } = {}) {
+// others: the steps of a note that this server does not know (a newer server's): they stay in the note, for one that does.
+export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3], gen = randomUUID(), exists = null, others = [] } = {}) {
   // The account made again (a sign-in finished the cleanup): this deletion's record goes, and nothing more runs.
   const madeAgain = async () => {
     if (!exists) return false;
@@ -942,7 +989,7 @@ export async function forgetAccount(sub, steps, { s3 = null, log = (t) => consol
     if (!s3) return;
     try {
       if (await madeAgain()) return;
-      if (left.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: left, gen, at: new Date().toISOString() }), { type: 'application/json' });
+      if (left.length + others.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: [...left, ...others], gen, at: new Date().toISOString() }), { type: 'application/json' });
       else if ((await recordOf(s3, sub).catch(() => null))?.gen === gen) await s3.delete(`${FORGET}${sub}.json`);
     } catch (err) { log(`account deleted: the record of what is left for ${sub} not kept: ${err.message}`); }
   };
@@ -959,8 +1006,8 @@ export async function forgetAccount(sub, steps, { s3 = null, log = (t) => consol
   };
   pending.set(sub, { gen, busy: null });
   const failed = await round(Object.keys(steps));
-  if (failed.length) await keep(failed);
-  else if (pending.get(sub)?.gen === gen) pending.delete(sub);
+  if (failed.length || (others.length && await ours())) await keep(failed);
+  if (!failed.length && pending.get(sub)?.gen === gen) pending.delete(sub);
   const retried = (async () => {
     let left = failed;
     for (const ms of waits) {
@@ -980,7 +1027,8 @@ export async function forgetAccount(sub, steps, { s3 = null, log = (t) => consol
 }
 
 // Before an account is made again (cloud.mjs beforeAccountCreated): the cleanup of its earlier deletion, if any is left,
-// is finished now, and every older retry stops. Throws when a step still fails (the sign-in fails, to be tried again).
+// is finished now, and every older retry stops. Throws when a step still fails, or is one this server does not know (the
+// sign-in fails, to be tried again; the main site and the preview share the notes). So a step's name, once shipped, stays.
 export async function finishPending(sub, steps, { s3 = null, log = (t) => console.log(t) } = {}) {
   const mine = pending.get(sub);
   pending.delete(sub);                                    // no older retry of this machine starts a round now
@@ -989,7 +1037,7 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
   if (!record && !mine) return;
   const names = (record?.steps ?? Object.keys(steps)).filter((n) => steps[n]);
   const got = await Promise.allSettled(names.map((n) => Promise.resolve().then(() => steps[n](sub))));
-  const failed = names.filter((n, i) => got[i].status === 'rejected');
+  const failed = [...names.filter((n, i) => got[i].status === 'rejected'), ...(record?.steps ?? []).filter((n) => !steps[n])];
   if (failed.length) {
     if (s3) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: failed, gen: randomUUID(), at: new Date().toISOString() }), { type: 'application/json' });
     throw new Error(`the ${failed.join(', ')} of the deleted account ${sub} not forgotten yet`);
@@ -998,16 +1046,21 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
   log(`account deleted: the cleanup of ${sub} finished before its new sign-in`);
 }
 
-// At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
-// record's generation. Returns the forgetAccount results.
 // The steps of an account's deletion beyond the account itself: each module's forget(sub), and the account's 30-day backups of
-// earlier deletions (cloud.mjs eraseBackups; review C123), and the markers of saves removed on purpose (eraseDeleted), so a
-// cleanup left by a restart erases them too.
-export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null } = {}) => Object.fromEntries(
-  [['statistics', stats], ['shares', shares], ['draw', draw], ['christmas', christmas], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
-    ['deletions', cloud?.eraseDeleted ? { forget: (sub) => cloud.eraseDeleted(sub) } : null]]
+// earlier deletions (cloud.mjs eraseBackups; review C123), the markers of saves removed on purpose (eraseDeleted), and
+// the diary's careers that went up meanwhile (eraseCareers; review C237), so a cleanup left by a restart erases them too.
+// The draw and Christmas run on the main site only, and are not made yet when a start takes up what is left: without the
+// module, its file of the account is erased in the store (s3) all the same.
+export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null, s3 = null } = {}) => Object.fromEntries(
+  [['statistics', stats], ['shares', shares], ['draw', draw ?? (s3 && { forget: (sub) => s3.delete(entryKey(sub)) })],
+    ['christmas', christmas ?? (s3 && { forget: (sub) => s3.delete(recordKey(sub)) })], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
+    ['deletions', cloud?.eraseDeleted ? { forget: (sub) => cloud.eraseDeleted(sub) } : null],
+    ['careers', cloud?.eraseCareers ? { forget: (sub) => cloud.eraseCareers(sub) } : null]]
     .filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
 
+// At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
+// record's generation. The note goes once every step of it is done; the main site and the preview may both do it, at the
+// same moment too (each step erases what may be gone already). Returns the forgetAccount results.
 export async function forgetLeftovers(s3, steps, opts = {}) {
   const out = [];
   for (const { key } of await s3.list(FORGET)) {
@@ -1018,8 +1071,11 @@ export async function forgetLeftovers(s3, steps, opts = {}) {
     // The account made again since (a sign-in finished the cleanup, review C1): the record is stale, nothing runs.
     if (opts.exists && await opts.exists(sub).catch(() => false)) { await s3.delete(key); continue; }
     const todo = Object.fromEntries((record.steps ?? []).filter((n) => steps[n]).map((n) => [n, steps[n]]));
-    const r = await forgetAccount(sub, todo, { ...opts, s3, gen: record.gen ?? randomUUID() });
-    if (!r.failed.length && (await recordOf(s3, sub).catch(() => null))?.gen === record.gen) await s3.delete(key);
+    const others = (record.steps ?? []).filter((n) => !steps[n]);
+    if (others.length) (opts.log ?? ((t) => console.log(t)))(`account deleted: the ${others.join(', ')} of ${sub} left for a server that knows it`);
+    if (others.length && !Object.keys(todo).length) continue;
+    const r = await forgetAccount(sub, todo, { ...opts, s3, others, gen: record.gen ?? randomUUID() });
+    if (!r.failed.length && !others.length && (await recordOf(s3, sub).catch(() => null))?.gen === record.gen) await s3.delete(key);
     out.push(r);
   }
   return out;
@@ -1096,7 +1152,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // is CM_SITE_URL, else CM_PUBLIC_URL, else the app's address on Fly.
   const notify = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '' });
   const siteUrl = process.env.CM_SITE_URL ?? process.env.CM_PUBLIC_URL ?? (process.env.FLY_APP_NAME ? `https://${process.env.FLY_APP_NAME}.fly.dev` : '');
-  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, site: siteUrl,
+  // The notice of a fixed cause that came back goes to the same webhook, with a count of its own a day.
+  const notifyBack = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '', what: 'fixed errors that came back' });
+  const mainSite = process.env.CM_MAIN_URL ?? 'https://cm0102.app';
+  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, notifyBack, site: siteUrl,
+    mainVersion: process.env.CM_CHANNEL === 'preview' ? () => versionOf(mainSite) : null,
+    version: { release: releaseOf(inv), game: inv.game, engines: Object.fromEntries(inv.engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) },
     tag: process.env.CM_CHANNEL === 'preview' ? { channel: 'preview', game: inv.game } : null });
   stats?.start();
   const admins = (process.env.CM_ADMIN_EMAILS ?? '').split(',');
@@ -1123,7 +1184,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Whether an account is there (cloud.mjs keeps it as accounts/<id>.json): a deletion's cleanup stops once it is.
   const accountThere = async (sub) => Boolean(await store.getBuffer(`accounts/${sub}.json`));
   let christmas = null;                                    // christmas.mjs, made below
-  const forgetSteps = () => deletionSteps({ stats, shares, draw, christmas, cloud });
+  const forgetSteps = () => deletionSteps({ stats, shares, draw, christmas, cloud, s3: store });
   // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
   // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
   const move = moveFromEnv(process.env, channel);

@@ -80,12 +80,19 @@ const GROUPS = () => [
     ['chairman_attributes', t("Chairmen's attributes"), t('When a profile opens next'), null, 'chairman-attributes'],
     ['history_appearances', t('History appearances'), t('Player History: 10 (10), 20, or league only'),
       [['split', t('Starts (subs)')], ['total', t('Total')], ['league', t('League only')]], 'history-appearances'],
+    // Patches of the CM0102 Patcher community, made in our own code (docs/research/2026-12-22-patch-screens-1.md):
+    // compare_ask.c, attr_display.c, future_line.c; More offer amounts below is bid_list.c.
+    ['compare_without_asking', t('Compare without asking'), t("Compare Players in a player's Action menu sets him at once"), null, 'compare-without-asking'],
+    ['attribute_display', t('Show attributes as'), t('When a screen opens next'),
+      [['numbers', t('Numbers')], ['stars', t('Stars')], ['hidden', t('Hidden')]], 'attribute-display'],
+    ['clear_future_line', t('Clear Future line'), t("A player's Transfer tab: the line that names a team mate"), null, 'clear-future-line'],
   ]],
   [t('Transfers'), [
     ['board_allows_any_fee', t('Board allows any fee'), t('Deals go through; board confidence still drops'), null, 'board-allows-any-fee'],
     // A player you are buying keeps Offer Contract until he answers your contract, and a squad status he turned down can
     // be changed (src/recomp_rt/win/contract_back.c).
     ['contract_back', t('Contract back'), t('Change a contract offer before the player answers, or the squad status he turned down'), null, 'contract-back'],
+    ['more_offer_amounts', t('More offer amounts'), t('Bids up to 175m, and a longer list for an asking price'), null, 'more-offer-amounts'],
     // A rule option of a new game (rules_list.h squad_size_limit; off is the original's 50): your club's squad may
     // hold more players (src/recomp_rt/win/squad_size.c).
     ['squad_size_limit', t('Squad size limit'), t('Your club only; a new game takes it and keeps it'),

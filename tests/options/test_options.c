@@ -1,5 +1,6 @@
 /* Test of the settings file reader (src/recomp_rt/win/options.c).
  * Usage: options_test   (it makes and removes its own temporary folder) */
+#include "attr_display.h"
 #include "options.h"
 #include "../../src/recomp_rt/host.h"
 
@@ -98,6 +99,12 @@ static void check_defaults(void)
     /* Player History's appearances: the original's starts (subs) by default. */
     CHECK(options_enum(OPT_HISTORY_APPEARANCES) == HISTORY_APPS_SPLIT && !strcmp(options_string(OPT_HISTORY_APPEARANCES), "split"));
     CHECK(options_check(OPT_HISTORY_APPEARANCES, "league") == 1 && options_check(OPT_HISTORY_APPEARANCES, "on") == 0);
+    /* The screen patches of 22 December 2026: off, the original's screens. */
+    CHECK(options_bool(OPT_COMPARE_WITHOUT_ASKING) == 0);
+    CHECK(options_bool(OPT_MORE_OFFER_AMOUNTS) == 0);
+    CHECK(options_enum(OPT_ATTRIBUTE_DISPLAY) == ATTR_NUMBERS && !strcmp(options_string(OPT_ATTRIBUTE_DISPLAY), "numbers"));
+    CHECK(options_check(OPT_ATTRIBUTE_DISPLAY, "hidden") == 1 && options_check(OPT_ATTRIBUTE_DISPLAY, "on") == 0);
+    CHECK(options_bool(OPT_CLEAR_FUTURE_LINE) == 0);
     /* The page's link (web_options.c): an option by its name, and a value checked without setting it. */
     CHECK(options_find("uncapped_attributes") == (int)OPT_UNCAPPED_ATTRIBUTES && options_find("no_such") == -1);
     CHECK(options_check(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_check(OPT_UNCAPPED_ATTRIBUTES, "maybe") == 0);
@@ -178,6 +185,14 @@ int main(void)
     CHECK(strstr(get(), "Offer Contract lets you choose another one at once") != NULL);
     CHECK(strstr(get(), "\nquick_result_button = on\n") != NULL);
     CHECK(strstr(get(), "quick_result_button = off takes the Quick Result button off the match screen") != NULL);
+    CHECK(strstr(get(), "\ncompare_without_asking = off\n") != NULL);
+    CHECK(strstr(get(), "compare_without_asking = on sets a player as player 1 or 2 of the comparison at once") != NULL);
+    CHECK(strstr(get(), "\nmore_offer_amounts = off\n") != NULL);
+    CHECK(strstr(get(), "more_offer_amounts = on adds 125, 150 and 175 million") != NULL);
+    CHECK(strstr(get(), "\nattribute_display = numbers\n") != NULL);
+    CHECK(strstr(get(), "attribute_display = stars shows attributes as one to five stars") != NULL);
+    CHECK(strstr(get(), "\nclear_future_line = off\n") != NULL);
+    CHECK(strstr(get(), "clear_future_line = on draws the line of a player's Future") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);
@@ -545,6 +560,10 @@ int main(void)
             CHECK(options_set(oid, "total") == 1 && options_enum(oid) == HISTORY_APPS_TOTAL);
             CHECK(options_set(oid, "league") == 1 && options_enum(oid) == HISTORY_APPS_LEAGUE);
             CHECK(options_set(oid, "both") == 0 && options_enum(oid) == HISTORY_APPS_LEAGUE);   /* a bad word changes nothing */
+        } else if (!strcmp(options_name(oid), "attribute_display")) {
+            CHECK(options_set(oid, "stars") == 1 && options_enum(oid) == ATTR_STARS);
+            CHECK(options_set(oid, "hidden") == 1 && options_enum(oid) == ATTR_HIDDEN);
+            CHECK(options_set(oid, "off") == 0 && options_enum(oid) == ATTR_HIDDEN);   /* a bad word changes nothing */
         } else {
             CHECK(options_set(oid, "off") == 1 && options_bool(oid) == 0);
         }

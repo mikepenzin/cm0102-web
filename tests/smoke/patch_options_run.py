@@ -34,6 +34,22 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
   the other value.
 - history-days, history-total-days: Kanu's History tab with no holiday (database seasons: no substitute appearances),
   split against league and total: the same screen, two game days, the same save.
+- compare: Kanu's profile, Action, Compare Players, Set as 1st; the same for Owen as 2nd; Compare two chosen players
+  (src/recomp_rt/win/compare_ask.c). Off, each asks first (the click on Yes is in both runs; on, it falls on the
+  profile's grey Next); on, the profile stays as it was. The comparison at the end is the same picture.
+- amounts: Owen's bid, the list of the Transfer Fee; Kanu's Set Transfer Status, the list of the Asking Price, its
+  last amount (src/recomp_rt/win/bid_list.c): 20 and 10 amounts off, 23 and 23 on, and 175 million is the price.
+- attributes, attributes-hidden: numbers against stars and against hidden (src/recomp_rt/win/columns.c, attr_display.h):
+  Kanu's profile, Arsenal's squad list, training and the player search in their Attributes views. The log of the
+  labels (RECOMP_COLOUR_LOG) has numbers off; on, no number at all.
+- future: Oleg Luzhny's Transfer tab (src/recomp_rt/win/future_line.c): "Thinks Patrick Vieira is an essential squad
+  member" on a dark band off, as the line under it on; nothing else of the screen changes.
+- attributes-compare-days, attributes-compare-hidden-days: the comparison of Kanu and Owen, and two game days.
+- attributes-original-days, attributes-original-hidden-days: the same with Team views off, the original's comparison: its
+  differences show as stars (0 stays) or "-", none as a number.
+- compare-days, amounts-days, attributes-days, attributes-hidden-days, future-days: the same screens on and off, two game
+  days, the same save (compare: the menu is opened and closed, nobody is chosen; amounts: the two screens without a list
+  opened). The attributes ones open all their screens: a label's letters move the game's heap (attr_display.c).
 prematch.sav (tests/fixtures, classic mode, a 2025/26 database; the human manager Test Smoke at Alavés):
 - finances: Find, Club, "Real", the first club (Acireale, not Alavés), General Info, the View menu. The menu is taller
   with the option on (Finances, Income, Expenditure under General Info and Stats; src/recomp_rt/win/club_finances.c);
@@ -56,6 +72,11 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(HERE, "..", "fixtures", "fixtures.py")
+def days_from(t):
+    """Continue Game four times, for steps that take longer than DAYS leaves them."""
+    return [f"{t + 10000 * i} click 45 120" for i in range(4)]
+
+
 DAYS = ["30000 click 45 120", "40000 click 45 120", "50000 click 45 120", "60000 click 45 120"]
 FIND_CLUB = ["1000 click 45 300", "2500 click 122 311", "5000 type Real", "7000 press return", "10000 click 180 208",
              "13000 click 720 97", "15000 click 172 135"]
@@ -83,6 +104,30 @@ KANU_HISTORY = ["1000 click 45 300", "2500 click 140 352", "6000 type Kanu", "80
                 "14000 click 720 97"]
 # The History tab: the Apps cell of the career list's first row (2001/02), and the whole screen.
 APPS_CELL = (388, 203, 446, 222)
+# start.sav: a player's profile through Find; row is the place of the name in the list (Michael Owen: the fifth).
+def find_player(name, row, t=0):
+    return [f"{t + 1000} click 45 300", f"{t + 2500} click 140 352", f"{t + 6000} type {name}", f"{t + 8000} press return",
+            f"{t + 11500} click 180 {row}"]
+
+
+KANU, OWEN = find_player("Kanu", 208), find_player("Owen", 294)
+# Compare Players in his Action menu opens its own list to the left: Set as 1st, Set as 2nd, Compare two chosen players.
+COMPARE = KANU + ["14000 dump {d}/profile.bmp", "14500 click 722 14", "15500 move 695 267", "16500 click 525 269",
+                  "18500 dump {d}/first.bmp", "19000 click 705 573"] + find_player("Owen", 294, 20000) + \
+    ["34000 click 722 14", "35000 move 700 183", "36000 click 525 206", "38000 click 705 573", "40000 click 722 14",
+     "41000 move 700 183", "42000 click 525 227", "44500 dump {d}/compare.bmp", "45000 quit"]
+AMOUNTS = OWEN + ["14000 click 722 14", "15500 click 700 59", "18000 click 519 220", "19500 dump {d}/bid.bmp",
+                  "20000 press escape", "21000 click 360 573"] + find_player("Kanu", 208, 22000) + \
+    ["36000 click 722 14", "37500 click 700 59", "40000 click 632 200", "41500 dump {d}/price.bmp", "42000 click 690 471",
+     "43500 dump {d}/chosen.bmp", "44000 quit"]
+# The profile; Arsenal's squad and its training, and the player search, each in its View menu's Attributes.
+ATTRIBUTES = KANU + ["14000 dump {d}/profile.bmp", "14500 click 45 165", "16000 click 152 156", "19000 click 172 135",
+                     "20500 click 163 263", "22500 dump {d}/squad.bmp", "23000 click 307 527", "25500 click 297 135",
+                     "27000 click 290 179", "29000 dump {d}/training.bmp", "29500 click 360 573", "31500 click 45 165",
+                     "33000 click 166 302", "36000 click 297 135", "37500 click 292 242", "39500 dump {d}/search.bmp"]
+LUZHNY = find_player("Luzhny", 208) + ["14000 click 582 97", "16500 dump {d}/future.bmp"]
+# The Future line of Luzhny that names Vieira, and the screen's rest.
+FUTURE_LINE = (250, 252, 782, 270)
 # name: (option, steps, game days or None[, save[, (value off, value on)]])
 CASES = {
     "finances": ("any_club_finances", FIND_CLUB + ["17000 dump {d}/menu.bmp", "17500 click 160 200", "19500 dump {d}/view.bmp",
@@ -112,6 +157,29 @@ CASES = {
                      "start.sav", ("split", "league")),
     "history-total-days": ("history_appearances", KANU_HISTORY + ["16500 dump {d}/history.bmp", "17500 click 360 573"] + DAYS,
                            2, "start.sav", ("split", "total")),
+    "compare": ("compare_without_asking", COMPARE, None, "start.sav"),
+    "compare-days": ("compare_without_asking", KANU + ["14500 click 722 14", "15500 move 695 267", "17500 press escape",
+                                                       "18500 click 360 573"] + DAYS, 2, "start.sav"),
+    "amounts": ("more_offer_amounts", AMOUNTS, None, "start.sav"),
+    "amounts-days": ("more_offer_amounts", OWEN + ["14000 click 722 14", "15500 click 700 59", "18500 click 360 573",
+                                                   "21000 click 360 573"] + DAYS, 2, "start.sav"),
+    "attributes": ("attribute_display", ATTRIBUTES + ["40000 quit"], None, "start.sav", ("numbers", "stars")),
+    "attributes-hidden": ("attribute_display", ATTRIBUTES + ["40000 quit"], None, "start.sav", ("numbers", "hidden")),
+    "attributes-days": ("attribute_display", ATTRIBUTES + ["40500 click 360 573"] + days_from(43000), 2, "start.sav",
+                        ("numbers", "stars")),
+    "attributes-hidden-days": ("attribute_display", ATTRIBUTES + ["40500 click 360 573"] + days_from(43000), 2, "start.sav",
+                               ("numbers", "hidden")),
+    "attributes-compare-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
+                                "start.sav", ("numbers", "stars")),
+    "attributes-compare-hidden-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
+                                       "start.sav", ("numbers", "hidden")),
+    # The original's comparison (Team views off): its differences between the two players.
+    "attributes-original-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
+                                 "start.sav", ("numbers", "stars"), ("squad_views=off",)),
+    "attributes-original-hidden-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
+                                        "start.sav", ("numbers", "hidden"), ("squad_views=off",)),
+    "future": ("clear_future_line", LUZHNY + ["17000 quit"], None, "start.sav"),
+    "future-days": ("clear_future_line", LUZHNY + ["17500 click 360 573"] + DAYS, 2, "start.sav"),
 }
 
 
@@ -122,12 +190,13 @@ def run(program, game, work, extra, case, on):
     option, steps, days = CASES[case][:3]
     save = CASES[case][3] if len(CASES[case]) > 3 else "prematch.sav"
     values = CASES[case][4] if len(CASES[case]) > 4 else ("off", "on")
+    more = [x for setting in (CASES[case][5] if len(CASES[case]) > 5 else ()) for x in ("--set", setting)]
     out = os.path.join(work, f"{case}-{'on' if on else 'off'}")
     path = os.path.join(work, f"{case}.steps")
     with open(path, "w") as f:
-        f.write("\n".join(steps + DAYS) + "\n")
+        f.write("\n".join(steps) + "\n")
     r = subprocess.run([sys.executable, FIXTURES, "play", program, game, save, path, out, *extra,
-                        "--set", f"{option}={values[1] if on else values[0]}", *(["--days", str(days)] if days else [])],
+                        "--set", f"{option}={values[1] if on else values[0]}", *more, *(["--days", str(days)] if days else [])],
                        env=dict(os.environ, RECOMP_COLOUR_LOG="1"), capture_output=True, text=True)
     return r.returncode, out
 
@@ -142,6 +211,10 @@ def blank(img, box):
     out = img.copy()
     out.paste((0, 0, 0), box)
     return out
+
+
+def right_of_side_bar(img):
+    return img.crop((100, 0, 800, 600)).tobytes()
 
 
 def green_rows(img, box):
@@ -173,7 +246,8 @@ def main(argv):
         i = extra.index("--cases")
         only = set(extra[i + 1].split(","))
         del extra[i:i + 2]
-    cases = [c for c in CASES if c in (only or ()) or (c not in OPTIONAL and (only is None or c.split("-")[0] in only))]
+    # A name with "=" before it is that case alone ("=attributes-days"), so that cases can run beside each other.
+    cases = [c for c in CASES if "=" + c in (only or ()) or c in (only or ()) or (c not in OPTIONAL and (only is None or c.split("-")[0] in only))]
     checks = []
     with tempfile.TemporaryDirectory(prefix="cm0102-patch-options-") as work:
         res = {(c, on): run(program, game, work, extra, c, on) for c in cases for on in (False, True)}
@@ -230,6 +304,62 @@ def main(argv):
             others = lambda im: blank(im, APPS_CELL).crop((100, 0, 800, 600)).tobytes()
             checks.append((f"{c}: Kanu's 2001/02 appearances differ from split ({want}), and nothing else of the screen does",
                            h_off.crop(APPS_CELL).tobytes() != h_on.crop(APPS_CELL).tobytes() and others(h_off) == others(h_on), ""))
+        if "compare" in cases:
+            pic = {(x, n): right_of_side_bar(bmp(os.path.join(work, f"compare-{x}", f"{n}.bmp")))
+                   for x in ("off", "on") for n in ("profile", "first", "compare")}
+            checks.append(("compare: off, Set as 1st asks first (another screen); on, the profile stays",
+                           pic["off", "first"] != pic["off", "profile"] and pic["on", "first"] == pic["on", "profile"], ""))
+            checks.append(("compare: Compare two chosen players shows the same two players on and off",
+                           pic["off", "compare"] == pic["on", "compare"] != pic["on", "profile"], ""))
+        if "amounts" in cases:
+            # A row is 21 pixels high. The long list of the asking price opens to the right of the arrow, the short one under it.
+            boxes = {("off", "bid"): (390, 0, 505, 600), ("on", "bid"): (390, 0, 505, 600),
+                     ("off", "price"): (515, 0, 635, 600), ("on", "price"): (645, 0, 760, 600)}
+            rows = {k: round(green_rows(bmp(os.path.join(work, f"amounts-{k[0]}", f"{k[1]}.bmp")), box) / 21)
+                    for k, box in boxes.items()}
+            checks.append(("amounts: the bid's list has 20 amounts off, 23 on; the asking price's 10 off, 23 on",
+                           list(rows.values()) == [20, 23, 10, 23], str(rows)))
+            price = [bmp(os.path.join(work, f"amounts-{x}", "chosen.bmp")).crop((500, 190, 625, 210)).tobytes()
+                     for x in ("off", "on")]
+            checks.append(("amounts: a click on 175 million sets the asking price", price[0] != price[1], ""))
+        for c, ok_value in (("attributes", r"\*{1,5}"), ("attributes-hidden", "-")):
+            if c not in cases:
+                continue
+            values = {}
+            for x in ("off", "on"):
+                with open(os.path.join(work, f"{c}-{x}", "stderr.txt"), errors="replace") as f:
+                    values[x] = [(m[1], m[2].strip()) for m in re.finditer(r'recomp: (\w+) value "([^"]*)" colour', f.read())]
+            for kind, least in (("profile", 29), ("list", 300)):
+                off = [v for k, v in values["off"] if k == kind]
+                on = [v for k, v in values["on"] if k == kind]
+                numbers = [i for i, v in enumerate(off) if v.isdigit()]
+                checks.append((f"{c}: every number of the {kind} labels is {'stars' if c == 'attributes' else 'a dash'} on",
+                               len(off) == len(on) and len(numbers) >= least and all(re.fullmatch(ok_value, on[i]) for i in numbers)
+                               and all(off[i] == on[i] for i in range(len(off)) if not off[i].isdigit()),
+                               f"{len(numbers)} numbers of {len(off)}, {len(on)} on"))
+            for n in ("profile", "squad", "training", "search"):
+                a, b = (bmp(os.path.join(work, f"{c}-{x}", f"{n}.bmp")) for x in ("off", "on"))
+                checks.append((f"{c}: the {n} screen shows it", a.tobytes() != b.tobytes(), ""))
+        for c in ("attributes-compare-days", "attributes-compare-hidden-days"):
+            if c in cases:
+                a, b = (right_of_side_bar(bmp(os.path.join(work, f"{c}-{x}", "compare.bmp"))) for x in ("off", "on"))
+                checks.append((f"{c}: the comparison shows it", a != b, ""))
+        for c in ("attributes-original-days", "attributes-original-hidden-days"):
+            if c not in cases:
+                continue
+            a, b = (right_of_side_bar(bmp(os.path.join(work, f"{c}-{x}", "compare.bmp"))) for x in ("off", "on"))
+            with open(os.path.join(work, f"{c}-on", "stderr.txt"), errors="replace") as f:
+                shown = [m[1].strip() for m in re.finditer(r'recomp: difference value "([^"]*)" colour', f.read())]
+            stars = c == "attributes-original-days"
+            left = [v for v in shown if v.isdigit() and not (stars and v == "0")]
+            checks.append((f"{c}: the original's comparison shows no difference as a number", a != b and len(shown) >= 31 and not left,
+                           f"{len(shown)} labels, numbers left: {left}"))
+        if "future" in cases:
+            a, b = (bmp(os.path.join(work, f"future-{x}", "future.bmp")) for x in ("off", "on"))
+            light = [sum(im.crop((600, 252, 782, 270)).tobytes()) for im in (a, b)]
+            checks.append(("future: the line that names Vieira has no dark band on, and nothing else of the screen changes",
+                           light[1] > light[0] * 1.2 and blank(a, FUTURE_LINE).tobytes() == blank(b, FUTURE_LINE).tobytes(),
+                           str(light)))
         keep = os.environ.get("PATCH_OPTIONS_KEEP")
         if keep:
             import shutil

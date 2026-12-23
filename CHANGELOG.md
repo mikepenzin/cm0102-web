@@ -23,6 +23,10 @@ This release makes days pass faster with the same game, plays the new MLS format
 - A save of 0.8.0 or earlier with the OFC Nations Cup 2008 set up by an old version crashed in June 2008 during Processing Competitions. The save is repaired when it loads (issue 151).
 - The history of the October 2026 database gives the Africa Cup of Nations 2025 to Senegal, with Morocco second.
 - The option `history_appearances` shows a player's appearances on Player History as one number (`total`: "20" for "10 (10)") or his league appearances only (`league`), as the CombineApps patches of the CM0102 Patcher community did. The default `split` shows starts (subs), as the original. Squads tab of the Options box.
+- The option `compare_without_asking` sets a player as the 1st or 2nd player of a comparison at once, without the question. Off by default. Squads tab of the Options box.
+- The option `more_offer_amounts` adds 125, 150 and 175 million to the amounts of a bid, and gives the Asking Price list the same amounts. Off by default.
+- The option `attribute_display` shows attributes as one to five stars (`stars`) or not at all (`hidden`), on profiles, squad lists, the player search, training and the comparison. The default `numbers` is the original's. Squads tab of the Options box.
+- The option `clear_future_line` draws the Future line that names a team mate like the other lines, without its darker band. Off by default. Squads tab of the Options box.
 - The option `tactics_positions` shows each player's positions in every view of the tactics screen, not only in Position(s) and Condition. Off by default. Squads tab of the Options box.
 - The option `middle_scores` puts the two scores at the top of the match screens side by side in the middle. Off by default. Squads tab of the Options box.
 - The column of hidden attributes on the player profile no longer takes words from the names of the other attributes in languages other than English.

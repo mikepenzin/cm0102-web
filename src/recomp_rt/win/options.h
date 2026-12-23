@@ -69,6 +69,10 @@ typedef enum {
     OPT_HISTORY_APPEARANCES,   /* enum split|total|league, split: Player History's appearances (history_apps.c) */
     OPT_CONTRACT_BACK,         /* switch, off: Offer Contract again for a player being bought, offer pending; a refused squad status open again (contract_back.c) */
     OPT_QUICK_RESULT_BUTTON,   /* switch, on: the match screen's Quick Result button before kick off (quick_result.c) */
+    OPT_COMPARE_WITHOUT_ASKING, /* switch, off: Compare Players in the Action menu asks nothing (compare_ask.c) */
+    OPT_MORE_OFFER_AMOUNTS,    /* switch, off: 125m to 175m in the bid lists, and the long list for the asking price (bid_list.c) */
+    OPT_ATTRIBUTE_DISPLAY,     /* enum numbers|stars|hidden, numbers: how attributes show, attr_display.h (columns.c, compare.c) */
+    OPT_CLEAR_FUTURE_LINE,     /* switch, off: the Future line that names a team mate without its dark band (future_line.c) */
     OPT_TACTICS_POSITIONS,     /* switch, off: the players' positions in every view of the tactics screen (columns.c) */
     OPT_MIDDLE_SCORES,         /* switch, off: the two scores of the match screens side by side in the middle (scoreboard.c) */
     /* 0.8.0 slice 5: the rule options, enums, off: the default of a new game (rules.c). Add no option after them. */

@@ -251,7 +251,8 @@ def with_set_keep(env):
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
-                 "squad_size_limit,contract_back,quick_result_button,tactics_positions,middle_scores")
+                 "squad_size_limit,contract_back,quick_result_button,compare_without_asking,"
+                 "attribute_display,clear_future_line,more_offer_amounts,tactics_positions,middle_scores")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -266,7 +267,9 @@ SAME_SAVE_RUNS = [
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
              "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off",
              "history_appearances": "split", "contract_back": "off",
-             "quick_result_button": "off", "tactics_positions": "off", "middle_scores": "off"}),
+             "compare_without_asking": "off", "attribute_display": "numbers", "clear_future_line": "off",
+             "more_offer_amounts": "off", "quick_result_button": "off",
+             "tactics_positions": "off", "middle_scores": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -325,6 +328,16 @@ SAME_SAVE_RUNS = [
     ("history-apps-total", {"faster_days": "off", "history_appearances": "total"}),
     ("history-apps-league", {"faster_days": "off", "history_appearances": "league"}),
     ("history-apps-split", {"faster_days": "off", "history_appearances": "split"}),
+    # The screen patches of 22 December 2026 (docs/research/2026-12-22-patch-screens-1.md): screens and items that these
+    # runs never open (tests/smoke/patch_options_run.py opens them).
+    ("compare-on", {"faster_days": "off", "compare_without_asking": "on"}),
+    ("compare-off", {"faster_days": "off", "compare_without_asking": "off"}),
+    ("attributes-stars", {"faster_days": "off", "attribute_display": "stars"}),
+    ("attributes-hidden", {"faster_days": "off", "attribute_display": "hidden"}),
+    ("future-line-on", {"faster_days": "off", "clear_future_line": "on"}),
+    ("future-line-off", {"faster_days": "off", "clear_future_line": "off"}),
+    ("amounts-on", {"faster_days": "off", "more_offer_amounts": "on"}),
+    ("amounts-off", {"faster_days": "off", "more_offer_amounts": "off"}),
     # The Quick Result button (quick_result.c, docs/specs/2026-12-18-quick-result-option.md): it is created on the match
     # screen only, which these runs never open; the match check plays a match with Kick Off with it there and not.
     ("quick-result-on", {"faster_days": "off", "quick_result_button": "on"}),
@@ -540,6 +553,14 @@ MATCH_RUNS = [
     ("history-apps-total", {"history_appearances": "total"}),
     ("history-apps-league", {"history_appearances": "league"}),
     ("history-apps-split", {"history_appearances": "split"}),
+    ("compare-on", {"compare_without_asking": "on"}),
+    ("compare-off", {"compare_without_asking": "off"}),
+    ("attributes-stars", {"attribute_display": "stars"}),
+    ("attributes-hidden", {"attribute_display": "hidden"}),
+    ("future-line-on", {"clear_future_line": "on"}),
+    ("future-line-off", {"clear_future_line": "off"}),
+    ("amounts-on", {"more_offer_amounts": "on"}),
+    ("amounts-off", {"more_offer_amounts": "off"}),
     ("quick-result-on", {"quick_result_button": "on"}),
     ("quick-result-off", {"quick_result_button": "off"}),
     ("tactics-positions-on", {"tactics_positions": "on"}),

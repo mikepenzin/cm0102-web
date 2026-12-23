@@ -35,6 +35,7 @@
  * Both features only read the game's data and add widgets on the screen, so they change no game state.
  * See docs/research/2026-10-14-columns-and-colours-inventory.md. */
 #include "win.h"
+#include "attr_display.h"
 #include "options.h"
 #include "own_screen.h"
 #include "screen_text.h"
@@ -47,6 +48,13 @@
 extern const uint32_t rt_site_profile_value;
 extern const uint32_t rt_site_squad_attribute;
 extern const uint32_t rt_site_staff_value;
+extern const uint32_t rt_site_numbers_attribute;
+extern const uint32_t rt_site_exchange_attribute;
+extern const uint32_t rt_site_search_attribute;
+extern const uint32_t rt_site_training_attribute;
+extern const uint32_t rt_site_compare_difference;
+
+#define UNKNOWN_COLOUR 0xaebdd4u    /* u16: orange, the game's "-" of an attribute you do not know (0x87aba3) */
 extern const uint32_t rt_site_tactics_area;
 extern const uint32_t rt_site_tactics_area_heading;
 extern const uint32_t rt_site_tactics_status;
@@ -642,6 +650,40 @@ void table_gd_label_before(void);
 void table_gd_label_after(void);
 void position_views_label_before(void);
 
+/* The labels that hold an attribute's number (option attribute_display): the ones that attribute_colours colours, and the
+ * same "%d" cells of the squad list of the squad numbers screen, the part exchange list, the player search and the
+ * training screen. Each writes its text into the game's text buffer before the call. */
+static int attribute_label(uint32_t ret)
+{
+    return ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value ||
+           ret == rt_site_numbers_attribute || ret == rt_site_exchange_attribute || ret == rt_site_search_attribute ||
+           ret == rt_site_training_attribute || ret == rt_site_compare_difference;
+}
+
+/* An attribute as stars or hidden (option attribute_display): the stars that the label gets, 0 for "-", or -1 for a text
+ * that is no number ("90%", a foot, "-"). The text stays, for the same game (attr_display.c); the colour is the one of
+ * attribute_colours for the highest value with as many stars, and the game's own "-" gives the other (0x87aba3). The
+ * training screen's colour says whether the attribute went up or down (0x8b8184..0x8b81a6), so it stays. The original's
+ * comparison shows by how much one player is better, in that player's colour: one star for 1 to 4 and so on, "0" for the
+ * same; hidden also takes the colour, which says who is better. */
+static int attribute_display_label(int mode)
+{
+    uint32_t text = rt_arg(8);
+    if (rd32(g_mem, cpu.esp) == rt_site_compare_difference) {
+        int d = text ? attr_label_difference(win_str(text)) : -1;
+        if (d < 0 || (!d && mode == ATTR_STARS)) return -1;
+        if (mode == ATTR_HIDDEN) wr32(g_mem, cpu.esp + 4 + 4 * 7, rd16(g_mem, UNKNOWN_COLOUR));
+        return attr_mark_stars(mode, d);
+    }
+    int v = text ? attr_label_value(win_str(text)) : 0;
+    if (!v) return -1;
+    if (rd32(g_mem, cpu.esp) != rt_site_training_attribute) {
+        uint32_t colour = mode == ATTR_HIDDEN ? rd16(g_mem, UNKNOWN_COLOUR) : columns_attribute_colour(attr_star_value(v));
+        if (colour) wr32(g_mem, cpu.esp + 4 + 4 * 7, colour);
+    }
+    return attr_mark_stars(mode, v);
+}
+
 /* The label create 0x804100. */
 RT_WRAP(00804100, label_create)
 {
@@ -653,7 +695,10 @@ RT_WRAP(00804100, label_create)
     }
     position_views_label_before();      /* key attributes and position colours (position_views.c) */
     uint32_t ret = rd32(g_mem, cpu.esp);
-    if ((ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value) &&
+    int shown_as = attribute_label(ret) ? attr_display_mode() : ATTR_NUMBERS;
+    int stars = -1;
+    if (shown_as != ATTR_NUMBERS) stars = attribute_display_label(shown_as);
+    else if ((ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value) &&
         options_enum(OPT_ATTRIBUTE_COLOURS) != ATTRIBUTE_COLOURS_OFF) {
         uint32_t text = rt_arg(8);
         uint32_t colour = text ? attribute_colour(win_str(text)) : 0;
@@ -677,9 +722,14 @@ RT_WRAP(00804100, label_create)
     last.morale_colour = 0;
     /* RECOMP_COLOUR_LOG=1: the text and the colour of each value label of the profile, for the check that
      * each attribute colour matches its value (tests/smoke/attribute_groups_run.py). */
-    if ((ret == rt_site_profile_value || ret == rt_site_staff_value) && getenv("RECOMP_COLOUR_LOG") && rt_arg(8))
-        fprintf(stderr, "recomp: %s value \"%s\" colour %#x\n", ret == rt_site_staff_value ? "staff" : "profile",
-                win_str(rt_arg(8)), rt_arg(7) & 0xffff);
+    if (attribute_label(ret) && getenv("RECOMP_COLOUR_LOG") && rt_arg(8)) {
+        char s[ATTR_STAR_MOST + 1];
+        attr_display_text(stars > 0 ? ATTR_STARS : ATTR_HIDDEN, stars * ATTR_STAR_STEP, s);
+        fprintf(stderr, "recomp: %s value \"%s\" colour %#x\n",
+                ret == rt_site_compare_difference ? "difference" : ret == rt_site_staff_value ? "staff" : ret == rt_site_profile_value ? "profile" : "list",
+                stars < 0 ? win_str(rt_arg(8)) : s, rt_arg(7) & 0xffff);
+    }
     o_00804100();
+    if (stars >= 0 && !rt_unwinding) attr_display_mark((int16_t)cpu.eax, stars);
     if (!rt_unwinding) table_gd_label_after();
 }

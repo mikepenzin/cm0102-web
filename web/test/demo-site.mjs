@@ -30,8 +30,9 @@ const EXAMPLE_JPEGS = [
 // draw: true: the monthly draw (draw.mjs), its emails kept in mails.
 // backgroundSet: true: a published set of the backgrounds, "Example grounds", of two pictures (EXAMPLE_JPEGS) with their
 // thumbnails; its id is 00000000000000b0, the pictures' 00000000000000c0 and 00000000000000c1.
+// appDir: a build of the Angular screens (web/build-app.mjs); the server's own folder, web/app/dist, without it.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
-export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
+export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -83,6 +84,9 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     await s3.put('backgrounds/index.json', Buffer.from(JSON.stringify({ sets: [set] })), { type: 'application/json' });
   }
   const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early });
+  // The version this server runs, for the fixes of the error reports' causes: made-up names.
+  const stats = createStats({ store: statsStore(null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
+  await stats.noteVersion();
   const mails = [];
   const news = (await import('../server.mjs')).newsLinks('v'.repeat(40));          // the draw's news stop links, as the server makes them
   const draw = withDraw ? (await import('../draw.mjs')).createDraw({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } },
@@ -95,7 +99,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     await new Promise((r) => probe.close(r));
   }
   const server = createApp({ yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
-    stats: createStats({ store: statsStore(null) }), statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online,
+    stats, statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online, appDir,
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
