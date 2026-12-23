@@ -19,7 +19,6 @@
 // - the players: `player stats history.tmp` (PlayerStats::archive_player_stats 0x7c5fe0), the League records;
 // - the signings and sales: the same lists, whose node at a club holds the fee of the move that ended his time there.
 import { clubNationName, SaveGame } from './savedit.js';
-import { readerOf } from './savepieces.js';
 import { at, finalOf, firstSeason, isFinal, kindsOf, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonOf, seasonsOf, TABLED, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch, windowOf } from './seasonrules.js';
 export { seasonOf };
 
@@ -587,7 +586,7 @@ export class Career {
 
 // The managers and seasons of openSeasons (marks: true) from what a worker read of the save, a piece at a time
 // (savepieces.js light): the seasons are made here, by the same code.
-class LightCareer extends Career {
+export class LightCareer extends Career {
   constructor(read) {
     super({ clubs: read.clubs, nations: new Map(), file: { ready: (n) => SEASON_MEMBERS.slice(1).includes(n) } }, { light: true });
     this.read = read;
@@ -600,13 +599,4 @@ class LightCareer extends Career {
   leagueYears(club) { return this.read.years.get(club) ?? []; }
   readTables(list) { for (const [comp, year] of list) if (!this._tables.has(comp * 65536 + year)) this._tables.set(comp * 65536 + year, [[], []]); }
   inBrazil(club) { return this.read.brazil.has(club); }
-}
-// That read. A reader that breaks off, or gives no answer in limit ms, fails with { broke: true }: no word on the save.
-export async function openLight(blob, { limit = 5 * 60000, ...how } = {}) {
-  const reader = readerOf(blob, how);
-  let timer = null;
-  try {
-    const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('the reader gave no answer'), { broke: true })), limit); });
-    return new LightCareer(await Promise.race([reader.light(), late]));
-  } finally { clearTimeout(timer); reader.end(); }
 }

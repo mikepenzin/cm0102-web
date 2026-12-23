@@ -2,8 +2,8 @@
 // seasons and marks as career.js gives from the save's parts read whole.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openLight, openSeasons } from '../career.js';
-import { createYearLedger, LEDGER_KEY } from '../yearbook.js';
+import { openSeasons } from '../career.js';
+import { createYearLedger, LEDGER_KEY, openLight } from '../yearbook.js';
 import { brazil, builtSave, careerSave, halves } from './career-fake.mjs';
 import { memFS } from './memfs.mjs';
 

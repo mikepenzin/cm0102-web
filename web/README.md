@@ -2992,7 +2992,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
   at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
   side.
-- **Cost:** the light read is `career.js` `openLight`: `savepieces.js` `light()` reads the managers' finishes and jobs, the
+- **Cost:** the light read is `yearbook.js` `openLight`: `savepieces.js` `light()` reads the managers' finishes and jobs, the
   final tables of their leagues and the names a piece at a time in the Career diary's worker, and a `Career` without the
   save makes the seasons, places and marks of them, by the same code as Season review's (compared with a whole read,
   `openSeasons`, in lightread.test.js, and on 51 real saves with every manager of the game as a person: 31,122 seasons, no
