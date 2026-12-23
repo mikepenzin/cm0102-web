@@ -1,6 +1,8 @@
-"""own_club.py <before.sav> <after.sav>: the manager's own club in two saved games, part by part: the club row, squad and
+"""own_club.py <before.sav> <after.sav> [<club>]: the manager's own club in two saved games, part by part: the club row, squad and
 contracts, money, club history and records, tactics, board, its fixtures and past results. Give it the career and the
-career with leagues added, both loaded and saved once by the engine (run.py ... 0). Prints what differs."""
+career with leagues added, both loaded and saved once by the engine (run.py ... 0). Prints what differs.
+With a club name it takes that club (after a long holiday the manager may have lost the job), and then adds the numbers
+to compare two careers that were played on: squad, money, seasons, past winners of before the adding."""
 import struct
 import sys
 
@@ -13,13 +15,15 @@ def rows(b, n):
     return [bytes(b[i:i + n]) for i in range(0, len(b) - n + 1, n)]
 
 
-def own(path):
+def own(path, name=None):
     s = savio.Save(path)
     part = lambda n: bytes(s.get(n))
     staff, clubs = rows(part("staff.dat"), 110), rows(part("club.dat"), 581)
     total = len(clubs) + len(part("nat_club.dat")) // 581
     me = staff[-1]                       # the last 16 rows are the human managers', from the end (0x7654a7)
     c = I(me, 0x39)
+    if name:
+        c = next(i for i, r in enumerate(clubs) if r[4:55].split(b"\0")[0].decode("latin1") == name)
     squad = [r for r in staff if I(r, 0x39) == c]
     ids = {I(r, 0) for r in squad}
     player, state = rows(part("player.dat"), 70), part("general.dat")
@@ -48,7 +52,7 @@ def own(path):
     return clubs[c][4:55].split(b"\0")[0].decode("latin1"), out
 
 
-(name, a), (name2, b) = own(sys.argv[1]), own(sys.argv[2])
+(name, a), (name2, b) = own(sys.argv[1], *sys.argv[3:]), own(sys.argv[2], *sys.argv[3:])
 print(name, "|", name2)
 for k in sorted(set(a) | set(b)):
     x, y = a.get(k), b.get(k)
@@ -62,3 +66,9 @@ for k in sorted(set(a) | set(b)):
         print(f"  DIFFERS {k}: {len(x)} -> {len(y)} rows, {len(d)} changed", d[:4])
     else:
         print(f"  DIFFERS {k}: bytes", [(hex(o), x[o], y[o]) for o in range(min(len(x), len(y))) if x[o] != y[o]][:16])
+if sys.argv[3:]:
+    for label, o in (("before", a), ("after", b)):
+        won = sorted((struct.unpack_from("<H", r, 4)[0], I(r, 0)) for r in o["past winners"])
+        played = {k[9:13]: len(v) for k, v in o.items() if k.startswith("fixtures")}
+        print(f"  {label}: date {struct.unpack('<2h', o['date'])}, division {I(o['club'], 0x57)}, squad {len(o['squad'])}, players {len(o['players'])},"
+              f" contracts {len(o['contracts'])}, balance {I(o['finance'], 0)}, matches {played}, past winners {len(won)}, the last {won[-3:]}")

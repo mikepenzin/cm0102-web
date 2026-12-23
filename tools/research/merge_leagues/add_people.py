@@ -61,10 +61,12 @@ b = get(A, 'staff records.dat'); o = 210 * (rowsA['nonplayer.dat'] + 15) + 134; 
 for n in W: A.put(n, get(A, n) + J(q for q, _ in sub[n]))
 after('contract.dat', 8 + 80 * nc, contracts, 4)
 after('general.dat', 4007 + 79 * SH, grow, 4003)
-after('discipline.dat', 29 * SH, [dis_ for dis_ in (get(D, 'discipline.dat')[29 * i:29 * i + 29] for i in new)])
+# Bans and injuries: the rows hold numbers of rows in other tables (four bans; first and last row in ban_history.tmp and
+# injury_history.tmp at +20 and +24; the injury at +14), and those tables stay the career's. New people start with none.
+after('discipline.dat', 29 * SH, [b'\xff' * 28 + b'\0'] * K)
 for n in ('awol.dat', 'dispute.dat'): after(n, 4 + SH, [b'\0'] * K, 0)
 after('fog.dat', 9 + 9 * SH, [get(D, 'fog.dat')[9 + 9 * i:18 + 9 * i] for i in new], 5)
-dinj = get(D, 'injury.dat'); after('injury.dat', 31 * SH, [dinj[31 * i:31 * i + 31] for i in new])
+dinj = get(D, 'injury.dat'); after('injury.dat', 31 * SH, [dinj[31 * i:31 * i + 14] + b'\xff' * 14 + dinj[31 * i + 28:31 * i + 31] for i in new])
 NPD = len(D.get('nonplayer.dat')) // 68; dsr = get(D, 'staff records.dat')       # a row of 210 for each non-player, then 16 more
 rec = [dsr[210 * k:210 * k + 210] for _, k in sub['nonplayer.dat']]; print('non-player records not empty', sum(any(r) for r in rec), 'of', len(rec))
 after('staff records.dat', 210 * rowsA['nonplayer.dat'], [bytes(210)] * len(rec))

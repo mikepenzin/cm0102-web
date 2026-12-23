@@ -58,7 +58,7 @@ def run(program, game, save, out, days, jump=None, sets=(), stall=10, steps=None
                 last, moved = d[-1], time.time()
             if m or time.time() - moved > stall * 60:
                 result = f"box {m.group(2).strip()[:200]} from {m.group(1)}" if m else f"stall of {stall} minutes"
-                p.terminate()
+                p.kill()                 # it takes a SIGTERM as a request to quit and may stay
         p.wait()
     done = os.path.join(user, smoke_run.SAVE_NAME)
     if os.path.exists(done):
