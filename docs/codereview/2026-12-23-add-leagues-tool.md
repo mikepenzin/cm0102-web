@@ -1,0 +1,97 @@
+# claude/add-leagues-tool 510ac9b6: adding leagues to a career
+
+Reviewed 23 December 2026, 510ac9b6 against origin/main. The page does not load the tool yet, so no player can reach it.
+It makes saves, so the writing of saves got the full depth.
+
+**Verdict: not ready yet. Three findings, all about what the tool accepts, none about what it writes for a sound career.**
+C420 and C421 should be fixed before the merge; C422 is small and goes with them.
+
+## Findings
+
+### C420 (medium): a damaged save is read in part, and can come out looking whole
+
+`web/addleagues.js`, `careerOf`, `clubRows`, `historyRows`. The tool never compares the size of a part with its count in
+`index.dat`. `SaveGame` in savedit.js does that for its tables, and `addLeagues` works on a `SaveFile`, below that check.
+
+The case: my own England career with `club_comp_history.dat` cut to 500 of its 987 rows.
+
+- The game refuses that save at the load (memory allocation error, 0x767d3c).
+- The tool takes it, adds Holland and writes the new, smaller count into `index.dat` (`setCount`). The game then loads the
+  new save without a word, with 487 rows of past winners gone.
+
+So the tool hides the damage. It also accepts `nation.dat` and `continent.dat` cut in half (the nation save stops the game
+at the load, as it did before), `general.dat` cut in half, and `club.dat`, `staff.dat` or `discipline.dat` one byte short.
+An empty `general.dat`, an empty or halved `club.dat` and an `index.dat` of zeros end in a raw RangeError or TypeError
+without a `key`, so the page would have no words for them.
+
+In every one of these cases the input bytes stay as they were, and where it throws, no part is marked as changed.
+
+Asked: before anything else, compare each table that is read with its count times its row size, and refuse with a key.
+Sure: yes, run in the engine.
+
+### C421 (medium, for the page's step): the wrong database is accepted, and the save can stop the game
+
+`addLeagues(file, names, database)` trusts that the database is the one the career was made from. Nothing checks it.
+Data sets reuse the ids for other clubs. My England career of the base data, given another database:
+
+| Database given | Clubs with the same name under the same id | Result |
+| --- | --- | --- |
+| the right one | 7,500 of 7,500 | right |
+| October 2003 | 7,489 | made; Dutch clubs' last season the same, 197 history rows and not 199 |
+| September 2005 | 7,426 | made; the same, 207 rows |
+| November 2007 | 6,722, and 89 ids missing | made; 36 Dutch clubs with another last season; loads |
+| October 2024 | 997, and 1,107 ids missing | made; **the game stops at the load** (ger_lge_cup, 0x5dc7d4) with Holland, Germany, Spain and Italy |
+
+A database cut to 4,000 clubs is accepted as well, and one without `club_comp_history.dat` gives a raw TypeError.
+A player's career can come from any data set, so the page will meet this. The names tell the databases apart: a share of
+equal names under equal ids, with room for clubs that the player renamed or made (Create club), is enough to refuse 2007
+and 2024. 2003 and 2005 are too close for that, so the page must also know which data set the career came from.
+Sure: yes, run in the engine for 2007 and 2024.
+
+### C422 (low): the start year is taken as 2001 when the save has no `bosman_season.dat`
+
+`careerOf`: `start: bosman?.getInt32(8, true) ?? DATA_SEASON`. A game of this edition that starts later always has the
+part, so its saves are right. A save from another program with a changed start year has none. With the first day in
+`general.dat` set to 2003 or 2009, the tool adds Holland; it should refuse, as it does with the part. `first.year` is read
+already: refuse when it is not 2001. Seen with a changed year in a save of mine, not with a real save of such a program.
+
+## What holds
+
+Careers of my own, base data, every player loaded, changing rules off, on the native engine of main:
+
+| Career | Added | Played |
+| --- | --- | --- |
+| England, day one | Holland, Spain, Germany | loads, 1 day |
+| England, day one | 14 nations, 15 in all | 45 days |
+| **Argentina** first (not tested by the author) | England, Holland, Australia, South Korea | 40 days |
+| **Two managers** (Arsenal, Barnsley) | Holland, Scotland, Norway, United States | 40 days |
+| the same, a **second time**, 21 August 2001 | Portugal, Belgium, Russia | 60 days |
+| **A manager who resigned**, no club | Greece, Argentina, Wales | 4 days |
+| **An online game's save** (its host) | Holland, Belgium | loads |
+| England after a year, July 2002 | Belgium, Germany, Holland, Italy, Scotland | 50 days, results made quickly |
+
+No error box in any of them.
+
+- **The player's own club** (own_club.py, before and after, both loaded and saved once by the engine): club, squad,
+  contracts, money, board, history, records, past winners and fixtures are byte for byte the same in the Argentina, two
+  managers (Arsenal), online and July 2002 careers.
+- **The input** is never changed: the bytes given have the same checksum after every call, the refused ones included. Nor is
+  the database.
+- **Only six parts change**: club, club_comp_history, nation, index, discipline and awards. Every other part has its bytes.
+- **Refusals come before any write**: an unknown nation, one that is in already, too few clubs, no players, the dates, more
+  than 15 nations, awards that do not read. No part is marked as changed.
+- **A second time** gives the same rows of past winners as all at once, none double. The rows that a save puts into
+  `nation_comp_history.dat` are not lost: the game reads both parts into one table and sorts it before each lookup
+  (0x4afd80).
+- The order of the names does not matter; bytes and Blob give the same file; a Blob whose parts are not loaded is refused.
+- `npm test` 1558 pass, 0 fail. There is no CI run on 510ac9b6.
+
+Read in the original's code: 0x539ae0 (the filter of a new game, and the count at 0xae2384 that it leaves), 0x4afce0 and
+0x4afd80 (the winners' table), 0x4224ec (Belgium joins its divisions with 2001 only), 0x832682 (the season is the year of the
+save's date), 0x81d5dd. The last one is a warning for some computers only (it also asks [0xae2d04] below 15), not a limit of
+the engine. 15 is a careful choice of the tool; the comment and the document should say so.
+
+## Not tested
+
+The browser build; the second manager's club part by part; an online save with friends in it; a save with changing rules on
+(the author has one); a career on a data set other than the base one.
