@@ -419,6 +419,25 @@ try {
     cloudBytes(harbour)?.equals(Buffer.from(mine)) && same(await localBytes(c, harbour), Buffer.from(mine)) && !cloudBytes(other2)
       && !(await localNames(c)).includes(other2) && cloudBytes(other)?.equals(elsewhere), (await localNames(c)).join(', '));
 
+  // The browser holds a later save than another device's in the cloud when it starts: it goes up while the game starts.
+  // The line of it waits until the start box is gone, which would cover it.
+  const late = fakeSaveBytes(77);
+  await putFromElsewhere(harbour, fakeSaveBytes(78), Date.now() - 3600e3);
+  await c.addInitScript(([path, bytes]) => { window.__userSeedUrls = { [path]: URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes), (x) => x.charCodeAt(0))])) }; },
+    [`/user/${harbour}`, late.toString('base64')]);
+  await c.addInitScript(() => {
+    window.__shown = [];
+    new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('toast'))
+      window.__shown.push({ text: n.textContent, covered: Boolean(document.querySelector('#overlay .box')) }); }).observe(document, { childList: true, subtree: true });
+  });
+  await c.reload();
+  await c.waitForFunction(() => window.__fake || document.querySelector('#go'), null, { timeout: 30000 });
+  if (!await c.evaluate(() => Boolean(window.__fake))) await c.click('#go');
+  await waitFor('the later save up at the start', () => cloudBytes(harbour)?.equals(late), 30000);
+  const lateLine = () => c.evaluate(() => window.__shown.find((x) => /earlier\. The later save/.test(x.text)));
+  await waitFor('its line', lateLine, 30000);
+  check('a later save sent while the game starts: its line shows once the start box is gone', (await lateLine())?.covered === false, JSON.stringify(await c.evaluate(() => window.__shown)));
+
   // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section
   // "Sold as a Buy Me a Coffee membership" below has one), and no script of a payment provider loads. ----
   google.user = { sub: '5000005', email: 'free@example.com', email_verified: true, name: 'Free Player' };
