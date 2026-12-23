@@ -56,7 +56,7 @@ const ROWS = [
   ['Saved games', '#saves .tabs', 5, (p) => p.evaluate(() => { document.getElementById('saves-open').click(); for (const id of ['careers', 'tactics', 'sets', 'uf-training', 'uf-searches', 'uf-printouts']) document.getElementById(id).hidden = false; })],
   ['Online', '#online .tabs', 4, (p) => p.evaluate(() => document.getElementById('online').showModal())],
   ['Settings', '#settings-tabs', 3, (p) => p.evaluate(() => document.getElementById('settings-open').click())],
-  ['Squad Hub', '#editor-tabs', 5, async (p) => {
+  ['Squad Hub', '#editor-tabs', 6, async (p) => {
     await p.evaluate(() => document.getElementById('editor-open').click());
     await p.click('#editor-home [data-open-save="Turin.sav"]');
     await p.waitForSelector('#editor-results .ed-row');
