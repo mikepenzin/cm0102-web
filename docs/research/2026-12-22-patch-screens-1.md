@@ -107,3 +107,16 @@ The comparison (both the original's place and Team views) is our own screen (com
 `tests/smoke/patch_options_run.py --cases compare,amounts,attributes,future` (each option's screens, off and on, and the
 same save after two game days), `tests/options`, `tests/extras`, the on and off runs of `tests/smoke/smoke_run.py`, and
 `web/test/settings-check.mjs`.
+
+## Checked after the hand-over (23 December 2026)
+
+- **A match.** From start.sav to the match of 24.7.01, played with Kick Off and saved the day after: the save is the same
+  byte for byte with each of the four options on (attributes as stars and as hidden), and in a second run with none.
+  prematch.sav is not in the cloud session, so smoke_run.py --match itself was not run.
+- **Online.** guest_profile_run.py --no-masking with the host on stars and the other three options on, and the guests on
+  hidden: it passes. The guests see numbers. The host makes the labels of a guest's screen, and the stars are painted on
+  the host's own screen only, so `attribute_display` does nothing for a guest, neither the host's value nor the guest's.
+- **Widescreen.** The profile and the comparison with stars, and the bid's list to £175M, which ends 10 pixels above the
+  bottom of the screen.
+- **Squad numbers**, stars and hidden: every attribute of the Physical view. **Part exchange**: not seen with players in it.
+  Nine clubs of start.sav answered that they are not interested, so the list stayed empty.
