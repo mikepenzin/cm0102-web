@@ -767,13 +767,21 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // Save Safely off the game deletes the old save first, and with it on between the delete and the rename.
   const unwanted = (key) => !lookup(key) && (deleted.has(key) || !(isSave(key) && saving()));
 
+  // The versions the storage did not take: file node -> { mtime, size, wait, at, error }. Such a version is written again
+  // only after a wait that grows (2 s to a minute): each try of a large save writes all that fits, and with a round every 2 s
+  // a full disk was written about 45 GB an hour (review C296). At once when something was removed, or in a forced round.
+  const refused = new Map();
+  const REFUSED_WAIT = [2000, 60000];
+
   // One pass: renamed files keep their records; records that no file needs go (first: a save the player deletes makes
   // room); written files go into the vault (and out of memory when closed), each in place of its version before.
   // force: also files that changed less than `stable` ms ago (the tab is closing).
+  // A file that the storage does not take leaves the others to be stored; the round fails with its error at the end, also
+  // while that file waits for its next try.
   function persist({ force = false } = {}) {
     if (!active) return Promise.resolve({ stored: 0, removed: 0 });
     return serial(async () => {
-      let stored = 0, removed = 0;
+      let stored = 0, removed = 0, error = null;
       for (const node of [...managed]) if (!alive(node)) managed.delete(node);
       await moveRenamed();
       const wanted = new Set([...managed].map((n) => n.vaultKey));
@@ -784,9 +792,13 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         mine.delete(k);
       }
       for (const p of [...deleted]) if (!mine.has(p) || lookup(p)) deleted.delete(p);
-      if (removed) await sweep();
-      for (const [p, node] of written()) {
+      if (removed) { await sweep(); refused.clear(); }
+      const files = written(), now = new Set(files.map(([, node]) => node));
+      for (const node of [...refused.keys()]) if (!now.has(node)) refused.delete(node);
+      for (const [p, node] of files) {
         if (inUse(node) || (!force && Date.now() - node.mtime < stable)) continue;
+        const no = refused.get(node);
+        if (no && no.mtime === node.mtime && no.size === node.usedBytes && !force && Date.now() < no.at) { error ??= no.error; continue; }
         await moveRenamed();
         const size = node.usedBytes, mtime = node.mtime, bytes = node.contents ?? new Uint8Array(0);
         // The new version beside the old one, which goes once the record names the new one's parts. Where there is no room
@@ -796,7 +808,14 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
           const parts = await putParts(bytes, size, () => lookup(p) === node && node.mtime === mtime && node.usedBytes === size && node.contents === bytes);
           if (!parts) continue;                                     // changed while it was stored: the next round
           await put(p, { size, mtime, ...parts });
-        } catch (e) { await sweep().catch(() => {}); throw e; }
+        } catch (e) {
+          await sweep().catch(() => {});
+          const wait = Math.min(REFUSED_WAIT[1], no && no.mtime === mtime && no.size === size ? no.wait * 2 : REFUSED_WAIT[0]);
+          refused.set(node, { mtime, size, wait, at: Date.now() + wait, error: e });
+          error ??= e;
+          continue;
+        }
+        refused.delete(node);
         mine.add(p);
         stored++;
         if (lookup(p) !== node || node.mtime !== mtime || node.usedBytes !== size || node.vault) continue;   // changed meanwhile
@@ -806,6 +825,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       }
       // The parts of the versions just replaced, when no other record names them.
       if (stored) await sweep();
+      if (error) throw error;
       return { stored, removed };
     });
   }

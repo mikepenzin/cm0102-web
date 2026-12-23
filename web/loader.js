@@ -977,13 +977,15 @@ async function startCloud(FS, { replace, onStep }) {
   const came = jobs?.filter((j) => j.do === 'down' && !jobs.failed.includes(j.name)).length ?? 0;
   ledgerAccount(me.user.id, true);                       // the year ledger syncs with the account's (yearbook.js)
   if (jobs === null && !onStep?.signal?.aborted) toast(t('The cloud was not reached: the saves here are used, and go up later'), { kind: 'bad', ms: 7000 });
-  else if (jobs?.failed.length) toast(notYet(jobs.failed), { kind: 'bad', ms: 7000 });
+  else if (jobs?.failed.length) toast(notYet(jobs), { kind: 'bad', ms: 7000 });
   else if (came) toast(tn(came, { one: '{n} saved game came from the cloud', other: '{n} saved games came from the cloud' }));
   return jobs;
 }
 
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
-const notYet = (names) => (names.length === 1
+// One that the browser's storage did not take from the cloud says that instead.
+const notYet = ({ failed: names, notStored = [] }) => (notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+  : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',
     other: '{n} saves are not in the cloud yet: the cloud did not take them this time. They go up in a minute.' }));
@@ -998,7 +1000,7 @@ function cloudAfterSave(quiet = false, force = false) {
   cloud.run({ replace: false, force }).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
     if (jobs === null) { if (!quiet) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 }); }
-    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs.failed), { kind: 'bad', ms: 6000 }); }
+    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs), { kind: 'bad', ms: 6000 }); }
     else if (jobs.some((j) => j.do !== 'down')) toast(t('Saved to the cloud'));
     else if (jobs.held?.length && !quiet && !heldSaid) {
       heldSaid = true;

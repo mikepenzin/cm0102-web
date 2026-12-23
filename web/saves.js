@@ -445,6 +445,15 @@ export async function storedFirst(FS, path) {
   return (await vaultRef.older?.(path).catch(() => null)) ?? null;
 }
 
+// Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
+export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
+// A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
+export async function dropSave(FS, path) {
+  FS.unlink(path);
+  vaultRef?.dropped?.(path);
+  if (vaultRef?.active) await vaultRef.persist().catch(() => {});
+}
+
 // The save's stored copy, a Blob read from the browser's disk (one still in the engine's memory is stored first), or null:
 // it is in memory only, and a read of it would copy it whole (diarybook.js).
 export async function storedBlob(FS, path) {

@@ -370,7 +370,7 @@ test('a save that went up from memory: the older version left in the browser nev
   assert.equal(plan(L(10, 100), C('"2"', 20, 200), cut), 'down', 'the tab closed before the answer came');
   assert.equal(plan(L(10, 100), C('"0"', 5, 50), cut), 'up "0"', 'the upload never arrived: the one here is the later');
   assert.equal(plan(L(20, 200), C('"2"', 20, 200), went), '', 'it was stored here after all');
-  assert.equal(plan(L(30, 400), C('"2"', 20, 200), went), 'up "2"', 'and played on');
+  assert.equal(planSync(L(30, 400), C('"2"', 20, 200), { 'X.sav': { etag: '"2"', size: 20, mtime: 200 } }).jobs[0].do, 'up', 'and played on');
   assert.deepEqual(planSync(L(10, 100), new Map(), { 'X.sav': went }).jobs, [], 'deleted on another device: the older one does not go up');
 });
 
@@ -392,4 +392,78 @@ test('the page records which version its storage still holds while it sends one 
   assert.deepEqual((await make().run({ replace: true })).map((j) => j.do), ['down']);
   assert.equal(puts.length, 1, 'nothing more went up');
   assert.deepEqual([...FS.readFile('/user/Career.sav')], [...v2], 'the newer game is here again');
+});
+
+// Code review C295: the older version here must never cost the newer one in the cloud, also where the storage is still full
+// at the next start, or that start has no connection.
+const visit2 = ({ v1 = fakeSaveBytes(50), v2 = fakeSaveBytes(51), state = {} } = {}) => {
+  const FS = memFS();
+  FS.writeFile('/user/Career.sav', v1); FS.utime('/user/Career.sav', 1000, 1000);
+  FS.writeFile('/user/.cloud-sync.json', JSON.stringify({ account: 'a@example.com', store: 's1', saves: { 'Career.sav': { etag: '"E2"', size: v2.length, mtime: 7000, older: { size: v1.length, mtime: 1000 }, ...state } } }));
+  standIn([{ name: 'Career.sav', etag: '"E2"', rawSize: v2.length, saved: 7000 }, { name: 'New.sav', etag: '"E2"', rawSize: v2.length, saved: 7000 }], { bytes: v2, saved: 7000 });
+  const lines = [];
+  return { FS, v1, v2, lines, saves: () => JSON.parse(FS.readFile('/user/.cloud-sync.json', { encoding: 'utf8' })).saves,
+    sync: createCloudSync({ FS, sync: () => {}, log: (l) => lines.push(l), toast: () => {}, account: 'a@example.com' }) };
+};
+
+test('the next start has no room for the cloud\'s newer version beside the older one: the older one goes, and the newer comes', async () => {
+  const { FS, v1, v2, sync, lines } = visit2(), dropped = [];
+  const exists = (p) => { try { FS.stat(p); return true; } catch { return false; } };
+  // A storage with room for one version of Career.sav.
+  useVault({ active: true, stores: () => true, dropped: (p) => dropped.push(p), persist: async () => ({}), older: async () => null,
+    adoptStream: async (path, stream, mtime) => {
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (exists(path)) throw new DOMException('Failed to write blobs (IOError)', 'DataError');
+      FS.writeFile(path, bytes); FS.utime(path, mtime, mtime);
+      return null;
+    } });
+  try {
+    const jobs = await sync.run({ replace: true });
+    assert.deepEqual(jobs.failed, []);
+    assert.deepEqual(dropped, ['/user/Career.sav']);
+    assert.deepEqual([...FS.readFile('/user/Career.sav')], [...v2]);
+    assert.ok(exists('/user/New.sav'), lines.join('\n'));
+    assert.equal(puts.length, 0);
+    assert.equal(v1.length > 0, true);
+  } finally { useVault(null); }
+});
+
+test('the storage takes nothing from the cloud: that save waits, the others still sync, and it is not called a lost connection', async () => {
+  const { FS, v2, sync } = visit2({ state: { older: undefined, etag: '"E1"', size: fakeSaveBytes(50).length, mtime: 1000 } });
+  FS.writeFile('/user/Mine.sav', fakeSaveBytes(53));
+  useVault({ active: true, stores: () => true, dropped: () => {}, persist: async () => ({}), older: async () => null,
+    adoptStream: async (path, stream) => { await new Response(stream).arrayBuffer(); throw new DOMException('no room', 'QuotaExceededError'); } });
+  try {
+    const jobs = await sync.run({ replace: true });
+    assert.ok(jobs, 'the sync did not fail as a whole');
+    assert.deepEqual([...jobs.failed].sort(), ['Career.sav', 'New.sav']);
+    assert.deepEqual(puts.map((p) => p.name), ['Mine.sav']);
+    assert.notDeepEqual([...FS.readFile('/user/Career.sav')], [...v2], 'a change made on another device: the one here stays when there is no room');
+  } finally { useVault(null); }
+});
+
+test('played on from the older version: it goes over the newer one in the cloud, which the server keeps', async () => {
+  const L = (size, mtime) => new Map([['X.sav', { size, mtime }]]), C = (etag, rawSize, saved) => new Map([['X.sav', { etag, rawSize, saved }]]);
+  const older = { size: 10, mtime: 100 }, went = { etag: '"2"', size: 20, mtime: 200, older }, cut = { etag: '"0"', size: 5, mtime: 50, sending: { size: 20, mtime: 200, older } };
+  const plan = (l, c, e, more = {}) => planSync(l, c, { 'X.sav': e }, more).jobs.map((j) => `${j.do} ${j.base ?? ''}${j.over ? ' over' : ''}`.trim()).join();
+  for (const replace of [true, false]) {
+    assert.equal(plan(L(12, 900), C('"2"', 20, 200), went, { replace }), 'up "2" over');
+    assert.equal(plan(L(12, 900), C('"2"', 20, 200), cut, { replace }), 'up "2" over', 'the answer of the upload never came');
+    assert.equal(plan(L(12, 900), C('"2"', 20, 200), went, { replace, sentNow: new Set(['X.sav']) }), 'up "2"', 'saved again in the visit that sent it: it follows that one');
+    assert.equal(plan(L(12, 900), C('"0"', 5, 50), cut, { replace }), 'up "0"', 'the upload never arrived');
+  }
+});
+
+test('a version sent from memory and stored after all is an ordinary one again', async () => {
+  const { FS, v2, sync, saves } = visit2();
+  FS.writeFile('/user/Career.sav', v2); FS.utime('/user/Career.sav', 7000, 7000);
+  let stored = false;
+  useVault({ active: true, stores: () => stored, persist: async () => ({}), adoptStream: async () => 'not now' });
+  try {
+    await sync.run({ replace: false });
+    assert.ok(saves()['Career.sav'].older, 'still only in the tab');
+    stored = true;
+    await sync.run({ replace: false });
+    assert.equal(saves()['Career.sav'].older, undefined);
+  } finally { useVault(null); }
 });
