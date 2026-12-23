@@ -194,6 +194,19 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     await p.waitForFunction(() => window.__toasts.some((x) => /did not reach/.test(x)), null, { timeout: 15000 }).catch(() => {});
     const said = (await toasts(p)).join(' | ');
     check('the vault on: a failed write of the folder names the settings, never a save', /Your settings and tactics did not reach/.test(said) && !/The save did not reach/.test(said), said);
+    // A save the vault could not store over an older version (C292): the card says that the version before is still here,
+    // and of a save it never had it does not.
+    await p.evaluate(() => {
+      const v = window.__vault;
+      v.stores = () => false; v.hasOlder = (path) => path === '/user/Known.sav';
+      v.persist = async () => { throw new DOMException('no room', 'QuotaExceededError'); };
+    });
+    await save(p, 'Known.sav', 3); await save(p, 'First.sav', 4);
+    await card(p);
+    await p.waitForFunction(() => /Known/.test(document.getElementById('notkept-card').textContent) && /First/.test(document.getElementById('notkept-card').textContent), null, { timeout: 10000 }).catch(() => {});
+    const rows = await p.$$eval(`${CARD} .notkept-name`, (l) => Object.fromEntries(l.map((x) => [x.firstElementChild.textContent, /The version before it is still in this browser/.test(x.textContent)])));
+    check('the vault on, no room: the card says which save still has the version before', rows['Known.sav'] === true && rows['First.sav'] === false, JSON.stringify(rows));
+    if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.screenshot({ path: join(SHOTS, 'notkept-older-phone.png') }); }
     await ctx.close();
   }
   // 5. A member: whether Cloud Saves has it, and no question once it does.

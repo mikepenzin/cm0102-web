@@ -310,6 +310,23 @@ version a save replaces go in the same round, when no other record (an older cop
 the vault to store a save it finds in memory, then reads the stored copy from the browser's storage. The vault check
 counts the Blobs made from memory: none is larger than 4 MB, for the store or for the upload.
 
+**The version before stays until the new one is stored (`vault.js` persist; reviews C292, C293).** The game saves over a
+file by deleting it: first with Save Safely off, after the new file is written with it on. The vault's round once removed
+the old save's record as soon as no file had it, while it left the new file for a later round (not 1.5 s old, still open,
+changed while it was stored, no room): for about 2 seconds after most saves the browser held neither, and a tab that
+closed then lost the save (since the first vault, 11 November 2026). Now the record of a name goes only when no file has
+the name and the game is not in a save (`_rt_web_saving`); the new version's record takes its place in one write, once
+all its parts are in. The parts of a version that is not finished are named by no record, and go at the next round or the
+next start. A save the player deletes goes at the next round as before, also when the engine stopped in the middle of a
+save (`dropped`). With older copies on, the records of the renamed files move together in one transaction: one at a time,
+the first save after a start wrote the save's record over the newest older copy's. A page that closes or is hidden starts
+one more round; whether it ends or not, the storage has one whole version.
+Where the storage has no room for both versions, the old one stays, the new one is tried again at every round, and the
+card says that the version before it is still in this browser. Taking the old one out first, held in memory, was tried: on
+a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
+they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
+and WebKit in `.github/workflows/vault-browsers.yml`.
+
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
 transaction commits, and the commit can still fail: a full disk, or the room the browser gives the site
 (QuotaExceededError). The vault once took the request's success as stored and dropped the save from memory; after a
@@ -3295,6 +3312,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at
   once, or after the first try's body broke: read into memory, no unhandled rejection), the Saved games panel, a second
   start from the browser's cache. Needs Playwright.
+- `NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs`: the version before of a save stays in the storage until the
+  new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/notkept-check.mjs [folder]`: a save the browser does not keep, with Chromium's own

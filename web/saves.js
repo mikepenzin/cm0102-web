@@ -857,6 +857,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         else if (others) await cloud().forgetReplaced(f.name);            // only here: another device's save under that name stays in the cloud (review C428)
         FS.unlink(f.path);
+        vaultRef?.dropped?.(f.path);                           // it goes, whatever the game is doing (vault.js)
         for (const c of copies) { try { FS.unlink(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
         sync();
         say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : { key: '{name} is deleted.', vars: { name: f.name } });

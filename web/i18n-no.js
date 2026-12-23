@@ -2198,4 +2198,5 @@ export default {
   "Below the usual (£)": "Under det vanlige (£)",
   "The Scout's list as a file for Excel and other spreadsheets.": "Scoutens liste som en fil til Excel og andre regneark.",
   "value {value}, wage not known": "verdi {value}, lønn ukjent",
+  "The version before it is still in this browser.": "Versjonen før den er fortsatt i denne nettleseren.",
 };

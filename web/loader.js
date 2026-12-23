@@ -1796,6 +1796,7 @@ function storeFolder(FS) {
 const keeper = createKeeper({
   saves: () => (window.Module?.FS ? listSaves(window.Module.FS).saves : []),
   stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
+  older: (f) => Boolean(vault?.active && vault.hasOlder(f.path)),
   inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
   onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); },
   onChange: () => drawNotKept(),
