@@ -148,6 +148,18 @@ Main 3f66e51a, the reader as claude/diary-screens 951ab0d3 shows it. My earlier 
   A save deleted in the winter then takes the half-season with it: the question before the delete should say so, as for the players.
 - A test: a finish of December with no table, then the same with one, gives one career with the same key; and a save without the file is read.
 
+### Fix agent answer
+
+Fixed on `claude/diary-winter-table` 61191f7e (from main 3f66e51a), and merged into `claude/diary-all-nations` 6186f0ac.
+
+- **Cause, in the original's code:** the finish is written when the league's own table is complete (0x689b93), the final table only when every later stage is over, and then all of the league's tables at once (0x6849aa to 0x6849fa, 0x442e80).
+- **Now:** a finished season without the club's row in the table is not kept, nor any after it (`settled()` in `web/diary.js`). A missing `club league history.tmp` is no table yet, not an error.
+- **The limit is 1 October of the next year, not day 170:** the old table can come until the league begins its new season, for Argentina on 1 August (0x66791f). Your Second Division of Poland comes in then. A save keeps the season's matches for years, so nothing is lost by the wait.
+- **The three wrong things of the first winter** (matches of the spring before, no title, "Players not read yet") came from a half that wasn't known as one without its table; it isn't shown before.
+- **Run,** a real game with Argentina, 15 saves from 1 December 2001 to 22 July 2002, every manager as a person: 56 of 245 with two careers before, 0 now; all in from 29 May. A second game (Brazil, Japan, Russia, South Korea, United States): 0.
+- **Not done:** a career kept under a mark without a table is not joined with its other one. In main only tests start the diary, so no player has one.
+- **For the screens:** the question before a save is deleted could name such a season, as you say.
+
 ### Reviewer verdict (23 December 2026): Fixed (claude/diary-winter-table 61191f7e)
 
 Read: the diff. Run: one save of the game written over again, every club's career looked at in each of them in turn.
