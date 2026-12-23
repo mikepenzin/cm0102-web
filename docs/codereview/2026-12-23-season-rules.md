@@ -2,7 +2,7 @@
 
 Date: 23 December 2026 (UTC).
 
-**Verdict: not yet. Merge claude/diary-all-nations aec43e15 in first, then I look at the Brazilian titles once more.** Without that merge C278 comes back (below). The rules themselves and the year ledger are right on every real Brazilian save I have. One finding, C281 (P3), is on main already and holds nothing up.
+**Verdict: claude/season-rules 948b0799 is ready to merge, but must not be deployed, on the preview either, before claude/ledger-season-rules is in too** (C282). The ledger branch's new head is still to be reviewed. The first look was at 661e1d7f and 327096b4; the rest of this file is about those, but for "The merge" and C282.
 
 **Read:** web/seasonrules.js, the ledger branch's changes to yearledger.js, yearbook.js, yearcard.js, career.js and review.js, the parts of career.js and savepieces.js that ask the rules, the new text in nine languages.
 
@@ -24,6 +24,22 @@ The branch was made before the fix of C278. On the save of January 2004 it gives
 - **Season review.** It now has the national league beside the state championship. Each has its own matches: Santos 2001 had 50 in one season, now 23 and 27. The diary has the same seasons, places, halves and trophies for all 1,292 finishes.
 - **The diary.** Unchanged against aec43e15 but for six seasons, all of them C278's.
 - **Other nations.** Season review of the Argentine and Norwegian save: 556 seasons, none different. No slower.
+
+## The merge (948b0799, 23 December 2026)
+
+- **C278 is kept.** On the save of January 2004 Sampaio Corrêa are champions of 2002 and Grêmio of 2003, in both readers. Against 661e1d7f, Season review changes in six of 1,289 seasons, all from C278.
+- **The diary is as on aec43e15** on that save, on the Argentine and Norwegian one, and on one with Finland and the USA: no season different. Season review is the same as on aec43e15 on three saves without Brazil (1,522 seasons). The diary and Season review agree on all 1,292 finishes of the Brazilian save.
+- **The button (C279)** asks by the finish's league, and Season review finds its own half and number by it. Read; the author's new careers-check presses all three buttons, and CI is green.
+
+## C282: season-rules without its ledger branch splits Brazilian careers in the year ledger, and it stays so
+
+- Where: web/yearledger.js, yearbook.js and yearcard.js are main's in 948b0799, and still make a season's key from career.js's year and `second`. career.js now gives a Brazilian state championship the year it was played in, and calls the national league the second season of that year. So the keys move.
+- What goes wrong: the ledger that the live page kept no longer fits. The career is there twice and its seasons are counted again. The ledger goes to the account's cloud, which the preview shares with the live site.
+- Run: Brazil, July 2003, the live page's ledger, then this head: 134 of 166 managers have two careers, and ABC 5 seasons of 2. January 2004: 133 of 168.
+- **The ledger branch does not repair it.** 327096b4 on top of such a ledger: 33 of 166 still twice; and 134 of 166 when the ledger was begun by season-rules alone. With both branches from the start: 0.
+- Severity: P2 if deployed alone; nothing if the two go together.
+- How sure: certain, run.
+- Fix: none in the code. Deploy only a main that has both, best by merging claude/ledger-season-rules into main right after this one.
 
 ## C281: a title and matches of the spring count twice on the year card, until the next summer (Argentina, Turkey's third level)
 
