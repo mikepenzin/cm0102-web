@@ -185,8 +185,8 @@ export class Career {
     const years = this.hasTables && this.kinds.tabled.size ? new Map(jobs.filter((j) => j.club >= 0).map((j) => [j.club, this.leagueYears(j.club)]).filter(([, l]) => l.length)) : null;
     const all = seasonsOf({ finishes, jobs, years, kinds: this.kinds, g }), list = [];
     this.readTables(tablesFor(all));
-    const tables = (comp, year) => this._tables.get(comp * 65536 + year), count = new Map(), before = this.before(all, tables);
-    const placed = placeSeasons([...all], tables, g);
+    const tables = (comp, year) => this._tables.get(comp * 65536 + year), count = new Map();
+    const placed = placeSeasons([...all], tables, g), before = this.before(all, tables);      // before() asks for the halves
     if (!this.light) {                                                 // the year ledger's quick read has no titles and no matches
       putTitled(placed, (comp) => this._tableYears?.get(comp) ?? [], (comp) => this.titleRows((r) => r.comp === comp), this._firstYear);
       toLastMatch(placed, (s) => this.runs(s.club, s.comp).flat());
