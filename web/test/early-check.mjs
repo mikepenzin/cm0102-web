@@ -234,8 +234,10 @@ try {
     check('All reports: no one else\'s', !/someone else/.test(await p.textContent('#person-rows')));
     check('All reports: the id is in no address', asked.length > 0 && asked.every((u) => !/7100002/.test(u)));
     await shot(p, 'all-reports');
+    const fits = () => p.evaluate(() => { const d = document.getElementById('person-reports'), l = d.querySelector('.person-list'), t = l.querySelector('table'); return d.scrollWidth <= d.clientWidth + 1 && t.getBoundingClientRect().right <= l.getBoundingClientRect().right - 10; });
+    check('All reports: nothing past the window\'s side', await fits());
     await p.setViewportSize({ width: 390, height: 800 });
-    check('All reports on a phone: nothing past the window\'s side', await p.evaluate(() => { const d = document.getElementById('person-reports'), l = d.querySelector('.person-list'); return d.scrollWidth <= d.clientWidth + 1 && l.scrollWidth <= l.clientWidth + 1; }));
+    check('All reports on a phone: nothing past the window\'s side', await fits());
     await shot(p, 'all-reports-phone');
     await p.setViewportSize({ width: 1200, height: 800 });
     await p.click('#person-sent');
