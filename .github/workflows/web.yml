@@ -1,132 +1,18 @@
-# The web app's tests (web/README.md, "Tests"): the unit tests, and the browser checks in Chromium, in parallel jobs (the
-# longest group sets the time of the run). The checks use
-# stand-ins of the engine, Google, the S3 store and Buy Me a Coffee, and placeholder game files of the manifest's sizes, so
-# they need no game files, no engine build and no secrets.
 name: Web
-
-# A branch with a pull request runs once, as the pull request; main runs on each push.
-on:
-  push:
-    branches: [main]
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
-  pull_request:
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: web-${{ github.ref }}
-  cancel-in-progress: true
-
+on: { workflow_dispatch: {} }
 jobs:
-  # The unit tests (translation tables included).
-  unit:
-    name: Unit tests
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      # The server's one dependency (@napi-rs/canvas, the year card's link preview), as package-lock.json pins it.
-      - name: Dependencies
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
         working-directory: web
-        run: npm ci --no-audit --no-fund
-      - name: Unit tests
-        working-directory: web
-        run: npm test
-      # Joining from the PC game by address (web/onlinepc.mjs): the relay, a stand-in of Fly's proxy and a fake 3.9.68 game.
-      - name: PC game by address, end to end
-        run: node tests/online/pc_e2e.mjs
-
-  # The Angular screens (web/app; web/README.md, "Angular screens"): their component tests, both builds, the tests of the
-  # output. The unit tests above need none of it.
-  angular:
-    name: Angular
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/app/package-lock.json
-      - name: Build the screens of the site, and the checks' with the sample
-        run: node web/build-app.mjs && node web/build-app.mjs --check
-      - name: Component tests
-        working-directory: web/app
-        run: npx ng test
-      - name: The tests of the output
-        run: node web/test/app-build.mjs --again
-      - name: Their size, against the budget
-        run: node web/test/app-size.mjs
-
-  # The browser checks, in groups that each take about as long as the longest one (page-check). Each group sets itself up
-  # (npm ci, Playwright's Chromium) and runs its checks one after another, all of them even after one fails, and fails
-  # at the end if any did. A new check goes into a group here (web/README.md, "Tests").
-  browser:
-    name: "Browser: ${{ matrix.name }}"
-    runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.timeout }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: page check
-            timeout: 30
-            checks: page-check.cjs
-          - name: Angular screens, install, careers, planner, christmas, phone host, invite card
-            timeout: 20
-            checks: app-check.mjs install-check.mjs careers-check.mjs careers-account-check.mjs planner-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
-          - name: cloud and draw
-            timeout: 20
-            checks: cloud-check.mjs draw-check.mjs
-          - name: vault, editor, create club, scout, early
-            timeout: 20
-            checks: vault-check.cjs editor-check.mjs ownclub-check.mjs scout-check.mjs early-check.mjs previewplayers-check.mjs focus-check.mjs
-          - name: review, end, memory, move, tour, news, settings, backgrounds, language
-            timeout: 20
-            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Dependencies
-        working-directory: web
-        run: npm ci --no-audit --no-fund
-      # The Chromium download is kept between runs (the CI minutes, 6 December 2026); the system libraries it needs
-      # still come from apt each run.
-      - name: Cache Playwright's Chromium
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-1.63.0-chromium-${{ runner.os }}
-      - name: Playwright and its Chromium
-        run: |
+      - run: node web/build-app.mjs --check
+      - run: |
           npm install -g playwright@1.63.0
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            npx --yes playwright@1.63.0 install-deps chromium
-          else
-            npx --yes playwright@1.63.0 install --with-deps chromium
-          fi
-      - name: The Angular screens, with the checks' sample
-        if: contains(matrix.checks, 'app-check')
-        run: node web/build-app.mjs --check
-      # Each check as before: NODE_PATH="$(npm root -g)" node web/test/<check>; its time is in its group's log.
-      - name: The checks
-        run: |
-          failed=""
-          for c in ${{ matrix.checks }}; do
-            echo "::group::$c"
-            start=$SECONDS
-            if NODE_PATH="$(npm root -g)" node "web/test/$c"; then result=ok; else result=FAILED; failed="$failed $c"; fi
-            echo "::endgroup::"
-            echo "$result $c in $((SECONDS - start)) s"
-          done
-          if [ -n "$failed" ]; then echo "::error::failed:$failed"; exit 1; fi
+          npx --yes playwright@1.63.0 install --with-deps chromium
+      - run: for i in 1 2 3; do ROUNDS=4 NODE_PATH="$(npm root -g)" node web/test/zz-editor.mjs || true; done

@@ -688,6 +688,7 @@ const SQUAD_BITS = { clubMain: 1, clubReserve: 2, nationU21: 4, nationMain: 8 };
 export class SaveGame {
   // bytes: the whole file, or a SaveFile (SaveGame.open).
   constructor(bytes) {
+    this.__at = new Error().stack; this.__t = globalThis.performance?.now();
     this.file = bytes instanceof SaveFile ? bytes : new SaveFile(bytes);
     this.tables = tablesOf(this.file.read('index.dat'));
     const table = (id, size) => {
