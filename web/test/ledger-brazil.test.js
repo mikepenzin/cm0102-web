@@ -38,7 +38,7 @@ const titles = (l, years = [2026, 2027]) => years.flatMap((y) => yearSummary(sto
 test('Brazil: a career whose first finish was a state championship: one season a year, both titles, steady beside the older page', async () => {
   const spec = brazil([[0, 0], [1, 1]]);
   for (const there of [kept('2001/Leeds', { '2001/Leeds': [S, 1], '2002/Leeds': [N, 1] }), kept('2001/Leeds', { '2001/Leeds': [S, 1], '2002/Leeds': [N, 1] }, {}, NOW),
-    kept('2001/Leeds', { '2001/Leeds': [S, 3, [S], rec(1)], '2002/Leeds': [N, 1, [N], rec(2)] })]) {
+    kept('2001/Leeds', { '2001/Leeds': [S, 2, [S], rec(1)], '2002/Leeds': [N, 1, [N], rec(2)] })]) {
     const was = oldStory(there);
     assert.deepEqual([was.careers, was.seasons], [1, 2], 'the older page: two seasons');
     for (const review of [false, true]) {
