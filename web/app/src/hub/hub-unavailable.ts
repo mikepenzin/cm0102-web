@@ -1,4 +1,4 @@
-// Injuries and bans, a tab of Squad Hub (web/README.md, "Injuries and bans"): who can't play for the manager's club, and
+// Injuries and bans, the second view of Squad Hub's tab Planner (web/README.md, "Injuries and bans"): who can't play for the manager's club, and
 // for the club it plays next. It reads the save that is open there and changes nothing.
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { loadUnavailable, today, unavailable } from '/unavailable.js';

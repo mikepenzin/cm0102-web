@@ -186,9 +186,10 @@ try {
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Hurt 2001-10-20.sav', new Uint8Array(b)), [...await unavailableSave()]);
     await p.locator('#editor-home-button').click();
     await p.locator('#editor-home [data-open-save="Hurt 2001-10-20.sav"]').click();
-    await p.locator('#editor-tab-unavailable').click();
-    await p.waitForSelector('#editor-unavailable tbody tr', { timeout: 15000 }).catch(() => {});
-    const hurt = await english(), hurtRows = await p.locator('#editor-unavailable tbody tr').count();
+    await p.locator('#editor-tab-planner').click();
+    await p.locator('#planner-view-unavailable').click();
+    await p.waitForSelector('#editor-planner cm-hub-unavailable tbody tr', { timeout: 15000 }).catch(() => {});
+    const hurt = await english(), hurtRows = await p.locator('#editor-planner cm-hub-unavailable tbody tr').count();
     const log = await p.evaluate(() => document.getElementById('log').textContent);
     const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, scout, hurt };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);

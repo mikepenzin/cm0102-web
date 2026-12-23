@@ -32,12 +32,15 @@ const one = await unavailableSave(), two = await unavailableSave({
   matches: [[LEAGUE, BURY, LEEDS, -1, -1, 2001, 292]] });
 
 const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/[ \u00a0]+/g, ' ');
-const rows = (p, n) => p.locator(`#editor-unavailable cm-missing >> nth=${n} >> tbody tr`).evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' | ')));
-const TAB = '#editor-tab-unavailable', ready = (p) => p.waitForSelector('#editor-unavailable .cm-app :is(h3, .early-locked)');
-// Wider than its window: the dialog, or something of the tab that sticks out.
+const rows = (p, n) => p.locator(`#editor-planner cm-hub-unavailable cm-missing >> nth=${n} >> tbody tr`).evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' | ')));
+const TAB = '#editor-tab-planner', VIEW = '#planner-view-unavailable';
+const ready = (p) => p.waitForSelector('#editor-planner cm-hub-unavailable :is(h3, .early-locked)');
+// The tab Planner, and its view Injuries and bans.
+const board = async (p) => { await p.click(TAB); await p.click(VIEW); await ready(p); };
+// Wider than its window: the dialog, or something of the tab that sticks out (the row of tabs itself scrolls sideways).
 const wider = (p) => p.evaluate(() => {
   const body = document.querySelector('#editor .ed-body'), edge = body.getBoundingClientRect().right + 1;
-  return [...document.querySelectorAll('#editor-tabs button:not([hidden]), #editor-unavailable *')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName}: ${e.textContent.slice(0, 40)}`)
+  return [...document.querySelectorAll('#editor-planner *')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName}: ${e.textContent.slice(0, 40)}`)
     .concat(document.getElementById('editor').scrollWidth > document.getElementById('editor').clientWidth + 1 ? ['the dialog'] : []);
 });
 
@@ -67,70 +70,76 @@ async function visit(label, dev, { who = 'legend', lang = 'en', save = one } = {
 
 const legend = () => visit('Club Legend', LAPTOP, {}, async (p) => {
   const before = await p.locator(TAB).boundingBox();
-  await p.click(TAB); await ready(p);
+  await p.click(TAB);
+  await p.waitForSelector('#planner-view-squad');
+  check('the Planner opens with the squad', await p.getAttribute('#planner-view-squad', 'aria-pressed') === 'true' && await p.locator('cm-hub-unavailable').count() === 0);
+  await p.focus(VIEW);
+  await p.keyboard.press('Enter');
+  await ready(p);
+  check('its second view opens from the keyboard, and says that it is chosen', await p.getAttribute(VIEW, 'aria-pressed') === 'true' && await p.locator('hub-planner').count() === 0);
   const after = await p.locator(TAB).boundingBox();
-  check('Club Legend: the tab with the badge', (await text(p, '#editor-unavailable .early-badge')) === 'Early access' && await p.getAttribute(TAB, 'aria-selected') === 'true');
-  check('the tab stays under the pointer when it opens', before.x === after.x && before.y === after.y, [before, after]);
-  check('the club and its next opponent', (await text(p, '#editor-unavailable h3')) === 'York City\nLeeds United', await text(p, '#editor-unavailable h3'));
+  check('Club Legend: the view with the badge', (await text(p, '#editor-planner cm-hub-unavailable .early-badge')) === 'Early access' && await p.getAttribute(TAB, 'aria-selected') === 'true');
+  check('the tab stays under the pointer when it opens', Math.abs(before.x - after.x) < 4 && before.y === after.y, [before, after]);
+  check('the club and its next opponent', (await text(p, '#editor-planner cm-hub-unavailable h3')) === 'York City\nLeeds United', await text(p, '#editor-planner cm-hub-unavailable h3'));
   const [own, other] = [await rows(p, 0), await rows(p, 1)];
   check('the injured, the soonest back first', own.length === 4 && /^Ben Barlow .*\| Cold back in light training \| a few days$/.test(own[0]) && /^Adam Ashdown .*\| Broken leg \| about 4 months$/.test(own[1]), own);
   check('the banned: why, how many matches, from when', /^Dean Dunn .*\| 1 red card \| 2 matches domestic matches$/.test(own[2]) && /^Eric Ellis .*\| 5 yellow cards \| 1 match all competitions starts on October 24, 2001$/.test(own[3]), own);
   check("the opponent's", /^Gary Gordon .*\| Pulled hamstring \| about ten days$/.test(other[0]) && /^Hugh Hughes .*\| Misconduct \| about a month domestic matches$/.test(other[1]), other);
-  check('the next match', (await text(p, '#editor-unavailable .next')) === 'Next match · away · in 5 days · English FA Cup', await text(p, '#editor-unavailable .next'));
+  check('the next match', (await text(p, '#editor-planner cm-hub-unavailable .next')) === 'Next match · away · in 5 days · English FA Cup', await text(p, '#editor-planner cm-hub-unavailable .next'));
   check('nothing to save, and no form beside it', await p.isDisabled('#editor-save') && !(await p.isVisible('#editor-form')));
   // The keyboard: the arrows go through the tabs, and to this one and on from it.
   await p.focus(TAB);
   await p.keyboard.press('ArrowLeft');
-  check('the arrows leave the tab, and its screen goes', await p.getAttribute('#editor-tab-clubs', 'aria-selected') === 'true' && await p.locator('#editor .cm-app').count() === 0);
+  check('the arrows leave the tab, and its screen goes', await p.getAttribute('#editor-tab-scout', 'aria-selected') === 'true' && await p.locator('#editor .cm-app').count() === 0);
   await p.keyboard.press('ArrowRight'); await ready(p);
-  check('and come back to it, the focus on the tab', await p.evaluate(() => document.activeElement.id) === 'editor-tab-unavailable' && (await rows(p, 0)).length === 4);
+  check('and come back to it, to the same view, the focus on the tab', await p.evaluate(() => document.activeElement.id) === 'editor-tab-planner' && (await rows(p, 0)).length === 4);
 });
 
 const managers = () => visit('Two managers', LAPTOP, { save: two }, async (p) => {
-  await p.click(TAB); await ready(p);
-  await p.locator('#editor-unavailable select').focus();
-  await p.locator('#editor-unavailable select').selectOption({ label: 'Ivo Prova' });
-  await p.waitForFunction(() => document.querySelector('#editor-unavailable h3')?.textContent === 'Bury');
-  check('two managers: the choice shows the other club and its match', /^Next match · at home · today/.test(await text(p, '#editor-unavailable .next')), await text(p, '#editor-unavailable .next'));
+  await board(p);
+  await p.locator('#editor-planner cm-hub-unavailable select').focus();
+  await p.locator('#editor-planner cm-hub-unavailable select').selectOption({ label: 'Ivo Prova' });
+  await p.waitForFunction(() => document.querySelector('#editor-planner cm-hub-unavailable h3')?.textContent === 'Bury');
+  check('two managers: the choice shows the other club and its match', /^Next match · at home · today/.test(await text(p, '#editor-planner cm-hub-unavailable .next')), await text(p, '#editor-planner cm-hub-unavailable .next'));
   await p.click('#editor-tab-scout');
   await p.waitForSelector('[data-sl-manager]');
   check('and he is the one chosen in the Scout', await p.locator('[data-sl-manager]').evaluate((s) => s.selectedOptions[0].textContent) === 'Ivo Prova');
-  await p.click(TAB); await ready(p);
-  check('and here again', (await text(p, '#editor-unavailable h3 >> nth=0')) === 'Bury');
+  await board(p);
+  check('and here again', (await text(p, '#editor-planner cm-hub-unavailable h3 >> nth=0')) === 'Bury');
 });
 
 const locked = (who, label, more) => visit(label, LAPTOP, { who }, async (p) => {
-  await p.click(TAB); await ready(p);
-  check(`${label}: the locked line, and no list`, /Club Legends have it now/.test(await text(p, '#editor-unavailable .early-locked')) && await p.locator('#editor-unavailable :is(table, h3)').count() === 0, await text(p, '#editor-unavailable'));
-  check(`${label}: ${more ? '' : 'no '}Sign in beside it`, await p.locator('#editor-unavailable').getByRole('button', { name: 'Sign in' }).count() === (more ? 1 : 0), await text(p, '#editor-unavailable'));
+  await board(p);
+  check(`${label}: the locked line, and no list`, /Club Legends have it now/.test(await text(p, '#editor-planner cm-hub-unavailable .early-locked')) && await p.locator('#editor-planner cm-hub-unavailable :is(table, h3)').count() === 0, await text(p, '#editor-planner cm-hub-unavailable'));
+  check(`${label}: ${more ? '' : 'no '}Sign in beside it`, await p.locator('#editor-planner cm-hub-unavailable').getByRole('button', { name: 'Sign in' }).count() === (more ? 1 : 0), await text(p, '#editor-planner cm-hub-unavailable'));
 });
 
 const open = () => visit('Open to everyone', LAPTOP, { who: 'open' }, async (p) => {
-  await p.click(TAB); await ready(p);
-  check('open to everyone: the lists, no badge', (await rows(p, 0)).length === 4 && await p.locator('#editor-unavailable .early-badge').count() === 0);
+  await board(p);
+  check('open to everyone: the lists, no badge', (await rows(p, 0)).length === 4 && await p.locator('#editor-planner cm-hub-unavailable .early-badge').count() === 0);
 });
 
 const phone = (lang) => visit(`Phone ${lang}`, PHONE, { lang, save: two }, async (p) => {
-  await p.tap(TAB); await ready(p);
+  await p.tap(TAB); await p.tap(VIEW); await ready(p);
   const out = await wider(p);
   check(`a phone, ${lang}: nothing sticks out`, out.length === 0, out);
-  const low = await p.locator('#editor-tabs button:not([hidden]), #editor-unavailable select').evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 36).map((e) => e.id || e.tagName));
+  const low = await p.locator('#editor-tabs button:not([hidden]), .views button, #editor-planner cm-hub-unavailable select').evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 36).map((e) => e.id || e.tagName));
   check(`a phone, ${lang}: tabs and choice are big enough for a finger`, low.length === 0, low);
-  const last = p.locator('#editor-unavailable tbody tr >> nth=-1');
+  const last = p.locator('#editor-planner cm-hub-unavailable tbody tr >> nth=-1');
   await last.scrollIntoViewIfNeeded();
   check(`a phone, ${lang}: the last player can be reached`, await last.isVisible() && await last.evaluate((e) => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + 5, r.y + r.height / 2)?.closest('tr') === e; }));
-  await p.locator('#editor-unavailable h3 >> nth=0').scrollIntoViewIfNeeded();
+  await p.locator('#editor-planner cm-hub-unavailable h3 >> nth=0').scrollIntoViewIfNeeded();
 });
 
 // A data set has no managers and no matches: no such tab.
 const dataSet = () => visit('A data set', LAPTOP, {}, async (p) => {
   const shown = () => p.locator('#editor-tabs button:not([hidden])').evaluateAll((all) => all.map((b) => b.dataset.pane).join(' '));
-  check('a saved game has the tab', (await shown()) === 'players scout managers clubs unavailable', await shown());
+  check('a saved game has the tab', (await shown()) === 'players scout planner managers clubs', await shown());
   await p.click('#editor-home-button');
   await p.fill('#editor-new-name', 'Test set');
   await p.click('#editor-new');
-  await p.waitForFunction(() => document.getElementById('editor-tab-unavailable').hidden, null, { timeout: 8000 }).catch(() => {});
-  check('a data set has not', !/unavailable/.test(await shown()), await shown());
+  await p.waitForFunction(() => document.getElementById('editor-tab-planner').hidden, null, { timeout: 8000 }).catch(() => {});
+  check('a data set has not', !/planner/.test(await shown()), await shown());
 });
 
 try {

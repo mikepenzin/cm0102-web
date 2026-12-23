@@ -991,7 +991,8 @@
   .ed-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ed-head h2 { margin: 0; }
   #editor-note { margin: 0; min-height: 1.2em; white-space: pre-line; }
-  .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 14px; }
+  .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 0 14px; }
+  .ed-list, .ed-form { grid-row: 2; }                 /* under the tabs, which go over both columns */
   .ed-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   #editor-search { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
     border-radius: var(--r); padding: 8px 10px; }
@@ -1017,6 +1018,7 @@
   .oc-style { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
+  .ed-list > [data-app] { overflow: auto; min-height: 0; }
   .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab: no panel beside it */
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
   .ed-form .ed-title h3 { margin: 0; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 650; }
@@ -1024,6 +1026,7 @@
     text-transform: uppercase; letter-spacing: .05em; }
   .ed-form h4 .small { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .ed-title .ed-back { display: none; padding: 0; margin-bottom: 4px; }
+  .ed-title .ed-back.to-tab { display: inline-flex; }     /* to an Angular tab, which the form is not beside */
   /* The fields: one system for every form of Squad Hub (players, staff, clubs). A field is a row of its words and
      its control; the columns are wide enough that the words seldom wrap. The control's width says its kind: a 1-20
      rating or a small count (64px), money or a reputation (.big, 128px), a date (.when), a choice (.choice). Ticks
@@ -1079,13 +1082,11 @@
   #editor-league-locked { margin: 6px 0 0; }
   /* The Editor's two tabs over the list of a saved game: Players and the Scout (scout.js). */
   .ed-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+  #editor-tabs { grid-column: 1 / -1; margin-bottom: 8px; overflow-x: auto; scrollbar-width: thin; }     /* Squad Hub's own row; a player's form has tabs too */
+  #editor-tabs button { flex: none; white-space: nowrap; }
   .ed-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 34px; padding: 0 12px; color: var(--muted); }
   .ed-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   @media (pointer: coarse) { .ed-tabs button { height: 44px; } }
-  /* Squad Hub's five tabs of a save: a second line when they do not fit, never cut, and the same lines over an Angular tab,
-     which has the whole width: a tab does not move under the pointer. */
-  #editor-tabs { flex-wrap: wrap; }
-  @media (min-width: 761px) { #editor-tabs { padding-right: max(0px, 100% - 340px); } }
   /* Settings' four tabs on a phone: closer together, and the row scrolls sideways when a language's words need more. */
   /* One dialog, two ways in (the owner, 16 December 2026): the bar's Account opens the Account view (its own title, no tabs),
      the gear opens Settings (Options, Patches, Backgrounds, no Account tab). settings.js show() and account.js open set data-view. */
@@ -1181,7 +1182,7 @@
   @media (max-width: 760px) {
     .ed-grid label.wide { grid-column: 1 / -1; }
     .ed-body { grid-template-columns: 1fr; }
-    .ed-body.detail .ed-list { display: none; } .ed-body:not(.detail) .ed-form { display: none; }
+    .ed-body.detail :is(.ed-list, #editor-tabs) { display: none; } .ed-body:not(.detail) .ed-form { display: none; }
     .ed-title .ed-back { display: inline-flex; }
     /* A phone: one short head (the file's name on one line, small buttons), and one way back: from a player, the
        form's own "← Players"; the Editor's start is a step further. */
@@ -1486,14 +1487,15 @@
     <p id="editor-note" class="small" role="status"></p>
     <div id="editor-home"></div>
     <div class="ed-body" hidden>
-      <div class="ed-list"><div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
-          <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
-          <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
-          <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
-          <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
-          <button type="button" role="tab" id="editor-tab-unavailable" data-pane="unavailable" data-screen="hub-unavailable" aria-selected="false" aria-controls="editor-unavailable" tabindex="-1" data-t>Injuries and bans</button>
-          <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
-          <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
+      <div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
+        <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
+        <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
+        <button type="button" role="tab" id="editor-tab-planner" data-pane="planner" data-screen="hub-planner" aria-selected="false" aria-controls="editor-planner" tabindex="-1" data-t>Planner</button>
+        <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
+        <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
+        <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
+        <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
+      <div class="ed-list">
         <div class="ed-search"><input id="editor-search" type="search" placeholder="Search a player or a club" aria-label="Search a player or a club" data-t-attr="placeholder,aria-label" autocomplete="off" spellcheck="false">
         <button id="editor-add" type="button" hidden data-t>Add a player</button></div>
         <!-- The players' filters: Nationality (features.js 'nationality'), League and Club ('league-club'). -->
@@ -1503,9 +1505,9 @@
         <div id="editor-league-locked" class="small" hidden></div>
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
+        <div id="editor-planner" role="tabpanel" aria-labelledby="editor-tab-planner" data-app hidden></div>
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>
         <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div>
-        <div id="editor-unavailable" role="tabpanel" aria-labelledby="editor-tab-unavailable" data-app hidden></div>
         <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div>
         <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>
       <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
