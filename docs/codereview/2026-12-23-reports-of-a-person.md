@@ -2,7 +2,7 @@
 
 Date: 23 December 2026 (UTC), against origin/main 0de7b57d.
 
-**Verdict: one small finding (C294, P3). Nothing here touches a player's page or saves.**
+**Verdict: ready to merge at ea25bc4f once its CI run is green. C294 is fixed.** First look, at 0ad05e78: **one small finding (C294, P3). Nothing here touches a player's page or saves.**
 
 **Read:** the whole diff; `forget`, `report`, `send`, `reportFile` in `web/stats.mjs`; the route's gate in `web/server.mjs`; the Errors tab's code before and after.
 
@@ -34,6 +34,16 @@ Date: 23 December 2026 (UTC), against origin/main 0de7b57d.
 **Severity:** P3 (an admin's count is wrong, and the servers do the work twice). **How sure:** certain for the page; it needs two machines running and a quick press.
 
 **Fix:** give each search its own mark, and let a loop end when it is no longer the current one; or end the request on Stop.
+
+### Fix agent answer
+
+Fixed in ea25bc4f. Each search has its own mark, and Stop ends the request on its way; a loop that is no longer the current one ends without counting. The check in early-check does Stop and Go on within one slow step: before the fix it said 11 reports in 110 files, now 6 in 60, with 6 rows. Also: a step always gets past at least one group of files or one day before the time counts, a step that ended at a day's edge no longer lists that day again, and each row is made as its file is read, with the log dropped at once.
+
+### Reviewer verdict (23 December 2026): Fixed (ea25bc4f)
+
+Read the change. Run again with one and with two server machines: Stop and Go on once, three times in a row and in the pause between two steps; closing the window and opening another person. Each search gave 6 reports in 60 files. Only the step that was stopped is asked for again, and its first answer is not counted.
+
+The small points below are done too: the search ends with a listing of 4.1 s and of 9 s a day, and the worst step now takes 39 to 50 MB instead of 51 to 94. `personreports.test.js`: 7 of 7. The CI run of ea25bc4f was not finished at this point (unit tests green).
 
 ## Small points (no answer needed)
 
