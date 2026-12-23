@@ -562,7 +562,7 @@ export const careerWaits = ({ waits = [] } = {}) => (waits.length ? { key: 'The 
 
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
   review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, keepCareer = () => null,
-  where = () => null }) {
+  where = () => null, whole = () => true }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -663,7 +663,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     const everything = allFiles(FS), have = new Set(everything.map((f) => f.name));
     // The saves that the browser could no longer read at the start are not in the folder: named too, not passed over.
     const gone = unreadableSaves().map((x) => x.name).filter((n) => !have.has(n));
-    if (!everything.length && !gone.length) { say({ key: 'There is nothing to download yet.' }); return; }
+    // whole(): false when files that the browser keeps did not get into the folder at the start: Saved games lacks them too.
+    const missing = whole() ? null : { key: 'The browser\'s storage did not answer: saves that are only there may be missing from the zip.' };
+    if (!everything.length && !gone.length) { say([{ key: 'There is nothing to download yet.' }, missing], Boolean(missing)); return; }
     const parts = zipParts(everything), part = Math.min(nextPart, parts.length - 1), of = parts.length > 1 ? ` (${part + 1} of ${parts.length})` : '';
     let files = parts[part] ?? [];
     b.disabled = true;
@@ -690,7 +692,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         ? { key: 'Downloaded {n} files ({size}) as part {part} of {parts}: the saves, the older copies (backups), the tactics and the data sets (Databases), as the save folder holds them.', vars: counts }
         : { key: 'Downloaded {n} files ({size}) as one zip: the saves, the older copies (backups), the tactics and the data sets (Databases), as the save folder holds them.', vars: counts },
       nextPart ? { key: 'A zip holds 4 GB: press Download part {part} of {parts} for the next one.', vars: { part: nextPart + 1, parts: parts.length } } : null,
-      lost.length ? { key: 'Left out, because the browser\'s storage no longer has them: {names}.', vars: { names: lost.join(', ') } } : null], lost.length > 0);
+      lost.length ? { key: 'Left out, because the browser\'s storage no longer has them: {names}.', vars: { names: lost.join(', ') } } : null, missing], lost.length > 0 || Boolean(missing));
       log(`page: downloaded all${of}: ${files.length} files, ${mb(total)}`);
     } catch (err) { say({ key: 'The zip was not made: {why}', vars: { why: errText(err) } }, true); }
     allLabel();

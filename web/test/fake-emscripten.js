@@ -95,6 +95,14 @@
       setTimeout(() => { window.__syncLog.push('store done'); window.__storeDoneAt = Date.now(); cb(null); }, window.__slowStore ?? 5);
     },
   };
+  // window.__fsNodes: the folder has nodes, as the real one: the vault's restore (vault.js materialize) sets a file's dates there.
+  if (window.__fsNodes) {
+    M.FS.lookupPath = (path) => {
+      const f = files.get(path);
+      if (!f) throw enoent(path);
+      return { node: { set mtime(v) { f.mtime = new Date(v); }, set atime(v) { /* not kept */ }, set ctime(v) { /* not kept */ } } };
+    };
+  }
   // As newer Emscripten: IDBFS is an exported runtime method (web/web.cmake), and FS has no filesystems table.
   M.IDBFS = { name: 'IDBFS', dbs: {} };
   M.ENV = {};
