@@ -190,7 +190,7 @@ break of more than 60 days. Each read one and two seasons later gives the same a
 **When a season is first stored:** at once when the final table holds the manager's club at the place of the finish and
 has every place from 1 to the last. If it doesn't, the look waits only until the season is settled, then stores it with
 the table as it is, and logs it. A gap at that point is there for good, so its mark is as steady as any (C239). While the
-club has no row in the table at all, the season waits longer: point 23.
+club has no row in the table at all, the season waits longer: point 26.
 
 **Size,** measured on made-up seasons of 25 players:
 
@@ -678,7 +678,7 @@ diary.keepWhole(name)                         // before Delete of a save -> { st
 // career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
 { tip, versions: [{ tip, label, half, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
-strip:  [{ year, half, comp, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
+strip:  [{ year, label, half, comp, pos, champions, moved } | { year, label, gap: true }]   // oldest first; moved: the club changed here
 totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
                                  //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
 seasons: [season | { gap: true, year, label }]                             // newest first
@@ -842,7 +842,22 @@ leagues in one season (both are in the unit tests), and an iPhone.
     under the conditions of point 18a (C266). In any other league, a place of the autumn that the final table doesn't have
     gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
     rules keep one table and finish once, at the end.
-23. **A finish before its table** (C276, found in real saves). The finish is written when the league's own table is complete
+23. **Two phases as two halves.** Turkey's third level plays groups of ten to December, then a group of the best ten and five
+    of eight. Both phases have a table and a finish, so they are read as two halves, and the title is the second one's. The
+    rows of the groups of eight carry the first phase's results but count only their own 14 matches: the reader gives the
+    matches of the results in the row, and counts the goals once.
+24. **Brazil** (found in a test game). A state championship ends by May, and its table and title have that same year; every
+    other league that ends in spring has the year before. So for Brazil's leagues a finish of spring 2002 is season 2002,
+    named "2002", from January to June, and the national league of 2002 follows it. Read as elsewhere, the finish of 2002
+    got the table of 2001. Some states (Bahia, Pernambuco) play two tables in one spring: two halves, in the order of the
+    manager's finishes. A half without a match (Bahia's big clubs join only for the second) is no season. The state's and
+    the national season share the players' records of the year, so neither names a top scorer (point 3).
+25. **A title or cup of the first year, by its final** (C262, refined). The national title of Brazil comes from play-offs after
+    the table: in the save's first year it counts when the club played more than the table's rounds and its last match was
+    the final against the other club of the only title of that year. In a short cup the finalists' own semi-finals, days
+    before, no longer hide the final. Two short cups of July 2001 are still left out (the German league cup, the FAI Super
+    Cup): their other matches are too close to tell. That is a gap, never a wrong trophy.
+26. **A finish before its table** (C276, found in real saves). The finish is written when the league's own table is complete
     (0x689b3d, 0x689b93). The final table goes into the club history only when every later stage is over too, and then the
     tables of all its stages in one go (`League::update_for_date` 0x6849aa to 0x6849fa, `Club_History::record_comp_season`
     0x442e80, its stages 0x44304a to 0x443073). So Argentina's finish of December has no table until May or June, and a
@@ -852,6 +867,22 @@ leagues in one season (both are in the unit tests), and an iPhone.
     is (Poland's second division, in some games). In the first winter there may be no part `club league history.tmp`:
     that is no table yet, not a broken save. Other marks: Croatia's and Poland's seasons without a finish are made from
     the table itself, so they can't be early.
+27. **A title dated the next year** (C278). A title's year in the competitions' history is that of the day it is written
+    (`comp_util_add_history_record` 0x4afce0, the year at 0x4afd57 to 0x4afd62). A league writes it when it is over with all
+    its stages, right after the final table (`League::update_for_date` 0x6847c0: the table at 0x6849fa, the title at
+    0x684a8f). So each season with a table has one title, in the same order. Brazil's national league has play-offs after the
+    table (0x42a950, 0x42a9e0; the title is the winner's of the last stage, 0x408eb0), and in some games they end around New
+    Year: the title of 2002 then has 2003 on it. Both readers now pair the titles of a league of a calendar year with its
+    seasons, from the last one back (`web/seasonrules.js`), when every season has its table and one of them no title of its
+    own year. Two titles of one year (January and December): the club's own last league match tells which is the season's,
+    and without that proof there is no title. A final on 1 January is the season's match, and the club's next season starts
+    after it. Nothing is kept of the season before its table is in the save, so not before its title either (point 26).
+    The other leagues of a calendar year (Finland, Japan, Norway, Russia, South Korea, Sweden, the USA) had each title in its
+    own year, over three seasons of two test games; so had Brazil's in one of them. Argentina's two levels end in spring.
+28. **The button "Season review" of a Brazilian season** (C279). Season review counts from June to June, so a state
+    championship of May 2002 is of its season 2001. The button asks for that year, and stands only at the finish that
+    Season review shows of it. A state championship of the year after a national one has no button: Season review has one
+    season a club and year there.
 
 **The screens (S4 and S6):**
 

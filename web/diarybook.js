@@ -18,6 +18,7 @@ import { createDiaryStore } from './diarystore.js';
 import { lookQueue } from './lookqueue.js';
 import { listSaves, readBlob as readBlobOf, storedBlob as storedBlobOf } from './saves.js';
 import { readerOf } from './savepieces.js';
+import { seasonOf } from './seasonrules.js';
 
 // Whether an iPhone or iPad reads the matches and cups by itself too. Only when a measurement on a real one says so
 // (docs/research/): a full-size save, the game running, the memory of the whole tab.
@@ -575,9 +576,12 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       const seasons = v.seasons.map((s) => {
         if (s.gap) return s;
         const save = (here.find((h) => h.tip === v.tip && h.path.includes(s.key)) ?? here.find((h) => h.path.includes(s.key)))?.name ?? null;
-        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year && rec.s[k].club[0] === s.club.id && (s.half !== 2 || rec.s[k].h === 2));
+        const d = drafts.get(`${id}/${s.key}`);
+        // Its own year for a finish: a state championship of May 2002 (Brazil) is of 2001 there (review C279).
+        const inReview = (x) => seasonOf(...x.fin), year = inReview(s), half = year === s.year ? s.half : null;
+        const first = path.find((k) => inReview(rec.s[k]) === year && rec.s[k].club[0] === s.club.id && (half !== 2 || rec.s[k].h === 2));
         // Season review shows a club's first finish of a year, and both halves of a season (career.js seasons).
-        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year, club: s.club.id, half: s.half } : null,
+        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year, club: s.club.id, half } : null,
           draft: d ? { t: d.t, stale: d.base !== (rec.n[s.key]?.at ?? 0), ...(lost.has(`${id}/${s.key}`) ? { lost: lost.get(`${id}/${s.key}`) } : {}) } : null };
       });
       return { ...row(id, v, here), tip: v.tip, versions, seasons, hall: v.hall, best: v.best };

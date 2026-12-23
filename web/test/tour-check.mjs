@@ -109,6 +109,23 @@ try {
   if (shown) await p.locator('#tour-skip').click();
   check('no storage (a private window): the tour shows and Skip ends it', shown && (await p.locator('#tour').count()) === 0);
   await ctx.close();
+  // A browser that refuses the page's data, where reading indexedDB (or navigator.serviceWorker) itself throws: the start box
+  // says that saves are lost when the tab closes, and the game starts.
+  for (const [what, refuse] of [
+    ['indexedDB', () => Object.defineProperty(window, 'indexedDB', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } })],
+    ['navigator.serviceWorker', () => Object.defineProperty(Navigator.prototype, 'serviceWorker', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } })],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(refuse);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`${what} refused: ${e.message}`));
+    await p.goto(site.BASE);
+    const box = await p.waitForFunction(() => document.getElementById('go')?.offsetParent, null, { timeout: 15000 }).then(() => p.evaluate(() => document.body.innerText), () => null);
+    if (what === 'indexedDB') check('indexedDB refused: the start box says that saves are lost when the tab closes', /saves are lost when the tab closes/.test(box ?? ''));
+    const started = box !== null && await start(p).then(() => true, () => false);
+    check(`${what} refused: the game starts`, started, started ? '' : await p.evaluate(() => document.body.innerText.match(/The page did not start\s+[^\n]+\s+[^\n]*/)?.[0] ?? 'no start box'));
+    await ctx.close();
+  }
   check('no page errors', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();

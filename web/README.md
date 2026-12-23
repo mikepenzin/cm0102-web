@@ -320,6 +320,23 @@ transaction's `complete`; on a failure the save stays in the tab's memory, the n
 says once "A save did not reach this browser's storage … keep the tab open and Download the save" (`vaultRound`,
 `loader.js`), then again when a round works.
 
+**Saves the browser does not keep (`notkept.js`, review C273).** "Saved in this browser" was shown two seconds after a
+save, before its write and whatever came of it. A browser that blocks the site's data (Chrome's "Don't allow sites to save
+data", some private windows) has `indexedDB` and refuses only its `open`, so the start did not warn either, and the save
+went with the tab. Now `createKeeper` compares each save's version (size and time) with what a finished write put in the
+storage (the vault's `stores`, or the user folder's write as it began) and only then says so. A save that is not there after
+a failed write (blocked, full, or an error) gets the card "NOT saved in this browser": why, a Download for each save, and
+with Cloud Saves whether it is there. The card waits for no other card, and the tour waits for it. Close hides it until a
+newer version fails; the Saved games button keeps its mark, and its list says the same. The page never loads again by itself
+over such a save (Restart Game, Start again, New version, Join, the editor on its own: `leaveStored`, `goWhenKept`): it asks,
+with the downloads, unless the cloud has it or the player downloaded it; closing the tab asks as well. An online host's
+save, a phone's on leaving included, goes the same way. So does "Go to …" of the move card, where the player can
+also stay in the game. Every text that says that the saves stay in this browser asks `notKeptLine` first: the error box, the
+account's texts (Sign out, Delete account, a save too large for the cloud), Cloud Saves paused. With the vault on, a failed
+write of the user folder is told of the settings and tactics (C410). At the start `storageOpens` opens a database of its own once: a
+refusal gives the warning in the start box, and nothing there says that the saves stay. Tests: `test/notkept.test.js`,
+`test/notkept-check.mjs`.
+
 **A connection the browser closes.** The browser can close a site's IndexedDB connection by itself (Android's Chrome
 did, in an error report of November 2026); every transaction on it then fails with "The database connection is
 closing". The vault opens it again at its next request and tries that request once more. For the user folder the page
@@ -438,6 +455,9 @@ with their size, and the browser's language (`navigator.language`, at most 16 ch
 Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
 page needs). A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
 An automatic report holds no name of a save or a data set (`redact.js`: the page and the server both take them out).
+Nor the name of an online game, its host or its managers, which the engine's own lines have (`redact.js` ENGINE; a new line of the engine
+with such a name needs its pattern there and in `test/reportnames.test.js`). The names go before a text is cut, on the page
+(`stats.js`, `lastvisit.js`) and on the server; the admin page shows an older automatic report through the same patterns.
 Reports stored before that are scrubbed once by `scrub-reports.mjs` on a machine of the site (`fly ssh console -C "node
 /app/web/scrub-reports.mjs"`, a dry run that prints counts only; `--write` for the run): the message and log of each
 automatic report and its entry in `stats/stats.json`, with the patterns and, for an account, its cloud save and data set
@@ -1259,7 +1279,7 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 `docs/superpowers/specs/2026-12-22-career-diary-design.md`.
 
 - **Who does what:** `diary.js` the career as a record, its merging and its view; `savepieces.js` and `diaryworker.js` read a
-  save in pieces; `diarystore.js` the browser's IndexedDB (`cm0102-diary`); `diarybook.js` the diary of the page (looks at
+  save in pieces; `seasonrules.js` the rules it shares with Season review (`career.js`); `diarystore.js` the browser's IndexedDB (`cm0102-diary`); `diarybook.js` the diary of the page (looks at
   the saves, notes, removing, the account's copy); `diarycard.js` the picture; `careers.mjs` and `careerfiles.mjs` the server.
   The screen is Angular: `web/app/src/careers/` (`careers.ts` the tab, `list.ts`, `career.ts`, `note.ts`, `hall.ts`,
   `picture.ts`, and `words.ts`, which alone makes sentences of the diary's facts).
@@ -1540,7 +1560,8 @@ band in six leagues, three seeds each).
 - The bar above it has Saved games, Settings, Help and Full screen (and the Account button). In full screen the bar becomes three small buttons over the
   corner, and Escape goes to the game (in Chrome, hold Escape to leave).
 - Keys go to the game unless a dialog of the page is open.
-- "Saved in this browser" shows when a save has reached the browser's storage.
+- "Saved in this browser" shows once a save is in the browser's storage, never before; a save that is not gets the card
+  "NOT saved in this browser" ("Saves the browser does not keep").
 - "Working…" shows at the top left when the game keeps the tab busy for more than a second or so (a database load, a
   long day): the tab has not stopped.
 - A long job of the game shows in the bar with its share and time once it has run 2 seconds, for example "Player
@@ -3084,6 +3105,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   start from the browser's cache. Needs Playwright.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
+- `NODE_PATH=$(npm root -g) node web/test/notkept-check.mjs [folder]`: a save the browser does not keep, with Chromium's own
+  setting that blocks a site's data (the whole Chromium, `channel: 'chromium'`: the headless shell ignores the setting) and
+  with a full storage: the start box, the card and its download, Saved games, Restart Game, Cloud Saves, and the start of
+  the old address.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
   Google, the S3 store (`test/fakes.mjs`, which checks every request's signature as S3 does) and the
   engine: the plans in the start box, the sign-in from the start box and from a small window while the game runs, the
@@ -3138,6 +3163,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+  It also starts the page in browsers that refuse its data, where reading localStorage, indexedDB or
+  navigator.serviceWorker itself throws.
 - `NODE_PATH=$(npm root -g) node web/test/myreports-check.mjs [folder]`: Your reports in Help: locked signed out and below
   Club Legend, a Club Legend's list with each state, gone at sign-out, a browser's own once it is open to everyone.
 - `NODE_PATH=$(npm root -g) node web/test/reportlimit-check.mjs [folder]`: the 21st sent report of a day: the message, and

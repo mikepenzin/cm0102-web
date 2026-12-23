@@ -131,6 +131,16 @@ describe('the Careers screen', () => {
     expect(none.el.querySelector('.cab, .sea .won, #cd-cabinet')).toBeNull();
   });
 
+  it('Brazil: a season of one calendar year keeps its own name, in the strip and in what is still to come', async () => {
+    const strip = (c: { strip: any[] }) => c.strip.map((b, i) => (i ? b : { ...b, label: '2001' }));
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, strip: strip(c), hall: { ...c.hall, unread: [2001], early: [] } }) } });
+    await s.open();
+    expect(s.el.querySelector('cd-strip')!.getAttribute('aria-label')).toMatch(/: 2001: 5th/);
+    s.el.querySelector<HTMLElement>('#cd-tab-hall')!.click();
+    await s.shown();
+    expect(text(s.el.querySelector('cd-hall'))).toMatch(/2001: (players not read|the save went)/);
+  });
+
   it('C314, C267: what a career in the list still needs of its save', async () => {
     const line = async (part: object) => { const s = await screen({ tweak: { row: (id: string) => ({ ...s0.real.row(id), needsPeople: false, needsResults: false, early: [], ...part }) } }); return text(s.el.querySelector('.where')); };
     const s0 = await screen();

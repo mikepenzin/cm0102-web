@@ -137,7 +137,8 @@ static void test_a_league(void)
               season_closed_count("aus_nsl", AUS_ROW[k][0]), AUS_ROW[k][1]);
     CHECK(!strcmp(season_closed_league("Australian National Soccer League"), "aus_nsl"), "the division");
     CHECK(!season_closed_active("aus_nsl", 2004) && season_closed_active("aus_nsl", 2005), "the first season");
-    CHECK(season_closed_active("usa_mls", 2002), "the MLS has no first season");
+    CHECK(season_closed_active("usa_mls", 2002) && !season_closed_active("usa_mls", 2001),
+          "the MLS of 2001 is the original's form");
     /* The clubs that join and fold in the notes of the rows. */
     CHECK(season_closed_member("aus_nsl", "New Zealand Knights", NULL, 2006) == 1, "Knights 2006");
     CHECK(season_closed_member("aus_nsl", "New Zealand Knights", NULL, 2007) == 0, "Knights 2007");
@@ -263,9 +264,26 @@ static void test_places(void)
     CHECK(filled == 0 && st[1] == 0 && st[2] == 0, "all-star only: %d %u %u", filled, st[1], st[2]);
 }
 
+/* The MLS of 2001 is the original's form, 3 groups of 4 (UsaMls::create_table 0x908560), so the plan leaves its 12
+ * clubs alone. The update databases give the records of Miami Fusion and Tampa Bay Mutiny to clubs that join later: with
+ * the data of October 2021 a 2001 start folded both, 10 clubs stayed, and the game stopped at usa_mls..cpp 89. */
+static void test_mls_2001(void)
+{
+    ClosedClub c[] = {{"Chicago Fire", 1, 0, 0, 50, "Chicago"}, {"Miami Fusion FC", 1, 0, 0, 65, "Inter Miami"},
+                      {"Tampa Bay Mutiny", 1, 0, 0, 65, "Seattle"}};
+    int a[3];
+    ClosedResult r;
+    season_closed_plan("usa_mls", 2001, 12, c, 3, a, &r);
+    CHECK(r.count == 3 && r.folded == 0 && a[1] == CLOSED_STAY && a[2] == CLOSED_STAY, "2001: %d clubs, %d fold", r.count,
+          r.folded);
+    season_closed_plan("usa_mls", 2002, 10, c, 3, a, &r);
+    CHECK(r.folded == 2 && a[1] == CLOSED_FOLD && a[2] == CLOSED_FOLD, "2002: %d fold", r.folded);
+}
+
 int main(void)
 {
     test_places();
+    test_mls_2001();
     test_table();
     test_plan();
     test_a_league();

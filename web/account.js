@@ -251,7 +251,8 @@ function thisDevice() {
 // and the sync pauses until the page is reloaded (paused): the saves here stay as they are, and play, save, load and
 // Download go on; what is not in the cloud goes after the reload.
 // unreadable(): the saves here the browser can no longer read, name -> { size, mtime } (vault.js, unreadable).
-export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null, unreadable = () => new Map() }) {
+export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null, unreadable = () => new Map(),
+  notKept = () => null }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -369,7 +370,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   function tooBig(name, before, why, shown = why) {
     const e = state.saves[name];
     if (!(e?.tooBig && e.size === before.size && e.mtime === before.mtime)) {
-      toast(t('{name} is too large for Cloud Saves ({why}): it stays in this browser. Download it in Saved games to keep a copy.', { name, why: shown }), { kind: 'bad', ms: 12000 });
+      // Not in this browser either (notkept.js): that line instead.
+      toast(notKept() ?? t('{name} is too large for Cloud Saves ({why}): it stays in this browser. Download it in Saved games to keep a copy.', { name, why: shown }), { kind: 'bad', ms: 12000 });
       log(`page: cloud saves: ${name} is too large for the cloud (${why}): it stays here`);
     }
     state.saves[name] = { etag: e?.etag ?? null, size: before.size, mtime: before.mtime, tooBig: true };
@@ -744,7 +746,7 @@ const christmasDay = (until) => new Date(Date.parse(until) - 1).toLocaleDateStri
 
 // The Account button and dialog: the plans, the sign-in, buying and managing Membership (Cloud Saves and the Scout). isRunning: whether a game
 // runs (then the sign-in must not leave the page); leave(): the page is about to be left on purpose.
-export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDeleted = () => {} }) {
+export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDeleted = () => {}, notKept = () => null }) {
   const dialog = $('account'), body = $('account-body'), note = $('account-note'), button = $('account-open');
   let me = null, cloud = null;
   const listeners = new Set();
@@ -837,7 +839,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
         : tn(k.count, { one: '{n} save is still in the cloud: download it to keep it.', other: '{n} saves are still in the cloud: download them to keep them.' }))}</b>` : ''}
         ${others} ${how}</p>
         <div id="account-kept-list" class="small">${esc(t('Loading…'))}</div></div>` : '';
-      body.innerHTML = `${signedIn}${level}${kept}<p class="small">${esc(t('Your saves stay in this browser, and Saved games downloads them as files.'))}</p>
+      body.innerHTML = `${signedIn}${level}${kept}<p class="small">${esc(notKept() ?? t('Your saves stay in this browser, and Saved games downloads them as files.'))}</p>
         ${plansHtml(offer, me.maxSaves)}
         ${u.member && !u.member.on && u.member.level && offer?.coffee
           ? `<p class="small bad">${esc(t('Your Buy Me a Coffee membership ({level}) is not a level that gives Membership here: change its level on Buy Me a Coffee.', { level: u.member.level }))}</p>` : ''}
@@ -998,16 +1000,19 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     await fetch('/auth/logout', { method: 'POST', headers: CHANGE }).catch(() => {});
     cloud?.stop();
     await refresh();
-    say(t('Signed out. Your saves stay in this browser.'));
+    say(`${t('Signed out.')} ${notKept() ?? t('Your saves stay in this browser.')}`);
   }
 
   // Delete account. A member (Squad Player or Club Legend: paid, given or won) is told first what it ends, in the Account
   // tab, with Sign out as the main choice and Delete account the last one: a member deleted the account twice to switch
   // or start over, and lost what was given to it (7 December 2026). A paid membership that runs stays with its email
   // (cloud.mjs deleteAccount). Everyone else: the question as before.
+  // Where the saves are: a save that is not in this browser's storage may have its only copy in the cloud (notkept.js).
+  const savesHere = () => notKept() ?? t('The saves in this browser stay.');
+  const deleteQuestion = () => `${t('Delete your account and every save of it in the cloud?')} ${savesHere()}`;
   function deleteAccount() {
     const level = { squad: 'Squad Player', legend: 'Club Legend' }[me?.user?.level];
-    if (!level) { if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); return; }
+    if (!level) { if (confirm(deleteQuestion())) reallyDelete(); return; }
     body.innerHTML = `<div class="delete-member" data-delete-member>
       <p><b>${esc(t('You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.', { level }))}</b></p>
       <p class="small">${esc(t('A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.'))}</p>
@@ -1017,7 +1022,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     $('delete-signout').onclick = signOut;
     $('delete-cancel').onclick = render;
     $('delete-confirm').onclick = () => {
-      if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); else render();
+      if (confirm(deleteQuestion())) reallyDelete(); else render();
     };
   }
   async function reallyDelete() {
@@ -1027,7 +1032,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     cloud?.stop();
     await Promise.resolve(onDeleted(id)).catch(() => {});           // what this browser keeps under the account (the Career diary)
     await refresh();
-    say(t('Your account and its cloud saves are deleted. The saves in this browser stay.'));
+    say(`${t('Your account and its cloud saves are deleted.')} ${savesHere()}`);
     log('page: account deleted');
   }
 
