@@ -9,12 +9,12 @@
 import { openModal } from './modal.js';
 import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, clubFinances, clubInfo, managerAttributes, managerName as ownManagerName, nonPlayers, writeClub, writeManagerAttributes, writeManagerName } from './savedit.js';
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES } from './dataset.js';
-import { listSaves, readBytes } from './saves.js';
+import { listSaves, readBytes, saveLink } from './saves.js';
 import { fold, playerName, reason } from './hub.js';
-import { GROUPS, attributeNames, groupNames, positionNames } from './playerwords.js';
+import { GROUPS, attributeNames, groupNames, moneyText, positionNames } from './playerwords.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
-import { freeCut, presetFilters, scout } from './scout.js';
+import { freeCut, presetFilters, scout, scoutPrices, sheetFile } from './scout.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
 
@@ -51,7 +51,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }), worthAccess = () => ({ state: 'open', locked: '', badge: '' }), exportAccess = () => ({ state: 'open', locked: '', badge: '' }),
   clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
@@ -146,7 +146,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     b.setAttribute('aria-pressed', String(hub.listed(row)));
     b.title = hub.lists ? t('The shortlist of {manager}', { manager: hub.managerName() }) : '';
   }
-  const filters = { ageMin: '', ageMax: '', position: '', nation: '', paMin: '', caMin: '', attrs: [0, 1, 2].map(() => ({ name: '', min: '' })) };
+  const filters = { ageMin: '', ageMax: '', position: '', nation: '', paMin: '', caMin: '', order: '', valueMax: '', attrs: [0, 1, 2].map(() => ({ name: '', min: '' })) };
   const say = hub.say;
   const drawSaid = () => {
     const said = hub.said();
@@ -196,10 +196,20 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // ---- The home: what can be edited ----
 
+  // The file closed: what the plain tabs hold of it goes too, or the save stays in memory beside the game. So does the line
+  // under the head, made from it (say('') where it is not to stay).
+  function letGo() {
+    nationsOf = leaguesOf = null;
+    form.onchange = form.oninput = form.onclick = null;
+    form.innerHTML = '';
+    managersBox.onclick = null; managersBox.innerHTML = clubsBox.innerHTML = '';
+    current = null; clubShown = null; staffShown = null;
+  }
   function showHome() {
     onActivity(null);
     closeScreen();
     hub.close();
+    letGo();
     current = null;
     title.textContent = t('Squad Hub');
     fileLabel.textContent = '';
@@ -693,7 +703,39 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       <span>${esc(t('Potential ≥'))}</span><span class="pair">${box('paMin', filters.paMin, 200, t('Lowest potential ability'))}</span>
       <span>${esc(t('Ability ≥'))}</span><span class="pair">${box('caMin', filters.caMin, 200, t('Lowest current ability'))}</span>
       ${filters.attrs.map((a, i) => `<span>${i === 0 ? esc(t('Attributes')) : ''}</span><span class="pair"><select data-attr="${i}" aria-label="${esc(t('An attribute'))}">${attrOptions(a.name)}</select>
-        ≥ <input type="number" inputmode="numeric" min="1" max="20" data-min="${i}" value="${esc(a.min)}" aria-label="${esc(t('Lowest value'))}"></span>`).join('')}`;
+        ≥ <input type="number" inputmode="numeric" min="1" max="20" data-min="${i}" value="${esc(a.min)}" aria-label="${esc(t('Lowest value'))}"></span>`).join('')}${worthHtml()}`;
+  }
+
+  // Value for money (features.js 'value-for-money', scout.js scoutPrices): the order, how it is reckoned, and the most he may cost.
+  const worthOpen = () => worthAccess().state !== 'locked', worthOn = () => worthOpen() && filters.order === 'worth';
+  function worthHtml() {
+    const a = worthAccess();
+    if (a.state === 'locked') return `<span>${esc(t('Value for money'))}</span><span id="scout-worth-locked">${a.locked}</span>`;
+    return `<span>${esc(t('Sort by'))}</span><span class="pair"><select data-k="order" aria-label="${esc(t('Sort by'))}"><option value="">${esc(t('Potential'))}</option>
+        <option value="worth"${worthOn() ? ' selected' : ''}>${esc(t('Value for money'))}</option></select>${a.badge}</span>
+      ${worthOn() ? `<span></span><span class="small" id="scout-worth-note">${esc(t("His value and a year's wages, against what players of his ability usually cost in this save."))}</span>
+      <span>${esc(t('Value up to'))}</span><span class="pair"><span data-raw>£</span> <input type="text" inputmode="numeric" autocomplete="off" class="scout-money" data-k="valueMax" value="${filters.valueMax === '' ? '' : esc(amountText(Number(filters.valueMax)))}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
+  }
+  const worthText = (x) => ` · ${esc(x.wage === null ? t('value {value}, wage not known', { value: moneyText(x.value) })
+    : t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
+    ? t('{amount} below the usual', { amount: moneyText(x.saves) }) : t('{amount} above the usual', { amount: moneyText(-x.saves) }))}</strong>`;
+
+  // Export to a spreadsheet (features.js 'scout-export', scout.js sheetFile): the rows on the screen, with what each shows.
+  let onScreen = { rows: [], worth: false };
+  function exportHtml() {
+    const a = exportAccess();
+    if (a.state === 'locked') return `<div class="scout-export" id="scout-export-locked"><span>${esc(t('Export to a spreadsheet'))}</span>${a.locked}</div>`;
+    return `<div class="scout-export"><button id="scout-export" type="button">${esc(t('Export to a spreadsheet'))}</button>${a.badge}</div>`;
+  }
+  async function exportShown() {
+    if (exportAccess().state === 'locked' || !onScreen.rows.length) return;
+    const { rows, worth } = onScreen, attrs = Object.keys(rows[0].values), attrName = attributeNames();
+    const heads = [t('Name'), t('Age'), t('Club'), t('Position'), ...attrs.map((k) => attrName[k] ?? k),
+      ...(worth ? [t('Value (£)'), t('Wage a week (£)'), t('Below the usual (£)')] : []), t('Ability'), t('Potential')];
+    const name = `${hub.name.replace(/\.sav$/i, '')} Scout.xlsx`;
+    const file = await sheetFile([heads, ...rows.map((x) => [playerName(x), x.age, x.club, x.pos, ...attrs.map((k) => x.values[k]),
+      ...(worth ? [x.value, x.wage, Math.round(x.saves)] : []), x.ca, x.pa])]);
+    saveLink(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
   }
 
   let scoutTimer = 0;
@@ -705,14 +747,21 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       if (!hub.index || pane !== 'scout') return;
     }
     if (!hub.listsRead) { await hub.readLists(); if (pane !== 'scout' || !hub.index) return; drawFilters(); }
-    const r = scout(hub.index, { ...filters, nation: nationOpen() ? filters.nation : '', attrs: filters.attrs.filter((a) => a.name) });
+    if (worthOn() && !hub.index.value) {              // the values and wages are read when this order is first chosen
+      await hub.more();
+      if (pane !== 'scout' || !hub.index) return;
+      scoutPrices(hub.index, hub.model);
+    }
+    const worth = worthOn();
+    const r = scout(hub.index, { ...filters, order: worth ? 'worth' : '', valueMax: worth ? filters.valueMax : '', nation: nationOpen() ? filters.nation : '', attrs: filters.attrs.filter((a) => a.name) });
     dispatchEvent(new Event('cm-scout'));             // a winner's use of the Scout (drawui.js counts it)
     const level = access(), cut = freeCut(r, level), attrName = attributeNames();
     // The player's name, club and position codes are the save's own (data-raw: the language check leaves them).
     // One locked line (early.js) when a feature is early and the player is no Club Legend: the shortlist's, else Scout's.
     const lockedLine = !hub.lists ? '' : shortlistAccess().state === 'locked' ? shortlistAccess().locked : requestAccess().state === 'locked' ? requestAccess().locked : '';
-    const rows = lockedLine + cut.rows.map((x) => `<div class="scout-item"><button class="ed-row${current === x.row ? ' on' : ''}" data-row="${x.row}"><b data-raw>${esc(playerName(x))}</b>
-      <span>${esc(t('{age} years', { age: x.age }))} · ${x.club ? `<bdi data-raw>${esc(x.club)}</bdi>` : esc(t('No club'))} · <bdi data-raw>${esc(x.pos)}</bdi>${Object.entries(x.values).map(([k, v]) => ` · ${esc(attrName[k] ?? k)} ${v}`).join('')}</span><i>${x.ca}/${x.pa}</i></button>${starHtml(x.row)}${eyeHtml(x.row)}</div>`).join('');
+    onScreen = { rows: cut.rows, worth };
+    const rows = (cut.rows.length ? exportHtml() : '') + lockedLine + cut.rows.map((x) => `<div class="scout-item"><button class="ed-row${current === x.row ? ' on' : ''}" data-row="${x.row}"><b data-raw>${esc(playerName(x))}</b>
+      <span>${esc(t('{age} years', { age: x.age }))} · ${x.club ? `<bdi data-raw>${esc(x.club)}</bdi>` : esc(t('No club'))} · <bdi data-raw>${esc(x.pos)}</bdi>${Object.entries(x.values).map(([k, v]) => ` · ${esc(attrName[k] ?? k)} ${v}`).join('')}${worth ? worthText(x) : ''}</span><i>${x.ca}/${x.pa}</i></button>${starHtml(x.row)}${eyeHtml(x.row)}</div>`).join('');
     let after = '';
     if (!r.total) after = `<p class="small">${esc(t('No player matches these filters.'))}</p>`;
     else if (level === 'free' && cut.held) {
@@ -982,13 +1031,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
         $('editor-shortlist').onclick = () => toggleListed(row);
         $('editor-scoutreq').onclick = () => toggleAsked(row);
       }
-      const was = f, wasEdited = hub.isChanged(row);
+      const was = f, undo = hub.undoOf(row);
       $('editor-reset').onclick = () => {
         try { model.write(row, was); } catch { /* as it was read: it writes */ }
-        if (!wasEdited) hub.unchange(row);
+        const left = undo();                          // the file was saved since: it still has the change
         hub.playerWritten(row);
         show(row);
-        say(() => t('{name} is as he was.', { name: playerName(x) }));
+        say(() => (left ? t('{name} is as he was. Save the game file to keep the changes.', { name: playerName(x) }) : t('{name} is as he was.', { name: playerName(x) })));
       };
       // A change counts when its field is left (the change event), as in any form: no Apply to find.
       form.onchange = (e) => { if (e.target.closest('[data-f]')) apply(row); };
@@ -1155,6 +1204,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   if (onPageKey) onPageKey((e) => { if (!tabs.contains(e.target) && e.target !== dialog) return; tabKey(e); typeKey(e); }); else tabs.addEventListener('keydown', tabKey);
   found.onclick = (e) => {
     if (e.target.closest('#scout-invite')) { invite(); return; }
+    if (e.target.closest('#scout-export')) { exportShown(); return; }
     if (e.target.closest('[data-early-signin]')) { invite(); return; }        // the locked line (early.js)
     if (e.target.closest('.early-join')) { joining(); return; }               // its link opens the membership page
     const star = e.target.closest('[data-sl]');
@@ -1166,9 +1216,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   };
   // A preset: its filters in place of the ones set, and the Scout searches at once.
   filtersBox.onclick = (e) => {
+    if (e.target.closest('[data-early-signin]')) { invite(); return; }        // the locked line (early.js)
+    if (e.target.closest('.early-join')) { joining(); return; }
     const b = e.target.closest('[data-preset]'), f = b && presetFilters(b.dataset.preset);
     if (!f) return;
-    Object.assign(filters, f);
+    Object.assign(filters, { valueMax: '' }, f);
     clearTimeout(scoutTimer);
     drawFilters();
     runScout();
@@ -1182,11 +1234,18 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       if (current !== null) { drawListedButton(current); drawAskedButton(current); drawFor(current); }
       return;
     }
-    if (el.dataset.k) filters[el.dataset.k] = el.value;
+    // An amount with the thousands as any language writes them (parseAmount, as the forms' money boxes).
+    if (el.dataset.k === 'valueMax') { const n = parseAmount(el.value); filters.valueMax = Number.isNaN(n) ? '' : String(n); }
+    else if (el.dataset.k) filters[el.dataset.k] = el.value;
     else if (el.dataset.attr) filters.attrs[Number(el.dataset.attr)].name = el.value;
     else if (el.dataset.min) filters.attrs[Number(el.dataset.min)].min = el.value;
+    if (el.dataset.k === 'order') { drawFilters(); filtersBox.querySelector('[data-k="order"]').focus(); }   // its line and its box come or go
     clearTimeout(scoutTimer);
     scoutTimer = setTimeout(() => runScout(), 250);
+  };
+  // Left or entered, the money box shows the amount as it was understood.
+  filtersBox.onchange = (e) => {
+    if (e.target.dataset.k === 'valueMax') e.target.value = filters.valueMax === '' ? '' : amountText(Number(filters.valueMax));
   };
   home.onclick = (e) => {
     const s = e.target.closest('[data-open-save]'), d = e.target.closest('[data-open-set]'), x = e.target.closest('[data-delete-set]');
@@ -1210,12 +1269,15 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   $('editor-back-game').hidden = !backToGame;
   $('editor-back-game').onclick = () => {
     if (hub.changes() && !confirm(tn(hub.changes(), { one: '{n} player changed and not saved. Close without saving?', other: '{n} players changed and not saved. Close without saving?' }))) return;
+    closeScreen();
     hub.close();
+    say('');
+    letGo();
     backToGame?.();
   };
   // Escape and the Close button alike: nothing stays open behind the dialog, its memory neither. The event comes late, when
   // another file may be open already.
-  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); });
+  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); say(''); letGo(); });
   dialog.addEventListener('cancel', (e) => { if (hub.changes()) { e.preventDefault(); $('editor-close').click(); } });
   // A new language: what the open editor shows, drawn again. An Angular tab does it itself.
   onLanguage(() => {

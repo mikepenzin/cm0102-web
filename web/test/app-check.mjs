@@ -173,13 +173,27 @@ async function theScreen() {
   check('closed and opened again at once: one screen', await p.locator('#sample .cm-app').count() === 1 && await isOpen(p));
   await p.evaluate(() => document.getElementById('sample2-open').click());
   await drawn(p, 'sample2');
-  await closed(p);
   await p.locator('#sample2-more').click();
   await p.locator('.cm-app #sample2-ask').click();
-  check('another screen over it: the first one goes, and the second has its menus and questions', await p.waitForSelector('#sample2 .cm-app #cm-ask-title').then(() => true, () => false));
+  check('another screen over it: it has its menus and questions, and the first one is still there under it',
+    await p.waitForSelector('#sample2 .cm-app #cm-ask-title').then(() => true, () => false) && await isOpen(p) && await rowsIn(p) > 0);
   await p.locator('#cm-ask-no').click();
-  await p.evaluate(() => document.getElementById('sample-open').click());
+  await p.keyboard.press('Escape');
+  await closed(p, 'sample2');
+  await p.locator('.sample-more').first().click();
+  await p.waitForSelector('#sample .cm-app .sample-ask');
+  check('closed, the one under it goes on, with its menus', await isOpen(p));
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('.sample-ask'));
+  // The lower one drawn again under the upper one (a tab of it, once its file is read): the menus stay in the one on top.
+  await p.evaluate(() => { document.getElementById('sample2-open').click(); document.getElementById('sample-open').click(); });
+  await drawn(p, 'sample2');
   await drawn(p);
+  await p.locator('#sample2-more').click();
+  check('the lower one drawn last: the menus are still in the one on top', await p.waitForSelector('#sample2 .cm-app #sample2-ask', { timeout: 3000 }).then(() => true, () => false));
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('#sample2-ask'));
+  await p.keyboard.press('Escape');
   await closed(p, 'sample2');
   await p.locator('.sample-more').first().click();
   await p.waitForSelector('.cm-app .sample-ask');

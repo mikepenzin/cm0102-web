@@ -17,6 +17,11 @@ export const LIMITS = { first: 125, shared: 100, own: 25 };
 // A screen that takes the place of a plain one may weigh what that one's code did (kB, brotli) besides: { settings: 6.1 }.
 export const REPLACED = {};
 
+// The windows whose tabs are screens of their own, named after the window: hub-clubs is one of Squad Hub's (web/README.md). What
+// only the tabs of one window use together counts as theirs, not as what all screens share: no one else fetches it.
+export const WINDOWS = ['hub'];
+const windowOf = (name) => WINDOWS.find((w) => name.startsWith(`${w}-`)) ?? name;
+
 // Which files the screens fetch. code: the build's scripts, { name: text }, main: the entry. Read from the scripts
 // themselves: browser-stats.json names some files as they were before the build's last step. names: the screens there must
 // be (screens.ts); one that is not found throws, or its limits would go unchecked. start: the entry with what it imports;
@@ -39,12 +44,12 @@ export function openingsOf(code, main, names = []) {
   return { start, screens };
 }
 
-// weigh(file): its kB. Per screen what its first opening fetches (first) and the files that are its alone (own); shared: the
-// entry with what it imports, and what more than one screen imports.
+// weigh(file): its kB. Per screen what its first opening fetches (first) and the files that are its alone, or its window's
+// (own); shared: the entry with what it imports, and what the screens of more than one window import.
 export function sizesOf(code, main, weigh, names = []) {
   const { start, screens } = openingsOf(code, main, names);
   const sum = (files) => [...files].reduce((n, f) => n + weigh(f), 0);
-  const users = (f) => screens.filter((s) => s.files.has(f)).length;
+  const users = (f) => new Set(screens.filter((s) => s.files.has(f)).map((s) => windowOf(s.name))).size;
   const shared = new Set([...start, ...screens.flatMap((s) => [...s.files].filter((f) => users(f) > 1))]);
   return { shared: sum(shared), screens: screens.map(({ name, files }) => ({ name, first: sum(new Set([...start, ...files])), own: sum([...files].filter((f) => !shared.has(f))) })) };
 }

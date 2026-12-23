@@ -668,6 +668,17 @@ HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the pa
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
+**All reports of a person (`stats.mjs` `personReports`; 23 December 2026).** The list keeps the last 200 reports (and the last
+200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports looks through the files
+for those that carry the account or one of its browsers, the newest first, with Open, Answer and the state, also for one
+that has left the list. `POST /api/admin/person-reports { id, before }` is one step: at most 400 files read (4 at once, about 4 s), one
+search at a time on the server, then the page asks on from `before`, with a pause, and says how far it got; after 20,000
+files read it stops until Go on. Of a file it reads the first 200 bytes (the id is there) and only the person's own whole. A
+new report's file name ends in a mark of whose it is (`x` and 16 hex digits of the id's hash), so others' are passed without a
+read; the log leaves the mark out. For a signed-in admin's page only: not the admin token, the support token or the MCP. Not
+found: a report sent signed out with the statistics off (it says no person), and automatic ones past a day's limits
+(counted, never kept). Tests: `test/personreports.test.js`, `early-check.mjs`.
+
 **Your reports (`myreports.js`, `stats.mjs` `sentBy`; features.js `my-reports`, Club Legends first; 22 December 2026).**
 Help, under the answers, lists the reports this player sent with Send to the developer, the newest 50 of the last 90
 days: the day, the start of their own words (without a note, the error the box showed), and how each stands: *Received*
@@ -1181,6 +1192,8 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `shortlist` | Squad Hub, Scout: the star of each row, + Shortlist on a player | CI | `test/scout-check.mjs` ("a star puts the player on Klaus", "the panel, for Mike: + Shortlist") |
 | `scout-request` | Squad Hub, Scout: the Scout button after the star, + Scout on a player | CI | `test/scout-check.mjs` ("each row has a Scout button after the star", "the panel, for Mike: + Scout") |
 | `nationality` | Squad Hub: the Players list's Nationality list, the Scout's Nationality filter | CI | `test/scout-check.mjs` ("Players: a Nationality list", "Scout: Nationality France finds only the French players") |
+| `value-for-money` | Squad Hub, Scout: Sort by, Value for money, and Value up to | CI | `test/scout-check.mjs` ("value for money") |
+| `scout-export` | Squad Hub, Scout: Export to a spreadsheet | CI | `test/scout-check.mjs` ("export") |
 | `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
 | `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
@@ -1382,12 +1395,14 @@ Scout): the squad of the human manager's club by position and side, and its gaps
   `planner-words.ts` its sentences.
 - What it takes of the page is `plannerPart` in `loader.js`: `member()` is the one place that makes it a part of Membership
   (`() => true` there gives it to everyone), `ability()` is false with the game's option Show attributes as: Hidden.
-- A player stands under his best position (the highest rating, then the better side), and is cover in every other position
-  from 15, as the Scout counts them. The number is his current ability, the first number of the Players list.
+- A player stands under his best position (the highest rating, then the better side, then the middle of the pitch from the
+  back), and is cover in every other position from 15, as the Scout counts them. The number is his current ability, the first
+  number of the Players list.
 - A season ends on 30 June, and a contract that ends in the July after it counts with it; in a league of one calendar year
   (`seasonrules.js` SUMMER) on 31 December, with the January after.
 - The gaps are the first team's; the reserves show on request, and a player out on loan always. One gap a position, the
-  worst: nobody, nobody first (someone can cover), only one, every contract or loan ends this season, nobody under 30.
+  worst: nobody, nobody first (nobody plays there as well as in his best place, or from 18, but someone can cover), only one,
+  every contract or loan ends this season, nobody under 30.
 - Injuries and bans come from `unavailable.js`. A ban from his national team's matches alone does not count; one by time is
   only "Banned", for the game says how long it takes only roughly.
 - A player opens his form in the tab Players; Back there leads to the Planner again, with him in view.
@@ -1423,6 +1438,18 @@ milliseconds; it runs 250 ms after the last change of a filter. A change of a pl
 (`scoutUpdate`). The two tabs are tabs to the keys too: the arrow keys, Home and End move between them (through
 keyboard.js's `onPageKey`, since its guard keeps the page's keys from the elements' own listeners). A data set has no
 Scout.
+
+**Value for money** (`scoutPrices(index, game)` and `order: 'worth'` of `scout.js`; features.js `value-for-money`, Club Legends
+first). The choice Sort by puts first the players who cost least for their ability. What a player costs is his value and 52
+weeks of his contract's wage (without a contract the wage is not known: the row says so, and his value alone counts); what is usual is the median cost of the players of similar current ability who have a club, in this
+save. The row shows the value, the wage and how far below or above the usual he is, and Value up to leaves out who is valued
+higher. A player who has retired is not in this order (under Potential he is, as before). The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
+early for a player, the locked line shows in the place of the choice, and the order stays by potential.
+
+**Export to a spreadsheet** (`exportShown` in `editor.js`, `sheetFile` in `scout.js`; features.js `scout-export`, Club Legends first).
+The button over the rows saves them as an `.xlsx` file: the rows on the screen and what each shows, so a free player's file has the three rows
+that player sees. It was a CSV file at first: Excel splits a CSV at the sign of the computer's region, which a page cannot read, so it could
+open in one column (review C438), and a name in a save could be read as a formula. In an `.xlsx` a number is a number and a text a text.
 
 **Presets.** Wonderkids (`scout.js`, `WONDERKIDS`): 19 or younger with potential 180 or more, the other filters cleared
 (John Locke's School search of CM 01/02).
@@ -1839,11 +1866,13 @@ Angular is fetched before the game runs.
   another, and `externalDependencies` in `web/app/angular.json` lists it. `test/app.test.js` checks both.
 - **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
   The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
-  made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
-  first one's dialog.
+  made at each opening and taken away when the dialog closes. Several can be there at once: one over another in a dialog of
+  its own, and closing it leads back to the one under it; or two in one dialog, each in its own `data-app` element. Opening
+  again in the same element replaces what was there.
 - **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
   tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
-  browser that cannot read the code. When trying again can help, the line has a Try again button, which opens the same
+  browser too old for it: one that cannot read the code, or one older than the screens are built for in which all files came
+  and the screen broke. When trying again can help, the line has a Try again button, which opens the same
   screen with the same data; the next opening tries again too. The files come by `fetch` before `import()`, because
   Safari never asks again for a script whose import failed. A part that a screen loads later by an `import()` of its own is
   not fetched first: in Safari, one that failed stays away until the page is loaded again.
@@ -1920,7 +1949,7 @@ when they are needed. Only the owner raises a limit.
 | Files of `/app/` fetched before the engine runs, or run before a screen is opened | 0 | `test/app-check.mjs` (CI) |
 | A screen's first opening, all it fetches | 125 kB of brotli | `test/app-size.mjs` (CI) |
 | What the screens share, from the second screen on | 100 kB (95 until 23 December 2026; raised for the preview by the orchestrator, the owner confirms it before the main site; why: `LIMITS` there) | the same |
-| A screen's own files, from the second screen on | 25 kB, and what the plain code it replaces weighed (`REPLACED` there) | the same |
+| A screen's own files, with those only the tabs of its window share (`hub-…`), from the second screen on | 25 kB, and what the plain code it replaces weighed (`REPLACED` there) | the same |
 | Elements left after ten openings | 20 | `test/app-check.mjs` (CI) |
 | The first opening, the processor slowed four times | 600 ms | the author, with `test/app-measure.mjs` |
 | Opening again, slowed so | 200 ms | the same |
