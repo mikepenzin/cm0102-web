@@ -62,6 +62,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   // The tabs in the career are its own: the arrows don't leave Careers.
   await p.focus('#cd-tab-seasons');
   await p.keyboard.press('ArrowRight');
+  await p.waitForSelector('cd-hall li');
   check('the arrows go between Seasons and Hall of fame, and Saved games stays on Careers', (await focused(p)) === 'cd-tab-hall' && (await p.getAttribute('#saves', 'data-tab')) === 'careers' && await p.locator('cd-hall').isVisible());
   const hall = await text(p, 'cd-hall');
   check('the hall of fame: games, goals and ratings', /Most league games\s*1?\s*Mats Ekberg\s*Leeds United\s*176/i.test(hall) && /Most league goals/i.test(hall) && /Best average rating/i.test(hall), hall.slice(0, 200));
@@ -108,6 +109,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   // Two versions, a note of another device.
   await openCareer(p, made.again.rec.id);
   await p.click('cd-career .version button');
+  await p.waitForSelector('[role=menuitemradio]');
   check('the versions of a career, the shown one marked', (await p.locator('[role=menuitemradio]').count()) === 2 && (await p.locator('[role=menuitemradio][aria-checked=true]').count()) === 1);
   await p.locator('[role=menuitemradio][aria-checked=false]').click();
   check('another version is chosen, and its unread signings say so', await until(p, () => /not certain/.test(document.querySelector('#cd-seasons')?.textContent)), await text(p, '#cd-seasons'));
@@ -116,6 +118,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   // Removing one.
   await p.locator('#careers .car').nth(1).locator('.dots').click();
   await p.click('.mat-mdc-menu-item');
+  await p.waitForSelector('cm-ask #cm-ask-no');
   check('removing asks first', /Remove this career from the diary\?/.test(await text(p, 'cm-ask')));
   await p.click('#cm-ask-no');
   check('Keep it keeps it', (await p.locator('#careers .car').count()) === 3);

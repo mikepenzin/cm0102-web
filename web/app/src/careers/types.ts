@@ -25,7 +25,7 @@ export type Unsure = { unsure: 'goals'; found: number; of: number | null };
 export type Fact<T> = { value: T } | Unsure | Unread | null;            // null: there was none
 export type Milestone = { kind: 'title' | 'cup' } | { kind: 'trophies' | 'wins'; n: number } | { kind: 'years'; n: number; club: string };
 export interface OtherNote { id: string; text: string; at: number }
-export interface ReviewOf { save: string; place: number; year: number }
+export interface ReviewOf { save: string; place: number; year: number; club?: number }
 export interface Season {
   gap?: undefined;
   key: string; year: number; label: string; club: Named; comp: Named; pos: number; champions: boolean;

@@ -234,9 +234,10 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     file: () => `${r.clubName} ${seasonText(r.year).replace('/', '-')}.png`, fileTitle: () => t('My season in Championship Manager 01/02'),
     still: () => current(r), onLink: (url) => showText(r, url) });
 
-  function showSeason(year) {
+  // club: whose season, where a manager finished two in one year (a diary that does not say leaves it out).
+  function showSeason(year, club) {
     busy = true;
-    try { review = { ...career.review(manager, year), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
+    try { review = { ...career.review(manager, year, club), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
     catch (err) { log(`page: season review of ${file}: ${err.message}`); toast(t('This season cannot be reviewed: {why}', { why: t(err.key ?? err.message, err.vars) })); }
     busy = false;
   }
@@ -259,7 +260,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
 
   // Each open is a request of its own: a slow read of an earlier save (or one whose dialog was closed) is dropped
   // when it ends, never drawn over the save open now.
-  // season: { place, year }: at once that season of the manager in that place of the game (the Careers tab); the list of
+  // season: { place, year, club }: at once that season of the manager in that place of the game (the Careers tab); the list of
   // seasons is one step back, and is what shows when the season is not in the save after all.
   let request = 0;
   async function open(name, season = null) {
@@ -279,7 +280,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       log(`page: season review of ${name} opened in ${Date.now() - t0} ms`);
       if (season) manager = read.managerAt(season.place);
       draw();
-      if (season) showSeason(season.year);
+      if (season) showSeason(season.year, season.club);
       try { onCareer(read); } catch { /* the review first */ }
     } catch (err) {
       log(`page: season review of ${name}: ${err.message}`);
