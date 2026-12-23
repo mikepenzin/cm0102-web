@@ -12,15 +12,16 @@ const TIMEOUT_MS = 10000;
 // so & < > are escaped as Slack asks; a zero-width space after each @ keeps a mention from forming elsewhere.
 export const tame = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/@/g, '@\u200b');
 
-// url: the webhook ('' or none: off). Returns { on, notice(text) }; notice never throws.
-export function createNotifier({ url = '', fetch = globalThis.fetch, log = (t) => console.log(t), now = () => Date.now() } = {}) {
+// url: the webhook ('' or none: off). Returns { on, notice(text) }; notice never throws. what: what its last notice of a
+// day says there is more of.
+export function createNotifier({ url = '', what = 'reports', fetch = globalThis.fetch, log = (t) => console.log(t), now = () => Date.now() } = {}) {
   let day = '', count = 0;
   async function notice(text) {
     if (!url) return;
     const d = new Date(now()).toISOString().slice(0, 10);
     if (d !== day) { day = d; count = 0; }
     if (count > NOTICES_A_DAY) return;
-    const body = ++count > NOTICES_A_DAY ? 'More reports came today: see the admin page. No more notices until tomorrow.' : text;
+    const body = ++count > NOTICES_A_DAY ? `More ${what} came today: see the admin page. No more notices until tomorrow.` : text;
     try {
       const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ content: tame(body), text: tame(body), allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(TIMEOUT_MS) });

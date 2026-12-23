@@ -497,14 +497,14 @@ account's paid level, so its renewals and its end follow, as an own one's do (a 
 membership (a second is refused with 409, naming the first), one membership per account (a new link replaces it);
 Unlink takes it away. The 6-hourly sweep keeps a linked record that is over; deleting the account removes its link and
 keeps the membership record (and, as for its own, refuses while a linked membership renews). Overview: what to look
-at (reports sent by players, reports in the last 24 hours, a message that comes again, databases with no picture), the
+at (reports sent by players, reports in the last 24 hours, a cause that comes again or came back after its fix, databases with no picture), the
 totals (people, accounts and anonymous, active today, in 7 and 30 days, hours played, saves, older copies, data sets,
 errors) and four charts of the last 7, 30 or 90 days (people active a day, hours played, new people, error reports),
 each against the days before. People: 50 at a time, searchable, sortable, with filters (accounts, anonymous, Cloud
 Saves, with errors, seen in 7 days); a row opens its details. Every signed-in account is listed: one with no play record (not counted, or not played since)
 comes from its account record (`cloud.accounts()`), marked "no play recorded", with its email, name, sign-up and last
 sign-in. A search whose matches the chosen filter leaves out says so, with Show all matches. Error reports follow the
-account's statistics answer, as beats do: `on` needs no browser id, `off` is dropped. Error reports: the messages that come most, then each
+account's statistics answer, as beats do: `on` needs no browser id, `off` is dropped. Error reports: their causes (Causes of error reports, below), then each
 report; a report opens with its log, and Copy report, Copy log only and Download .txt (Copy in the list copies it
 without opening). Each report has its state (Open, Fixed, No fix, No need to fix, Feature request, Ask Claude); several
 are set at once by ticking them (the box in the table's head, or Select all shown, ticks all that show), choosing a
@@ -537,7 +537,7 @@ with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
-save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count), `GET /api/admin/report-save?key=` (the
+save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count; `GET /api/admin/errors?causes=1` adds the causes and the versions a fix can name), `GET /api/admin/report-save?key=` (the
 save of an error report, for one the player did not send a save with: the cloud save of the report's own account that the
 report names (`play`: the name of the save in play, which the page adds to each automatic report of a signed-in player, stats.js; a plain save name
 or nothing, stats.mjs), else the one that account saved last at or before the report; as gzip, its name in `X-Save-Name`
@@ -552,8 +552,8 @@ the message that closes the investigation, before the report's state is set (pri
 deleted afterwards") and `PUT /api/admin/errors`
 `{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
 nofix (no fix), notneeded (no need to fix) feature (a feature request, not an error) or claude (Ask Claude: for a developer's session to look into; the
-others it leaves alone), in `reports/states.json` with who set it and when (a change is refused, 503, when that file cannot be read, rather than
-write over it; a state goes with its report after 90 days); the Errors tab has a
+others it leaves alone), in `reports/states.json` with who set it and when, and its last ten states in `reports/history.json` (a change is refused, 503, when that file cannot be read, rather than
+write over it; two machines at once lose none: `sharedfile.mjs`; a state goes with its report after 90 days); the Errors tab has a
 State select on each row and shows the open ones first (its chips: Open, Fixed, No fix, No need to fix, Feature request, Ask Claude, Any state), and the
 tab's count and the Overview count open reports only. Set it with
 `fly secrets set CM_SUPPORT_TOKEN=...`; unset, there is none. Such an account has an Admin panel button in
@@ -562,6 +562,52 @@ table's Cloud Saves column shows each account's plan (free, paid until a day, gi
 server list) and gives Cloud Saves to an account, or takes a gift back (`POST /api/admin/cloud`, Cloud saves below). Settings, Options turns them off for a browser
 (localStorage `cm0102-stats` = `off`). `CM_STATS=optout`: on until the player turns them off, with no question (not for
 players in the EU, whose consent rules want the question); `CM_STATS=off`: none. Without a bucket they stay in memory only. The privacy page says what is collected.
+
+**Causes of error reports (`causes.mjs`, `causestate.mjs`, `stats.mjs` `setCause`; 22 December 2026).** Reports of one
+fault are one cause, however their text varies: the original's error box by file and line; a crash by its kind and the
+first game function of the stack (`f_<address>`, the same name in both engines, so JSPI and Asyncify have one cause), or, with
+none, by our own functions of the engine there (never its glue or `onAbort`); a bad
+call by the address it came from; memory (the game's heap, the browser, the build's heap); a page error by its text
+without names, files and numbers, and its place. Sudden stops, a crash with no function in its log, an end with no
+reason, and a page error with no place whose text is only the browser's (or only "The page did not start") are classes, not causes: they may be several faults, so they take no state as a whole. A report from Help is on
+its own; one sent from the error box joins its cause. A report gets its cause when it comes; one listed before gets it when
+an admin asks for the list, from its message or its file (24 files a request at most), once. Change the rules: raise
+`CAUSE_RULES`, and the list's entries are done again the same way (a cause whose id changes starts without a state).
+Who set a state is told by address on the admin page only: the support token and the admin MCP get `admin`. Under the causes,
+folded, "Messages that come most" counts and filters by the exact text, as before the causes.
+
+*A state for a cause* goes to its reports and to those that come later; the newest decision wins, a report's own or its
+cause's. `PUT /api/admin/errors { cause, state, fixedIn?, key? }`, for the admin and the support token; in
+`reports/causes.json` with its last ten states. `fixedIn`, with fixed: `live` or `preview` (what that site runs now), `next`
+(the next version of the live site), or a release or engine version of `reports/versions.json`. There each server writes at
+its start what it runs and when it was first seen, live and on the preview apart, and the preview also asks the main site
+(`files.json`, every half hour and before a fix is named), whose server may be of before that file. A fix that only the
+preview ran counts for the live site once that same build is live (a promote); in another live build of later it cannot be told. A later report from a version **with** the fix opens the cause again by itself ("Came
+back"); from one **without** it (an old tab) it is Fixed like the others; when it **cannot be told** (no version said, an
+engine that ran before and after the fix) it stays Fixed, marked "Reported again", and the cause still shows under Open.
+Automatic reports say the page's release too (`release`; privacy.html says so), so a fix in the page alone can be told.
+
+*A notice of a cause that came back* goes to the webhook of the sent reports (`CM_REPORT_WEBHOOK`, `stats.mjs` `tellBack`):
+one for a cause and the version it came back in, whatever the number of reports and servers. The server that writes it down
+in the cause's record (`told`, with If-Match) sends it; one with no webhook leaves it to one that has it. It names the
+game's own faults by their label and any other as "an error of the page", so nothing a sender wrote leaves the site; 30 a
+day, counted apart from the reports'. One that does not arrive is not sent again: the admin page has the cause at the top.
+
+*Beside a server of before the causes* (the live site while the preview runs this): `states.json`, `answers.json` and the
+report files keep the form they had, so each reads what the other sets. A cause's state is written to its listed reports'
+lines too, so the older admin page shows it; a report of the cause that comes later is Open there. What the older server
+does not know is in files it never opens (`history.json`, `causes.json`, `versions.json`), since it writes a line of
+`states.json` whole. It writes that file without If-Match, so its write can put back what was there before: five seconds
+after a change the states are looked at once more and set again if so (`settle`). A report set back to Open there has no
+time of it (`noTime`). The older page shows each later report of a closed cause as Open, so while both run set states on the
+preview's page. It keeps the last 200 reports of both kinds in the list, so while both run an older sent report can
+leave the list as it does today; its file, state and answer stay.
+
+*Counts* are by day in `stats.json` (90 days, 500 causes), so they hold more than the list: the last 200 automatic and the
+last 200 sent reports. One person's automatic reports of one cause past 20 a day, and past 60 in all (on a machine), are
+counted, not stored; the first of each cause is always stored, and a counted one still opens a fixed cause. Labels hold a
+sender's words, so the admin MCP has them under `untrusted`. Tests: `causes.test.js`, `causestate.test.js`,
+`sharedfile.test.js`, `reportcauses.test.js`, admin-mcp.test.js, early-check.mjs ("Errors: the causes").
 
 **Send to the developer (`report.js`).** The error box, a message of Saved games that says something went wrong (a
 refused upload, a download that failed), and Help (Something wrong?) have Send to the developer. After a refused upload
@@ -598,6 +644,11 @@ answer not seen yet gives a toast once a visit and the dot on Help's button; Hel
 HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the page's own ids only). A new text is unseen
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
+
+**20 sent reports a person a day.** By the account, the browser's random id, or, without one, a hash of the
+address under a random key of that day, in memory only and gone when the day ends (`stats.mjs` `send`; a day is UTC). The next one is refused (429 with `limit`), and the dialog says so and that what the
+player wrote is kept: it is in this browser (localStorage `cm0102-report-draft`, a month) after any report that was not sent,
+in the box again when it opens, and goes with the next one that is sent. Check: `test/reportlimit-check.mjs`.
 
 **A notice of each report (`notify.mjs`).** With `CM_REPORT_WEBHOOK` set (web/deploy/README.md), each sent report gives
 the developer one short message on a Discord, Slack or Telegram webhook: the game's error, the browser, whether there
@@ -742,6 +793,11 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   restart then stops, so it never removes the new account's data. The account's own record is checked too: once
   `accounts/<id>.json` is there, no retry round starts, no record of what is left is written back (a round of the other
   machine that ends after the sign-in), and a start drops such a record unrun.
+  The preview makes no draw and no Christmas module, but its Delete account erases the entry and the Christmas record
+  too (`deletionSteps` with `s3`), and either server finishes a cleanup the other left. A step the server does not know
+  (a newer server's) stays in the note, and holds up a new sign-in there; so a step's name, once shipped, is not
+  dropped or renamed. Before 22 December 2026 a start skipped such a step and removed the note: the preview's for
+  `draw` and `christmas`, the main site's for `christmas`.
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines
@@ -975,6 +1031,10 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (`cloud.planOf(user).level === 'legend'` while `isEarly(day)`); one that lives only in the page is gated in the page
   only: early access is a perk, not a secret. The server gives a key it sees for the first time 14 days
   (`early/features.json`), so no feature waits for someone to remember it; a key whose day cannot be read counts as open.
+  Only the main site does (review C232): the preview shares the store, so there a new key shows as early, with the day it
+  would have from today, and nothing is written (`createEarly({ starts: false })`); its 14 days start when the main site
+  first runs a build with it. The preview's admin page says so beside it (`waiting`); a day set there is written, for both
+  sites. Days already in the store are the same on both.
 - The admin page's **Early access** tab lists the features and the databases still early with their day: change it
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
@@ -1536,6 +1596,68 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
   zooms the game's picture only (Pinch to zoom, "On an iPad or another touch device"). Every field is 16px,
   so no browser zooms into one either.
 
+## Angular screens
+
+New screens of the page are written in Angular with some parts of Angular Material (the owner, 22 December 2026; the design:
+`docs/superpowers/specs/2026-12-22-angular-foundation-design.md`). The rest of the page stays as it is, and nothing of
+Angular is fetched before the game runs.
+
+- **`web/app/`** is the Angular workspace, with its own `package.json` and exact versions. Its `.npmrc` is needed: npm 10
+  stops without it. There is no `zone.js`: it would wrap every timer and promise of the page, the engine's too.
+- **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
+  `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
+  same source gives the same bytes; the entry holds a hash of the packages and the build's settings (`CM_BUILD`), so another
+  build gives it another name. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
+  (`src/extra.check.ts`), which is never on a site.
+- **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
+- **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
+  component tests: `npx ng test` in `web/app` (`*.spec.ts` beside the code).
+- **The server** serves the scripts of `web/app/dist` at `/app/`, kept for good by the browser, because each name holds a
+  hash of the contents; `/app/3rdpartylicenses.txt` has the licences. files.json names the entry (`app`) and all files
+  (`appFiles`). They are not in `shell`, which is copied before the game runs. A build with other files is another release
+  (`release`); online games stay joinable (`play`).
+- **A screen uses the page's own modules**, so there is one language and one account: `import { language } from '/i18n.js'`.
+  The build leaves that import alone. A module may be imported when loader.js loads it already, directly or through
+  another, and `externalDependencies` in `web/app/angular.json` lists it. `test/app.test.js` checks both.
+- **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
+  The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
+  made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
+  first one's dialog. A failed load goes to the log, and the next opening tries again.
+- **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
+  row of tabs, Escape closes a menu before the screen, and none reaches the engine, which listens on the window.
+- **Its look** is the page's: `theme.scss` gives Material our colours, corners and sizes from the variables in index.html.
+  Only Material's tabs, menu and question are used. Buttons, fields and tables are plain elements with the page's own CSS.
+
+### Writing a screen
+
+1. **The dialog** in index.html, with the screen's name as its id, like any other and with `data-app` on its body:
+
+   ```html
+   <dialog id="diary" aria-labelledby="diary-title">
+     <h2 id="diary-title" data-t>Career diary</h2>
+     <div class="dlg-body" id="diary-body" data-app></div>
+     <div class="row dlg-foot"><span class="spacer"></span><button id="diary-close" data-t>Close</button></div>
+   </dialog>
+   ```
+
+   A button opens it with `data-app-open="diary"`. From code: `appScreens.open('diary', { data })` in loader.js. In one
+   tab of a plain dialog, `data-app` goes on the tab's panel: `open(name, { host, data })` when the tab is chosen and
+   `close(host)` when the player goes to another tab.
+2. **The component** in `web/app/src/diary/`, and its line in `web/app/src/screens.ts`:
+   `diary: () => import('./diary/diary').then((m) => m.Diary)`. `web/app/src/sample/` has one of everything below.
+3. **What it gets of the page** is `inject(PAGE)` (`page.ts`: the log, a toast and so on). What it needs besides goes in as
+   a part of its own, `page.diary`: typed in `page.ts`, filled in loader.js's `appPage`. The object is made once, so what
+   changes is a function. What belongs to one opening ("which save") is `data`: `readonly data = input.required<…>()`.
+4. **Texts**: `t` and `tn` from `texts.ts`, never from `/i18n.js`, or an open screen keeps its old language. A value made
+   from `t()` in code is a `computed()`. They join the page's English in the ten tables (below, "Languages"), and English
+   written straight into a template fails `test/i18n.test.js`.
+5. **Account and early access**: `inject(Account)` (`page.ts`) has `me()` and `access(key)`, drawn again when they
+   change; `<cm-badge feature="…" />` and `<cm-locked feature="…" />` (`early.ts`) are the badge and the locked line.
+6. **A question**: `injectAsk()` (`ask.ts`). A short message: `page.toast`.
+7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
+8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
+   looks for (a `<mat-tab id="…">` too), never one that Material makes up.
+
 ## Settings
 
 One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).
@@ -1957,6 +2079,9 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   the admin's Draw tab shows them with the winner's level now (paying or not).
 - **A test email.** `fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [reminder]"` sends the winner's
   email (or the reminder) as a draw would, "[Test]" in its subject, by Resend with the app's key.
+- **An entry whose account is deleted** (one deleted on the preview before 22 December 2026 stayed) is marked "account
+  deleted" in the admin's Draw tab, with a count and Remove (`remove-entry`: the server looks the account up again and
+  removes only the entry of one that is gone). When the accounts cannot be read, none is marked, and the tab says so.
 - **The admin's Draw tab.** On / Paused, Skip a month, Draw now (a finished month from the first one on), past draws,
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
@@ -1990,7 +2115,9 @@ files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if 
 must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
-tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
+tactics, pictures, the year ledger, the careers of the Career diary, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note;
+Cloud Saves again after a deletion removes it too, so when they end once more the account is told and gets its two weeks
+again (review C236). A draw winner's
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
 no reminder sent goes to this rule instead). So do the cloud saves of the Christmas week ("Christmas 2026" below). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
@@ -2001,7 +2128,7 @@ Upload in Saved games takes them back). The email: `drawmail.js` `cloudEndMail`
 
 **The 30-day backup** (the owner, 13 December 2026). Every deletion of an account's cloud files (this rule, the draw prize,
 the Christmas week: cloud.mjs `dropCloudFiles`) first copies them on the store to `backup/<id>/<deleted at>/<their own keys>`
-(saves, data sets, pictures, tactics, the year ledger; unfinished uploads are only deleted), where no page, sync or API of
+(saves, data sets, pictures, tactics, the year ledger, the careers of the Career diary; unfinished uploads are only deleted), where no page, sync or API of
 the account looks. `purgeBackups` (each hour, the main site, server.mjs) removes a backup 30 days on, with a log line of the id
 and a count. The admin page (People, an account's details, **Cloud backups**) lists them by date and restores one
 (`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, and an account
@@ -2011,6 +2138,19 @@ reports success (`eraseBackups`; a failed removal means the account is not delet
 The deletion's forget steps include the backups (`deletionSteps`, so a cleanup left by a restart erases them), the hourly sweep
 erases the backups of an account that is gone (deleted before this), and a restore is refused for an account that is gone. privacy.html says "Deleted cloud saves may stay in our backups for up to 30 days".
 The browser's own saves are never touched by any of it (`test/cloudsync.test.js`).
+
+**The careers of the Career diary** (`careerfiles.mjs`; the design's slice S0, `docs/superpowers/specs/2026-12-22-career-diary-design.md`:
+the live site deletes, counts, backs up and restores them before the preview writes the first one, as both share one store).
+A career is one object, `careers/<id>/<career id>.json`, its body the career's record itself (no wrapper, unlike the year
+ledger's). One taken out of the diary stays as a small record with `gone` above `life`: it goes with the account's other
+files, but is no file of the player's: it counts nowhere, and an account with nothing else gets no email. Delete Account
+erases them at once and empties `careers/<id>/` once more after the account's record is gone (`deletionSteps`, server.mjs:
+one that went up meanwhile; review C237). A record that
+cannot be read as JSON counts as a career; a store that fails counts as nothing decided (tried the next hour). While the
+account has careers, the goodbye, the reminder of a draw prize and the Christmas email name them, and Account counts them
+(`user.kept.careers`) and downloads them as one file, `Careers.json` (`GET /api/careers?file=1`: the player's own export,
+signed in, with or without Cloud Saves; a damaged one is in it as its text). With none, every email, `/api/me` and Account
+are as before, word for word (`test/careerfiles.test.js`, `test/cloud-check.mjs`).
 
 ## Christmas 2026
 
@@ -2788,6 +2928,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
+- `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
+  page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
+- `NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]`, after `node web/build-app.mjs --check`: the sample
+  Angular screen in the page: nothing of Angular before a screen is opened, the focus, its keys and the game's, a menu and
+  a question, the language, the account and early access, its look beside the page's own, quick and repeated openings, and
+  a phone. `test/appscreens.test.js` has the crossings of opening, loading and closing without a browser.
 - `NODE_PATH=$(npm root -g) node web/test/page-check.cjs`: the page at full size (placeholder files with the sizes of
   the manifest, 460 MB) and an Emscripten stand-in in place of the engine (`test/fake-emscripten.js`): the browser
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at
@@ -2849,6 +2995,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+- `NODE_PATH=$(npm root -g) node web/test/reportlimit-check.mjs [folder]`: the 21st sent report of a day: the message, and
+  what the player wrote there after a reload and sent the next day.
 - `NODE_PATH=$(npm root -g) node web/test/whatsnew-check.mjs [folder]`: What's new and the order at the start: a new
   player (no panel, the cards one at a time, then the tour), a returning player (the panel before the start box, then
   the cards), a release seen, signed in (the account's seen state), a Club Legend's New for you and Show me, Help's

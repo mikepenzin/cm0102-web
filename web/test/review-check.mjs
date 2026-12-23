@@ -272,6 +272,23 @@ try {
     check('two leagues finished in one season: both listed, each opens its own review', list.filter((l) => l.startsWith('2001/02')).length === 2
       && heads[0].startsWith('Juventus') && !heads[1].startsWith('Juventus') && heads.every((h) => h.endsWith('2001/02')), `${list.join(' | ')} -> ${heads.join(', ')}`);
     await shot(p, 'two-leagues');
+    // Each of the two has a share link of its own.
+    await c.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const sent = [], own = [];
+    await c.route('**/api/shares?*', async (r) => {
+      sent.push(new URL(r.request().url()).searchParams.get('title'));
+      await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: `a1b2c3d4e5f6071${sent.length}`, url: `https://cm0102.app/s/a1b2c3d4e5f6071${sent.length}` }) });
+    });
+    for (const k of [1, 2]) {
+      await p.click(`#review .rv-seasons li:nth-child(${k + 1}) button`);
+      await p.click('#review [data-review-picture]');
+      await p.click('#review [data-review-share]');
+      await p.waitForFunction(() => /\/s\/a1b2/.test(document.getElementById('review-text')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+      own.push((await p.textContent('#review-text')).match(/\/s\/\w+/)?.[0]);
+      await p.click('[data-review-back="review"]');
+      await p.click('[data-review-back="seasons"]');
+    }
+    check('two leagues finished in one season: a share link for each club', sent.length === 2 && own[0] && own[1] && own[0] !== own[1], `${sent.join(' | ')} ${own.join(' ')}`);
     // Retired players are gone from the save: the made-up save has 20 of Juventus's 70 league goals of 2001/02.
     const last = async (sel) => { const e = await p.$(sel); return e ? (await e.textContent()).replace(/\s+/g, ' ').trim() : null; };
     await p.click('#review .rv-seasons li:nth-child(2) button');

@@ -43,7 +43,7 @@ export const UNTRUSTED_WARNING =
 const reportText = ['message', 'note', 'log', 'lines', 'export', 'browser'];
 const UNTRUSTED_KEYS = {
   report: reportText,
-  investigate: reportText,
+  investigate: [...reportText, 'label', 'engine', 'engines'],
   people: [...reportText, 'name'],
   members: ['name'],
   overview: reportText,
@@ -54,7 +54,7 @@ const UNTRUSTED_KEYS = {
 // they are; every other string, a field added later included, goes under "untrusted" (review C225, re-review).
 const REPORT_OWN = new Set([
   'key', 'at', 'id', 'account', 'email', 'sent', 'state', 'channel', 'game', 'aliveAt',
-  'delivery', 'submittedAttachment', 'logAvailable', 'status', 'size', 'rawSize', 'done',
+  'delivery', 'submittedAttachment', 'logAvailable', 'status', 'size', 'rawSize', 'done', 'kind', 'by', 'release',
 ]);
 function markReport(value) {
   if (Array.isArray(value)) return value.map(markReport);
