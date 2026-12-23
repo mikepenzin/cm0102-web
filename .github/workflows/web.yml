@@ -62,6 +62,8 @@ jobs:
         run: npx ng test
       - name: The tests of the output
         run: node web/test/app-build.mjs --again
+      - name: Their size, against the budget
+        run: node web/test/app-size.mjs
 
   # The browser checks, in groups that each take about as long as the longest one (page-check). Each group sets itself up
   # (npm ci, Playwright's Chromium) and runs its checks one after another, all of them even after one fails, and fails
