@@ -9,8 +9,11 @@ import { shareText, shareTitle } from '../review.js';
 import { SaveReader } from '../savepieces.js';
 import { cardFigures, decodeFigures, encodeFigures } from '../yearcardart.js';
 import { careersOf, slideView, yearSummary } from '../yearcard.js';
+import { createYearLedger, LEDGER_KEY } from '../yearbook.js';
 import { careersOfYear, cleanLedger, emptyLedger, fill, mergeLedgers } from '../yearledger.js';
 import { builtSave } from './career-fake.mjs';
+import { memFS } from './memfs.mjs';
+import * as old from './old/yearledger-2026-12-22.mjs';
 
 const LEEDS = 2, LEAGUE = 84, STATE = 85, DAY = '2026-12-23';
 const table = (y, comp, pos) => [LEEDS, 3, 4, 5].map((club, k) => [y, comp, club, k === 0 ? pos : k + (k >= pos ? 1 : 0), 2, 1, 0, 1, 3, 2, 3]);
@@ -104,4 +107,23 @@ test('the year ledger names both leagues of a Brazilian year, and again when an 
   for (const c of Object.values(l.careers)) for (const e of Object.values(c.s)) delete e.f.one;
   fill(l, mine, DAY);
   assert.deepEqual(ones(), want);
+});
+
+test('C284: a season that the live page kept gets its name at the next look at the save, with no Season review opened', async () => {
+  const kept = (first, seasons) => ({ v: 1, careers: { [`Tom Hartley|${first}/Leeds`]: { r: {}, s: Object.fromEntries(seasons.map(([year, compName, pos]) => [`${year}/Leeds`, { d: '2026-12-10', p: 1, f: old.factsOf({ year, clubName: 'Leeds', compName, pos, trophies: [] }) }])) } } });
+  // The live page had the state championship of 2002 as a season of 2001.
+  const brazil = save('Brazil', [[2002, 152, 3, STATE], [2002, 327, 2]], [[2002, STATE, 3], [2002, LEAGUE, 2]]);
+  const england = save('Scotland', [[2002, 131, 1]], [[2001, LEAGUE, 1]]);
+  for (const [label, spec, there, want] of [
+    ['Sweden', SWEDEN, kept(2001, [[2001, 'First League', 1], [2002, 'First League', 2]]), [[2001, 'First League', 1], [2002, 'First League', 1]]],
+    ['Brazil', brazil, kept(2001, [[2001, 'State League', 3], [2002, 'First League', 2]]), [[2002, 'First League', 1], [2002, 'State League', 1]]],
+    ['England', england, kept(2001, [[2001, 'First League', 1]]), [[2001, 'First League', undefined]]],
+  ]) {
+    // This browser has the live page's ledger, and the save was written again since.
+    const bytes = await builtSave(spec), FS = memFS(), kept = new Map([[LEDGER_KEY, JSON.stringify({ ledger: there, looked: {}, marks: { saves: false, cloud: false } })]]);
+    FS.writeFile('/user/A.sav', bytes); FS.utime('/user/A.sav', 0, 1000);
+    const page = createYearLedger({ FS, dir: '/user', readBlob: async () => new Blob([bytes]), now: () => Date.parse('2026-12-23T12:00:00Z'), storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+    await page.refresh();
+    assert.deepEqual(Object.values(page.ledger.careers).flatMap((c) => Object.values(c.s).map((e) => [e.f.year, e.f.compName, e.f.one])).sort(), want, label);
+  }
 });
