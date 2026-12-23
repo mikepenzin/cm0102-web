@@ -28,6 +28,7 @@ Closed on 23 December 2026 by a condition on the write of step 3 (`cloud.mjs` wr
 
 - A store that does not move on a condition (the server asks once, `renameHonours`): the copy of a direct upload, one server's look and write against another's.
 - Regions. Tigris: "When clients in more than one region send conditional writes to the same object, a precondition can evaluate against a stale state" (a global or dual-region bucket, /docs/buckets/locations). The main site runs in Frankfurt, the preview in Amsterdam. Both in one region, or a single-region or multi-region bucket, closes it.
+- While one of the two servers still runs the code of before (the preview has this first, the main site later): that server's own look and write stay open (reviewer 4 ran the two side by side).
 - Data sets: the turn only.
 
 **Not known:** whether a player ever lost a save this way. Nothing in the server's log tells it.
