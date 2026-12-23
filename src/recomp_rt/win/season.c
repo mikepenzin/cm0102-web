@@ -837,12 +837,14 @@ RT_WRAP(00828110, create_game)
     season_intl_at_create();                    /* slice 27: Australia in Asia from 2006/07 */
     season_change_creating(1);
     season_divisions_test_extra();              /* slice 20 test switch, before the trims of create_game (item 226) */
+    leagues_run_select();                       /* RECOMP_DONOR_LEAGUES only (leagues_run.c) */
     o_00828110();
     season_change_creating(0);
     if (!rt_unwinding && cpu.eax) {
         game_on = 1;
         season_change_new_game();
         season_sco_pyramid_created();
+        leagues_run_created();                  /* RECOMP_DONOR_LEAGUES only */
     } else if (!rt_unwinding) {
         rules_reset();                          /* no game was made */
         game_marks_reset();
