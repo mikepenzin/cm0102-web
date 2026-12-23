@@ -2,7 +2,7 @@
 
 National teams' ids follow the last club, so they move when clubs are added. Most places hold a pointer in the game and an id in
 the save; add_clubs.py finds those by a save with moved ids. Other places are plain numbers in the game too, and no such save
-shows them. places() lists them. They were found by logging every write of a save with its caller (four careers, 2002 to 2008)
+shows them. rows() lists them, each with the address that writes it (national_ids.py --count <save>...: how many of each). They were found by logging every write of a save with its caller (four careers, 2002 to 2008)
 and taking each column whose values are all a team or -1 and that a save with moved ids leaves alone. Exit code 1 on a fault."""
 import struct
 import sys
@@ -22,21 +22,21 @@ NEWS = {0x1: (7, 8), 0x10: (0, 5, 6), 0x1d: (0, 7, 8), 0x20: (4,), 0x21: (4,), 0
 def comp_stats(b):
     """Comp_Stats::save 0x4ac4e0: byte 84 of each competition's part, after League's or Cup's own 84."""
     o = 88
-    n = I(b, o); o += 4                                   # +0x14: teams, 118 bytes (0x4ac67c)
-    out = [o + 118 * k for k in range(n)]
+    n = I(b, o); o += 4
+    out = [("season's teams, 118 bytes, +0", 0x4ac67c, o + 118 * k) for k in range(n)]
     o += 118 * n + 4
-    n = I(b, o); o += 4                                   # +0x21: players, 45 bytes, their team at +8 (0x4ac80f)
-    out += [o + 45 * k + 8 for k in range(n)]
+    n = I(b, o); o += 4
+    out += [("season's players, 45 bytes, +8", 0x4ac80f, o + 45 * k + 8) for k in range(n)]
     o += 45 * n + 100
-    for k in (0, 617):                                    # the records of the season and of all time (0x4ac91c, 0x4ac9a5)
-        out += [o + k + c - 2 for c in RECORDS]
+    for k, name, at in ((0, "records of the season, 617 bytes", 0x4ac91c), (617, "records of all time, 617 bytes", 0x4ac9a5)):
+        out += [(name, at, o + k + c - 2) for c in RECORDS]
     o += 2 * 617 + 4 + 4 + 2 + 92 + 4
-    n = I(b, o + 4); o += 8                               # the runs carried over, 28 bytes (0x4ace0d)
-    return out + [o + 28 * k for k in range(n)]
+    n = I(b, o + 4); o += 8
+    return out + [("runs carried over, 28 bytes, +0", 0x4ace0d, o + 28 * k) for k in range(n)]
 
 
 def kept_results(b, nat):
-    """A qualifying's list of group results (0x5804d1, 0x91af54): a count, then fixtures of 79 bytes, teams at +12 and +16."""
+    """A qualifying's list of group results: a count, then fixtures of 79 bytes, teams at +12 and +16."""
     team = lambda o: nat(I(b, o + 12)) and nat(I(b, o + 16))
     for p in range(1500, len(b) - 83):
         n = I(b, p)
@@ -45,63 +45,90 @@ def kept_results(b, nat):
     return []
 
 
-def places(s, first):
-    """{part: offsets} of the numbers that may be a team; first = the first national id. Only national ones count."""
+def rows(s, first):
+    """(part, what, address of its write, offset) of each number that may be a team; first = the first national id."""
     nat = lambda v: first <= v < first + NT
-    out = {}
     for m in s.members:
         n = m.name
         if n.endswith((".parts", ".lng")):
             continue
-        b = bytes(s.get(n)); at = []
+        b = bytes(s.get(n))
         tail = n[:-4].rsplit("_", 1)[-1]
         if n.endswith(".tmp") and tail.isdigit() and int(tail) < 1000 and len(b) > 1500:
-            at = comp_stats(b)
+            for what, at, p in comp_stats(b):
+                yield n, "competition: " + what, at, p
             if tail in ("442", "443"):
-                at += kept_results(b, nat)
-            if tail in ("447", "449"):                    # the seeds (0x92f150, 0x57c5d0): rows of 5 before the dates
-                rows = 32 if tail == "447" else 16
-                at += [p + 5 * k for p in [seeds(b, rows, nat)] if p for k in range(rows)]
-        elif n == "match_stats.dat":                      # 0x72af94
-            at = [4 + 12 * k + c for k in range(10000) for c in (0, 4)]
-        elif n == "news.dat":                             # 0x787dd8
-            at = [4 + 223 * k + 5 + 4 * j for k in range(I(b, 0)) for j in NEWS.get(I(b, 4 + 223 * k), ())]
-        elif n == "man_conf.dat":                         # the job lists (0x68e920): vacancies, departures, bans, ultimatums
-            at = man_lists(b)
-        elif n == "media.dat":                            # 0x72b779
+                for p in kept_results(b, nat):
+                    yield n, "European qualifying: kept results", {"442": 0x91af54, "443": 0x5804d1}[tail], p
+            if tail in ("447", "449"):                    # the seeds: rows of 5 before the dates
+                count, at = (32, 0x92f150) if tail == "447" else (16, 0x57c5d0)
+                p = seeds(b, count, nat)
+                for k in range(count if p else 0):
+                    yield n, "World Cup: seeds" if tail == "447" else "European finals: seeds", at, p + 5 * k
+        elif n == "match_stats.dat":
+            for k in range(10000):
+                for c in (0, 4):
+                    yield n, "match_stats.dat: 12 bytes, +0 and +4", 0x72af94, 4 + 12 * k + c
+        elif n == "news.dat":
+            for k in range(I(b, 0)):
+                for j in NEWS.get(I(b, 4 + 223 * k), ()):
+                    yield n, "news.dat: 223 bytes, slots by kind", 0x787dd8, 4 + 223 * k + 5 + 4 * j
+        elif n == "man_conf.dat":
+            yield from ((n, what, at, p) for what, at, p in man_lists(b))
+        elif n == "media.dat":
             o = 4 + 25 * I(b, 0)
-            at = [o + 4 + 23 * k + 12 for k in range(I(b, o))]
-        elif n == "national_teams.dat":                   # 0x776d5b
+            for k in range(I(b, o)):
+                yield n, "media.dat: 23 bytes, +12", 0x72b779, o + 4 + 23 * k + 12
+        elif n == "national_teams.dat":
             o = 110 * 213
             for _ in range(2):
                 o += 4 + 4 * I(b, o)
-            at = [o + 2 + 18 * k for k in range(struct.unpack_from("<h", b, o)[0])]
-        at = [p for p in at if nat(I(b, p))]
-        if at:
-            out[n] = at
+            for k in range(struct.unpack_from("<h", b, o)[0]):
+                yield n, "national_teams.dat: 18 bytes, +0", 0x776d5b, o + 2 + 18 * k
+
+
+def places(s, first):
+    """{part: offsets} of the numbers that are a national team."""
+    out = {}
+    for n, _, _, p in rows(s, first):
+        if first <= I(s.get(n), p) < first + NT:
+            out.setdefault(n, []).append(p)
     return out
 
 
 def man_lists(b):
-    """man_conf.dat after the clubs' rows of 73 bytes: five lists, each a count and its rows. The club: vacancies (38 bytes)
-    +14, departures (6) +2, ultimatums (4) +0; the others name persons."""
+    """man_conf.dat after the clubs' rows of 73 bytes: five lists, each a count and its rows (0x68e920)."""
     o = 4 + 73 * I(b, 0); out = []
-    for width, club in ((38, 14), (6, 2), (14, None), (4, 0), (25, None)):
+    for width, club, what, at in ((38, 14, "vacancies", 0x68ebbd), (6, 2, "departures", 0x68ecc2), (14, None, "", 0),
+                                  (4, 0, "ultimatums", 0x68eecc), (25, None, "", 0)):
         n = I(b, o); o += 4
-        out += [o + width * k + club for k in range(n) if club is not None]
+        out += [(f"man_conf.dat: {what}, {width} bytes, +{club}", at, o + width * k + club) for k in range(n) if club is not None]
         o += width * n
     assert o == len(b), "man_conf.dat ends elsewhere"
     return out
 
 
-def seeds(b, rows, nat):
-    for p in range(len(b) - 5 * rows, 1500, -1):
-        if all(nat(I(b, p + 5 * k)) for k in range(rows)):
+def seeds(b, count, nat):
+    for p in range(len(b) - 5 * count, 1500, -1):
+        if all(nat(I(b, p + 5 * k)) for k in range(count)):
             return p
     return 0
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--count":
+        import collections
+        total, saves = collections.Counter(), collections.defaultdict(set)
+        for f in sys.argv[2:]:
+            s = savio.Save(f); first = len(s.get("club.dat")) // 581; part = {}
+            for n, what, at, p in rows(s, first):
+                b = part.setdefault(n, bytes(s.get(n))); hit = first <= I(b, p) < first + NT
+                total[at, what] += hit
+                if hit:
+                    saves[at, what].add(f)
+        for (at, what), n in sorted(total.items(), key=lambda x: x[0][1]):
+            print(f"| {what} | {at:#x} | {n:,} in {len(saves[at, what])} |")
+        sys.exit()
     a, n = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
     ca, cn = (len(s.get("club.dat")) // 581 for s in (a, n))
     total = faults = 0
