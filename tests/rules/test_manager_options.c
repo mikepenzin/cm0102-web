@@ -160,7 +160,21 @@ int main(void)
     call(f_00826f20, 0, HUMAN, CLUB, 0, 0);
     played(2, 0, 1, 0);
     CHECK(rd16(g_mem, NP + 4) == 55 && rd16(g_mem, NP + 6) == 155 && draws == 0);
-    on[RULE_POTENTIAL_GROWS] = 1;
+    on[RULE_MANAGER_POTENTIAL_200] = 1;
+    call(f_00826f20, 0, HUMAN, 0, 0, 0);
+    CHECK(rd16(g_mem, NP + 6) == 155);
+    call(f_00826f20, 0, HUMAN, CLUB, 0, 0);
+    CHECK(rd16(g_mem, NP + 4) == 55 && rd16(g_mem, NP + 6) == 200);
+    on[RULE_POTENTIAL_GROWS] = 1;                /* both: the ability starts at 10 and grows, the potential is full */
+    call(f_00826f20, 0, HUMAN, CLUB, 0, 0);
+    played(2, 0, 1, 0);
+    CHECK(rd16(g_mem, NP + 4) == 11 && rd16(g_mem, NP + 6) == 200);
+    wr16(g_mem, NP + 4, 200);
+    played(2, 0, 1, 0);
+    CHECK(rd16(g_mem, NP + 4) == 200 && rd16(g_mem, NP + 6) == 200 && draws == 0);
+    on[RULE_MANAGER_POTENTIAL_200] = 0;
+    wr16(g_mem, NP + 4, 55);
+    wr16(g_mem, NP + 6, 155);
     call(f_00826f20, 0, HUMAN, 0, 0, 0);
     call(f_00826f20, 0, 0, CLUB, 0, 0);
     CHECK(rd16(g_mem, NP + 4) == 55 && rd16(g_mem, NP + 6) == 155);

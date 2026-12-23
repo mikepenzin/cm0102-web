@@ -1149,6 +1149,15 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
 | `squad-size-limit` | Settings, Patches row; the game: the Rules tab's row, and a squad of more than 50 at a human's club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_size_run.py` ("the squad screen lists every player, those of the extra slots too"; a new game at 75, filled to 70 by its test switch) |
+| `substitutes` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row, the bench and the substitutes used in the matches of a game started with it | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py substitutes` |
+| `european-squad-30` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row, the registration news in August and the screen it opens | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py squads` |
+| `national-squads` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row, the squad screen of a national side | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py squads` |
+| `basque-any-player` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `basque_clubs_any_player` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py signings` |
+| `foreign-limits-in` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `no_foreign_limits_in` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py signings` |
+| `loans-end` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `loans_end_any_time` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py signings` |
+| `restricted-tactics` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `restricted_tactics` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py tactics` |
+| `manager-potential-200` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `manager_potential_200` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py manager` |
+| `marking-limit` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `marking_limit` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py marking` |
 | `pause-injury-levels` | Settings, Patches row (Off and On open to everyone, the two new levels locked); the game: the options box's Pause on injury row (Off, Game, Bigger, Every), the match pauses for a knock | CI; by hand | `test/settings-check.mjs` ("four levels and the Early access badge", "Off and On stay, as On, with the locked line under them"); `tests/smoke/smoke_run.py` ("pause-injury-knocks20", "pause-injury-every") |
 | `rules-this-game` | Settings, Options: the Rules row (where to change them, or the locked line); the game: the Rules tab's this-game column has a button for each of the six rules that can change, a confirm, and the next save carries the value in bosman_rules.dat | CI; by hand | `test/settings-check.mjs` ("rules of this game, a Club Legend", "no Club Legend", "signed out", "open"); `tests/smoke/rules_this_game_run.py` ("open: the tab offers the six rules of this game", "open: the save carries it in bosman_rules.dat", "locked: nothing is set, the save has no rules part") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
@@ -1193,11 +1202,39 @@ Two leagues finished in one season at two clubs (one that ends in November, then
 that year, each with its own Review, in the list, the year card and the year ledger. For one club a season counts once,
 its first finish. The career's first season (the ledger's and the year card's key) stays the one finished first.
 
+**A league with two tables a season** (Argentina: August to December, then February to May): each half is a season of its
+own in the list, the review, the year card and the year ledger, with its own table, matches and title; its name has the
+month it ended in ("2001/02 (December 2001)"). How the save keeps them was seen in saves of the game's own engine (the
+Career diary's design, "Found on the way", 8), not read from its code: the clubs' rows of both halves name the season's
+first year, the first half's first, and a title of either is a row of the year after. `Career.halfOf`: a league had two
+tables in a season when more than one of its clubs has a second row (`doubled`; in games played for this only Argentina's
+have, whose second division plays 24 matches, then 14, with one club less); a December finish of the
+season after such a one is a first half too. The first December of a save cannot be told yet and reads as a whole season.
+The matches of a first half are those from day 170 to 31 December, of a second those from 1 January to day 169. With a
+title for each half the winner is the half's first (`halfTitle`); with one a season (the second division) it is the second
+half's, once the season is over. The players' records are one a season: both halves show the same ones, a line says so, and
+"not certain" compares them with both halves' goals. As a league's finish in the save's first autumn can meet the
+database's title of that same year (the season before), that title counts only when it names the table's first two, or the
+league had matches before the summer (`olderTitle`).
+
+**A season whose finish the game never wrote** (`Career.unwritten`, review C266, the rule of the diary's reader): in Croatia's
+three leagues the game writes the managers' finishes only when no two neighbours of the final table are level on points
+(the addresses are in career.js). Such a season comes from the final table, when the manager had taken the club's job before
+April and no job of his changed until the season's end; with any doubt it stays out. The Season review button counts it too.
+Poland's first division plays 2001/02 in two groups to November and two more to May, and the game writes the finishes after
+the first two, with the place in the autumn's group. There the final table's season takes the finish's place, on the same
+conditions; with any doubt (he left in the winter, the season is not over) the season stays as the finish has it. The year
+ledger puts the place of a kept one right (`rightPlaces`). In a save's first winter such a finish is there with no league
+table at all: the Season review button stays off.
+
 **Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
 editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
 the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that
 year against the row's other finalist; of several, one whose last match the row's winner did not lose, the earliest; with
 none against the finalist, the year's only run, else the last. So a cup stays in its season however late the save is read.
+The database has the winners of the year a new game begins in too, from before its first match (review C264): a row of the
+save's first season counts only with its final, the club's run that ended against the other finalist with no match of two other clubs
+in that competition from 6 days before to 60 after. Without one it is the database's, and no season is given it.
 
 **Share** goes as a song does from Spotify: the text with a link, and the app it goes to (WhatsApp, X, Discord,
 iMessage, Reddit) shows the picture as the link's preview (`shares.mjs`). The page sends the picture (JPEG) with its
@@ -1619,7 +1656,7 @@ Angular is fetched before the game runs.
 - **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
   `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
   same source gives the same bytes; the entry holds a hash of the packages and the build's settings (`CM_BUILD`), so another
-  build gives it another name. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
+  build gives it another name. `--check` builds into `web/app/dist-check` with two sample screens for the browser checks
   (`src/extra.check.ts`), which is never on a site.
 - **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
 - **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
@@ -1634,7 +1671,23 @@ Angular is fetched before the game runs.
 - **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
   The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
   made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
-  first one's dialog. A failed load goes to the log, and the next opening tries again.
+  first one's dialog.
+- **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
+  tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
+  browser that cannot read the code. When trying again can help, the line has a Try again button, which opens the same
+  screen with the same data; the next opening tries again too. The files come by `fetch` before `import()`, because
+  Safari never asks again for a script whose import failed. A part that a screen loads later by an `import()` of its own is
+  not fetched first: in Safari, one that failed stays away until the page is loaded again.
+- **Without a connection** (`keepAppFiles` in loader.js): once a visit, 15 s after a new game is made or a save has loaded,
+  the page fetches `appFiles` into its release's cache, without running them: only on a page that has an Angular screen,
+  and before each file it waits until the game is at none of its long jobs and no save is written or stored. Never in the
+  first menu or after an error box. The service worker answers `/app/` from any kept release first, so an old tab still
+  opens its screens after a deploy.
+  - A new release takes the files with the same names from the older copy. When others are missing, the pointer stays at
+    the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …"). Not when the new release has another game
+    file: a start removes the older one, and the older copy could no longer start the game. Then the pointer moves at once.
+  - A screen the player opens goes into the copy at once. With data saving on nothing is fetched in the background: the
+    copy moves without the missing files, and a changed screen opens without a connection only once it was opened.
 - **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
   row of tabs, Escape closes a menu before the screen, and none reaches the engine, which listens on the window.
 - **Its look** is the page's: `theme.scss` gives Material our colours, corners and sizes from the variables in index.html.
@@ -1655,8 +1708,8 @@ Angular is fetched before the game runs.
    A button opens it with `data-app-open="diary"`. From code: `appScreens.open('diary', { data })` in loader.js. In one
    tab of a plain dialog, `data-app` goes on the tab's panel: `open(name, { host, data })` when the tab is chosen and
    `close(host)` when the player goes to another tab.
-2. **The component** in `web/app/src/diary/`, and its line in `web/app/src/screens.ts`:
-   `diary: () => import('./diary/diary').then((m) => m.Diary)`. `web/app/src/sample/` has one of everything below.
+2. **The component** in `web/app/src/diary/diary.ts` (the file has the screen's name: appscreens.js finds the built file by
+   it), and its line in `web/app/src/screens.ts`: `diary: () => import('./diary/diary').then((m) => m.Diary)`. `web/app/src/sample/` has one of everything below.
 3. **What it gets of the page** is `inject(PAGE)` (`page.ts`: the log, a toast and so on). What it needs besides goes in as
    a part of its own, `page.diary`: typed in `page.ts`, filled in loader.js's `appPage`. The object is made once, so what
    changes is a function. What belongs to one opening ("which save") is `data`: `readonly data = input.required<…>()`.
@@ -1669,6 +1722,26 @@ Angular is fetched before the game runs.
 7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
 8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
    looks for (a `<mat-tab id="…">` too), never one that Material makes up.
+
+### The budget
+
+A screen that misses it is not merged: first its Material parts give way to the page's own, then its rare parts are loaded
+when they are needed. Only the owner raises a limit.
+
+| | Limit | Held by |
+|---|---|---|
+| Files of `/app/` fetched before the engine runs, or run before a screen is opened | 0 | `test/app-check.mjs` (CI) |
+| A screen's first opening, all it fetches | 125 kB of brotli | `test/app-size.mjs` (CI) |
+| What the screens share, from the second screen on | 100 kB (95 until 23 December 2026; raised for the preview by the orchestrator, the owner confirms it before the main site; why: `LIMITS` there) | the same |
+| A screen's own files, from the second screen on | 25 kB, and what the plain code it replaces weighed (`REPLACED` there) | the same |
+| Elements left after ten openings | 20 | `test/app-check.mjs` (CI) |
+| The first opening, the processor slowed four times | 600 ms | the author, with `test/app-measure.mjs` |
+| Opening again, slowed so | 200 ms | the same |
+| The longest stop of the page at the first opening, slowed so | 400 ms | the same |
+
+What a screen itself loads with `import()` while it opens is not in the 125 kB. The page gets a turn before a screen is
+made and before it is drawn (`turn` in main.ts), so the longest stop is mostly the first drawing: what is not in view at
+once can be drawn later. Compare two builds in turns, on a quiet machine: the same build differs by a quarter between runs.
 
 ## Settings
 
@@ -1712,7 +1785,8 @@ Every knock, with an info tag (the seventh field of its `GROUPS` row); stored as
 everyone, so its lock is partial: Off and On stay open to every player on the page and in the box, and only the two new
 levels wait, `options_lock_open`; the sixth field of its `GROUPS` row is that count), Quick Result button (`quick-result-button`, in the group Game: on, the default, is the match screen's
 Quick Result button of Bosman 0.8.0; off takes it away, docs/specs/2026-12-18-quick-result-option.md; locked, it runs at
-its default, so the button stays): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
+its default, so the button stays), and in the group Rules of a new game the rule options
+of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
 of the game's own box, settings.txt keeping the player's value; the page says so at the game's start and at each change
@@ -2838,6 +2912,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   surely two (`another`) the career's own whole one stays, never the earlier day's; and a whole read of a career takes the
   place of facts that another career has as its own (`isOthers`). `careersOfYear` leaves out what an entry holds of a
   career that has it itself.
+- **A career that begins earlier than an older page kept it** (`Career.unwritten`): it has a new key, by its new first season,
+  and `w`, the old one's key and mark (`Career.older`). It takes over the old entry's days and what that page had read; the old entry
+  stays, as an older page would write it again, and a season both have counts once (`olderOf`). `test/unwritten.test.js`.
 - **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
   career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
   finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of
@@ -2873,6 +2950,13 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   own (`Career.unplaced`; review C259). `v` on an entry: the cups moved away from it. `t` on an entry: 2, its trophies are placed by
   that rule; 1, read since, but not surely. A page or server from before drops `t` and `v`; the merge with it settles. `fillFrom`
   reads a kept season again only when it has no `t`, or the save now has more of its matches (`wantsRead`, `gamesOf`).
+- **Two halves of a season** (Season review, "A league with two tables a season"): the first half keeps the key
+  `<year>/<club>`, the second has `<year>/<club>/2` when the first is the manager's too (one who came in January keeps the
+  plain key). A page from before 23 December 2026 has one entry, December's finish with all matches of that calendar year.
+  A whole read of the half in full, in a career surely the same, puts `h: 1` or `2` on the entry and wins over one without
+  (`halved`): the half's record and matches; the day and the players' facts stay; the cups move as above, or stay where no
+  season gains them. A second half found later counts no later than the seasons after it (`dayFor`). A page or server
+  from before keeps both entries and drops `h`; the merge with it settles. The year story counts both halves as one season.
 - **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
   after the last save (`soon()`, from the saves' watcher in loader.js: a debounce, each save moves it, review C97), and
   when the year card opens. Every look first waits while the game writes a save (breadcrumb.js `crumbs.saving()`, the
@@ -2881,7 +2965,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   One look at a time.
 - **Where:** in this browser, localStorage `cm0102-year-ledger` (with the page's other small records; it survives
   reloads; clearing the browser's data for the site, or a private window, starts it again from that day: the seasons
-  then in the saves are seen that day). For an account with Cloud Saves also in the cloud: `GET`/`PUT /api/yearledger`
+  then in the saves are seen that day, or the day the save was last written, below). For an account with Cloud Saves also in the cloud: `GET`/`PUT /api/yearledger`
   (cloud.mjs, `yearledger/<sub>.json`, `{ ledger }`, checked with `cleanLedger`), written by the store only over the
   version last read (`x-base-etag` passed on as If-Match, or If-None-Match: * for the first; a 412 is a 409 to the page,
   which reads and merges again, 3 rounds), so two devices writing at once cannot drop each other's seasons.
@@ -2899,6 +2983,16 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   a plan without them: 403) only the browser's. It goes with the cloud saves (`dropCloudFiles`: the account's
   deletion, the end of Cloud Saves); an account whose only cloud file is its ledger loses it at cloudend's second look,
   an hour after the first, with no email (review C95). The browser's stays.
+- **The day of a season** that a look finds new is the day its save file was last written, when that is before the look
+  (`seenDay`): a save of December looked at first in January is December's. Never later than the look; a date before 2026
+  or ahead of the clock is no real one, and the look's day counts. An imported save has the time of the import, one from
+  Cloud Saves the time it was saved at. A merge keeps the earliest day, so this can move a season from the later year's
+  story to the earlier one.
+- **Another place an older page gave a season** (`q` on an entry; career.js `wasPos`): Poland's autumn group, or December's
+  place for a manager who came to an Argentine club in January. That page keeps the same season with the other place, so
+  `mergeLedgers` takes an entry with the place `q` for the same season, with this one's place and the earliest day
+  (`placed`), and the career stays one (review C274). A page or server from before drops `q`; this page puts it back. An entry with
+  running seasons only, all of them in a career of that name that began earlier, is not counted beside it (Croatia).
 - **Years:** a day belongs to its UTC year: a season seen on 31 December 23:59 UTC is that year's, at 1 January 00:00
   the next. The ledger began in 2026, so 2026 takes everything seen before 2027 ("before"); by 1 January 2027 every
   season a player has is recorded as before 2027.
@@ -2908,7 +3002,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   year's card is unchanged: it still reads the saves.
 - **Privacy:** only what the card already reads, on the player's device or in their own cloud saves (privacy.html,
   "Your year card").
-- Checks: `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
+- Checks: `test/halves.test.js` (a league with two tables a season, in the review and the ledger, with the module of
+  before beside it), `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
   the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
   kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,
   the sync with a 409 and a failure, one look after saves), `test/cloud.test.js` (the route: 409, checks, 401, 403,
@@ -2944,8 +3039,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
 - `NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]`, after `node web/build-app.mjs --check`: the sample
   Angular screen in the page: nothing of Angular before a screen is opened, the focus, its keys and the game's, a menu and
-  a question, the language, the account and early access, its look beside the page's own, quick and repeated openings, and
-  a phone. `test/appscreens.test.js` has the crossings of opening, loading and closing without a browser.
+  a question, the language, the account and early access, its look beside the page's own, quick and repeated openings, a
+  phone, a file that does not come, an old tab after a deploy, and the background copy and a start without a connection.
+  `--only=<part>` runs one part. `test/appscreens.test.js` has the crossings of opening, loading and closing without a browser.
 - `NODE_PATH=$(npm root -g) node web/test/page-check.cjs`: the page at full size (placeholder files with the sizes of
   the manifest, 460 MB) and an Emscripten stand-in in place of the engine (`test/fake-emscripten.js`): the browser
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at
@@ -3039,7 +3135,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
   a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
   season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's
-  button; the locked line for a player who has it not yet, and a Club Legend's badge.
+  button; both halves of a league with two tables a season; the locked line for a player who has it not yet, and a Club
+  Legend's badge.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on
   the demo site: People's levels (paid, a gift and both), Give Club Legend and Take back, the level chips, Members'
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free

@@ -13,6 +13,8 @@ it 50. European competitions allow 30 registered players; national squads get bi
 
 ## How it would work in the Bosman Edition
 
+**Built** (22 December 2026): rule options `european_squad_30` and `bigger_national_squads` (B teams of 50 players: `b_team_clubs_50`, there before). [How it works](../../../research/2026-12-22-patch-rules-squads.md).
+
 The 48 for B teams may be a bug worth fixing for everyone (it changes which players a new game loads). The others
 are rules of competitions: the rules table.
 

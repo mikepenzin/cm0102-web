@@ -15,4 +15,11 @@ static inline int foreign_limit_call(uint32_t ret)
         || ret == 0x8cec80u;                         /* can_club_bid_for_player 0x8ce990: Turkey's lower divisions */
 }
 
+/* The nations of the rule option "No foreign limits in" (no_foreign_limits_in), in the order of its words. */
+enum { LIFTED_EU = 1, LIFTED_ENGLAND, LIFTED_POLAND, LIFTED_PORTUGAL, LIFTED_TURKEY, LIFTED_USA };
+
+int foreign_limits_off(uint32_t nation);      /* 1 when the game has no foreign limits in this nation (its record) */
+int foreign_limits_off_id(uint32_t nation_id);
+void foreign_limits_log(uint32_t nation);     /* RECOMP_PATCH_RULES_LOG=1: a line for the first match without limits */
+
 #endif

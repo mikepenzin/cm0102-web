@@ -2,91 +2,59 @@
 // build (web/app/src/sample) and the stand-in engine: nothing of Angular before the engine runs, nor after it until a
 // screen is opened; the focus, the keys and the menus of a screen beside a running game; the language, the account and
 // the early access in it; the look of its tabs, menu and question beside the page's own; opening and closing quickly,
-// and what ten openings leave.
+// and what ten openings leave; a file that does not come, another release on the server, and the files in the background
+// for a start without a connection.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
-// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]
+// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache>]
 import { createRequire } from 'node:module';
-import { createServer, request } from 'node:http';
-import { mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { startDemoSite } from './demo-site.mjs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
+import { openingsOf } from './app-size.mjs';
 import { appIn } from '../server.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
-const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
-if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
-const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
+const args = process.argv.slice(2), only = args.find((a) => a.startsWith('--only='))?.slice(7), folder = args.find((a) => !a.startsWith('--'));
+const SHOTS = folder ? resolve(folder) : null;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail !== '' ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: join(SHOTS, `app-${name}.png`) }); } };
 
-// The page with two dialogs for the sample, put into index.html on its way to the browser, before loader.js runs: they
-// are wired like real ones, and the page needs nothing for the checks. One of them has the screen in a tab of its own.
-const dialog = (id) => `
-  <dialog id="${id}" aria-labelledby="${id}-title">
-    <h2 id="${id}-title">Sample ${id}</h2>
-    <div class="dlg-body" id="${id}-body" data-app></div>
-    <div class="row dlg-foot"><span class="spacer"></span><button id="${id}-close" onclick="this.closest('dialog').close()">Close</button></div>
-  </dialog>`;
-const withDialogs = (html) => html
-  .replace('<dialog id="help"', `${dialog('sample')}${dialog('sample2')}\n  <dialog id="help"`)
-  .replace('<button id="help-open"', '<button id="sample-open" data-app-open="sample">Sample</button><button id="help-open"');
-
-const site = await startDemoSite({ appDir, features: [{ key: 'own-club', name: 'Create your own club', title: 'Create your own club', where: 'squad-hub', line: 'x' }] });
-const front = createServer((req, res) => {
-  const up = request(site.BASE + req.url, { method: req.method, headers: { ...req.headers, 'accept-encoding': 'identity' } }, (r) => {
-    if (req.url.split('?')[0] !== '/') { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
-    const parts = [];
-    r.on('data', (d) => parts.push(d)).on('end', () => {
-      const headers = { ...r.headers };
-      delete headers['content-length'];
-      delete headers.etag;
-      res.writeHead(r.statusCode, headers);
-      res.end(withDialogs(Buffer.concat(parts).toString()));
-    });
-  });
-  up.on('error', () => res.destroy());
-  req.pipe(up);
-});
-await new Promise((r) => front.listen(0, '127.0.0.1', r));
-const BASE = `http://127.0.0.1:${front.address().port}`;
-
 const browser = await chromium.launch();
-const seen = () => { try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1']]) localStorage.setItem(k, v); } catch { /* none */ } };
+const namesOf = (asked) => asked.map(([f]) => f).join(' ');
+// Which files an opening fetches is the build's choice: they are read from it, never counted here.
+const built = appIn(appDir), opening = openingsOf(Object.fromEntries(built.files.map((f) => [f, readFileSync(join(appDir, f), 'utf8')])), built.main, ['sample', 'sample2']);
+const filesFor = (...names) => new Set([...opening.start, ...opening.screens.filter((s) => names.includes(s.name)).flatMap((s) => [...s.files])].map((f) => `/app/${f}`));
+const eachOnce = (asked, files) => asked.length === files.size && asked.every(([f]) => files.has(f)) && new Set(asked.map(([f]) => f)).size === files.size;
 const keysOf = (p) => p.evaluate(() => window.__sdlKeys);
 const focused = (p) => p.evaluate(() => { const e = document.activeElement; return e?.id ? `#${e.id}` : e?.className || e?.tagName; });
 const isOpen = (p, id = 'sample') => p.locator(`#${id}[open]`).count().then((n) => n === 1);
 const rowsIn = (p, id = 'sample') => p.locator(`#${id} td[data-raw]`).count();
 const closed = (p, id = 'sample') => p.waitForFunction((d) => !document.getElementById(d).open && !document.querySelector(`#${d} .cm-app`), id, { timeout: 5000 });
 const drawn = (p, id = 'sample') => p.waitForSelector(`#${id} .cm-app td[data-raw]`, { timeout: 10000 });
-const toGame = async (p) => {
-  await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
-  if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
-  await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent, null, { timeout: 30000 });
-};
 const styleOf = (p, q, props) => p.evaluate(([s, names]) => { const c = getComputedStyle(document.querySelector(s)); return names.map((n) => c.getPropertyValue(n)).join(' | '); }, [q, props]);
 
-try {
+// ---- A screen beside a running game, and its look. ----
+async function theScreen() {
+  const at = await front(), { BASE } = at;
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   ctx.setDefaultTimeout(8000);
   await ctx.addInitScript(seen);
-  const p = await ctx.newPage(), asked = [], errors = [], logs = [];
-  p.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/app/')) asked.push(new URL(r.url()).pathname); });
+  const p = await ctx.newPage(), asked = at.asked, errors = [], logs = [];
   p.on('pageerror', (e) => errors.push(String(e)));
   p.on('console', (m) => logs.push(m.text()));
   await p.goto(BASE);
   await toGame(p);
-  check('nothing of Angular was fetched before the engine ran', asked.length === 0, asked.join(' '));
+  check('nothing of Angular was fetched before the engine ran', asked.length === 0, namesOf(asked));
   await p.waitForTimeout(3000);
-  check('nor by itself in the seconds after', asked.length === 0, asked.join(' '));
+  check('nor by itself in the seconds after', asked.length === 0, namesOf(asked));
 
   // ---- Opening. ----
   await p.locator('#sample-open').click();
   check('the dialog opens at once, with its title and Close', await isOpen(p));
   await drawn(p);
-  check('the screen comes: the entry, the shared code and the screen\'s own file', asked.length === 3, asked.join(' '));
+  check('the screen comes: the entry, the shared code and the screen\'s own file', eachOnce(asked, filesFor('sample')), namesOf(asked));
   check('nothing in it has the focus', await focused(p) === '#sample', await focused(p));
   check('it stands inside .cm-app in the dialog, and is no longer busy', await p.locator('#sample-body[data-app]:not([aria-busy]) > .cm-app > cm-sample').count() === 1);
   await shot(p, 'list');
@@ -110,6 +78,7 @@ try {
   await p.waitForSelector('.sample-more');
   await p.locator('.sample-more').first().click();
   await p.waitForSelector('.cm-app .cdk-overlay-container .sample-ask');
+  await p.waitForFunction(() => document.activeElement.closest('[role="menu"]'));   // Material gives it the focus some ms after it is drawn: sooner than a player's next key
   check('a menu opens inside the screen, where a modal dialog lets it live', true);
   await shot(p, 'menu');
   await p.keyboard.press('Escape');
@@ -201,6 +170,16 @@ try {
   await drawn(p);
   await p.waitForTimeout(300);
   check('closed and opened again at once: one screen', await p.locator('#sample .cm-app').count() === 1 && await isOpen(p));
+  await p.evaluate(() => document.getElementById('sample2-open').click());
+  await drawn(p, 'sample2');
+  await closed(p);
+  await p.locator('#sample2-more').click();
+  await p.locator('.cm-app #sample2-ask').click();
+  check('another screen over it: the first one goes, and the second has its menus and questions', await p.waitForSelector('#sample2 .cm-app #cm-ask-title').then(() => true, () => false));
+  await p.locator('#cm-ask-no').click();
+  await p.evaluate(() => document.getElementById('sample-open').click());
+  await drawn(p);
+  await closed(p, 'sample2');
   await p.locator('.sample-more').first().click();
   await p.waitForSelector('.cm-app .sample-ask');
   await p.locator('.sample-ask').click();
@@ -228,39 +207,291 @@ try {
   for (let i = 0; i < 9; i++) await cycle();
   await p.keyboard.press('Escape'); await closed(p);
   check('ten openings leave no more elements than one (20 allowed)', await nodes() - one <= 20, `${one} -> ${await nodes()}`);
-  check('all of it with one fetch of each file', new Set(asked).size === asked.length && asked.length === 3, asked.length);
+  check('all of it with one fetch of each file', eachOnce(asked, filesFor('sample', 'sample2')), namesOf(asked));
   check('no error on the page', errors.length === 0, errors.join(' | '));
   await ctx.close();
 
-  // ---- A phone: rows a finger can hit, and no dialog wider than the screen. ----
-  {
-    const { defaultBrowserType, ...phone } = devices['Pixel 7'];
-    const c = await browser.newContext(phone);
-    c.setDefaultTimeout(8000);
-    await c.addInitScript(seen);
-    const q = await c.newPage();
-    await q.goto(BASE);
-    await toGame(q);
-    await q.evaluate(() => document.querySelector('[data-app-open="sample"]').click());
-    await drawn(q);
-    const h = (s) => q.locator(s).first().boundingBox().then((b) => Math.round(b.height));
-    check('a phone: a tab is 44 px high', await h('#sample-tab-list') >= 44, await h('#sample-tab-list'));
-    await shot(q, 'phone');
-    await q.locator('.sample-more').first().tap();
-    await q.waitForSelector('.sample-ask');
-    check('and so is a row of a menu', await h('.sample-ask') >= 44, await h('.sample-ask'));
-    await q.locator('.sample-ask').tap();
-    await q.waitForSelector('#cm-ask-title');
-    const box = await q.locator('.mat-mdc-dialog-surface').boundingBox();
-    check('a question fits the phone', box.x >= 0 && box.x + box.width <= phone.viewport.width, JSON.stringify(box));
-    await shot(q, 'phone-question');
-    await c.close();
+}
+
+// ---- A phone: rows a finger can hit, and no dialog wider than the screen. ----
+async function onAPhone() {
+  const { BASE } = await front();
+  const { defaultBrowserType, ...phone } = devices['Pixel 7'];
+  const c = await browser.newContext(phone);
+  c.setDefaultTimeout(8000);
+  await c.addInitScript(seen);
+  const q = await c.newPage();
+  await q.goto(BASE);
+  await toGame(q);
+  await q.evaluate(() => document.querySelector('[data-app-open="sample"]').click());
+  await drawn(q);
+  const h = (s) => q.locator(s).first().boundingBox().then((b) => Math.round(b.height));
+  check('a phone: a tab is 44 px high', await h('#sample-tab-list') >= 44, await h('#sample-tab-list'));
+  await shot(q, 'phone');
+  await q.locator('.sample-more').first().tap();
+  await q.waitForSelector('.sample-ask');
+  check('and so is a row of a menu', await h('.sample-ask') >= 44, await h('.sample-ask'));
+  await q.locator('.sample-ask').tap();
+  await q.waitForSelector('#cm-ask-title');
+  const box = await q.locator('.mat-mdc-dialog-surface').boundingBox();
+  check('a question fits the phone', box.x >= 0 && box.x + box.width <= phone.viewport.width, JSON.stringify(box));
+  await shot(q, 'phone-question');
+  await c.close();
+}
+
+const visit = async (at, { init, ctx } = {}) => {
+  if (!ctx) {
+    ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+    ctx.setDefaultTimeout(8000);
+    await ctx.addInitScript(seen);
+    if (init) await ctx.addInitScript(init);
   }
-} catch (e) { check(`the check ran to its end`, false, e.stack); }
-finally {
+  const p = await ctx.newPage();
+  await p.goto(at.BASE);
+  return { ctx, p };
+};
+const openSample = (p) => p.evaluate(() => document.getElementById('sample-open').click());
+const lineOf = (p) => p.locator('#sample-body [role="alert"]').textContent().catch(() => 'no line');
+const logOf = (p) => p.locator('#log').textContent();
+const LOST = /^This page could not be loaded\./, NEWER = /^The site has a newer version, and this screen needs it/;
+
+// ---- A screen that does not come, and the next opening. ----
+async function failures() {
+  const at = await front();
+  // A visit each: a file that came once is in the browser's own cache.
+  await Promise.all([['the entry', /^\/app\/main-/], ['the screen\'s own file', /^\/app\/sample-/]].map(async ([what, gone]) => {
+    const mine = await front(), { ctx, p } = await visit(mine);
+    await toGame(p);
+    mine.gone = gone;
+    await openSample(p);
+    check(`${what} gives 404: the line says so in the screen's place`, LOST.test(await lineOf(p)), await lineOf(p));
+    if (what === 'the entry') await shot(p, 'failed');
+    if (what === 'the entry') check('Try again is as wide as its text', await p.evaluate(() => document.querySelector('.app-again').offsetWidth < document.getElementById('sample-body').offsetWidth / 2));
+    check(`and the log (${what})`, /page: an Angular screen did not load: /.test(await logOf(p)));
+    await p.locator('#sample-body .app-again').press('Enter');
+    check(`Try again while it is still gone: the line again, and the button keeps the focus (${what})`, await p.waitForFunction(() => document.activeElement?.className === 'app-again').then(() => true, () => false), await focused(p));
+    mine.gone = null;
+    if (what === 'the entry') await p.locator('#sample-body .app-again').press('Enter');
+    else { await p.keyboard.press('Escape'); await closed(p); await openSample(p); }
+    check(`${what === 'the entry' ? 'and once it is back, Try again' : 'and the next opening'} brings it (${what})`, await drawn(p).then(() => true, () => false) && await p.locator('#sample-body [role="alert"]').count() === 0);
+    await ctx.close();
+  }));
+  // An old tab: the server has gone to another release. At the start box, before the engine: New version works there too.
+  const old = await visit(at);
+  await old.p.waitForSelector('#go', { state: 'visible', timeout: 30000 });
+  at.gone = /^\/app\//; at.release = 'another';
+  await openSample(old.p);
+  check('after a deploy: the line names New version', NEWER.test(await lineOf(old.p)), await lineOf(old.p));
+  await old.p.keyboard.press('Escape');
+  check('and its button is there', await old.p.locator('#update').isVisible());
+  await old.p.evaluate(() => { window.__old = true; });
+  await old.p.locator('#update').click();
+  check('which loads the page again, before the engine runs too', await old.p.waitForFunction(() => !window.__old && document.readyState === 'complete').then(() => true, () => false));
+  await old.ctx.close();
+}
+
+// ---- The files in the background, for a start without a connection and for an old tab. ----
+// The game's own progress lines (loader.js log).
+const step = (p, text) => p.evaluate((t) => window.Module.printErr(`recomp: progress: ${t}`), text);
+const loadGame = async (p) => { await step(p, 'Loading game data'); await step(p, 'Loading game data took 1.0 s'); };
+const keptLog = (p, ms = 30000) => p.waitForFunction(() => /the Angular screens are kept/.test(document.getElementById('log').textContent), null, { timeout: ms }).then(() => true, () => false);
+// What the browser holds for a start without a connection: the release the copy points to, and the screens' files of each.
+const copies = (p) => p.evaluate(async () => {
+  const out = { copy: await (await (await caches.open('cm0102-shell')).match('/__copy/current'))?.text() ?? null };
+  for (const name of await caches.keys()) {
+    const release = /^cm0102-shell-r-(.*)$/.exec(name)?.[1];
+    if (release) out[release] = (await (await caches.open(name)).keys()).filter((r) => new URL(r.url).pathname.startsWith('/app/')).length;
+  }
+  return out;
+});
+const opens = async (p) => { await openSample(p); return drawn(p).then(() => true, () => false); };
+// Its own cache is the browser's to empty at any time: what must be there is in the copy.
+const emptyBrowserCache = async (ctx, p) => { const c = await ctx.newCDPSession(p); await c.send('Network.clearBrowserCache'); await c.detach(); };
+const offline = async (at, ctx, p) => {
+  await emptyBrowserCache(ctx, p);
+  await p.close();
+  at.down = true;
+  const { p: q } = await visit(at, { ctx });
+  await toGame(q);
+  const there = await opens(q), what = (await q.locator('#sample-body').innerText()).slice(0, 60).replace(/\s+/g, ' ');
+  await q.close();
+  at.down = false;
+  return [there, what];
+};
+
+// Never before a game is there, while one is made or loaded, nor after an error box (review C241, C306).
+async function notYet() {
+  const quiet = async (what, before, after) => {
+    const at = await front(), { ctx, p } = await visit(at);
+    await toGame(p);
+    await before(p);
+    await p.waitForTimeout(18000);
+    check(`nothing is fetched in the background ${what}`, at.asked.length === 0, namesOf(at.asked));
+    if (after) {
+      await after(p);
+      check(`and once that is done they come (${what})`, await keptLog(p), (await logOf(p)).slice(-200));
+    }
+    await ctx.close();
+  };
+  await Promise.all([
+    quiet('in the game\'s first menu', async () => {}),
+    quiet('while a new game is made', (p) => step(p, 'Player Initialisation'), async (p) => { await step(p, 'Creating Shortlists'); await step(p, 'Creating Shortlists took 3.0 s'); }),
+    quiet('while another save is loaded', async (p) => { await loadGame(p); await p.waitForTimeout(5000); await step(p, 'Loading game data'); }, (p) => step(p, 'Loading game data took 9.0 s')),
+    quiet('after an error box', async (p) => { await loadGame(p); await p.evaluate(() => window.__fakeEnd(['an error of the check'], 1)); }),
+  ]);
+}
+
+// After a new release the copy still has the screens (review C244, C307).
+async function newRelease() {
+  const n = appIn(appDir).files.length;
+  const firstRelease = async (init) => {
+    const at = await front(), { ctx, p } = await visit(at, { init });
+    await toGame(p);
+    await loadGame(p);
+    return { at, ctx, p };
+  };
+  // A visit of the new release that ends in the game's first menu, after the copy was made there.
+  const onlyMenu = async (at, ctx) => {
+    const { p } = await visit(at, { ctx });
+    await toGame(p);
+    await p.waitForFunction(() => /without a connection: release r2|copy stays at/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    return p;
+  };
+  const same = async () => {
+    const { at, ctx, p } = await firstRelease();
+    await keptLog(p);
+    await p.close();
+    at.release = 'r2'; at.asked.length = 0;
+    const q = await onlyMenu(at, ctx), c = await copies(q);
+    check('a new release with the same screens takes their files over from the older copy', c.copy === 'r2' && c.r2 === n && at.asked.length === 0, JSON.stringify([c, at.asked.length]));
+    const [there, what] = await offline(at, ctx, q);
+    check('so its screens open without a connection', there, what);
+    await ctx.close();
+  };
+  const changed = async () => {
+    const { at, ctx, p } = await firstRelease();
+    await keptLog(p);
+    const one = (await copies(p)).copy;
+    await p.close();
+    at.release = 'r2'; at.changed = true; at.asked.length = 0;
+    let q = await onlyMenu(at, ctx), c = await copies(q);
+    check('with other screens the copy stays at the older release until the new files are there', c.copy === one && c[one] === n && at.asked.length === 0, JSON.stringify(c));
+    const [there, what] = await offline(at, ctx, q);
+    check('whose screens open without a connection', there, what);
+    ({ p: q } = await visit(at, { ctx }));
+    await toGame(q);
+    c = await copies(q);
+    check('the new release\'s files were kept meanwhile, not to be fetched again', 'r2' in c, JSON.stringify(c));
+    await loadGame(q);
+    await q.waitForFunction(() => /without a connection: release r2/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    await q.waitForTimeout(300);                       // the worker tidies up
+    c = await copies(q);
+    check('a while into the game the new files are there, and the copy moves', c.copy === 'r2' && c.r2 === n && !(one in c), JSON.stringify(c));
+    const [now, why] = await offline(at, ctx, q);
+    check('and the new screens open without a connection', now, why);
+    await ctx.close();
+  };
+  const saving = async () => {
+    const { at, ctx, p } = await firstRelease(() => { Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) }); });
+    await p.waitForFunction(() => /data saving is on/.test(document.getElementById('log').textContent) && /kept for a start without a connection: release/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    check('with data saving on nothing is fetched in the background', at.asked.length === 0 && /data saving is on/.test(await logOf(p)), at.asked.length);
+    check('a screen still opens', await opens(p));
+    const [there, what] = await offline(at, ctx, p);
+    check('and one that was opened opens without a connection too', there, what);
+    at.release = 'r2'; at.changed = true; at.asked.length = 0;
+    const q = await onlyMenu(at, ctx);
+    await loadGame(q);
+    await q.waitForFunction(() => /without a connection: release r2/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    const c = await copies(q);
+    check('a new release is not held up by the files it may not fetch', c.copy === 'r2' && c.r2 === 0 && at.asked.length === 0, JSON.stringify([c, at.asked.length]));
+    await ctx.close();
+  };
+  // Another game file: the start fetches it and removes the older release's, whose copy then no longer starts the game
+  // (review C317). The game goes before the screens: the copy moves at once, and the screens' files come once a game runs.
+  const gameToo = async () => {
+    const { at, ctx, p } = await firstRelease();
+    await keptLog(p);
+    await p.close();
+    at.release = 'r2'; at.changed = true; at.gameFile = true;
+    let q = await onlyMenu(at, ctx);
+    const c = await copies(q);
+    check('with another game file the copy moves at once, before the new screens are there', c.copy === 'r2', JSON.stringify(c));
+    const withoutConnection = async () => {
+      await emptyBrowserCache(ctx, q);
+      await q.close();
+      at.down = true;
+      ({ p: q } = await visit(at, { ctx }));
+      const runs = await toGame(q).then(() => true, () => false), why = runs ? '' : (await q.locator('.box').innerText().catch(() => '')).slice(0, 120).replace(/\s+/g, ' ');
+      return [runs, why];
+    };
+    check('so the game starts without a connection', ...await withoutConnection());
+    await q.close();
+    at.down = false;
+    ({ p: q } = await visit(at, { ctx }));
+    await toGame(q);
+    await loadGame(q);
+    check('a while into the game the new screens are kept', await keptLog(q));
+    check('and the game starts without a connection', ...await withoutConnection());
+    check('and its screens open', await opens(q));
+    await ctx.close();
+  };
+  await Promise.all([same(), changed(), saving(), gameToo()]);
+}
+
+// A browser that refuses its cache (review C308).
+async function noCache() {
+  const at = await front(), { ctx, p } = await visit(at);
+  await toGame(p);
+  await p.waitForFunction(() => navigator.serviceWorker.controller);
+  const worker = ctx.serviceWorkers()[0];
+  await worker.evaluate(() => { caches.match = () => Promise.reject(new Error('no room')); });
+  check('a browser whose cache refuses still gets its screen from the server', await opens(p), await lineOf(p).catch(() => ''));
+  await ctx.close();
+}
+
+async function kept() {
+  const at = await front();
+  const { ctx, p } = await visit(at);
+  await p.waitForSelector('#go', { state: 'visible', timeout: 30000 });
+  await toGame(p);
+  await loadGame(p);
+  // A store as slow as a large folder's on a phone, longer than the 15 s after which the copy is made.
+  await p.evaluate(async () => {
+    const log = window.__syncLog, started = () => log.filter((l) => l === 'store').length, n = started();
+    window.__slowStore = 20000;
+    // Another window in front of the tab for a moment: the page stores what it has.
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    while (started() === n) await new Promise((r) => setTimeout(r, 20));
+    delete window.__slowStore;                         // this one store only
+    const at = log.length, timer = setInterval(() => { if (log.length > at) { window.__slowDoneAt = Date.now(); clearInterval(timer); } }, 20);
+  });
+  const started = Date.now();
+  await p.waitForFunction(() => /the Angular screens are kept/.test(document.getElementById('log').textContent), null, { timeout: 60000 }).catch(() => {});
+  const stored = await p.evaluate(() => window.__slowDoneAt ?? Infinity), n = appIn(appDir).files.length;
+  check('a while after the start all their files are kept, once each', at.asked.length === n && new Set(at.asked.map(([f]) => f)).size === n, namesOf(at.asked));
+  check('not in the first 15 s, nor while a save was being stored', at.asked.every(([, t]) => t - started >= 14000 && t >= stored - 50), `${at.asked[0]?.[1] - started} ms, the save done at ${stored - started} ms`);
+  check('and they were not run', await p.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/app/')).every((e) => e.initiatorType === 'fetch')) && await p.locator('.cm-app, cm-theme').count() === 0);
+  // The server goes to another release, and the tab was never told: its screen comes from the copy.
+  at.gone = /^\/app\//; at.release = 'another';
+  await openSample(p);
+  check('an old tab whose files the server no longer has opens its screen', await drawn(p).then(() => true, () => false), (await p.locator('#sample-body').innerText()).slice(0, 60).replace(/\s+/g, ' '));
+  await p.close();
+  at.gone = null; at.release = null; at.down = true;
+  const off = await visit(at, { ctx });
+  await toGame(off.p);
+  await openSample(off.p);
+  check('without a connection, a screen never opened before opens', await drawn(off.p).then(() => true, () => false), (await off.p.locator('#sample-body').innerText()).slice(0, 60).replace(/\s+/g, ' '));
+  await ctx.close();
+}
+
+try {
+  // The parts side by side, each on an address and in a browser context of its own.
+  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
+} finally {
   await browser.close();
-  front.close();
-  await site.close();
+  await closeSite();
 }
 console.log(ok ? 'app check: all ok' : 'app check: FAILED');
 process.exit(ok ? 0 : 1);
