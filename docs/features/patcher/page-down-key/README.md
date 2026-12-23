@@ -2,6 +2,8 @@
 
 Category: **A screen only (the kind of the earlier options)**. Folder `page-down-key`.
 
+**State (22 December 2026):** left: Page Down already scrolls, and Space continues. See docs/research/2026-12-22-patch-screens-1.md.
+
 ## Source
 
 Nick's CM0102Patcher (github.com/nckstwrt/CM0102Patcher). The repository has no licence: nothing of it is copied; the Bosman Edition makes the same change in its own code. Patch PageDownPatch (no description file in the zip).

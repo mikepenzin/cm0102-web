@@ -2,7 +2,7 @@
 
 23 December 2026. Every patch of the groups `rules-*` (without `rules-competitions`) and "Close, but it changes what happens", against the code of main (`src/recomp_rt/win/rules_list.h`, `options.c`). A row says which option does the same for the player. The behaviour was not compared patch by patch in a patched exe: our options are written from the original's code.
 
-**65 of 71 are in the game, 5 are left out with a reason, 1 is still to do.**
+**65 of 71 are in the game, 6 are left out with a reason, 0 are still to do.**
 
 | Folder | Patches | Already there | Built 22 December | Left out | Still to do |
 |---|---|---|---|---|---|
@@ -10,7 +10,7 @@
 | [rules-foreign-players](rules-foreign-players/README.md) | 10 | 2 | 8 | 0 | 0 |
 | [rules-loans](rules-loans/README.md) | 7 | 4 | 2 | 1 | 0 |
 | [rules-managers-and-board](rules-managers-and-board/README.md) | 3 | 3 | 0 | 0 | 0 |
-| [rules-match-engine](rules-match-engine/README.md) | 6 | 2 | 3 | 0 | 1 |
+| [rules-match-engine](rules-match-engine/README.md) | 6 | 2 | 3 | 1 | 0 |
 | [rules-regens](rules-regens/README.md) | 9 | 6 | 1 | 2 | 0 |
 | [rules-retirements-and-ages](rules-retirements-and-ages/README.md) | 6 | 6 | 0 | 0 | 0 |
 | [rules-squads-and-registration](rules-squads-and-registration/README.md) | 3 | 1 | 2 | 0 | 0 |
@@ -20,7 +20,7 @@
 | [private-bids](private-bids/README.md) | 2 | 1 | 0 | 1 | 0 |
 | [first-name-only](first-name-only/README.md) | 1 | 1 | 0 | 0 | 0 |
 | [attribute-masking-off](attribute-masking-off/README.md) | 1 | 1 | 0 | 0 | 0 |
-| **Total** | **71** | **41** | **24** | **5** | **1** |
+| **Total** | **71** | **41** | **24** | **6** | **0** |
 
 `rules-competitions` is not in the count above: its 25 single patches and the 273 of the Saturn and year folders have [their own part](#rules-competitions) below.
 
@@ -56,7 +56,7 @@
 | rules-match-engine | MarkingAndPositionClampTo75 | built 22 December 2026 | `marking_limit` = 75 |
 | rules-match-engine | MarkingAndPositionClampTo100 | built 22 December 2026 | `marking_limit` = 100 |
 | rules-match-engine | restricttactics | built 22 December 2026 | `restricted_tactics` |
-| rules-match-engine | fixsuperkeepers | **still to do** | the constant 71 at 0x96d808, read at 0x706d1b and 0x706dec in the match engine; overlooked on 22 December |
+| rules-match-engine | fixsuperkeepers | left out | measured: no keeper is unbeatable in the original, and every lower number makes too many goals ([note](../../research/2026-12-23-super-keepers.md)) |
 | rules-regens | AlwaysRegenToNewGoodCountry | already there | `regens_strong_nations` |
 | rules-regens | IncreasePregensMultiplierTo1.30 | already there | `more_regens` = 1.3 |
 | rules-regens | IncreasePregensMultiplierTo1.50 | already there | `more_regens` = 1.5 |

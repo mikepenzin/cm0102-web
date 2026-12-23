@@ -401,6 +401,7 @@ its name and time; the saves list's `deleted`), and the account's other browsers
 made before it. A marker goes when a save of that name goes up again, after 40 days (the list and the hourly purge,
 `cloud.mjs` `DELETED_DAYS`), and with Delete Account.
 
+A data set's zip is read entry by entry, only the data sets in it, so a zip of Download all goes there too on a phone.
 Delete removes a save or an older copy (with Cloud Saves, a save in the cloud goes there too). Download all gives one
 zip of every save, older copy and data set, as the save folder holds them, or, when that is more than a zip holds (4 GB:
 six saves of 690 MB pass it), a part of at most 3.5 GB at each press (`zipParts`), the button naming the next one (`zipOfBlobs`, `zip.js`: the files are stored
@@ -1131,6 +1132,8 @@ refactor) fails its check, **where that check runs**:
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
   the browser checks in groups (page check, christmas, cloud and draw, two more); a new check goes into a group in the
   workflow's matrix.
+- **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
+  hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -1169,8 +1172,14 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
 | `history-appearances` | Settings, Patches row; the game: Player History's career list shows appearances as one number, or league only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases history` (start.sav after a holiday) |
 | `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
+| `compare-without-asking` | Settings, Patches row; the game: Compare Players in a player's Action menu sets him at once, without the question | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases compare` (start.sav) |
+| `attribute-display` | Settings, Patches row; the game: attributes as stars, or hidden, on every screen of the game that shows their numbers | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases attributes` (start.sav) |
+| `clear-future-line` | Settings, Patches row; the game: the Future line that names a team mate has no darker band | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases future` (start.sav) |
+| `more-offer-amounts` | Settings, Patches row; the game: the amounts of a bid go up to 175 million, and the Asking Price list has them too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases amounts` (start.sav) |
 | `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
+| `tactics-positions` | Settings, Patches row (group Game); the game: the tactics screen shows each player's position in every entry of its View menu | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/tactics_positions_run.py` ("the first eleven's positions on, none off"; start.sav) |
+| `middle-scores` | Settings, Patches row (group Game); the game: the two scores of a match screen side by side in the middle | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/middle_scores_run.py` ("the save after the match is the same on and off", and the away score's place in pictures; start.sav, to the first match) |
 | `squad-size-limit` | Settings, Patches row; the game: the Rules tab's row, and a squad of more than 50 at a human's club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_size_run.py` ("the squad screen lists every player, those of the extra slots too"; a new game at 75, filled to 70 by its test switch) |
 | `substitutes` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row, the bench and the substitutes used in the matches of a game started with it | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py substitutes` |
 | `european-squad-30` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row, the registration news in August and the screen it opens | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py squads` |
@@ -1188,6 +1197,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
+| `install-app` | Help, As an app, and a phone's browser tip: Install the game (the browser's own question, or the steps of this browser, an Angular screen); the icon's shortcuts Continue, Online and Saved games | CI | `test/install-check.mjs` ("on a phone the browser tip has Install the game with the badge, and its text as before", "Help has the button under As an app, with the badge", "one press opens the browser's own question, and no steps", "Continue asks first, with the last save's name, and loads nothing by itself", "Saved games: the link Install the game under the 7 days' warning, in Safari on an iPhone"). **Before the main-site deploy the owner decides:** the manifest is one for all, so the three shortcuts and the install window's pictures reach everyone with the app at once, not Club Legends first (before the day a shortcut opens Help at the locked line) |
 | `online-plain-pc` | Online, Host a game: "Friends on the PC game may join", the same rules | CI | `test/online-check.mjs` ("a Club Legend: the option for friends on the PC game, no longer marked untested") |
 | `online-pc-address` | Online, Host a game, under "Friends on the PC game may join" (ticked): what the PC friend does with no download (open the link or type the code, Join from the PC game, then the relay's address in Join Network Game), with the badge while early; the locked line for a host below Club Legend; nothing where the relay names no address. A friend's invite card: Join from the PC game first (the game password, then the address to type; the button stays for another try, and once the arming's 10 minutes are over the card says so), CM01/02.app Link after it | CI | `test/online-check.mjs` ("PC by address, a Club Legend: what the friend types (the address, the code) with the Early access badge", "PC by address, a member while early: its locked line, no address", "PC by address, open: a member sees the line with no badge", "the friend's card: Join from the PC game, before Link", "the friend's card: armed, it says what to type in the game within 10 minutes (the relay's armSeconds)", "the friend's card: another try arms again with the same password, no new link", "the friend's card: once the arming's time is over, it says so and offers Join from the PC game again", "the friend's card: a relay set to 180 s, the card says 3 minutes"); `test/onlinepc.test.js`, `test/onlinepage.test.js`, `tests/online/pc_e2e.mjs` |
 | `online-reload-pause` | Online, Host a game while the game is open: "If this page reloads or closes, the game waits 5 minutes for you…" with the badge while early (below Club Legend: the locked line, and "closing it ends the game for them"); the "Resume your online game" box on the page after a reload | CI | `test/online-check.mjs` ("reload pause, a Club Legend hosting", "reload pause, a member hosting before the day", "reload pause, open to everyone", "reload pause, the page after a reload", "reload pause, a member before the day: no Resume box") |
@@ -1603,6 +1613,14 @@ band in six leagues, three seeds each).
     (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
     saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
     report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
+    Where the visit was last is also in IndexedDB (`createLastNote`, database `cm0102-lastnote`: "here", "away" or
+    "closed", written only at a change): Chrome writes localStorage to disk 5 s after a change and at most 60 times an
+    hour, so a player who swiped Chrome away on a phone left a mark that still said "on screen", or one that had been
+    taken off, and a close was reported as a sudden stop (`docs/research/2026-12-23-android-stops.md`). A mark whose
+    note says closed is dropped (one with a cloud save coming is told as before); one whose note says away is the log
+    line only, without the start box's "Your phone closed the game" (`byNote`). A mark that was alive after the note, or
+    that itself says away, is told as if there were no note: browsers close a page's database by themselves in the
+    background, and then a word is lost until the next one opens it again. Players see no change.
     Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
     progress lines, the mark also takes the log's last 30 lines (a line repeated in a row once, with its count; folded
     and scrubbed again only when the log has a new line), how long the visit has run and the device's memory (Chrome
@@ -1790,7 +1808,8 @@ Angular is fetched before the game runs.
    written straight into a template fails `test/i18n.test.js`.
 5. **Account and early access**: `inject(Account)` (`page.ts`) has `me()` and `access(key)`, drawn again when they
    change; `<cm-badge feature="…" />` and `<cm-locked feature="…" />` (`early.ts`) are the badge and the locked line.
-6. **A question**: `injectAsk()` (`ask.ts`). A short message: `page.toast`.
+6. **A question**: `injectAsk()` (`ask.ts`); its box and Material's dialog load at the first question (`ask-box.ts`), so a
+   screen that rarely asks does not weigh them. A short message: `page.toast`.
 7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
 8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
    looks for (a `<mat-tab id="…">` too), never one that Material makes up.
@@ -1848,7 +1867,12 @@ has a button in its this-game column, with the original's confirm. Not offered i
 
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
 finances, Your manager's attributes, Hidden attributes column, All jobs together (`all-jobs-together`), Chairmen's
-attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
+attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md),
+Compare without asking (`compare-without-asking`, docs/research/2026-12-22-patch-screens-1.md with the next three),
+Show attributes as (`attribute-display`: Numbers, Stars or Hidden),
+Clear Future line (`clear-future-line`),
+More offer amounts (`more-offer-amounts`, in the group Transfers),
+Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
 option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Contract back (`contract-back`, in the group Transfers: change the
 contract offered to a player you are buying before he answers, docs/specs/2026-12-18-contract-back.md), Squad size limit (`squad-size-limit`, in the
 group Transfers: 50, 60 or 75 players in the squad of a club a human manages; a rule option of a new game, kept by the game, the
@@ -1857,7 +1881,8 @@ Every knock, with an info tag (the seventh field of its `GROUPS` row); stored as
 everyone, so its lock is partial: Off and On stay open to every player on the page and in the box, and only the two new
 levels wait, `options_lock_open`; the sixth field of its `GROUPS` row is that count), Quick Result button (`quick-result-button`, in the group Game: on, the default, is the match screen's
 Quick Result button of Bosman 0.8.0; off takes it away, docs/specs/2026-12-18-quick-result-option.md; locked, it runs at
-its default, so the button stays), and in the group Rules of a new game the rule options
+its default, so the button stays), Scores in the middle (`middle-scores`) and Positions in tactics (`tactics-positions`), both in the
+group Game, docs/research/2026-12-22-patch-screens-2.md, and in the group Rules of a new game the rule options
 of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
@@ -2150,6 +2175,44 @@ Add the page to the home screen (on an iPad: Share, then Add to Home Screen) or 
 bar. It then opens full screen, without the browser's bars. After one good start the page, the engine and the game
 files are all in the browser, so it also starts with no connection (`web/sw.js`). With a connection the server is
 always asked first, so a new version is used at once. This needs https, or 127.0.0.1 on your own computer.
+
+**Install the game** (`web/install.js`; features.js `install-app`, Club Legends first). Two ways in, no bar button and no
+tab: Help, under As an app, and a phone's browser tip. In both it is one button; Help also has the locked line, and says
+so where there is nothing to press (installed already, Firefox on a computer, another browser that cannot).
+
+- **The browser's own question** (`beforeinstallprompt`: Chrome, Edge, Android). The event comes once, often before the
+  modules, so a script in index.html's head keeps it in `window.cmInstall`. Nothing calls `preventDefault`: the browser's
+  own offer stays as it was for everyone. One press asks; an event asks once, so after a no the button opens the steps
+  until the browser offers it again. `appinstalled` is kept in this browser (`cm0102-installed`) and forgotten when the
+  browser offers it again (the app was removed).
+- **The steps** where there is no such call (`installKind`): Safari on an iPhone, an iPad and a Mac, Chrome and other
+  browsers on iOS, the browser inside another app (it cannot; open the site in Safari or Chrome), Android's others.
+  The Angular screen `web/app/src/install`, with drawn pictures, no maker's logo; a file of its own, fetched when opened.
+- **The saves come first.** On iOS, iPadOS and in Safari on a Mac the installed app has a storage of its own, so saves
+  do not come along. With something to bring the sheet says so before the steps, with Download all and the count; with
+  no saves there is no word of it, and a storage that does not answer in 2 s names Saved games. With a game in play it
+  says to save that first. Download all there takes the game's folder while the game runs in the tab (a save the browser
+  did not store is only there) and what the storage has beyond it; before the start, the storage alone. The count is of
+  what the zip will hold. What is missing is always said, with why: files the storage lost, by name; a storage that did
+  not answer; more than one zip, of which a browser can drop one. The move card's Download all does the same, and
+  Saved games' names the saves the browser could no longer read at the start as well.
+  In Chrome and Edge the app uses the same profile, storage included (web.dev, "WebAPKs on
+  Android"; Firefox on Android not checked): no such part, only a word to save a game in play before the app is opened.
+- **From Saved games**: under the warning that Safari deletes the saves after 7 days without a visit, the link Install the
+  game, in Safari on an iPhone or iPad only: WebKit exempts Home Screen apps from that rule, and says nothing of a Mac's
+  Dock. A player without the key sees no new words there.
+- With a phone on its side the bar is a column at the right, and the browser tip ends before it: no button is covered
+  (before, the tip lay over two or three until it was closed; for every player).
+- Inside the app nothing of it shows (`inAppWindow`; a browser's own full screen is not the app).
+- **The icon's shortcuts** (`shortcuts` in the manifest: `/?open=continue`, `online`, `saves`). Any site can link to them, so
+  each only opens a window, once the game runs in that tab and no other window is open; Continue asks, with the save's name
+  and date, before it loads anything. An invite (`?join=`) in the address wins; another word opens nothing; the address
+  loses `open` at once, so a reload does not repeat it. Before the feature's day they open Help at the locked line. A game that
+  runs in another tab goes on: the new one asks first (one tab at a time); over a game in the same window the browser
+  asks, as at any leaving. They start from the kept copy too (`sw.js` answers a page's address with any query).
+- **The manifest's pictures** (`shot-*.png`, `shortcut-*.png`) are made by `test/manifest-shots.mjs`: our own windows with
+  made-up careers, never the game's screens. Only the browser's install window asks for them, so they are not in the kept
+  copy. The manifest is one for all: its names and labels are English.
 
 Checked on the real engine (14 November 2026): one start with a connection, then the browser offline: the game started
 in 4 seconds, its 467 MB of files all from the browser, and the save made before was there. The page check does the
@@ -3235,6 +3298,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   Printouts of Saved games (early access `user-files`): the seven tabs, Saves first; each list, Upload with its refusals and
   a search's password, Download, Delete; Download all's three folders; a zip's training/ through Upload a save; the
   locked line (signed in and signed out), the open tabs without the badge; a phone in English and French.
+- `NODE_PATH=$(npm root -g) node web/test/install-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): Install
+  the game in Help and the browser tip on phones and computers, who sees the locked line, the browser's question, each
+  browser's steps with the saves first, no English outside the tables and the sheet in four languages on a phone, and the
+  icon's shortcuts (signed out, without a connection, beside a game in this or another tab). `test/install-site.mjs` is
+  its page; `test/install-shots.mjs` makes the picture of `docs/shots/install-app`; units: `test/install.test.js`,
+  `app/src/install/install.spec.ts`.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
@@ -3287,6 +3356,11 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   (reason none; only this browser's, from `SystemInfo.getProcessInfo`), and the JavaScript heap run out (reason `oom`).
   Each must arrive at `POST /api/crash` with its reason, visibility and engine. About a minute; in no CI. It passed on
   18 December 2026 (Chromium 158, Linux): so a missing crash report under a sudden stop is not this server's doing.
+- `NODE_PATH=$(npm root -g) node web/test/lastclose-check.mjs [part of a case's name]`: how a visit ended, as the next
+  visit tells it: a real Chromium with an Android phone's emulation and the stand-in engine, ended in eleven ways (a
+  reload, the tab closed, killed on screen, in the background, frozen, back from it, back with the note's database closed
+  by the browser, and the whole browser killed on screen,
+  0.3 s and 15 s after it went to the background, and after the tab closed). About 30 s; in CI.
 - `NODE_PATH=$(npm root -g) node web/test/memory-check.mjs <build-web folder> <game folder> [--days n] [--changing-rules]
   [--all-leagues] [--asyncify] [--out <folder>]`: the engine's memory with the real engine ("The engine's memory"):
   the page's check in a Worker, 896 MB when the engine is made and in a new game, its own data below the game stack,

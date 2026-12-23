@@ -2,6 +2,8 @@
 
 Category: **A screen only (the kind of the earlier options)**. Folder `attributes-as-stars`.
 
+**State (22 December 2026):** done: option `attribute_display`, value `stars`. See docs/research/2026-12-22-patch-screens-1.md.
+
 ## Source
 
 Nick's CM0102Patcher (github.com/nckstwrt/CM0102Patcher). The repository has no licence: nothing of it is copied; the Bosman Edition makes the same change in its own code. Patch JL_MakeAttributesShowAsStars (John Locke; champman0102.co.uk thread t=68, p=336099).

@@ -4,7 +4,7 @@
 // and the sync with the cloud for an account with Cloud Saves (the same rules as the saves, account.js).
 import { DATA_SET_FILES, DataSet } from './dataset.js';
 import { otherDeviceName, planSync } from './account.js';
-import { writeZip, zipEntries, zipRead } from './zip.js';
+import { writeZip, zipBlobEntries, zipBlobEntry, zipEntries, zipRead } from './zip.js';
 import { readView } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { t } from './i18n.js';
@@ -115,9 +115,11 @@ export async function dataSetZip(FS, root, name) {
 }
 
 // The data sets in a zip: each folder (or the zip's top) that holds the 20 files. [{ name, files }]; name: the folder's,
-// or fallback for files at the top.
-export async function dataSetsInZip(bytes, fallback) {
-  const entries = zipEntries(bytes).filter((e) => !e.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(e.name) && !/(^|\/)\._/.test(e.name));
+// or fallback for files at the top. zip: its bytes, or a Blob (a file), of which only the data sets' entries are read: a zip
+// of Download all holds the saves too.
+export async function dataSetsInZip(zip, fallback) {
+  const file = zip instanceof Blob;
+  const entries = (file ? await zipBlobEntries(zip) : zipEntries(zip)).filter((e) => !e.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(e.name) && !/(^|\/)\._/.test(e.name));
   const groups = new Map();
   for (const e of entries) {
     const i = e.name.lastIndexOf('/'), folder = i < 0 ? '' : e.name.slice(0, i), base = e.name.slice(i + 1);
@@ -129,7 +131,7 @@ export async function dataSetsInZip(bytes, fallback) {
   for (const [folder, g] of groups) {
     if (!DATA_SET_FILES.every((f) => g.has(f))) continue;
     const files = {};
-    for (const [f, e] of g) files[f] = await zipRead(bytes, e);
+    for (const [f, e] of g) files[f] = file ? new Uint8Array(await (await zipBlobEntry(zip, e)).arrayBuffer()) : await zipRead(zip, e);
     // The folder's name; for a folder called Data (as a game folder has it), the folder above it.
     const parts = folder ? folder.split('/') : [];
     if (parts.length && parts[parts.length - 1].toLowerCase() === 'data') parts.pop();

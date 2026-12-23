@@ -58,3 +58,7 @@ Addresses of the clean 3.9.68 (patch file offset + 0x400000, the same for .text,
 ## Open questions
 
 - Max: is the creativity bug (reflexes used for creativity) a fix the edition wants?
+
+## Left out
+
+- The super keepers fix: measured on 23 December 2026, [no keeper is unbeatable in the original](../../../research/2026-12-23-super-keepers.md).

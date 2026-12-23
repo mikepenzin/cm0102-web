@@ -1148,6 +1148,26 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // A save through this server goes to a file on its disk, is checked from there and streamed to the store: the
   // machine's memory holds none of it. At most two of the largest on disk at once; past that, 503 and the next sync.
   let spooled = 0;
+  // The writes of one file (a save, a data set), one after the other: the check that the cloud still has the version the
+  // page knew and the write over it are two requests to the store, and another device's write between them would be lost
+  // unseen (docs/investigations/cloud-save-race.md). In this process only: a second machine has turns of its own.
+  // Nothing in a turn may wait for the page: its request is read whole before (a phone that lost its connection halfway
+  // would hold every later upload of the file, review C419).
+  const turns = new Map();                   // key -> the last write's end
+  function inTurn(key, write) {
+    const mine = (turns.get(key) ?? Promise.resolve()).then(write);
+    const end = mine.catch(() => {});
+    turns.set(key, end);
+    end.then(() => { if (turns.get(key) === end) turns.delete(key); });
+    return mine;
+  }
+  // An upload put in its place (copy: s3.copy's promise), and what the page is told of it: the version written here, never
+  // one that another machine wrote since. The store's own word on the file is taken when it is the one sent.
+  async function placed(copy, sent, key) {
+    const etag = await copy, now = await s3.head(key);
+    const same = now && now.size === sent.size && ['raw-size', 'saved', 'sha256'].every((k) => now.metadata[k] === sent.metadata[k]);
+    return { etag: same || !etag ? now?.etag ?? null : etag, size: sent.size };
+  }
   async function putSave(req, res, user, name) {
     const length = Number(req.headers['content-length']);
     if (length > maxPacked) { req.resume(); send(res, 413, { error: tooPacked }); return; }
@@ -1162,7 +1182,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     let file = null;
     try {
       file = await spool(req, maxPacked);
-      await storeSave(req, res, user, name, file);
+      await inTurn(saveKey(user.sub, name), () => storeSave(req, res, user, name, file));
     } finally { spooled -= n; unspool(file); }
   }
 
@@ -1191,11 +1211,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha });
   }
 
+  // The body of a direct step, read before the step (inTurn).
+  const directBody = (req, method) => (method === 'POST' ? readBody(req, 4096).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null) : null);
   // The direct steps of a save (direct above). ?direct=put (POST { size, rawSize, saved, base }): the checks of an
   // upload before it goes, and a link to send it with. ?direct=done (POST { key, base }): the upload is checked and takes
   // its place. ?direct=get (GET): a link to get it with. With direct off each answers { direct: false }.
-  async function directSave(req, res, user, name, how, method) {
-    const body = method === 'POST' ? await readBody(req, 4096).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null) : null;
+  async function directSave(req, res, user, name, how, method, body) {
     if (!direct) { send(res, 200, { direct: false }); return; }
     const key = saveKey(user.sub, name);
     if (how === 'get' && method === 'GET') {
@@ -1246,9 +1267,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         : checkSave(new Uint8Array(head.buffer, head.byteOffset, head.length), total);
       if (why) { await s3.delete(upload); send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
       if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return; }
-      await s3.copy(upload, key);
+      const now = await placed(s3.copy(upload, key), h, key);
       await s3.delete(upload);
-      const now = await s3.head(key);
       await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
       await unmarkDeleted(user.sub, name);
       send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256) });
@@ -1275,8 +1295,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // The direct steps of a data set, as directSave: put ({ size, saved, base }), done ({ key, base }: the zip is read
   // here for its check, at most MAX_SET_ZIP) and get.
-  async function directSet(req, res, user, name, key, how, method) {
-    const body = method === 'POST' ? await readBody(req, 4096).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null) : null;
+  async function directSet(req, res, user, name, key, how, method, body) {
     if (!direct) { send(res, 200, { direct: false }); return; }
     if (how === 'get' && method === 'GET') {
       const h = await s3.head(key);
@@ -1314,9 +1333,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const { why, rawSize } = h.size > MAX_SET_ZIP ? { why: `it is larger than ${MAX_SET_ZIP >> 20} MB, zipped` } : inspectSetZip(await s3.getBuffer(upload));
       if (why) { await s3.delete(upload); send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
       if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return; }
-      await s3.copy(upload, key, { type: 'application/zip', metadata: { 'raw-size': rawSize, saved } });
+      const metadata = { 'raw-size': String(rawSize), saved: String(saved) };
+      const now = await placed(s3.copy(upload, key, { type: 'application/zip', metadata }), { size: h.size, metadata }, key);
       await s3.delete(upload);
-      const now = await s3.head(key);
       send(res, 200, { name, etag: now.etag, size: now.size, rawSize, saved });
       return;
     }
@@ -1353,7 +1372,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     try { name = decodeURIComponent(path.slice('/api/datasets/'.length)); } catch { name = null; }
     if (!validSetName(name)) { req.resume(); send(res, 400, { error: 'not a data set name' }); return; }
     const key = setKey(user.sub, name);
-    if (url.searchParams.has('direct')) return directSet(req, res, user, name, key, url.searchParams.get('direct'), method);
+    if (url.searchParams.has('direct')) {
+      const how = url.searchParams.get('direct'), body = await directBody(req, method), step = () => directSet(req, res, user, name, key, how, method, body);
+      return how === 'done' ? inTurn(key, step) : step();
+    }
     if (method === 'GET') {
       const r = await s3.get(key);
       if (!r) { send(res, 404, { error: `${name} is not in the cloud` }); return; }
@@ -1367,11 +1389,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (Number(req.headers['content-length']) > MAX_SET_ZIP) { req.resume(); send(res, 413, { error: `a data set may be ${MAX_SET_ZIP >> 20} MB at most, zipped` }); return; }
     const free = hold(req, res, MAX_SET_ZIP);
     if (!free) return;
-    try { await storeSet(req, res, user, name, key); } finally { free(); }
+    try { const body = await readBody(req, MAX_SET_ZIP); await inTurn(key, () => storeSet(req, res, user, name, key, body)); } finally { free(); }
   }
 
-  async function storeSet(req, res, user, name, key) {
-    const body = await readBody(req, MAX_SET_ZIP);
+  async function storeSet(req, res, user, name, key, body) {
     const { why, rawSize } = inspectSetZip(body);
     if (why) { send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
     const current = await s3.head(key), base = req.headers['x-base-etag'];
@@ -1752,7 +1773,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       try { name = decodeURIComponent(path.slice('/api/saves/'.length)); } catch { name = null; }
       if (!validSaveName(name)) { req.resume(); send(res, 400, { error: 'not a save name' }); return; }
       if (url.searchParams.has('unsent') && method === 'POST') return writeNote(req, res, user, name);
-      if (url.searchParams.has('direct')) return directSave(req, res, user, name, url.searchParams.get('direct'), method);
+      if (url.searchParams.has('direct')) {
+        const how = url.searchParams.get('direct'), body = await directBody(req, method), step = () => directSave(req, res, user, name, how, method, body);
+        return how === 'done' ? inTurn(saveKey(user.sub, name), step) : step();
+      }
       if (method === 'GET') return getSave(res, user, name, url.searchParams.get('file') === '1');
       if (method === 'PUT') return putSave(req, res, user, name);
       // ?deleted=1: Saved games' Delete (the save goes everywhere), not "Remove from the cloud" (it stays in that browser):
