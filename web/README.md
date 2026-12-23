@@ -3204,6 +3204,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
+  `test/addleagues.test.js`: adding leagues to a career (`addleagues.js`, not in the page yet;
+  docs/research/2026-12-23-add-leagues-tool.md), on an invented career: which nations it takes and why not, the parts it
+  writes, and that a refusal leaves the saved game as it was.
 - `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
   page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
 - `NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]`, after `node web/build-app.mjs --check`: the sample
