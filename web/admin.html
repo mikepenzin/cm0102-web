@@ -821,7 +821,8 @@ function whoHtml(p, byId, browsersOf) {
     : `<div class="sub">${esc(p.browser)}</div>`}`;
 }
 
-// The 30-day backups of an account's deleted cloud files (cloud.mjs backupsOf): listed by date on a click, restored by a click.
+// The 30-day backups of an account's cloud files (cloud.mjs backupsOf): deleted ones, and saves that a later one of another
+// device went over (replaced: their names). Listed by date on a click, restored by a click.
 const backupLists = {};
 const subOf = (p) => (/^g:/.test(p.id) ? p.id.slice(2) : null);
 async function showBackups(sub) {
@@ -832,19 +833,20 @@ async function showBackups(sub) {
   renderPeople();
 }
 async function restoreBackup(sub, at) {
-  if (!confirm(`Restore the cloud files of ${at.slice(0, 10)} to this account? Files that exist again are not overwritten. If the account has no Cloud Saves, they go under the normal rules again (told first, two weeks).`)) return;
+  const replaced = backupLists[sub]?.find((b) => b.at === at)?.replaced;
+  if (!confirm(replaced ? `Bring back ${replaced.join(', ')} of ${at.slice(0, 10)}? It comes beside the save that went over it, as "… (other device)"; nothing is overwritten.` : `Restore the cloud files of ${at.slice(0, 10)} to this account? Files that exist again are not overwritten. If the account has no Cloud Saves, they go under the normal rules again (told first, two weeks).`)) return;
   const r = await fetch('/api/admin/backups', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ sub, at }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { alert(`Not restored: ${j.error ?? `the server answered ${r.status}`}`); return; }
-  alert(`Restored ${j.restored} files${j.skipped ? `; ${j.skipped} not (they exist again)` : ''}.`);
+  alert(`Restored ${j.restored} files${j.skipped ? `; ${j.skipped} not (they exist again)` : ''}${j.names ? `: ${j.names.join(', ')}` : ''}.`);
   await showBackups(sub);
 }
 const backupsHtml = (p) => {
   const sub = subOf(p);
   if (!sub) return '';
   const list = backupLists[sub];
-  const rows = list ? (list.length ? list.map((b) => `<li>${esc(b.at.slice(0, 10))} ${esc(b.at.slice(11, 16).replace('-', ':'))} UTC · ${num(b.files)} files · ${mb(b.bytes)} <button class="small" data-restore="${esc(sub)}" data-at="${esc(b.at)}">Restore</button></li>`).join('')
-    : '<li>No backups (they are kept 30 days after a deletion).</li>') : '';
+  const rows = list ? (list.length ? list.map((b) => `<li>${esc(b.at.slice(0, 10))} ${esc(b.at.slice(11, 16).replace('-', ':'))} UTC · ${b.replaced ? `replaced by a later save: ${esc(b.replaced.join(', '))}` : `${num(b.files)} files`} · ${mb(b.bytes)} <button class="small" data-restore="${esc(sub)}" data-at="${esc(b.at)}">Restore</button></li>`).join('')
+    : '<li>No backups (they are kept 30 days after a deletion, or after a later save of another device went over one).</li>') : '';
   return `<button class="small" data-backups="${esc(sub)}">Cloud backups</button>${rows ? `<ul class="browsers">${rows}</ul>` : ''}`;
 };
 

@@ -214,7 +214,7 @@ export function reads(register, api, cloud, now) {
       items: r.items.map((m) => ({ ...m, signedIn: seen.get(m.email.toLowerCase()) ?? null })),
     };
   });
-  register('backups', 'Deleted cloud file backups by account sub without g: prefix.', { sub }, ({ sub }) =>
+  register('backups', 'Cloud file backups by account sub without g: prefix: deleted files, and saves that a later one of another device went over (replaced, their names under untrusted).', { sub }, ({ sub }) =>
     api('backups?sub=' + sub),
   );
   const key = z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/);

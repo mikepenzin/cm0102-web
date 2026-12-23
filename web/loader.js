@@ -262,7 +262,12 @@ function drawOverlay(html, kind) {
   $('overlay').innerHTML = html ? `<div class="box ${kind}">${html}</div>` : '';
   if (aboutText) $('overlay').append(aboutText);
   $('overlay').style.display = html ? '' : 'none';
+  if (!html) for (const [text, opts] of uncovered.splice(0)) toast(text, opts);
 }
+// A message about the player's saves: once the box over the game is gone, as it covers the messages (a sync runs while the
+// game starts, and the line of a save that went over another would be over before the box is).
+const uncovered = [];
+const toastInView = (text, opts) => { if ($('overlay').querySelector('.box')) uncovered.push([text, opts]); else toast(text, opts); };
 function overlay(html, kind = '', on = {}) {
   overlayNow = typeof html === 'function' ? { html, kind } : null;
   overlayOn = on;
@@ -955,7 +960,7 @@ async function startCloud(FS, { replace, onStep }) {
   if (!me?.user?.cloud) return null;
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
-  cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
+  cloud = createCloudSync({ FS, sync, log, toast: toastInView, account: me.user.email, onWrote: () => watcher?.rebase(),
     holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves, notKept: notKeptLine });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);

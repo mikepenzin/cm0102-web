@@ -731,7 +731,8 @@
   .more .menu button.danger { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
   /* Download for the PC game (saves.js pcItem): a long label wraps in a narrow menu; locked, its name dimmed over the line */
   .more .menu { max-width: min(320px, calc(100vw - 16px)); }
-  .more .menu button[data-pc] { white-space: normal; text-align: left; height: auto; min-height: 34px; }
+  .more .menu button[data-pc], .more .menu button[data-back] { white-space: normal; text-align: left; height: auto; min-height: 34px;
+    padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
   .more .menu .pc-locked { display: block; padding: 6px 10px; white-space: normal; text-align: left; }
   .more .menu .pc-locked .dim { opacity: .55; }
   .lbl-short { display: none; }
