@@ -643,6 +643,13 @@ try {
       const { row } = priced.players().find((x) => x.name === `${name} Scoutson`);
       priced.writeMore(row, { ...priced.readMore(row), value });
     }
+    // Jovanni has retired (general.dat, the state table: savedit.js staffState): C435.
+    const gone = priced.players().find((x) => x.name === 'Jovanni Scoutson').row;
+    priced.file.read('general.dat')[4007 + gone * 79 + 0x0b] = 2 << 4;
+    // Cassiano has no club, and here no contract either (his main contract's row is -1): C437.
+    const free = priced.players().find((x) => x.name === 'Cassiano Scoutson').row, table = priced.file.read('general.dat');
+    new DataView(table.buffer, table.byteOffset).setInt32(4007 + free * 79, -1, true);
+    priced.file.changed('general.dat');
     const bytes = priced.file.toBytes(), day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), ORDER = '#scout-filters [data-k="order"]';
     const firstIs = (p, name) => p.waitForFunction((n) => document.querySelector('#scout-results .ed-row b')?.textContent === n, name, { timeout: 8000 }).then(() => true, () => false);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
@@ -652,11 +659,22 @@ try {
       && (await rowNames(p)).join() === NAMES.join() && await p.locator('#scout-worth-note').count() === 0);
     await p.selectOption(ORDER, 'worth');
     check('value for money: the cheapest for their ability first', await firstIs(p, 'Gaspard Scoutson') && (await rowNames(p))[1] === 'Dorotheus Scoutson', (await rowNames(p)).join());
+    check('value for money: a retired player is not among them', (await rowNames(p)).length === 9 && !(await rowNames(p)).includes('Jovanni Scoutson'), (await rowNames(p)).join());
     const first = (await p.locator('#scout-results .ed-row').first().innerText()).replace(/\s+/g, ' ');
     check('value for money: what he costs, and how far below the usual', /value £100k, £26k a week · £[\d.]+m below the usual/.test(first), first);
+    check('value for money: a player without a club: his wage is not known, no £0 a week', /wage not known/.test(await p.locator('#scout-results .ed-row:has-text("Cassiano")').innerText()) && !/£0 a week/.test(await p.innerText('#scout-results')));
     check('value for money: one line says how it is reckoned', /His value and a year's wages, against what players of his ability usually cost/.test(await p.innerText('#scout-worth-note')));
     check('value for money: the focus stays on the choice', await p.evaluate(() => document.activeElement.dataset.k) === 'order');
-    await p.fill('#scout-filters [data-k="valueMax"]', '2000000');
+    // C436: thousands as any of the ten languages writes them, and the box then shows the number as it was understood.
+    for (const typed of ['2.000.000', '2,000,000', '2 000 000', '2000000']) {
+      await p.fill('#scout-filters [data-k="valueMax"]', '');
+      await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 9, null, { timeout: 8000 }).catch(() => {});
+      await p.fill('#scout-filters [data-k="valueMax"]', typed);
+      const two = await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 2, null, { timeout: 4000 }).then(() => true, () => false);
+      await p.press('#scout-filters [data-k="valueMax"]', 'Enter');
+      const reads = await p.inputValue('#scout-filters [data-k="valueMax"]');
+      check(`value for money: "Value up to" ${typed} is two million, and the box says 2,000,000`, two && reads === '2,000,000', reads);
+    }
     check('value for money: "Value up to" keeps the two who cost no more', await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 2, null, { timeout: 8000 }).then(() => true, () => false), (await rowNames(p)).join());
     await shot(p, 'value-for-money');
     await p.selectOption(ORDER, '');

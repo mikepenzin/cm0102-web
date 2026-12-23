@@ -2190,4 +2190,5 @@ export default {
   "{amount} below the usual": "{amount} sotto il solito",
   "{amount} above the usual": "{amount} sopra il solito",
   "The Scout puts first the players who cost least for their ability.": "Lo Scout mette per primi i giocatori che costano meno per la loro abilità.",
+  "value {value}, wage not known": "valore {value}, stipendio non noto",
 };

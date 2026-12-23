@@ -704,9 +704,10 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     return `<span>${esc(t('Sort by'))}</span><span class="pair"><select data-k="order" aria-label="${esc(t('Sort by'))}"><option value="">${esc(t('Potential'))}</option>
         <option value="worth"${worthOn() ? ' selected' : ''}>${esc(t('Value for money'))}</option></select>${a.badge}</span>
       ${worthOn() ? `<span></span><span class="small" id="scout-worth-note">${esc(t("His value and a year's wages, against what players of his ability usually cost in this save."))}</span>
-      <span>${esc(t('Value up to'))}</span><span class="pair"><span data-raw>£</span> <input type="number" inputmode="numeric" min="0" class="scout-money" data-k="valueMax" value="${esc(filters.valueMax)}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
+      <span>${esc(t('Value up to'))}</span><span class="pair"><span data-raw>£</span> <input type="text" inputmode="numeric" autocomplete="off" class="scout-money" data-k="valueMax" value="${filters.valueMax === '' ? '' : esc(amountText(Number(filters.valueMax)))}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
   }
-  const worthText = (x) => ` · ${esc(t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
+  const worthText = (x) => ` · ${esc(x.wage === null ? t('value {value}, wage not known', { value: moneyText(x.value) })
+    : t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
     ? t('{amount} below the usual', { amount: moneyText(x.saves) }) : t('{amount} above the usual', { amount: moneyText(-x.saves) }))}</strong>`;
 
   let scoutTimer = 0;
@@ -1203,12 +1204,18 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       if (current !== null) { drawListedButton(current); drawAskedButton(current); drawFor(current); }
       return;
     }
-    if (el.dataset.k) filters[el.dataset.k] = el.value;
+    // An amount with the thousands as any language writes them (parseAmount, as the forms' money boxes).
+    if (el.dataset.k === 'valueMax') { const n = parseAmount(el.value); filters.valueMax = Number.isNaN(n) ? '' : String(n); }
+    else if (el.dataset.k) filters[el.dataset.k] = el.value;
     else if (el.dataset.attr) filters.attrs[Number(el.dataset.attr)].name = el.value;
     else if (el.dataset.min) filters.attrs[Number(el.dataset.min)].min = el.value;
     if (el.dataset.k === 'order') { drawFilters(); filtersBox.querySelector('[data-k="order"]').focus(); }   // its line and its box come or go
     clearTimeout(scoutTimer);
     scoutTimer = setTimeout(() => runScout(), 250);
+  };
+  // Left or entered, the money box shows the amount as it was understood.
+  filtersBox.onchange = (e) => {
+    if (e.target.dataset.k === 'valueMax') e.target.value = filters.valueMax === '' ? '' : amountText(Number(filters.valueMax));
   };
   home.onclick = (e) => {
     const s = e.target.closest('[data-open-save]'), d = e.target.closest('[data-open-set]'), x = e.target.closest('[data-delete-set]');

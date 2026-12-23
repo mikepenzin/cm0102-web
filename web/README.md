@@ -1385,9 +1385,9 @@ Scout.
 
 **Value for money** (`scoutPrices(index, game)` and `order: 'worth'` of `scout.js`; features.js `value-for-money`, Club Legends
 first). The choice Sort by puts first the players who cost least for their ability. What a player costs is his value and 52
-weeks of his contract's wage; what is usual is the median cost of the players of similar current ability who have a club, in this
+weeks of his contract's wage (without a contract the wage is not known: the row says so, and his value alone counts); what is usual is the median cost of the players of similar current ability who have a club, in this
 save. The row shows the value, the wage and how far below or above the usual he is, and Value up to leaves out who is valued
-higher. The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
+higher. A player who has retired is not in this order (under Potential he is, as before). The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
 early for a player, the locked line shows in the place of the choice, and the order stays by potential.
 
 **Presets.** Wonderkids (`scout.js`, `WONDERKIDS`): 19 or younger with potential 180 or more, the other filters cleared

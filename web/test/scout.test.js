@@ -130,13 +130,13 @@ test('nationality: the Scout finds the players of one nation only', async () => 
   assert.equal(scout(index, { nation: 'Brazil' }).total, 0);
 });
 
-// The usual price rises with the ability: 1,000 pounds a point, no wage; [name, ca, value, wage, club] stand out from it.
+// The usual price rises with the ability: 1,000 pounds a point, no wage; [name, ca, value, wage, club, retiring] stand out from it.
 async function market(special) {
   const usual = Array.from({ length: 100 }, (_, i) => [`U${String(i).padStart(2, '0')}`, 100 + i % 50, (100 + i % 50) * 1000, 0, 0]);
   const all = [...usual, ...special], game = await open(all.map(([first, ca, , , club = 0]) => P(first, 25, ca, 150, { club })));
   const of = new Map(game.players().map((p) => [p.row, all.find(([first]) => `${first} Test` === p.name)]));
   const read = game.readMore.bind(game);
-  game.readMore = (row) => { const [, , value, wage] = of.get(row); return { ...read(row), value, contract: wage === null ? null : { wage } }; };
+  game.readMore = (row) => { const [, , value, wage, , retiring = 0] = of.get(row); return { ...read(row), value, retiring, contract: wage === null ? null : { wage } }; };
   return { game, of, index: scoutPrices(scoutIndex(game), game) };
 }
 
@@ -170,4 +170,20 @@ test('value for money: an edited player is priced again; a save with nobody at a
   const alone = await open([P('Free', 22, 110, 140, { club: -1 })]);
   const [only] = scout(scoutPrices(scoutIndex(alone), alone), { ...NONE, order: 'worth' }).rows;
   assert.equal(only.saves, -(only.value + 52 * only.wage), 'nobody to compare him with: the usual cost is 0');
+});
+
+test('value for money: a retired player is out of this order, of Value up to and of the usual cost; under Potential he stays (C435)', async () => {
+  const { index } = await market([['Retired', 160, 0, null, -1, 2], ['Retiring', 140, 20000, 100, 0, 1], ['Bargain', 140, 20000, 100]]);
+  const worth = scout(index, { ...NONE, order: 'worth' }), all = scout(index, NONE);
+  assert.ok(names(worth).includes('Retiring Test'), 'one who still plays stays');
+  assert.ok(!names(worth).includes('Retired Test') && worth.total === all.total - 1, 'not a bargain: nobody can sign him');
+  assert.ok(!names(scout(index, { ...NONE, order: 'worth', valueMax: 1000 })).includes('Retired Test'));
+  assert.equal(all.total, index.list.length, 'the order Potential leaves nobody out, as before');
+});
+
+test('value for money: the wage of a player without a contract is not known, and never a 0 (C437)', async () => {
+  const { index } = await market([['Free', 130, 5000, null, -1]]);
+  const free = scout(index, { ...NONE, order: 'worth' }).rows.find((x) => x.name === 'Free Test');
+  assert.deepEqual([free.value, free.wage], [5000, null]);
+  assert.ok(Number.isFinite(free.saves), 'his value alone counts');
 });

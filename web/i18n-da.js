@@ -2190,4 +2190,5 @@ export default {
   "{amount} below the usual": "{amount} under det sædvanlige",
   "{amount} above the usual": "{amount} over det sædvanlige",
   "The Scout puts first the players who cost least for their ability.": "Scouten viser først de spillere, der koster mindst for deres niveau.",
+  "value {value}, wage not known": "værdi {value}, løn ukendt",
 };

@@ -37,22 +37,24 @@ export function scoutUpdate(index, game, row) {
 }
 
 // ---- Value for money ----
-// What a player costs is the game's own value of him and a year of his wage: a free player his wage alone. He is good value
+// What a player costs is the game's own value of him and a year of his wage. Without a contract his wage is not known (NaN
+// here, null in a row), and his value alone counts. A player who has retired is in no part of this. He is good value
 // when that is less than players of his ability usually cost in this save. saves: how much less, in pounds. So a poor
 // player never leads for being cheap: the usual cost of his ability is low too.
 
 const YEAR = 52, LIKE_HIM = 25;                 // weeks; players the usual cost of an ability is taken from, at least
 function price(index, i, more) {
   index.value[i] = Math.max(0, more.value ?? 0);
-  index.wage[i] = Math.max(0, more.contract?.wage ?? 0);
+  index.wage[i] = more.contract ? Math.max(0, more.contract.wage) : NaN;
+  index.retired[i] = more.retiring === 2 ? 1 : 0;
 }
-const costOf = (index, i) => index.value[i] + YEAR * index.wage[i];
+const costOf = (index, i) => index.value[i] + YEAR * (index.wage[i] || 0);
 
 // The middle cost of the players at a club, by ability 0 to 200: of those with an ability near it, further away until there
 // are enough of them. A higher ability never costs less.
 function usualCosts(index) {
   const by = Array.from({ length: 201 }, () => []), out = new Float64Array(201), at = (ca) => Math.min(200, Math.max(0, ca));
-  index.list.forEach((p, i) => { if (p.club) by[at(index.ca[i])].push(costOf(index, i)); });
+  index.list.forEach((p, i) => { if (p.club && !index.retired[i]) by[at(index.ca[i])].push(costOf(index, i)); });
   for (let ca = 0; ca <= 200; ca++) {
     let near = [];
     for (let w = 2; near.length < LIKE_HIM && w <= 200; w += 2) near = by.slice(Math.max(0, ca - w), ca + w + 1).flat();
@@ -67,6 +69,7 @@ function usualCosts(index) {
 export function scoutPrices(index, game) {
   if (index.value) return index;
   index.value = new Float64Array(index.list.length); index.wage = new Float64Array(index.list.length);
+  index.retired = new Uint8Array(index.list.length);
   index.list.forEach((p, i) => price(index, i, game.readMore(p.row)));
   index.usual = usualCosts(index);
   return index;
@@ -84,6 +87,7 @@ export function scout(index, filters = {}) {
   const position = set(filters.position) ? Number(filters.position) : null, nation = filters.nation || null;
   const attrs = (filters.attrs ?? []).filter((a) => a && NAMES.includes(a.name)).slice(0, 3)
     .map((a) => ({ name: a.name, k: NAMES.indexOf(a.name), min: set(a.min) ? Number(a.min) : null }));
+  const worth = Boolean(index.value) && filters.order === 'worth';
   const valueMax = index.value && set(filters.valueMax) ? Number(filters.valueMax) : null;
   const hit = [];
   for (let i = 0; i < list.length; i++) {
@@ -92,6 +96,7 @@ export function scout(index, filters = {}) {
     if (paMin !== null && pa[i] < paMin) continue;
     if (caMin !== null && ca[i] < caMin) continue;
     if (position !== null && pos[i * 12 + position] < RATED) continue;
+    if (worth && index.retired[i]) continue;
     if (valueMax !== null && index.value[i] > valueMax) continue;
     if (nation !== null && list[i].nation !== nation) continue;
     if (attrs.some((a) => a.min !== null && values[i * A + a.k] < a.min)) continue;
@@ -99,13 +104,13 @@ export function scout(index, filters = {}) {
   }
   const best = (x, y) => pa[y] - pa[x] || ca[y] - ca[x] || list[x].name.localeCompare(list[y].name);
   const saves = (i) => index.usual[Math.min(200, Math.max(0, ca[i]))] - costOf(index, i);
-  if (index.value && filters.order === 'worth') {
-    const worth = new Map(hit.map((i) => [i, saves(i)]));
-    hit.sort((x, y) => worth.get(y) - worth.get(x) || best(x, y));
+  if (worth) {
+    const cheap = new Map(hit.map((i) => [i, saves(i)]));
+    hit.sort((x, y) => cheap.get(y) - cheap.get(x) || best(x, y));
   } else hit.sort(best);
   const rows = hit.slice(0, SCOUT_LIMIT).map((i) => ({ row: list[i].row, name: list[i].name, club: list[i].club ?? '', pos: list[i].pos,
     age: age[i], ca: ca[i], pa: pa[i], values: Object.fromEntries(attrs.map((a) => [a.name, values[i * A + a.k]])),
-    ...(index.value ? { value: index.value[i], wage: index.wage[i], saves: saves(i) } : {}) }));
+    ...(index.value ? { value: index.value[i], wage: Number.isNaN(index.wage[i]) ? null : index.wage[i], saves: saves(i) } : {}) }));
   return { rows, total: hit.length };
 }
 
