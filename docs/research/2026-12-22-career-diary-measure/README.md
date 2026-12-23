@@ -22,6 +22,7 @@ file is read, over what Node held before: a real peak is higher. Names were not 
     node --expose-gc reader.mjs <save> [seasons at a time]   # time and peak memory of each read
     node real.mjs <save> [<save> ...]                        # real saves of one career: marks, facts against career.js, gaps
     node every.mjs <save>                                    # every club as if a manager had it: tables, matches, titles
+    node trophies.mjs <repository> <game's Data> <save> ...  # each trophy given to a club against the rows the game added itself
 
 The same stand-in saves, names read too, the same machine; the memory is over what Node held before.
 
