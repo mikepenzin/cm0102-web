@@ -234,12 +234,12 @@ try {
     !(await a.isVisible('#cloud-status')) && !(await a.isVisible('#saves-elsewhere')), await a.textContent('#saves-elsewhere'));
   await a.click('#saves-close');
   // Out of the way of the checks below (the cloud holds 10 saves here).
-  for (const n of [away, 'Nudge 2001-09-05.sav']) {
-    await waitFor(`${n} here`, async () => (await localNames(a)).includes(n), 20000);
-    s3fake.objects.delete(keyOf(n));
-    await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
-  }
-  for (const n of [cut, cutOther, 'Nudge 2001-09-02.sav', twin]) {
+  // Each is waited for: on a busy machine one may still be on its way here. One that never comes is named, with the log.
+  const done = [away, 'Nudge 2001-09-05.sav', cut, cutOther, 'Nudge 2001-09-02.sav', twin];
+  await waitFor('the saves of these steps here', async () => { const here = await localNames(a); return done.every((n) => here.includes(n)); }, 40000);
+  const here = await localNames(a), missing = done.filter((n) => !here.includes(n));
+  check('the saves of these steps are all here, and go', !missing.length, missing.length ? `${missing.join(', ')}; the log ends: ${(await a.textContent('#log')).slice(-1500)}` : '');
+  for (const n of done.filter((x) => !missing.includes(x))) {
     s3fake.objects.delete(keyOf(n));
     await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
   }
