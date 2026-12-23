@@ -19,7 +19,7 @@
 // - the players: `player stats history.tmp` (PlayerStats::archive_player_stats 0x7c5fe0), the League records;
 // - the signings and sales: the same lists, whose node at a club holds the fee of the move that ended his time there.
 import { clubNationName, SaveGame } from './savedit.js';
-import { at, finalOf, firstSeason, isFinal, kindsOf, ordinal, placeSeasons, playedOf, runsOf, SEASON_DAY, seasonOf, seasonsOf, TABLED, tablesFor, titleByMatches, titleOf, titleYear, windowOf } from './seasonrules.js';
+import { at, finalOf, firstSeason, isFinal, kindsOf, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonOf, seasonsOf, TABLED, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch, windowOf } from './seasonrules.js';
 export { seasonOf };
 
 const STAFF = 110, NAME = 60, COMP = 0x6b, HIST = 0x1a, FIXTURE = 0x4f, NONPLAYER = 0x44, MANAGER_RECORD = 0xd2;
@@ -99,6 +99,7 @@ export class Career {
   // light: only the manager's seasons are read (hasSeasonReview), not the tables, results and players.
   constructor(game, { light = false } = {}) {
     this.game = game;
+    this.light = light;
     const f = game.file;
     for (const n of light ? SEASON_MEMBERS.slice(1) : NEEDED) if (!f.ready(n)) throw fail({ key: 'the saved game has no {name}', vars: { name: n } });
     this.comps = new Map();
@@ -147,6 +148,9 @@ export class Career {
     return out;
   }
 
+  // The manager in a place of the game (savepieces.js: 0 is the last staff row), as managers() names them: the staff row.
+  managerAt(place) { return this.game.staff.count - 1 - place; }
+
   // What a manager's staff history says, in its order: { finishes: [{ fin: [year, day], club, comp, pos }], jobs: [{ at, club,
   // taken }] }.
   history(manager) {
@@ -182,7 +186,12 @@ export class Career {
     const all = seasonsOf({ finishes, jobs, years, kinds: this.kinds, g }), list = [];
     this.readTables(tablesFor(all));
     const tables = (comp, year) => this._tables.get(comp * 65536 + year), count = new Map(), before = this.before(all, tables);
-    for (const s of placeSeasons([...all], tables, g)) {
+    const placed = placeSeasons([...all], tables, g);
+    if (!this.light) {                                                 // the year ledger's quick read has no titles and no matches
+      putTitled(placed, (comp) => this._tableYears?.get(comp) ?? [], (comp) => this.titleRows((r) => r.comp === comp), this._firstYear);
+      toLastMatch(placed, (s) => this.runs(s.club, s.comp).flat());
+    }
+    for (const s of placed) {
       const once = `${s.y}/${s.club}`, n = (count.get(once) ?? 0) + 1;
       // A second finish of a year at the club counts as a second half (no half is known before the tables are written and
       // read), and in Brazil, where two leagues a year are the rule. Any other is a stray: the first counts.
@@ -309,12 +318,15 @@ export class Career {
     const f = this.game.file, idx = f.read('club history.dat'), hist = f.read('club league history.tmp');
     const iv = dvOf(idx), hv = dvOf(hist), clubs = iv.getInt32(0, true);
     let start = Infinity;
+    this._tableYears = new Map();                  // league -> the seasons it has a table of
     for (let club = 0; club < clubs && 4 + club * 16 + 8 <= idx.length; club++) {
       let o = iv.getInt32(4 + club * 16, true);
       const last = iv.getInt32(8 + club * 16, true);
       for (let guard = 0; o >= 0 && o + LEAGUE_NODE <= hist.length && guard < 1000; guard++) {
         const year = hv.getInt16(o + 4, true), rows = wants.get(keyOf(hv.getInt32(o, true), year))?.find((r) => r.at(-1)?.club !== club);
         if (year < start) start = year;
+        const comp = hv.getInt32(o, true);
+        if (!this._tableYears.get(comp)?.add(year)) this._tableYears.set(comp, new Set([year]));
         rows?.push({ pos: hv.getInt8(o + 6) + 1, club, clubName: this.clubName(club), p: hist[o + 0x0b], w: hist[o + 0x0c], d: hist[o + 0x0d],
           l: hist[o + 0x0e], gf: hv.getInt16(o + 0x0f, true), ga: hv.getInt16(o + 0x11, true), pts: hv.getInt16(o + 0x13, true) });
         if (o === last) break;
@@ -374,10 +386,10 @@ export class Career {
     for (const row of this.titleRows((r) => r.first === club || r.second === club)) {
       const { comp } = row, won = row.first === club, own = s && comp === s.comp;
       if (s?.others.has(`${comp}|${row.year}`)) continue;
-      if (own && (s.half || titles.length < 2)) {
+      if (own && (s.half || s.titled || titles.length < 2)) {
         if (row.year !== year) continue;
-        const { ours, doubt, sole } = titleOf(s, row, titles, this._firstYear, this.date ? at(this.date.year, this.date.day) : 0);
-        if (doubt ? this.olderTitle(s, sole) : !ours) continue;
+        const { ours, doubt, rivals } = titleOf(s, row, titles, this._firstYear, this.date ? at(this.date.year, this.date.day) : 0);
+        if (doubt ? this.olderTitle(s, rivals) : !ours) continue;
       } else {
         const end = this.finalOf(row, club)?.match;
         if (!end || end.at < season.from || end.at >= season.to) continue;
@@ -389,9 +401,10 @@ export class Career {
 
   // Whether a doubtful title is the season before's, from the database: every match of the table is in the save, and they do
   // not say that it is this season's. With no table yet (Argentina and Poland in the first winter, C275) the matches alone tell.
-  olderTitle(s, sole) {
+  olderTitle(s, rivals) {
+    if (s.titled?.shared) return !titleByMatches(s, rivals, this.runs(s.club, s.comp).flat(), (m) => this.isFinal(m));
     const played = this.fixtures().filter((m) => m.comp === s.comp && m.year === s.y && (m.home === s.club || m.away === s.club));
-    return played.length >= (s.row?.p ?? 1) && !titleByMatches(s, sole, played, (m) => this.isFinal(m));
+    return played.length >= (s.row?.p ?? 1) && !titleByMatches(s, rivals, this.runs(s.club, s.comp).flat(), (m) => this.isFinal(m));
   }
 
   // The competitions (names) whose finals of the club in a season's years are not all placed for sure, each by a final of

@@ -133,26 +133,75 @@ export const firstSeason = (first, seasons, g) => (first !== Infinity ? first : 
 
 // ---- The titles ----
 
-// Whether a title of the season's league in titleYear(s) is this season's (s: of placeSeasons): { ours, doubt, sole }.
+// The title of each season of a league with one title a season, when some have the next year on them: Map(season -> { rows,
+// shared }); else null, and each title is the season's of its year. years: the seasons the league has a final table of; rows:
+// its titles in the history, [{ year, first, second }]; start: the save's first season.
+// The day the league is over with all its stages, the game puts the final table in the clubs' history and then the title in
+// the competitions' (League::update_for_date: 0x6849fa -> 0x442e80, 0x684a8f -> record_season_honours, vtable +0x30, 0x684640),
+// with the year of that day (comp_util_add_history_record 0x4afce0, 0x4afd57 to 0x4afd62). So a season with a table has one
+// title, in the same order; but one that ends around New Year has the next year on it: Brazil's national league in some
+// games, whose play-offs (0x42a9e0; its title is their final's, 0x408eb0) go on to 1 January (review C278). Counted from the
+// last season back, as the database's title of the first year can be there too. shared: true, more than one title of that
+// year could be the season's (one of January, one of December). Only when every season from the first has its table (Brazil's
+// third division has titles without) and one of them no title of its own year.
+export function titlesOf(years, rows, start) {
+  const seasons = [...years].sort((a, b) => b - a), titles = rows.filter((r) => r.year >= start).sort((a, b) => b.year - a.year), out = new Map();
+  if (seasons.length !== seasons[0] - start + 1 || seasons.every((y) => titles.some((t) => t.year === y))) return null;
+  if (titles.slice(seasons.length).some((t, i) => i > 0 || t.year !== start)) return null;
+  for (const [i, y] of seasons.entries()) {
+    const year = titles[i]?.year;
+    if (year !== y && year !== y + 1) return null;
+    const same = titles.filter((t) => t.year === year);
+    out.set(y, { rows: same, shared: same.length > 1 });
+  }
+  return out;
+}
+
+// Puts titled on the seasons whose title has a year of its own: { year, shared } of titlesOf. yearsOf(comp): the seasons the
+// league has a final table of; rowsOf(comp): its titles, [{ year, first, second }].
+export function putTitled(seasons, yearsOf, rowsOf, start) {
+  const known = new Map();
+  for (const s of seasons) {
+    if (s.half || s.spring || s.fin[0] !== s.y || s.y <= start) continue;
+    if (!known.has(s.comp)) known.set(s.comp, titlesOf(yearsOf(s.comp), rowsOf(s.comp), start));
+    const t = known.get(s.comp)?.get(s.y);
+    if (t) s.titled = { year: t.rows[0].year, shared: t.shared };
+  }
+}
+// A league of a calendar year can end on 1 January (Brazil): the season goes on to its last match, and the club's next one
+// starts then. matchesOf(s): the club's matches of its league. Without a table the league isn't over, or the season is
+// Argentina's first half.
+export function toLastMatch(seasons, matchesOf) {
+  for (const s of seasons) {
+    const last = s.half || s.spring || s.fin[0] !== s.y || !s.row ? null : calendarSeason(matchesOf(s), s.y).at(-1);
+    if (!last || last.at < s.to) continue;
+    for (const n of seasons) if (n !== s && n.club === s.club && n.from >= s.to && n.from <= last.at) n.from = last.at + 1;
+    s.to = last.at + 1;
+  }
+}
+
+// Whether a title of the season's league in titleYear(s) is this season's (s: of placeSeasons): { ours, doubt, rivals }.
 // title: { first, second }, one of the two the season's club; titles: all of that league and year; start: firstSeason; g:
 // the date. Two titles a season: each is its table's first. One: it is the second half's, known once the season is over.
 // The first season's title of a league that ends in the autumn can be the database's (a season before the save) unless it
-// names the table's first two: a doubt, which the club's matches settle (titleByMatches). sole: the only title's other club.
-export const titleYear = (s) => (s.half && !s.spring ? s.y + 1 : s.fin[0]);
+// names the table's first two: a doubt, which the club's matches settle (titleByMatches); so is one of two that could be the
+// season's (titled.shared). rivals: the other clubs of the titles it can be, none when that is not known.
+export const titleYear = (s) => s.titled?.year ?? (s.half && !s.spring ? s.y + 1 : s.fin[0]);
 export function titleOf(s, title, titles, start, g) {
   const won = title.first === s.club, has = (pos, club) => s.table.some((r) => r.pos === pos && r.club === club);
   const named = has(2, title.second) && (won ? s.pos === 1 : has(1, title.first)), each = titles.length >= 2 || !s.two;
-  const doubt = !s.half && s.fin[0] === s.y && !s.spring && s.y <= start && !named;
+  const shared = Boolean(s.titled?.shared), doubt = shared || (!s.half && s.fin[0] === s.y && !s.spring && s.y <= start && !named);
   const ours = !s.half || (each ? (won ? s.pos === 1 : named) : s.half === 2 && g >= at(s.spring ? s.y : s.y + 1, SEASON_DAY));
-  return { ours: ours && !doubt, doubt, sole: titles.length === 1 ? (won ? title.second : title.first) : undefined };
+  const other = (t) => (won ? t.second : t.first), same = titles.filter((t) => (won ? t.first : t.second) === s.club);
+  return { ours: ours && !doubt, doubt, rivals: shared || titles.length === 1 ? same.map(other) : [] };
 }
 // A doubtful title is the season's when the league began before the summer (its season is the year's, and so is the title),
-// or when the club played more than the table's rounds and its last match was the final against sole, the other club of the
-// only title of that year (Brazil's in December). matches: the club's; isFinal(match).
-export function titleByMatches(s, sole, matches, isFinal) {
-  const list = matches.filter((m) => m.comp === s.comp && m.year === s.y).sort((a, b) => a.ord - b.ord), last = list.at(-1);
-  if (list.some((m) => m.day < SEASON_DAY)) return true;
-  return sole !== undefined && list.length > s.both(playedOf) && (last.home === sole || last.away === sole) && isFinal(last);
+// or when the club played more than the table's rounds and its last match was the final against one of rivals (Brazil's in
+// December or on 1 January). matches: the club's; isFinal(match).
+export function titleByMatches(s, rivals, matches, isFinal) {
+  const list = calendarSeason(matches.filter((m) => m.comp === s.comp), s.y), last = list.at(-1), shared = s.titled?.shared;
+  if (!shared && list.some((m) => m.year === s.y && m.day < SEASON_DAY)) return true;
+  return list.length > s.both(playedOf) && rivals.includes(last.home === s.club ? last.away : last.home) && (shared || isFinal(last));
 }
 // Whether a match (ord, home, away) was its competition's final: no tie of two other clubs in the days before it (it was no
 // earlier round; the finalists' own semi-finals may be days before), and no match of anybody else after it. all: the
@@ -167,6 +216,9 @@ export function runsOf(matches) {
   for (const m of [...matches].sort((a, b) => a.ord - b.ord)) { const last = runs.at(-1); if (last && m.ord - last.at(-1).ord <= BREAK) last.push(m); else runs.push([m]); }
   return runs;
 }
+// A club's matches of its league in the season that began in that calendar year, by date: those after New Year too, up to the
+// first break. matches: the club's of that league.
+export const calendarSeason = (matches, year) => runsOf(matches).filter((r) => r[0].year === year).flat();
 // The match that a row of the history ({ year, first, second }) names as a club's final: { match, sure, guess }, or null.
 // A row names a calendar year, and two editions of a cup can end in one (C230: won in March, out of the next in November).
 // ends: the last matches of the club's runs in the competition that ended in that year, by date. Of these the ones against

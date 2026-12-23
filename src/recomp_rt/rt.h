@@ -935,6 +935,15 @@ void rt_loan_end_mark(uint32_t staff);
  * reads Creativity at 0x6eda39; the byte of a Positioning or Marking sum at 0x6ef644 and 0x6ef6d8. */
 uint32_t rt_creativity_fix(void);
 uint32_t rt_marking_byte(uint32_t sum);
+/* The rule option "Substitutes" (win/season_kind_subs.c, tools/recomp/substitutes.py): the word +0x4d of a fixture
+ * that UsaMls and WcSouthAmericanLeague pack themselves. */
+uint32_t rt_subs_option(uint32_t comp, uint32_t word);
+/* The rule options "30 players for European cups" (win/european_squad.c) and "Bigger national squads"
+ * (win/national_squads.c), tools/recomp/squad_rules.py. */
+uint32_t rt_euro_squad(void);
+uint32_t rt_national_masks(uint32_t out, uint32_t size);
+/* The rule option "Restricted tactics" (win/restricted_tactics.c, tools/recomp/restricted_tactics.py): 1 when on. */
+uint32_t rt_restricted_tactics(void);
 /* The rule options "More real fitness" and "Handling and reflexes less linked" (win/fitness_keepers.c,
  * tools/recomp/fitness_keepers.py): 1 when the option is on. */
 uint32_t rt_fitness_fix(void);
