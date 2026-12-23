@@ -1,7 +1,8 @@
 # Later data started in an earlier season: the boxes of a new game (23 December 2026)
 
 Who meets them: the page and the season screen start a known data set in its own season (`season_screen_year`), so only an
-edited copy (a custom database) can start in an earlier one.
+edited copy (a custom database) can start in an earlier one. The page makes such a copy itself: Saved games > Databases > New
+data set.
 
 ## The sweep
 
@@ -45,4 +46,5 @@ table.
 0x680 at 0x4a257c). The addresses on the stack are those of the Coppa Italia: `ItaCup::ItaCup` 0x63e900 calls
 `select_entrants` 0x63faf0 (0x63e996) for 48 places (0x63fb0c) and then gives each entrant to the statistics (0x640389,
 0x6403c7, 0x64041e). It chooses them by the division and the place of the **last** season (club +0x5b and +0x5f), which the
-data gives for 2009/10 and not for 2004/05. An empty place seems to come from there (not proved: the list was not read).
+data gives for 2009/10 and not for 2004/05. An empty place seems to come from there (not proved: the list was not read). The review met the same
+box with the data of December 2025 started in 2018, so it is no single case. Open.
