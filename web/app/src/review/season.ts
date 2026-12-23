@@ -1,7 +1,7 @@
 // The review of one season: its trophies, the league table around the club, and what the save knows of it on cards.
 import { Component, ElementRef, afterRenderEffect, computed, inject, input, output } from '@angular/core';
 import { tableRows } from '/review.js';
-import { tipsOf } from '/tips.js';
+import { tipsOf } from '../tips';
 import { t } from '../texts';
 import { drawn, pictured } from '../trophies';
 import type { Line, Reviewed } from './types';

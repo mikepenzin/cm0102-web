@@ -2,7 +2,7 @@
 // (docs/superpowers/specs/2026-12-03-season-review-design.md). Opened for a save, from its row in Saved games, from Squad
 // Hub's head, or for one season from Careers. The save is only read. Its title, badge and Close are the page's (web/review.js).
 import { Component, DestroyRef, ElementRef, Injector, ViewEncapsulation, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { tips } from '/tips.js';
+import { tips } from '../tips';
 import { Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { t } from '../texts';
