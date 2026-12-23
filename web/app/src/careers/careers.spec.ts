@@ -8,7 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { draw, fakePage, type FakePage } from '../testing';
 import { Careers } from './careers';
 import { drawn, fetchTrophies } from './trophies';
-import type { Career, Diary, ReviewOf, Season, Share, Status, Why } from './types';
+import type { Row, Career, Diary, ReviewOf, Season, Share, Status, Why } from './types';
 
 type Tweak = Partial<Diary> & { says?: Partial<Status>; facts?: (c: Career) => Career };
 // The words as they are read: the elements' own texts, one space between them.
@@ -117,18 +117,72 @@ describe('the Careers screen', () => {
   });
 
   it('the trophies: a league renamed is one in the cabinet, under its latest name; none, no cabinet', async () => {
-    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x) => (x.gap || x.year !== 2006 ? x : { ...x, comp: { ...x.comp, name: 'Premier League' } })) }) } });
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x) => (x.gap || x.year !== 2006 ? x : { ...x, comp: { ...x.comp, name: 'Premier League' } })), won: c.won.map((x) => (x.league ? { ...x, name: 'Premier League' } : x)) }) } });
     await s.open();
     s.el.querySelector<HTMLElement>('.cab')!.click();
     await s.shown();
     const cups = [...s.el.querySelectorAll('#cd-cabinet .cup')].map((b) => b.getAttribute('aria-label'));
-    expect(cups).toContain('Premier League: 2');
+    expect(cups).toContain('Premier League, 2 times');
     expect(cups).toHaveLength(5);
     expect([...s.el.querySelectorAll('.sea .won .cup')].map((b) => b.getAttribute('data-tip'))).toContain('Champions: Premier League');
     expect(s.el.querySelector('cd-strip')!.getAttribute('aria-label')).toContain('2005/06: English Premier Division, 1st');
-    const none = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x) => (x.gap ? x : { ...x, champions: false, results: { none: true } as const })), totals: { ...c.totals, titles: 0, cups: 0 } }) } });
+    const none = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x) => (x.gap ? x : { ...x, champions: false, results: { none: true } as const })), won: [], totals: { ...c.totals, titles: 0, cups: 0 } }) } });
     await none.open();
-    expect(none.el.querySelector('.cab, .sea .won, #cd-cabinet')).toBeNull();
+    expect(none.el.querySelector('.cab, .sea .won, #cd-cabinet, .tops')).toBeNull();
+  });
+
+  it('on top the four most important trophies, each once with how often; the places by season under them unless the league was won every season', async () => {
+    const s = await screen();
+    const tops = (at: Element) => [...at.querySelectorAll('.top')].map((b) => `${b.getAttribute('aria-label') ?? b.getAttribute('data-tip')} ${text(b)}`);
+    const first = ['European Champions Cup, 1 time ×1', 'English Premier Division, 2 times ×2', 'Spanish Cup, 1 time ×1', 'English FA Cup, 1 time ×1'];
+    expect(tops(s.el.querySelector('.car')!)).toEqual(first);
+    expect(s.el.querySelector('.car .tops')!.getAttribute('aria-label')).toBe('European Champions Cup, 1 time; English Premier Division, 2 times; Spanish Cup, 1 time; English FA Cup, 1 time');
+    expect(s.el.querySelector('.car button.top')).toBeNull();
+    await s.open();
+    expect(tops(s.el)).toEqual(first);
+    expect(s.el.querySelectorAll('button.top')).toHaveLength(4);
+    expect(s.el.querySelector('cd-strip')).not.toBeNull();
+    const every = (c: Row) => c.strip.filter((b) => !b.gap).map((b) => ({ ...b, champions: true, pos: 1 }));
+    const all = await screen({ tweak: { facts: (c) => ({ ...c, strip: every(c) }) } });
+    await all.open();
+    expect(all.el.querySelector('cd-strip')).toBeNull();
+    expect(all.el.querySelectorAll('.top')).toHaveLength(4);
+  });
+
+  // An iPhone's tap: its pointer events say touch, but the click after them says mouse (WebKit bug 282988), and so do the
+  // hover events that come with it (214609).
+  const tapLikeAnIphone = (e: Element) => {
+    const say = (type: string, pointerType: string) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType, detail: type === 'click' ? 1 : 0 }));
+    for (const type of ['pointerover', 'pointerdown', 'pointerup', 'pointerout']) say(type, 'touch');
+    say('pointerover', 'mouse');
+    say('click', 'mouse');
+  };
+  const bubble = () => [...document.querySelectorAll('.cd-tip')].map(text).join('|');
+  it('a tap on an iPhone shows the name of a trophy, the next one closes it, one on another shows that one', async () => {
+    const s = await screen();
+    await s.open();
+    const [a, b] = s.el.querySelectorAll('.sea .won .cup');
+    tapLikeAnIphone(a);
+    expect(bubble()).toBe(a.getAttribute('data-tip'));
+    tapLikeAnIphone(a);
+    expect(bubble()).toBe('');
+    tapLikeAnIphone(a);
+    tapLikeAnIphone(b);
+    expect(bubble()).toBe(b.getAttribute('data-tip'));
+    tapLikeAnIphone(s.el.querySelector('.fin')!);
+    expect(bubble()).toBe('');
+  });
+  it('the bubble closes when its picture moves away, not at a scroll that moves nothing', async () => {
+    const s = await screen();
+    await s.open();
+    const cup = s.el.querySelector<HTMLElement>('.sea .won .cup')!;
+    tapLikeAnIphone(cup);
+    document.dispatchEvent(new Event('scroll'));
+    expect(bubble()).toBe(cup.getAttribute('data-tip'));
+    const was = cup.getBoundingClientRect.bind(cup);
+    cup.getBoundingClientRect = () => { const r = was(); return new DOMRect(r.x, r.y - 40, r.width, r.height); };
+    document.dispatchEvent(new Event('scroll'));
+    expect(bubble()).toBe('');
   });
 
   it('Brazil: a season of one calendar year keeps its own name, in the strip and in what is still to come', async () => {

@@ -3,7 +3,7 @@
 import { feeText, ordinal } from '/review.js';
 import { seasonText } from '/career.js';
 import { language, t, tn } from '../texts';
-import type { Box, Club, Fact, Half, Milestone, Named, Row, Season, Status, Totals, Unsure, Version, Why } from './types';
+import type { Box, Club, Fact, Half, Milestone, Named, Row, Season, Status, Totals, Trophy, Unsure, Version, Why } from './types';
 
 const locale = (): string => (language() === 'en' ? 'en-GB' : language());
 export const number = (n: number): string => new Intl.NumberFormat(locale()).format(n);
@@ -64,6 +64,8 @@ export function strip(boxes: Box[]): string {
 }
 
 export const finish = (s: Season): string => `${s.pos ? `${at(s.pos)}, ` : ''}${s.comp.name} · ${s.club.name}`;
+// European Champions Cup, 7 times.
+export const times = (x: Trophy): string => tn(x.n, { one: '{name}, {n} time', other: '{name}, {n} times' }, { name: x.name });
 export const won = (comp: Named, league: boolean): string => (league ? `${t('Champions')}: ${comp.name}` : comp.name);
 export function milestone(m: Milestone): string {
   switch (m.kind) {

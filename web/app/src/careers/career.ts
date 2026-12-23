@@ -8,14 +8,15 @@ import { t } from '../texts';
 import { Hall } from './hall';
 import { Note } from './note';
 import { Picture } from './picture';
-import { Strip } from './strip';
+import { Strip, needsStrip } from './strip';
+import { Tops } from './tops';
 import { cabinetOf, drawn, wonIn } from './trophies';
 import { whyOf, type Career as Facts, type CareersPart, type Named, type Season, type Status, type Why } from './types';
 import * as w from './words';
 
 @Component({
   selector: 'cd-career',
-  imports: [Hall, MatMenuModule, Note, Picture, Strip],
+  imports: [Hall, MatMenuModule, Note, Picture, Strip, Tops],
   styleUrl: './careers.scss',
   template: `
     @let c = career();
@@ -27,7 +28,8 @@ import * as w from './words';
       <button type="button" class="link" (click)="back.emit()">{{ t('← Careers') }}</button>
     </div>
     <p class="small clubs" data-raw>{{ w.clubs(c.clubs) }}</p>
-    <cd-strip [boxes]="c.strip" />
+    <cd-tops [career]="c" />
+    @if (needsStrip(c)) { <cd-strip [boxes]="c.strip" /> }
     @let sums = w.totals(c.totals);
     <div class="nums">
       <div>
@@ -42,8 +44,8 @@ import * as w from './words';
     </div>
     @if (cabinet() && shelves().length) {
     <ul class="shelves" id="cd-cabinet" data-raw>
-      @for (x of shelves(); track x.comp.id) {
-        <li><button type="button" class="cup" [attr.aria-label]="x.comp.name + ': ' + w.number(x.n)" [attr.data-tip]="x.comp.name"><img [src]="x.src" alt=""><span>{{ w.number(x.n) }}</span></button></li>
+      @for (x of shelves(); track x.id) {
+        <li><button type="button" class="cup" [attr.aria-label]="w.times(x)" [attr.data-tip]="x.name"><img [src]="x.src" alt=""><span>×{{ w.number(x.n) }}</span></button></li>
       }
     </ul>
     }
@@ -136,6 +138,7 @@ export class Career implements OnInit, OnDestroy {
 
   protected readonly t = t;
   protected readonly w = w;
+  protected readonly needsStrip = needsStrip;
   protected readonly hall = signal(false);
   protected readonly drawn = drawn;
   protected readonly wonIn = wonIn;

@@ -1960,6 +1960,7 @@ export default {
   "My career in Championship Manager 01/02": "Meine Karriere in Championship Manager 01/02",
   "{n} season": {"one":"{n} Saison","other":"{n} Saisons"},
   "{n} title": {"one":"{n} Meistertitel","other":"{n} Meistertitel"},
+  "{name}, {n} time": {"one":"{name}, {n} Mal","other":"{name}, {n} Mal"},
   "{n} cup": {"one":"{n} Pokal","other":"{n} Pokale"},
   "{n} league title": {"one":"{n} Meistertitel","other":"{n} Meistertitel"},
   "{count} win": {"one":"{count} Sieg","other":"{count} Siege"},
