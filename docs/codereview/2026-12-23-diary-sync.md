@@ -3,7 +3,7 @@
 23 December 2026 (UTC). The Career diary's S3: the careers in the browser and in the account, behind `CM_DIARY_SYNC`, and C232 (a new feature's 14 days
 start on the main site). Against its base: claude/diary-deletion f8b2e36b and claude/diary-reader 53ddb178.
 
-**Verdict:** ready to merge after C261, a line. With the switch off, nothing reaches the store. diary-reader is in this branch and has its own review.
+**Verdict:** ready to merge at a5b01722 (C261 fixed; first look at 6f78cd45). With the switch off, nothing reaches the store. diary-reader is in this branch and has its own review.
 
 **Read:** careers.mjs, diarybook.js, diarystore.js, lookqueue.js whole; the diffs of cloud.mjs, server.mjs, early.mjs, saves.js, yearbook.js, admin.html; the
 sign-in and `/api/me` for `since`.
@@ -37,6 +37,16 @@ again (a test that failed first). A save of the game after it would still ask fo
 `setAccount(null)` with it all the same.
 
 Main (4d78079d) is merged in: only the two file lists of server.mjs conflicted, and both sides' files are in them.
+
+### Reviewer verdict (23 December 2026): Fixed
+
+Read at a5b01722 with the merge of main. A sync that ends under another account than it began with starts the waiting one, once: the second begins with the new account, so it cannot go round. A sync that failed for the
+same account still waits for its timer. `forget()` ends both timers (small point 2). With the old diarybook.js both new tests fail, with the new one they pass. The merge kept every file of both lists of server.mjs
+(compared); careers.mjs, careerfiles.mjs and the page's store are as reviewed.
+
+**Run:** 266 unit tests of the diary, careers, cloud, ledger, early access, reports and statistics (pass; "nothing is written with the switch off" is one); my random stories on three devices again (0 differ).
+
+**The branch at a5b01722: ready to merge.** Main has moved since (2f7e2fff, diary-picture): one conflict, in server.mjs's list of the page's files; both sides stay.
 
 ## What was asked
 
