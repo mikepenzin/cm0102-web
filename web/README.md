@@ -1152,6 +1152,8 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   manager, `Career.managerAt` gives the review's number.
 - **The copy in the account** (Cloud Saves) needs `CM_DIARY_SYNC=on` on the server; off, the tab says that the diary is only in
   this browser for now. Delete account clears the diary of this browser too (`mountAccount` `onDeleted`).
+- **On a phone** the whole panel scrolls (index.html, "Careers on a phone"), and `keyboard.ts` keeps Save note above the
+  on-screen keyboard, which on an iPhone covers the page and does not make it smaller.
 - **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`; the component tests `careers.spec.ts`; in
   the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
   `test/careers-site.mjs`.

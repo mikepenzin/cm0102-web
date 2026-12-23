@@ -1,7 +1,7 @@
 // One career: its seasons with the player's notes, its hall of fame, and the picture to share. Opening it reads the
 // players of its seasons from the save, when there are some to read; beside a running game on an iPhone or iPad only
 // after a yes, because of the memory.
-import { Component, type OnDestroy, type OnInit, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, type OnDestroy, type OnInit, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { Account } from '../page';
 import { t } from '../texts';
@@ -92,6 +92,7 @@ import * as w from './words';
           @else {
             <article class="sea" [attr.aria-labelledby]="'cd-year-' + s.key">
               <h4 class="year" [id]="'cd-year-' + s.key" data-raw>{{ s.label }}</h4>
+              @if (s.review && reviews()) { <button type="button" class="review" [attr.aria-describedby]="'cd-year-' + s.key" (click)="part().openReview(s.review)">{{ t('Season review') }}</button> }
               <div class="main">
                 <p class="fin" data-raw>{{ w.finish(s) }}</p>
                 @if (s.champions || cups(s).length) {
@@ -101,7 +102,6 @@ import * as w from './words';
                 @for (f of w.facts(s); track $index) { <p class="facts">{{ f }}</p> }
                 <cd-note [diary]="part().diary" [career]="c.id" [season]="s" [locked]="c.newer" [kept]="status().kept" (changed)="changed.emit()" />
               </div>
-              @if (s.review && reviews()) { <button type="button" class="review" [attr.aria-describedby]="'cd-year-' + s.key" (click)="part().openReview(s.review)">{{ t('Season review') }}</button> }
             </article>
           }
         }
@@ -128,6 +128,7 @@ export class Career implements OnInit, OnDestroy {
   protected readonly failedSave = signal<string | null>(null);
   private readonly account = inject(Account);
   private readonly injector = inject(Injector);
+  private readonly gone = inject(DestroyRef);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly name = viewChild<ElementRef<HTMLElement>>('name');
   private going: AbortController | null = null;
@@ -150,7 +151,7 @@ export class Career implements OnInit, OnDestroy {
 
   private toTop(): void {
     afterNextRender(() => {
-      this.el.closest('.dlg-body')?.scrollTo?.(0, 0);
+      for (const box of [this.el.closest('.dlg-body'), this.el.closest('dialog')]) box?.scrollTo?.(0, 0);   // on a phone the whole dialog scrolls
       this.name()?.nativeElement.focus({ preventScroll: true });
     }, { injector: this.injector });
   }
@@ -180,7 +181,7 @@ export class Career implements OnInit, OnDestroy {
     this.going?.abort();
     this.going = null;
     await this.part().diary.choose(this.career().id, tip);
-    this.begin();
+    if (!this.gone.destroyed) this.begin();
   }
   protected cups(s: Season): Named[] { return 'value' in s.results ? s.results.value.cups : []; }
   protected shared(): void {

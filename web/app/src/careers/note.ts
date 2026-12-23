@@ -1,7 +1,8 @@
 // The player's note on a season. What is typed is a draft, kept in this browser at every change (the design, section 5);
 // it becomes the note only at Save note. A draft from before opens the box again, without the focus.
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { t, tn } from '../texts';
+import { aboveKeyboard } from './keyboard';
 import { whyOf, type Diary, type OtherNote, type Season } from './types';
 import * as w from './words';
 
@@ -31,8 +32,8 @@ const clean = (text: string): string => text.replace(/\r\n?/g, '\n').trim();
     @if (note?.text && (box() === null || season().draft?.stale)) { <p class="text" data-raw>{{ note!.text }}</p> }
     @if (!locked()) {
       @if (box() !== null) {
-        <textarea #area rows="3" [value]="box()" [attr.aria-label]="t('Your note on {season}', { season: season().label })" [attr.aria-describedby]="id('left')" (input)="typed(area.value)"></textarea>
-        <div class="row">
+        <textarea #area rows="3" [value]="box()" [attr.aria-label]="t('Your note on {season}', { season: season().label })" [attr.aria-describedby]="id('left')" (input)="typed(area.value)" (focus)="typing(area)"></textarea>
+        <div class="row" #acts>
           <button type="button" class="primary" [attr.aria-disabled]="busy() || left() < 0" (click)="save()">{{ t('Save note') }}</button>
           <button type="button" (click)="discard()">{{ same() ? t('Cancel') : t('Discard') }}</button>
           <span class="small" [class.cd-warn]="left() < 0" [id]="id('left')">{{ left() < 0 ? tn(-left(), { one: '{n} character too many', other: '{n} characters too many' }) : tn(left(), { one: '{n} character left', other: '{n} characters left' }) }}</span>
@@ -71,7 +72,16 @@ export class Note {
   protected readonly failed = computed(() => { const c = this.code(); return c ? w.why(c) : ''; });
   private readonly area = viewChild<ElementRef<HTMLTextAreaElement>>('area');
   private readonly open = viewChild<ElementRef<HTMLElement>>('open');
+  private readonly acts = viewChild<ElementRef<HTMLElement>>('acts');
   private readonly injector = inject(Injector);
+  private readonly gone = inject(DestroyRef);
+  private rest = (): void => {};                             // ends the room made for the keyboard
+
+  constructor() { this.gone.onDestroy(() => this.rest()); }
+  protected typing(area: HTMLElement): void {
+    this.rest();
+    this.rest = aboveKeyboard(area, () => this.acts()?.nativeElement);
+  }
 
   protected id(what: string): string { return `cd-${what}-${this.season().key}`; }
   private focus(what: () => ElementRef<HTMLElement> | undefined): void {
@@ -92,6 +102,8 @@ export class Note {
     this.close();
   }
   private close(): void {
+    if (this.gone.destroyed) return;                           // the player left while the note was stored
+    this.rest();
     this.text.set(null);
     this.code.set(null);
     this.changed.emit();
@@ -112,7 +124,7 @@ export class Note {
   protected async settle(o: OtherNote, use: boolean): Promise<void> {
     try {
       await this.diary().dropAlt(this.career(), this.season().key, { id: o.id, use });
-      this.focus(this.open);
+      if (!this.gone.destroyed) this.focus(this.open);
     } catch (err) { this.code.set(whyOf(err)); }
   }
 }

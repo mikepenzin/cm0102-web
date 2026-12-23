@@ -189,9 +189,30 @@ const phone = () => inPage(PHONE, { label: 'iPhone, a real save', stored: true, 
   check('and read after the yes', await until(p, () => /Top scorer: \w/.test(document.querySelector('#careers')?.textContent) && !document.querySelector('#careers .cd-box')), await text(p, '#careers'));
 });
 
+// A phone: the whole panel scrolls, the tabs with it, and Close stays; with the on-screen keyboard open (made up here: the
+// visible part gets smaller, the page does not) Save note is above it, for the last season too.
+const typing = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPhone, a note', made, cloud: cloudOf() }, async ({ p }) => {
+  await openTab(p);
+  await openCareer(p, made.tom.rec.id);
+  const at = await p.evaluate(() => { const d = document.getElementById('saves'), y = (s) => d.querySelector(s).getBoundingClientRect(); d.scrollTo(0, 400);
+    return { tabs: y('.tabs').bottom, name: y('cd-career .big').top, dialog: d.getBoundingClientRect().top, close: y('#saves-close').bottom, high: innerHeight }; });
+  check('iPhone: the whole panel scrolls: the tabs go, the name and Close stay', at.tabs < 0 && at.name >= at.dialog && at.name < at.dialog + 60 && at.close < at.high, at);
+  await p.locator('#careers cd-note').last().locator('.link').click();
+  await p.waitForSelector('#careers textarea:focus');
+  const keyboard = (px) => p.evaluate((k) => { Object.defineProperty(window.visualViewport, 'height', { get: () => innerHeight - k, configurable: true }); window.visualViewport.dispatchEvent(new Event('resize')); }, px);
+  await keyboard(336);
+  const save = await p.evaluate(() => { const r = document.querySelector('#careers cd-note .primary').getBoundingClientRect(), hit = document.elementFromPoint(r.left + 10, r.top + r.height / 2); return { bottom: r.bottom, keyboard: visualViewport.height, seen: hit?.closest('button')?.className }; });
+  check('iPhone with the keyboard open: Save note is above it and in view', save.bottom <= save.keyboard && save.seen === 'primary', save);
+  await p.locator('#careers textarea').fill('Typed on a phone.');
+  await p.locator('#careers cd-note .primary').click();
+  await keyboard(0);
+  check('the note is saved, and the panel is its old size', await until(p, () => /Typed on a phone\./.test(document.querySelector('#careers').textContent) && !document.querySelector('#careers textarea') && !document.getElementById('saves').style.maxHeight), await text(p, '#careers'));
+}); };
+
 // Forty careers with long names, sixty seasons, in the longest language too.
 const many = (label, dev, lang) => { const made = madeUp({ many: 37 }), sixty = long(60); made.careers.push(sixty.rec); return inPage(dev, { label, made, lang, cloud: cloudOf() }, async ({ p }) => {
   await openTab(p);
+  await until(p, () => document.querySelectorAll('#careers .car').length === 41);      // drawn a few at a time
   check(`${label}: forty careers and one, nothing sticks out`, (await p.locator('#careers .car').count()) === 41 && (await sideways(p)).length === 0, await sideways(p));
   const small = await p.$$eval('#careers .car button', (bs) => bs.map((b) => b.getBoundingClientRect()).filter((r) => r.height < 32 || r.width < 32).length);
   check(`${label}: its buttons are large enough`, small === 0, small);
@@ -206,7 +227,7 @@ const many = (label, dev, lang) => { const made = madeUp({ many: 37 }), sixty = 
 }); };
 
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, phone, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+const parts = [legend, save, phone, typing, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();

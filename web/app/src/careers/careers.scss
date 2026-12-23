@@ -62,7 +62,8 @@ p:empty { margin: 0; }
 .won { color: var(--warn); font-weight: 600; }
 .mile { color: var(--accent); }
 .facts { color: var(--muted); font-size: 13px; }
-.review { align-self: start; }
+.sea .main { grid-column: 2; grid-row: 1; }
+.review { grid-column: 3; grid-row: 1; align-self: start; }
 .gap { margin: 0; padding: 10px 0; color: var(--muted); font-size: 13px; border-top: 1px dashed var(--line-hi); }
 .end { margin-top: 12px; overflow-wrap: anywhere; }
 
@@ -84,10 +85,12 @@ canvas { display: block; width: 100%; height: auto; border-radius: var(--r); bor
     b { font-size: 14px; }
   }
   .cd-views { margin-bottom: 4px; [role=tab] { padding: 0 8px; } }
-  .sea { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0;
-    .year { grid-column: 1; }
-    .main { grid-column: 1 / -1; grid-row: 2; }
-    .review { grid-column: 2; grid-row: 1; }
+  // The button at the right edge, beside the year and the headline; what follows runs under it.
+  .sea { display: block; padding: 8px 0;
+    .review { float: right; margin: -22px 0 4px 12px; }
+    cd-note { clear: both; }
   }
 }
+// Where the whole dialog scrolls (index.html, "Careers on a phone"), the name sticks to its very edge: over its padding of 20px.
+@media (max-width: 560px), (max-height: 480px) { .back { top: -20px; margin-top: -20px; padding-top: 20px; } }
 @media (prefers-reduced-motion: reduce) { .prog i { transition: none; } }

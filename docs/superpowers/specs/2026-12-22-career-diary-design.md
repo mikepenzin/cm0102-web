@@ -823,6 +823,8 @@ leagues in one season (both are in the unit tests), and an iPhone.
     otherwise look like a loss.
 28. **Deleting a save** whose career the diary has says "Its career stays in Careers." in the question.
 29. **The list is drawn in steps:** ten careers at once, the rest a few at a time, so that forty don't hold an iPhone up.
+30. **On a phone the whole panel scrolls** in Careers, the tabs with it; the career's name and Close stay. While a note is typed
+    the panel keeps to what is left above the on-screen keyboard, with Save note in view.
 
 ### Left to the builder
 
