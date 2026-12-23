@@ -670,7 +670,8 @@ again. At most 20 answers an id, the newest; they go after 90 days with the repo
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
 **All reports of a person (`stats.mjs` `personReports`; 23 December 2026).** The list keeps the last 200 reports (and the last
-200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports looks through the files
+200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports (with the person's count; also the button where the Errors tab,
+filtered to a person, lists fewer than were counted) looks through the files
 for those that carry the account or one of its browsers, the newest first, with Open, Answer and the state, also for one
 that has left the list. `POST /api/admin/person-reports { id, before }` is one step: at most 400 files read (4 at once, about 4 s), one
 search at a time on the server, then the page asks on from `before`, with a pause, and says how far it got; after 20,000

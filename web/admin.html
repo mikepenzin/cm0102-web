@@ -329,6 +329,7 @@
         <label class="small muted">Engine <select id="err-engine" class="small" aria-label="Engine version"></select></label>
       </div>
       <div class="tools" id="err-active"></div>
+      <p class="small" id="err-older" hidden></p>
       <p class="status" id="errors-status"></p>
       <div class="tools" id="err-picked" hidden>
         <b id="pick-count" style="font-weight:500"></b>
@@ -358,7 +359,7 @@
     <label class="small"><input type="checkbox" id="person-sent"> Only those the player sent</label>
   </div>
   <div class="person-list">
-    <p class="small muted">Automatic reports past a day's limits are only counted, never kept. A report sent signed out, with the statistics off, says no person, so it is not found here.</p>
+    <p class="small muted">The count on a person's card also has reports older than 90 days, which are deleted, and automatic ones past a day's limits, which are never kept. A report sent signed out, with the statistics off, says no person, so it is not found here.</p>
     <table class="stack reports"><thead><tr><th>When</th><th>From</th><th>Message</th><th>Browser</th><th></th></tr></thead><tbody id="person-rows"></tbody></table>
     <div class="more-row" id="person-more"></div>
   </div>
@@ -871,7 +872,8 @@ const backupsHtml = (p) => {
   return `<button class="small" data-backups="${esc(sub)}">Cloud backups</button>${rows ? `<ul class="browsers">${rows}</ul>` : ''}`;
 };
 
-const allReportsButton = (p) => `<button class="small" data-all-reports="${esc(p.id)}" title="Looks in the report files of the last 90 days, also for those no longer in the Errors list">All reports</button>`;
+// n: how many were counted for the person, the browsers of an account with it.
+const allReportsButton = (p, n = 0) => `<button class="small" data-all-reports="${esc(p.id)}" title="Looks in the report files of the last 90 days, also for those no longer in the Errors list">All reports${n ? ` (${num(n)})` : ''}</button>`;
 
 function detailHtml(p, browsersOf) {
   const mine = browsersOf[p.id] ?? [];
@@ -888,8 +890,8 @@ function detailHtml(p, browsersOf) {
     ${fact('Browser', esc(p.browser) || '–')}${fact('Engine', `<span class="small">${esc(p.engine) || '–'}</span>`)}
     ${fact('Vault', p.vault ? 'on' : '<span class="warn">off in the last visit</span>')}${fact('Id', `<code>${esc(p.id)}</code>`)}
   </dl>${mine.length ? `<ul class="browsers">${mine.map((b) => `<li>Browser <code>${esc(b.id.slice(2, 10))}</code> · ${esc(b.browser)} · seen ${esc(ago(b.last))} · ${hours(b.seconds)} before it signed in</li>`).join('')}</ul>` : ''}
-  <div class="detail-tools">${reports ? `<button class="small" data-their-errors="${esc(p.id)}">Their error reports (${reports})</button>` : ''}
-    <button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${allReportsButton(p)} ${backupsHtml(p)}</div></td></tr>`;
+  <div class="detail-tools">${allReportsButton(p, reports)}${reports ? ` <button class="small" data-their-errors="${esc(p.id)}" title="The newest reports only: those the Errors tab lists">Show in Errors</button>` : ''}
+    <button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${backupsHtml(p)}</div></td></tr>`;
 }
 
 function renderPeople() {
@@ -972,12 +974,13 @@ const emailOf = (id) => peopleById.get(id)?.email;
 const whoOf = (id) => { const p = peopleById.get(id); return p?.email ?? (p?.account ? emailOf(p.account) : null) ?? `anonymous ${id.slice(2, 10)}`; };
 function showErrorsOf(id) {
   const ids = new Set([id, ...data.people.filter((p) => p.account === id).map((p) => p.id)]);
-  errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: { ids, label: whoOf(id) }, shown: 25 };
+  errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: { id, ids, label: whoOf(id) }, shown: 25 };
   redraw('errors');
   go('errors');
 }
 $('err-filter').oninput = (e) => { errState.text = e.target.value; errState.shown = 25; renderErrors(); };
 $('err-kinds').onclick = (e) => { const b = e.target.closest('[data-ek]'); if (b) { errState.kind = b.dataset.ek; errState.shown = 25; renderErrors(); } };
+$('err-older').onclick = (e) => { const b = e.target.closest('[data-older]'); if (b) openAllReports(b.dataset.older); };
 $('err-active').onclick = (e) => { const b = e.target.closest('[data-clear]'); if (b) { errState[b.dataset.clear] = null; renderErrors(); } };
 for (const [id, field] of [['err-ckind', 'ckind'], ['err-engine', 'engine']]) $(id).onchange = (e) => { errState[field] = e.target.value; errState.shown = 25; renderErrors(); };
 $('groups-more').onclick = () => { errState.allCauses = !errState.allCauses; renderErrors(); };
@@ -1301,6 +1304,11 @@ function renderErrors() {
     errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
     errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
   $('err-active').hidden = !errState.cause && !errState.msg && !errState.who;
+  // A person's count has reports that this list no longer has: it says where they are.
+  const w = errState.who, counted = w ? data.people.filter((p) => w.ids.has(p.id)).reduce((n, p) => n + (p.reports ?? 0), 0) : 0;
+  const listed = w ? all.filter((r) => w.ids.has(r.id)).length : 0;
+  $('err-older').hidden = !(listed < counted);
+  setHtml($('err-older'), listed < counted ? `This list has ${num(listed)} of the ${num(counted)} reports counted for ${esc(w.label)}: it keeps the newest only. Older ones are in <button class="small" data-older="${esc(w.id)}">All reports</button>` : '');
   const page = list.slice(0, errState.shown);
   shownKeys = page.map((r) => r.key);
   for (const key of picked) if (!all.some((r) => r.key === key)) picked.delete(key);

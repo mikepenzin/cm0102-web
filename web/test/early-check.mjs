@@ -283,6 +283,34 @@ try {
     await p.locator('#people [data-all-reports="g:7100002"]').click();
     await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
     check('All reports: the state and the answer are there at the next look', await rows.first().locator('[data-state]').inputValue() === 'fixed' && await rows.first().locator('[data-answered]').count() === 1);
+    // The count on a person's card has reports that left the list (the owner, 23 December 2026: "11", and an empty Errors list).
+    await p.click('#person-x');
+    await p.route('**/api/admin/stats', async (r) => {
+      const res = await r.fetch(), body = await res.json();
+      body.people.find((x) => x.id === 'g:7100002').reports = 11;
+      body.reports = body.reports.filter((x) => x.id !== 'g:7100002');
+      await r.fulfill({ status: 200, contentType: 'application/json', headers: { etag: '"eleven"' }, body: JSON.stringify(body) });
+    });
+    await p.reload();
+    await p.waitForSelector('#people tr.person');
+    await p.locator('#people tr.person', { hasText: 'free@example.com' }).click();
+    const counted = p.locator('#people tr.detail [data-all-reports="g:7100002"]');
+    check('People: the count of a person\'s reports is on All reports', (await counted.textContent()).trim() === 'All reports (11)' && await counted.count() === 1, await counted.textContent());
+    await counted.click();
+    await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
+    check('and opens them', await p.isVisible('#person-reports') && await rows.count() === 2);
+    await p.click('#person-x');
+    await p.locator('#people [data-their-errors="g:7100002"]').click();
+    await p.waitForSelector('#err-older', { state: 'visible' });
+    const older = (await p.textContent('#err-older')).replace(/\s+/g, ' ').trim();
+    check('Errors from a person with fewer than the count: older ones are in All reports', /^This list has 0 of the 11 reports counted for free@example\.com: it keeps the newest only\. Older ones are in All reports\.?/.test(older) && await p.isVisible('#err-older'), older);
+    await shot(p, 'errors-older');
+    await p.click('#err-older button');
+    await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
+    check('with the button there', await rows.count() === 2 && /All reports of free@example\.com/.test(await p.textContent('#person-title')));
+    await p.click('#person-x');
+    await p.click('#err-active [data-clear="who"]');
+    check('and the word goes with the filter', await p.waitForSelector('#err-older', { state: 'hidden' }).then(() => true));
     await b.close();
   }
 
