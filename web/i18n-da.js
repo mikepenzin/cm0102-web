@@ -2251,4 +2251,5 @@ export default {
   "{from} to {to}": "{from} til {to}",
   "Choose others": "Vælg andre",
   "Your game options hide the attributes, so they are hidden here too.": "Dine spilindstillinger skjuler egenskaberne, så de er også skjult her.",
+  "One other save could be of this career, but it could not be read.": {"one":"Et andet gemt spil kan være fra denne karriere, men det kunne ikke læses.","other":"Af {n} gemte spil, der kan være fra denne karriere, blev {tried} set igennem, og ingen kan sammenlignes med dette."},
 };

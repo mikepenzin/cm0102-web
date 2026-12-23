@@ -2251,4 +2251,5 @@ export default {
   "{from} to {to}": "{from} till {to}",
   "Choose others": "Välj andra",
   "Your game options hide the attributes, so they are hidden here too.": "Dina spelinställningar döljer egenskaperna, så de är dolda här också.",
+  "One other save could be of this career, but it could not be read.": {"one":"En annan sparfil kan vara från den här karriären, men den gick inte att läsa.","other":"Av {n} sparfiler som kan vara från den här karriären har {tried} granskats, och ingen kan jämföras med den här."},
 };

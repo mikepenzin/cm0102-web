@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage, type FakePage } from '../testing';
 import { HubProgress } from './hub-progress';
-import type { Book, Change, Compared, Diff, Facts, Person, ProgressPart, SaveRow, Scope } from './progress/types';
+import type { Book, Change, Compared, Diff, Facts, Person, ProgressPart, SaveRow, Scope, Start } from './progress/types';
 import type { HubPart, Told } from './types';
 
 const N = 43;                             // savedit.js ATTRIBUTES: 31 shown, then 12 hidden
@@ -24,7 +24,7 @@ const SAVES: SaveRow[] = [['/user/now.sav', 2003], ['/user/then.sav', 2002], ['/
 const CLUBS: [number, string][] = [[1, 'Test Rovers'], [2, 'Other Town']];
 
 interface Fake { page: FakePage; asked: { one: string; two: string; scope: Scope }[]; started: unknown[]; unsaved: number; tell(what: Told): void }
-function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as { older: string; newer: string } | null, why = null as Compared['why'], fail = null as Error | null, unread = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }], shows = 'usual' as ReturnType<ProgressPart['attributes']> } = {}): Fake {
+function fake({ pair = { older: '/user/then.sav', newer: '/user/now.sav' } as Start, why = null as Compared['why'], fail = null as Error | null, unread = null as Error | null, managers = [{ place: 0, name: 'Test Boss', club: 1, list: [3] }], shows = 'usual' as ReturnType<ProgressPart['attributes']> } = {}): Fake {
   const page = fakePage(), ears = new Set<(what: Told) => void>();
   const f: Fake = { page, asked: [], started: [], unsaved: 0, tell: (what) => ears.forEach((x) => x(what)) };
   const facts = (path: string): Facts => ({ date: SAVES.find((s) => s.path === path)!.date!, managers, clubs: CLUBS });
@@ -143,6 +143,15 @@ describe('HubProgress', () => {
     TestBed.resetTestingModule();                      // the tab is taken away
     came([]); await tick(f);
     expect(x.started).toEqual([]);
+  });
+  it('saves left that could be of this career: how many, and the choice is the player\'s', async () => {
+    const some = await open(fake({ pair: { tried: 3, of: 5 } }));
+    expect(text(some.el)).toContain('Of 5 saves that could be of this career, 3 were looked at, and none can be compared with this one.Choose another save above.');
+    expect(text(some.el)).not.toContain('no second save');
+    await pick(some, '#pg-then', '/user/first.sav');
+    expect(names(some.el).length).toBe(3);
+    TestBed.resetTestingModule();
+    expect(text((await open(fake({ pair: { tried: 0, of: 1 } }))).el)).toContain('One other save could be of this career, but it could not be read.');
   });
   it('two careers, too far apart, no second save, a save that is gone, one that is not read', async () => {
     expect(text((await open(fake({ why: 'career' }))).el)).toContain('These two saves are not of one career.');

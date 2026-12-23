@@ -1387,8 +1387,13 @@ nothing.
   measured: `docs/research/2026-12-23-progress-player-numbers.md`.
 - **Wage, contract and own club** are the main contract's, never the staff row's. A squad is the club's own players, the
   lent ones too, and the ones it has on loan.
-- **The pair to start with:** the open save and the same manager's save nearest to a year before it, older copies too. One
-  that turns out to be of another career gives way to the next.
+- **The pair to start with:** the open save and the same manager's save nearest to a year before it, older copies too, then
+  those of another manager. A save with another number of people is of another game and is left out at once; one that turns out
+  to be of another career gives way to the next, three at the most. There is no second save of this career is said only when
+  every save that could be one was looked at; else how many of them were, and the player chooses.
+- **Two rows, one player record:** who retired keeps the number of his record, and the game gives it to a youth player on
+  another row. The reader takes a person's record from his own row, never the person from the record.
+- **Two saves that went on from one** (the same career loaded again and played another way) count as one career.
 - **Hidden attributes** are never counted. An opened player lists those of the game's own option Hidden attributes column when
   it is on, without the two of the person (Adaptability and Loyalty).
 - **Show attributes as: Hidden** (`attribute_display`) hides them here too: no attribute, no sum, no better and worse, and no

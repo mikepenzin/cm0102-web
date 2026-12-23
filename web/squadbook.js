@@ -50,7 +50,7 @@ export function createSquadBook({ files, blobOf, saving = () => false, log = () 
         return { date: null, managers: [], error: e };
       });
       if (x.error?.why === 'gone') return { ...f, date: null, managers: [], error: x.error };        // it may be stored by the next time
-      peeks.set(sig, { date: x.date, managers: x.managers.map((m) => m.name), error: x.error ?? null });
+      peeks.set(sig, { date: x.date, managers: x.managers.map((m) => m.name), people: x.people, error: x.error ?? null });
     }
     return { ...f, ...peeks.get(sig) };
   }
@@ -75,15 +75,26 @@ export function createSquadBook({ files, blobOf, saving = () => false, log = () 
     saves: (each) => saves(each),
     // The facts of a save: its managers, clubs and Short Lists, for the choice of whose players.
     facts: (path) => factsOf(path, turn),
-    // The pair to start with for the open save: { older, newer }, or null: no other save of this career. manager: the name of
-    // the open save's manager; without it, the first one.
+    // The pair to start with for the open save: { older, newer }. null: no other save is of this career. { tried, of }: so many
+    // could be (as many people, or not to be read), so many of them were looked at, and there is no pair. manager: the name of the
+    // open save's manager, whose saves come first; without it, the first one.
     async start(open, manager = null) {
       const mine = turn, list = await saves(undefined, mine), at = list.find((x) => x.path === open);
-      const name = at?.managers.includes(manager) ? manager : at?.managers[0];
-      for (const p of name === undefined ? [] : pairs(list, open, name).slice(0, TRIES)) {
-        try { if (!otherCareer(await factsOf(p.older, mine), await factsOf(p.newer, mine))) return p; } catch (e) { if (e.stopped) throw e; }
+      // A career keeps its number of people from its first day, and another game has another one (squadchange.js, otherCareer).
+      const could = list.filter((x) => x.path !== open && (x.error || x.people === at?.people)), those = at ? [at, ...could] : [];
+      const name = at?.managers.includes(manager) ? manager : at?.managers[0], seen = new Set();
+      const ways = [...(name === undefined ? [] : pairs(those, open, name)), ...pairs(those, open)].filter((p) => { const k = p.older + p.newer; return !seen.has(k) && seen.add(k); });
+      let tried = 0, far = null;
+      for (const p of ways.slice(0, TRIES)) {
+        try {
+          const why = otherCareer(await factsOf(p.older, mine), await factsOf(p.newer, mine));
+          if (!why) return p;
+          tried++;
+          if (why === 'apart') far ??= p;
+        } catch (e) { if (e.stopped) throw e; }
       }
-      return null;
+      const of = ways.length + could.filter((x) => x.error).length;
+      return far ?? (tried === of ? null : { tried, of });
     },
     // Two saves, in either order: { older, newer (paths), days, why, list, clubs }. why: null, 'career' or 'apart' (squadchange.js
     // otherCareer), then list is null. scope: { club } or { list }.

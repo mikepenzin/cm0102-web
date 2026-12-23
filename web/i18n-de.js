@@ -2251,4 +2251,5 @@ export default {
   "{from} to {to}": "{from} bis {to}",
   "Choose others": "Andere wählen",
   "Your game options hide the attributes, so they are hidden here too.": "Deine Spieloptionen verstecken die Attribute, darum sind sie auch hier versteckt.",
+  "One other save could be of this career, but it could not be read.": {"one":"Ein weiterer Spielstand könnte zu dieser Karriere gehören, aber er konnte nicht gelesen werden.","other":"Von {n} Spielständen, die zu dieser Karriere gehören könnten, wurden {tried} angesehen, und keiner lässt sich mit diesem vergleichen."},
 };

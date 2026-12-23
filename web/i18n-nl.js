@@ -2251,4 +2251,5 @@ export default {
   "{from} to {to}": "{from} tot {to}",
   "Choose others": "Andere kiezen",
   "Your game options hide the attributes, so they are hidden here too.": "Je spelopties verbergen de attributen, dus ook hier zijn ze verborgen.",
+  "One other save could be of this career, but it could not be read.": {"one":"Eén andere save kan van deze carrière zijn, maar die kon niet worden gelezen.","other":"Van {n} saves die van deze carrière kunnen zijn, zijn er {tried} bekeken, en geen ervan is met deze te vergelijken."},
 };

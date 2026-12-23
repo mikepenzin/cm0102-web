@@ -46,6 +46,18 @@ Test careers of the native engine from the clean game files (3.9.68, version 4 s
 The number of people differs from game to game, and the rows are then moved against each other. Should two games happen to be of
 the same length, the potentials still tell them apart.
 
+**One player record named by two rows** (staff +0x61): who retired keeps the number, and the game gives the record to another
+person. Found in the review (C338); measured on test careers. A reader that keeps one row for each record loses the others:
+
+| Save | Rows lost | Of them players of a club |
+|---|---|---|
+| England, July 2002 | 24 | 11, aged 16 to 25 |
+| England, July 2003 to July 2007, each | 0 | 0 |
+| Another game, July 2002 | 23 | 3 |
+
+So the record's number is kept by row. Every save of the career still counts as one with it. The number of people was 9,520 in
+all six seasons, and 9,481 in the other game.
+
 **Contracts:**
 
 | Save | Players with a contract | The staff row's wage (+0x4e) is the contract's | On loan | The staff row's club (+0x39) is the loan's |

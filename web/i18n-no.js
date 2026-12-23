@@ -2251,4 +2251,5 @@ export default {
   "{from} to {to}": "{from} til {to}",
   "Choose others": "Velg andre",
   "Your game options hide the attributes, so they are hidden here too.": "Spillvalgene dine skjuler egenskapene, så de er skjult her også.",
+  "One other save could be of this career, but it could not be read.": {"one":"En annen lagring kan være fra denne karrieren, men den kunne ikke leses.","other":"Av {n} lagringer som kan være fra denne karrieren, ble {tried} sett på, og ingen kan sammenlignes med denne."},
 };

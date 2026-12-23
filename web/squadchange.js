@@ -88,15 +88,15 @@ export function changes(olderPeople, newerPeople, scope) {
 }
 
 // The pair to start with, from the saves of the browser: list: [{ path, date, managers: [names] }], open: the path of the save
-// that is open, manager: the name of its manager. The newer one is the open save and the earlier one the save of that
+// that is open, manager: the name of its manager (null: whoever's). The newer one is the open save and the earlier one the save of that
 // manager nearest to a year before it; without an earlier one, the open save is the earlier one and the nearest to a year
 // later the newer. [{ older, newer }], paths, the best first: the next ones are for when the first turns out to be of
-// another career. []: no other save of this manager on another day.
+// another career. []: no other save of that manager on another day.
 const YEAR = 365;
-export function pairs(list, open, manager) {
+export function pairs(list, open, manager = null) {
   const at = list.find((x) => x.path === open);
   if (!at?.date) return [];
-  const rest = list.filter((x) => x.path !== open && x.date && x.managers.includes(manager)).map((x) => ({ x, days: daysBetween(x.date, at.date) }));
+  const rest = list.filter((x) => x.path !== open && x.date && (manager === null || x.managers.includes(manager))).map((x) => ({ x, days: daysBetween(x.date, at.date) }));
   const near = (s) => (a, b) => Math.abs(a.days * s - YEAR) - Math.abs(b.days * s - YEAR);
   return [...rest.filter((r) => r.days > 0).sort(near(1)).map((r) => ({ older: r.x.path, newer: open })),
     ...rest.filter((r) => r.days < 0).sort(near(-1)).map((r) => ({ older: open, newer: r.x.path }))];

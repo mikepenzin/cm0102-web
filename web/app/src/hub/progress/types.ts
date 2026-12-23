@@ -15,10 +15,12 @@ export type Change = { row: number; name: string } & (
   | { status: 'retired'; was: Person; now: null });
 export type Scope = { club: number } | { list: number[] };
 export interface Compared { older: string; newer: string; days: number; why: 'career' | 'apart' | null; list: Change[] | null; clubs: Map<number, string> }
+// tried, of: no pair, and of so many saves that could be of the career only so many were looked at.
+export type Start = { older: string; newer: string } | { tried: number; of: number } | null;
 export interface Book {
   saves(each?: (done: number, of: number) => void): Promise<SaveRow[]>;
   facts(path: string): Promise<Facts>;
-  start(open: string, manager?: string | null): Promise<{ older: string; newer: string } | null>;
+  start(open: string, manager?: string | null): Promise<Start>;
   compare(one: string, two: string, scope: Scope): Promise<Compared>;
   stop(): void;
 }

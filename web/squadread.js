@@ -1,6 +1,7 @@
 // The reader of Progress between saves (web/README.md, "Progress between saves"): what squadchange.js compares, from one
 // save, a piece at a time (savepieces.js: no part of the save is ever whole in memory, but its few small ones). Read only.
-// - peek(): the game's date and its managers, from the save's own summary: a few kB, to tell the saves of a career apart;
+// - peek(): the game's date and its managers, from the save's own summary, and how many people it has: a few kB, to tell the
+//   saves of a career apart;
 // - facts(): one number for each person of the save (who he is), his potential, his club and the one he plays for, the clubs' names, the human
 //   managers and their Short Lists. The potential is only there to tell two careers apart; the page never shows it;
 // - people(rows): these players as the game shows them.
@@ -56,7 +57,7 @@ export class SquadReader {
       const name = latin1(b, SUMMARY + place * PLACE, 60).trim();
       if (name && b[SUMMARY + place * PLACE] >= 0x20) managers.push({ place, name, clubName: latin1(b, SUMMARY + place * PLACE + 60, 60) });
     }
-    return { date: readDate(b, GAME_DATE), managers };
+    return { date: readDate(b, GAME_DATE), managers, people: this.table(6, STAFF).count };
   }
 
   async facts() {
@@ -67,17 +68,20 @@ export class SquadReader {
       await this.rows(list.file, NAME, (_, b, o, k) => { out[k] = textNumber(b, o, 51); });
       names.push(out);
     }
-    const who = new Int32Array(n), at = new Int32Array(n), pa = new Int16Array(n).fill(-1), staffOf = new Int32Array(players.count).fill(-1);
+    const who = new Int32Array(n), at = new Int32Array(n), pa = new Int16Array(n).fill(-1);
+    // Each person's player record. Two can name one: who retired keeps his number, and the game gives the record to a youth player.
+    const recordOf = new Int32Array(n).fill(-1), potential = new Int16Array(players.count);
     await this.rows(staff.file, STAFF, (dv, b, o, row) => {
       const d = dv.getInt32(o + 0x61, true);
       let h = FNV;
       names.forEach((list, k) => { h = mix(h, list[dv.getInt32(o + 4 + 4 * k, true)] ?? 0); });
       who[row] = mix(h, dv.getInt32(o + 0x10, true));                 // the day and the year he was born
       at[row] = dv.getInt32(o + 0x39, true);
-      if (d >= 0 && d < players.count) staffOf[d] = row;
+      if (d >= 0 && d < players.count) recordOf[row] = d;
       else if (row >= first && b[o + 0x5f] !== 0) places.push({ place: n - 1 - row, row, club: at[row], names: [0, 1, 2].map((k) => dv.getInt32(o + 4 + 4 * k, true)) });
     });
-    await this.rows(players.file, PLAYER, (dv, _, o, d) => { if (staffOf[d] >= 0) pa[staffOf[d]] = Math.max(0, dv.getInt16(o + 7, true)); });
+    await this.rows(players.file, PLAYER, (dv, _, o, d) => { potential[d] = Math.max(0, dv.getInt16(o + 7, true)); });
+    recordOf.forEach((d, row) => { if (d >= 0) pa[row] = potential[d]; });
     const club = at.slice();
     for (const [row, c] of await this.contracts((_, lent) => lent)) if (c.club !== null) club[row] = c.club;
     const clubs = [];
@@ -135,20 +139,20 @@ export class SquadReader {
   // (its end), retired, pos (the text), positions (12 ratings), attrs (ATTRIBUTES' order) }]. A row without a player's record is
   // { row, name, club, at, retired, out: true }.
   async people(rows) {
-    const staff = this.table(6, STAFF), players = this.table(10, PLAYER), want = new Set(rows), found = new Map(), byPlayer = new Map();
+    const staff = this.table(6, STAFF), players = this.table(10, PLAYER), want = new Set(rows), found = new Map(), byPlayer = new Map();   // byPlayer: record -> its people (facts)
     await this.rows(staff.file, STAFF, (dv, b, o, row) => {
       if (!want.has(row)) return;
       const d = dv.getInt32(o + 0x61, true), at = dv.getInt32(o + 0x39, true);
       const p = { row, name: '', club: at, at, born: readDate(b, o + 0x10), retired: false, ids: [0, 1, 2].map((k) => dv.getInt32(o + 4 + 4 * k, true)), staff: b.slice(o, o + STAFF) };
       found.set(row, p);
-      if (d >= 0 && d < players.count) byPlayer.set(d, p); else p.out = true;
+      if (d >= 0 && d < players.count) byPlayer.set(d, [...(byPlayer.get(d) ?? []), p]); else p.out = true;
     });
     await this.rows(players.file, PLAYER, (dv, b, o, d) => {
-      const p = byPlayer.get(d);
-      if (!p) return;
-      const s = p.staff, sv = dvOf(s), ability = dv.getInt16(o + 5, true), positions = [...b.subarray(o + 0x0f, o + 0x1b)];
-      Object.assign(p, { age: sv.getUint16(0x18, true), value: sv.getInt32(0x52, true), wage: 0, contract: null, positions, pos: positionText(positions),
-        attrs: ATTRIBUTES.map((a) => shown(a, a.from === 'staff' ? s[a.off] : b[o + a.off], ability, positions[0])) });
+      for (const p of byPlayer.get(d) ?? []) {
+        const s = p.staff, sv = dvOf(s), ability = dv.getInt16(o + 5, true), positions = [...b.subarray(o + 0x0f, o + 0x1b)];
+        Object.assign(p, { age: sv.getUint16(0x18, true), value: sv.getInt32(0x52, true), wage: 0, contract: null, positions, pos: positionText(positions),
+          attrs: ATTRIBUTES.map((a) => shown(a, a.from === 'staff' ? s[a.off] : b[o + a.off], ability, positions[0])) });
+      }
     });
     const lent = new Set();
     for (const [row, c] of await this.contracts((r, l) => { if (l) lent.add(r); return want.has(r); })) {

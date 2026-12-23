@@ -60,6 +60,8 @@ const both = (c: Change): c is Both => c.status === 'stayed';
       @if (busy(); as text) { <p class="small busy" role="status">{{ text() }}</p> }
       @else if (fail(); as why) {
         <div class="box" role="alert"><p><b>{{ why === 'gone' ? t('This save is not here any more, or it is not stored yet.') : t('This save could not be read.') }}</b></p><p>{{ t('Choose another save above.') }}</p></div>
+      } @else if (some(); as x) {
+        <div class="box"><p><b>{{ tn(x.of, { one: 'One other save could be of this career, but it could not be read.', other: 'Of {n} saves that could be of this career, {tried} were looked at, and none can be compared with this one.' }, { tried: x.tried }) }}</b></p><p>{{ t('Choose another save above.') }}</p></div>
       } @else if (alone()) {
         <div class="box"><p><b>{{ t('There is no second save of this career yet.') }}</b></p><p>{{ t('Save the game under a new name now and then, for example at the start of each season. Older copies count too.') }}</p></div>
       } @else {
@@ -114,6 +116,7 @@ export class HubProgress {
   protected readonly KEY = KEY;
   protected readonly STEP = STEP;
   protected readonly t = t;
+  protected readonly tn = tn;
   protected readonly w = w;
   private readonly page = inject(PAGE);
   private readonly account = inject(Account);
@@ -134,6 +137,7 @@ export class HubProgress {
   protected readonly busy = signal<(() => string) | null>(null);
   protected readonly fail = signal<Fail | null>(null);
   protected readonly alone = signal(false);
+  protected readonly some = signal<{ tried: number; of: number } | null>(null);      // no pair found, and not every save looked at
   protected readonly show = signal<Show>('all');
   protected readonly limit = signal(STEP);
   protected readonly at = signal<number | null>(null);
@@ -237,6 +241,7 @@ export class HubProgress {
   private begin(): Promise<void> {
     this.result.set(null);
     this.alone.set(false);
+    this.some.set(null);
     return this.doing(() => t('Reading your saves…'), async (here) => {
       const book = this.part.book, saves = await book.saves((n, of) => { if (here()) this.busy.set(() => t('Reading your saves: {n} of {of}', { n, of })); });
       if (!here()) return;
@@ -249,9 +254,10 @@ export class HubProgress {
       if (!here()) return;
       const pair = await book.start(own.path, this.mine);
       if (!here()) return;
-      this.older.set(pair?.older ?? '');
-      this.newer.set(pair?.newer ?? own.path);
-      if (!pair) { this.alone.set(true); return; }
+      const found = pair && 'older' in pair ? pair : null;
+      this.older.set(found?.older ?? '');
+      this.newer.set(found?.newer ?? own.path);
+      if (!found) { if (pair && 'of' in pair) this.some.set(pair); else this.alone.set(true); return; }
       await this.load(here);
       if (here()) this.folded.set(this.result()?.why === null);
     });
@@ -261,6 +267,7 @@ export class HubProgress {
     this.folded.set(false);
     this[which].set(this.value(e));
     this.alone.set(false);
+    this.some.set(null);
     if (this.older() && this.newer()) void this.doing(() => t('Reading the two saves…'), (here) => this.load(here));
   }
 

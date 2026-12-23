@@ -27,7 +27,7 @@ async function compare(olderList, newerList, scope = { club: 0 }) {
 
 test('the reader: the date, the managers, the lists, a number a person, the clubs', async () => {
   const r = await open();
-  assert.deepEqual(await r.peek(), { date: { year: 2001, month: 7, day: 14 }, managers: [{ place: 1, name: 'Test Boss', clubName: 'A Club' }] });
+  assert.deepEqual(await r.peek(), { date: { year: 2001, month: 7, day: 14 }, managers: [{ place: 1, name: 'Test Boss', clubName: 'A Club' }], people: 8 });
   const f = await r.facts();
   assert.deepEqual(f.managers, [{ place: 1, name: 'Test Boss', club: 0, list: [0, 3] }], 'a player taken off the list is not on it');
   assert.equal(f.who.length, 8);
@@ -100,6 +100,15 @@ test('a loaned player is his own club\'s, and of the squad he plays for', async 
   assert.deepEqual([came.status, came.from], ['joined', 0]);
 });
 
+test('a player record that a retired person still names is the youth player\'s too, whichever row comes later', async () => {
+  // The game gives the record (staff +0x61) of a retired player to a youth player of another row; the retired row keeps it.
+  const list = [...SQUAD, P('Old', 'Timer', { record: 0, club: 1, born: [1965, 5, 5] })], r = await open(list), f = await r.facts();
+  assert.deepEqual([f.pa[0], f.pa[5]], [190, 190]);
+  assert.ok(rowsOf(f, f, { club: 0 }).includes(0), 'he is in his squad');
+  const [young, old] = await r.people([0, 5]);
+  assert.deepEqual([young.name, young.age, young.attrs[0], old.name, old.age, old.attrs[0]], ['Alessandro Del Piero', 26, 12, 'Old Timer', 36, 12]);
+});
+
 test('a number given to a youth player is another person', async () => {
   // Ferrara retired, and the game gave his number, his potential and most of his attributes to a boy of the same club.
   const { fa, fb, list } = await compare(SQUAD, alter({ 4: { first: 'Marco', second: 'Rossi', born: [1984, 5, 6] } }));
@@ -157,16 +166,15 @@ test('squadReaderOf without workers reads in the page', async () => {
 
 // ---- The saves of the browser (squadbook.js) ----
 
-const withDate = async (bytes, y, m, d) => {   // the same save on another day: general.dat holds it, so the save is built with it
-  const { writeDate } = await import('../savedit.js'), g = Buffer.alloc(4007 + 8 * 79, 0);
-  bytes(g); writeDate(g, 0xf85, { year: y, month: m, day: d });
+const withDate = async (was, y, m, d) => {   // the same save on another day: general.dat holds it, so the save is built with it
+  const { writeDate } = await import('../savedit.js'), g = Buffer.from(was);
+  writeDate(g, 0xf85, { year: y, month: m, day: d });
   return g;
 };
 async function book(files, how = {}) {
   const blobs = new Map(), list = [], ended = [];
   for (const [name, players, date, more = {}] of files) {
-    const src = await SquadReader.open(await saveOf()), was = await src.whole('general.dat');
-    const general = await withDate((g) => g.set(was.subarray(0, g.length)), ...date);
+    const src = await SquadReader.open(await saveOf(players, more)), general = await withDate(await src.whole('general.dat'), ...date);
     blobs.set(`/user/${name}`, await saveOf(players, { replace: { 'general.dat': general }, ...more }));
     list.push(name);
   }
@@ -209,12 +217,44 @@ test('the book: the order of the two saves is by the game\'s date', async () => 
 });
 
 test('the book: a first choice of another career gives way to the next one', async () => {
-  const other = SQUAD.map((p) => ({ ...p, pa: p.pa + 5 }));
   const { b } = await book([...TWO, ['other.sav', other, [2001, 7, 1]]]);
   const got = await b.start('/user/new.sav');
   assert.equal(got.older, '/user/old.sav');
   const out = await b.compare('/user/other.sav', '/user/new.sav', { club: 0 });
   assert.deepEqual([out.why, out.list], ['career', null]);
+});
+
+// Saves of another game by the same manager: as many people and other potentials (other), or another number of people (more).
+const other = SQUAD.map((p) => ({ ...p, pa: p.pa + 5 })), more = [...other, P('One', 'More')];
+const near = (players, n, from = 1) => Array.from({ length: n }, (_, i) => [`o${from + i}.sav`, players, [2001, 6, 20 + from + i]]);
+
+test('the book: another number of people is another game, and costs no try', async () => {
+  const { b, reads } = await book([...near(more, 6), ...TWO]);
+  assert.deepEqual(await b.start('/user/new.sav'), { older: '/user/old.sav', newer: '/user/new.sav' });
+  assert.equal(reads.length, 2, 'only the two of the career are read');
+});
+
+test('the book: no second save only when every save that could be one was looked at', async () => {
+  assert.equal(await (await book([TWO[1], ...near(more, 5)])).b.start('/user/new.sav'), null);
+  assert.equal(await (await book([TWO[1], ...near(other, 3)])).b.start('/user/new.sav'), null, 'three looked at, and there are no more');
+  assert.deepEqual(await (await book([...near(other, 4), TWO[1], ['late.sav', SQUAD, [2001, 1, 1]]])).b.start('/user/new.sav'), { tried: 3, of: 5 });
+  const bad = await book([...TWO, ...near(other, 1)]);
+  bad.blobs.set('/user/old.sav', new Blob([new Uint8Array(100)]));
+  assert.deepEqual(await bad.b.start('/user/new.sav'), { tried: 1, of: 2 }, 'a damaged one could be of this career');
+});
+
+test('the book: a save too far apart is the pair when there is no better one, so that the page can say why', async () => {
+  const gone = SQUAD.map((p) => ({ ...p, second: `${p.second}x` }));
+  const { b } = await book([['far.sav', gone, [2001, 7, 1]], TWO[1]]);
+  assert.deepEqual(await b.start('/user/new.sav'), { older: '/user/far.sav', newer: '/user/new.sav' });
+  assert.equal((await (await book([['far.sav', gone, [2001, 7, 1]], ...TWO])).b.start('/user/new.sav')).older, '/user/old.sav');
+});
+
+test('the book: a save of the career by another manager comes after those of the same one', async () => {
+  const else_ = { managers: [{ first: 'Else', second: 'Who', club: 1 }] };
+  const { b } = await book([['else.sav', SQUAD, [2001, 7, 1], else_], TWO[1]]);
+  assert.equal((await b.start('/user/new.sav')).older, '/user/else.sav');
+  assert.equal((await (await book([['else.sav', SQUAD, [2001, 7, 1], else_], ...TWO])).b.start('/user/new.sav')).older, '/user/old.sav');
 });
 
 test('the book: a save that cannot be read says so and stops nothing', async () => {
