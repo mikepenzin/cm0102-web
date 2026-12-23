@@ -25,12 +25,30 @@ export const pageInfo = ({ width = 0, height = 0, memory = 0, touch = false, rel
   `${width}x${height}, ${memory ? `${memory} GB of memory` : 'memory not told'}${touch ? ', touch' : ''}, page ${release || 'not told'}`;
 const pageNow = (release) => pageInfo({ width: innerWidth, height: innerHeight, memory: navigator.deviceMemory, touch: matchMedia('(pointer: coarse)').matches, release: release() });
 
+// What the player wrote in a report that was not sent, kept in this browser for a month so that a reload does not lose it:
+// the box has it again when it opens. false: this browser keeps nothing (a private window, blocked storage).
+const DRAFT = 'cm0102-report-draft', DRAFT_MS = 30 * 86400e3;
+export function keepDraft(text, storage = globalThis.localStorage, now = Date.now()) {
+  try {
+    if (text.trim()) storage.setItem(DRAFT, JSON.stringify({ text, at: now })); else storage.removeItem(DRAFT);
+    return true;
+  } catch { return false; }
+}
+export function draftKept(storage = globalThis.localStorage, now = Date.now()) {
+  try {
+    const d = JSON.parse(storage.getItem(DRAFT));
+    if (typeof d?.text === 'string' && now - d.at < DRAFT_MS) return d.text.slice(0, 2000);
+    if (d) storage.removeItem(DRAFT);
+  } catch { /* none */ }
+  return '';
+}
+
 async function post(path, body) {
   const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
     body: JSON.stringify(body) });
   let j = {};
   try { j = await r.json(); } catch { /* no body */ }
-  if (!r.ok) throw j.error ? new Error(j.error) : Object.assign(new Error(`the server answered ${r.status}`), { key: 'the server answered {status}', vars: { status: r.status } });
+  if (!r.ok) throw j.error ? Object.assign(new Error(j.error), j.limit ? { limit: j.limit } : {}) : Object.assign(new Error(`the server answered ${r.status}`), { key: 'the server answered {status}', vars: { status: r.status } });
   return j;
 }
 
@@ -124,6 +142,7 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
       $('report-error').textContent = message ? t('The error: {message}', { message: typeof shown === 'function' ? shown() : message }) : '';
     };
     render();
+    if (!note.value) note.value = draftKept();
     $('report-error').hidden = !message;
     unsent = null;
     say(() => '');
@@ -131,6 +150,10 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
     setButton('send');
     openModal(dialog);
   }
+
+  draftKept();                               // one older than a month goes at the next visit
+  // Written after a report that was not sent: kept too.
+  note.oninput = () => { if (draftKept()) keepDraft(note.value); };
 
   sendBtn.onclick = async () => {
     if (sending) return;
@@ -155,6 +178,7 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
         sent = await post('/api/report/send', { ...who(), message: context.message, where: [context.where, pageNow(release)].filter(Boolean).join('; '), note: note.value,
           log: lines().slice(-REPORT_LOG_LINES).map((l) => String(l).slice(0, LINE_MAX)) });
         log(`page: report sent (${sent.key})`);
+        keepDraft('');
       }
       if (save && !sent.saves) {
         const name = save.name;
@@ -195,7 +219,12 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
       log(`page: report: ${err.message}`);
       const name = save?.name;
       const error = () => errorWords(err);
-      if (!sent) say(() => t('Nothing was sent: {error}. Try again in a moment.', { error: error() }), true);
+      const kept = !sent && keepDraft(note.value), wrote = Boolean(note.value.trim());
+      if (err.limit) {
+        say(() => [t('You sent {n} reports today, the most for one day, so this one was not sent.', { n: err.limit }),
+          !wrote ? t('Send it tomorrow.') : kept ? t('What you wrote is kept in this browser: open this box tomorrow and send it.')
+            : t('Copy what you wrote to keep it, and send it tomorrow.')].join(' '), true);
+      } else if (!sent) say(() => t('Nothing was sent: {error}. Try again in a moment.', { error: error() }), true);
       else if (!save) say(() => t('The log was sent, but the save was not: {error}. Send the save again, or download it in Saved games and send it another way.', { error: error() }), true);
       else if (save.uploaded) say(() => t('The log was sent, but {name} was not: {error}. Send the save again, or send the file another way.', { name, error: error() }), true);
       else say(() => t('The log was sent, but {name} was not: {error}. Send the save again, or download it in Saved games and send it another way.', { name, error: error() }), true);

@@ -3,7 +3,7 @@
 // again by then. Each hour, from the day: an account with cloud files and no Cloud Saves gets cloudend/<id>.json { seen, deleteAfter } and an
 //   email with the day (the two weeks start when the email is accepted; a failed send is tried again each hour and
 //   nothing is deleted meanwhile); a year ledger, a tactics record with no tactics, or careers the player removed from
-//   the diary, alone, are nothing to download: they go at the second look, with no email (review C95, C172); one with Cloud Saves again loses its record (kept); at deleteAfter, still without Cloud Saves,
+//   the diary, alone, are nothing to download: they go at the second look, with no email (review C95, C172); one with Cloud Saves again loses its record (kept; after a deletion too, so a second end is told and deleted like the first); at deleteAfter, still without Cloud Saves,
 //   its cloud files go (cloud.mjs dropCloudFiles: saves, data sets, tactics, background pictures, the diary's careers, the year ledger; a
 //   year ledger alone goes at the second look, an hour on, with no email). Players who stopped
 //   paying before the day get their two weeks from it.
@@ -67,12 +67,13 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
       const plan = await cloud.planOfSub(a.sub).catch(() => null);
       if (!plan) continue;
       if (plan.cloud) {                                   // Cloud Saves on (again): nothing to delete
-        if (rec && !rec.deleted) { await s3.delete(key); log(`cloudend: ${a.sub} has Cloud Saves again: its cloud saves stay`); }
+        // Also after a deletion (review C236): when these Cloud Saves end too, the account is told and gets two weeks again.
+        if (rec) { await s3.delete(key); log(`cloudend: ${a.sub} has Cloud Saves again${rec.deleted ? '' : ': its cloud saves stay'}`); }
         continue;
       }
       if (rec?.deleted) continue;
       const prize = await getJson(`prizes/${a.sub}.json`);
-      if (prize?.deleteAfter && !prize.kept) continue;    // the prize's own two weeks (draw.mjs)
+      if (prize?.deleteAfter && !prize.kept && !prize.deleted) continue;    // the prize's own two weeks (draw.mjs), until they are over
       // A prize under the rules of its draw (draw.mjs originalTerms): kept until keepUntil, or not decided yet (christmas.mjs drawHolds).
       if (drawHolds(prize, now())) continue;
       // After Christmas (christmas.mjs): cloud saves that came only through the Christmas week keep its warm rule. Not

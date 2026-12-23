@@ -254,3 +254,20 @@ test('Delete Account: the careers and their earlier backups are gone when it ans
     assert.doesNotMatch(s.logs.join('\n'), /Manager|Harbour|example\.com/, 'no name, club or email in the log');
   } finally { b.close(); }
 }));
+
+test('C237: a career that goes up while the account is deleted is emptied again after the account\'s record is gone', using({}, async (s) => {
+  const { deletionSteps, forgetAccount, forgetLeftovers } = await import('../server.mjs');
+  await s.put(keyOf('7', 1), career(1)); await s.put(keyOf('70', 1), career(1));
+  await s.cloud.dropCloudFiles('7', { backup: false });
+  await s.put(keyOf('7', 2), career(2));                                            // the late write
+  await s.s3.delete('accounts/7.json');
+  const steps = deletionSteps({ cloud: s.cloud });
+  assert.ok(steps.careers, 'the step exists');
+  await forgetAccount('7', steps, { s3: s.s3, log: () => {}, waits: [], exists: async () => false });
+  assert.deepEqual(await s.keys('careers/'), [keyOf('70', 1)], 'and only that account\'s');
+  // Left by a restart: taken up again.
+  await s.put(keyOf('7', 3), career(3));
+  await s.put('forget/7.json', { steps: ['careers'], gen: 'g1', at: new Date().toISOString() });
+  await forgetLeftovers(s.s3, steps, { exists: async () => false, log: () => {}, waits: [] });
+  assert.deepEqual([await s.keys('careers/7/'), await s.keys('forget/')], [[], []]);
+}));

@@ -105,6 +105,17 @@ or later (for `--os` and `--cpu`) and the npm registry, and installs again only 
 earlier stage (modules and stamp) and leaves the empty folder. npm skips an optional package whose integrity is bad
 silently; the stage's check for the `canvas-linux-x64-gnu` build is what catches it.
 
+**The Angular screens** (`web/app`; `web/README.md`, "Angular screens") are built by the stage too, on the machine that
+stages: `stage.mjs` runs `web/build-app.mjs` first (`npm ci` in `web/app` when its lock changed, then the build), and the
+scripts go into `stage/web/app/dist`, in the image's last layer. It needs Node.js 22.22.3 or later in 22, 24.15 or later in
+24, or 26 and later, and stops with a message on another one. `node -v` tells which one a Mac has. Without the built screens
+the stage stops. `cloud-deploy.sh` removes the packages after the stage (about 380 MB).
+
+**A fix that cannot wait while that build is broken:** `cloud-deploy.sh --no-app` or `release.sh --no-app`. Nothing of Angular
+is built; the screens the main site serves now go out again, as they are (`stage.mjs --live-app`). If it has none, or does not
+answer, the deploy goes without them and says so in capitals: a player who opens such a screen then reads that it could not be
+loaded. Repair the build and deploy again without the option.
+
 ## From a cloud session
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
@@ -183,7 +194,7 @@ unsure.
   server also refuses the sync's download of such a save (409 `newer`: the preview may send it after the list the sync
   planned from); Saved games has a **Download** beside each, the player's own copy as a `.sav` file (`?file=1`).
 - **Reports** of the preview carry `channel: 'preview'` and `game`; the admin page's Errors tab marks them Preview.
-- **No scheduled work there.** With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
+- **No scheduled work there** (an account's deletion is whole there all the same, the draw's and Christmas's files too: `web/README.md`, Accounts). With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
   move, so nothing is sent twice. The preview writes `preview/state.json` in the bucket at each start (its address,
   release and since when); the main site reads it.
 
@@ -249,7 +260,8 @@ guards (the second also the wait).
      CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
    ```
    `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
-   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app.
+   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app. `CM_REPORT_WEBHOOK` as on
+   the main app gives the notices of the preview's reports, and of a fixed error that came back, there too.
 3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
    would shut the other out):
    ```bash
@@ -375,7 +387,8 @@ off in Settings, Options, with no question (EU consent rules want the question);
 **A notice when a player sends a report.** Set a webhook and each report a player sends (Send to the developer) gives
 you a short message: the game's error, the browser, whether there is a note, the save's name and size, and a link to
 the admin page. The note, the log and the save stay on the server. It waits up to 90 seconds for the save, so one
-report is one message; at most 30 a day, then one that says more came.
+report is one message; at most 30 a day, then one that says more came. A fixed error that comes back in a version with
+the fix gives one too (once for an error and a version).
 
 ```bash
 fly secrets set CM_REPORT_WEBHOOK=<the webhook's URL>
