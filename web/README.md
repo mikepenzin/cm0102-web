@@ -1797,11 +1797,13 @@ Angular is fetched before the game runs.
   another, and `externalDependencies` in `web/app/angular.json` lists it. `test/app.test.js` checks both.
 - **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
   The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
-  made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
-  first one's dialog.
+  made at each opening and taken away when the dialog closes. Several can be there at once: one over another in a dialog of
+  its own, and closing it leads back to the one under it; or two in one dialog, each in its own `data-app` element. Opening
+  again in the same element replaces what was there.
 - **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
   tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
-  browser that cannot read the code. When trying again can help, the line has a Try again button, which opens the same
+  browser too old for it: one that cannot read the code, or one older than the screens are built for in which all files came
+  and the screen broke. When trying again can help, the line has a Try again button, which opens the same
   screen with the same data; the next opening tries again too. The files come by `fetch` before `import()`, because
   Safari never asks again for a script whose import failed. A part that a screen loads later by an `import()` of its own is
   not fetched first: in Safari, one that failed stays away until the page is loaded again.
