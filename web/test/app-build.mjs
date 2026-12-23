@@ -24,7 +24,7 @@ for (const [name, args] of [['dist', ''], ['dist-check', ' --check']]) {
   const inputs = Object.keys(JSON.parse(readFileSync(join(dir, 'browser-stats.json'), 'utf8')).inputs);
   check(`${name}: no module of the page is in the build`, inputs.length > 5 && !inputs.some((i) => /^(\.\.\/)+[^/]+\.js$|^\/|(^|\/)web\/[^/]+\.js$/.test(i)), inputs.filter((i) => i.startsWith('..')).join(' '));
   // The addresses a file imports: another file of the build, or a module of the page by its address.
-  const named = Object.entries(text).flatMap(([f, code]) => [...code.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([\w@./-]+)["']/g)].map((m) => [f, m[1]]));
+  const named = Object.entries(text).flatMap(([f, code]) => [...code.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'`]([\w@./-]+)["'`]/g)].map((m) => [f, m[1]]));
   const external = new Set(JSON.parse(readFileSync(join(APP, 'angular.json'), 'utf8')).projects.app.architect.build.options.externalDependencies);
   const lost = named.filter(([, to]) => !(to.startsWith('./') ? files.includes(to.slice(2)) : external.has(to)));
   check(`${name}: every import leads to a file of the build or a named module of the page`, lost.length === 0, lost.join(' '));
