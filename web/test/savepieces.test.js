@@ -370,6 +370,19 @@ test('a league of two tables a season: each half its own table, matches and titl
   // In January: one half so far. The title of 2001, before the game's first match, is not his.
   assert.deepEqual((await of({ ...halves({ pos: [2], titles: [[2002, YORK, LEEDS]], managers: [[2001, 349]] }), date: [2002, 10] })).map((s) => [s[1], s[4]]), [[2, false]]);
 });
+// Turkey's third level: a classification group's row has the first phase's results in it, but only its own count of matches.
+test('a second table that carries the first one\'s results: its matches are all of them, its goals counted once', async () => {
+  const LIG = 82, side = (y, list) => list.map(([club, pos, ...row]) => [y, LIG, club, pos, ...row]);
+  const one = spec({ comps: [...COMPS, [LIG, 'Second League Category B']], date: [2002, 200], managers: [{ first: 'Tom', second: 'Hartley', club: LEEDS, finishes: [[2001, 342, LEEDS, LIG, 2], [2002, 138, LEEDS, LIG, 1]] }],
+    tables: [...side(2001, [[LEEDS, 2, 2, 1, 0, 1, 3, 2, 3], [DERBY, 1, 2, 1, 1, 0, 4, 2, 4], [YORK, 3, 2, 0, 1, 1, 1, 4, 1]]), ...side(2001, [[LEEDS, 1, 2, 3, 0, 1, 8, 3, 9], [DERBY, 2, 2, 2, 1, 1, 6, 5, 7], [YORK, 3, 2, 0, 2, 2, 2, 8, 2]])],
+    matches: [[LIG, LEEDS, DERBY, 3, 0, 2001, 250], [LIG, YORK, LEEDS, 2, 0, 2001, 300], [LIG, LEEDS, YORK, 3, 1, 2002, 60], [LIG, DERBY, LEEDS, 0, 2, 2002, 100]],
+    players: [{ first: 'A', second: 'B', records: [[2001, LEEDS, 2, 4, 8, 30, 1]] }] });
+  const { r, look } = await read(await builtSave(one)), p = look.places[0];
+  assert.deepEqual(p.seasons.map((s) => [s.half, s.lg.slice(0, 5)]), [[1, [2, 1, 0, 1, 3]], [2, [4, 3, 0, 1, 8]]]);
+  const { people } = await r.read(p.seasons.map((s) => ({ place: p.place, key: keyOf(s.y, s.mark) })));
+  assert.deepEqual(people.map((x) => [x.ppl.all, x.ppl.done]), [[8, 1], [8, 1]]);
+});
+
 test('a league of two tables a season: which half it is, and the goals of both for the players (C268)', async () => {
   const one = halves({ pos: [3, 1], titles: [[2002, YORK, BURY], [2002, LEEDS, YORK]] });
   one.players = [{ first: 'A', second: 'B', records: [[2001, LEEDS, 2, 8, 12, 60, 1]] }];

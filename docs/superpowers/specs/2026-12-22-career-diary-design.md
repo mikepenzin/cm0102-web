@@ -834,6 +834,10 @@ splits inside a slice, names of functions not listed here.
     under the conditions of point 19 (C266). In any other league, a place of the autumn that the final table doesn't have
     gives no season. The leagues that split in the game's 2001/02 (Scotland, Finland) or by the Bosman Edition's runtime
     rules keep one table and finish once, at the end.
+23. **Two phases as two halves.** Turkey's third level plays groups of ten to December, then a group of the best ten and five
+    of eight. Both phases have a table and a finish, so they are read as two halves, and the title is the second one's. The
+    rows of the groups of eight carry the first phase's results but count only their own 14 matches: the reader gives the
+    matches of the results in the row, and counts the goals once.
 
 ## Found on the way (today's features, not part of this work)
 

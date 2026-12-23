@@ -187,6 +187,9 @@ async function fixtureFiles(file, open, record, how) {
 
 const id = (place, key) => `${place}|${key}`;
 
+// A second table can have the first one's results in its rows, with the count of its own matches only (Turkey's third level).
+const carries = (r) => r.w + r.d + r.l > r.p, playedOf = (r) => Math.max(r.p, r.w + r.d + r.l);
+
 // The nations with a league that plays on in the spring after a first phase with finishes of its own.
 const PHASED = new Set(['Poland']);
 
@@ -363,7 +366,7 @@ export class SaveReader {
         s.table = table;
         s.mark = seasonMark({ fin: s.fin, club: s.club, comp: s.comp, pos: s.pos, table });
         s.key = keyOf(s.y, s.mark);
-        s.lg = own ? [own.p, own.w, own.d, own.l, own.gf, own.ga, own.pts] : null;
+        s.lg = own ? [playedOf(own), own.w, own.d, own.l, own.gf, own.ga, own.pts] : null;
         s.whole = own?.pos === s.pos && table.every((_, k) => places.has(k + 1) || k + 1 > table.at(-1).pos);
         s.over = this.g >= s.to;
         const title = this.rowsWon.find((r) => r.first === s.club && r.comp === s.comp && r.year === (s.half ? s.y + 1 : s.fin[0]));
@@ -374,8 +377,12 @@ export class SaveReader {
         s.doubt = Boolean(title) && !s.half && autumn && s.y <= start && !(s.pos === 1 && table.some((r) => r.pos === 2 && r.club === title.second));
         s.champ = Boolean(title) && !s.doubt && (!s.half || (all2 ? s.pos === 1 : s.half === 2 && wholeYear));
         // The season's players' records hold both halves: all the goals they can add up to, and when they are put away.
-        const both = (f) => (s.half ? (two ? tables.reduce((n, t2) => n + (t2.find((r) => r.club === s.club)?.[f] ?? NaN), 0) : NaN) : own ? own[f] : NaN);
-        s.goals = both('gf'); s.games = both('p');
+        const both = (f) => {
+          if (!s.half) return own ? f(own) : NaN;
+          const [a, z] = tables.map((t2) => t2.find((x) => x.club === s.club));
+          return a && z ? (carries(z) ? f(z) : f(a) + f(z)) : NaN;
+        };
+        s.goals = both((x) => x.gf); s.games = both(playedOf);
         s.ends = s.half ? at(s.y + 1, SEASON_DAY) : s.to;
         s.late = autumn && s.y <= start ? at(s.y + 1, SEASON_DAY) : s.ends;     // perhaps a half
         // A second finish of the same time at the club: its matches begin where the first one's season ends.
