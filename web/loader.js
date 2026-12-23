@@ -13,7 +13,7 @@ import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOn
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
+import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
@@ -37,7 +37,7 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
-import { createKeeper, keptHtml, storageOpens } from './notkept.js';
+import { createKeeper, keepAsk, keptHtml, storageOpens } from './notkept.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
@@ -1371,17 +1371,6 @@ async function pruneCache(cache, files) {
   for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
 }
 
-// Asks the browser to keep this site's storage (saves and game files) when the disk runs low.
-async function keepStorage() {
-  try {
-    if (!navigator.storage?.persist) return 'unknown';
-    if (await navigator.storage.persisted() || await navigator.storage.persist()) return 'kept';
-    return 'may be cleared when the disk is nearly full';
-  } catch {
-    return 'unknown';
-  }
-}
-
 // Every listed file, from the cache or the server, read as a stream so the bar moves inside the large ones
 // (language.ldb is 195 MB). counts.cached and counts.fetched get the bytes of each kind.
 // A game file that did not come (the connection dropped, the transfer was cut short, the server failed) is asked for
@@ -1796,13 +1785,20 @@ function storeFolder(FS) {
   return new Promise((done) => FS.syncfs(false, (err) => { if (!err) folderHas = was; done(err || null); }));
 }
 
+// The browser's promise to keep the storage (notkept.js keepAsk), and what Help and Saved games say of it.
+const inFullScreen = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+const storagePromise = keepAsk({ asks: isFirefox(), inFull: inFullScreen,
+  onLeave: (f) => { document.addEventListener('fullscreenchange', function left() { if (inFullScreen()) return; document.removeEventListener('fullscreenchange', left); f(); }); },
+  onAnswer: (kept) => { log(`page: browser storage ${kept}, answered later`); setStorageKept(kept); drawStorageLine(); savesRedraw?.(); } });
+const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(false, t)}`; };
+
 // The saves this browser has kept, and the ones it has not (notkept.js; web/README.md, "Saves the browser does not
 // keep"): "Saved in this browser" only once the write went through, else the card with the download.
 const keeper = createKeeper({
   saves: () => (window.Module?.FS ? listSaves(window.Module.FS).saves : []),
   stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
   inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
-  onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); },
+  onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); },
   onChange: () => drawNotKept(),
 });
 // A write of the user folder ended. With the vault on, the saves are the vault's: its rounds say how they stand.
@@ -3324,7 +3320,7 @@ async function start() {
   await testSiteNote(info);
   if (navigator.serviceWorker && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
-  const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);
+  const [have, kept] = await Promise.all([cachedBytes(cache, info.files), storagePromise.start()]);
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
   // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
@@ -3333,8 +3329,8 @@ async function start() {
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });
-  $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(false, t)}`;
-  onLanguage(() => { $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(false, t)}`; });
+  drawStorageLine();
+  onLanguage(drawStorageLine);
   const toGet = info.totalBytes - have;
   const hintItem = () => (iphoneHint
     ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
