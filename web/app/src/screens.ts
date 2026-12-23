@@ -6,5 +6,6 @@ import { EXTRA } from './extra';
 export type Screens = Record<string, () => Promise<Type<unknown>>>;
 
 export const SCREENS: Screens = {
+  careers: () => import('./careers/careers').then((m) => m.Careers),
   ...EXTRA,
 };

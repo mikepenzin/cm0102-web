@@ -53,6 +53,12 @@ export function seasonMark({ fin, club, comp, pos, table }) {
     .map((r) => [r.club, r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts].join(','));
   return sha([fin[0], fin[1], club, comp, pos, ...rows].join('|')).slice(0, 32);
 }
+// Whether a season's mark is its last one: its final table is in the save (whole, or once it is over the club's row). The game writes the finish with the
+// league's last round, but the table only when every later stage is over (0x6849aa to 0x6849fa: Argentina's December in
+// May, others after the play-offs): between them the mark would be another, and the career there twice (C276). A table
+// that has not come by 1 October of the next year never comes (Poland's second division): the league has begun its new
+// season (by 1 August, 0x5d5bc8), and it holds nobody's career up. g: the save's date.
+export const settled = (s, g) => s.whole || (s.over && (Boolean(s.lg) || g >= (s.y + 1) * 1000 + 273));
 export const careerId = (place, firstMark) => sha(`${place}|${firstMark}`).slice(0, 24);
 export const keyOf = (y, mark) => `${y}.${mark.slice(0, 8)}`;
 // What tells two endings of a season apart: the club's played matches in it, [[year, day, comp, home, away, home goals,
@@ -216,7 +222,7 @@ export function mergeCareers(a, b) {
 // stays as it is.
 export function addLook(rec, looked, { at, day }) {
   if (rec && (isRemoved(rec) || isNewer(rec))) return { rec, added: 0 };
-  const stop = looked.seasons.findIndex((s) => !s.whole && !s.over), seasons = stop < 0 ? looked.seasons : looked.seasons.slice(0, stop);
+  const stop = looked.seasons.findIndex((s) => !settled(s, looked.g)), seasons = stop < 0 ? looked.seasons : looked.seasons.slice(0, stop);
   if (!seasons.length) return { rec, added: 0 };
   const out = structuredClone(rec) ?? { v: VERSION, id: careerId(looked.place, seasons[0].mark), place: looked.place, life: 0, gone: 0, name: '', seen: 0, s: {}, n: {}, tips: {} };
   const keys = seasons.map((s) => keyOf(s.y, s.mark)), rs = seasons.map((s) => (s.over && s.res ? s.rk : undefined));
@@ -277,7 +283,7 @@ export const bringBack = (rec, now) => (isRemoved(rec) && !isNewer(rec) ? { v: r
 
 // ---- What the screens show ----
 
-const seasonName = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+export const seasonName = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
 // The seasons up to this one, the first of them first.
 export function pathTo(rec, tip) {
   const out = [];
@@ -352,7 +358,7 @@ export function careerView(rec, chosen = null) {
   const [shown] = versionsOf(rec, chosen), path = shown?.path ?? [];
   const totals = { seasons: path.length, known: 0, titles: 0, cups: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
   const seasons = [], strip = [], wants = [], players = new Map(), counted = new Set();
-  const incomplete = [], unread = [], early = [];
+  const incomplete = [], unread = [], early = [], firsts = new Set();      // firsts: the first halves whose results are known
   // From when a save can have all of a season's players (a date as a save's g): the summer after it, or the new year where
   // the league is of the calendar year. The first autumn finish of all may be a half, not known yet.
   const putAway = (s) => (s.fin[0] > s.y || s.h || path.some((k) => rec.s[k].comp[0] === s.comp[0] && rec.s[k].h)
@@ -376,7 +382,8 @@ export function careerView(rec, chosen = null) {
     if (r.res) {
       const [w, d, l, gf, ga] = r.res.rec;
       if (sure && cups && !totals.cups) milestones.push({ kind: 'cup' });
-      totals.known++; totals.cups += cups;
+      if (half(s, 2)) firsts.add(`${s.club[0]}|${s.y}`); else if (!half(s, 1) || firsts.has(`${s.club[0]}|${s.y}`)) totals.known++;      // two halves: once both are
+      totals.cups += cups;
       totals.wins += w; totals.draws += d; totals.losses += l; totals.gf += gf; totals.ga += ga;
       if (sure) {
         for (const n of crossed(TROPHIES, before.trophies, totals.titles + totals.cups)) milestones.push({ kind: 'trophies', n });

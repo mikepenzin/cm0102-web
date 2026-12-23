@@ -13,7 +13,7 @@
 //   looks, and never while the game saves (C229). A read that never answers is ended, so the ledger's turn comes.
 // - A career of a newer page is kept as it came (newer), beside what this page knows (rec), and is never sent (C246).
 import { addLook, addPeople, bringBack, careerId, careerView, cleanCareer, cleanNote, findCareer, isNewer, isRemoved, keyOf, MAX_CAREERS,
-  mergeCareers, pathTo, removeCareer, sameCareer, sameFacts, setNote, settleNote, VERSION, versionsOf } from './diary.js';
+  mergeCareers, pathTo, removeCareer, sameCareer, sameFacts, seasonName, setNote, settled, settleNote, VERSION, versionsOf } from './diary.js';
 import { createDiaryStore } from './diarystore.js';
 import { lookQueue } from './lookqueue.js';
 import { listSaves, readBlob as readBlobOf, storedBlob as storedBlobOf } from './saves.js';
@@ -25,10 +25,13 @@ const PHONE_READS_RESULTS = false;
 export const LOOK_AFTER_MS = 45000;       // after the start and after a save
 const BETWEEN_MS = 5000;                  // between two saves
 const SEASONS_AT_ONCE = 10;               // of a career's players: the memory is the same for one or ten (docs/research/)
+const KEEP_LIMIT_MS = 20000;              // how long Delete of a save waits for its career to be read
+const DRAFT_LENGTH = 20000;               // of a note being written; the box takes no more (note.ts)
 const ASK_SAVING_MS = 250, WAITS = 150, READ_LIMIT_MS = 5 * 60000, SEND_AFTER_MS = 3000, TIMEOUT_MS = 30000, GETS = 6;
 
 const dayOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const no = (why, more = {}) => Object.assign(new Error(`career diary: ${why}`), { why, ...more });
+const isFull = (e) => e?.name === 'QuotaExceededError';         // the browser has no room left for this site
 const sigOf = (f) => `${f.size}:${+f.mtime}`;
 
 // ---- What is kept of a career: { rec, etag, rev, sent, newer } ----
@@ -56,11 +59,13 @@ const changed = (e, rec) => ({ etag: null, sent: 0, ...e, rec, rev: (e?.rev ?? 0
 export function createDiary({ FS, dir, log = () => {}, saving = () => false, phone = () => false, running = () => false, allowed = () => true,
   now = () => Date.now(), wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), setTimer = setTimeout, clearTimer = clearTimeout,
   every = setInterval, stopEvery = clearInterval, fetch = globalThis.fetch.bind(globalThis), queue = lookQueue, store = createDiaryStore({ log }), openReader = readerOf,
-  readBlob = readBlobOf, storedBlob = storedBlobOf, channel = null } = {}) {
+  readBlob = readBlobOf, storedBlob = storedBlobOf, channel = null, view: viewCareer = careerView } = {}) {
   let account, who = null, epoch = 0, entries = new Map(), looked = {}, drafts = new Map();
   let cloudOn = false, cloud = 'off', since = null, stuck = null, tooBig = false, reading = null, errors = [], timer = null, sendTimer = null;
   let known = () => {}, loaded = new Promise((r) => { known = r; }), looking = Promise.resolve(), syncing = null, syncAgain = false;
   const ears = new Set(), views = new WeakMap(), tried = new Set(), reads = new Map(), notWritten = new Map();
+  const lost = new Map();                                        // a draft whose last write failed: 'full' (no room left) or 'failed'
+  const bringing = new Map();                                    // a career being brought back, until its first season is there: its saves
   let run = null;                                                // the looks under way: { done, of }
   const missed = new Map();                                      // a save whose look failed for now: it counts as looked at until it changes
   const emit = () => { for (const fn of [...ears]) { try { fn(); } catch (e) { log(`page: career diary: a screen: ${e?.message ?? e}`); } } };
@@ -146,7 +151,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
   }
   // A place of a read save into its career: { id, tip }, or { full } when there is no room for it, or null.
   async function keepPlace(p, at) {
-    for (const s of p.seasons) if (s.over && !s.whole) log(`page: career diary: a season kept with a gap in its table (league ${s.comp[0]}, ${s.y})`);
+    for (const s of p.seasons) if (!s.whole && settled(s, p.g)) log(`page: career diary: a season kept with a gap in its table (league ${s.comp[0]}, ${s.y})`);
     if (!p.seasons.length) return null;
     const fresh = careerId(p.place, p.seasons[0].mark), keys = p.seasons.map((s) => keyOf(s.y, s.mark));
     for (const id of new Set([findCareer(known2(), p)?.id ?? fresh, fresh])) {
@@ -412,14 +417,18 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     if (!rec || isRemoved(rec)) return null;
     const chosen = tip ?? looked.chosen?.[id] ?? null, kept = views.get(rec);
     if (kept?.chosen === chosen) return kept.view;
-    const view = careerView(rec, chosen);
+    const view = viewCareer(rec, chosen);
     views.set(rec, { chosen, view });
     return view;
   }
   const row = (id, v, here) => ({ id, name: v.name, at: v.seen, newer: v.newer, clubs: v.clubs, strip: v.strip, totals: v.totals,
     save: (here.find((s) => s.tip === v.tip) ?? here[0])?.name ?? null,
     // Players never read, or read before the game had put them all away (C267): a save here has more of them.
-    needsPeople: v.wants.some((w) => w.people && here.some((s) => s.path.includes(w.key) && (!w.read || (s.g > w.read && s.g >= w.from)))) });
+    needsPeople: v.wants.some((w) => w.people && here.some((s) => more(s, w))),
+    needsResults: v.seasons.some((s) => s.results?.unread && here.some((h) => h.path.includes(s.key) && !tried.has(`${h.name}|${h.sig}|${s.key}`))),
+    // The seasons whose players no save here has yet: the game puts them away in the summer.
+    early: v.wants.filter((w) => w.people && here.some((s) => s.path.includes(w.key)) && !here.some((s) => more(s, w))).map((w) => w.year) });
+  const more = (s, w) => s.path.includes(w.key) && (w.read ? s.g > w.read && s.g >= w.from : !tried.has(`${s.name}|${s.sig}|${w.key}`));
   const noteOf = (id, key) => entries.get(id)?.rec?.n?.[key];
   // The career this device may change, inside its transaction.
   const mineOf = (entry) => {
@@ -437,7 +446,12 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     while (notWritten.get(k) === w && w.next) {
       const { value, at } = w.next;
       w.next = null;
-      try { await store.change(at, id, () => ({ drafts: { [key]: value } })); } catch (e) { log(`page: career diary: a note being written is not kept: ${e?.name ?? 'error'}`); }
+      const was = lost.get(k);
+      try { await store.change(at, id, () => ({ drafts: { [key]: value } })); if (at === who) lost.delete(k); } catch (e) {
+        log(`page: career diary: a note being written is not kept: ${e?.name ?? 'error'}`);
+        if (at === who) lost.set(k, isFull(e) ? 'full' : 'failed');
+      }
+      if (lost.get(k) !== was) emit();
     }
     if (notWritten.get(k) === w) notWritten.delete(k);
   }
@@ -461,11 +475,32 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       });
     } catch (e) {
       if (mine === epoch && was && drafts.get(k) === was) draft(id, key, was);
-      throw e.why ? e : no('notKept', { cause: e });
+      throw e.why ? e : no(isFull(e) ? 'noRoom' : 'notKept', { cause: e });
     }
     const typed = mine === epoch ? drafts.get(k) : null;
     if (typed && typed === was) drafts.delete(k); else if (typed) draft(id, key, { ...typed, base: noteOf(id, key)?.at ?? 0 });      // typed on meanwhile
     emit();
+  }
+
+  // Back to before the first setAccount: nothing is shown, read or written until the page says whose diary it is.
+  function nobodys() {
+    epoch++;
+    for (const t of [timer, sendTimer]) if (t) clearTimer(t);
+    timer = sendTimer = null;
+    account = undefined; who = null; cloudOn = false; cloud = 'off';
+    entries = new Map(); looked = {}; drafts = new Map(); lost.clear(); notWritten.clear(); bringing.clear();
+    loaded = new Promise((r) => { known = r; });
+    emit();
+  }
+  // What only this save has of a career in it, by the seasons: { part: not read yet, early: whose players the game has not
+  // put away yet }. Another save of the same career keeps a season's results if it has it, its players if it is no older.
+  function goesWith(name, { id, tip }) {
+    const rec = entries.get(id)?.rec;
+    if (!rec || entries.get(id).newer || isRemoved(rec)) return { part: [], early: [] };
+    const all = savesOf(id, rec), mine = all.find((s) => s.name === name && s.tip === tip), view = careerView(rec, tip);
+    const only = view.wants.filter((w) => mine?.path.includes(w.key) && !all.some((s) => s.name !== name && s.path.includes(w.key) && (!w.people || s.g >= mine.g)));
+    const left = new Set(toRead(id, tip).flatMap((x) => x.keys));
+    return { part: only.filter((w) => left.has(w.key)), early: only.filter((w) => !left.has(w.key) && w.people) };
   }
 
   const diary = {
@@ -478,7 +513,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       if (id !== account) {
         epoch++;
         account = id; who = id ?? 'guest';
-        entries = new Map(); looked = {}; drafts = new Map(); errors = []; stuck = null; tooBig = false; reading = null; run = null; missed.clear(); tried.clear(); reads.clear(); notWritten.clear();
+        entries = new Map(); looked = {}; drafts = new Map(); errors = []; stuck = null; tooBig = false; reading = null; run = null; missed.clear(); tried.clear(); reads.clear(); notWritten.clear(); lost.clear(); bringing.clear();
         for (const t of [timer, sendTimer]) if (t) clearTimer(t);
         timer = sendTimer = null;
         const mine = epoch, begun = load(mine).catch((e) => log(`page: career diary: not read: ${e?.message ?? e}`));
@@ -494,41 +529,39 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     // A look at once (the screen opened), and what the account has.
     refresh() { return looks().then(() => (cloudOn && cloud === 'behind' ? sync() : null)); },
     sync,
-    // This account was deleted here: its diary goes from this browser too.
-    async forget() {
-      const w = who;
-      epoch++;
-      for (const t of [timer, sendTimer]) if (t) clearTimer(t);
-      timer = sendTimer = null;
-      cloudOn = false; cloud = 'off'; entries = new Map(); looked = {}; drafts = new Map(); notWritten.clear();
-      await store.clear(w);
-      channel?.postMessage?.(w);
-      emit();
-    },
+    // This account was deleted here: the diary holds, reads and writes nothing of it any more. What the browser keeps goes
+    // with eraseDiary (diarystore.js), which notes what it could not erase (C318).
+    forget: nobodys,
 
-    list() {
-      return [...entries.keys()].map((id) => {
-        const v = viewOf(id, null);
-        return v && { ...row(id, v, savesOf(id, shown(entries.get(id)))), versions: versionsOf(shown(entries.get(id))).length };
-      }).filter(Boolean).sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
+    // The careers, last played first: their ids at once; row(id): what the list shows of one, worked out when it is asked
+    // for (forty at once hold a phone up). One without a season yet is being brought back, and is no career until then.
+    ids() {
+      return [...entries].map(([id, e]) => [id, shown(e)]).filter(([, rec]) => rec && !isRemoved(rec) && Object.keys(rec.s).length)
+        .sort(([a, x], [b, y]) => y.seen - x.seen || (a < b ? -1 : 1)).map(([id]) => id);
     },
+    row(id) {
+      const v = viewOf(id, null), rec = shown(entries.get(id));
+      return { ...row(id, v, savesOf(id, rec)), versions: versionsOf(rec).length };
+    },
+    list: () => diary.ids().map(diary.row),
     career(id, tip = null) {
       const v = viewOf(id, tip);
-      if (!v) return null;
+      if (!v?.strip.length) return null;                        // or without a season yet: it is being brought back
       const rec = shown(entries.get(id)), here = savesOf(id, rec);
       const versions = versionsOf(rec, tip ?? looked.chosen?.[id] ?? null).map((x) => {
         const s = rec.s[x.tip];
-        return { tip: x.tip, label: v.tip === x.tip ? v.seasons[0].label : careerView(rec, x.tip).seasons[0].label, club: s.club[1], seasons: x.path.length,
+        const of = v.tip === x.tip ? v : careerView(rec, x.tip);
+        return { tip: x.tip, label: of.seasons[0].label, half: s.h ?? null, club: s.club[1], seasons: of.totals.seasons,
           save: here.find((h) => h.tip === x.tip)?.name ?? null, shown: x.tip === v.tip };
       });
       const path = pathTo(rec, v.tip);
       const seasons = v.seasons.map((s) => {
         if (s.gap) return s;
         const save = (here.find((h) => h.tip === v.tip && h.path.includes(s.key)) ?? here.find((h) => h.path.includes(s.key)))?.name ?? null;
-        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year);
-        // Season review shows one season a year, the first that finished (career.js seasons).
-        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year } : null,
-          draft: d ? { t: d.t, stale: d.base !== (rec.n[s.key]?.at ?? 0) } : null };
+        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year && rec.s[k].club[0] === s.club.id && (s.half !== 2 || rec.s[k].h === 2));
+        // Season review shows a club's first finish of a year, and both halves of a season (career.js seasons).
+        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year, club: s.club.id, half: s.half } : null,
+          draft: d ? { t: d.t, stale: d.base !== (rec.n[s.key]?.at ?? 0), ...(lost.has(`${id}/${s.key}`) ? { lost: lost.get(`${id}/${s.key}`) } : {}) } : null };
       });
       return { ...row(id, v, here), tip: v.tip, versions, seasons, hall: v.hall, best: v.best };
     },
@@ -545,7 +578,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     },
 
     setDraft(id, key, text) {
-      const at = noteOf(id, key), have = drafts.get(`${id}/${key}`), t = typeof text === 'string' ? text.slice(0, 4000) : null;
+      const at = noteOf(id, key), have = drafts.get(`${id}/${key}`), t = typeof text === 'string' ? text.slice(0, DRAFT_LENGTH) : null;
       const same = t === null || cleanNote(t) === (at?.t ?? '');
       if (same && !have && !notWritten.has(`${id}/${key}`)) return;
       draft(id, key, same ? null : { t, at: now(), base: have?.base ?? at?.at ?? 0 });
@@ -562,18 +595,67 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       stuck = null; tooBig = false;
       emit();
     },
+    // The careers removed here that a save still has, and those being brought back.
     removed() {
-      return [...entries].filter(([, e]) => isRemoved(shown(e)) && !e.newer).map(([id]) => ({ id, saves: savesOf(id, null).map((s) => s.name) })).filter((x) => x.saves.length);
+      return [...entries].filter(([id, e]) => !bringing.has(id) && isRemoved(shown(e)) && !e.newer).map(([id]) => ({ id, saves: savesOf(id, null).map((s) => s.name) }))
+        .concat([...bringing].map(([id, names]) => ({ id, saves: names }))).filter((x) => x.saves.length).sort((a, b) => (a.id < b.id ? -1 : 1));
     },
+    // Its seasons come from its save again. When that can't be read, the career stays removed (C316).
     async bringBack(id) {
       await loaded;
-      const names = savesOf(id, null).map((s) => s.name);
-      await change(id, ({ entry, looked: l }) => {
-        if (entry?.newer) throw no('newer');
-        if (!entry?.rec || !isRemoved(entry.rec)) throw no('gone');
-        return { entry: changed(entry, bringBack(entry.rec, now())), looked: unmarked(l, id) };
-      });
-      await looks(names);
+      const mine = epoch, names = savesOf(id, null).map((s) => s.name);
+      let was = null;
+      if (names.length) bringing.set(id, names);
+      try {
+        await change(id, ({ entry, looked: l }) => {
+          if (entry?.newer) throw no('newer');
+          if (!entry?.rec || !isRemoved(entry.rec)) throw no('gone');
+          was = { rec: entry.rec, saves: l.saves };
+          return { entry: changed(entry, bringBack(entry.rec, now())), looked: unmarked(l, id) };
+        });
+        await looks(names);
+        if (mine !== epoch || Object.keys(entries.get(id)?.rec?.s ?? {}).length) return;
+        const bad = errors.find((e) => names.includes(e.save));
+        await change(id, ({ entry, looked: l }) => {
+          if (!entry?.rec || entry.newer || isRemoved(entry.rec) || Object.keys(entry.rec.s).length) return null;
+          const marks = Object.fromEntries(names.filter((n) => was.saves?.[n]).map((n) => [n, was.saves[n]]));
+          return { entry: changed(entry, removeCareer({ ...entry.rec, keys: was.rec.keys }, now())), looked: { ...l, saves: { ...l.saves, ...marks } } };
+        });
+        throw bad ? no('unreadable', { save: bad.save }) : no('saving');
+      } finally { bringing.delete(id); emit(); }
+    },
+    // Delete of a save (C314): its careers are read whole into the diary first, as opening them there does, unless a phone
+    // runs the game (its memory: the player is asked in Careers). Then what would still go with the save:
+    // 'none': no career of it is kept here (no finished season, removed, or not this player's to have); 'whole': all is
+    // kept; 'early': all but the players of the seasons named, which the game puts away in the summer; 'part': n seasons
+    // whose results or players are not read; 'unread': the save changed and was not looked at since; 'bad': it can't be
+    // read; 'full': the diary has no room for all of it.
+    async keepWhole(name) {
+      const f = () => files().find((x) => x.name === name), mark = () => { const m = saves()[name], x = f(); return m && x && m.sig === sigOf(x) ? m : null; };
+      if (!allowed() || who === null || !f()) return { state: 'none' };
+      const stop = new AbortController(), mine = epoch;
+      let bad = false;
+      const work = (async () => {
+        await loaded;
+        if (!mark()) await looks([name]);
+        if (diary.mustAsk()) return;
+        for (const c of mark()?.careers ?? []) {
+          if (stop.signal.aborted) return;
+          try { await diary.readPeople(c.id, c.tip, { signal: stop.signal }); } catch (e) { bad ||= e.why === 'unreadable' && e.save === name; }
+        }
+      })().catch((e) => log(`page: career diary: before a delete: ${e?.message ?? e}`));
+      let limit = null;
+      await Promise.race([work, saving() ? null : new Promise((r) => { limit = setTimer(r, KEEP_LIMIT_MS); })]);
+      clearTimer(limit);
+      stop.abort();
+      if (mine !== epoch) return { state: 'none' };
+      const m = mark();
+      if (bad || m?.bad || errors.some((e) => e.save === name)) return { state: 'bad' };
+      if (!m) return { state: 'unread' };
+      if (m.full) return { state: 'full' };
+      const here = m.careers.filter((c) => c.tip && entries.get(c.id)?.rec && !isRemoved(entries.get(c.id).rec)), goes = here.map((c) => goesWith(name, c));
+      const part = goes.reduce((n, g) => n + g.part.length, 0), years = [...new Set(goes.flatMap((g) => g.early.map((w) => w.year)))].sort((a, b) => a - b);
+      return !here.length ? { state: 'none' } : part ? { state: 'part', n: part } : years.length ? { state: 'early', seasons: years.map(seasonName) } : { state: 'whole' };
     },
     status: () => ({ kept: store.kept, cloud, since, looking: lookingNow(), reading: reading && { ...reading }, errors: [...errors],
       full: stuck ?? (tooBig ? 'career' : null) ?? Object.values(saves()).find((m) => m.full)?.full ?? null }),
@@ -581,6 +663,6 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     get idle() { return Promise.all([looking, syncing]).then(() => queue.idle); },
   };
   // Another tab of the page changed the same diary.
-  if (channel) channel.onmessage = ({ data }) => { if (data === who && who) { const mine = epoch; loaded = loaded.then(() => { const typed = [...notWritten.keys()].map((k) => [k, drafts.get(k)]); return load(mine).then(() => { if (mine === epoch) for (const [k, v] of typed) if (v) drafts.set(k, v); }); }).then(emit, () => {}); } };
+  if (channel) channel.onmessage = ({ data }) => { if (data?.gone && data.gone === who) nobodys(); else if (data === who && who) { const mine = epoch; loaded = loaded.then(() => { const typed = [...notWritten.keys()].map((k) => [k, drafts.get(k)]); return load(mine).then(() => { if (mine === epoch) for (const [k, v] of typed) if (v) drafts.set(k, v); }); }).then(emit, () => {}); } };
   return diary;
 }
