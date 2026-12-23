@@ -18,6 +18,8 @@ const dialog = (id) => `
     <div class="row dlg-foot"><span class="spacer"></span><button id="${id}-close" onclick="this.closest('dialog').close()">Close</button></div>
   </dialog>`;
 const withDialogs = (html) => html
+  .replace('<button type="button" role="tab" id="editor-tab-ownclub"', '<button type="button" role="tab" id="editor-tab-sample" data-pane="sample" data-screen="hub-sample" aria-selected="false" aria-controls="editor-sample" tabindex="-1">Sample</button>$&')
+  .replace('<div id="editor-ownclub"', '<div id="editor-sample" role="tabpanel" aria-labelledby="editor-tab-sample" data-app hidden></div>$&')
   .replace('<dialog id="help"', `${dialog('sample')}${dialog('sample2')}\n  <dialog id="help"`)
   .replace('<button id="help-open"', '<button id="sample-open" data-app-open="sample">Sample</button><button id="sample2-open" data-app-open="sample2">Second</button><button id="help-open"');
 
