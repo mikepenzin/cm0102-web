@@ -173,25 +173,31 @@ export function createAdminMcp({
     return v;
   }
   const claim = async (id) => requireThat(await store.put(key('spent', id), Buffer.from('1'), { ifAbsent: true }), 409);
-  // Two previews made from the same observed state of one target, approved at once on different instances, both pass
-  // the stale check. The first approval takes the state (action + current) for PREVIEW_TTL, the longest any such
-  // preview lives, or until the operation ends, so the other is refused. After that, a preview of a state that has
-  // changed fails the stale check; a state seen again later takes the next free link of the chain.
-  async function lockTarget(name, current) {
-    if (current === null || current === undefined) return async () => {};
-    const target = hash(name + '\n' + JSON.stringify(current));
-    for (let i = 0; i < 1000; i++) {
-      const k = key('target', target + '/' + i),
-        b = await store.getBuffer(k);
-      if (b) {
-        requireThat(!(JSON.parse(b).exp > now()), 409);
-        continue;
+  // What an approval changes is held while it runs, whatever tool or request it is (actions name it: target), so that no
+  // two approvals of one target run at once, on any machine: the other gets 409 and may be approved again after. One
+  // record a target, taken and let go with conditional writes; a machine lost mid-operation leaves it to expire. The
+  // state is compared again under the hold, as another approval may have ended just before it.
+  async function hold(targets) {
+    const held = [];
+    const release = async () => {
+      // Only a hold that is still ours: after its time another approval may have it.
+      for (const h of held.splice(0)) await store.put(h.k, Buffer.from(JSON.stringify({ exp: 0 })), { ifMatch: h.etag }).catch(() => {});
+    };
+    try {
+      for (const target of [...new Set(targets)].sort()) {
+        const k = key('target', target),
+          was = await store.getWithEtag(k);
+        requireThat(!was || !(JSON.parse(was.body).exp > now()), 409);
+        const mine = Buffer.from(JSON.stringify({ exp: now() + PREVIEW_TTL, by: random() }));
+        const etag = await store.put(k, mine, was ? { ifMatch: was.etag } : { ifAbsent: true });
+        requireThat(etag, 409);
+        held.push({ k, etag });
       }
-      requireThat(await store.put(k, Buffer.from(JSON.stringify({ exp: now() + PREVIEW_TTL })), { ifAbsent: true }), 409);
-      // Released when the operation ends (its link is ours alone); a machine lost mid-operation leaves it to expire.
-      return () => store.put(k, Buffer.from(JSON.stringify({ exp: 0 }))).catch(() => {});
+    } catch (e) {
+      await release();
+      throw e;
     }
-    requireThat(false, 409);
+    return release;
   }
   async function identity(u) {
     requireThat(u?.sub && admins.has(String(u.email).toLowerCase()), 403);
@@ -307,14 +313,13 @@ export function createAdminMcp({
         const unchanged = async () => {
           const current = await action.current(v.args);
           requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
-          return current;
         };
-        const current = await unchanged();
+        await unchanged();
         await valid(v.grant);
         requireThat(now() < v.exp && now() < v.grant.exp, 403);
-        const release = await lockTarget(v.name, current);
+        const release = await hold(action.target(v.args));
         // The state again, now that it is held: another approval of it may have run to its end, and let go of the hold,
-        // between the check above and lockTarget.
+        // between the check above and the hold.
         try {
           await unchanged();
           requireThat(now() < v.exp && now() < v.grant.exp, 403);

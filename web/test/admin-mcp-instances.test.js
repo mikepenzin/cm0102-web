@@ -11,6 +11,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { fakeS3 } from './fakes.mjs';
 import { createS3 } from '../s3.mjs';
 import { createDraw, drawMonthOf } from '../draw.mjs';
+import { createStats, statsStore } from '../stats.mjs';
+import { memberKey } from '../billing.mjs';
 
 const write = 'admin:read admin:write';
 async function cluster(t) {
@@ -219,18 +221,17 @@ async function storeGate(t, endpoint) {
 
 // Two previews of one state. b's approval is stopped at its nth request to the store, a's runs to its end, b goes on;
 // then n + 1, until b's approval ends before the stop. Wherever b stood, exactly one of the two may be made.
-async function everyOrder(t, { reset, first, second, check }) {
+async function everyOrder(t, { seed, reset, first, second, check }) {
   const k = await cluster(t),
     gate = await storeGate(t, k.endpoint);
+  await seed?.(k);
   await k.start('a', { REAL_CLOUD: '1' });
   await k.start('b', { REAL_CLOUD: '1' }, gate.endpoint);
-  const { call } = await k.connect((await k.login()).access_token);
+  const { call } = (k.admin = await k.connect((await k.login()).access_token));
   const wrong = [];
   let n = 1;
   for (let held = true; held; n++) {
     assert.ok(n < 100, 'the approval ends');
-    // Each round starts from the same state: without the holds of the rounds before it.
-    for (const o of await k.s3.list('admin-mcp/')) if (o.key.includes('/target/')) await k.s3.delete(o.key);
     await reset(k);
     const [p1, p2] = [await call(...first), await call(...second)];
     assert.ok(p1.id && p2.id, JSON.stringify([p1, p2]));
@@ -273,6 +274,58 @@ test('two gifts to one account, the second stopped at each of its store requests
     second: ['gift', { id: 'g:21', level: 'squad' }],
     check: async (k, won) => ((await k.json('grants/21.json'))?.level === (won === 'first' ? 'legend' : 'squad') ? '' : 'level'),
   }));
+// Requests that differ for one target (review C417): the hold is the target's, not that of what is asked.
+const hashes = ['one', 'two'].map((n) => memberKey(n + '@example.org').slice('members/'.length, -'.json'.length));
+async function memberships({ s3 }) {
+  await s3.put('accounts/21.json', Buffer.from('{"sub":"21","email":"p@example.org"}'));
+  await s3.delete('grants/21.json');
+  await s3.delete('links/21.json');
+  for (const [i, n] of ['one', 'two'].entries())
+    await s3.put(`members/${hashes[i]}.json`, Buffer.from(JSON.stringify({ email: n + '@example.org', on: true, level: 'Club Legend', until: '2099-01-01T00:00:00Z' })));
+}
+test('two memberships linked to one account, the second stopped at each of its store requests while the first runs: one is made', (t) =>
+  everyOrder(t, {
+    reset: memberships,
+    first: ['link_member', { id: 'g:21', member: hashes[0] }],
+    second: ['link_member', { id: 'g:21', member: hashes[1] }],
+    check: async (k, won) => ((await k.json('links/21.json'))?.member === hashes[won === 'first' ? 0 : 1] ? '' : 'link'),
+  }));
+test('a gift and a link for one account, the second stopped at each of its store requests while the first runs: one is made', (t) =>
+  everyOrder(t, {
+    reset: memberships,
+    first: ['gift', { id: 'g:21', level: 'squad' }],
+    second: ['link_member', { id: 'g:21', member: hashes[1] }],
+    check: async (k, won) =>
+      Boolean(await k.json('grants/21.json')) === (won === 'first') && Boolean(await k.json('links/21.json')) === (won === 'second') ? '' : 'gift and link',
+  }));
+test('two lists of reports that share one, the second stopped at each of its store requests while the first runs: one is made', async (t) => {
+  const first = ['set_states', { state: 'fixed' }],
+    second = ['set_states', { state: 'nofix' }];
+  let keys;
+  await everyOrder(t, {
+    async seed({ s3 }) {
+      const stats = createStats({ store: statsStore(s3), log: () => {} });
+      await stats.ready;
+      keys = [];
+      for (const n of [1, 2, 3]) keys.push((await stats.send({ message: 'm' + n }, { sub: '21' })).key);
+      await stats.flush();
+      await stats.stop();
+      first[1].keys = keys.slice(0, 2);
+      second[1].keys = keys.slice(1);
+    },
+    async reset({ s3 }) {
+      for (const o of await s3.list('reports/')) if (!keys.includes(o.key)) await s3.delete(o.key);
+    },
+    first,
+    second,
+    check: async (k, won) => {
+      const { call } = k.admin;
+      const { items } = await call('investigate', {});
+      const states = keys.map((key) => items.find((r) => r.key === key)?.state ?? 'open');
+      return states.join() === (won === 'first' ? 'fixed,fixed,open' : 'open,nofix,nofix') ? '' : states.join();
+    },
+  });
+});
 test('two changes of the draw, the second stopped at each of its store requests while the first runs: one is made', (t) => {
   const month = drawMonthOf(Date.now());
   return everyOrder(t, {

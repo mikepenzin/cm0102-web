@@ -608,7 +608,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     const m = await memberAt(memberKeyOf(hash), true);
     if (!m?.email) return { status: 404, error: 'no such membership' };
-    const other = (await allLinks()).find((l) => l.member === hash && l.sub !== sub);
+    const other = (await allLinks(true)).find((l) => l.member === hash && l.sub !== sub);
     if (other) return { status: 409, error: `this membership is linked to g:${other.sub}: unlink it there first` };
     // The account of the membership's own email has it already (planOf): a link elsewhere would give two accounts the
     // level (review C71).
