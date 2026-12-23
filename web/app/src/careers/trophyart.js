@@ -246,3 +246,17 @@ export function urlOf(trophy) {
   if (!urls.has(at)) urls.set(at, `data:image/svg+xml,${encodeURIComponent(svgOf(trophy))}`);
   return urls.get(at);
 }
+
+// On a canvas (the shared picture, web/diarycard.js): the drawing `size` high and wide, its top left corner at x, y.
+export function paint(c, trophy, x, y, size) {
+  const draw = (items) => {
+    for (const it of items) {
+      if (it.clip) { c.save(); c.clip(new Path2D(it.clip)); draw(it.in); c.restore(); continue; }
+      const [colour, d, width] = it;
+      if (width) { c.strokeStyle = colour; c.lineWidth = width; c.stroke(new Path2D(d)); } else { c.fillStyle = colour; c.fill(new Path2D(d)); }
+    }
+  };
+  c.save(); c.translate(x, y); c.scale(size / 48, size / 48); c.lineCap = c.lineJoin = 'round';
+  draw(drawingOf(trophy));
+  c.restore();
+}

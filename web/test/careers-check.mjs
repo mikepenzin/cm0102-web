@@ -272,12 +272,16 @@ const tapped = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPh
   check('iPhone: a tap beside it closes it', (await said()) === '', await said());
   await p.locator('cd-career cd-strip b').first().tap();
   check('iPhone: a tap on the strip', (await said()) === '2001/02: English Premier Division, 5th', await said());
+  const picture = async () => { await p.click('#cd-share'); await p.waitForSelector('cd-picture canvas'); await p.waitForTimeout(1200); return p.evaluate(() => document.querySelector('cd-picture canvas').toDataURL()); };
+  const withThem = await picture();
   await ctx.route('**/trophyart*.js', (r) => r.abort());
   await p.reload();
   await toGame(p);
   await openTab(p);
   await openCareer(p, made.tom.rec.id);
   check('without the pictures: the names in words, the place in the strip', await until(p, () => /Champions · European Champions Cup/.test(document.querySelector('#cd-seasons')?.textContent)) && /1/.test(await p.locator('cd-career cd-strip').innerText()) && (await p.locator('#careers .cup').count()) === 0, await text(p, '#cd-seasons'));
+  const without = await picture();
+  check('the picture to share has the trophies, and is drawn without their file too', withThem.length > 50000 && without.length > 50000 && withThem !== without, [withThem.length, without.length]);
 }); };
 
 // Forty careers with long names, sixty seasons, in the longest language too.

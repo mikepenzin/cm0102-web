@@ -24,14 +24,14 @@ export function pictureGround(canvas) {
     return s;
   } };
 }
-// The trophies in a gold pill at y; returns the y under it.
+// The trophies in a gold pill at y; gives where it ends: { x, y }.
 export function pictureTrophies({ c, fit }, text, y) {
   const size = fit(text, 30, 700, PICTURE.width - 2 * MARGIN - 48);
   c.font = font(size, 700);
   const w = c.measureText(text).width + 44, h = size + 22;
   c.fillStyle = '#e3b341'; c.beginPath(); c.roundRect(MARGIN, y, w, h, h / 2); c.fill();
   c.fillStyle = '#1a1300'; c.fillText(text, MARGIN + 22, y + h - 13 - size * 0.12);
-  return y + h;
+  return { x: MARGIN + w, y: y + h };
 }
 // The foot: what the game is, and the site.
 export function pictureFoot(c) {

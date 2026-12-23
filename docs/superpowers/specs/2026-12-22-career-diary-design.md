@@ -505,7 +505,9 @@ phone it wraps. The mouse or a tap shows a box's season, league and place.
 of pictures instead of the gold words, the most important first, the league's among them. The mouse, the keyboard or a tap
 shows the name in a bubble (the next tap, Escape or scrolling closes it); a screen reader has the names always. The titles and
 cups in the totals open the trophy cabinet: each competition once, under its latest name, with how often it was won. Drawn by
-us, no logos. Without the pictures' file the names are there in words, the place in the strip.
+us, no logos. Without the pictures' file the names are there in words, the place in the strip. The shared picture has them too:
+beside the words with the number of titles and cups as many as fit, each with how often, the most important first (the cups
+only while the words have them), and in the strip the league's for a season won.
 
 **Details the pictures don't show**
 - **No class `tabs` inside the Careers panel:** Saved games' arrow keys answer to `#saves .tabs` (`savesTabKeys` in

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addLook, addPeople, careerView, keyOf, setNote } from '../diary.js';
-import { cardOf, careerText, careerTitle, createCareerShare, NO_YEARS, ONE_ROW, SHOWN, stripLayout } from '../diarycard.js';
+import { cardOf, careerText, careerTitle, createCareerShare, drawCareer, NO_YEARS, ONE_ROW, SHOWN, stripLayout } from '../diarycard.js';
 import { MARGIN, PICTURE } from '../sharing.js';
 import { BETIS, FA, LC, LEEDS, LIGA, look, people, PREM, results, season } from './diary-fake.mjs';
 
@@ -62,6 +62,29 @@ test('the strip: a space where the club or a year changes; every box inside the 
   }
   const more = cardOf(viewOf(long(61)));
   assert.deepEqual([more.seasons, more.boxes.length, more.boxes[0].year, more.years], [61, SHOWN, '02/03', ['2001/02', '2061/62']]);
+});
+
+test('the trophies in the picture: one for each season won, a shelf with how often; without every result no cups; none, as before', async () => {
+  const canvasOf = await import('@napi-rs/canvas'), art = await import('../app/src/careers/trophyart.js');
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'Path2D');
+  Object.defineProperty(globalThis, 'Path2D', { value: canvasOf.Path2D, configurable: true, writable: true });
+  try {
+    const drawn = (list, shelf) => {
+      const painted = [], rec = recOf(list);
+      const pic = drawCareer(canvasOf.createCanvas(1, 1), careerView(rec), shelf && { trophyOf: art.trophyOf, shelves: () => shelf,
+        paint: (c, trophy, x, y, size) => { painted.push([trophy.key, x, y, size]); art.paint(c, trophy, x, y, size); } });
+      return { painted, bytes: pic.toBuffer('image/png') };
+    };
+    const [prem, fa] = [PREM, FA].map(([id, name]) => ({ id, name })), shelf = [{ comp: prem, league: true, n: 2 }, { comp: fa, league: false, n: 1 }];
+    const list = [season(2001), champions(2002, [FA]), champions(2003)], all = drawn(list, shelf);
+    assert.equal(all.painted.length, 4, 'two on the shelf, two in the strip');
+    assert.ok(all.painted.every(([, x, y, size]) => x >= MARGIN - 4 && x + size <= PICTURE.width - MARGIN + 4 && y > 260 && y + size < 520), JSON.stringify(all.painted));
+    assert.ok(!all.bytes.equals(drawn(list, null).bytes) && drawn(list, null).painted.length === 0);
+    const unread = [list[0], list[1], { ...list[2], res: undefined }];
+    assert.ok(!drawn(unread, shelf).painted.some(([key]) => key === art.trophyOf(fa).key), 'cups that are not certain are left out');
+    const many = Array.from({ length: 40 }, (_, i) => ({ comp: { id: 9000 + i, name: `Cup ${i}` }, league: i === 0, n: 88 }));
+    assert.ok(drawn(list, many).painted.every(([, x, , size]) => x + size <= PICTURE.width - MARGIN), 'as many as fit');
+  } finally { if (was) Object.defineProperty(globalThis, 'Path2D', was); else delete globalThis.Path2D; }
 });
 
 test('Share on a computer: the picture goes up as a career, the text with its link is copied, once; no name in the log', async () => {

@@ -72,12 +72,18 @@ export interface Diary {
   status(): Status;
   onChange(fn: () => void): () => void;
 }
+// The trophies' pictures (trophies.ts forPicture), or null: the picture without them.
+export interface Art {
+  trophyOf(comp: Named, league: boolean): unknown;          // what paint takes
+  paint(c: CanvasRenderingContext2D, trophy: unknown, x: number, y: number, size: number): void;
+  shelves(career: Career): { comp: Named; league: boolean; n: number }[];
+}
 export interface Share {
-  draw(canvas: HTMLCanvasElement, career: Career): unknown;
-  text(career: Career): string;
-  send(career: Career, how: { still: () => boolean; onLink: (url: string) => void }): Promise<void>;
-  save(career: Career): Promise<void>;
-  copy(career: Career): Promise<void>;
+  draw(canvas: HTMLCanvasElement, career: Career, art: Art | null): unknown;
+  text(career: Career, art: Art | null): string;
+  send(career: Career, how: { art: Art | null; still: () => boolean; onLink: (url: string) => void }): Promise<void>;
+  save(career: Career, art: Art | null): Promise<void>;
+  copy(career: Career, art: Art | null): Promise<void>;
 }
 export interface CareersPart { diary: Diary; share: Share; openReview(which: ReviewOf): void }
 
