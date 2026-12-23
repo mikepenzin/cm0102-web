@@ -5,14 +5,16 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCloud } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { createCloudSync } from '../account.js';
-import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
+import { writeZip } from '../zip.js';
+import { fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
 
 const NAME = 'Career.sav', USER = '7000001';
@@ -55,7 +57,7 @@ async function site(t, way) {
   globalThis.fetch = (url, opts = {}) => (String(url).startsWith('/')
     ? realFetch(at[opts.headers?.['x-cm-game']] + url, { ...opts, headers: { ...opts.headers, cookie, 'x-cm-game': '' } }) : realFetch(url, opts));
   const versions = () => [...store.objects].filter(([k]) => k.startsWith(`saves/${USER}/`)).map(([k, o]) => [Buffer.from(k.split('/')[2].slice(0, -3), 'base64url').toString(), gunzipSync(o.body)]);
-  return { store, watch, versions };
+  return { store, watch, versions, base, cookie };
 }
 function device(id, log) {
   const FS = memFS();
@@ -112,4 +114,27 @@ for (const way of ['direct', 'server', 'machines'])
     // Two machines share no turn: a version written between the one's check and its write is still lost (the live site
     // runs one machine). What the page is told is its own version on any number of machines.
     assert.deepEqual(lost.filter((x) => way !== 'machines' || !/after head saves/.test(x)), []);
+  });
+
+// A phone that lost its connection: the head of the request and a part of its body came, and no more. The same file sent
+// again must not wait behind it (review C419).
+for (const [what, way, method, path, type] of [
+  ['a data set through the server', 'server', 'PUT', '/api/datasets/Mine', 'application/zip'],
+  ['the last step of a data set', 'direct', 'POST', '/api/datasets/Mine?direct=done', 'application/json'],
+  ['a save through the server', 'server', 'PUT', `/api/saves/${NAME}`, 'application/gzip'],
+  ['the last step of a save', 'direct', 'POST', `/api/saves/${NAME}?direct=done`, 'application/json'],
+])
+  test(`an upload that stands still does not hold the next one of the same file: ${what}`, async (t) => {
+    const { base, cookie } = await site(t, way);
+    const body = way === 'direct' ? Buffer.from('{"key":"none"}')
+      : path.includes('/datasets/') ? Buffer.from(await writeZip(Object.entries(fakeDataSet()).map(([name, data]) => ({ name: 'Test/' + name, data }))))
+        : gzipSync(fakeSaveBytes(1));
+    const headers = { cookie, 'x-cm': '1', 'content-type': type };
+    const stuck = http.request(base + path, { method, headers: { ...headers, 'content-length': body.length } });
+    stuck.on('error', () => {});
+    t.after(() => stuck.destroy());
+    stuck.write(body.subarray(0, 8));
+    await new Promise((r) => setTimeout(r, 200));
+    const r = await realFetch(base + path, { method, headers, body, signal: AbortSignal.timeout(4000) }).then((x) => x.status, (e) => e.name);
+    assert.equal(r, way === 'direct' ? 400 : 200);                 // the last step names no upload: refused, but answered
   });
