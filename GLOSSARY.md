@@ -328,6 +328,10 @@ _Avoid_: franchise league, expansion league
 A tie between a club of an upper division and a club of the division below it, for one place in the upper division, such as J1's 16th against J2's 3rd, the Portuguese tie of the Primeira Liga and the Segunda Liga, or Serie A's 15th against Serie B's 6th in 2003/04 (a row of the play-off ladder with upper_tie, 0.7.4).
 _Avoid_: promotion/relegation play-off (that can be a play-off inside one division), barrage
 
+**Pyramid play-off**:
+The play-off of Scottish League Two's 10th, from 2014/15: two Scottish clubs with no division meet over two legs, for the Highland and Lowland League champions, and the winner meets the 10th over two legs for the place in League Two.
+_Avoid_: cross play-off (both divisions of that one are in the game)
+
 **Play-off over four**:
 A relegation play-off whose winner meets the winner of a play-off of four clubs of the division below, such as in Norway, Ireland, J1 and J2, and Ligue 2 and Ligue 3 (0.7.3).
 _Avoid_: five-club play-off (in docs for players), ladder
