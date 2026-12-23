@@ -209,3 +209,7 @@ Run on the screens with the same real saves: River Plate on 12 January 2003 is t
 Fixed on `claude/diary-winter-words` (18136f44). A finish is the same season only with the same manager's name and league place too, in the same career where both are known, and with the same results key where both have one. The key counts only once the season is over; the same half has the same key in January and later with its table (run with the reader on stand-in saves). Test: "C280" in `diarybook.test.js`; it failed before.
 
 What is left: where the results are not read (an iPhone or iPad) or the season is not over yet, two careers in their first season with the same manager, club and league place still count as one, and the question says nothing. The other way round, every second save of the same first season would bring a warning of a loss that isn't one.
+
+### Reviewer verdict (23 December 2026, by the second reviewer): Fixed (18136f44)
+Read: the results' key is compared with every ending the kept season has, and only where both sides have one; a look kept by 641a4eba has no key and can't throw, as its text never equals a new one. npm test 1,461 pass, careers-check 110 ok. The case left out is accepted: same manager, club and league place in a first season, with
+the results not read or the season not over. It is rare, Delete then says no more than it did before this branch, and the other choice would warn of a loss at every second save of one career.
