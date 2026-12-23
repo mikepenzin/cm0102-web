@@ -1,4 +1,5 @@
-// The share links of the Season review (review.js, docs/superpowers/specs/2026-12-03-season-review-design.md, "Share"):
+// The share links of the Season review (review.js, docs/superpowers/specs/2026-12-03-season-review-design.md, "Share"),
+// and of a career in the Career diary (diarycard.js, 2026-12-22-career-diary-design.md, section 7):
 // as a song shared from Spotify, a season goes out as a few lines of text and a link, and the app it goes to (WhatsApp,
 // X, Discord, iMessage, Reddit) draws the season's picture from that link. The page makes the picture (a canvas, JPEG)
 // and sends it with its title and text; anyone with the link sees it.
@@ -6,12 +7,13 @@
 // The store holds:
 //   shares/<id>.jpg              the picture (1200x675, as review.js draws it)
 //   shares/<id>.json             { title, text, lang, at, sub }
-//   shares/users/<sub>/<ms>-<id> an account's share (empty; ms: its time, 13 digits, so a list is oldest first). One
+//   shares/users/<sub>/<ms>-<id> an account's share (ms: its time, 13 digits, so a list is oldest first; empty for a
+//                                season, the word "career" for a career: the list's size tells them apart). One
 //                                object per share, never a shared index: two shares at once cannot lose each other, and
-//                                the account's deletion finds them all. At most MAX_KEPT: the oldest go.
+//                                the account's deletion finds them all. At most MAX_KEPT of a kind: its oldest go.
 //   shares/users/<sub>.json      { ids: [{ id, at }] } the first days' index (read, never written; gone with the account)
-// POST /api/shares?title=&text=&lang=  the JPEG as the body, a signed-in account (a Club Legend while Season review is
-//                                      early) → { id, url }
+// POST /api/shares?title=&text=&lang=[&kind=career]  the JPEG as the body, a signed-in account (a Club Legend while
+//                                      Season review, or for a career the Career diary, is early) → { id, url }
 // GET  /s/<id>                         the page of the link: the picture, the text, a button to the game, and the tags
 //                                      (Open Graph, Twitter) the apps read for the preview
 // GET  /s/<id>.jpg                     the picture (cached 5 minutes, as the page: a deleted share is gone soon after)
@@ -20,9 +22,9 @@ import { randomBytes } from 'node:crypto';
 import { isEarly } from './early.mjs';
 
 export const MAX_PICTURE = 600 << 10;             // the picture: 1200x675 at JPEG 0.9 is about 150 KB
-export const MAX_KEPT = 100;                      // an account's shares kept; a newer one removes the oldest
-export const MAX_A_DAY = 30;                      // an account's new shares in 24 hours
-const FEATURE = 'season-review';
+export const MAX_KEPT = 100;                      // an account's shares of a kind kept; a newer one removes the oldest
+export const MAX_A_DAY = 30;                      // an account's new shares in 24 hours, both kinds together
+const SEASON = { feature: 'season-review', name: 'Season review' }, CAREER = { feature: 'career-diary', name: 'The career diary', word: 'career' };
 const validId = (id) => typeof id === 'string' && /^[0-9a-f]{16}$/.test(id);
 const isJpeg = (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 const legacyKey = (sub) => `shares/users/${sub}.json`;
@@ -101,15 +103,15 @@ export function sharePage({ id, title, text, lang }, site) {
 export function createShares({ s3, userOf = () => null, hasAccount = async () => true, levelOf = async () => 'free', early = null,
   site = () => '', log = () => {}, now = () => Date.now() }) {
   const siteOf = (req) => (site() || `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`).replace(/\/+$/, '');
-  // An account's shares, oldest first: [{ id, ms, key }] (key: its own object; null for one of the first days' index).
+  // An account's shares, oldest first: [{ id, ms, career, key }] (key: its own object; null for one of the first days' index).
   async function listOf(sub) {
     const out = [];
     for (const o of await s3.list(ownerPrefix(sub))) {
       const m = /\/(\d{13})-([0-9a-f]{16})$/.exec(o.key);
-      if (m) out.push({ id: m[2], ms: Number(m[1]), key: o.key });
+      if (m) out.push({ id: m[2], ms: Number(m[1]), career: o.size > 0, key: o.key });
     }
     const buf = await s3.getBuffer(legacyKey(sub));
-    try { for (const x of buf ? JSON.parse(buf.toString()).ids ?? [] : []) if (validId(x.id)) out.push({ id: x.id, ms: Date.parse(x.at) || 0, key: null }); } catch { /* none */ }
+    try { for (const x of buf ? JSON.parse(buf.toString()).ids ?? [] : []) if (validId(x.id)) out.push({ id: x.id, ms: Date.parse(x.at) || 0, career: false, key: null }); } catch { /* none */ }
     return out.sort((a, b) => a.ms - b.ms);
   }
   // One account's turns, one after another (R2): fn runs once the one before has ended, whatever its end.
@@ -126,11 +128,13 @@ export function createShares({ s3, userOf = () => null, hasAccount = async () =>
     await s3.delete(`shares/${share.id}.json`);
     if (share.key) await s3.delete(share.key);
   }
-  async function allowed(user) {
+  async function allowed(user, { feature, name }) {
     if (!user) return { status: 401, error: 'sign in to share a link' };
     const days = early ? await early.dates().catch(() => ({})) : {};
-    if (isEarly(days[FEATURE], now()) && (await levelOf(user).catch(() => 'free')) !== 'legend')
-      return { status: 403, error: 'Season review is for Club Legends for now' };
+    // A career also while this server's features.js does not know the diary yet.
+    const unknown = feature === CAREER.feature && !early?.features?.some((f) => f.key === feature);
+    if ((unknown || isEarly(days[feature], now())) && (await levelOf(user).catch(() => 'free')) !== 'legend')
+      return { status: 403, error: `${name} is for Club Legends for now` };
     return null;
   }
 
@@ -140,8 +144,8 @@ export function createShares({ s3, userOf = () => null, hasAccount = async () =>
     let fromHost = null;
     try { fromHost = from ? new URL(from).host : null; } catch { fromHost = 'bad'; }
     if (req.headers['x-cm'] !== '1' || (from && fromHost !== req.headers.host)) { req.resume(); send(res, 403, { error: 'not from this site' }); return; }
-    const user = await userOf(req);
-    const no = await allowed(user);
+    const user = await userOf(req), kind = url.searchParams.get('kind') === 'career' ? CAREER : SEASON;
+    const no = await allowed(user, kind);
     if (no) { req.resume(); send(res, no.status, { error: no.error }); return; }
     const title = clean(url.searchParams.get('title'), 120), text = clean(url.searchParams.get('text'), 600, true);
     const lang = /^[a-z]{2}$/.test(url.searchParams.get('lang') ?? '') ? url.searchParams.get('lang') : 'en';
@@ -162,7 +166,7 @@ export function createShares({ s3, userOf = () => null, hasAccount = async () =>
       mine = await listOf(user.sub);
       if (mine.filter((x) => now() - x.ms < 86400e3).length >= MAX_A_DAY) return true;
       ms = now();
-      await s3.put(ownerKey(user.sub, ms, id), Buffer.alloc(0), { type: 'application/octet-stream' });
+      await s3.put(ownerKey(user.sub, ms, id), Buffer.from(kind.word ?? ''), { type: 'application/octet-stream' });
       return false;
     });
     if (full) {
@@ -180,7 +184,8 @@ export function createShares({ s3, userOf = () => null, hasAccount = async () =>
       send(res, 401, { error: 'not signed in' });
       return;
     }
-    for (const old of mine.slice(0, Math.max(0, mine.length + 1 - MAX_KEPT))) await drop(old);
+    const same = mine.filter((x) => x.career === (kind === CAREER));
+    for (const old of same.slice(0, Math.max(0, same.length + 1 - MAX_KEPT))) await drop(old);
     log(`shares: ${id} by ${user.sub}`);
     send(res, 200, { id, url: `${siteOf(req)}/s/${id}` });
   }
