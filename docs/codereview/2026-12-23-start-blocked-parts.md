@@ -212,6 +212,12 @@ Run with the real engine and its real vault, only the folder's write failing: "Y
 - Severity: P3. How sure: run for Reload.
 - Fix: close the open dialogs in `goWhenKept`, as `stopHere` does. A step in notkept-check from inside Saved games.
 
+### Fix agent answer
+
+Taken. Fixed in 022612b6: `goWhenKept` closes the open windows before it draws its box, as `stopHere` does; that covers Reload in
+Saved games and Join and Resume in the Online window. notkept-check presses Reload inside Saved games (failed first); the Online
+window has no step of its own. Main (Careers) is merged in, in the commit before.
+
 ## Small points (no answer needed)
 
 - After 15 s of a slow write the box says "The browser's storage did not take it" while it is still being written. The page goes on by itself once it is stored, so nothing is lost.
