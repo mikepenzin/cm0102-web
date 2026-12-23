@@ -2,6 +2,7 @@
 // exports. Everything else of the page is imported by its address ('/i18n.js'). The object is made once, so what changes
 // is a function. A screen that needs more adds a part of its own here, named after it (page.diary), and loader.js fills it.
 import { ErrorHandler, Injectable, InjectionToken, inject, signal } from '@angular/core';
+import type { CareersPart } from './careers/types';
 import { language } from './texts';
 
 // What /api/me answers, as far as a screen reads it (web/account.js).
@@ -22,6 +23,7 @@ export interface Page {
   access(key: string): FeatureAccess;             // a key of features.js
   signIn(): void;                                 // opens the account's view of Settings
   joining(): void;                                // the player went to the membership page: the page watches for the change
+  readonly careers: CareersPart;                  // the Careers tab of Saved games: the diary, its picture, Season review
 }
 
 export const PAGE = new InjectionToken<Page>('page');

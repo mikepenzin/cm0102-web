@@ -151,7 +151,7 @@ static void sweep_rounds_of(FILE *f, int season, const char *phase, const char *
     int base = (int16_t)rd16(g_mem, holder + 0x40);
     int n = cup ? (int16_t)rd16(g_mem, holder + 0x3c) : (int16_t)rd16(g_mem, holder + 0xa9);
     uint32_t table = rd32(g_mem, holder + (cup ? 0xa3u : 0xbau)), size = cup ? 0x68u : 0x41u;
-    if (base < 1990 || base >= 2999 || n < 1 || n > 128 || !readable(table) || !readable(table + size * (uint32_t)n))
+    if (base < 1990 || base >= 2999 || n < 1 || n > 128 || !readable(table) || !readable(table + size * (uint32_t)n - 1))
         return;
     sweep_tables++;
     for (int i = 0; i < n; i++) {
@@ -289,7 +289,7 @@ static void write_cup_rounds(FILE *f, int season, const char *phase, const char 
 {
     int n = (int16_t)rd16(g_mem, obj + 0x3c);
     uint32_t table = rd32(g_mem, obj + 0xa3);
-    if (n < 1 || n > 32 || !readable(table) || !readable(table + 0x68u * (uint32_t)n)) return;
+    if (n < 1 || n > 32 || !readable(table) || !readable(table + 0x68u * (uint32_t)n - 1)) return;
     fprintf(f, "cup\t%d\t%s\t%s\t%s\t%d\t", season, phase, slot, file, n);
     for (int i = 0; i < n; i++) {
         uint32_t r = table + 0x68u * (uint32_t)i;

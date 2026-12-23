@@ -14,6 +14,8 @@ Saturn rule undone).
 
 ## How it would work in the Bosman Edition
 
+**Built** (22 December 2026): rule option `loans_end_any_time`. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 Loan rules are in each nation's TRANSFER_RULES (docs/research/2026-10-16-sweep-rulebooks.md). The Bosman Edition
 also has its own loan code (loan_release.c). A setting per rule, chosen at Start new game, or rules table columns.
 

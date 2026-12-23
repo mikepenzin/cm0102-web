@@ -29,6 +29,7 @@
 #include "season_comps.h"
 #include "season.h"
 #include "season_change.h"
+#include "patch_rules_test.h"
 #include "season_club_chain_game.h"
 #include "news_text.h"
 #include "season_divisions.h"
@@ -890,6 +891,7 @@ void season_change_new_game(void)
     if (!season_code_on()) return;
     season_point = season_start_year();         /* the start season's point lay in the run to the start date */
     test_rename();                              /* test only: a stand-in for a name of slice 15 */
+    patch_rules_test();
     if (!kinds_on()) return;
     for (int k = 0; k < KIND_COUNT && !rt_unwinding; k++)
         if (season_rule_kinds[k]->new_game) season_rule_kinds[k]->new_game(season_start_year());
