@@ -3,7 +3,7 @@
 import { feeText, ordinal } from '/review.js';
 import { seasonText } from '/career.js';
 import { language, t, tn } from '../texts';
-import type { Box, Club, Fact, Half, Milestone, Row, Season, Status, Totals, Unsure, Version, Why } from './types';
+import type { Box, Club, Fact, Half, Milestone, Named, Row, Season, Status, Totals, Unsure, Version, Why } from './types';
 
 const locale = (): string => (language() === 'en' ? 'en-GB' : language());
 export const number = (n: number): string => new Intl.NumberFormat(locale()).format(n);
@@ -13,12 +13,14 @@ export const season = (year: number): string => seasonText(year);
 // A season's name, a half's too: an Argentine league has a table for August to December and one for February to May.
 export const label = (s: { label: string; half: Half }): string => (s.half === 1 ? t('{season}, first half', { season: s.label }) : s.half === 2 ? t('{season}, second half', { season: s.label }) : s.label);
 // 2001/02, 2004/05 – 2009/10: seasons one after another in one piece, so that sixty of them stay a line.
-export function years(all: number[]): string {
+// strip: the career's boxes, which have the seasons' names (in Brazil 2002 and 2002/03 can both be of the year 2002).
+export function years(all: number[], strip: Box[]): string {
+  const names = (y: number): string[] => { const l = [...new Set(strip.filter((b) => b.year === y).map((b) => b.label))]; return l.length ? l : [season(y)]; };
   const runs: [number, number][] = [];
   for (const y of [...new Set(all)].sort((a, b) => a - b)) { const last = runs.at(-1); if (last && y === last[1] + 1) last[1] = y; else runs.push([y, y]); }
-  return runs.flatMap(([a, b]) => (a === b ? [season(a)] : b === a + 1 ? [season(a), season(b)] : [`${season(a)} – ${season(b)}`])).join(', ');
+  return runs.flatMap(([a, b]) => (b <= a + 1 ? [...names(a), ...(a === b ? [] : names(b))] : [`${names(a)[0]} – ${names(b).at(-1)}`])).join(', ');
 }
-const place = (pos: number): string => (language(), ordinal(pos));
+const at = (pos: number): string => (language(), ordinal(pos));
 
 const SHOWN_CLUBS = 3;
 const NARROW = '\u2060';                 // keeps 2001–2007 in one piece at the end of a line
@@ -54,13 +56,15 @@ export function totalsNote(c: Totals): string {
 }
 
 export const box = (b: Box): string => (b.gap || !b.pos ? '–' : String(b.pos));
+// A box in words: 2005/06: FA Premier League, 1st.
+export const place = (b: Box, league = true): string => (b.gap ? t('{season}: no season finished at a club', { season: b.label })
+  : `${label(b)}: ${league ? `${b.comp.name}, ` : ''}${b.pos ? at(b.pos) : '–'}`);
 export function strip(boxes: Box[]): string {
-  const places = boxes.map((b) => (b.gap ? t('{season}: no season finished at a club', { season: season(b.year) })
-    : `${label({ label: season(b.year), half: b.half })}: ${b.pos ? place(b.pos) : '–'}`));
-  return t('League places by season: {places}', { places: places.join(', ') });
+  return t('League places by season: {places}', { places: boxes.map((b) => place(b, !b.gap && b.champions)).join(', ') });
 }
 
-export const finish = (s: Season): string => `${s.pos ? `${place(s.pos)}, ` : ''}${s.comp.name} · ${s.club.name}`;
+export const finish = (s: Season): string => `${s.pos ? `${at(s.pos)}, ` : ''}${s.comp.name} · ${s.club.name}`;
+export const won = (comp: Named, league: boolean): string => (league ? `${t('Champions')}: ${comp.name}` : comp.name);
 export function milestone(m: Milestone): string {
   switch (m.kind) {
     case 'title': return t('First league title');
@@ -124,5 +128,5 @@ export const reading = (done: number, of: number): string => t('Reading your sav
 export function toOpen(c: Row): string {
   if (c.needsResults) return t('Open it once to keep its results and players too.');
   if (c.needsPeople) return t('Open it once to keep its players too.');
-  return c.early.length ? t('{seasons}: the game adds the players to the save in the summer. Open the career again then to keep them.', { seasons: years(c.early) }) : '';
+  return c.early.length ? t('{seasons}: the game adds the players to the save in the summer. Open the career again then to keep them.', { seasons: years(c.early, c.strip) }) : '';
 }

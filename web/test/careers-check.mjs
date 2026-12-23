@@ -24,6 +24,8 @@ const LAPTOP = { viewport: { width: 1280, height: 800 } }, PHONE = devices['iPho
 const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/\u2060/g, '').replace(/[ \u00a0]+/g, ' ');
 const focused = (p) => p.evaluate(() => document.activeElement?.id || document.activeElement?.className || document.activeElement?.tagName);
 const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
+// The text at a place once it says what is expected, else what it says after ten seconds: a view is there a moment before its words.
+const says = async (p, at, re) => { let x = ''; for (let i = 0; i < 100; i++) { x = await text(p, at); if (re.test(x)) break; await p.waitForTimeout(100); } return x; };
 // Wider than its window: the panel, or something in it that sticks out, once it has settled.
 const sideways = async (p) => { let out = []; for (let i = 0; i < 10; i++) { out = await wider(p); if (!out.length) break; await p.waitForTimeout(100); } return out; };
 const wider = (p) => p.evaluate(() => {
@@ -56,18 +58,43 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
 
   await openCareer(p, made.tom.rec.id);
   check('a career opens with the focus on its name', (await focused(p)) === 'big', await focused(p));
-  const nums = await text(p, 'cd-career .nums');
-  check('its totals', /8\s*seasons\s*2\s*titles\s*4\s*cups\s*230\s*wins\s*78\s*draws\s*107\s*defeats/.test(nums), nums);
+  await p.waitForSelector('cd-career .cab').catch(() => {});                 // the pictures of the trophies come a moment later
+  const nums = await says(p, 'cd-career .nums', /defeats/);
+  check('its totals', /8\s*seasons\s*2\s*titles\s*4\s*cups\s*▾\s*230\s*wins\s*78\s*draws\s*107\s*defeats/.test(nums), nums);
   const s = await text(p, '#careers .sea >> nth=2');
-  check('a season: place, club, titles, results, scorer, signing', ['2006/07', '1st, English Premier Division · Leeds United', 'Champions · European Champions Cup', '38 won, 7 drawn, 11 lost', 'Top scorer: Luis Amaro, 24 league goals', 'Biggest signing: Rui Falcão, £18.0m'].every((x) => s.includes(x)), s);
+  check('a season: place, club, titles, results, scorer, signing', ['2006/07', '1st, English Premier Division · Leeds United', '38 won, 7 drawn, 11 lost', 'Top scorer: Luis Amaro, 24 league goals', 'Biggest signing: Rui Falcão, £18.0m'].every((x) => s.includes(x)), s);
   check('a year without a club is in its place', (await text(p, '#careers .gap')) === '2007/08: no season finished at a club.');
+
+  // The trophies: pictures with their names for a screen reader, and in a bubble for the mouse, the keyboard and a tap.
+  const names7 = () => p.locator('#careers .sea >> nth=2').locator('.won .cup').evaluateAll((bs) => bs.map((b) => `${b.getAttribute('aria-label')}${b.querySelector('img')?.naturalWidth ? '' : ' (no picture)'}`));
+  check('a season\'s trophies are pictures, each with its name', await until(p, () => document.querySelectorAll('#careers .sea .won img').length === 6) && (await names7()).join('|') === 'Champions: English Premier Division|European Champions Cup', await names7());
+  const places = await p.locator('cd-career cd-strip b').evaluateAll((bs) => bs.map((b) => (b.querySelector('img') ? 'trophy' : b.textContent)));
+  check('the strip: the places, the league\'s trophy for champions', places.join(' ') === '5 3 4 2 trophy trophy – 9 4', places);
+  const bubble = () => p.locator('.cd-tip').allInnerTexts().then((l) => l.join('|')), cup = p.locator('#careers .sea .won .cup').first();
+  await p.locator('cd-career cd-strip b').nth(5).hover();
+  check('the mouse over a box of the strip: season, league, place', (await bubble()) === '2006/07: English Premier Division, 1st', await bubble());
+  await p.locator('cd-career .big').hover();
+  check('and away from it: nothing', (await bubble()) === '');
+  await cup.hover();
+  check('the mouse over a trophy: its name', (await bubble()) === 'Spanish Cup', await bubble());
+  await p.keyboard.press('Escape');
+  check('Escape closes the bubble, not Saved games', (await bubble()) === '' && await p.evaluate(() => document.querySelector('#saves').open));
+  await p.focus('#cd-tab-seasons');
+  for (let i = 0; i < 12 && !(await bubble()); i++) await p.keyboard.press('Tab');
+  check('the keyboard on a trophy: its name', (await bubble()) === 'Spanish Cup' && (await focused(p)) === 'cup', [await bubble(), await focused(p)]);
+  await p.locator('cd-career .cab').click();
+  await p.waitForSelector('#cd-cabinet').catch(() => {});
+  const shelves = await p.locator('#cd-cabinet .cup').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+  check('the titles and cups open the trophy cabinet, the most important first', shelves.join('|') === 'European Champions Cup: 1|English Premier Division: 2|Spanish Cup: 1|English FA Cup: 1|English League Cup: 1', shelves);
+  await p.locator('cd-career .cab').click();
+  check('and close it', await until(p, () => !document.querySelector('#cd-cabinet')));
 
   // The tabs in the career are its own: the arrows don't leave Careers.
   await p.focus('#cd-tab-seasons');
   await p.keyboard.press('ArrowRight');
   await p.waitForSelector('cd-hall li');
   check('the arrows go between Seasons and Hall of fame, and Saved games stays on Careers', (await focused(p)) === 'cd-tab-hall' && (await p.getAttribute('#saves', 'data-tab')) === 'careers' && await p.locator('cd-hall').isVisible());
-  const hall = await text(p, 'cd-hall');
+  const hall = await says(p, 'cd-hall', /\d/);
   check('the hall of fame: games, goals and ratings', /Most league games\s*1?\s*Mats Ekberg\s*Leeds United\s*176/i.test(hall) && /Most league goals/i.test(hall) && /Best average rating/i.test(hall), hall.slice(0, 200));
   await p.keyboard.press('ArrowLeft');
 
@@ -102,7 +129,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   await p.click('#cd-share');
   await p.waitForSelector('cd-picture canvas');
   const drawn = await p.evaluate(() => { const c = document.querySelector('cd-picture canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return new Set(Array.from({ length: 400 }, (_, i) => d[i * 7919 * 4 % d.length])).size; });
-  const post = await text(p, 'cd-picture .post');
+  const post = await says(p, 'cd-picture .post', /\S/);
   check('the picture is drawn, and its text has no note', drawn > 5 && /^🏆 2 titles and 4 cups in 8 seasons: Tom Hartley at Leeds United and Real Betis\./.test(post) && !/thought/.test(post), post);
   await p.click('cd-picture .back .link');
   check('back from the picture, the focus on Share', await until(p, () => document.activeElement?.id === 'cd-share'));
@@ -112,7 +139,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   // Two versions, a note of another device.
   await openCareer(p, made.again.rec.id);
   await p.click('cd-career .version button');
-  await p.waitForSelector('[role=menuitemradio]');
+  await until(p, () => document.querySelectorAll('[role=menuitemradio]').length === 2);
   check('the versions of a career, the shown one marked', (await p.locator('[role=menuitemradio]').count()) === 2 && (await p.locator('[role=menuitemradio][aria-checked=true]').count()) === 1);
   await p.locator('[role=menuitemradio][aria-checked=false]').click();
   check('another version is chosen, and its unread signings say so', await until(p, () => /not certain/.test(document.querySelector('#cd-seasons')?.textContent)), await text(p, '#cd-seasons'));
@@ -122,8 +149,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   await p.locator('#careers .car').nth(1).locator('.dots').click();
   await p.click('.mat-mdc-menu-item');
   await p.waitForSelector('cm-ask #cm-ask-no');
-  await until(p, () => document.querySelector('#cm-ask-title')?.textContent.trim());   // the button stands there some ms before the words do
-  check('removing asks first', /Remove this career from the diary\?/.test(await text(p, 'cm-ask')));
+  check('removing asks first', /Remove this career from the diary\?/.test(await says(p, 'cm-ask', /from the diary\?/)));
   await p.click('#cm-ask-no');
   check('Keep it keeps it', (await p.locator('#careers .car').count()) === 3);
   await p.waitForSelector('cm-ask', { state: 'detached' });
@@ -145,7 +171,7 @@ const locked = (who, signIn) => inPage(LAPTOP, { label: `locked, ${who}`, who, m
   await p.click('#saves-open');
   await p.click('#tab-careers');
   await p.waitForSelector('#careers .early-locked');
-  const said = await text(p, '#careers');
+  const said = await says(p, '#careers', /your own notes/);
   check(`${who}, below Club Legend: the locked line and what it is`, /Club Legends have it now/.test(said) && /titles and cups, your best players, your own notes/.test(said) && (await p.locator('#careers [data-early-signin]').count()) === (signIn ? 1 : 0), said);
   await p.waitForTimeout(800);
   check(`${who}: no career is shown, nothing is asked of the server, no save is read`, !/Hartley/.test(said) && asked.length === 0 && had.length > 0 && (await keysOf(p)).join() === had.join(), [...asked, ...had, '->', ...await keysOf(p)]);
@@ -155,7 +181,7 @@ const open = () => inPage(LAPTOP, { label: 'open to all', who: 'openOut', made: 
   await openTab(p);
   await p.waitForSelector('#careers .cd-box');
   check('open to all: the careers of a guest, no badge', (await p.locator('#careers .car').count()) === 3 && (await p.locator('#careers .early-badge').count()) === 0);
-  check('a guest is told the diary is only in this browser, with Sign in', /only in this browser/.test(await text(p, '#careers .cd-box')) && await p.getByRole('button', { name: 'Sign in' }).last().isVisible());
+  check('a guest is told the diary is only in this browser, with Sign in', /only in this browser/.test(await says(p, '#careers .cd-box', /only in this browser/)) && await p.getByRole('button', { name: 'Sign in' }).last().isVisible());
   check('and nothing of a guest is asked of the server', asked.length === 0, asked);
 });
 
@@ -228,6 +254,32 @@ const typing = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPh
   await p.locator('#careers cd-note .primary').click();
   await keyboard(0);
   check('the note is saved, and the panel is its old size', await until(p, () => /Typed on a phone\./.test(document.querySelector('#careers').textContent) && !document.querySelector('#careers textarea') && !document.getElementById('saves').style.maxHeight), await text(p, '#careers'));
+}); };
+
+// A phone: a tap shows a trophy's name, the next one closes it; without the file of the pictures the names are there in words.
+const tapped = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPhone, trophies', made, cloud: cloudOf() }, async ({ ctx, p }) => {
+  await openTab(p);
+  await openCareer(p, made.tom.rec.id);
+  await p.waitForSelector('#careers .won .cup img');
+  const cup = p.locator('#careers .won .cup').first(), box = await cup.boundingBox(), said = () => p.locator('.cd-tip').allInnerTexts().then((l) => l.join('|'));
+  check('iPhone: a trophy is large enough for a finger', box.width >= 44 && box.height >= 44, box);
+  await cup.tap();
+  const at = await p.locator('.cd-tip').boundingBox(), panel = await p.locator('#saves').boundingBox();
+  const under = await p.evaluate(() => { const w = document.querySelector('#careers .won:has(.cup)'), x = (e) => e.getBoundingClientRect().left; return x(w.querySelector('img')) - x(w.parentElement.querySelector('.fin')); });
+  check('iPhone: the first trophy stands under the words above it', Math.abs(under) <= 3, under);
+  check('iPhone: a tap shows its name, under it and inside the panel', (await said()) === 'Spanish Cup' && at.y >= box.y + box.height && at.x >= panel.x && at.x + at.width <= panel.x + panel.width, [await said(), at, panel]);
+  await p.locator('#careers .won .cup').nth(1).tap();
+  check('iPhone: a tap on another shows that one only', (await said()) !== 'Spanish Cup' && !(await said()).includes('|'), await said());
+  await p.locator('#careers .fin').first().tap();
+  check('iPhone: a tap beside it closes it', (await said()) === '', await said());
+  await p.locator('cd-career cd-strip b').first().tap();
+  check('iPhone: a tap on the strip', (await said()) === '2001/02: English Premier Division, 5th', await said());
+  await ctx.route('**/trophyart*.js', (r) => r.abort());
+  await p.reload();
+  await toGame(p);
+  await openTab(p);
+  await openCareer(p, made.tom.rec.id);
+  check('without the pictures: the names in words, the place in the strip', await until(p, () => /Champions · European Champions Cup/.test(document.querySelector('#cd-seasons')?.textContent)) && /1/.test(await p.locator('cd-career cd-strip').innerText()) && (await p.locator('#careers .cup').count()) === 0, await text(p, '#cd-seasons'));
 }); };
 
 // Forty careers with long names, sixty seasons, in the longest language too.
@@ -422,7 +474,7 @@ const twoHalves = () => inPage(LAPTOP, { label: 'two halves of a season', saves:
 });
 
 // Three at a time: each part has its own browser context.
-const parts = [legend, save, two, twoLeagues, twoHalves, waiting, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+const parts = [legend, save, two, twoLeagues, twoHalves, waiting, phone, phoneDelete, typing, tapped, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();

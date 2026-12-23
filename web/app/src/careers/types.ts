@@ -4,7 +4,7 @@
 export interface Named { id: number; name: string }
 export interface Gap { gap: true; year: number; label: string }
 export type Half = 1 | 2 | null;            // of a league with two tables a season (Argentina)
-export type Box = { gap?: undefined; year: number; half: Half; pos: number; champions: boolean; moved: boolean } | { gap: true; year: number };
+export type Box = { gap?: undefined; year: number; label: string; half: Half; comp: Named; pos: number; champions: boolean; moved: boolean } | Gap;
 export interface Club extends Named { from: number; to: number }
 export interface Totals {
   seasons: number; titles: number; cups: number; wins: number; draws: number; losses: number; gf: number; ga: number;
