@@ -210,22 +210,26 @@ async function hubStart() {
       const el = [...document.querySelectorAll(q)].at(-1), d = document.getElementById('editor');
       if (!el) return false;
       const r = el.getBoundingClientRect(), b = d.getBoundingClientRect(), pad = parseFloat(getComputedStyle(d).paddingBottom);
-      return r.height > 0 && r.top >= b.top && r.bottom <= b.bottom - pad + 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      return r.height > 0 && r.top >= b.top && r.bottom <= b.bottom - pad + 1 && [...el.getClientRects()].every((c) => el.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)));   // a link may take two lines
     }, sel);
-    // A finger drags up from the middle of what is seen of an element (the first of the list that is), until the target is seen (at most 15 times).
+    // A finger drags what is seen of an element (the first of the list that is) towards the target, until it is seen (at most 15 times).
     const cdp = await ctx.newCDPSession(p);
     const swipeTo = async (from, target) => {
       for (let i = 0; i < 15 && !(await seen(target)); i++) {
-        const at = await p.evaluate((q) => {
-          const d = document.getElementById('editor').getBoundingClientRect();
-          const r = q.split(', ').flatMap((one) => [...document.querySelectorAll(one)]).map((e) => e.getBoundingClientRect()).find((x) => x.height && x.bottom > d.top + 60 && x.top < d.bottom - 20);
+        const at = await p.evaluate(([q, want]) => {
+          const d = document.getElementById('editor-home').getBoundingClientRect();   // the head over it does not scroll
+          const r = q.split(', ').flatMap((one) => [...document.querySelectorAll(one)]).map((e) => e.getBoundingClientRect()).find((x) => x.height && x.bottom > d.top + 12 && x.top < d.bottom - 12);
           if (!r) return null;
-          const top = Math.max(r.top, d.top + 50), bottom = Math.min(r.bottom, d.bottom - 16);
-          return { x: Math.round(r.left + 40), y: Math.round(top + (bottom - top) * 0.7) };
-        }, from);
+          const top = Math.max(r.top, d.top + 2), bottom = Math.min(r.bottom, d.bottom - 2);
+          // Up unless it is above what its scrolling box, or the box around that, shows.
+          const el = [...document.querySelectorAll(want)].at(-1), goal = el.getBoundingClientRect();
+          let up = true;
+          for (let box = el.parentElement; box && box.id !== 'editor'; box = box.parentElement) if (/auto/.test(getComputedStyle(box).overflowY) && goal.top < box.getBoundingClientRect().top) up = false;
+          return { x: Math.round(r.left + 40), y: Math.round(top + (bottom - top) * (up ? 0.7 : 0.3)), up };
+        }, [from, target]);
         if (!at) return false;
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
-        for (let k = 1; k <= 10; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y - k * 14 }] }); await p.waitForTimeout(12); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+        for (let k = 1; k <= 10; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + (at.up ? -14 : 14) * k }] }); await p.waitForTimeout(12); }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await p.waitForTimeout(250);
       }
@@ -236,7 +240,10 @@ async function hubStart() {
     check(`start, ${label}: the databases' heading is seen at once`, await seen('#editor-home section:last-of-type h4'));
     check(`start, ${label}: a finger on the saves reaches the last one`, await swipeTo('#editor-home section:first-of-type .ed-files', '[data-open-save="Career 30.sav"]'));
     check(`start, ${label}: a finger on the databases reaches the last one`, await swipeTo('#editor-home section:last-of-type .ed-files, #editor-home section:last-of-type h4', '[data-open-set="My set 6"]'));
-    check(`start, ${label}: and New data set and Open Databases`, await swipeTo('#editor-home section:last-of-type .small, #editor-home section:last-of-type .row, #editor-home section:last-of-type .ed-files', '#editor-databases') && await swipeTo('#editor-home section:last-of-type .small, #editor-home section:last-of-type .row', '#editor-new'));
+    const rest = '#editor-home section:last-of-type .small, #editor-home section:last-of-type .row, #editor-home section:last-of-type .ed-files';
+    for (const [what, sel] of [['New data set', '#editor-new'], ['Open Databases', '#editor-databases']]) {
+      check(`start, ${label}: and ${what}`, await swipeTo(rest, sel), await p.evaluate((q) => JSON.stringify([...document.querySelector(q).getClientRects()].map((c) => [c.left, c.top, c.right, c.bottom].map(Math.round))), sel));
+    }
     check(`start, ${label}: Close is still in the window`, await seen('#editor-close'));
     await shot(p, `start-${label.replace(/ /g, '-')}-end`);
     check(`start, ${label}: no page errors`, errors.length === 0, errors.join('; '));
