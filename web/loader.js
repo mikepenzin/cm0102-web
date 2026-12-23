@@ -17,6 +17,7 @@ import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFro
 import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
 import { createSquadBook } from './squadbook.js';
+import './unavailable.js';                            // read by Squad Hub's tab Planner (web/app/src/hub/): of this release
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -25,6 +26,7 @@ import { mountUserFiles } from './userfiles.js';
 import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
+import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
@@ -778,8 +780,15 @@ const featureAccess = (key) => {
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
 let hub = null, progressPart = null;                   // what is open in Squad Hub (hub.js) and its tab Progress (squadbook.js), then too
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get planner() { return plannerPart; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
+// Whether an option of the game stands at this value: the running game's, else the one kept. One still locked for this player
+// (its line in features.js) runs at its default, and so it does not.
+const gameHas = (feature, option, value) => featureAccess(feature).state !== 'locked' && (settings.value(option) ?? optionStore.current()[option]) === value;
+// Squad Hub's Planner. member: it is a part of Membership, as the Scout; for every player it would be () => true, here alone.
+// ability: not with the game's option Show attributes as: Hidden.
+const plannerPart = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open(),
+  ability: () => !gameHas('attribute-display', 'attribute_display', 'hidden') };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
 const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, get: (url) => getAppFile(url), onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`),
@@ -2596,14 +2605,8 @@ function runEngine(files, info) {
       progressPart = {
         book: createSquadBook({ files: () => hub.saves(), saving: () => crumbs.saving(), log,
           blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readBlob(FS, path)) }),
-        // What the game shows of the attributes by its own options, as settings.txt has them now (an option still locked for this
-        // player runs at its default). Stars are numbers here, as in the rest of Squad Hub.
-        attributes: () => {
-          let o = {};
-          try { o = optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' })); } catch { /* none yet: the defaults */ }
-          const on = (feature, option, value) => o[option] === value && featureAccess(feature).state !== 'locked';
-          return on('attribute-display', 'attribute_display', 'hidden') ? 'none' : on('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual';
-        },
+        // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
+        attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
       const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,

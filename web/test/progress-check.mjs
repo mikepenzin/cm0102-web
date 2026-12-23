@@ -51,7 +51,7 @@ const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).the
 const sum = (p) => p.evaluate(() => { const { FS } = window.Module; return FS.readdir('/user').filter((n) => n.endsWith('.sav')).map((n) => { const s = FS.stat(`/user/${n}`), b = FS.readFile(`/user/${n}`); let h = 0; for (const x of b) h = (h * 31 + x) | 0; return `${n} ${s.size} ${s.mtime.getTime()} ${h}`; }).join('\n'); });
 
 // The page, the saves in the user folder, and Squad Hub open on one of them.
-async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = NOW, stored = false, settings = '', lang = 'en', table = null } = {}) {
+async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = NOW, stored = false, options = {}, lang = 'en', table = null } = {}) {
   ctx.setDefaultTimeout(15000);
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME[who]) }));
   await ctx.route('**/api/careers**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"off":true}' }));
@@ -70,12 +70,12 @@ async function openHub(ctx, { who = 'legend', saves = [THEN, NOW, OTHER], on = N
   await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 15000 });
   if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
   await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent, null, { timeout: 15000 });
-  await p.evaluate(({ list, text: txt }) => {
+  await p.evaluate(({ list, options: set }) => {
     const { FS } = window.Module;
     for (const n of FS.readdir('/user')) if (n.endsWith('.sav')) FS.unlink(`/user/${n}`);      // the stand-in's own save is no real one
     for (const [name, bytes] of list) FS.writeFile(`/user/${name}`, new Uint8Array(bytes));
-    if (txt) FS.writeFile('/user/settings.txt', txt);
-  }, { list: saves.map((n) => [n, files[n === ALONE ? NOW : n]]), text: settings });
+    for (const [k, v] of Object.entries(set)) window.Module.ccall('rt_web_option', 'number', ['string', 'string'], [k, v]);      // as Settings sets it
+  }, { list: saves.map((n) => [n, files[n === ALONE ? NOW : n]]), options });
   await p.click('#saves-open');
   const edit = p.locator(`#saves-list tr:has-text("${on}") button[data-edit]`);          // in the row's menu, which closes when the list is drawn again
   for (let i = 0; i < 10 && !await edit.click({ timeout: 1000 }).then(() => true, () => false); i++) await p.click(`#saves-list tr:has-text("${on}") button[data-more]`);
@@ -128,13 +128,13 @@ const legend = () => inPage('Club Legend', LAPTOP, {}, async (p) => {
   check('and come back to it', /32 players/.test(await says(p, '#editor-progress .tot', /32 players/)));
   check('no save was written', (await sum(p)) === before);
 });
-const hidden = () => inPage('the hidden attributes option', LAPTOP, { settings: 'hidden_attributes = on\n' }, async (p) => {
+const hidden = () => inPage('the hidden attributes option', LAPTOP, { options: { hidden_attributes: 'on' } }, async (p) => {
   await tab(p);
   await p.click('pg-row .line >> nth=0');
   const more = await says(p, 'pg-row .details', /Consistency/);
   check('hidden attributes, marked, when the game shows them too', /Consistency\s*Hidden/i.test(more) && !/Current Ability|Potential|Loyalty/i.test(more), more);
 });
-const none = () => inPage('attributes hidden in the game', LAPTOP, { settings: 'attribute_display = hidden\nhidden_attributes = on\n' }, async (p) => {
+const none = () => inPage('attributes hidden in the game', LAPTOP, { options: { attribute_display: 'hidden', hidden_attributes: 'on' } }, async (p) => {
   await tab(p);
   await p.click('pg-row .line >> nth=0');
   await says(p, 'pg-row .details', /Contract/);
@@ -207,7 +207,7 @@ const english = (p) => p.evaluate(() => {
   for (const e of box.querySelectorAll('[aria-label],[placeholder],[title],optgroup')) for (const a of ['aria-label', 'placeholder', 'title', 'label']) if (bare(e.getAttribute(a) ?? '')) out.push(`@${a}: ${e.getAttribute(a)}`);
   return out;
 });
-const sweep = () => inPage('another language', LAPTOP, { lang: 'de', table: marked, settings: 'hidden_attributes = on\n' }, async (p) => {
+const sweep = () => inPage('another language', LAPTOP, { lang: 'de', table: marked, options: { hidden_attributes: 'on' } }, async (p) => {
   await tab(p);
   await says(p, '#editor-progress .tot', /32/);
   await p.click('pg-row .line >> nth=0');

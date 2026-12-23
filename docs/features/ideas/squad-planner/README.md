@@ -2,6 +2,8 @@
 
 Feature · On the page: Squad Hub and the Scout · size M (a week or two) · folder `squad-planner`
 
+**Built** (23 December 2026): web/README.md, "Squad planner (Planner)". What follows is the idea as it was written.
+
 ## What it gives
 
 A view of the club's squad by position (goalkeepers, defenders by side, ...) and age, marking contracts that end this
@@ -37,6 +39,9 @@ Every feature goes to Club Legends first: skill `early-access` (its line in `web
 languages: skill `web-languages`. Before pushing: skill `web-checks`. A change of game code: skill `same-save-check`
 (the option off changes nothing). GLOSSARY words; `GLOSSARY.md` gets a new term.
 
-## Open questions
+## Decided
 
-- Which position counts for a player with several? His best rating, as the Scout's position filter.
+- A player stands under his best position and is cover in the others.
+- The gaps count the first team; the reserves show on request.
+- With the game's option Show attributes as: Hidden the ability number stays away.
+- After the days of Club Legends it is a part of Membership, as the Scout; the switch is one place (`plannerPart`, `web/loader.js`).

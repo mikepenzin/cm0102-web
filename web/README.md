@@ -1186,9 +1186,11 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
 | `own-club` | Squad Hub, a data set: the Create club tab (pick a club, style, details, the squad, ↻, Make the whole squad again) and the Create player tab | CI | `test/ownclub-check.mjs` ("the squad: 16 made players", "↻ makes that player again", "Create player: the form") |
 | `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
+| `squad-planner` | Squad Hub, a saved game: the tab Planner (the squad by position, the signs of contract, loan, injury and ban, the gaps) | CI | `test/planner-check.mjs` ("Club Legend: the tab Planner with the club and the badge", "a position has its players, the best first, and how many", "contract, loan, injury and ban: a mark and words for each", "the gaps") |
 | `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
 | `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
+| `injuries-bans` | Squad Hub, a saved game: the tab Planner, its view Injuries and bans | CI | `test/unavailable-check.mjs` ("Club Legend: the view with the badge", "the injured, the soonest back first", "the banned: why, how many matches, from when", "the opponent's", "the next match") |
 | `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
 | `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "a season's trophies are pictures, each with its name", "the titles and cups open the trophy cabinet, the most important first", "the hall of fame: games, goals and ratings") |
 | `squad-progress` | Squad Hub of a saved game: the tab Progress (two saves of a career compared, a player's changes, who joined and left) | CI | `test/progress-check.mjs` ("Club Legend: the tab Progress with the badge", "it opens on the save before, a season earlier, and says what changed", "Enter opens a player in place", "who joined and who left") |
@@ -1402,6 +1404,46 @@ nothing.
 - **On an iPhone or iPad** a save that is only in the game's memory is not copied for this: the tab says that it is not stored yet.
 - **Tests:** `test/squadchange.test.js`, `hub-progress.spec.ts`, in the browser `test/progress-check.mjs`; with
   `--measure`, alone on the machine, it gives the tab's opening times against the budget.
+
+## Squad planner (Planner)
+
+A tab of Squad Hub for a saved game (features.js `squad-planner`, Club Legends first, then a part of Membership as the
+Scout): the squad of the human manager's club by position and side, and its gaps. It only reads.
+
+- `planner.js` has the facts, with no words and no DOM: `squadOf(game, club)`, `plan(squad)`. Where each field is in the save,
+  with the addresses in the original: `../docs/research/2026-12-23-squad-planner-fields.md`.
+- `app/src/hub/hub-planner.ts` is the tab (who has it, the manager, the reserves), `planner-squad.ts` the picture,
+  `planner-words.ts` its sentences.
+- What it takes of the page is `plannerPart` in `loader.js`: `member()` is the one place that makes it a part of Membership
+  (`() => true` there gives it to everyone), `ability()` is false with the game's option Show attributes as: Hidden.
+- A player stands under his best position (the highest rating, then the better side), and is cover in every other position
+  from 15, as the Scout counts them. The number is his current ability, the first number of the Players list.
+- A season ends on 30 June, and a contract that ends in the July after it counts with it; in a league of one calendar year
+  (`seasonrules.js` SUMMER) on 31 December, with the January after.
+- The gaps are the first team's; the reserves show on request, and a player out on loan always. One gap a position, the
+  worst: nobody, nobody first (someone can cover), only one, every contract or loan ends this season, nobody under 30.
+- Injuries and bans come from `unavailable.js`. A ban from his national team's matches alone does not count; one by time is
+  only "Banned", for the game says how long it takes only roughly.
+- A player opens his form in the tab Players; Back there leads to the Planner again, with him in view.
+
+Tests: `test/planner.test.js`, `app/src/hub/hub-planner.spec.ts`, `test/planner-check.mjs`; the made-up squad is
+`test/planner-fake.mjs`.
+
+## Injuries and bans
+
+The second view of Squad Hub's tab Planner (`app/src/hub/hub-planner-tab.ts` has the two choices; Squad comes first, and the tab
+remembers the view while a file is open): the injured and the banned of the manager's club, and of the club it plays next, with the
+reason and how long it still takes. features.js `injuries-bans`, Club Legends first, then everyone's: only the view
+Squad is a part of Membership. It reads and changes nothing.
+
+- `unavailable.js` reads the save: `injury.dat`, `discipline.dat` and the fixtures. The layouts, the addresses and the comparison with the
+  game's screens: `docs/research/2026-12-23-injuries-and-bans-in-a-save.md`.
+- The screen is `app/src/hub/hub-unavailable.ts` ("Squad Hub's state, and a tab of it as a screen"); its words are in
+  `app/src/hub/unavailable/words.ts`.
+- **Only what the game tells.** The game shows any club's injuries and bans on the player's screen, with the time in words ("about
+  ten days"). The tab uses the same words and never the exact days, which the save has.
+- A save whose bans it can't read shows the injuries, and says so in place of the bans. It never guesses.
+- With two or more human managers the choice is the Scout's: one manager for all of Squad Hub.
 
 ## The Scout
 
@@ -3413,6 +3455,14 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/progress-check.mjs` (after `node web/build-app.mjs --check`): the tab Progress on
   saves made in the game's layout: the pair, a player opened by the keyboard and by a tap, who joined and left, another club, two
   games told apart, one save only, the locked line, no save written, a phone in four languages and no English in another one.
+- `NODE_PATH=$(npm root -g) node web/test/planner-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
+  Squad planner with a made-up squad: the badge, the signs, the gaps, a player's form and a change not saved yet, the
+  reserves, the keyboard; the locked line, the invitation of Membership; Show attributes as: Hidden; a manager without a
+  club; a phone; no English outside the tables, and four languages on a phone.
+- `NODE_PATH=$(npm root -g) node web/test/unavailable-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
+  Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
+  in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:
+  `test/unavailable.test.js` (the reader), `app/src/hub/hub-unavailable.spec.ts` (the screen).
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career

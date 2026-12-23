@@ -61,7 +61,7 @@ const both = (c: Change): c is Both => c.status === 'stayed';
       @else if (fail(); as why) {
         <div class="box" role="alert"><p><b>{{ why === 'gone' ? t('This save is not here any more, or it is not stored yet.') : t('This save could not be read.') }}</b></p><p>{{ t('Choose another save above.') }}</p></div>
       } @else if (some(); as x) {
-        <div class="box"><p><b>{{ tn(x.of, { one: 'One other save could be of this career, but it could not be read.', other: 'Of {n} saves that could be of this career, {tried} were looked at, and none can be compared with this one.' }, { tried: x.tried }) }}</b></p><p>{{ t('Choose another save above.') }}</p></div>
+        <div class="box"><p><b>{{ x.of === 1 ? t('One other save could be of this career, but it could not be read.') : t('Of {n} saves that could be of this career, {tried} were looked at, and none can be compared with this one.', { n: x.of, tried: x.tried }) }}</b></p><p>{{ t('Choose another save above.') }}</p></div>
       } @else if (alone()) {
         <div class="box"><p><b>{{ t('There is no second save of this career yet.') }}</b></p><p>{{ t('Save the game under a new name now and then, for example at the start of each season. Older copies count too.') }}</p></div>
       } @else {
@@ -116,7 +116,6 @@ export class HubProgress {
   protected readonly KEY = KEY;
   protected readonly STEP = STEP;
   protected readonly t = t;
-  protected readonly tn = tn;
   protected readonly w = w;
   private readonly page = inject(PAGE);
   private readonly account = inject(Account);
