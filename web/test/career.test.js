@@ -246,7 +246,7 @@ test('review: ordinal places, the rows of a long table, the text to copy', async
   assert.equal(headline({ ...plain, pos: 2 }), 'Runners-up!');
 });
 
-// ---- A new game's first season (C264) ----
+// ---- A new game's first season (C264), and players who moved (C265) ----
 const [YORK, LEEDS, BURY, DERBY] = [0, 2, 3, 4], [PREM, LC, FA, SUPER, LIGA] = [70, 71, 72, 73, 74];
 async function firstSeason({ finish = [2002, 130, LEEDS, PREM, 2], ...more } = {}) {
   const tables = [YORK, LEEDS, BURY, DERBY].map((club, i) => [2001, finish[3], club, club === LEEDS ? finish[4] : i + 1, 3, 1, 1, 1, 9, 4, 4]);
@@ -279,4 +279,13 @@ test('career: a league with a winter break: the title of the year before the gam
   for (const [first, second] of [[LEEDS, DERBY], [DERBY, LEEDS], [LEEDS, YORK]]) {
     assert.deepEqual(cupsOf(await firstSeason({ finish: [2002, 130, LEEDS, LIGA, 3], matches, trophies: [[LIGA, 2001, first, second], [LIGA, 2002, YORK, BURY]] })), []);
   }
+});
+
+test('career: a player with two records of one season at the club (sold, or back from a loan) has both (C265)', async () => {
+  const L = 2, r = await firstSeason({ players: [
+    { first: 'Idris', second: 'Sold', records: [[2001, LEEDS, L, 20, 9, 160, 3, 5000000], [2001, LEEDS, L, 8, 5, 48, 1], [2001, YORK, L, 4, 1, 30, 0]] },
+    { first: 'Lars', second: 'Loaned', records: [[2001, LEEDS, L, 12, 2, 84, 0], [2001, YORK, L, 5, 5, 40, 2], [2001, LEEDS, L, 0, 0, 0, 0]] },
+    { first: 'Per', second: 'Stayed', records: [[2001, LEEDS, L, 30, 10, 210, 2]] }] });
+  assert.deepEqual(r.topScorer, { name: 'Idris Sold', apps: 28, goals: 14, mom: 4, rating: 7.43 });
+  assert.deepEqual([r.playerOfSeason.name, r.unsure.found], ['Idris Sold', 26]);
 });

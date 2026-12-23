@@ -452,7 +452,9 @@ export class Career {
       if (y !== year) return;
       if (c === club && hist[n + 0x2a] >> 3 === LEAGUE) {
         const r = n + 6;
-        league = { apps: hist[r], goals: hist[r + 2], ratingSum: hv.getInt16(r + 0x0e, true), mom: hist[r + 0x0d] };
+        // One who was sold, or back from a loan, has more than one record of the season at the club (review C265).
+        league ??= { apps: 0, goals: 0, ratingSum: 0, mom: 0 };
+        league.apps += hist[r]; league.goals += hist[r + 2]; league.ratingSum += hv.getInt16(r + 0x0e, true); league.mom += hist[r + 0x0d];
       }
       if (fee >= 0 && (hist[n + 0x2a] & 7) === 0) {
         const next = nodes.slice(i + 1).map((m) => hv.getInt32(m + 2, true)).find((x) => x !== c);
