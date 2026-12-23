@@ -43,7 +43,8 @@ export const donorRun = (info, chosen, { nations, season, rules }, more) => engi
   options: { changing_rules: rules ? 'on' : 'off' }, env: { RECOMP_DONOR_LEAGUES: nations.join(','), RECOMP_START_SEASON: String(season) } }, more)
   .then((r) => ({ ...r, donor: r.files['samesave.sav'] }));
 
-// The career loaded and saved as it is, and once more with the national teams' ids 1000 higher.
-export const careerRun = (info, chosen, bytes, more) => engineRun(info, chosen, { steps: [...OPEN, ...LOAD], want: ['samesave.sav', 'raised.sav'],
-  save: { name: 'a.sav', bytes }, env: { RECOMP_SAVE_AFTER_DAYS: '0', RECOMP_SAVE_RAISED: '1000' } }, more)
-  .then((r) => ({ ...r, plain: r.files['samesave.sav'], raised: r.files['raised.sav'] }));
+// The career loaded and saved as it is, with a map of which code wrote which bytes, and once more with the national teams' ids 1000
+// higher. The new save goes through it too, as its last check.
+export const careerRun = (info, chosen, bytes, more) => engineRun(info, chosen, { steps: [...OPEN, ...LOAD], want: ['samesave.sav', 'samesave.sav.map', 'raised.sav'],
+  save: { name: 'a.sav', bytes }, env: { RECOMP_SAVE_AFTER_DAYS: '0', RECOMP_SAVE_RAISED: '1000', RECOMP_SAVE_MAP: '1' } }, more)
+  .then((r) => ({ ...r, plain: r.files['samesave.sav'], map: r.files['samesave.sav.map'], raised: r.files['raised.sav'] }));
