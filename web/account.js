@@ -822,15 +822,17 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       const others = [
         k.tactics ? tn(k.tactics, { one: '{n} tactic is still in the cloud: download it to keep it.', other: '{n} tactics are still in the cloud: download them to keep them.' }) : '',
         k.sets ? tn(k.sets, { one: '{n} data set is still in the cloud: download it to keep it.', other: '{n} data sets are still in the cloud: download them to keep them.' }) : '',
-        !k.count && k.until && (k.tactics || k.sets) ? t('They can be deleted from {date}: download them before then.', { date: day(k.until) }) : '',
+        k.careers ? tn(k.careers, { one: '{n} career of your diary is still in the cloud: download it to keep it.', other: '{n} careers of your diary are still in the cloud: download them to keep them.' }) : '',
+        !k.count && k.until && (k.tactics || k.sets || k.careers) ? t('They can be deleted from {date}: download them before then.', { date: day(k.until) }) : '',
       ].filter(Boolean).map((x) => `<b>${esc(x)}</b>`).join(' ');
       const how = `${k.count ? esc(t('Each one downloads on its own, as the .sav file the game reads (Saved games, Upload a save… takes it back).')) : ''}
         ${k.tactics ? esc(t('The tactics download as one .zip (Saved games, Upload a save… takes it back).')) : ''}
-        ${k.sets ? esc(t('Each data set downloads as a .zip (Saved games, Databases, Upload a data set… takes it back).')) : ''}`;
+        ${k.sets ? esc(t('Each data set downloads as a .zip (Saved games, Databases, Upload a data set… takes it back).')) : ''}
+        ${k.careers ? esc(t('The careers of your diary download in one file.')) : ''}`;
       const kept = k.count && k.christmas && k.until && !u.paying ? `<div class="kept" data-christmas-end><p class="small"><b>${esc(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date: new Date(k.until).toLocaleDateString(dateLocale(), { dateStyle: 'medium', timeZone: 'UTC' }) }))}</b>
         ${others} ${how}</p>
         <div id="account-kept-list" class="small">${esc(t('Loading…'))}</div></div>`
-        : k.count || k.tactics || k.sets ? `<div class="kept"><p class="small">${k.count ? `<b>${esc(k.until
+        : k.count || k.tactics || k.sets || k.careers ? `<div class="kept"><p class="small">${k.count ? `<b>${esc(k.until
         ? tn(k.count, { one: '{n} save is still in the cloud, until {date}: download it before then.', other: '{n} saves are still in the cloud, until {date}: download them before then.' }, { date: day(k.until) })
         : tn(k.count, { one: '{n} save is still in the cloud: download it to keep it.', other: '{n} saves are still in the cloud: download them to keep them.' }))}</b>` : ''}
         ${others} ${how}</p>
@@ -854,29 +856,34 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
   }
 
   // The files left in the cloud (read only, cloud.mjs): the saves listed with their size, each with its own Download;
-  // the tactics as one .zip; each data set with its own Download (?file=1: the player's export, never the sync).
+  // the tactics as one .zip; each data set with its own Download; the careers in one file (?file=1: the player's export, never the sync).
   async function showKept() {
     const box = $('account-kept-list'), k = me?.user?.kept ?? {};
     const json = async (url) => { const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
     // Each list on its own: one that fails to load says so, with Retry, and the others stay listed and downloadable.
     const lists = [
-      { kind: 'saves', on: Boolean(k.count || !(k.tactics || k.sets)), load: () => json('/api/saves').then((j) => j.saves ?? []),
+      { kind: 'saves', on: Boolean(k.count || !(k.tactics || k.sets || k.careers)), load: () => json('/api/saves').then((j) => j.saves ?? []),
         failed: () => t('The saves in the cloud did not load.') },
       { kind: 'tactics', on: Boolean(k.tactics), load: () => json('/api/tactics?file=1').then((j) => j.tactics ?? []),
         failed: () => t('The tactics in the cloud did not load.') },
       { kind: 'sets', on: Boolean(k.sets), load: () => json('/api/datasets?file=1').then((j) => j.sets ?? []),
         failed: () => t('The data sets in the cloud did not load.') },
+      // The careers of the Career diary (careerfiles.mjs), all in one file; a damaged one is in it as its text.
+      { kind: 'careers', on: Boolean(k.careers), load: () => json('/api/careers?file=1').then((j) => ((j.careers?.length || j.damaged?.length) ? [j] : [])),
+        failed: () => t('The careers in the cloud did not load.') },
     ].filter((l) => l.on);
     const load = async (l) => { try { l.list = await l.load(); l.why = null; } catch (e) { l.list = []; l.why = e.message ?? String(e); log(`page: the ${l.kind} left in the cloud did not load: ${l.why}`); } };
     await Promise.all(lists.map(load));
     const render = () => {
       if (!box?.isConnected) return;
       const listOf = (key) => lists.find((l) => l.kind === key)?.list ?? [];
-      const list = listOf('saves'), tactics = listOf('tactics'), sets = listOf('sets');
-      // Every download of the box, in order: a save, the tactics' zip, a data set.
+      const list = listOf('saves'), tactics = listOf('tactics'), sets = listOf('sets'), careers = listOf('careers');
+      // Every download of the box, in order: a save, the tactics' zip, a data set, the careers' file.
       const items = [...list.map((s) => ({ name: s.name, label: `${s.name} · ${(Math.max(s.rawSize ?? s.size, 1) / 1048576).toFixed(1)} MB`, get: () => savedFile(s.name) })),
         ...(tactics.length ? [{ name: TACTICS_ZIP, label: tn(tactics.length, { one: '{n} tactic, as one .zip', other: '{n} tactics, as one .zip' }), get: () => tacticsZip(tactics) }] : []),
-        ...sets.map((s) => ({ name: `${s.name}.zip`, label: `${s.name} · ${(Math.max(s.size, 1) / 1048576).toFixed(1)} MB`, get: () => setFile(s.name) }))];
+        ...sets.map((s) => ({ name: `${s.name}.zip`, label: `${s.name} · ${(Math.max(s.size, 1) / 1048576).toFixed(1)} MB`, get: () => setFile(s.name) })),
+        ...careers.map((j) => ({ name: CAREERS_FILE, label: tn((j.careers?.length ?? 0) + (j.damaged?.length ?? 0), { one: '{n} career, as one file', other: '{n} careers, as one file' }),
+          get: async () => new Blob([JSON.stringify(j)], { type: 'application/json' }) }))];
       const onlySaves = lists.every((l) => l.kind === 'saves');
       const failed = lists.filter((l) => l.why);
       box.innerHTML = `${items.length > 1 ? `<div class="row"><button class="primary" id="account-kept-all">${esc(t('Download all'))}</button>
@@ -911,7 +918,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     };
     render();
   }
-  const TACTICS_ZIP = 'Tactics.zip';
+  const TACTICS_ZIP = 'Tactics.zip', CAREERS_FILE = 'Careers.json';
   const fetchOk = async (url) => { const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
   // A save: the .sav file the game reads, unpacked as it comes.
   const savedFile = async (name) => new Response((await fetchOk(`/api/saves/${encodeURIComponent(name)}`)).body.pipeThrough(new DecompressionStream('gzip'))).blob();

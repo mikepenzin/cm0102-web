@@ -2,6 +2,9 @@
 // language, the lookup with English as the floor, placeholders and plurals.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { LANGUAGES, amountText, parseAmount, pickLanguage, priceText, useTable, t, tn } from '../i18n.js';
 
 test('the languages: English and the nine of the game, each named in its own language', () => {
@@ -80,6 +83,84 @@ test('the page\'s strings: t, tn and data-t found in the code and the page', asy
   const html = `<h2 data-t>How to play
     here</h2><p data-t-html>Read <a href="/x">this</a>.</p><button data-t-attr="title,aria-label" title="Close it" aria-label="Close">x</button>`;
   assert.deepEqual([...htmlStrings(html)].sort(), ['Close', 'Close it', 'How to play here', 'Read <a href="/x">this</a>.']);
+});
+
+// ---- The Angular screens (web/app/src; web/README.md, "Angular screens"). ----
+
+test('the English of an Angular screen counts as the page\'s: its scripts and templates, not its tests nor the sample', async () => {
+  const { pagePlurals, pageStrings } = await import('./i18n-strings.mjs');
+  const web = mkdtempSync(join(tmpdir(), 'cm0102-i18n-')), src = join(web, 'app/src');
+  mkdirSync(join(src, 'diary'), { recursive: true });
+  mkdirSync(join(src, 'sample'));
+  writeFileSync(join(web, 'x.js'), "t('Of the page')");
+  writeFileSync(join(src, 'diary/diary.ts'), "@Component({ template: `<p>{{ t('In a template') }} {{ tn(n(), { one: '{n} season', other: '{n} seasons' }) }}</p>` })\nconst k = { key: 'Enter' };\n  // t('In a comment')\nconst c = computed(() => t(\"Don't\"));");
+  writeFileSync(join(src, 'diary/row.html'), "<b [title]=\"t('In a file')\"></b>");
+  writeFileSync(join(src, 'diary/diary.spec.ts'), "t('In a test')");
+  writeFileSync(join(src, 'sample/sample.ts'), "t('In the sample')");
+  const found = pageStrings(web);
+  assert.deepEqual([...found.keys()].sort(), ["Don't", 'In a file', 'In a template', 'Of the page', '{n} season'], 'and a key: is no text there');
+  assert.deepEqual([...found.get('In a file')], ['app/src/diary/row.html']);
+  assert.deepEqual([...pagePlurals(web)], [['{n} season', '{n} seasons']]);
+  rmSync(web, { recursive: true });
+});
+
+test('bare English in a template is found, and what is not English to translate is not', async () => {
+  const { bareEnglish } = await import('./i18n-strings.mjs');
+  const of = (template) => bareEnglish(`@Component({ template: \`${template}\` })`, 'a.ts');
+  for (const [template, words] of [
+    ['<p>Hello <b>you</b></p>', ['Hello', 'you']],
+    ['@if (n() < 3) { <i>Few</i> } @else { Many }', ['Few', 'Many']],
+    ['<button title="Close it" aria-label="Close">x</button>', ['Close it', 'Close', 'x']],
+    ['<input placeholder=\'Your name\'><mat-tab label="Seasons">', ['Your name', 'Seasons']],
+    ["{{ on() ? 'Yes, all' : t('No') }}", ['Yes, all']],
+    ['<b [title]="late() ? \'Too late\' : null"></b>', ['Too late']],
+    ["<b [attr.aria-label]=\"'Close'\"></b>", ['Close']],
+  ]) assert.deepEqual(of(template), words, template);
+  for (const template of [
+    "<p class=\"small wide\" id=\"diary-top\">{{ t('Hello') }} · {{ n() }} – 3/4 &nbsp;</p>",
+    "@for (r of rows(); track r.id) { <td data-raw>{{ r.name }}</td> } @empty { <td>{{ t('None (yet)') }}</td> }",
+    '@let last = rows().at(-1); @switch (kind()) { @case ("a") { <hr> } @default { <br> } }',
+    "<mat-tab [label]=\"t('Seasons')\"><b [title]=\"tn(n(), { one: '{n} season', other: '{n} seasons' })\"></b></mat-tab><!-- a note -->",
+    "<b [class]=\"on() ? 'a wide' : 'b'\" (click)=\"go('Next one')\">{{ date(d(), 'short') }}</b>",
+  ]) assert.deepEqual(of(template), [], template);
+  assert.deepEqual(bareEnglish('<p>In a file</p>', 'a.html'), ['In a file']);
+  // In the code: a message, and the words of a question (ask.ts).
+  assert.deepEqual(bareEnglish("this.page.toast('Saved it'); ask({ title: `Remove ${x}?`, yes: t('Remove'), no: 'Keep it' }); log('page: fine')", 'a.ts'), ['Saved it', 'Remove ${x}?', 'Keep it']);
+  // The same with a choice (review C305), and nothing of what the options say.
+  assert.deepEqual(bareEnglish("this.page.toast(ok ? 'Saved it' : 'Not saved', { kind: 'warn' });", 'a.ts'), ['Saved it', 'Not saved']);
+  assert.deepEqual(bareEnglish("page.toast(n ? `Took ${n} away` : t('None'));\nask({ title: late ? 'Too late' : t('Sure?'), yes: t('Yes') + ' now', no: t('No') })", 'a.ts'), ['Took ${n} away', 'Too late', ' now']);
+  assert.deepEqual(bareEnglish("page.toast(kind === 'late' ? t('Late') : t('Early')); const q = { title: t(\"Don't\"), no: string };", 'a.ts'), []);
+});
+
+// What stringsOf and pluralsOf do not read is in no table, and stays English in nine languages (review C305).
+test('a call of t or tn whose English the tables would miss is refused, with its line', async () => {
+  const { missedCalls } = await import('./i18n-strings.mjs');
+  for (const [code, calls] of [
+    ["{{ t(open() ? 'Show less' : 'Show more') }}", ["1: t(open() ? 'Show less' : 'Show more')"]],
+    ["\n{{ tn(max(a, b), { one: '{n} trophy', other: '{n} trophies' }) }}", ["2: tn(max(a, b), { one: '{n} trophy', other: '{n} trophies' })"]],
+    ["{{ tn(n, { other: '{n} trophies', one: '{n} trophy' }) }}", ["1: tn(n, { other: '{n} trophies', one: '{n} trophy' })"]],
+    ["t('Show ' + what)", ["1: t('Show ' + what)"]],
+    ['t(`Show ${what}`)', ['1: t(`Show ${what}`)']],
+    ['this.t(name)', ['1: t(name)']],
+    ["tn(n, FORMS)", ['1: tn(n, FORMS)']],
+    ["import { t as say, tn } from '../texts';", ['1: t as say']],
+    ['protected readonly say = t;', ['1: say = t']],
+  ]) assert.deepEqual(missedCalls(code), calls, code);
+  for (const code of ["{{ t('Show less') }} {{ open() ? t('Less') : t(\"More\", { n: n(), who: name(a, b) }) }}", "tn(n(), { one: '{n} season', other: '{n} seasons' }, { who })",
+    "tn(n, {\n  one: '{n} season',\n  other: '{n} seasons',\n})", 'protected readonly t = t; protected readonly tn = tn;', "import { t, tn } from '../texts';", 'date(d); at(1); const count = n;']) {
+    assert.deepEqual(missedCalls(code), [], code);
+  }
+});
+
+test('no Angular screen has English beside t and tn, nor an HTML entity in a text', async () => {
+  const { appSources, bareEnglish, missedCalls, pageStrings } = await import('./i18n-strings.mjs');
+  const files = appSources();
+  assert.ok(files.length > 5, 'web/app/src is read');
+  assert.deepEqual(files.flatMap(({ name, text }) => bareEnglish(text, name).map((w) => `${name}: ${w}`)), [], "a player reads these: t('…')");
+  assert.deepEqual(files.filter((f) => f.name !== 'app/src/texts.ts').flatMap(({ name, text }) => missedCalls(text).map((c) => `${name}:${c}`)), [],
+    "the English stands in the call, as a plain string: t('…'), tn(n, { one: '…', other: '…' }), with a count that has no comma; a choice is on ? t('…') : t('…')");
+  const own = new Set(files.map((f) => f.name));
+  assert.deepEqual([...pageStrings()].filter(([s, at]) => /&#?\w+;/.test(s) && [...at].some((f) => own.has(f))).map(([s]) => s), [], 'the character itself, not its entity');
 });
 
 test('the price from the server (CM_PRICE, "$5 a month"): its period in the page\'s language, any other as it is', () => {

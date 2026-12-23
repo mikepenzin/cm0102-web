@@ -145,6 +145,15 @@ try {
   await a.waitForFunction((id) => document.querySelector(`[data-early-row="db:${id}"]`)?.closest('[data-open-list]'), early.id);
   check('Open now: the database moves to the open list', true);
   await fetch(`${BASE}/api/admin/library/${early.id}`, { method: 'PATCH', body: JSON.stringify({ early: DAY }), headers: { ...auth, 'content-type': 'application/json' } });
+  // On the preview a new feature's days have not started (early.mjs starts: false): said beside an empty day.
+  await a.route('**/api/admin/early', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ today: todayUTC(),
+    features: [{ key: 'x', name: 'New on the preview', day: addDays(todayUTC(), 14), early: true, waiting: true }] }) }));
+  await a.goto(`${BASE}/admin#overview`); await a.goto(`${BASE}/admin#early`); await a.reload();
+  await a.waitForSelector('[data-early-row="f:x"]');
+  check('Early access on the preview: the days of a new feature start on the main site, no day given',
+    /Its 14 days start when the main site has it\./.test(await a.textContent('[data-early-row="f:x"]')) && await a.inputValue('[data-early-row="f:x"] input') === '');
+  await shot(a, 'tab-preview');
+  await a.unroute('**/api/admin/early');
   // The library form: a new database is early for 14 days unless the field is cleared.
   await a.goto(`${BASE}/admin#library`);
   await a.waitForSelector('#lib-early');
@@ -492,6 +501,76 @@ try {
     const counts = (await a.textContent('#crash-counts')).replace(/\s+/g, ' ');
     check('Errors: the counts of Chrome\'s reports by reason', await a.isVisible('#crash-panel') && /Crash, out of memory ×1/.test(counts), counts);
     await shot(a, 'errors-crash');
+    // The causes: a crash in Chrome's words and in Firefox's, at one address, is one cause; its state, with the version of the
+    // fix, goes to its reports; an old tab does not open it again, a page of the fixed version does.
+    const CAUSE = '[data-cause]:has-text("0x51cb90")';
+    const stopped = (said, engine, id) => fetch(`${BASE}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'user-agent': UA },
+      body: JSON.stringify({ anon: `11111111-2222-4333-8444-0000000000${id}`, message: `The game stopped: RuntimeError: ${said}`, where: 'fail', engine, log: ['page: at f_0051cb90@https://site.example/x.wasm:wasm-function[1]:0x1'] }) });
+    await stopped('memory access out of bounds', 'jspi maaaaaaa', 'b1');
+    await stopped('index out of bounds', 'jspi maaaaaaa', 'b2');
+    await a.reload();
+    await a.waitForSelector(CAUSE);
+    const causeText = async () => (await a.locator(CAUSE).textContent()).replace(/\s+/g, ' ');
+    check('Errors: the causes: two wordings of one crash are one cause, with its count and people', /×2/.test(await causeText()) && /2 people/.test(await causeText()), await causeText());
+    await a.locator('[data-cause]:has-text("Sudden stop") [data-group]').click();
+    check('Errors: sudden stops have no known cause, so no state for all', /No cause is known/.test(await a.textContent('#groups')) && await a.locator('[data-cause-open]').count() === 0);
+    await a.locator(`${CAUSE} [data-group]`).click();
+    check('Errors: a click on a cause lists its reports only', await a.locator('#reports tr.rep').count() === 2);
+    await a.locator('[data-cause-open]').click();
+    await a.selectOption('[data-cause-fix]', 'live');
+    await a.click('#refresh');
+    await a.waitForTimeout(500);
+    check('Errors: a refresh keeps what the admin chose for the cause', await a.inputValue('[data-cause-fix]') === 'live');
+    await shot(a, 'errors-cause');
+    await a.click('[data-cause-save]');
+    await a.waitForFunction(() => !document.querySelector('[data-cause-save]'));
+    await stopped('memory access out of bounds', 'jspi maaaaaaa', 'b1');
+    await a.reload();
+    await a.waitForSelector('#err-states [data-es="fixed"]');
+    check('Errors: fixed: the cause left Open, an old tab\'s report too', await a.locator(CAUSE).count() === 0 && await a.locator('#reports tr.rep', { hasText: 'out of bounds' }).count() === 0);
+    await a.click('#err-states [data-es="fixed"]');
+    await a.locator(`${CAUSE} [data-group]`).click();
+    check('Errors: under Fixed with its three reports and its history', await a.locator('#reports tr.rep').count() === 3 && /Fixed in demo/.test(await a.textContent('[data-cause-history]')), await a.textContent('[data-cause-history]').catch(() => 'none'));
+    await stopped('memory access out of bounds', 'jspi mbbbbbbb', 'b2');
+    await a.reload();
+    await a.waitForSelector(CAUSE);
+    check('Errors: a report from the version with the fix opens the cause again, marked', /Came back/.test(await causeText()) && await a.locator('#reports tr.rep', { hasText: 'Came back' }).count() === 1, await causeText());
+    await a.locator(`${CAUSE} [data-group]`).click();
+    check('Errors: and its history says so', /opened again by itself/.test(await a.textContent('[data-cause-history]')));
+    // "Reported again" (fixed, no version said): the cause is under Open, and a click shows the report to look at (C256).
+    const again = (id) => fetch(`${BASE}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'user-agent': UA },
+      body: JSON.stringify({ anon: `11111111-2222-4333-8444-0000000000${id}`, message: 'The game stopped: RuntimeError: unreachable', where: 'fail', engine: 'jspi maaaaaaa', log: ['page: at f_00401000@https://site.example/x.wasm:wasm-function[1]:0x1'] }) });
+    const AGAIN = '[data-cause]:has-text("0x401000")';
+    await again('b1');
+    await a.reload();
+    await a.waitForSelector(AGAIN);
+    await a.locator(`${AGAIN} [data-group]`).click();
+    await a.locator('[data-cause-open]').click();
+    await a.selectOption('[data-cause-fix]', '');
+    await a.click('[data-cause-save]');
+    await a.waitForFunction(() => !document.querySelector('[data-cause-save]'));
+    await again('b2');
+    await a.reload();
+    await a.waitForSelector(AGAIN);
+    await a.locator(`${AGAIN} [data-group]`).click();
+    check('Errors: "Reported again" under Open: a click shows that report', await a.locator('#reports tr.rep').count() === 1 && /Reported again/.test(await a.textContent('#reports')), await a.textContent('#errors-status'));
+    await a.click('[data-clear="cause"]');
+    // The messages that come most, folded under the causes; a click filters by the exact text.
+    check('Errors: the messages that come most are there, folded', await a.locator('#messages-panel').isVisible() && !await a.locator('#messages [data-message]').first().isVisible());
+    await a.click('#messages-panel summary');
+    const most = a.locator('#messages [data-message]', { hasText: 'sudden stop' }).first();
+    const text = await most.locator('.text div').first().textContent();
+    await most.click();
+    const messages = await a.locator('#reports tr.rep a[data-report]').allTextContents();
+    check('Errors: a click on a message lists the reports with that text', messages.length > 0 && messages.every((m) => m === text), messages.join(' | '));
+    await shot(a, 'errors-messages');
+    await a.click('[data-clear="msg"]');
+    await a.selectOption('#err-ckind', 'stop');
+    check('Errors: the kind of cause filters the list and the causes', await a.locator('[data-cause]').count() === 1 && /Sudden stop/.test(await a.textContent('#groups')));
+    await a.selectOption('#err-ckind', '');
+    await shot(a, 'errors-back');
+    await a.goto(`${BASE}/admin#overview`);
+    check('Overview: a fixed cause that came back is something to look at', /A fixed cause came back/.test(await a.textContent('#view-overview')));
     await c.close();
   }
 
