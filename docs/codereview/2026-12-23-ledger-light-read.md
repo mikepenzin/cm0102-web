@@ -26,6 +26,16 @@ CI is green on this head. **Not run:** a save of hundreds of MB, an iPhone, and 
 - How sure: certain, run.
 - Fix: in `openLight`, an answer that is not `light()`'s (no `managers` and `tables`) fails with `broke: true`. In `serve`, a call it does not know should be an error and not a `look()`.
 
+### Fix agent answer
+
+Fixed in c0e21833, with tests that failed first (lightread.test.js, "C287", two of them).
+- `openLight`: an answer that lacks any part LightCareer uses (`kinds`, `years`, `tables`, `lands`, `clubs`, `comps`, `managers`) fails with
+  `broke: true`, not only one without `managers` and `tables`: this branch itself renamed one of the others (`brazil`, now `lands`). A later
+  release that keeps the names and changes what is in them would still not be seen.
+- `serve`: a call it does not know is an error with `broke: true`, which `readerOf` passes on.
+- In the ledger: after a look with such a worker the save is not marked, and the next look with the right one records its season. With a
+  live savepieces.js (8bd35293) as the worker and a real save: refused with `broke`.
+
 ## Small points (no answer needed)
 
 - A save that breaks the reader every time is now asked at each look, where it was put aside before. That is right for the ledger; on a new browser it also means that all saves are read again at each start (`marks.saves` stays false).
