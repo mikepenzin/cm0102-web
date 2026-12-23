@@ -24,6 +24,12 @@ CI is green on 2cfd3654. **Not run:** the screens by hand (the author's careers-
 - How sure: certain, run.
 - Fix: `seasonKeyOf(s)` there. In `mergeLedgers` both sides of the conflict are wanted, main's days first. A test with a Brazilian career kept by the page of 22 December would hold it.
 
+### Fix agent answer
+
+Fixed with the merge of 83a515e8, head 9c4938b2: `nameSeasons` asks with `seasonKeyOf(s)`; in `mergeLedgers` both sides, main's
+days first. The test (seasonnames.test.js, "C284") has a browser with the live page's ledger and only the quick look at the save,
+for Sweden, Brazil and England. With the old line Brazil fails.
+
 ## Small points (no answer needed)
 
 - A card's link made on the preview and opened through the live site has "2002/03" on its picture: the live server does not know `k`. The link works.
