@@ -197,7 +197,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     for (const p of r.places) {
       const c = await keepPlace(p, o.at), from = p.seasons.findIndex((s) => !settled(s, p.g));
       if (c) found.push(c);
-      if (from >= 0) waits.push(...p.seasons.slice(from).map((s) => ({ id: c?.id ?? null, y: s.y, of: finishOf(p.place, s) })));
+      if (from >= 0) waits.push(...p.seasons.slice(from).map((s) => ({ id: c?.id ?? null, y: s.y, of: finishOf(p.place, p.name, s), rk: s.over && s.res ? [s.rk] : [] })));
       if (mine !== epoch) return 'waits';
     }
     const full = found.find((c) => c.full)?.full;
@@ -509,12 +509,15 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
   }
 
   // The finished seasons of a save that wait for their final table (diary.js settled) and would go with it: not those that
-  // another save here has too, waiting or kept, nor those of a removed career.
-  const finishOf = (place, s) => [place, s.y, ...s.fin, s.club[0], s.comp[0]].join();
+  // another save here has too, waiting or kept, nor those of a removed career. A finish of the same day at the same club is
+  // no such season when its manager, place, career (id) or results (rk, of a season that is over) are others (C280).
+  const finishOf = (place, name, s) => [place, name, s.y, ...s.fin, s.club[0], s.comp[0], s.pos].join('|');
   function waitsWith(name) {
-    const m = saves(), others = Object.keys(m).filter((n) => n !== name && files().some((f) => f.name === n)).flatMap((n) => m[n].waits ?? []).map((w) => w.of);
-    const kept = new Set(known2().filter((r) => !isRemoved(r)).flatMap((r) => Object.values(r.s).map((s) => finishOf(r.place, s))));
-    return [...new Set((m[name]?.waits ?? []).filter((w) => !others.includes(w.of) && !kept.has(w.of) && !isRemoved(entries.get(w.id)?.rec ?? {})).map((w) => w.y))].sort((a, b) => a - b).map(seasonName);
+    const m = saves(), there = Object.keys(m).filter((n) => n !== name && files().some((f) => f.name === n)).flatMap((n) => m[n].waits ?? []);
+    for (const r of known2()) if (!isRemoved(r)) for (const s of Object.values(r.s)) there.push({ id: r.id, of: finishOf(r.place, r.name, s), rk: Object.keys(s.res ?? {}) });
+    const same = (w, o) => o.of === w.of && !(w.id && o.id && w.id !== o.id) && !(w.rk.length && o.rk.length && !o.rk.includes(w.rk[0]));
+    const goes = (m[name]?.waits ?? []).filter((w) => !isRemoved(entries.get(w.id)?.rec ?? {}) && !there.some((o) => same(w, o)));
+    return [...new Set(goes.map((w) => w.y))].sort((a, b) => a - b).map(seasonName);
   }
 
   const diary = {

@@ -695,6 +695,30 @@ test('C276: a season that waits for its final table goes with its save, and Dele
   assert.deepEqual(await d.diary.keepWhole('b.sav'), { state: 'none' }, 'removed: nothing is said');
 });
 
+test('C280: another career of the same club, or another ending, has another season that waits', async () => {
+  const late = (pos, w, more = {}) => ({ ...season(2003, { pos, res: results(w) }), whole: false, lg: null, mark: 'f'.repeat(32), ...more }), at = { g: 2004200 };
+  const waits = { waits: ['2003/04'] }, goes = async (d, name) => { await d.diary.refresh(); const { waits: w } = await d.diary.keepWhole(name); return w ? { waits: w } : {}; };
+  const d = await device().start();
+  d.put('old.sav', [season(2003, { pos: 5, res: results(20) }), season(2004)]);            // kept, with its table
+  d.put('new.sav', [late(9, 12)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'another place');
+  d.put('new.sav', [late(5, 19)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'the same place, other results');
+  d.put('new.sav', [late(5, 20)], at);
+  assert.deepEqual(await goes(d, 'new.sav'), {}, 'the season that is kept');
+  d.put('new.sav', [late(5, 20)], { ...at, who: 'Ann One' });
+  assert.deepEqual(await goes(d, 'new.sav'), waits, 'another manager');
+  d.put('two.sav', [late(1, 25)], { ...at, who: 'Ann One' });
+  assert.deepEqual([await goes(d, 'new.sav'), await goes(d, 'two.sav')], [waits, waits], 'two that wait');
+  // Seasons before it tell the careers apart, also where a phone has not read the results.
+  const p = await device({ phone: true }).start();
+  p.put('a.sav', [season(2002, { seed: 1 }), late(5, 20)], at);
+  p.put('b.sav', [season(2002, { seed: 2 }), late(5, 20)], at);
+  assert.deepEqual([await goes(p, 'a.sav'), await goes(p, 'b.sav')], [waits, waits]);
+  p.put('copy.sav', [season(2002, { seed: 1 }), late(5, 20)], at);
+  assert.deepEqual([await goes(p, 'a.sav'), await goes(p, 'b.sav')], [{}, waits], 'a copy of the first');
+});
+
 test('C314: what can not be read before a Delete is never promised', async () => {
   const d = await device({ phone: true }).start();
   d.put('a.sav', three);
