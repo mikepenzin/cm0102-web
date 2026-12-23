@@ -128,7 +128,7 @@ export async function eraseDiary(id, { store, storage = globalThis.localStorage,
   const s = store ?? createDiaryStore({ log });
   await s.ready;
   if (!s.kept) return;
-  try { await s.clear(id); } catch (e) { log(`page: career diary: the deleted account's not erased yet: ${e?.name ?? 'error'}`); return; }
+  try { await s.clear(id); } catch (e) { log(`page: career diary: the deleted account's is not erased yet: ${e?.name ?? 'error'}`); return; }
   note(storage, left(storage).filter((x) => x !== id));
 }
 export async function eraseLeft({ storage = globalThis.localStorage, ...opts } = {}) {

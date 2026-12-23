@@ -656,7 +656,7 @@ diary.setAccount(id|null, { cloud, since })   // once /api/me has answered, and 
                                               //   shown, looked at or written before the first call
 diary.soon()                                  // at the start and after each save: a look 45 s later
 diary.refresh(); diary.sync()                 // a look now; the account's copy now
-diary.forget()                                // Delete account: this account's diary goes from this browser (eraseDiary)
+diary.forget()                                // Delete account: the page holds and writes nothing of it any more; eraseDiary erases it
 diary.keepWhole(name)                         // before Delete of a save -> { state, n, seasons } (diarybook.js)
 ```
 

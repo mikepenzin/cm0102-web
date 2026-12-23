@@ -529,12 +529,9 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     // A look at once (the screen opened), and what the account has.
     refresh() { return looks().then(() => (cloudOn && cloud === 'behind' ? sync() : null)); },
     sync,
-    // This account was deleted here: its diary goes from this browser too.
-    async forget() {
-      const w = who;
-      nobodys();
-      if (w) { await store.clear(w); channel?.postMessage?.({ gone: w }); }
-    },
+    // This account was deleted here: the diary holds, reads and writes nothing of it any more. What the browser keeps goes
+    // with eraseDiary (diarystore.js), which notes what it could not erase (C318).
+    forget: nobodys,
 
     // The careers, last played first: their ids at once; row(id): what the list shows of one, worked out when it is asked
     // for (forty at once hold a phone up). One without a season yet is being brought back, and is no career until then.

@@ -749,7 +749,7 @@ let diaryAt = '';
 async function forgetDiary(id) {
   try { if (diaryWho() === id) localStorage.removeItem(DIARY_WHO); } catch { /* nothing kept */ }
   diaryAt = '';
-  await diary?.forget();
+  diary?.forget();
   await eraseDiary(id, { log, tell: (gone) => { try { const c = new BroadcastChannel('cm0102-diary'); c.postMessage({ gone }); c.close(); } catch { /* no other tab hears it */ } } });
 }
 eraseLeft({ log }).catch((err) => log(`page: career diary: ${err?.message ?? err}`));

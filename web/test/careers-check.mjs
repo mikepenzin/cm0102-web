@@ -31,12 +31,15 @@ const wider = (p) => p.evaluate(() => {
   const out = [...document.querySelectorAll('#careers *')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName}.${e.className}: ${e.textContent.slice(0, 40)}`);
   return [...(box.scrollWidth > box.clientWidth + 1 ? [`the panel by ${box.scrollWidth - box.clientWidth}`] : []), ...out.slice(0, 4)];
 });
+const logOf = (p) => p.evaluate(() => document.getElementById('log')?.textContent ?? '');
 const inPage = async (dev, opts, fn) => {
   const ctx = await browser.newContext(dev);
   try {
     const o = await openPage(site, ctx, opts);
     await fn({ ctx, ...o });
-    check(`${opts.label}: no error on the page`, o.errors.length === 0 && !o.logs.some((l) => /a screen's error/.test(l)), [...o.errors, ...o.logs.filter((l) => /a screen's error/.test(l))].join('\n'));
+    // The page's log is in #log (a report's), not on the console: a screen's own error is there.
+    const wrong = [...o.errors, ...(await logOf(o.p)).split('\n').filter((l) => /a screen's error/.test(l))];
+    check(`${opts.label}: no error on the page`, wrong.length === 0, wrong.join('\n'));
   } catch (e) { check(`${opts.label}: ran to its end`, false, e.message.split('\n').slice(0, 6).join(' | ')); } finally { await ctx.close(); }
 };
 
@@ -136,14 +139,15 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   check('it stays removed after a reload and a new look', (await p.locator('#careers .car').count()) === 2 && !(await text(p, '#careers')).includes('Lindqvist'));
 }); };
 
-const locked = (who, signIn) => inPage(LAPTOP, { label: `locked, ${who}`, who, made: madeUp(), saves: { 'Harbour 2003.sav': real } }, async ({ p, asked, logs }) => {
+const locked = (who, signIn) => inPage(LAPTOP, { label: `locked, ${who}`, who, made: madeUp(), saves: { 'Harbour 2003.sav': real } }, async ({ p, asked }) => {
+  const had = await keysOf(p);
   await p.click('#saves-open');
   await p.click('#tab-careers');
   await p.waitForSelector('#careers .early-locked');
   const said = await text(p, '#careers');
   check(`${who}, below Club Legend: the locked line and what it is`, /Club Legends have it now/.test(said) && /titles and cups, your best players, your own notes/.test(said) && (await p.locator('#careers [data-early-signin]').count()) === (signIn ? 1 : 0), said);
   await p.waitForTimeout(800);
-  check(`${who}: no career is shown, nothing is asked of the server, no save is read`, !/Hartley/.test(said) && asked.length === 0 && !logs.some((l) => /career diary/.test(l)), [...asked, ...logs.filter((l) => /career diary/.test(l))]);
+  check(`${who}: no career is shown, nothing is asked of the server, no save is read`, !/Hartley/.test(said) && asked.length === 0 && had.length > 0 && (await keysOf(p)).join() === had.join(), [...asked, ...had, '->', ...await keysOf(p)]);
 });
 
 const open = () => inPage(LAPTOP, { label: 'open to all', who: 'openOut', made: madeUp() }, async ({ p, asked }) => {
@@ -154,11 +158,11 @@ const open = () => inPage(LAPTOP, { label: 'open to all', who: 'openOut', made: 
   check('and nothing of a guest is asked of the server', asked.length === 0, asked);
 });
 
-const save = () => inPage(LAPTOP, { label: 'a real save', saves: { 'Harbour 2003.sav': real } }, async ({ p, logs }) => {
+const save = () => inPage(LAPTOP, { label: 'a real save', saves: { 'Harbour 2003.sav': real } }, async ({ p }) => {
   await openTab(p);
   check('nothing yet, then the career of a save in the list', await until(p, () => document.querySelector('#careers')?.textContent.includes('Anna Testa')), await text(p, '#careers'));
   await openAnna(p);
-  check('its seasons, read with their players', await until(p, () => document.querySelectorAll('#careers .sea').length === 3 && /Top scorer: \w/.test(document.querySelector('#careers')?.textContent)), `${await text(p, '#careers')} ${logs.filter((l) => /diary/.test(l)).join(' | ')}`);
+  check('its seasons, read with their players', await until(p, () => document.querySelectorAll('#careers .sea').length === 3 && /Top scorer: \w/.test(document.querySelector('#careers')?.textContent)), `${await text(p, '#careers')} ${(await logOf(p)).split('\n').filter((l) => /diary/.test(l)).join(' | ')}`);
   const year = (await p.locator('#careers .year').nth(1).innerText()).trim(), club = (await p.locator('#careers .fin').nth(1).innerText()).split(' · ')[1];
   await p.locator('#careers .sea').nth(1).locator('.review').click();
   await p.waitForSelector('#review[open] .rv-big');
@@ -302,13 +306,24 @@ const deleted = (how) => { const made = madeUp(); return inPage(LAPTOP, { label:
   check(`Delete account, ${how}: nothing of its diary is left`, !left.some((k) => k === 'acc-1' || k.startsWith('acc-1/')) && !(await q.evaluate(() => Object.values({ ...localStorage }).includes('acc-1') || localStorage.getItem('cm0102-diary-gone'))), left);
 }); };
 
-// Three at a time: each part has its own browser context.
+// The same with the game running, in a browser that refuses to erase at that moment: tried again at the next visit (C318).
+const refused = () => inPage(LAPTOP, { label: 'Delete account, the browser refuses', made: madeUp(), cloud: cloudOf() }, async ({ ctx, p }) => {
+  await until(p, () => localStorage.getItem('cm0102-diary-who') === 'acc-1');
+  await p.evaluate(() => { IDBObjectStore.prototype.delete = () => { throw new DOMException('refused', 'UnknownError'); }; });
+  check('Delete account, the browser refuses: the game runs, and it says that it is done', (await p.evaluate(() => Boolean(window.__fake))) && await deleteAccount(ctx, p), await text(p, '#account-note'));
+  check('Delete account, the browser refuses: noted for the next visit, and in the log', await until(p, () => /acc-1/.test(localStorage.getItem('cm0102-diary-gone'))) && (await keysOf(p)).some((k) => k.startsWith('acc-1/')) && await until(p, () => /deleted account's is not erased yet/.test(document.getElementById('log').textContent)), await keysOf(p));
+  await p.goto(site.BASE);
+  await until(p, () => !localStorage.getItem('cm0102-diary-gone'));
+  const left = await keysOf(p);
+  check('Delete account, the browser refuses: the next visit erases it', !left.some((k) => k === 'acc-1' || k.startsWith('acc-1/')) && !(await p.evaluate(() => localStorage.getItem('cm0102-diary-gone'))), left);
+});
+
 // Two finishes in one season, each at another club: two seasons, and each button opens its own club's.
 const twoClubs = await builtSave({ date: [2003, 200], clubs: ['Harbour City', 'Bury', 'York City'], comps: [[LEAGUE, 'English Second Division'], [LEAGUE + 1, 'Spanish First Division']],
   managers: [{ first: 'Anna', second: 'Testa', club: BURY, finishes: [[2002, 125, HARBOUR, LEAGUE, 3], [2002, 131, BURY, LEAGUE + 1, 2], [2003, 130, BURY, LEAGUE + 1, 1]] }],
   tables: [[2001, LEAGUE, HARBOUR, 3, 2, 0, 1, 1, 1, 3, 1], [2001, LEAGUE + 1, BURY, 2, 2, 1, 1, 0, 3, 1, 4], [2002, LEAGUE + 1, BURY, 1, 2, 2, 0, 0, 4, 0, 6]],
   matches: [[LEAGUE, HARBOUR, YORK, 0, 2, 2001, 300], [LEAGUE + 1, BURY, YORK, 3, 1, 2001, 301], [LEAGUE + 1, BURY, YORK, 4, 0, 2002, 300]] });
-const two = () => inPage(LAPTOP, { label: 'two clubs in one season', saves: { 'Two clubs.sav': twoClubs } }, async ({ p, logs }) => {
+const two = () => inPage(LAPTOP, { label: 'two clubs in one season', saves: { 'Two clubs.sav': twoClubs } }, async ({ p }) => {
   await openTab(p);
   await openAnna(p);
   await until(p, () => document.querySelectorAll('#careers .sea .review').length === 3);
@@ -321,7 +336,7 @@ const two = () => inPage(LAPTOP, { label: 'two clubs in one season', saves: { 'T
     await p.keyboard.press('Escape');
     await until(p, () => !document.querySelector('#review[open]'));
   }
-  check('and each button opens its own club\'s season', opened.length === 3 && opened.join() === rows.join(), { rows, opened, logs: logs.filter((l) => /review/.test(l)) });
+  check('and each button opens its own club\'s season', opened.length === 3 && opened.join() === rows.join(), { rows, opened, log: (await logOf(p)).split('\n').filter((l) => /review/.test(l)) });
   // The same from the save's own row: Season review's list.
   await p.click('#tab-saves');
   await p.click('#saves-list tr:has-text("Two clubs.sav") button[data-more]');
@@ -338,7 +353,8 @@ const two = () => inPage(LAPTOP, { label: 'two clubs in one season', saves: { 'T
   check('Season review\'s own list too', clubs.slice().sort().join() === rows.slice().sort().join(), clubs);
 });
 
-const parts = [legend, save, two, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
+// Three at a time: each part has its own browser context.
+const parts = [legend, save, two, phone, phoneDelete, typing, trouble, () => deleted('at the start box'), () => deleted('the game in another tab'), () => deleted('a start that failed'), refused, () => locked('free', false), () => locked('out', true), open, empty, () => many('laptop', LAPTOP, 'en'), () => many('iPhone', PHONE, 'en'), () => many('iPhone, German', PHONE, 'de')];
 await Promise.all([0, 1, 2].map(async () => { while (parts.length) await parts.shift()(); }));
 await browser.close();
 await site.close();

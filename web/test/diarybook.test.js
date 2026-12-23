@@ -520,8 +520,8 @@ test('a diary kept signed out is not the account\'s, and signing in clears nothi
   assert.deepEqual([d.diary.list().length, s.kept.size], [0, 0]);
   await d.diary.setAccount(null);
   assert.equal(d.diary.list().length, 1);
-  await d.diary.forget();
-  assert.deepEqual([d.diary.list(), d.idb.raw('careers').size], [[], 0]);
+  d.diary.forget();
+  assert.deepEqual(d.diary.list(), []);
 });
 
 test('the limits: the 201st career finds no room and says so, until one is removed; the account\'s own is said too', async () => {
@@ -619,7 +619,8 @@ test('an account deleted here: no look that was still to come writes its diary a
   d.put('a.sav', three);
   await d.diary.refresh();
   d.diary.soon();
-  await d.diary.forget();
+  d.diary.forget();
+  await eraseDiary('gone', { store: createDiaryStore({ idb: d.idb }), storage: { getItem: () => null, setItem() {}, removeItem() {} } });
   assert.deepEqual([d.timers.size, [...d.idb.raw('careers').keys()]], [0, []]);
 });
 
