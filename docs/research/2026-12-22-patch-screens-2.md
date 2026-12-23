@@ -66,6 +66,8 @@ original does not draw it either, with three columns. `tests/smoke/hidden_names_
 
 The host builds the screens of its guests. Both options act on a screen of this computer only (own_screen.h), so a guest
 gets the original's screen, whatever the host chose; the guest's own choice does nothing either.
+Seen in a network game with both options on for the host, and tactics_positions on for the guest too: the guest's Goals view
+of the tactics screen has no positions. Not seen online: a match screen, and the host's own tactics screen.
 
 ## Checks
 
