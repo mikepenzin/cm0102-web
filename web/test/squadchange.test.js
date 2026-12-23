@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { fakeSaveGame } from './fakes.mjs';
 import { ATTRIBUTES } from '../savedit.js';
 import { SquadReader, squadReaderOf } from '../squadread.js';
+import { createSquadBook } from '../squadbook.js';
 import { changes, daysBetween, otherCareer, pairs, rowsOf, samePerson, SHOWN } from '../squadchange.js';
 
 const P = (first, second, more = {}) => ({ first, second, ca: 150, pa: 170, gk: 1, born: [1975, 3, 4], club: 0, fill: 12, ...more });
@@ -117,14 +118,15 @@ test('two games of one data set, and two data sets', async () => {
 });
 
 test('the pair to start with', () => {
-  const at = (path, year, month, day, manager = 'Test Boss') => ({ path, date: { year, month, day }, manager });
+  const at = (path, year, month, day, ...managers) => ({ path, date: { year, month, day }, managers: managers.length ? managers : ['Test Boss'] });
   const now = at('/now', 2003, 7, 1), last = at('/last', 2002, 7, 10), near = at('/near', 2003, 6, 1), first = at('/first', 2001, 7, 14), other = at('/other', 2002, 7, 1, 'Else Who');
   assert.equal(daysBetween(last.date, now.date), 356);
-  assert.deepEqual(pairs([near, first, other, last, now], '/now'), [{ older: '/last', newer: '/now' }, { older: '/near', newer: '/now' }, { older: '/first', newer: '/now' }]);
-  assert.deepEqual(pairs([first, last, near], '/first'), [{ older: '/first', newer: '/last' }, { older: '/first', newer: '/near' }]);
-  assert.deepEqual(pairs([now, other], '/now'), []);
-  assert.deepEqual(pairs([now, at('/copy', 2003, 7, 1)], '/now'), [], 'the same day tells nothing');
-  assert.deepEqual(pairs([now], '/gone'), []);
+  assert.deepEqual(pairs([near, first, other, last, now], '/now', 'Test Boss'), [{ older: '/last', newer: '/now' }, { older: '/near', newer: '/now' }, { older: '/first', newer: '/now' }]);
+  assert.deepEqual(pairs([first, last, near], '/first', 'Test Boss'), [{ older: '/first', newer: '/last' }, { older: '/first', newer: '/near' }]);
+  assert.deepEqual(pairs([now, at('/two', 2002, 7, 1, 'Else Who', 'Test Boss')], '/now', 'Test Boss').length, 1, 'one of two managers');
+  assert.deepEqual(pairs([now, other], '/now', 'Test Boss'), []);
+  assert.deepEqual(pairs([now, at('/copy', 2003, 7, 1)], '/now', 'Test Boss'), [], 'the same day tells nothing');
+  assert.deepEqual(pairs([now], '/gone', 'Test Boss'), []);
 });
 
 test('squadReaderOf without workers reads in the page', async () => {
@@ -132,4 +134,92 @@ test('squadReaderOf without workers reads in the page', async () => {
   assert.equal((await r.peek()).date.year, 2001);
   assert.equal((await r.facts()).who.length, 8);
   r.end();
+});
+
+// ---- The saves of the browser (squadbook.js) ----
+
+const withDate = async (bytes, y, m, d) => {   // the same save on another day: general.dat holds it, so the save is built with it
+  const { writeDate } = await import('../savedit.js'), g = Buffer.alloc(4007 + 8 * 79, 0);
+  bytes(g); writeDate(g, 0xf85, { year: y, month: m, day: d });
+  return g;
+};
+async function book(files, how = {}) {
+  const blobs = new Map(), list = [], ended = [];
+  for (const [name, players, date, more = {}] of files) {
+    const src = await SquadReader.open(await saveOf()), was = await src.whole('general.dat');
+    const general = await withDate((g) => g.set(was.subarray(0, g.length)), ...date);
+    blobs.set(`/user/${name}`, await saveOf(players, { replace: { 'general.dat': general }, ...more }));
+    list.push(name);
+  }
+  const stat = (n) => ({ path: `/user/${n}`, name: n, size: blobs.get(`/user/${n}`).size, mtime: new Date(1e12) });
+  let open = 0, most = 0;
+  const reads = [];
+  const openReader = (blob) => {
+    const r = squadReaderOf(blob, { makeWorker: () => null });
+    open++; most = Math.max(most, open);
+    return { ...r, facts: () => { reads.push('facts'); return r.facts(); }, end() { open--; ended.push(1); r.end(); } };
+  };
+  const b = createSquadBook({ files: () => list.map(stat), blobOf: async (p) => blobs.get(p) ?? null, openReader, ...how });
+  return { b, blobs, reads, most: () => most, open: () => open };
+}
+const TWO = [['old.sav', SQUAD, [2001, 7, 14]], ['new.sav', alter({ 0: { fill: 14 } }), [2002, 7, 1]]];
+
+test('the book: the saves with their dates, the pair, the comparison; one save open at a time', async () => {
+  const { b, reads, most, open } = await book(TWO);
+  const list = await b.saves();
+  assert.deepEqual(list.map((x) => [x.name, x.date?.year, x.managers]), [['old.sav', 2001, ['Test Boss']], ['new.sav', 2002, ['Test Boss']]]);
+  const got = await b.start('/user/new.sav');
+  assert.deepEqual([got.older, got.newer], ['/user/old.sav', '/user/new.sav']);
+  const out = await b.compare(got.older, got.newer, { club: 0 });
+  assert.equal(out.why, null);
+  assert.equal(out.list.length, 4);
+  assert.equal(out.days, 352);
+  assert.equal(most(), 1);
+  assert.equal(open(), 0, 'every reader is ended');
+  const n = reads.length;
+  await b.compare(got.older, got.newer, { club: 1 });
+  assert.equal(reads.length, n, 'the facts of the two saves are kept');
+});
+
+test('the book: the order of the two saves is by the game\'s date', async () => {
+  const { b } = await book(TWO);
+  const out = await b.compare('/user/new.sav', '/user/old.sav', { club: 0 });
+  assert.equal(out.days, 352);
+  assert.equal(out.older, '/user/old.sav');
+  assert.equal(out.list.find((x) => x.row === 0).diff.attrs[0], 2);
+});
+
+test('the book: a first choice of another career gives way to the next one', async () => {
+  const other = SQUAD.map((p) => ({ ...p, pa: p.pa + 5 }));
+  const { b } = await book([...TWO, ['other.sav', other, [2001, 7, 1]]]);
+  const got = await b.start('/user/new.sav');
+  assert.equal(got.older, '/user/old.sav');
+  const out = await b.compare('/user/other.sav', '/user/new.sav', { club: 0 });
+  assert.deepEqual([out.why, out.list], ['career', null]);
+});
+
+test('the book: a save that cannot be read says so and stops nothing', async () => {
+  const { b, blobs } = await book([...TWO, ['bad.sav', SQUAD, [2001, 7, 1]]]);
+  blobs.set('/user/bad.sav', new Blob([new Uint8Array(100)]));
+  const list = await b.saves();
+  assert.deepEqual([list[2].date, Boolean(list[2].error)], [null, true]);
+  assert.equal((await b.start('/user/new.sav')).older, '/user/old.sav');
+  await assert.rejects(b.compare('/user/bad.sav', '/user/new.sav', { club: 0 }));
+  await assert.rejects(b.compare('/user/none.sav', '/user/new.sav', { club: 0 }), (e) => e.why === 'gone');
+});
+
+test('the book: closed in the middle, the read ends', async () => {
+  const { b, open } = await book(TWO);
+  const p = b.compare('/user/old.sav', '/user/new.sav', { club: 0 });
+  b.end();
+  await assert.rejects(p, (e) => e.stopped === true);
+  assert.equal(open(), 0);
+});
+
+test('the book: a save by the game in the middle waits and reads again', async () => {
+  let saving = false, asked = 0;
+  const { b } = await book(TWO, { saving: () => saving, wait: async () => { asked++; saving = false; }, every: (fn) => { saving = asked === 0; fn(); return 0; }, stopEvery: () => {} });
+  const out = await b.compare('/user/old.sav', '/user/new.sav', { club: 0 });
+  assert.equal(out.list.length, 4);
+  assert.ok(asked > 0);
 });
