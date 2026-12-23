@@ -13,7 +13,9 @@
  *   the rest from the lower pool, nothing past the list, the divisions given back;
  * - a Welsh League Cup with a Premier of 12: 18 clubs, the 12 and the 6 best Welsh lower clubs, no box;
  * - an FA Cup with a Conference of 24: 152 places, all 24 Conference clubs and the 92 League clubs once, nothing past
- *   the array, with FA Trophy finalists below the Conference, in its first 22 and hidden (after 22);
+ *   the array, with FA Trophy finalists below the Conference, in its first 22 and hidden (after 22), and in the
+ *   League divisions (a club twice in the original);
+ * - an EFL Trophy whose Conference has too few clubs that were in it last season: 56 clubs, none twice;
  * - sizes off (D19): each wrap is the original.
  * ctest season_cup_sizes_uk. */
 #include "win.h"
@@ -39,6 +41,7 @@ uint32_t rt_cup_clubs(uint32_t original, uint32_t key_a, uint32_t key_b, uint32_
 void f_0078ac90(void);
 void f_00927010(void);
 void f_0056fab0(void);
+void f_0056b730(void);
 
 static int failures;
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); \
@@ -234,12 +237,54 @@ void o_0056fab0(void)
     for (int i = 0; i < conf_take && i < nconf && i < 22; i++, n++) wr32(g_mem, list + 6u * (uint32_t)n, stack.conf[i]);
     for (int k = 0; k < 2; k++)
         if (finalist[k]) wr32(g_mem, list + 6u * (uint32_t)n++, finalist[k]);
-    for (int i = 0; i < (int)rd32(g_mem, CLUB_COUNT); i++) {
-        uint32_t c = TABLE + CLUB_SIZE * (uint32_t)i;
-        if (league_key(c) && n < 152) wr32(g_mem, list + 6u * (uint32_t)n++, c);
-    }
+    /* The Third, Second and First Division and the Premier, in that order (0x5700e9, 0x570163, 0x5701d6, 0x5702a1). */
+    static const uint32_t order[4] = { K_ENG_THIRD, K_ENG_SECOND, K_ENG_FIRST, K_ENG_PRM };
+    for (int d = 0; d < 4; d++)
+        for (int i = 0; i < (int)rd32(g_mem, CLUB_COUNT); i++) {
+            uint32_t c = TABLE + CLUB_SIZE * (uint32_t)i;
+            if (d == 0 && (c == finalist[0] || c == finalist[1])) continue;                /* 0x570100, 0x570106 */
+            if (in_division(c, order[d]) && n < 152) wr32(g_mem, list + 6u * (uint32_t)n++, c);
+        }
     overflow = stack.guard[0] != 0xee;
     cpu.eax = 1;
+}
+
+/* EngAutoCup::select_section_clubs 0x56b730 with the Conference as a selected division (nation +0x11c bit 4): the
+ * Second and Third Division clubs, the first Conference club that came down from the Third, then the clubs of the
+ * Conference now and last season (+0x5b) by last position (+0x5f): 6 or better, then 7, 8, ... in a signed byte
+ * (0x56b897, 0x56b8d3..0x56b8e4, 0x56b918), which goes round until the 56 places are full. */
+#define LAST_DIVISION 0x5bu
+#define LAST_POSITION 0x5fu
+
+static int last_in(uint32_t c, uint32_t key)
+{
+    uint32_t d = rd32(g_mem, c + LAST_DIVISION);
+    return d && rd32(g_mem, d) == rd32(g_mem, key);
+}
+
+void o_0056b730(void)
+{
+    uint32_t cup = cpu.ecx, down = 0;
+    int n = 0, count = (int)rd32(g_mem, CLUB_COUNT);
+    wr32(g_mem, cup + 0xb6u, 56);
+    wr32(g_mem, cup + 0xb2u, LIST);
+    for (int i = 0; i < count && n < 56; i++) {
+        uint32_t c = TABLE + CLUB_SIZE * (uint32_t)i;
+        if (in_division(c, K_ENG_SECOND) || in_division(c, K_ENG_THIRD)) wr32(g_mem, LIST + 4u * (uint32_t)n++, c);
+    }
+    for (int i = 0; i < count && n < 56 && !down; i++) {
+        uint32_t c = TABLE + CLUB_SIZE * (uint32_t)i;
+        if (in_division(c, K_ENG_CONF) && last_in(c, K_ENG_THIRD)) wr32(g_mem, LIST + 4u * (uint32_t)n++, down = c);
+    }
+    int p = 6;
+    for (int turns = 0; n < 56 && turns < 1000; turns++, p = (int8_t)(p + 1))
+        for (int i = 0; i < count && n < 56; i++) {
+            uint32_t c = TABLE + CLUB_SIZE * (uint32_t)i;
+            int at = (int8_t)g_mem[c + LAST_POSITION];
+            if (!in_division(c, K_ENG_CONF) || !last_in(c, K_ENG_CONF) || c == down) continue;
+            if (at == p || (p == 6 && at <= 6)) wr32(g_mem, LIST + 4u * (uint32_t)n++, c);
+        }
+    cpu.eax = n == 56;
 }
 
 /* ---- Checks ---- */
@@ -340,7 +385,10 @@ static void wel_lge_cup(int prem, int lower, int on)
 }
 
 /* finals: 0 none, 1 a club below the Conference and the last Conference club (hidden in the call), 2 the first
- * Conference club and a club below it. */
+ * Conference club and a club below it, 3 a Second Division club (Southend United in the data of 2026 started in 2016/17) and a
+ * Conference club, 4 a Second Division club and a First Division club, 5 a Third Division club and a Conference club.
+ * The original skips a finalist only among the Third Division clubs (0x570100, 0x570106), so in 3 and 4 it takes them
+ * twice. */
 static void fa_cup(int conf, int on, int finals)
 {
     reset();
@@ -361,6 +409,9 @@ static void fa_cup(int conf, int on, int finals)
     } else if (finals == 2) {
         finalist[0] = TABLE + CLUB_SIZE * (uint32_t)first_conf;
         finalist[1] = TABLE + CLUB_SIZE * (uint32_t)(first_lower + 50);
+    } else if (finals >= 3) {
+        finalist[0] = TABLE + CLUB_SIZE * (uint32_t)(finals == 5 ? 20 + 24 + 24 + 7 : 20 + 24 + 7);
+        finalist[1] = TABLE + CLUB_SIZE * (uint32_t)(finals == 4 ? 20 + 3 : first_conf + 1);
     }
     cpu.ecx = CUP;
     f_0056fab0();
@@ -387,8 +438,57 @@ static void fa_cup(int conf, int on, int finals)
     for (int k = 0; k < 2; k++)
         CHECK(!finalist[k] || list_has(list, 152, 6, finalist[k]) == 1, "%s: finalist %d once", what, k);
     CHECK(!twice, "%s: no club twice", what);
+    int top = 1;                                /* the Premier clubs stay in the last places, which enter last */
+    for (int i = 0; i < 20; i++) top &= in_division(rd32(g_mem, list + 6u * (uint32_t)(132 + i)), K_ENG_PRM);
+    CHECK(top || finals == 1, "%s: the Premier clubs hold the last 20 places", what);
     CHECK(places == 152 && rd16(g_mem, CUP + 0x3e) == 152, "%s: 152 places, %d filled", what, places);
     divisions_back(K_ENG_CONF, first_conf, conf, what);
+}
+
+/* stayed: the Conference clubs that were in it last season too; down: one came down from the Third Division. */
+static void league_trophy(int stayed, int down, int on)
+{
+    reset();
+    sizes = on;
+    nation_of(K_ENGLAND);
+    add_clubs(K_ENG_SECOND, K_ENGLAND, 24, 700);
+    add_clubs(K_ENG_THIRD, K_ENGLAND, 24, 600);
+    int first = nclubs;
+    add_clubs(K_ENG_CONF, K_ENGLAND, 24, 500);
+    uint32_t conf = rd32(g_mem, TABLE + CLUB_SIZE * (uint32_t)first + DIVISION);
+    uint32_t third = rd32(g_mem, TABLE + CLUB_SIZE * 24u + DIVISION);
+    for (int i = 0; i < 24; i++) {
+        uint32_t c = TABLE + CLUB_SIZE * (uint32_t)(first + i);
+        wr32(g_mem, c + LAST_DIVISION, i < stayed ? conf : i == stayed && down ? third : 0);
+        g_mem[c + LAST_POSITION] = (uint8_t)(i + 1);
+    }
+    uint32_t rec = 0x70000u, nation = 0x71000u;                          /* the cup's record and its nation */
+    wr32(g_mem, CUP + 4u, rec);
+    wr32(g_mem, rec + 0x5du, nation);
+    g_mem[nation + 0x11cu] = 4;
+    cpu.ecx = CUP;
+    f_0056b730();
+    char what[80];
+    snprintf(what, sizeof what, "League Trophy, %d stayed in the Conference, %d down%s", stayed, down, on ? "" : " (sizes off)");
+    int twice = 0, stay_in = 0, conf_in = 0, back = 1;
+    for (int i = 0; i < 56; i++) twice += list_has(LIST, 56, 4, rd32(g_mem, LIST + 4u * (uint32_t)i)) > 1;
+    for (int i = 0; i < 24; i++) {
+        uint32_t c = TABLE + CLUB_SIZE * (uint32_t)(first + i);
+        int in = list_has(LIST, 56, 4, c) > 0;
+        conf_in += in;
+        stay_in += in && i < stayed;
+        back &= rd32(g_mem, c + LAST_DIVISION) == (i < stayed ? conf : i == stayed && down ? third : 0) &&
+                g_mem[c + LAST_POSITION] == i + 1;
+    }
+    CHECK(back, "%s: the last division and place of every club as before", what);
+    if (!on) {
+        CHECK((twice > 0) == (stayed + down < 8), "%s: the original's list", what);
+        sizes = 1;
+        return;
+    }
+    CHECK(cpu.eax == 1 && !twice, "%s: 56 clubs, %d twice", what, twice);
+    CHECK(conf_in == 8, "%s: %d Conference clubs, not 8", what, conf_in);
+    CHECK(stay_in == (stayed + down < 8 ? stayed : 8 - down), "%s: %d that stayed", what, stay_in);
 }
 
 int main(void)
@@ -409,7 +509,19 @@ int main(void)
     fa_cup(24, 1, 0);
     fa_cup(24, 1, 1);
     fa_cup(24, 1, 2);
+    for (int finals = 3; finals <= 5; finals++) {
+        fa_cup(22, 1, finals);
+        fa_cup(24, 1, finals);
+    }
     fa_cup(24, 0, 0);
+    league_trophy(20, 0, 1);
+    league_trophy(20, 1, 1);
+    league_trophy(8, 0, 1);
+    league_trophy(7, 1, 1);
+    league_trophy(3, 0, 1);
+    league_trophy(3, 1, 1);
+    league_trophy(0, 0, 1);
+    league_trophy(3, 0, 0);
     if (failures) {
         fprintf(stderr, "season_cup_sizes_uk: %d failures\n", failures);
         return 1;
