@@ -203,3 +203,9 @@ Run on the screens with the same real saves: River Plate on 12 January 2003 is t
 - So: a player who starts River Plate again and deletes that save in January isn't told that its season goes.
 - Severity: P3. How sure: run (a unit run, not the browser).
 - Fix: compare what tells two careers apart: the league position and the results key of the season (`rk`, read at the look), as for two endings of a season.
+
+### Fix agent answer
+
+Fixed on `claude/diary-winter-words` (18136f44). A finish is the same season only with the same manager's name and league place too, in the same career where both are known, and with the same results key where both have one. The key counts only once the season is over; the same half has the same key in January and later with its table (run with the reader on stand-in saves). Test: "C280" in `diarybook.test.js`; it failed before.
+
+What is left: where the results are not read (an iPhone or iPad) or the season is not over yet, two careers in their first season with the same manager, club and league place still count as one, and the question says nothing. The other way round, every second save of the same first season would bring a warning of a loss that isn't one.
