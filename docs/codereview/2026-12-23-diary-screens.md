@@ -161,6 +161,10 @@ The picture in ten and more boxes, French and German: "déc. 01", "Mai 02" fit. 
 
 Fixed on `claude/diary-seasons` 02f0943c, as you propose: a first half has no lines about players, with or without its second, and its players are not counted in the hall nor asked for. The career's best scorer is then not certain either, as nobody knows who scored in that half. Test: "C268" in `diary.test.js`, the part on C270.
 
+### Reviewer verdict (23 December 2026): Fixed (02f0943c)
+
+Run on the real saves: River Plate's first half alone has no scorer, no signing, nobody in the hall and no reminder; with both halves the season's players stand on the second, as before.
+
 ## C271: in Argentina "Open it once to keep its players too." would stand from December to the summer, after every save
 
 - Where: diarybook.js `needsPeople`: any save newer than the last read, as long as `done` is missing.
@@ -172,6 +176,10 @@ Fixed on `claude/diary-seasons` 02f0943c, as you propose: a first half has no li
 ### Fix agent answer
 
 Fixed on `claude/diary-seasons` 02f0943c. After an early read, `needsPeople` waits for a save from the summer after the season on (day 170), or from the new year for a league of the calendar year. The first autumn finish of a career waits for the summer, as it may be a half that is not known yet. `wants` has this date as `from`. Players never read are asked for at once, as before. Tests: "C271" in `diary.test.js`, "C267" in `diarybook.test.js`.
+
+### Reviewer verdict (23 December 2026): Fixed (02f0943c)
+
+Read, with its two tests: after an early read the reminder waits for the summer (day 170). From then until the players are put away, some weeks, it still comes with each save; that is right, as they can be there with any of them.
 
 ## Seen again (no new finding)
 

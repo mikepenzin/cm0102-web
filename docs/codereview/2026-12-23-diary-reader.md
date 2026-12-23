@@ -84,6 +84,17 @@ Fixed on `claude/diary-seasons` (d9bd60ff, head f414dadb), on top of 1824615e.
 - All 48 clubs of Croatia's three leagues, as if managed all along: each has 2002/03 once, in the place of the final table. The finish the game did write (2001/02) stays the only one of its season.
 - **Still open in Season review and the year ledger,** as the answer says: they read the finishes in career.js. For claude/review-two-halves.
 
+## Second look at claude/diary-seasons @ 02f0943c: Poland's finish in November (5ef2729f, 59ac1281)
+
+**Verdict: ready to merge**, no finding. It merges into main 7989f6cc without a conflict.
+
+- **The original, read:** `League::check_complete` asks only a table's own rounds (0x689b3d) and writes no finishes for a table of eight clubs or fewer (0x689b78). So it is as the design says: the finishes come after the first phase.
+- **Two more games made for this,** 400 days each: Finland, Japan, the USA and Belgium; Poland, Russia, South Korea and Sweden; England in both. Every club with a finish as if managed, f414dadb against the new head. Only Poland's first division changes: 16 autumn places go, 16 seasons with the place of the final table come, Wisla Krakow
+  champions. My worry was the new rule in `marks()` for every league (an autumn place that the final table doesn't have is no season), as Japan and the USA have more than a plain table: all their seasons stay, with Los Angeles Galaxy, fourth and champions, right.
+- The older games of four countries: nothing changes in 221 and 429 seasons.
+- 1,374 unit tests at 02f0943c: 1,367 pass, 7 skipped.
+- **For claude/review-two-halves:** Season review and the year ledger read Poland's autumn place as the season, from November on, on the live site too (read in career.js: `seasons` takes every finish). The same gap as Croatia's.
+
 ## What was asked
 
 - **C229's conditions:** kept (seen again in claude/diary-sync, where they are used).
