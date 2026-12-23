@@ -873,6 +873,10 @@ if(NOT WIN32)
     add_executable(game_marks_test tests/seasons/test_game_marks.c src/recomp_rt/win/game_marks.c)
     target_include_directories(game_marks_test PRIVATE src/recomp_rt/win)
     add_test(NAME game_marks COMMAND game_marks_test)
+    # The club moves leave no class and no cup short (ire_prm..cpp 82, bel_third..cpp 758, por_cup..cpp 74).
+    add_executable(season_clubs_short_test tests/seasons/test_season_clubs_short.c src/recomp_rt/win/season_clubs.c)
+    target_include_directories(season_clubs_short_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_clubs_short COMMAND season_clubs_short_test)
     # The whole season part of a save (0.6.1 items 4 and 10): its write keeps inside its size.
     add_executable(season_part_test tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
         src/recomp_rt/win/season_change.c src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_years.c
