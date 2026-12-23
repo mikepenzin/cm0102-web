@@ -119,7 +119,7 @@ const opening = (dev, label) => visit(label, dev, me('legend', false), async (p)
     let left = 90;
     const at = (r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(' ');
     const name = (n) => { const e = n?.nodeType === 3 ? n.parentElement : n; return e ? `${e.nodeName.toLowerCase()}${e.id ? `#${e.id}` : ''} "${e.textContent.trim().slice(0, 30)}"` : 'gone'; };
-    new PerformanceObserver((list) => { for (const e of list.getEntries()) for (const x of e.sources) moved.push(`${steps.at(-1) ?? 'before'}: ${name(x.node)} from ${at(x.previousRect)} to ${at(x.currentRect)}`); }).observe({ type: 'layout-shift' });
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) moved.push(`${steps.at(-1) ?? 'before'}, ${e.value.toFixed(6)}: ${e.sources.map((x) => `${name(x.node)} from ${at(x.previousRect)} to ${at(x.currentRect)}`).join('; ')}`); }).observe({ type: 'layout-shift' });
     const look = () => {
       const now = el.querySelector('.player') ? 'positions' : el.querySelector('#planner-gaps') ? 'gaps' : el.querySelector('header') && el.querySelector('[role=status]') ? 'reading' : '';
       if (now && now !== steps.at(-1)) steps.push(now);
