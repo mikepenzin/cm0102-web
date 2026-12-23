@@ -5,6 +5,8 @@ Against 32d26b30, where the branch starts. From 506ceeb0 to 3ffaf094 only words 
 
 **Verdict:** not ready to merge: C310 first. C311 and C312 are small and belong in the same push. The game itself stays the same: every save I compared is equal in every byte.
 
+**Second look, 4eeabe65 (23 December 2026):** ready to merge. C310, C311 and C312 are Fixed. What was run on it is in [patch-screens-2](2026-12-23-patch-screens-2.md), whose head contains it.
+
 **Which note on online play is right:** reviewer 2's. The host's setting does reach the guests: not the stars, but the colours (C310). The author's run looked at the numbers only.
 
 **Read:** the whole diff, with 1b; compare_screen.c, names.c and groups.c around it. In the original: 0x8f41b0, 0x8f4594 to 0x8f462c, 0x7f7780, 0x888e7f, 0x889be0, 0x8f757b to 0x8f7604, 0x87f771 to
@@ -43,6 +45,10 @@ Fixed in 092b625a, the text in 4a76c22a. You were right, and my note was wrong; 
 - A guest's own choice still does nothing: the host builds his screens and does not know it. The option's text now says so in the ten languages ("In an online game it works for the host only.").
 - More than you asked: Compare without asking, More offer amounts and Clear Future line have the same condition now, so the host's setting no longer reaches a guest there either. That changes what your small point describes. Their comments in settings.txt say it; their texts on the page do not.
 
+### Reviewer verdict (23 December 2026): Fixed (4eeabe65)
+Run with the host at `stars` and at `hidden`: guests see the numbers in their own four colours. The option's text says that it works for the host only.
+More offer amounts is the exception, by the orchestrator's decision: the host's setting holds for every manager. Run: a guest's list of a bid has the option's 23 amounts, as the host's.
+
 ## C311: with Team views off, the comparison still gives the numbers away; a chairman's numbers stay too
 
 - Where: compare_screen.c:89 (`!options_bool(OPT_SQUAD_VIEWS)` leaves the original's screen); its label is 0x87a2ff, which is not in the table of sites. Chairmen: the labels from 0x87b1eb on.
@@ -63,6 +69,9 @@ Fixed in 4a76c22a. 0x87a2ff is a site of its own now (`compare_difference`).
 - Stars: the orchestrator asked for stars if they fit, and they do. One star for a difference of 1 to 4 and so on, in the colour of the better player; "0" stays for the same.
 - The chairman's numbers stay, by the orchestrator's decision. The comment in settings.txt says so, the text on the page does not.
 
+### Reviewer verdict (23 December 2026): Fixed (4eeabe65)
+Run with Team views off: with `hidden` the original's comparison has a dash in one colour for each of the 31 differences, with `stars` small stars in the better player's colour and "0" for the same. The saves after two game days are equal. The chairman's numbers stay, as decided.
+
 ## C312: in widescreen, five stars fill the whole cell and run into the next attribute's
 
 - Where: attr_display.c, `paint`: `step = w / ATTR_STAR_MOST`, up to 14 pixels.
@@ -74,6 +83,9 @@ Fixed in 4a76c22a. 0x87a2ff is a site of its own now (`compare_difference`).
 ### Fix agent answer
 
 Fixed in 092b625a. `attr_star_layout` (attr_display.h) takes the largest star with which five leave a gap to the next column that is wider than the gap between two stars. tests/extras checks the gap for cells of 37 to 200 pixels; a narrower one gets the smallest stars, inside the cell. In widescreen the columns of the Attributes view are clear now, with text_size normal and large (looked at on the screen).
+
+### Reviewer verdict (23 December 2026): Fixed (4eeabe65)
+Looked at in both modes: in the squad's Attributes view the columns are easy to tell apart, also in Patrick Vieira's row.
 
 ## Small points (no answer needed)
 
