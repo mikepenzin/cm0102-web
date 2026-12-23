@@ -737,6 +737,8 @@ try {
     await w.evaluate(([name, bytes]) => window.Module.FS.writeFile(`/user/${name}`, new Uint8Array(bytes)), [wayName, Array.from(wayBytes)]);
     const wayKey = `saves/9000009/${Buffer.from(wayName).toString('base64url')}.gz`;
     await waitFor('the save to go up the second way', () => s3fake.objects.has(wayKey), 30000);
+    // The page writes its line a moment after the store has the save; without the line the check below fails.
+    await w.waitForFunction((name) => document.querySelector('#log').textContent.includes(`${name} is in the cloud`), wayName, { timeout: 15000 }).catch(() => {});
     const wayLog = await w.textContent('#log');
     check('a save goes from the browser straight to the store at the address that passed, not through the server',
       s3fake.objects.has(wayKey) && gunzipSync(s3fake.objects.get(wayKey).body).equals(wayBytes)
