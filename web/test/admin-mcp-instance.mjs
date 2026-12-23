@@ -3,7 +3,8 @@
 // grants, previews, claims, receipts (admin-mcp.mjs), gifts (test/gift.json), draws and prizes (draw.mjs), cloud files
 // and backups (cloud.mjs), and the fake mail sink (test/mail/*). INJECT=crash-in-apply ends the process inside the first
 // gift write, after the approval claimed it (a machine lost mid-operation); INJECT=crash-after-apply ends it after the
-// write, before the result is recorded.
+// write, before the result is recorded. REAL_CLOUD=1: accounts, levels and gifts are cloud.mjs's own
+// (accounts/, grants/), not the stand-ins below.
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { createStats, statsStore } from '../stats.mjs';
@@ -38,6 +39,7 @@ const cloud = {
     return { level };
   },
 };
+if (process.env.REAL_CLOUD) for (const k of ['accounts', 'planOfSub', 'plansOf', 'give']) cloud[k] = real[k];
 const mail = {
   send: async (m) => !!(await s3.put('test/mail/' + randomBytes(6).toString('hex'), Buffer.from(JSON.stringify({ to: m.to, by: name })))),
 };

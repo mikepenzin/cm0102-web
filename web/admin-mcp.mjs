@@ -304,15 +304,25 @@ export function createAdminMcp({
         }
         requireThat(form.decision === 'approve' && form.confirm === 'CONFIRM', 403);
         const action = actions(api(v.grant), uploads(v.grant), (p) => record('executing', p), now)[v.name];
-        const current = await action.current(v.args);
-        requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
+        const unchanged = async () => {
+          const current = await action.current(v.args);
+          requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
+          return current;
+        };
+        const current = await unchanged();
         await valid(v.grant);
         requireThat(now() < v.exp && now() < v.grant.exp, 403);
         const release = await lockTarget(v.name, current);
-        await claim(id).catch(async (e) => {
+        // The state again, now that it is held: another approval of it may have run to its end, and let go of the hold,
+        // between the check above and lockTarget.
+        try {
+          await unchanged();
+          requireThat(now() < v.exp && now() < v.grant.exp, 403);
+          await claim(id);
+        } catch (e) {
           await release();
           throw e;
-        });
+        }
         await receipt();
         await record('executing');
         try {
