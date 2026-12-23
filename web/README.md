@@ -401,6 +401,7 @@ its name and time; the saves list's `deleted`), and the account's other browsers
 made before it. A marker goes when a save of that name goes up again, after 40 days (the list and the hourly purge,
 `cloud.mjs` `DELETED_DAYS`), and with Delete Account.
 
+A data set's zip is read entry by entry, only the data sets in it, so a zip of Download all goes there too on a phone.
 Delete removes a save or an older copy (with Cloud Saves, a save in the cloud goes there too). Download all gives one
 zip of every save, older copy and data set, as the save folder holds them, or, when that is more than a zip holds (4 GB:
 six saves of 690 MB pass it), a part of at most 3.5 GB at each press (`zipParts`), the button naming the next one (`zipOfBlobs`, `zip.js`: the files are stored
@@ -2146,7 +2147,10 @@ so where there is nothing to press (installed already, Firefox on a computer, an
 - **The saves come first.** On iOS, iPadOS and in Safari on a Mac the installed app has a storage of its own, so saves
   do not come along. With something to bring the sheet says so before the steps, with Download all and the count; with
   no saves there is no word of it, and a storage that does not answer in 2 s names Saved games. With a game in play it
-  says to save that first. In Chrome and Edge the app uses the same profile, storage included (web.dev, "WebAPKs on
+  says to save that first. Download all there takes the game's folder while the game runs in the tab (a save the browser
+  did not store is only there) and what the storage has beyond it; before the start, the storage alone. The count is of
+  what the zip will hold, and what the storage lost is named. The move card's Download all does the same.
+  In Chrome and Edge the app uses the same profile, storage included (web.dev, "WebAPKs on
   Android"; Firefox on Android not checked): no such part, only a word to save a game in play before the app is opened.
 - **From Saved games**: under the warning that Safari deletes the saves after 7 days without a visit, the link Install the
   game, in Safari on an iPhone or iPad only: WebKit exempts Home Screen apps from that rule, and says nothing of a Mac's

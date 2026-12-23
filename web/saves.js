@@ -444,7 +444,7 @@ export function readBlobNow(FS, path) {
 // Every file to keep, as the save folder holds them: the saves, backups/ (older copies), tactics/ (the game's tactics,
 // tactics.js), training/, search/ and print/ (the game's other files, userfiles.js; for every player: they are the
 // player's own files, kept in the zip as on a PC) and Databases/ (data sets).
-function allFiles(FS) {
+export function allFiles(FS) {
   const out = [];
   const walk = (dir, rel) => {
     let names = [];
@@ -463,6 +463,20 @@ function allFiles(FS) {
   for (const k of KINDS) walk(k.dir, k.dir.slice(SAVE_DIR.length + 1));
   walk(`${SAVE_DIR}/Databases`, 'Databases');
   return out;
+}
+
+// Those files as Blobs for a zip: { entries: [{ name, blob, size }], lost: [names] }. The first byte of each is read: a file
+// that the browser's storage no longer has stays out and is named, and the others still go in the zip.
+export async function blobsOf(FS, files, log = () => {}) {
+  const entries = [], lost = [];
+  for (const f of files) {
+    try {
+      const blob = await readBlob(FS, f.path);
+      await blob.slice(0, 1).arrayBuffer();
+      entries.push({ name: f.name, blob, size: f.size });
+    } catch (err) { lost.push(f.name); log(`page: download all: a file left out: ${err.message}`); }
+  }
+  return { entries, lost };
 }
 
 const saveLink = (blob, name) => {
@@ -653,12 +667,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     b.disabled = true;
     let done = 0, shown = -1;
     try {
-      // A file the browser's storage no longer has stays out, and the note names it: the others still go in the zip.
-      const entries = [], lost = [];
-      for (const f of files) {
-        try { entries.push({ name: f.name, blob: await readBlob(FS, f.path), size: f.size }); }
-        catch (err) { lost.push(f.name); log(`page: download all: a file left out: ${err.message}`); }
-      }
+      const { entries, lost } = await blobsOf(FS, files, log);
       if (!entries.length) {
         throw Object.assign(new Error(`the browser's storage no longer has ${lost.join(', ')}`), { key: 'the browser\'s storage no longer has {names}', vars: { names: lost.join(', ') } });
       }

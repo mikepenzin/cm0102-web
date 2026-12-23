@@ -43,13 +43,14 @@ export const BROWSERS = {
 export const startSite = () => startDemoSite({ appDir, features: FEATURES.filter((f) => f.key === 'install-app'), online: 'http://127.0.0.1:9' });
 
 // The player's files where the browser keeps them (IndexedDB, as move.js reads it): the stand-in engine has its own folder.
-const storeInBrowser = async ({ saves, sets }) => {
+const storeInBrowser = async ({ saves, sets, gone }) => {
   const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
   const open = indexedDB.open('/user', 21);
   open.onupgradeneeded = () => open.result.createObjectStore('FILE_DATA').createIndex('timestamp', 'timestamp');
   const db = await done(open), store = db.transaction(['FILE_DATA'], 'readwrite').objectStore('FILE_DATA');
   const file = () => ({ timestamp: new Date(), mode: 0o100666, contents: new Uint8Array(1000).fill(7) });
-  await Promise.all([...saves.map((n) => done(store.put(file(), `/user/${n}`))), ...sets.map((n) => done(store.put(file(), `/user/Databases/${n}/club.dat`)))]);
+  // gone: the record is there, its contents are not (the browser's storage lost them).
+  await Promise.all([...gone.map((n) => done(store.put({ timestamp: new Date(), mode: 0o100666 }, `/user/${n}`))), ...saves.map((n) => done(store.put(file(), `/user/${n}`))), ...sets.map((n) => done(store.put(file(), `/user/Databases/${n}/club.dat`)))]);
   db.close();
 };
 
@@ -60,7 +61,7 @@ const marked = () => {
 
 // A page of a new context. browser: a key of BROWSERS; who: of ME; saves: names to put into the browser's storage (sets: data sets);
 // inApp: the installed app; table: this language's table is the English between DE: and :ED; prompt: the browser can ask (window.__asked counts, window.__answer is its answer).
-export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], path = '/', inApp = false, prompt = false, lang = 'en', table = null, scale, ctx = null } = {}) {
+export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], gone = [], path = '/', inApp = false, prompt = false, lang = 'en', table = null, scale, ctx = null } = {}) {
   const made = ctx ?? await b.newContext({ ...BROWSERS[browser], ...(scale ? { deviceScaleFactor: scale } : {}) });
   made.setDefaultTimeout(10000);
   await made.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME[who]) }));
@@ -81,7 +82,7 @@ export async function openPage(b, site, { browser = 'iphone', who = 'legend', sa
   const p = await made.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(String(e)));
   await p.goto(site.BASE + path);
-  if (saves.length || sets.length) await p.evaluate(storeInBrowser, { saves, sets });
+  if (saves.length || sets.length || gone.length) await p.evaluate(storeInBrowser, { saves, sets, gone });
   return { ctx: made, p, errors };
 }
 export const toGame = async (p) => {

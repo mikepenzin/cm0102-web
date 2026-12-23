@@ -9,7 +9,7 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -345,9 +345,27 @@ function mountStatsChoice(info) {
 // Download all from the move card (move.js exportFiles): the game's Saved games are not there when the game no longer
 // runs at the old address, or a move failed. Zips of at most 3.5 GB (saves.js zipParts), each written from the stored
 // Blobs (zip.js zipOfBlobs), so no save is read into memory whole.
+// While the game runs in this tab its folder comes first: a save that the browser did not store is only there (review
+// C415). What the storage has beyond it comes too (a folder that was not read). Resolves to the names of the files left out.
+const folderHere = () => (running && !handedOver ? window.Module?.FS : null);
+async function filesHere() {
+  const FS = folderHere(), { entries, lost } = FS ? await blobsOf(FS, allFiles(FS), log) : { entries: [], lost: [] };
+  const stored = exportFiles(indexedDB, { skip: new Set([...entries.map((f) => f.name), ...lost]), lost });
+  return { files: [...entries, ...await (FS ? stored.catch((e) => { log(`page: Download all: the browser's storage did not answer: ${e.message}`); return []; }) : stored)], lost };
+}
+// The same counted, as the zip will have them ({ saves, older, sets }), or null: nothing known.
+async function countHere() {
+  const FS = folderHere(), names = FS ? allFiles(FS).map((f) => f.name) : [];
+  const stored = exportFiles(indexedDB, { skip: new Set(names), read: false }).then((l) => l.map((f) => f.name));
+  const more = FS ? await Promise.race([stored.catch(() => []), new Promise((r) => { setTimeout(() => r([]), 1500); })]) : await stored.catch(() => null);
+  if (!more) return null;
+  const { saves, older, sets } = moveSummary([...names, ...more].map((n) => `/user/${n}`));
+  return { saves, older, sets };
+}
 async function downloadAllHere(from = 'the move card') {
-  const files = await exportFiles();
-  if (!files.length) { toast(t('This browser keeps no saves at this address.')); return; }
+  const { files, lost } = await filesHere();
+  if (!files.length && lost.length) return lost;
+  if (!files.length) { toast(t('This browser keeps no saves at this address.')); return lost; }
   const parts = zipParts(files), day = new Date().toISOString().slice(0, 10);
   for (let i = 0; i < parts.length; i++) {
     const zip = await zipOfBlobs(parts[i].map((f) => ({ name: f.name, blob: f.blob })));
@@ -357,7 +375,8 @@ async function downloadAllHere(from = 'the move card') {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
   }
-  log(`page: ${from}: Download all, ${files.length} files in ${parts.length} zip${parts.length > 1 ? 's' : ''}`);
+  log(`page: ${from}: Download all, ${files.length} files in ${parts.length} zip${parts.length > 1 ? 's' : ''}${lost.length ? `, ${lost.length} left out` : ''}`);
+  return lost;
 }
 
 // The move to the new address (move.js; docs/specs/2026-11-29-move-to-cm0102-app-spec.md). The old address shows the
@@ -459,7 +478,7 @@ async function moveStep(info) {
       ${phase === 'notice' ? `<button id="move-later">${esc(t('Later'))}</button>` : ''}</div>`);
   const wire = () => {
     on('move-go', start); on('move-there', goThere); on('move-later', later);
-    on('move-download', () => downloadAllHere().catch((e) => { log(`page: the move card: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); }));
+    on('move-download', () => downloadAllHere().then((lost) => { if (lost.length) toast(t('Left out, because the browser\'s storage no longer has them: {names}.', { names: lost.join(', ') }), { kind: 'bad', ms: 12000 }); }).catch((e) => { log(`page: the move card: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); }));
   };
   async function start() {
     if (running && !confirm(t('Save your game first: the move copies what is saved. Move now?'))) return;
@@ -758,9 +777,9 @@ const asApp = mountInstall({ storage: (() => { try { return localStorage; } catc
 // A game in play: installing does not stop it, but only a save goes along.
 const playing = () => running && Boolean(window.Module?._rt_web_in_game?.());
 const installPart = { now: asApp.now, playing, onChange: asApp.onChange, ask: asApp.go, host: location.host,
-  saves: () => inventory().then(({ saves, older, sets }) => ({ saves, older, sets }), () => null),
+  saves: countHere,
   size: async () => { const n = (await appInfo)?.totalBytes; return n ? mb(n) : null; },
-  downloadAll: async () => { if (running) await storeEverything(); await downloadAllHere('install'); } };
+  downloadAll: async () => { if (running) await storeEverything().catch(() => {}); return downloadAllHere('install'); } };
 asApp.drawInto($('help-install'), { lines: true });
 // Beside "Safari deletes these saves after 7 days without a visit": the way out, where it is one. An app on the Home Screen
 // of an iPhone or iPad is exempt (webkit.org, Tracking Prevention); of a Mac's Dock WebKit does not say so.
@@ -779,7 +798,10 @@ async function openShortcut(player) {
   if (!to) return;
   try { history.replaceState(history.state, '', `${location.pathname}${withoutShortcut(location.search)}${location.hash}`); } catch { /* the address keeps it */ }
   await Promise.race([account.ready?.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
-  while (tour.open || document.querySelector('dialog[open]')) await new Promise((r) => setTimeout(r, 300));
+  while (tour.open || document.querySelector('dialog[open]')) {
+    if (playing()) return;                               // a game began behind it: no window over that
+    await new Promise((r) => setTimeout(r, 300));
+  }
   if (!running || handedOver) return;
   log(`page: opened with the icon's shortcut ${to}`);
   if (featureAccess(INSTALL_KEY).state === 'locked') { helpAt('help-install'); return; }
