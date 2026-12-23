@@ -35,6 +35,7 @@ import { isNewer } from './preview.mjs';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
 import { cleanLedger, MAX_BYTES as MAX_LEDGER } from './yearledger.js';
 import { careersCount, careersExport, careersPrefix } from './careerfiles.mjs';
+import { createCareers } from './careers.mjs';
 import { inWindow, pretendDay, pretendTime } from './christmas.js';
 import { deleteAfterOf, holds as holdsChristmas, lastDay, recordKey as christmasKey } from './christmas.mjs';
 
@@ -158,7 +159,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
-  christmas = null, pretendOn = false, christmasLive = true }) {
+  christmas = null, pretendOn = false, christmasLive = true, diarySync = false }) {
+  // diarySync: whether the Career diary's careers are kept in the account (careers.mjs); off: its page keeps them itself.
   // christmas: the Christmas week's window (christmas.js CHRISTMAS.level), every signed-in account a Club Legend in it;
   // null: none (the tests' default). pretendOn: an admin's "Pretend the date is …" (Help, the preview only: server.mjs).
   // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
@@ -834,6 +836,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const runs = await preview?.current().catch(() => null) ?? null;
     send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
       id: accountId(user.sub),                                  // the page keeps an account's own records under it (yearbook.js)
+      since: p.record?.created ?? null,                         // when it was made: one made anew is another account (diarybook.js)
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
       until: p.from === 'membership' ? p.paid.until : null,
       cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
@@ -1650,6 +1653,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 204);
   }
 
+  // The Career diary's careers in the account (careers.mjs).
+  const sinceOf = async (sub) => (await account(sub, true))?.created ?? null;
+  const careers = createCareers({ s3, on: diarySync, idOf: accountId, sinceOf, hasAccount: async (sub) => Boolean(await account(sub, true)),
+    levelOf: async (user) => (await planOf(user)).level, early, now: clock, log });
+
   async function handle(req, res, url) {
     const path = url.pathname, method = req.method;
     if (path === '/api/coffee/webhook' && method === 'POST') return coffeeWebhook(req, res);    // signed by Buy Me a Coffee
@@ -1700,11 +1708,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
       return yearLedger(req, res, user, method);
     }
-    // The careers of the diary in one file (careerfiles.mjs), the only call this site takes for them: the diary's own come with it.
+    // The careers of the diary: all in one file for the player (careerfiles.mjs), also without Cloud Saves; else the diary's own calls.
     if (path === '/api/careers' && exportOnly) {
       if (!user) { send(res, 401, { error: 'not signed in' }); return; }
       send(res, 200, await careersExport(s3, user.sub));
       return;
+    }
+    if (path === '/api/careers' || path.startsWith('/api/careers/')) {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
+      return careers.handle(req, res, url, user);
     }
     if (path === '/api/datasets' || path.startsWith('/api/datasets/')) {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
@@ -1822,7 +1835,7 @@ export function corsOrigins(env = process.env) {
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
 export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null, move = null,
-  christmas = null, pretendOn = false, christmasLive = true } = {}) {
+  christmas = null, pretendOn = false, christmasLive = true, diarySync = false } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1842,7 +1855,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     direct: env.CM_DIRECT === 'off' ? false : env.CM_DIRECT === 'on' ? 'given' : true,
     origins: corsOrigins(env),
     linkStores: linkStoresOf(env),
-    game, preview, move, christmas, pretendOn, christmasLive,
+    game, preview, move, christmas, pretendOn, christmasLive, diarySync,
   });
   return { cloud, missing };
 }

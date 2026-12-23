@@ -7,4 +7,12 @@ export function openModal(dialog) {
   dialog.showModal();
   dialog.tabIndex = -1;
   dialog.focus({ preventScroll: true });
+  dialog.dispatchEvent(new Event(OPENED));
+}
+// What a part inside a dialog does when it opens and when it closes. Not by the dialog's toggle event: Safari and iOS have
+// it only from 26, Chrome from 132 (review C260). The dialog must be opened with openModal.
+const OPENED = 'cm-opened';
+export function onModal(dialog, opened, closed = () => {}) {
+  dialog.addEventListener(OPENED, opened);
+  dialog.addEventListener('close', closed);
 }

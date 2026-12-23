@@ -645,6 +645,16 @@ HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the pa
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
+**Your reports (`myreports.js`, `stats.mjs` `sentBy`; features.js `my-reports`, Club Legends first; 22 December 2026).**
+Help, under the answers, lists the reports this player sent with Send to the developer, the newest 50 of the last 90
+days: the day, the start of their own words (without a note, the error the box showed), and how each stands: *Received*
+(Open, Ask Claude), *Fixed*, *Fixed in the next update* (the version with the fix is not live yet, `causestate.mjs`
+`fixLive`), *Noted as an idea* (Feature request), *Closed* (No fix, No need to fix), and whether it has an answer. The
+answers themselves stay in the list above, for every player. Automatic reports are not listed. The page asks
+`GET /api/report/mine` each time Help opens: signed in, the account's own by its session; signed out, this browser's by
+its random id (`?anon=`, sent only when the statistics are allowed). The server gives no key, cause or name, and until
+the day it answers only a Club Legend (403 with the day). Tests: `test/myreports.test.js`, `test/myreports-check.mjs`.
+
 **20 sent reports a person a day.** By the account, the browser's random id, or, without one, a hash of the
 address under a random key of that day, in memory only and gone when the day ends (`stats.mjs` `send`; a day is UTC). The next one is refused (429 with `limit`), and the dialog says so and that what the
 player wrote is kept: it is in this browser (localStorage `cm0102-report-draft`, a month) after any report that was not sent,
@@ -895,6 +905,7 @@ route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way t
 | `RESEND_API_KEY` | the key of Resend (resend.com): the draw's emails ("The monthly draw"); unset: none sent |
 | `CM_MAIL_FROM` | the sender of the emails (default `CM 01/02 Web <draw@cm0102.app>`; its domain verified at Resend) |
 | `CM_CLOUD_GRACE_FROM` | the day the two weeks after Cloud Saves end start, YYYY-MM-DD (default 2026-12-29; the terms name it); `CM_CLOUD_GRACE=off`: no deletion |
+| `CM_DIARY_SYNC` | `on`: the Career diary's copy in the account (`careers.mjs`); unset: off, the diary stays in each browser |
 | `CM_DRAW_FIRST` | the first month the draw draws, YYYY-MM (default 2026-11, drawn on 1 December 2026); `CM_DRAW=off`: no draw |
 | `CM_MOVE_DATE` | the first day of the move to a new address, YYYY-MM-DD ("The move to a new address"); unset: no move |
 | `CM_MOVE_TO` | the new address of the move (default `CM_PUBLIC_URL`) |
@@ -1142,6 +1153,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `rules-this-game` | Settings, Options: the Rules row (where to change them, or the locked line); the game: the Rules tab's this-game column has a button for each of the six rules that can change, a confirm, and the next save carries the value in bosman_rules.dat | CI; by hand | `test/settings-check.mjs` ("rules of this game, a Club Legend", "no Club Legend", "signed out", "open"); `tests/smoke/rules_this_game_run.py` ("open: the tab offers the six rules of this game", "open: the save carries it in bosman_rules.dat", "locked: nothing is set, the save has no rules part") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
 | `online-plain-pc` | Online, Host a game: "Friends on the PC game may join", the same rules | CI | `test/online-check.mjs` ("a Club Legend: the option for friends on the PC game, no longer marked untested") |
@@ -1617,7 +1629,8 @@ Angular is fetched before the game runs.
   first menu or after an error box. The service worker answers `/app/` from any kept release first, so an old tab still
   opens its screens after a deploy.
   - A new release takes the files with the same names from the older copy. When others are missing, the pointer stays at
-    the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …").
+    the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …"). Not when the new release has another game
+    file: a start removes the older one, and the older copy could no longer start the game. Then the pointer moves at once.
   - A screen the player opens goes into the copy at once. With data saving on nothing is fetched in the background: the
     copy moves without the missing files, and a changed screen opens without a connection only once it was opened.
 - **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
@@ -2984,6 +2997,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+- `NODE_PATH=$(npm root -g) node web/test/myreports-check.mjs [folder]`: Your reports in Help: locked signed out and below
+  Club Legend, a Club Legend's list with each state, gone at sign-out, a browser's own once it is open to everyone.
 - `NODE_PATH=$(npm root -g) node web/test/reportlimit-check.mjs [folder]`: the 21st sent report of a day: the message, and
   what the player wrote there after a reload and sent the next day.
 - `NODE_PATH=$(npm root -g) node web/test/whatsnew-check.mjs [folder]`: What's new and the order at the start: a new

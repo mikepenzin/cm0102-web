@@ -5,7 +5,7 @@
 // Around the game: layout.js sizes the canvas, touch.js turns touches into the mouse, keyboard.js routes the keys and
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
-import { openModal } from './modal.js';
+import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
@@ -42,6 +42,7 @@ import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
+import { mountMyReports } from './myreports.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
 import { reloadForNewer, serverPlay, updateAsk, watchRelease } from './release.js';
@@ -788,7 +789,7 @@ $('pinch-on').addEventListener('change', () => {
 drawPinchHelp();
 account.ready.then(drawPinchHelp);                       // the first answer of /api/me (its early days)
 account.onAccountChange(drawPinchHelp);
-$('help').addEventListener('toggle', () => { if ($('help').open) drawPinchHelp(); });
+onModal($('help'), drawPinchHelp);
 onLanguage(drawPinchHelp);
 $('settings-open').onclick = () => settings.open('options');
 $('help-account').onclick = () => { $('help').close(); account.open(); };
@@ -1116,7 +1117,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
     const help = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), yearcard: openYearCard })[where]?.();
+      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), 'my-reports': () => help('help-myreports'), yearcard: openYearCard })[where]?.();
   } });
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
 // the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
@@ -1481,7 +1482,9 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox, withoutApp = false)
 // on, never while the game loads or saves. They are fetched and not run. ----
 const hasAppScreens = (info) => Boolean(info?.appFiles?.length && document.querySelector('dialog [data-app]'));
 // May the pointer move to this release? First its cache takes the files an older release's copy has: a name says the
-// contents. false: some are missing still, while the copy in use has all of its own, so moving would take screens away.
+// contents. false: some are missing still, while the copy in use has all of its own, so moving would take screens away. Only
+// while that copy can start the game: a start removes the game files its list does not name (pruneCache), and the game goes
+// before a screen (review C317).
 async function appFilesTaken(info, was) {
   if (!hasAppScreens(info)) return true;
   const files = await openCache(`${SHELL}-r-${info.release}`);
@@ -1492,8 +1495,10 @@ async function appFilesTaken(info, was) {
     if (kept) await files.put(url, kept); else missing++;
   }
   if (!missing || !was || was === info.release) return true;
-  const old = await openCache(`${SHELL}-r-${was}`), its = (await (await old?.match('/files.json'))?.json().catch(() => null))?.appFiles ?? [];
+  const old = await openCache(`${SHELL}-r-${was}`), list = await (await old?.match('/files.json'))?.json().catch(() => null), its = list?.appFiles ?? [];
   if (!its.length) return true;
+  const here = new Set(info.files.map(fileUrl));
+  if (!Array.isArray(list.files) || list.files.some((f) => !unusedFile(f.path) && !here.has(fileUrl(f)))) return true;
   for (const url of its) if (!(await old.match(url))) return true;
   return false;
 }
@@ -2979,6 +2984,9 @@ async function start() {
       who: () => stats?.who?.() ?? {}, signedIn: () => Boolean(account.me?.user), toast, log });
     // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
     // Membership or statistics changed): asked again.
+    const mine = mountMyReports({ box: $('help-myreports'), badge: $('help-myreports-badge'), body: $('help-myreports-body'), help: $('help'),
+      access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, onAnswered: () => answers.refresh(), log });
+    account.onAccountChange(() => mine.accountChanged());
     let answersFor = account.me?.user?.email ?? null;
     answers.refresh();
     account.onAccountChange((me) => {
