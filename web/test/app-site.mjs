@@ -24,10 +24,14 @@ const withDialogs = (html) => html
 const fronts = [];
 const site = await startDemoSite({ appDir, features: [{ key: 'own-club', name: 'Create your own club', title: 'Create your own club', where: 'squad-hub', line: 'x' }] });
 // An address of the site for one part of the check, with what goes wrong there: gone (addresses that give 404, as a file
-// of the release before after a deploy), release (what /version.json says), down (no connection),
+// of the release before after a deploy), release (the server has gone to that one), changed (with other screens: the same
+// ones under other names), down (no connection),
 // packed (a Map: the address of a script -> its bytes in brotli, which the site has from web/deploy/stage.mjs).
+const hashes = new RegExp(appIn(appDir).files.map((f) => /-([\w-]{8})\.js$/.exec(f)[1]).join('|'), 'g');
+const otherNames = (text) => text.replace(hashes, (h) => [...h].reverse().join(''));     // and back again
+const mirrored = new RegExp(appIn(appDir).files.map((f) => otherNames(f)).join('|').replaceAll('.', '\\.'));
 export async function front() {
-  const at = { gone: null, release: null, down: false, packed: null, asked: [] };
+  const at = { gone: null, release: null, changed: false, down: false, packed: null, asked: [] };
   const server = createServer((req, res) => {
     const path = req.url.split('?')[0];
     if (at.down) { res.destroy(); return; }
@@ -39,6 +43,18 @@ export async function front() {
       return;
     }
     if (at.release && path === '/version.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ release: at.release })); return; }
+    if (at.release && path === '/files.json' || at.changed && path.startsWith('/app/')) {
+      const name = path.startsWith('/app/') ? path.replace(mirrored, (n) => n.replace(/[\w-]{8}(?=\.js$)/, (h) => [...h].reverse().join(''))) : path;
+      if (name === path && path !== '/files.json') { res.writeHead(404, { 'cache-control': 'no-cache' }); res.end('not found'); return; }
+      fetch(site.BASE + name, { headers: { ...(req.headers.cookie ? { cookie: req.headers.cookie } : {}) } }).then(async (r) => {
+        let body = await r.text();
+        if (at.changed) body = otherNames(body);
+        if (path === '/files.json') body = JSON.stringify({ ...JSON.parse(body), release: at.release });
+        res.writeHead(r.status, { 'content-type': r.headers.get('content-type'), 'cache-control': r.headers.get('cache-control') ?? 'no-cache' });
+        res.end(body);
+      }, () => res.destroy());
+      return;
+    }
     const up = request(site.BASE + req.url, { method: req.method, headers: { ...req.headers, ...(path === '/' ? { 'accept-encoding': 'identity' } : {}) } }, (r) => {
       if (path !== '/') { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
       const parts = [];

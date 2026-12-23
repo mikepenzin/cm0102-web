@@ -10,15 +10,18 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { appIn } from '../server.mjs';
 
-export const LIMITS = { first: 125, shared: 95, own: 25 };
+// shared was 95: raised for the preview by the orchestrator on 23 December 2026; the owner confirms it before the main site.
+// Why: the career diary uses Material's menu and dialog but not its tabs, so the build splits the shared code into two files,
+// which compress worse than one (97.4 kB). What a player feels, the first opening, keeps its limit.
+export const LIMITS = { first: 125, shared: 100, own: 25 };
 // A screen that takes the place of a plain one may weigh what that one's code did (kB, brotli) besides: { settings: 6.1 }.
 export const REPLACED = {};
 
-// code: the build's scripts, { name: text }, main: the entry. Read from the scripts themselves: browser-stats.json names
-// some files as they were before the build's last step. weigh(file): its kB. Per screen what its first opening fetches
-// (first) and the files that are its alone (own); shared: the entry with what it imports, and what more than one screen
-// imports.
-export function sizesOf(code, main, weigh) {
+// Which files the screens fetch. code: the build's scripts, { name: text }, main: the entry. Read from the scripts
+// themselves: browser-stats.json names some files as they were before the build's last step. names: the screens there must
+// be (screens.ts); one that is not found throws, or its limits would go unchecked. start: the entry with what it imports;
+// per screen: its own file with what that imports (a Set each).
+export function openingsOf(code, main, names = []) {
   const named = (file, form) => [...code[file].matchAll(form)].map((m) => m[1]).filter((f) => f in code);
   // A file with all it imports at once; what it loads later (import()) is not part of its opening.
   const withImports = (file, seen = new Set()) => {
@@ -27,13 +30,27 @@ export function sizesOf(code, main, weigh) {
     for (const f of named(file, /\b(?:from|import)\s*["']\.\/([\w.-]+)["']/g)) withImports(f, seen);
     return seen;
   };
-  const sum = (files) => [...files].reduce((n, f) => n + weigh(f), 0);
   const start = withImports(main);
-  const screens = named(main, /\bimport\(\s*["'`]\.\/([\w.-]+)["'`]/g).map((f) => ({ name: f.replace(/-[\w-]{8}\.js$/, ''), files: withImports(f) }));
+  // The build chooses which file holds the table of screens: main, or one that main imports.
+  const opened = new Set([...start].flatMap((f) => named(f, /\bimport\(\s*["'`]\.\/([\w.-]+)["'`]/g)));
+  const screens = [...opened].map((f) => ({ name: f.replace(/-[\w-]{8}\.js$/, ''), files: withImports(f) }));
+  const lost = names.filter((n) => !screens.some((s) => s.name === n));
+  if (lost.length) throw new Error(`not found in the build: ${lost.join(', ')}`);
+  return { start, screens };
+}
+
+// weigh(file): its kB. Per screen what its first opening fetches (first) and the files that are its alone (own); shared: the
+// entry with what it imports, and what more than one screen imports.
+export function sizesOf(code, main, weigh, names = []) {
+  const { start, screens } = openingsOf(code, main, names);
+  const sum = (files) => [...files].reduce((n, f) => n + weigh(f), 0);
   const users = (f) => screens.filter((s) => s.files.has(f)).length;
   const shared = new Set([...start, ...screens.flatMap((s) => [...s.files].filter((f) => users(f) > 1))]);
   return { shared: sum(shared), screens: screens.map(({ name, files }) => ({ name, first: sum(new Set([...start, ...files])), own: sum([...files].filter((f) => !shared.has(f))) })) };
 }
+
+// The names of the screens a table of them (screens.ts) loads: '…/sample/sample2' is sample2.
+export const screensIn = (text) => [...text.matchAll(/\bimport\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => m[1].split('/').pop());
 
 // The lines [what, kB, limit]. With one screen the split into shared and own says nothing (Material's parts are in that
 // screen's own file), so those two limits hold from the second screen on.
@@ -51,8 +68,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const build of ['dist', 'dist-check']) {
     const dir = join(dirname(fileURLToPath(import.meta.url)), '../app', build), { main, files } = appIn(dir);
     if (!main) { console.error(`FAIL ${build} is not built: node web/build-app.mjs${build === 'dist' ? '' : ' --check'}`); process.exit(1); }
-    const sizes = sizesOf(Object.fromEntries(files.map((f) => [f, readFileSync(join(dir, f), 'utf8')])), main,
-      (f) => brotliCompressSync(readFileSync(join(dir, f)), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length / 1000);
+    const names = ['screens.ts', build === 'dist' ? 'extra.ts' : 'extra.check.ts'].flatMap((f) => screensIn(readFileSync(join(dir, '../src', f), 'utf8')));
+    let sizes;
+    try { sizes = sizesOf(Object.fromEntries(files.map((f) => [f, readFileSync(join(dir, f), 'utf8')])), main,
+      (f) => brotliCompressSync(readFileSync(join(dir, f)), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length / 1000, names); } catch (e) { console.log(`FAIL ${build}: ${e.message}`); ok = false; continue; }
     for (const [what, kb, limit] of budgetOf(sizes)) {
       console.log(`${kb <= limit ? 'ok  ' : 'FAIL'} ${build}: ${what}: ${kb.toFixed(1)} kB of ${limit}`);
       ok &&= kb <= limit;

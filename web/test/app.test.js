@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp, nodeFits } from '../build-app.mjs';
 import { appIn, createApp } from '../server.mjs';
-import { budgetOf, sizesOf } from './app-size.mjs';
+import { budgetOf, screensIn, sizesOf } from './app-size.mjs';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const APP = join(WEB, 'app');
@@ -264,6 +264,11 @@ test('the size of a screen: what its first opening fetches, what is shared, what
   assert.deepEqual(two, { shared: 81, screens: [{ name: 'a', first: 89, own: 8 }, { name: 'b', first: 111, own: 30 }] });
   assert.deepEqual(budgetOf(two).filter(([, n, limit]) => n > limit), [["b's own files", 30, 25]]);
   assert.deepEqual(budgetOf(two, { b: 6 }).filter(([, n, limit]) => n > limit), [], 'b takes the place of a plain screen of 6 kB');
+  // The table of screens in a file that main imports (review C309), and a screen that is not in the build.
+  const moved = { ...code, 'main-AAAAAAA1.js': 'import"./angular.js"', 'angular.js': `${code['angular.js'] ?? ''};${code['main-AAAAAAA1.js'].replace(/import"[^"]*";?/g, '')}` };
+  assert.deepEqual(sizesOf(moved, 'main-AAAAAAA1.js', (f) => kb[f]).screens.map((s) => s.name), ['a', 'b']);
+  assert.throws(() => sizesOf(code, 'main-AAAAAAA1.js', (f) => kb[f], ['a', 'b', 'diary']), /not found in the build: diary/);
+  assert.deepEqual(screensIn("  sample: () => import('./sample/sample').then((m) => m.Sample),\n  'a-b': () => import(\"./a-b\")"), ['sample', 'a-b']);
   // One screen: only its first opening counts.
   code['main-AAAAAAA1.js'] = 'import"./angular.js";import("./a-AAAAAAA1.js")';
   assert.deepEqual(budgetOf(sizesOf(code, 'main-AAAAAAA1.js', (f) => kb[f])), [['the first opening of a', 89, 125]]);

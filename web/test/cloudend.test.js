@@ -94,6 +94,38 @@ test('joining again within the two weeks keeps the cloud saves; ending again lat
   } finally { await s.close(); }
 });
 
+test('C236: deleted once, a member again, then ended again: told again, and two weeks later deleted again', async () => {
+  const s = await setUp();
+  try {
+    for (const t of ['2026-12-29T00:00:00Z', '2026-12-29T01:00:00Z', '2027-01-12T01:30:00Z']) { s.at(t); await s.end.tick(); }
+    assert.deepEqual([s.mails.length, s.dropped], [1, ['2']]);
+    for (const t of ['2027-01-20T00:00:00Z', '2027-01-20T01:00:00Z']) { s.at(t); await s.end.tick(); }
+    assert.deepEqual([s.mails.length, s.dropped], [1, ['2']], 'still without Cloud Saves: nothing more');
+    s.plans[2] = { cloud: true };                         // a member again, with a new cloud save
+    s.at('2027-02-01T00:00:00Z'); await s.end.tick();
+    await s.s3.put('saves/2/c.gz', Buffer.from('x'), { type: 'application/octet-stream' });
+    s.plans[2] = { cloud: false };
+    for (const t of ['2027-03-01T00:00:00Z', '2027-03-01T01:00:00Z']) { s.at(t); await s.end.tick(); }
+    assert.equal(s.mails.length, 2, 'told again');
+    assert.match(s.mails[1].subject, /15 March 2027/);
+    s.at('2027-03-15T00:30:00Z'); await s.end.tick();
+    assert.deepEqual(s.dropped, ['2'], 'not before the two weeks');
+    s.at('2027-03-15T01:30:00Z'); await s.end.tick();
+    assert.deepEqual(s.dropped, ['2', '2']);
+  } finally { await s.close(); }
+});
+
+test('C236: a draw prize\'s cloud saves deleted once, a member since, then ended: the rule for everyone, not passed by', async () => {
+  const s = await setUp();
+  try {
+    await s.s3.put('prizes/4.json', Buffer.from(JSON.stringify({ sub: '4', reminded: '2026-12-27T00:00:00Z', deleteAfter: '2027-01-14T00:00:00Z', deleted: '2027-01-14T00:10:00Z' })), { type: 'application/json' });
+    for (const t of ['2027-03-01T00:00:00Z', '2027-03-01T01:00:00Z']) { s.at(t); await s.end.tick(); }
+    assert.ok(s.mails.some((m) => m.to === '4@example.com'), 'told');
+    s.at('2027-03-15T01:30:00Z'); await s.end.tick();
+    assert.ok(s.dropped.includes('4'));
+  } finally { await s.close(); }
+});
+
 test('the two weeks start only when the email is accepted: a failed send is tried again each hour, and nothing is deleted meanwhile', async () => {
   const s = await setUp();
   try {

@@ -145,6 +145,7 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
       const [msg, ...scrubbed] = withoutNames(cutReport(message, lines, { line: 2000, message: 2000 }), known);   // cut wide, scrub, cut to the server's size
       const [said, ...told] = cutReport(msg, scrubbed);
       post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: said.slice(0, 500), log: told, where,
+        ...(info?.release ? { release: info.release } : {}),            // the version of this page (privacy.html says so)
         ...(play ? { play } : {}), ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
     },

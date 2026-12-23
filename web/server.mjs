@@ -61,7 +61,7 @@ export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', '
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
+export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -148,6 +148,14 @@ function releaseOf(inv) {
   for (const e of inv.engines) h.update(`${e.base}:${e.version}\n`);
   for (const f of inv.app.files) h.update(`app/${f}\n`);
   return h.digest('hex').slice(0, 12);
+}
+
+// The version another site of ours runs, from its files.json: { release, game, engines } as reports/versions.json has it.
+export async function versionOf(url, fetch = globalThis.fetch) {
+  const r = await fetch(`${url.replace(/\/+$/, '')}/files.json`, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`${r.status}`);
+  const { release, game = null, engines = [] } = await r.json();
+  return { release, game, engines: Object.fromEntries(engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) };
 }
 
 // The version of online play (online.js, the engine's net_lobby.c version()): what the host's tab and a joiner's must
@@ -370,7 +378,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     }
     const body = await readJson(req, path === '/api/report/send' ? 2 << 20 : 4 << 10);
     if (path === '/api/report/send') {
-      const { status, ...r } = await stats.send(body, user, req.headers['user-agent']);
+      const { status, ...r } = await stats.send(body, user, req.headers['user-agent'], addressKey(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? ''));
       json(res, r.error ? status ?? 400 : 201, r);
     } else {
       const { status = 200, ...r } = path === '/api/report/save' ? await stats.saveLink(body, Boolean(await cloud?.directReady) || Boolean(cloud?.isDirect?.()), cloud?.presign ?? null) : await stats.saveDone(body);
@@ -414,6 +422,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     || (req.method === 'PUT' && path === '/api/admin/errors') || (req.method === 'GET' && path === '/api/admin/online-running'))) {
     req.resume(); json(res, 403, { error: 'the support token reads the error reports, sets their state and reads the online-running count only' }); return;
   }
+  // An administrator's address (who set a state) goes to the admin page of a signed-in one only: not to a token, nor to the
+  // admin MCP (admin-tools.mjs panelApi), which get 'admin'.
+  const forPage = Boolean(user) && !bearer && req.panelReadOnly !== true;
+  const byOf = (list) => list?.map((h) => (String(h.by ?? '').includes('@') ? { ...h, by: 'admin' } : h));
+  const reportsFor = (list) => (forPage ? list : list.map((r) => (r.past ? { ...r, past: byOf(r.past) } : r)));
+  const causesFor = (list) => (forPage ? list : list.map((c) => ({ ...c, history: byOf(c.history) })));
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
   if (path === '/api/admin/draw') {
     // The Draw tab (draw.mjs): its view, and the switches (only from the admin page, or with the token).
@@ -449,6 +463,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   if (path === '/api/admin/stats' && req.method === 'GET') {
     const sum = await stats.summary();
+    sum.reports = reportsFor(sum.reports);
+    sum.causes = causesFor(sum.causes);
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
     sum.accountsOn = Boolean(cloud?.planOfSub);
     // Every signed-in account is listed, even one with no play record (not counted, or not played): what its account record holds
@@ -583,7 +599,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       // { keys: [...], state }: several at once (the page's selection; at most 100), { saved, failed }.
       const body = await readJson(req, 16 << 10);
       const by = user?.email ?? (support ? 'support token' : 'admin token');
-      const r = Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
+      // { cause, state, fixedIn?, key? }: a whole cause (stats.mjs setCause), and the version its fix is in.
+      const r = body?.cause !== undefined ? await stats.setCause(body.cause, body.state, by, body.fixedIn, body.key) : Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
       json(res, r.error ? r.status ?? 400 : 200, r);
       return;
     }
@@ -594,7 +611,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
     const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
-    await bigJson(req, res, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
+    // ?causes=1: also the causes of all listed reports and the versions a fix can name.
+    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(all)), versions: await stats.versionList() } : {};
+    await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
     return;
   }
   if (path === '/api/admin/report-answer') {
@@ -1028,13 +1047,15 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
 }
 
 // The steps of an account's deletion beyond the account itself: each module's forget(sub), and the account's 30-day backups of
-// earlier deletions (cloud.mjs eraseBackups; review C123), and the markers of saves removed on purpose (eraseDeleted), so a
-// cleanup left by a restart erases them too. The draw and Christmas run on the main site only, and are not made yet when a
-// start takes up what is left: without the module, its file of the account is erased in the store (s3) all the same.
+// earlier deletions (cloud.mjs eraseBackups; review C123), the markers of saves removed on purpose (eraseDeleted), and
+// the diary's careers that went up meanwhile (eraseCareers; review C237), so a cleanup left by a restart erases them too.
+// The draw and Christmas run on the main site only, and are not made yet when a start takes up what is left: without the
+// module, its file of the account is erased in the store (s3) all the same.
 export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null, s3 = null } = {}) => Object.fromEntries(
   [['statistics', stats], ['shares', shares], ['draw', draw ?? (s3 && { forget: (sub) => s3.delete(entryKey(sub)) })],
     ['christmas', christmas ?? (s3 && { forget: (sub) => s3.delete(recordKey(sub)) })], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
-    ['deletions', cloud?.eraseDeleted ? { forget: (sub) => cloud.eraseDeleted(sub) } : null]]
+    ['deletions', cloud?.eraseDeleted ? { forget: (sub) => cloud.eraseDeleted(sub) } : null],
+    ['careers', cloud?.eraseCareers ? { forget: (sub) => cloud.eraseCareers(sub) } : null]]
     .filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
 
 // At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
@@ -1131,7 +1152,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // is CM_SITE_URL, else CM_PUBLIC_URL, else the app's address on Fly.
   const notify = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '' });
   const siteUrl = process.env.CM_SITE_URL ?? process.env.CM_PUBLIC_URL ?? (process.env.FLY_APP_NAME ? `https://${process.env.FLY_APP_NAME}.fly.dev` : '');
-  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, site: siteUrl,
+  // The notice of a fixed cause that came back goes to the same webhook, with a count of its own a day.
+  const notifyBack = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '', what: 'fixed errors that came back' });
+  const mainSite = process.env.CM_MAIN_URL ?? 'https://cm0102.app';
+  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, notifyBack, site: siteUrl,
+    mainVersion: process.env.CM_CHANNEL === 'preview' ? () => versionOf(mainSite) : null,
+    version: { release: releaseOf(inv), game: inv.game, engines: Object.fromEntries(inv.engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) },
     tag: process.env.CM_CHANNEL === 'preview' ? { channel: 'preview', game: inv.game } : null });
   stats?.start();
   const admins = (process.env.CM_ADMIN_EMAILS ?? '').split(',');

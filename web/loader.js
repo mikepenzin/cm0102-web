@@ -217,13 +217,13 @@ function log(text) {
   visit.batch(() => {
     const making = NEW_GAME_STEP.exec(stage[1]);
     if (making && !making[2]) visit.newGame();
-    if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
+    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); keepAppFilesSoon(); }
     visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
     dlEnd();                                           // the game runs: the download breadcrumb has done its work
     // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
     if (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making) snowBusy();
     const loaded = loadDoneStep(stage[1]);
-    if (loaded) logLoadMemory(loaded);
+    if (loaded) { logLoadMemory(loaded); keepAppFilesSoon(); }
     gameDay = gameDayOf(stage[1]) ?? gameDay;
     keepLine(text);
     aliveNow();
@@ -732,7 +732,7 @@ const appPage = { get careers() { return careersPart; }, log, toast, me: () => a
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
-const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`),
+const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, get: (url) => getAppFile(url), onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`),
   onNewer: () => { $('update').hidden = false; } });
 // New version before the engine runs (an Angular screen offers it there too): nothing to store, the page loads again. The
 // set-up after the start puts its own in this place.
@@ -1432,7 +1432,7 @@ async function bringIn(files) {
 // only fetched for it once the page has made or failed to make the engine, see keepCopyWhenQuiet), so a load that never
 // starts the engine (out of memory, a blocked browser, a tab closed at the start box) refreshes it too. A page that
 // itself came from the copy keeps nothing: its files.json is the copy's.
-const COPY_CURRENT = '/__copy/current', COPY_ENGINE = '/__copy/engine', COPY_ENGINES = `${SHELL}-engines`;
+const COPY_CURRENT = '/__copy/current', COPY_NEXT = '/__copy/next', COPY_ENGINE = '/__copy/engine', COPY_ENGINES = `${SHELL}-engines`;
 let copyInfo = null, pageFromCopy = false, copying = Promise.resolve(), atStartBox = false;
 function keepCopy({ withEngine, onlyAtStartBox = false }) {
   const info = copyInfo;
@@ -1440,7 +1440,7 @@ function keepCopy({ withEngine, onlyAtStartBox = false }) {
   copying = copying.then(() => keepCopyNow(info, withEngine, onlyAtStartBox)).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
   return copying;
 }
-async function keepCopyNow(info, withEngine, onlyAtStartBox) {
+async function keepCopyNow(info, withEngine, onlyAtStartBox, withoutApp = false) {
   const release = info.release;
   if (typeof release !== 'string' || !/^[\w.-]{1,64}$/.test(release) || !info.chosen || !('serviceWorker' in navigator)) return;
   const shell = await openCache(SHELL), engines = await openCache(COPY_ENGINES);
@@ -1488,31 +1488,82 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox) {
   // open tab's release needs it (review C119: this page once removed every engine but its own, also the one a tab of
   // the release before still had to start with). The page removes no engine.
   await (await openCache(`${SHELL}-r-${release}`))?.put(COPY_ENGINE, new Response(JSON.stringify(engine), { headers: { 'Content-Type': 'application/json' } }));
+  if (!(await appFilesTaken(info, was)) && !withoutApp) {
+    await shell.put(COPY_NEXT, new Response(release));
+    log(`page: the copy for a start without a connection stays at release ${was} until the Angular screens of ${release} are here too`);
+    return;
+  }
   if (was !== release) {
     await shell.put(COPY_CURRENT, new Response(release));
     log(`page: kept for a start without a connection: release ${release}`);
   }
+  await shell.delete(COPY_NEXT);
   navigator.serviceWorker.controller?.postMessage({ type: 'copied' });
-  if (withEngine) await keepAppFiles(info);
 }
-// The files of the Angular screens beside the copy's, so that they open without a connection too (the owner, 22 December
-// 2026: in the background once a game has run a while, never on a connection with data saving on, never while the game
-// loads or saves). They are fetched and not run. The copy is whole without them, so a failure here changes nothing of it.
-const APP_QUIET_MS = 3000;                             // the game did no work this long (workAt; a JSPI engine says it)
-async function keepAppFiles(info) {
-  if (!info.appFiles?.length || !document.querySelector('dialog [data-app]')) return;     // no screen on this page: nothing to keep
+// ---- The Angular screens' files in the copy (the owner, 22 December 2026), so that a screen opens without a connection too,
+// also one the player never opened: in the background once a game has run a while, never on a connection with data saving
+// on, never while the game loads or saves. They are fetched and not run. ----
+const hasAppScreens = (info) => Boolean(info?.appFiles?.length && document.querySelector('dialog [data-app]'));
+// May the pointer move to this release? First its cache takes the files an older release's copy has: a name says the
+// contents. false: some are missing still, while the copy in use has all of its own, so moving would take screens away.
+async function appFilesTaken(info, was) {
+  if (!hasAppScreens(info)) return true;
   const files = await openCache(`${SHELL}-r-${info.release}`);
-  let kept = 0;
+  let missing = 0;
   for (const url of info.appFiles) {
-    if (await files?.match(url)) continue;
-    while (running && (storing || syncing || document.querySelector('[data-app][aria-busy]') || performance.now() - workAt < APP_QUIET_MS)) await new Promise((r) => setTimeout(r, 1000));
-    if (!running || !files) return;
-    if (navigator.connection?.saveData) { log('page: the Angular screens are not kept for a start without a connection: data saving is on'); return; }
-    const r = await fetch(url, { priority: 'low' }).catch(() => null);     // from the browser's own cache when a screen was opened already
-    if (!r?.ok) { log(`page: the Angular screens are not kept for a start without a connection: ${url} ${r ? `gave ${r.status}` : 'did not come'}`); return; }
-    await files.put(url, r);
-    kept++;
+    if (await files.match(url)) continue;
+    const kept = await caches.match(url, { ignoreVary: true }).catch(() => null);
+    if (kept) await files.put(url, kept); else missing++;
   }
+  if (!missing || !was || was === info.release) return true;
+  const old = await openCache(`${SHELL}-r-${was}`), its = (await (await old?.match('/files.json'))?.json().catch(() => null))?.appFiles ?? [];
+  if (!its.length) return true;
+  for (const url of its) if (!(await old.match(url))) return true;
+  return false;
+}
+// A file of a screen the player opens: from the server, and into the release's copy beside it.
+async function getAppFile(url) {
+  const r = await fetch(url);
+  if (r.ok && copyInfo && 'serviceWorker' in navigator) {
+    const copy = r.clone();
+    openCache(`${SHELL}-r-${copyInfo.release}`).then((c) => c?.put(url, copy)).catch((e) => log(`page: ${url} is not kept for a start without a connection: ${e?.message ?? e}`));
+  }
+  return r;
+}
+// Once a visit, COPY_AFTER_MS after a game is there (log(): a new game done, a save loaded). Each file waits until the game
+// is between its long jobs, no save is written or stored and no screen is loading; one on its way is let finish.
+let appKeeping = false;
+function keepAppFilesSoon() {
+  if (appKeeping) return;
+  appKeeping = true;
+  setTimeout(() => keepAppFiles(copyInfo).catch((e) => log(`page: the Angular screens are not kept for a start without a connection: ${e?.message ?? e}`)), COPY_AFTER_MS);
+}
+async function keepAppFiles(info) {
+  if (pageFromCopy || !hasAppScreens(info) || !('serviceWorker' in navigator)) return;
+  const not = (why) => log(`page: the Angular screens are not kept for a start without a connection: ${why}`);
+  const quiet = async () => {
+    while (running && (visit.currentStep !== 'in the game' || storing || syncing || crumbs.saving() || document.querySelector('[data-app][aria-busy]'))) await new Promise((r) => setTimeout(r, 1000));
+    return running;
+  };
+  const files = await openCache(`${SHELL}-r-${info.release}`);
+  if (!files) return;
+  let kept = 0;
+  const saveData = Boolean(navigator.connection?.saveData);
+  if (saveData) not('data saving is on');
+  else {
+    for (const url of info.appFiles) {
+      if (await files.match(url)) continue;
+      if (!(await quiet())) return;
+      const r = await fetch(url, { priority: 'low' }).catch(() => null);
+      if (!r?.ok) { not(`${url} ${r ? `gave ${r.status}` : 'did not come'}`); return; }
+      await files.put(url, r);
+      kept++;
+    }
+  }
+  // The copy may have waited for them (appFilesTaken); with data saving on it goes on without them, or it would stay for ever.
+  if (!(await quiet())) return;
+  copying = copying.then(() => keepCopyNow(info, true, false, saveData)).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
+  await copying;
   if (kept) log(`page: the Angular screens are kept for a start without a connection: ${kept} files`);
 }
 // Where this tab's page came from, as the service worker noted it: { note: { from: 'copy' | 'server', release }, current }.
