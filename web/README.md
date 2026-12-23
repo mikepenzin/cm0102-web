@@ -2992,10 +2992,14 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
   at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
   side.
-- **Cost:** the light read is the Saved games row's (`hasSeasonReview`, now `career.js` `openSeasons`): the save's
-  header, the tables SaveGame reads, `general.dat`, `nonplayer.dat`, `staff records.dat` and `staff history.tmp` (3.0
-  MB compressed in an England game by 2011, docs/research/2026-12-07-save-size.md). Not measured on a 448 MB save (none
-  in this session); the whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
+- **Cost:** the light read is `career.js` `openLight`: `savepieces.js` `light()` reads the managers' finishes and jobs, the
+  final tables of their leagues and the names a piece at a time in the Career diary's worker, and a `Career` without the
+  save makes the seasons, places and marks of them, by the same code as Season review's (compared with a whole read,
+  `openSeasons`, in lightread.test.js, and on 51 real saves with every manager of the game as a person: 31,122 seasons, no
+  difference). A real save of 78 MB: 33 MB more memory at the most and 0.09 s, where the whole read took 63 MB and 0.18 s
+  (Node; in the browser it is the worker's memory, given back when it ends). A reader that breaks off, or gives no answer
+  in five minutes, says nothing of the save: the next look asks again. The Saved games row's check (`hasSeasonReview`)
+  still reads those parts whole. The whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
   fixtures) happens only when the player asks.
 - **Facts read too early, or with a cup in the wrong season:** a season's whole facts are not the last word. A later whole
   read of the same season (same league and place, a record with at least as much in every column) adds what is new: the

@@ -19,6 +19,7 @@
 // - the players: `player stats history.tmp` (PlayerStats::archive_player_stats 0x7c5fe0), the League records;
 // - the signings and sales: the same lists, whose node at a club holds the fee of the move that ended his time there.
 import { clubNationName, SaveGame } from './savedit.js';
+import { readerOf } from './savepieces.js';
 import { at, finalOf, firstSeason, isFinal, kindsOf, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonOf, seasonsOf, TABLED, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch, windowOf } from './seasonrules.js';
 export { seasonOf };
 
@@ -148,6 +149,8 @@ export class Career {
     return out;
   }
 
+  inBrazil(club) { return clubNationName(this.game, club) === 'Brazil'; }
+
   // The manager in a place of the game (savepieces.js: 0 is the last staff row), as managers() names them: the staff row.
   managerAt(place) { return this.game.staff.count - 1 - place; }
 
@@ -212,7 +215,7 @@ export class Career {
     // Of one year the first finished comes last, so the last of the list stays the career's first season.
     const finished = list.reverse().sort((a, b) => b.year - a.year), now = this.managers().find((m) => m.id === manager);
     if (this.date && now?.club >= 0) {
-      const old = seasonOf(this.date.year, this.date.day), brazil = this.kinds.states.size > 0 && clubNationName(this.game, now.club) === 'Brazil', y = brazil ? this.date.year : old;
+      const old = seasonOf(this.date.year, this.date.day), brazil = this.kinds.states.size > 0 && this.inBrazil(now.club), y = brazil ? this.date.year : old;
       if (!finished.some((x) => x.year === y)) finished.unshift({ year: y, club: now.club, clubName: now.clubName, running: true,
         ...(brazil ? windowOf(y, SEASON_DAY) : windowOf(y + 1, 0)), ...(y !== old ? { was: [...before.values()].some((x) => x?.year === old) ? null : { year: old } } : {}) });
     }
@@ -580,4 +583,30 @@ export class Career {
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).
   hasReview() { return this.managers().some((m) => this.seasons(m.id).some((x) => !x.running)); }
+}
+
+// The managers and seasons of openSeasons (marks: true) from what a worker read of the save, a piece at a time
+// (savepieces.js light): the seasons are made here, by the same code.
+class LightCareer extends Career {
+  constructor(read) {
+    super({ clubs: read.clubs, nations: new Map(), file: { ready: (n) => SEASON_MEMBERS.slice(1).includes(n) } }, { light: true });
+    this.read = read;
+    this.date = read.date; this.kinds = read.kinds; this.comps = read.comps;
+    for (const [key, two] of read.tables) this._tables.set(key, two.map((rows) => rows.map((r) => ({ ...r, clubName: this.clubName(r.club) })).sort((a, b) => a.pos - b.pos)));
+  }
+  get hasTables() { return this.read.hasTables; }
+  managers() { return this.read.managers.map(({ id, name, club }) => ({ id, name, club, clubName: club >= 0 ? this.clubName(club) : '' })); }
+  history(manager) { return this.read.managers.find((m) => m.id === manager) ?? { finishes: [], jobs: [] }; }
+  leagueYears(club) { return this.read.years.get(club) ?? []; }
+  readTables(list) { for (const [comp, year] of list) if (!this._tables.has(comp * 65536 + year)) this._tables.set(comp * 65536 + year, [[], []]); }
+  inBrazil(club) { return this.read.brazil.has(club); }
+}
+// That read. A reader that breaks off, or gives no answer in limit ms, fails with { broke: true }: no word on the save.
+export async function openLight(blob, { limit = 5 * 60000, ...how } = {}) {
+  const reader = readerOf(blob, how);
+  let timer = null;
+  try {
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('the reader gave no answer'), { broke: true })), limit); });
+    return new LightCareer(await Promise.race([reader.light(), late]));
+  } finally { clearTimeout(timer); reader.end(); }
 }
