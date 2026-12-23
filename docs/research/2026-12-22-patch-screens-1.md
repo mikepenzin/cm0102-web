@@ -52,7 +52,7 @@ Where the original writes an attribute's number, each with "%d" (0x98806c) and t
 | player search, Attributes view | 0x80e0fe | search_attribute |
 | training, Attributes view | 0x8b81ba | training_attribute |
 
-The comparison (both the original's place and Team views) is our own screen (compare.c). A label whose text is not a number
+With Team views on, the comparison is our own screen (compare.c). A label whose text is not a number
 ("90%", "Right", "-") stays as it is.
 
 - **Why the original patch could crash.** It writes its code over 0x40282d..0x402892, inside `0x4027d0`
