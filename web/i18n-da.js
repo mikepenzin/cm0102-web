@@ -1846,4 +1846,5 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Venter på trin 2: din invitation sendt (Kopiér eller Del).",
   "Waits for step 1: your friend's code.": "Venter på trin 1: din vens kode.",
   "Waits for step 2: Join from the PC game.": "Venter på trin 2: Vær med fra pc-spillet.",
+  "The version before it is still in this browser.": "Versionen før den er stadig i denne browser.",
 };

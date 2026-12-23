@@ -1,9 +1,10 @@
-// The saves in the browser's storage while the game saves over, renames and copies them (vault.js persist; review C293), in
-// a real IndexedDB. After each step the storage is read as the next visit would read it.
+// The last stored version of a save stays in the browser's storage until the new one is whole in it (vault.js persist;
+// reviews C292, C293), in a real IndexedDB. After each step the storage is read as the next visit would read it.
 // Chromium, or BROWSER=firefox, BROWSER=webkit (.github/workflows/vault-browsers.yml).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs
 const { createServer } = require('node:http');
-const { readFile } = require('node:fs/promises');
+const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const playwright = require('playwright');
 
@@ -26,11 +27,12 @@ const WHICH = process.env.BROWSER || 'chromium';
     console.log(`${good ? 'ok  ' : 'FAIL'} ${what}: ${JSON.stringify(got)}${good ? '' : `, not ${JSON.stringify(want)}`}`);
     ok &&= good;
   };
-  const browser = await playwright[WHICH].launch();
   try {
     // Each case in a storage of its own. run(kit): kit makes the user folder (as Emscripten's MEMFS) and visits of it.
     const run = async (body, arg) => {
-      const ctx = await browser.newContext();
+      // A profile on the disk: Playwright's usual context is a private window, where WebKit's IndexedDB takes no Blob.
+      const dir = await mkdtemp(join(tmpdir(), 'cm-keep-'));
+      const ctx = await playwright[WHICH].launchPersistentContext(dir);
       const page = await ctx.newPage();
       await page.goto(url);
       await page.evaluate(() => {
@@ -88,9 +90,104 @@ const WHICH = process.env.BROWSER || 'chromium';
           vault.stop?.();
           return out;
         };
+        // A storage with room for n MB of files: a put past it fails as a full one does. (DevTools' own limit does not hold
+        // for IndexedDB, Chromium 141.) Counted from the first call on, so the first call comes before the first file.
+        window.room = (n) => {
+          const P = IDBObjectStore.prototype;
+          if (!window.held) {
+            const held = window.held = new Map(), put = P.put, del = P.delete;
+            P.put = function (value, key) {
+              const size = value?.blob?.size ?? 0, all = [...held].reduce((sum, [k, x]) => sum + (k === key ? 0 : x), size);
+              if (size && all > window.most * MB) throw new DOMException('no room', 'QuotaExceededError');
+              held.set(key, size);
+              return put.call(this, value, key);
+            };
+            P.delete = function (key) {
+              for (const k of [...held.keys()]) if (key instanceof IDBKeyRange ? key.includes(k) : k === key) held.delete(k);
+              return del.call(this, key);
+            };
+          }
+          window.most = n;
+        };
+        // The game's save, Save Safely on: temp_save_file.sav, the old one deleted, the rename.
+        window.safely = (FS, path, data) => { FS.writeFile('/user/temp_save_file.sav', data); if (FS.nodes.has(path)) FS.unlink(path); FS.rename('/user/temp_save_file.sav', path); };
       });
-      try { return await page.evaluate(body, arg); } catch (e) { return `error: ${e.message.split('\n')[0]}`; } finally { await ctx.close(); }
+      try { return await page.evaluate(body, arg); } catch (e) { return `error: ${e.message.split('\n')[0]}`; } finally { await ctx.close(); await rm(dir, { recursive: true, force: true }); }
     };
+
+    check('Save Safely on: a round too early for the new file leaves the old one', await run(async () => {
+      const v = await visit(), X = '/user/X.sav', out = [];
+      v.FS.writeFile(X, save(1)); await v.round(true);
+      safely(v.FS, X, save(2)); await v.round();
+      out.push((await next())['X.sav']);
+      await v.round(true);
+      out.push((await next())['X.sav']);
+      return out;
+    }), [1, 2]);
+
+    check('Save Safely off: the old save stays while the game writes, also in a forced round, and with the file open', await run(async () => {
+      const v = await visit(), X = '/user/X.sav', out = [];
+      v.FS.writeFile(X, save(1)); await v.round(true);
+      v.state.saving = true;
+      v.FS.unlink(X); await v.round(); out.push((await next())['X.sav']);          // 0x82e62d: deleted first
+      await v.round(true); out.push((await next())['X.sav']);
+      v.FS.writeFile(X, save(9, 1));                                              // half of the new one
+      v.FS.streams.push({ node: v.FS.nodes.get(X) });
+      await v.round(true); out.push((await next())['X.sav']);
+      v.FS.streams.length = 0;
+      v.FS.writeFile(X, save(2)); v.state.saving = false;
+      await v.round(true); out.push((await next())['X.sav']);
+      return out;
+    }), [1, 1, 1, 2]);
+
+    check('the new file changes while it is stored: the old one stays until a round stores the last', await run(async () => {
+      const v = await visit(), X = '/user/X.sav', out = [];
+      v.FS.writeFile(X, save(1, 12)); await v.round(true);
+      safely(v.FS, X, save(2, 12));
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...a) { IDBObjectStore.prototype.put = put; v.FS.writeFile(X, save(3, 12)); v.FS.nodes.get(X).mtime += 5; return put.apply(this, a); };
+      await v.round(true); out.push((await next())['X.sav']);
+      await v.round(true); out.push((await next())['X.sav']);
+      return out;
+    }), [1, 3]);
+
+    check('replaced twice within a round, and a first save of a name', await run(async () => {
+      const v = await visit(), X = '/user/X.sav', out = [];
+      v.FS.writeFile(X, save(1)); await v.round(true);
+      safely(v.FS, X, save(2)); safely(v.FS, X, save(3)); v.FS.writeFile('/user/New.sav', save(7));
+      await v.round(); out.push(await next());
+      await v.round(true); out.push(await next());
+      return out;
+    }), [{ 'X.sav': 1 }, { 'New.sav': 7, 'X.sav': 3 }]);
+
+    check('the storage refuses the new one: the old one stays, and the next round that can stores the new', await run(async () => {
+      const v = await visit(), X = '/user/X.sav', out = [];
+      v.FS.writeFile(X, save(1)); await v.round(true);
+      safely(v.FS, X, save(2));
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = () => { throw new DOMException('no', 'DataError'); };
+      out.push(await v.round(true));
+      IDBObjectStore.prototype.put = put;
+      out.push((await next())['X.sav'], v.vault.hasOlder?.(X));
+      await v.round(true); out.push((await next())['X.sav'], v.vault.hasOlder?.(X));
+      return out;
+    }), ['DataError', 1, true, 2, false]);
+
+    check('a save the player deletes goes: stored; just saved over; in the page while the engine stopped in a save', await run(async () => {
+      const v = await visit(), out = [];
+      for (const n of ['A', 'B', 'C']) v.FS.writeFile(`/user/${n}.sav`, save(1));
+      await v.round(true);
+      v.FS.unlink('/user/A.sav'); await v.round(); out.push(Object.keys(await next()).join());
+      safely(v.FS, '/user/B.sav', save(2)); await v.round(); v.FS.unlink('/user/B.sav'); await v.round(); out.push(Object.keys(await next()).join());
+      v.state.saving = true;
+      v.FS.unlink('/user/C.sav'); v.vault.dropped?.('/user/C.sav'); await v.round(); out.push(Object.keys(await next()).join());
+      // A save deleted before it was stored, then a new one of the name: the deletion was the old one's.
+      v.state.saving = false;
+      v.FS.writeFile('/user/D.sav', save(1)); v.FS.unlink('/user/D.sav'); v.vault.dropped?.('/user/D.sav'); await v.round();
+      v.FS.writeFile('/user/D.sav', save(2)); await v.round(true);
+      v.state.saving = true; v.FS.unlink('/user/D.sav'); await v.round(); out.push(Object.keys(await next()).join());
+      return out;
+    }), ['B.sav,C.sav', 'C.sav', '', 'D.sav']);
 
     check('a renamed save: under its new name only, and a new file under the old name is its own', await run(async () => {
       const v = await visit(), out = [];
@@ -108,14 +205,15 @@ const WHICH = process.env.BROWSER || 'chromium';
         await before.round(true); before.vault.stop?.();
         const v = await visit();                                                  // the files in the order of their names
         const kept = (x) => [x[`${n}.sav`], ...[1, 2, 3].map((k) => x[`backups/${n}.${k}.sav`])];
-        for (const ver of [5, 6]) {
+        for (const [i, ver] of [[0, 5], [1, 6]]) {
           v.FS.writeFile('/user/temp_save_file.sav', save(ver));
           v.FS.unlink(copy(3)); v.FS.rename(copy(2), copy(3)); v.FS.rename(copy(1), copy(2)); v.FS.rename(X, copy(1));
           v.FS.rename('/user/temp_save_file.sav', X);
+          if (!i) { await v.round(); out.push(kept(await next())); }              // too early for the new one: the old is there under both names
           await v.round(true); out.push(kept(await next()));
         }
         return out;
-      }, name), [[5, 4, 3, 2], [6, 5, 4, 3]]);
+      }, name), [[4, 4, 3, 2], [5, 4, 3, 2], [6, 5, 4, 3]]);
     }
 
     check('two files that changed places keep their own bytes', await run(async () => {
@@ -125,8 +223,37 @@ const WHICH = process.env.BROWSER || 'chromium';
       await v.round();
       return next();
     }), { 'A.sav': 2, 'B.sav': 1 });
+
+    check('a page that ends in the middle of a round: one whole version, and no leftovers after the next start', await run(async () => {
+      const v = await visit(), X = '/user/X.sav', out = [];
+      v.FS.writeFile(X, save(1, 12)); await v.round(true);
+      safely(v.FS, X, save(2, 12));
+      let n = 0;
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...a) { if (++n > 2) return new Promise(() => {}); return put.apply(this, a); };   // the page is gone after two parts
+      v.vault.persist({ force: true });
+      await new Promise((r) => setTimeout(r, 700));
+      IDBObjectStore.prototype.put = put;
+      out.push(await next());
+      const db = await new Promise((yes) => { const q = indexedDB.open('cm0102-vault'); q.onsuccess = () => yes(q.result); });
+      const keys = await new Promise((yes) => { const q = db.transaction(['files']).objectStore('files').getAllKeys(); q.onsuccess = () => yes(q.result); });
+      out.push(keys.filter((k) => k.startsWith('~part:')).length);
+      return out;
+    }), [{ 'X.sav': 1 }, 4]);
+
+    check('no room for a second copy: the old one stays, nothing of the new one is left over, and a save the player deletes makes room', await run(async () => {
+      room(1000);
+      const v = await visit(), X = '/user/X.sav', out = [];
+      v.FS.writeFile('/user/Other.sav', save(8, 15)); v.FS.writeFile(X, save(1, 10)); await v.round(true);
+      room(32);
+      safely(v.FS, X, save(2, 11));
+      for (const force of [false, true, true]) out.push(await v.round(force), (await next())['X.sav']);
+      out.push(v.vault.hasOlder?.(X), [...held.values()].reduce((a, b) => a + b, 0) >> 20);
+      v.FS.unlink('/user/Other.sav');
+      out.push(await v.round(true), await next(), v.vault.hasOlder?.(X), [...held.values()].reduce((a, b) => a + b, 0) >> 20);
+      return out;
+    }), ['ok', 1, 'QuotaExceededError', 1, 'QuotaExceededError', 1, true, 25, 'ok', { 'X.sav': 2 }, false, 11]);
   } finally {
-    await browser.close();
     server.close();
   }
   console.log(`${WHICH}: ${ok ? 'vault keep check: all ok' : 'vault keep check: FAILED'}`);

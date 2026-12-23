@@ -1846,4 +1846,5 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "En attente de l’étape 2 : votre invitation envoyée (Copier ou Partager).",
   "Waits for step 1: your friend's code.": "En attente de l’étape 1 : le code de votre ami.",
   "Waits for step 2: Join from the PC game.": "En attente de l’étape 2 : Rejoindre depuis le jeu PC.",
+  "The version before it is still in this browser.": "La version précédente est toujours dans ce navigateur.",
 };

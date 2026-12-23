@@ -1846,4 +1846,5 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Wacht op stap 2: je uitnodiging verstuurd (Kopiëren of Delen).",
   "Waits for step 1: your friend's code.": "Wacht op stap 1: de code van je vriend.",
   "Waits for step 2: Join from the PC game.": "Wacht op stap 2: Meedoen vanuit het pc-spel.",
+  "The version before it is still in this browser.": "De versie daarvoor staat nog in deze browser.",
 };

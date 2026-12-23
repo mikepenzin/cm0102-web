@@ -1565,8 +1565,9 @@ function checkSpace() {
 }
 
 // One round of the vault (vault.persist). A save it could not store stays in this tab's memory and is tried again at
-// the next round; the player is told once, until a round works again: the next visit would not have that save.
-let vaultFailing = false;
+// the next round; the player is told once, until a round works again, and again after a newer save: the next visit would
+// have the version before of that save, or none.
+let vaultFailing = false, vaultTold = '';
 async function vaultRound(options) {
   if (!(await stillMine())) { stopHere(false); return undefined; }
   return vault.persist(options).then(() => {
@@ -1576,11 +1577,13 @@ async function vaultRound(options) {
     toast(t('Your saves are in this browser\'s storage again'));
   }, (e) => {
     log(`page: the vault: ${e?.name ?? 'Error'}: ${e?.message ?? e}`);
-    if (vaultFailing) return;
-    vaultFailing = true;
-    toast(/Quota/i.test(e?.name ?? '')
+    const FS = window.Module.FS, now = savesSignature(FS);
+    if (vaultFailing && now === vaultTold) return;
+    vaultFailing = true; vaultTold = now;
+    const older = listSaves(FS).saves.some((f) => vault.hasOlder(f.path));
+    toast((/Quota/i.test(e?.name ?? '')
       ? t('A save did not reach this browser\'s storage: the disk, or the room the browser gives this site, is full. It stays in this tab: keep the tab open and Download the save.')
-      : t('A save did not reach this browser\'s storage. It stays in this tab: keep the tab open and Download the save.'), { kind: 'bad', ms: 15000 });
+      : t('A save did not reach this browser\'s storage. It stays in this tab: keep the tab open and Download the save.')) + (older ? ` ${t('The version before it is still in this browser.')}` : ''), { kind: 'bad', ms: 15000 });
   });
 }
 
