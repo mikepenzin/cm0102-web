@@ -299,7 +299,9 @@ test('a save larger than 64 MB packed goes through the server by way of its disk
   const back = await b.get(`/api/saves/${encodeURIComponent('Hertha BSC 2011-12-11.sav')}`);
   assert.ok(gunzipSync(Buffer.from(await back.arrayBuffer())).equals(raw), 'the same bytes come back');
   const { readdirSync } = await import('node:fs');
-  assert.equal(readdirSync(tmpdir()).filter((n) => n.startsWith('cm0102-up-')).length, 0, 'no file left on disk');
+  const left = () => readdirSync(tmpdir()).filter((n) => n.startsWith('cm0102-up-')).length;
+  for (let i = 0; i < 100 && left(); i++) await new Promise((r) => setTimeout(r, 50));      // another test file's upload goes by the same folder
+  assert.equal(left(), 0, 'no file left on disk');
   await b.send('DELETE', `/api/saves/${encodeURIComponent('Hertha BSC 2011-12-11.sav')}`);
 });
 
@@ -884,7 +886,7 @@ test('the S3 store refuses a request with another secret (the stand-in checks si
 });
 
 test('the sync plan: what goes up, what comes down, what is kept twice', async () => {
-  const { planSync, otherDeviceName } = await import('../account.js');
+  const { planSync } = await import('../account.js'), { otherDeviceName } = await import('../saves.js');
   const L = (entries) => new Map(entries.map(([n, size, mtime]) => [n, { size, mtime }]));
   const C = (entries) => new Map(entries.map(([n, etag, rawSize, saved]) => [n, { etag, rawSize, saved }]));
   const kinds = (p) => p.jobs.map((j) => `${j.do} ${j.name}${j.base ? ` ${j.base}` : ''}`).sort();

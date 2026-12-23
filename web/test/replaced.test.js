@@ -11,6 +11,7 @@ import { NAME, USER, device, realFetch, site } from './twodevices.mjs';
 const T = Date.parse('2026-12-20T18:00:00Z'), DAY = 86400e3;
 const kept = ({ store }) => [...store.objects.keys()].filter((k) => k.startsWith(`backup/${USER}/`)).sort();
 const bytesOf = ({ store }, key) => gunzipSync(store.objects.get(key).body);
+const isMove = (op) => op === 'copy' || op === 'rename';            // an upload to its place (cloud.mjs placeUpload)
 const cloudHas = (s, name = NAME) => s.versions().find(([n]) => n === name)?.[1];
 const api = (s, method, path, more = {}) => realFetch(s.base + path, { method, ...more, headers: { cookie: s.cookie, 'x-cm': '1', ...more.headers } });
 
@@ -82,7 +83,7 @@ test('the write fails after the copy: the version stays in the cloud, no copy is
     assert.equal((await realFetch(ask.url, { method: 'PUT', headers: ask.headers, body })).status, 200);
     return api(s, 'POST', `/api/saves/${NAME}?direct=done`, { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: ask.key, base, ...over }) });
   };
-  s.watch.before = async (op, from) => { if (op === 'copy' && String(from).startsWith('incoming/')) throw new S3Error(500, 'InternalError', 'the store has a bad moment'); };
+  s.watch.before = async (op, from) => { if (isMove(op) && String(from).startsWith('incoming/')) throw new S3Error(500, 'InternalError', 'the store has a bad moment'); };
   assert.ok((await conflictBody({ over: true })).status >= 500);
   assert.ok(cloudHas(s).equals(fakeSaveBytes(2)));
   assert.deepEqual(kept(s), []);
@@ -298,7 +299,7 @@ test('only the signed-in account\'s own replaced versions, by a request of this 
 const onSave = (key) => key.startsWith('saves/');
 for (const [what, way, broken] of [
   ['the head after the write', 'direct', { before: (op, key, _, wrote) => op === 'head' && onSave(key) && wrote }],
-  ['the answer of the copy to the save\'s place', 'direct', { seen: (op, key, to) => op === 'copy' && key.startsWith('incoming/') && onSave(to) }],
+  ['the answer of the copy to the save\'s place', 'direct', { seen: (op, key, to) => isMove(op) && key.startsWith('incoming/') && onSave(to) }],
   ['the delete of the upload', 'direct', { before: (op, key, _, wrote) => op === 'delete' && key.startsWith('incoming/') && wrote }],
   ['the answer of the put', 'server', { seen: (op, key) => op === 'putFile' && onSave(key) }],
 ])
@@ -308,7 +309,7 @@ for (const [what, way, broken] of [
     const fails = (when, ...args) => { if (!failed && when?.(...args, wrote)) { failed++; throw new Error('the connection to the store was lost'); } };
     s.watch.before = async (op, key, to) => fails(broken.before, op, key, String(to));
     s.watch.seen = async (op, key, to) => {
-      if ((op === 'copy' && key.startsWith('incoming/')) || (op === 'putFile' && onSave(key))) wrote = true;
+      if ((isMove(op) && key.startsWith('incoming/')) || (op === 'putFile' && onSave(key))) wrote = true;
       fails(broken.seen, op, key, String(to));
     };
     await s.a.run();
@@ -330,7 +331,7 @@ test('nobody can say whether the write went through: the version stays kept, and
   for (const headFails of [true, false]) {
     let after = false;
     s.watch.before = async (op, key) => {
-      if (op === 'copy' && key.startsWith('incoming/')) { after = true; throw new Error('no answer in 30000 ms'); }
+      if (isMove(op) && key.startsWith('incoming/')) { after = true; throw new Error('no answer in 30000 ms'); }
       if (headFails && after && op === 'head') throw new Error('no answer in 30000 ms');
     };
     const base = (await (await api(s, 'GET', '/api/saves')).json()).saves[0].etag, body = gzipSync(fakeSaveBytes(4)), json = { 'content-type': 'application/json' };
@@ -343,4 +344,35 @@ test('nobody can say whether the write went through: the version stays kept, and
   await s.a.run();
   for (let i = 0; i < 100 && kept(s).length > 1; i++) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(kept(s).map((k) => bytesOf(s, k).equals(fakeSaveBytes(2))), [true]);
+});
+
+// The store did the write, its answer was lost, and the try after it is refused by the server's own file (the write goes only
+// over the version that was looked at, or where there is none).
+for (const way of ['direct', 'server'])
+  for (const first of [true, false])
+    test(`the write's own second try is no other device's save (${way}, ${first ? 'a first upload' : 'over a version'})`, async (t) => {
+      const s = await evening(t, way), name = first ? 'New.sav' : NAME;
+      if (first) s.a.save(fakeSaveBytes(6), T, name);
+      Object.assign(s.store.faults, { loseAnswers: 1, loseMatch: new RegExp(`/saves/${USER}/${Buffer.from(name).toString('base64url')}`) });
+      await s.a.run();
+      assert.equal(s.store.faults.loseAnswers, 0);
+      assert.ok(cloudHas(s, name).equals(fakeSaveBytes(first ? 6 : 3)));
+      assert.deepEqual(s.versions().map(([n]) => n).sort(), first ? [NAME, name] : [NAME]);
+      assert.ok(!s.log.some((l) => /arrived before|again in/.test(l)), 'the page had its answer at once');
+      assert.deepEqual(kept(s).map((k) => bytesOf(s, k).equals(fakeSaveBytes(2))), [true]);
+    });
+
+test('a copy of a copy is numbered: "(other device 2)", and it is known for a copy of that save', async () => {
+  const { planSync } = await import('../account.js'), { otherDeviceName } = await import('../saves.js');
+  const n = (name, ...taken) => otherDeviceName(name, new Set(taken.map((x) => x.toLowerCase())));
+  assert.equal(n('Career.sav'), OTHER);
+  assert.equal(n('Career.sav', OTHER), 'Career (other device) (2).sav');
+  assert.equal(n(OTHER), 'Career (other device 2).sav');
+  assert.equal(n(OTHER, 'Career (other device 2).sav'), 'Career (other device 3).sav');
+  assert.equal(n('Career (other device 2).sav', 'Career (other device 3).sav'), 'Career (other device 4).sav');
+  assert.equal(n('Career (other device) (2).sav'), 'Career (other device 2).sav');
+  // Changed on both sides, the cloud's the newer and kept here already under the numbered name: not a second time.
+  const local = new Map([[OTHER, { size: 30, mtime: 900 }], ['Career (other device 2).sav', { size: 25, mtime: 1000 }]]);
+  const p = planSync(local, new Map([[OTHER, { etag: '"3"', rawSize: 25, saved: 1000 }]]), { [OTHER]: { etag: '"1"', size: 20, mtime: 500 } });
+  assert.deepEqual(p.jobs.map((j) => `${j.do} ${j.name}`).sort(), ['up Career (other device 2).sav', `up ${OTHER}`]);
 });

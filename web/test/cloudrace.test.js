@@ -13,8 +13,9 @@ import { NAME, USER, device, realFetch, site } from './twodevices.mjs';
 // Lets p run until it ends or stands still (behind the other's request).
 const soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 60))]);
 
-async function round(t, way, n) {
+async function round(t, way, n, rename) {
   const log = [], { watch, versions, store } = await site(t, way);
+  store.faults.rename = rename;
   const a = device('A', log), b = device('B', log);
   const time = Date.now() - 3600e3;
   a.save(fakeSaveBytes(1), time);
@@ -43,19 +44,20 @@ async function round(t, way, n) {
   store.close();
   return { reached, at, kept, log };
 }
-for (const way of ['direct', 'server', 'machines'])
-  test(`another device's save is never lost, wherever its sync falls in this one's upload (${way})`, async (t) => {
+for (const [way, rename] of [['direct', 'yes'], ['server', 'yes'], ['machines', 'yes'], ['machines', 'no'], ['machines', 'blind']])
+  test(`another device's save is never lost, wherever its sync falls in this one's upload (${way}, rename: ${rename})`, async (t) => {
     const lost = [];
     let n = 1;
     for (; n < 60; n++) {
-      const r = await round(t, way, n);
+      const r = await round(t, way, n, rename);
       if (!r.kept) lost.push(`${n} after ${r.at}`);
       if (!r.reached) break;
     }
     assert.ok(n > 5 && n < 60, `the upload was met at each request (${n})`);
-    // Two machines share no turn: a version written between the one's check and its write is still lost (the live site
-    // runs one machine). What the page is told is its own version on any number of machines.
-    assert.deepEqual(lost.filter((x) => way !== 'machines' || !/after head saves/.test(x)), []);
+    // Two machines share no turn: the store's own condition on the write (the version that was looked at, or none) holds
+    // between them. On a store that has no rename on a condition, a version written between the one's check and its write is
+    // still lost. What the page is told is its own version on any number of machines.
+    assert.deepEqual(lost.filter((x) => rename === 'yes' || !/after head saves/.test(x)), []);
   });
 
 // A phone that lost its connection: the head of the request and a part of its body came, and no more. The same file sent
