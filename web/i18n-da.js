@@ -1847,6 +1847,6 @@ export default {
   "Waits for step 1: your friend's code.": "Venter på trin 1: din vens kode.",
   "Waits for step 2: Join from the PC game.": "Venter på trin 2: Vær med fra pc-spillet.",
   "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Der er en nyere version af siden, og denne skærm kræver den. Luk den, og tryk på Ny version øverst: dine gemte spil lagres først.",
-  "This screen did not load. Check the connection, close it and open it again.": "Denne skærm blev ikke indlæst. Tjek forbindelsen, luk den, og åbn den igen.",
+  "This page could not be loaded.": "Denne side kunne ikke indlæses.",
   "This screen needs a newer browser. The game works as before.": "Denne skærm kræver en nyere browser. Spillet virker som før.",
 };

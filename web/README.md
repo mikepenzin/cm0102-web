@@ -1551,12 +1551,19 @@ Angular is fetched before the game runs.
   first one's dialog.
 - **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
   tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
-  browser that cannot read the code. The next opening tries again. The files come by `fetch` before `import()`, because
-  Safari never asks again for a script whose import failed.
-- **Without a connection:** 15 s after the engine started, once the copy for such a start is whole (above, "As an app"),
-  the page fetches `appFiles` into the same release's cache, without running them: only on a page that has an Angular
-  screen, not with data saving on, and not while the game works or a save is stored (asked before each file). The service
-  worker answers `/app/` from any kept release first, so an old tab still opens its screens after a deploy.
+  browser that cannot read the code. When trying again can help, the line has a Try again button, which opens the same
+  screen with the same data; the next opening tries again too. The files come by `fetch` before `import()`, because
+  Safari never asks again for a script whose import failed. A part that a screen loads later by an `import()` of its own is
+  not fetched first: in Safari, one that failed stays away until the page is loaded again.
+- **Without a connection** (`keepAppFiles` in loader.js): once a visit, 15 s after a new game is made or a save has loaded,
+  the page fetches `appFiles` into its release's cache, without running them: only on a page that has an Angular screen,
+  and before each file it waits until the game is at none of its long jobs and no save is written or stored. Never in the
+  first menu or after an error box. The service worker answers `/app/` from any kept release first, so an old tab still
+  opens its screens after a deploy.
+  - A new release takes the files with the same names from the older copy. When others are missing, the pointer stays at
+    the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …").
+  - A screen the player opens goes into the copy at once. With data saving on nothing is fetched in the background: the
+    copy moves without the missing files, and a changed screen opens without a connection only once it was opened.
 - **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
   row of tabs, Escape closes a menu before the screen, and none reaches the engine, which listens on the window.
 - **Its look** is the page's: `theme.scss` gives Material our colours, corners and sizes from the variables in index.html.
