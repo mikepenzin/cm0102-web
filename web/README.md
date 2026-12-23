@@ -330,7 +330,10 @@ with Cloud Saves whether it is there. The card waits for no other card, and the 
 newer version fails; the Saved games button keeps its mark, and its list says the same. The page never loads again by itself
 over such a save (Restart Game, Start again, New version, Join, the editor on its own: `leaveStored`, `goWhenKept`): it asks,
 with the downloads, unless the cloud has it or the player downloaded it; closing the tab asks as well. An online host's
-save, a phone's on leaving included, goes the same way. At the start `storageOpens` opens a database of its own once: a
+save, a phone's on leaving included, goes the same way. So does "Go to …" of the move card, where the player can
+also stay in the game. Every text that says that the saves stay in this browser asks `notKeptLine` first: the error box, the
+account's texts (Sign out, Delete account, a save too large for the cloud), Cloud Saves paused. With the vault on, a failed
+write of the user folder is told of the settings and tactics (C410). At the start `storageOpens` opens a database of its own once: a
 refusal gives the warning in the start box, and nothing there says that the saves stay. Tests: `test/notkept.test.js`,
 `test/notkept-check.mjs`.
 
