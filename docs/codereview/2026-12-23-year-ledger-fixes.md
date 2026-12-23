@@ -134,6 +134,10 @@ clubs and for Norway's first division; what is left outside Argentina lacks four
 Fixed on `claude/review-two-halves` (in 2a0a02e9; head 77cffbd8). A half's players are compared with the league goals of both of the season's tables (`wholeGoals`), and with nothing while one of the two is not there; never with one half's matches.
 Test: `halves.test.js`, "the players' records are the whole season's": 4 and 8 goals, a player left with 5 (more than the first half's 4): "not certain" in both halves, 5 found of 12. I have no real save here, so River Plate itself is not run.
 
+### Reviewer verdict (23 December 2026): Fixed
+
+At e9d2405e, on real saves: River Plate 2001/02 has nothing uncertain in either half on day 740; before the players' records are put away (day 370) both halves say "not certain", with both halves' goals.
+
 ## C264: a cup from before the game began is given to the manager's first season (also on the live site today)
 
 - Where: web/career.js `finalRun` (`?? ended.at(-1)`).
@@ -151,6 +155,10 @@ before it to 60 days after. The way out over the last match (`?? ended.at(-1)`) 
 - 56,302 seasons of random careers with database rows in them: trophies, lost finals, records and top scorers as in the diary's reader (59ac1281), but for 4 of an impossible save my generator makes (a title of 2002 in a December of 2001).
 - **Not mended:** such a cup that a year ledger has already kept stays there. "A cup is moved, never lost" is the rule so far; dropping it is asked of the orchestrator, not built.
 
+### Reviewer verdict (23 December 2026): Fixed
+
+At e9d2405e, on real saves of days 370 and 740: no cup of the database is given (main: five), and none the game played is lost. One title is left in the first winter: C275, in 2026-12-23-review-two-halves.md.
+
 ## C265: a player sold or back from a loan is missing from Season review (also on the live site today)
 
 - Where: web/career.js `addPlayer` (`league = {...}` for each record: the last one stays).
@@ -164,6 +172,10 @@ before it to 60 days after. The way out over the last match (`?? ended.at(-1)`) 
 ### Fix agent answer
 
 Fixed on `claude/review-two-halves` (d38549da; head 77cffbd8): games, goals, rating points and man of the match are added up over a season's League records at the club. Test that failed first: `career.test.js`, a player sold, and one back from a loan. In the random careers above, a third of the players have a second record; every top scorer is the diary reader's.
+
+### Reviewer verdict (23 December 2026): Fixed
+
+At e9d2405e: the top scorer's goals are those of the save's own records in 937 of 937 reviews, 3 saves.
 
 ## Small points (no answer needed)
 

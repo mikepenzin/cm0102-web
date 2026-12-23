@@ -92,6 +92,10 @@ Done on `claude/review-two-halves` (c6aa0eb8, Poland f9979bc3; head 77cffbd8), b
 - **Poland:** the final table's season takes the finish's place, on the same conditions. **Other than in the diary, with any doubt** (he left in the winter, the season is not over) **the season stays as today**, with the autumn's place: a player sees it now, and taking it away is the owner's to decide. The ledger puts a kept season's place right.
 - Tests that failed first: `web/test/unwritten.test.js` (8), also beside the page of 22 December on one cloud, 6 rounds: it settles, with one career and each season once.
 
+### Reviewer verdict (23 December 2026): Fixed in Season review (claude/review-two-halves e9d2405e)
+
+All 48 Croatian clubs have both seasons, Poland's 16 the final place, as in the diary. The year ledger beside the live page is not right yet for Poland: C274, in 2026-12-23-review-two-halves.md.
+
 ## Second look at claude/diary-seasons @ 02f0943c: Poland's finish in November (5ef2729f, 59ac1281)
 
 **Verdict: ready to merge**, no finding. It merges into main 7989f6cc without a conflict.
