@@ -40,6 +40,27 @@ buttons (0x47ade0, 0x47b182, 0x47bbb8), 0x76c120, 0x76d430, 0x90dae0, 0x8d0530, 
 - Fix: leave state 4 out of `have`. The stage's limit is on the number registered at the end (at most two more than before, at most 30), so 30 gives 28 + 2 and 28 gives
   26 + 4, as the original's button goes from 23 to 25. A test: stage 3 with the button, from 26, 28 and 30 registered.
 
+### Fix agent answer
+Fixed in 6cd139c2, as proposed: a player marked 4 no longer counts as registered in `have` (european_squad.c). In `before` he still counts, because
+the original makes him 2 again at the next press (0x85abd5), and a 1 not yet confirmed does not.
+
+Test first: `tests/smoke/patch_rules_run.py euro-button` calls 0x85aae0 as the button does (its 1s cleared first, third argument 1) for each computer's club
+with 30 registered (13 clubs of England, Italy and Spain), and puts the states back. Players in the squad after OK:
+
+| Registration | Before | Old code | Now |
+|---|---|---|---|
+| 1 | 0 | 30 | 30 |
+| 2 | 20, 25 | 30 | 30 |
+| 3 | 23 | 25 | 25 |
+| 3 | 25 | 25 or 26 | 27 |
+| 3 | 26 | 26 or 27 | 28 |
+| 3 | 27 | 27 | 29 |
+| 3 | 28, 29, 30 | 28 | 30 |
+
+So the first and second registrations were right, and at the third every size from 25 to 30 was short, not only a full squad.
+
+Not run: the registration screen itself, under a person's hand. The wrong line on the news (stage 3 always sends it) is corrected in the note and in squad_rules.py.
+
 ## The live engine opening a save made with these rules
 
 It ignores them and keeps them. My save with all nine on: main's engine opened it and played 40 days to a normal save, no error box. Back in this branch the log names all nine
