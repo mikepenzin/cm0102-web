@@ -12,6 +12,9 @@ Only what this branch adds. The diary's own code (reading, keeping, syncing) is 
 **claude/diary-screens-merged 2036b294 (23 December 2026): ready to merge.** Everything here is Fixed. New since b38036eb and read against both parents of the merge: the way from a diary season to its Season review with the half, and the tabs' row from edge to edge on a phone. A save from the first winter, which doesn't know halves yet, opens December's
 finish as its season; from the summer on each half opens its own. careers-check 107 ok, review-check 80 ok, userfiles-check 34 ok here; every job green on GitHub.
 
+**claude/diary-winter-words d79e9ce6 (23 December 2026): ready to merge.** One commit on 2036b294 with 61191f7e (C276, the other reviewer's): Delete names the seasons whose final table the game has not written yet, and the empty screen says when a career comes. Read: what counts as waiting, what another save or the diary already has, a removed career, the texts
+(German, French, Italian). careers-check 110 ok, i18n-check 13 ok, npm test 1,460 pass and none fails. No CI has run on it. A save looked at by an earlier preview page has no such note until it changes: Delete is then silent about it, as before.
+
 **Read:** web/app/src/careers whole; diarybook.js, diarystore.js, diarycard.js and sharing.js as far as the screens use them; the versions, totals and milestones of diary.js; the changes of loader.js, saves.js, review.js, index.html, features.js, whatsnew.js, privacy.html; the
 German texts; the design, sections 5 to 9.
 
