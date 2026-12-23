@@ -207,7 +207,9 @@ async function theScreen() {
   for (let i = 0; i < 9; i++) await cycle();
   await p.keyboard.press('Escape'); await closed(p);
   check('ten openings leave no more elements than one (20 allowed)', await nodes() - one <= 20, `${one} -> ${await nodes()}`);
-  check('all of it with one fetch of each file', eachOnce(asked, filesFor('sample', 'sample2')), namesOf(asked));
+  // The question's box is a file of its own (ask.ts), fetched at the first question: the opening above had none of it.
+  const box = built.files.filter((f) => /^ask-box-/.test(f)).map((f) => `/app/${f}`);
+  check('all of it with one fetch of each file, the question\'s box too', box.length === 1 && eachOnce(asked, new Set([...filesFor('sample', 'sample2'), ...box])), namesOf(asked));
   check('no error on the page', errors.length === 0, errors.join(' | '));
   await ctx.close();
 

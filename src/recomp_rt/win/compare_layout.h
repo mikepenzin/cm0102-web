@@ -54,6 +54,10 @@ void compare_fit(const char *text, int box, CompareWidth width, void *ctx, char 
 void compare_fit_name(const char *first, const char *second, const char *common, int box, CompareWidth width,
                       void *ctx, char *out, size_t size);
 
+/* The largest font from font down to least in which a text fits in box pixels; least when none does. width gives the
+ * text's width in a font. */
+int compare_fit_font(int font, int least, int box, int (*width)(int font, void *ctx), void *ctx);
+
 /* The heading "Name ~ Name" of the comparison screen: the two names as the original's heading when they fit
  * in box pixels. Else a name that fits in half the room (the box less " ~ ") stays and the other gets the
  * rest by compare_fit_name, or each gets half by compare_fit_name. full1 and full2 are the original's

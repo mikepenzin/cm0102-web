@@ -35,7 +35,10 @@
  * Both features only read the game's data and add widgets on the screen, so they change no game state.
  * See docs/research/2026-10-14-columns-and-colours-inventory.md. */
 #include "win.h"
+#include "attr_display.h"
+#include "compare_layout.h"
 #include "options.h"
+#include "own_screen.h"
 #include "screen_text.h"
 #include "attr_scheme.h"
 
@@ -46,6 +49,13 @@
 extern const uint32_t rt_site_profile_value;
 extern const uint32_t rt_site_squad_attribute;
 extern const uint32_t rt_site_staff_value;
+extern const uint32_t rt_site_numbers_attribute;
+extern const uint32_t rt_site_exchange_attribute;
+extern const uint32_t rt_site_search_attribute;
+extern const uint32_t rt_site_training_attribute;
+extern const uint32_t rt_site_compare_difference;
+
+#define UNKNOWN_COLOUR 0xaebdd4u    /* u16: orange, the game's "-" of an attribute you do not know (0x87aba3) */
 extern const uint32_t rt_site_tactics_area;
 extern const uint32_t rt_site_tactics_area_heading;
 extern const uint32_t rt_site_tactics_status;
@@ -204,15 +214,45 @@ static const uint8_t condition_move[9] = {0, 1, 2, 3, 4, 5, 6, 8, 9};
 static const uint8_t condition_weights[10] = {14, 1, 5, 1, 52, 10, 14, 26, 13, 7};
 static const uint8_t condition_weights_classic[10] = {12, 1, 4, 0, 45, 11, 17, 22, 13, 1};
 
+static int tactics_positions(void) { return options_bool(OPT_TACTICS_POSITIONS) && own_screen(); }
+
 static int tactics_condition_view(void)
 {
-    if (!options_bool(OPT_MATCH_COLUMNS) || (int8_t)node_slot(10) != 2) return 0;
+    if ((!options_bool(OPT_MATCH_COLUMNS) && !tactics_positions()) || (int8_t)node_slot(10) != 2) return 0;
     cols.pending = 1;
     cols.columns = 9;
     cols.move = condition_move;
     cols.weights = rt_screen_w > 800u ? condition_weights : condition_weights_classic;
     cols.new_columns = 10;
     return 1;
+}
+
+/* Option tactics_positions: the positions in the other views too (docs/research/2026-12-22-patch-screens-2.md). The
+ * original's cells, from 0x89d000 on: views 3 to 5 (goals, form, average rating) have one label in column 6, which takes
+ * the width of 7 and 8 too (0x89c7fb); views 7 and up (the instructions) have a heading and buttons in column 5, which
+ * takes the width of 6 to 8 (0x89c7d5); view 6 (match rating) has the cells described above. The positions go before the
+ * value: in the empty column 5 or a new column. The original changes its weights before it makes the area, so these
+ * are the final ones: each set adds up to the 330 classic pixels of the list, so a weight is a width. A word wider than its
+ * cell is not drawn. The widest usual positions ("DM/AM RLC") are 67 wide and the longest names 154; Form is a text like
+ * "7-8-6-10-7". View 1 (positions) has its own column. */
+static const uint8_t value_move[9] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
+static const uint8_t value_weights[10] = {31, 3, 10, 0, 166, 1, 72, 47, 0, 0};
+static const uint8_t form_weights[10] = {31, 3, 10, 0, 160, 1, 60, 65, 0, 0};
+static const uint8_t instruction_move[9] = {0, 1, 2, 3, 4, 6, 7, 8, 9};
+static const uint8_t instruction_weights[10] = {28, 2, 10, 0, 126, 68, 96, 0, 0, 0};
+static const uint8_t rating_weights[10] = {28, 2, 10, 0, 120, 25, 39, 68, 21, 17};
+static int tactics_column = -1;                 /* the positions column of the view being built, or -1 */
+
+static void tactics_other_view(void)
+{
+    int view = (int8_t)node_slot(10);
+    if (!tactics_positions() || view < 3) return;
+    cols.pending = 1;
+    cols.columns = 9;
+    cols.new_columns = 10;
+    cols.move = view == 6 ? condition_move : view < 6 ? value_move : instruction_move;
+    cols.weights = view == 6 ? rating_weights : view == 4 ? form_weights : view < 6 ? value_weights : instruction_weights;
+    tactics_column = view == 6 ? TACTICS_POSITIONS : view < 6 ? 6 : 5;
 }
 
 /* Player Ratings, 8 columns per team: number, box, card box, gap, name, event, rating, goals. New, by
@@ -251,9 +291,11 @@ void columns_area_after(int area, int unwound)
 
 /* Called by the widget create wrap (display.c) before the original: a widget of the moved area gets its
  * new column. Widget create: (flags, x1, y1, x2, y2, column, row, ..., area as argument 17). */
+static void tactics_name_row(void);
 void columns_widget_before(void)
 {
     if (cols.area < 0 || (int16_t)rt_arg(17) != cols.area) return;
+    tactics_name_row();
     uint32_t c = rt_arg(5);
     if (c < (uint32_t)cols.columns) wr32(g_mem, cpu.esp + 4 + 4 * 5, cols.move[c]);
 }
@@ -266,13 +308,62 @@ typedef struct { int row, index; uint32_t tactics; } TacticsRow;
 static TacticsRow tactics_rows[24];
 static int tactics_count, tactics_building;
 
+/* The name of a player with a name button (0x89e3eb, every view): row argument 6, the caller's index at [esp + 0x10] and
+ * tactics object at [esp + 0x1c], 18 arguments above (foreign.c reads the same). */
+extern const uint32_t rt_site_tactics_name;
+#define TEXT_WIDTH 0x5e5ad0u     /* cdecl (font, text): the width in screen pixels */
+#define TACTICS_LIST 330u        /* the list's width in classic pixels */
+
+static uint32_t tactics_text;                   /* room of the runtime for a name */
+static int tactics_name_width(const char *s, void *font)
+{
+    win_put_str(tactics_text, s, 128);
+    uint32_t a[2] = {*(uint32_t *)font, tactics_text};
+    return (int32_t)rt_callback(TEXT_WIDTH, 2, a);
+}
+
+/* With tactics_positions on, a name wider than its column is shortened as the comparison does it ("J. Hasselbaink"): the
+ * text engine would leave out the words that do not fit, "Jimmy Floyd" (review C320). The name is argument 13 and its font
+ * argument 11; the game's own text stays as it is. */
+static void tactics_fit_name(uint32_t staff)
+{
+    if (!staff || !cols.weights) return;
+    if (!tactics_text) tactics_text = win_static_alloc(128);
+    uint32_t sum = 0, font = rt_arg(11);
+    for (int i = 0; i < cols.new_columns; i++) sum += cols.weights[i];
+    int box = (int)(TACTICS_LIST * cols.weights[4] / sum * rt_screen_w / 800u) - 4;
+    char full[128], out[128], part[3][64];
+    snprintf(full, sizeof full, "%s", win_str(rt_arg(13)));
+    if (tactics_name_width(full, &font) <= box) return;
+    for (uint32_t i = 0; i < 3; i++) {          /* the first, second and common name */
+        uint32_t at = rd32(g_mem, staff + 4 + 4 * i);
+        snprintf(part[i], sizeof part[i], "%s", at ? win_str(at) : "");
+    }
+    compare_fit_name(part[0], part[1], part[2], box, tactics_name_width, &font, out, sizeof out);
+    win_put_str(tactics_text, out, 128);
+    wr32(g_mem, cpu.esp + 4 + 4 * 13, tactics_text);
+}
+
+static void tactics_name_row(void)
+{
+    if (!tactics_building || rd32(g_mem, cpu.esp) != rt_site_tactics_name) return;
+    uint32_t frame = cpu.esp + 4 + 18 * 4;
+    uint32_t a2[2] = {(uint32_t)(int32_t)(int8_t)rd8(g_mem, frame + 0x10), 0};
+    if (tactics_positions()) tactics_fit_name(call_this(0x8ab480u, rd32(g_mem, frame + 0x1c), 2, a2));
+    if (tactics_column < 0 || tactics_count >= 24) return;
+    TacticsRow *r = &tactics_rows[tactics_count++];
+    r->row = (int)rt_arg(6);
+    r->index = (int8_t)rd8(g_mem, frame + 0x10);
+    r->tactics = rd32(g_mem, frame + 0x1c);
+}
+
 void o_008aadb0(void);
 
 /* The status text of a player, thiscall on the tactics object (index, text, size, colour out, live). The
  * call site in the Condition and Match Rating views gives the row of each player: esi index, ebp row. */
 RT_WRAP(008aadb0, tactics_status)
 {
-    if (tactics_building && cols.area >= 0 && rd32(g_mem, cpu.esp) == rt_site_tactics_status &&
+    if (tactics_building && tactics_column < 0 && cols.area >= 0 && rd32(g_mem, cpu.esp) == rt_site_tactics_status &&
         tactics_count < 24) {
         TacticsRow *r = &tactics_rows[tactics_count++];
         r->row = (int)cpu.ebp;
@@ -284,7 +375,7 @@ RT_WRAP(008aadb0, tactics_status)
 
 /* The new labels already have their new columns: the column moves end before them. In the Condition view
  * the original draws the condition, so only the positions are new. */
-static void tactics_add_labels(int area, int with_condition)
+static void tactics_add_labels(int area, int column, int with_condition)
 {
     scratch_keep();
     for (int i = 0; i < tactics_count; i++) {
@@ -299,7 +390,7 @@ static void tactics_add_labels(int area, int with_condition)
             call_cdecl(0x53ee50u, 4, p);
             char text[64];
             snprintf(text, sizeof text, "%s", win_str(SCRATCH));
-            label(area, TACTICS_POSITIONS, r->row, 1, 1, colour, text);
+            label(area, column, r->row, 1, 1, colour, text);
         }
         int condition = with_condition ? (int8_t)call_this(0x8aafd0u, r->tactics, 2, a2) : 0;
         if (condition) {
@@ -319,6 +410,7 @@ RT_WRAP(00899ea0, tactics_build)
 {
     columns_off();
     tactics_count = 0;
+    tactics_column = -1;
     int condition_view = tactics_condition_view();
     if (!condition_view && columns_wanted() && (int8_t)node_slot(10) == 6) {
         cols.pending = 1;
@@ -326,13 +418,15 @@ RT_WRAP(00899ea0, tactics_build)
         cols.move = tactics_move;
         cols.weights = tactics_weights;
         cols.new_columns = 11;
+    } else if (!condition_view) {
+        tactics_other_view();
     }
     tactics_building = 1;
     o_00899ea0();
     tactics_building = 0;
     int area = cols.area;
     columns_off();
-    if (!rt_unwinding && area >= 0) tactics_add_labels(area, !condition_view);
+    if (!rt_unwinding && area >= 0) tactics_add_labels(area, tactics_column < 0 ? TACTICS_POSITIONS : tactics_column, !condition_view && tactics_column < 0);
 }
 
 /* --- The Player Ratings view. --- */
@@ -594,7 +688,42 @@ int groups_label_before(void);
 void side_bar_cell_before(void);
 void table_gd_label_before(void);
 void table_gd_label_after(void);
+int rt_hidden_active(void);
 void position_views_label_before(void);
+
+/* The labels that hold an attribute's number (option attribute_display): the ones that attribute_colours colours, and the
+ * same "%d" cells of the squad list of the squad numbers screen, the part exchange list, the player search and the
+ * training screen. Each writes its text into the game's text buffer before the call. */
+static int attribute_label(uint32_t ret)
+{
+    return ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value ||
+           ret == rt_site_numbers_attribute || ret == rt_site_exchange_attribute || ret == rt_site_search_attribute ||
+           ret == rt_site_training_attribute || ret == rt_site_compare_difference;
+}
+
+/* An attribute as stars or hidden (option attribute_display): the stars that the label gets, 0 for "-", or -1 for a text
+ * that is no number ("90%", a foot, "-"). The text stays, for the same game (attr_display.c); the colour is the one of
+ * attribute_colours for the highest value with as many stars, and the game's own "-" gives the other (0x87aba3). The
+ * training screen's colour says whether the attribute went up or down (0x8b8184..0x8b81a6), so it stays. The original's
+ * comparison shows by how much one player is better, in that player's colour: one star for 1 to 4 and so on, "0" for the
+ * same; hidden also takes the colour, which says who is better. */
+static int attribute_display_label(int mode)
+{
+    uint32_t text = rt_arg(8);
+    if (rd32(g_mem, cpu.esp) == rt_site_compare_difference) {
+        int d = text ? attr_label_difference(win_str(text)) : -1;
+        if (d < 0 || (!d && mode == ATTR_STARS)) return -1;
+        if (mode == ATTR_HIDDEN) wr32(g_mem, cpu.esp + 4 + 4 * 7, rd16(g_mem, UNKNOWN_COLOUR));
+        return attr_mark_stars(mode, d);
+    }
+    int v = text ? attr_label_value(win_str(text)) : 0;
+    if (!v) return -1;
+    if (rd32(g_mem, cpu.esp) != rt_site_training_attribute) {
+        uint32_t colour = mode == ATTR_HIDDEN ? rd16(g_mem, UNKNOWN_COLOUR) : columns_attribute_colour(attr_star_value(v));
+        if (colour) wr32(g_mem, cpu.esp + 4 + 4 * 7, colour);
+    }
+    return attr_mark_stars(mode, v);
+}
 
 /* The label create 0x804100. */
 RT_WRAP(00804100, label_create)
@@ -607,7 +736,10 @@ RT_WRAP(00804100, label_create)
     }
     position_views_label_before();      /* key attributes and position colours (position_views.c) */
     uint32_t ret = rd32(g_mem, cpu.esp);
-    if ((ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value) &&
+    int shown_as = attribute_label(ret) ? attr_display_mode() : ATTR_NUMBERS;
+    int stars = -1;
+    if (shown_as != ATTR_NUMBERS) stars = attribute_display_label(shown_as);
+    else if ((ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value) &&
         options_enum(OPT_ATTRIBUTE_COLOURS) != ATTRIBUTE_COLOURS_OFF) {
         uint32_t text = rt_arg(8);
         uint32_t colour = text ? attribute_colour(win_str(text)) : 0;
@@ -631,9 +763,17 @@ RT_WRAP(00804100, label_create)
     last.morale_colour = 0;
     /* RECOMP_COLOUR_LOG=1: the text and the colour of each value label of the profile, for the check that
      * each attribute colour matches its value (tests/smoke/attribute_groups_run.py). */
-    if ((ret == rt_site_profile_value || ret == rt_site_staff_value) && getenv("RECOMP_COLOUR_LOG") && rt_arg(8))
-        fprintf(stderr, "recomp: %s value \"%s\" colour %#x\n", ret == rt_site_staff_value ? "staff" : "profile",
-                win_str(rt_arg(8)), rt_arg(7) & 0xffff);
+    if (attribute_label(ret) && getenv("RECOMP_COLOUR_LOG") && rt_arg(8)) {
+        char s[ATTR_STAR_MOST + 1];
+        attr_display_text(stars > 0 ? ATTR_STARS : ATTR_HIDDEN, stars * ATTR_STAR_STEP, s);
+        fprintf(stderr, "recomp: %s value \"%s\" colour %#x\n",
+                ret == rt_site_compare_difference ? "difference" : ret == rt_site_staff_value ? "staff" : ret == rt_site_profile_value ? "profile" : "list",
+                stars < 0 ? win_str(rt_arg(8)) : s, rt_arg(7) & 0xffff);
+    }
     o_00804100();
+    /* With the hidden attributes column the cells of the four columns differ in width (groups.c): the stars of all of them
+     * are as large as the narrowest cell allows. */
+    int most = ret == rt_site_profile_value && rt_hidden_active() ? (rt_screen_w > 800u ? 7 : 5) : ATTR_STAR_LARGE;
+    if (stars >= 0 && !rt_unwinding) attr_display_mark((int16_t)cpu.eax, stars, most);
     if (!rt_unwinding) table_gd_label_after();
 }

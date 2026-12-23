@@ -2,6 +2,8 @@
 
 Category: **A screen only (the kind of the earlier options)**. Folder `future-line-transparent`.
 
+**State (22 December 2026):** done: option `clear_future_line`. See docs/research/2026-12-22-patch-screens-1.md.
+
 ## Source
 
 Nick's CM0102Patcher (github.com/nckstwrt/CM0102Patcher). The repository has no licence: nothing of it is copied; the Bosman Edition makes the same change in its own code. Patch MakeFutureLineProperlyTransparent (asked by dw82 on the forum).

@@ -34,6 +34,8 @@
 #include "views.h"
 #include "compare_layout.h"
 #include "groups_layout.h"
+#include "options.h"
+#include "attr_display.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,7 +105,8 @@ static uint32_t font_of(const char *text)
 typedef struct {
     uint32_t staff, data;
     int keeper;
-    uint8_t attr[32];               /* shown values, 0 = hidden */
+    uint8_t attr[32];               /* shown values, 0 = hidden; with attribute_display as the option shows them */
+    uint8_t number[32];             /* shown values as the numbers mode has them: the labels' texts (attr_display.c) */
     uint8_t hidden[32];             /* 1: the game hides the attribute from the viewer (for the log) */
     char name[64];                  /* the full name, for the squad list */
     char first[64], second[64], common[64], club[0x80], pos[64];
@@ -266,7 +269,10 @@ static void load(Player *p, uint32_t staff)
      * that the player's screens show, 0 when the game hides it from the viewer. */
     uint32_t viewer = human_manager();
     for (uint32_t k = 1; k <= 31; k++) {
-        p->attr[k] = (uint8_t)picker_shown_attribute(viewer, staff, k);
+        int v = picker_shown_attribute(viewer, staff, k), mode = attr_display_mode();
+        /* Stars: the polygon, its table and the colours of a pair tell no more than the stars. Hidden: as unknown. */
+        p->number[k] = (uint8_t)v;
+        p->attr[k] = (uint8_t)(!v || mode == ATTR_HIDDEN ? 0 : mode == ATTR_STARS ? attr_star_value(v) : v);
         p->hidden[k] = (uint8_t)!picker_attribute_known(viewer, staff, k);
     }
     full_name(staff, p->name, sizeof p->name);
@@ -437,15 +443,16 @@ static void side(const Sides *s, const Player *me, const Player *other, int i, i
                 }
                 text_at(x, y, x + l->name_w - 1, y + ROW_PX - 1, 0, 0, rd16(g_mem, PALE), 1, l->names[r], 0, 0);
                 char v[8];
-                int mine = me->attr[k], theirs = other->attr[k];
-                snprintf(v, sizeof v, mine ? "%d" : "-", mine);
+                int mine = me->attr[k], theirs = other->attr[k], mode = attr_display_mode();
+                snprintf(v, sizeof v, me->number[k] ? "%d" : "-", me->number[k]);
                 /* The original's colours of a pair: the higher in the player's colour, equal in yellow. */
                 uint32_t c = !mine                                         ? rd16(g_mem, MASKED)
                              : !theirs || !has_row(across, k)              ? rd16(g_mem, PALE)
                              : mine > theirs                               ? colour
                              : mine == theirs                              ? rd16(g_mem, ITEM_HIGHLIGHT)
                                                                            : rd16(g_mem, PALE);
-                text_at(x + l->name_w, y, x + col_w - 1, y + ROW_PX - 2, 0, 0, c, 0xc, v, 0, 0);
+                int label = text_at(x + l->name_w, y, x + col_w - 1, y + ROW_PX - 2, 0, 0, c, 0xc, v, 0, 0);
+                if (mode != ATTR_NUMBERS && me->number[k]) attr_display_mark(label, attr_mark_stars(mode, mine), ATTR_STAR_LARGE);
             }
         }
     }
@@ -508,14 +515,16 @@ static void middle(const Sides *s, const Player *p, int x1, int y1, int x2, int 
                 table_abbr ? axes[i].abbr : axes[i].name, 0, 0);
         for (int c = 0; c < 2; c++) {
             char v[16];
-            compare_value_text(shown.value[c][i], v, sizeof v);
+            int number = compare_axis_value(&axes[i], p[c].number), mode = attr_display_mode();
+            compare_value_text(number, v, sizeof v);
             int vx = tx + tl + c * value_w + ROW_PX / 2, mine = shown.value[c][i], theirs = shown.value[!c][i];
             uint32_t vc = mine < 0 || theirs < 0 ? rd16(g_mem, PALE)
                           : mine > theirs        ? (c ? ORANGE : BLUE)
                           : mine == theirs       ? rd16(g_mem, ITEM_HIGHLIGHT)
                                                  : rd16(g_mem, PALE);
-            text_at(vx, y, vx + (value_w - ROW_PX / 2 < 48 ? value_w - ROW_PX / 2 : 48), y + ROW_PX - 2, 0, 0, vc, 0xc,
-                    v, 0, 0);
+            int label = text_at(vx, y, vx + (value_w - ROW_PX / 2 < 48 ? value_w - ROW_PX / 2 : 48), y + ROW_PX - 2, 0, 0,
+                                vc, 0xc, v, 0, 0);
+            if (mode != ATTR_NUMBERS && number >= 0) attr_display_mark(label, attr_mark_stars(mode, (mine + 5) / 10), ATTR_STAR_LARGE);
         }
     }
 

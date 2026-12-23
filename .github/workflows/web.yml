@@ -79,9 +79,9 @@ jobs:
           - name: page check
             timeout: 30
             checks: page-check.cjs
-          - name: Angular screens, careers, christmas, phone host, invite card
+          - name: Angular screens, install, careers, christmas, phone host, invite card
             timeout: 20
-            checks: app-check.mjs careers-check.mjs careers-account-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs install-check.mjs careers-check.mjs careers-account-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
           - name: cloud and draw
             timeout: 20
             checks: cloud-check.mjs draw-check.mjs
@@ -90,7 +90,7 @@ jobs:
             checks: vault-check.cjs editor-check.mjs ownclub-check.mjs scout-check.mjs early-check.mjs focus-check.mjs
           - name: review, end, memory, move, tour, news, settings, backgrounds, language
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
+            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
