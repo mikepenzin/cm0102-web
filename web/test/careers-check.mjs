@@ -56,6 +56,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
 
   await openCareer(p, made.tom.rec.id);
   check('a career opens with the focus on its name', (await focused(p)) === 'big', await focused(p));
+  await p.waitForSelector('cd-career .cab').catch(() => {});                 // the pictures of the trophies come a moment later
   const nums = await text(p, 'cd-career .nums');
   check('its totals', /8\s*seasons\s*2\s*titles\s*4\s*cups\s*▾\s*230\s*wins\s*78\s*draws\s*107\s*defeats/.test(nums), nums);
   const s = await text(p, '#careers .sea >> nth=2');
