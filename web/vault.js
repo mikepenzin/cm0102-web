@@ -499,7 +499,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       // A file renamed away from this name whose record the round has not moved yet (the save editor keeps the save as
       // it was under backups/, then stores the edited one here): its record moves first, or the round would later give
       // it this new file's bytes.
-      for (const other of [...managed]) if (other.vaultKey === path) { const q = alive(other); if (q && q !== path) await rekey(other, q); }
+      await moveRenamed();
       await put(path, { size: blob.size, mtime, blob });
       mine.add(path);
       unreadable.delete(path);
@@ -552,7 +552,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     }
     try {
       await serial(async () => {
-        for (const other of [...managed]) if (other.vaultKey === path) { const q = alive(other); if (q && q !== path) await rekey(other, q); }
+        await moveRenamed();
         await put(path, { size, mtime, partsId: id, parts: n });
         mine.add(path);
         unreadable.delete(path);
@@ -573,10 +573,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       const node = lookup(from);
       if (!node || !managed.has(node)) return false;
       if (node.vault === 'in' && (node.mtime !== node.vaultMtime || node.usedBytes !== node.vaultSize)) return false;
-      if (node.vaultKey !== from) await rekey(node, from);
+      await moveRenamed();
       const rec = await get(from);
       if (!rec) return false;
-      for (const other of [...managed]) if (other.vaultKey === to) { const q = alive(other); if (q && q !== to) await rekey(other, q); }
       await put(to, { ...rec });
       mine.add(to);
       unreadable.delete(to);
@@ -733,14 +732,23 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     return out;
   }
 
-  // A managed node whose record is under another name (a rename) gets its record moved first.
-  async function rekey(node, path) {
-    const old = node.vaultKey;
-    if (old === path) return;
-    const rec = await get(old);
-    if (rec) { await put(path, rec); mine.add(path); }
-    node.vaultKey = path;
-    if (![...managed].some((m) => m !== node && m.vaultKey === old)) { await del(old); mine.delete(old); }
+  // The records of the renamed files under their new names, all in one transaction, each read before any is written: a
+  // game with older copies moves copy 2 to 3, copy 1 to 2 and the save to copy 1, and one at a time, in the order of the
+  // folder, a record was written over one that had not moved yet (review C293: older copies lost). The records of the
+  // old names stay: a round removes them (persist).
+  async function moveRenamed() {
+    const moves = [];
+    for (const node of managed) { const p = alive(node); if (p && p !== node.vaultKey) moves.push({ node, from: node.vaultKey, to: p }); }
+    if (!moves.length) return;
+    await request('readwrite', (s) => {
+      let left = moves.length;
+      for (const m of moves) {
+        const r = s.get(m.from);
+        r.onsuccess = () => { m.rec = r.result; if (!--left) for (const x of moves) if (x.rec) s.put(x.rec, x.to); };
+      }
+      return committed(s, {});
+    });
+    for (const m of moves) { m.node.vaultKey = m.to; if (m.rec) mine.add(m.to); }
   }
 
   // One pass: renamed files keep their records; written files go into the vault (and out of memory when closed);
@@ -749,14 +757,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     if (!active) return Promise.resolve({ stored: 0, removed: 0 });
     return serial(async () => {
       let stored = 0, removed = 0;
-      for (const node of [...managed]) {
-        const p = alive(node);
-        if (!p) { managed.delete(node); continue; }
-        if (node.vaultKey !== p) await rekey(node, p);
-      }
+      for (const node of [...managed]) if (!alive(node)) managed.delete(node);
+      await moveRenamed();
       for (const [p, node] of written()) {
         if (inUse(node) || (!force && Date.now() - node.mtime < stable)) continue;
-        for (const other of [...managed]) if (other !== node && other.vaultKey === p) { const q = alive(other); if (q && q !== p) await rekey(other, q); }
+        await moveRenamed();
         const size = node.usedBytes, mtime = node.mtime, bytes = node.contents ?? new Uint8Array(0);
         const parts = await putParts(bytes, size, () => lookup(p) === node && node.mtime === mtime && node.usedBytes === size && node.contents === bytes);
         if (!parts) continue;                                       // changed while it was stored: the next round
