@@ -34,7 +34,7 @@ import { createShares } from './shares.mjs';
 import { askRunning, createOnlinePass } from './onlinepass.mjs';
 import { createLinkDownload } from './linkdownload.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
-import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
+import { MAX_SENT_SAVE, REPORT_STATES, createStats, reportInLog, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
 import { createNotifier } from './notify.mjs';
 import { createPreview, gameIn, shareSite, weekLive } from './preview.mjs';
@@ -627,6 +627,18 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
     return;
   }
+  if (path === '/api/admin/person-reports') {
+    // POST { id, before }: one step of the search for a person's reports of the last 90 days (stats.mjs personReports), for the
+    // admin page of a signed-in admin only: not the tokens, not the MCP. A POST, so the id is in no address; it is in no log.
+    if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST' }); return; }
+    const from = req.headers.origin;
+    if (!forPage || req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'only from the admin page, signed in' }); return; }
+    const body = await readJson(req, 1024);
+    const r = await stats.personReports(body?.id, { before: String(body?.before ?? ''), gone: () => res.destroyed });
+    if (r.error) { json(res, r.status ?? 400, { error: r.error }); return; }
+    await bigJson(req, res, { ...r, reports: reportsFor(r.reports) });
+    return;
+  }
   if (path === '/api/admin/report-answer') {
     // PUT { key, text }: the developer's answer to a report (stats.mjs setAnswer; an empty text takes it away), from the
     // admin page or the admin token; not the support token (above). The log names the report, not the text or the player.
@@ -637,7 +649,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     }
     const body = await readJson(req, 16 << 10);
     const r = await stats.setAnswer(body?.key, body?.text, user?.email ?? 'admin token');
-    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${r.key}`);
+    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${reportInLog(r.key)}`);
     json(res, r.error ? r.status ?? 400 : 200, r.error ? { error: r.error } : r);
     return;
   }
@@ -657,7 +669,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const found = sub && cloud?.reportSave ? await cloud.reportSave(sub, at, r.play ?? null) : null;
     if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account: none named, none from before it' : 'no such report' }); return; }
     const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
-    log(`admin: report-save ${key}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
+    log(`admin: report-save ${reportInLog(key)}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
     res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': found.r.headers['content-length'],
       'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved ?? ''), 'X-Save-Chosen': found.chosen, 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
       'Cache-Control': 'no-store' });
