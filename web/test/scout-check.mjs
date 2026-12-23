@@ -4,12 +4,13 @@
 // Scout tab on a data set. /api/me is played by Playwright routes.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/scout-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
+import { zipEntries, zipRead } from '../zip.js';
 import { SaveGame } from '../savedit.js';
 import { fakeDataSet, fakeSaveGame } from './fakes.mjs';
 
@@ -65,7 +66,7 @@ const browser = await chromium.launch();
 const errors = [];
 
 // A page with /api/me answered as `me` (null: the request fails), the save in the user folder, the Editor on it.
-async function editorOn(ctx, me) {
+async function editorOn(ctx, me, bytes = saveBytes) {
   await ctx.unroute('**/api/me').catch(() => {});
   await ctx.route('**/api/me', (r) => (me ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }) : r.abort()));
   // A member's cloud: nothing there (the sync finds no saves).
@@ -78,7 +79,7 @@ async function editorOn(ctx, me) {
   await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
   if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
   await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
-  await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(saveBytes));
+  await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(bytes));
   await p.click('#saves-open');
   await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
   await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
@@ -634,6 +635,113 @@ try {
     await out.waitForTimeout(800);
     check('early, signed out: the locked line with Sign in', await out.locator('#editor-league-locked [data-early-signin]').count() === 1);
     await c4.close();
+  }
+  // ---- Value for money ('value-for-money'): the order, its line, "Value up to"; its early access. ----
+  {
+    const priced = new SaveGame(saveBytes);
+    await priced.loadMore();
+    for (const [name, value] of [['Gaspard', 100000], ['Dorotheus', 2000000]]) {
+      const { row } = priced.players().find((x) => x.name === `${name} Scoutson`);
+      priced.writeMore(row, { ...priced.readMore(row), value });
+    }
+    // Jovanni has retired (general.dat, the state table: savedit.js staffState): C435.
+    const gone = priced.players().find((x) => x.name === 'Jovanni Scoutson').row;
+    priced.file.read('general.dat')[4007 + gone * 79 + 0x0b] = 2 << 4;
+    // Cassiano has no club, and here no contract either (his main contract's row is -1): C437.
+    const free = priced.players().find((x) => x.name === 'Cassiano Scoutson').row, table = priced.file.read('general.dat');
+    new DataView(table.buffer, table.byteOffset).setInt32(4007 + free * 79, -1, true);
+    priced.file.changed('general.dat');
+    const bytes = priced.file.toBytes(), day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), ORDER = '#scout-filters [data-k="order"]';
+    const firstIs = (p, name) => p.waitForFunction((n) => document.querySelector('#scout-results .ed-row b')?.textContent === n, name, { timeout: 8000 }).then(() => true, () => false);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const p = await editorOn(ctx, { ...ME.member, early: { legend: true, features: { 'value-for-money': day } } }, bytes);
+    await scoutTab(p);
+    check('value for money, a Club Legend: the choice with the badge, potential first as before', await p.inputValue(ORDER) === '' && await p.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 1
+      && (await rowNames(p)).join() === NAMES.join() && await p.locator('#scout-worth-note').count() === 0);
+    await p.selectOption(ORDER, 'worth');
+    check('value for money: the cheapest for their ability first', await firstIs(p, 'Gaspard Scoutson') && (await rowNames(p))[1] === 'Dorotheus Scoutson', (await rowNames(p)).join());
+    check('value for money: a retired player is not among them', (await rowNames(p)).length === 9 && !(await rowNames(p)).includes('Jovanni Scoutson'), (await rowNames(p)).join());
+    const first = (await p.locator('#scout-results .ed-row').first().innerText()).replace(/\s+/g, ' ');
+    check('value for money: what he costs, and how far below the usual', /value £100k, £26k a week · £[\d.]+m below the usual/.test(first), first);
+    check('value for money: a player without a club: his wage is not known, no £0 a week', /wage not known/.test(await p.locator('#scout-results .ed-row:has-text("Cassiano")').innerText()) && !/£0 a week/.test(await p.innerText('#scout-results')));
+    check('value for money: one line says how it is reckoned', /His value and a year's wages, against what players of his ability usually cost/.test(await p.innerText('#scout-worth-note')));
+    check('value for money: the focus stays on the choice', await p.evaluate(() => document.activeElement.dataset.k) === 'order');
+    // C436: thousands as any of the ten languages writes them, and the box then shows the number as it was understood.
+    for (const typed of ['2.000.000', '2,000,000', '2 000 000', '2000000']) {
+      await p.fill('#scout-filters [data-k="valueMax"]', '');
+      await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 9, null, { timeout: 8000 }).catch(() => {});
+      await p.fill('#scout-filters [data-k="valueMax"]', typed);
+      const two = await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 2, null, { timeout: 4000 }).then(() => true, () => false);
+      await p.press('#scout-filters [data-k="valueMax"]', 'Enter');
+      const reads = await p.inputValue('#scout-filters [data-k="valueMax"]');
+      check(`value for money: "Value up to" ${typed} is two million, and the box says 2,000,000`, two && reads === '2,000,000', reads);
+    }
+    check('value for money: "Value up to" keeps the two who cost no more', await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 2, null, { timeout: 8000 }).then(() => true, () => false), (await rowNames(p)).join());
+    await shot(p, 'value-for-money');
+    await p.selectOption(ORDER, '');
+    check('value for money: back to potential, everybody and no prices', await firstIs(p, NAMES[0]) && (await rowNames(p)).length === 10 && !/below the usual/.test(await p.innerText('#scout-results')));
+    await ctx.close();
+    for (const [label, me, out] of [['a member who is no Club Legend', ME.member, false], ['signed out', ME.out, true]]) {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+      const q = await editorOn(c, { ...me, early: { legend: false, features: { 'value-for-money': day } } }, bytes);
+      await scoutTab(q);
+      check(`value for money, early, ${label}: the locked line, no choice, the order as before`, await q.isVisible('#scout-worth-locked .early-locked') && await q.locator(ORDER).count() === 0 && (await rowNames(q))[0] === NAMES[0]);
+      check(`value for money, early, ${label}: ${out ? '' : 'no '}Sign in on it`, await q.locator('#scout-worth-locked [data-early-signin]').count() === (out ? 1 : 0));
+      if (out) { await q.click('#scout-worth-locked [data-early-signin]'); check('value for money, early: its Sign in opens the account', await q.isVisible('#account[open]')); }
+      await c.close();
+    }
+    const c = await browser.newContext({ ...devices['iPhone 15'] });
+    const q = await editorOn(c, ME.free, bytes);
+    await scoutTab(q);
+    await q.selectOption(ORDER, 'worth');
+    check('value for money, open to everyone, a free player on a phone: the best three, no badge, nothing sticks out', await firstIs(q, 'Gaspard Scoutson') && (await rowNames(q)).length === 3
+      && await q.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 0 && await q.evaluate(() => document.getElementById('editor-scout').scrollWidth <= document.getElementById('editor-scout').clientWidth + 1));
+    await shot(q, 'value-for-money-phone');
+    await c.close();
+  }
+  // ---- Export to a spreadsheet ('scout-export'): the rows on the screen, no more; its early access. ----
+  {
+    const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), GO = '#scout-export';
+    const exported = async (p) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click(GO)]); 
+      const zip = new Uint8Array(readFileSync(await d.path())), xml = new TextDecoder().decode(await zipRead(zip, zipEntries(zip).find((e) => e.name.endsWith('sheet1.xml'))));
+      // The rows of the sheet, their cells joined by "|" for the looks below.
+      return { name: d.suggestedFilename(), rows: [...xml.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map((m) => [...m[1].matchAll(/<(?:t|v)[^>]*>(.*?)<\/(?:t|v)>/g)].map((c) => c[1]).join('|')) }; };
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-GB' });
+    const p = await editorOn(ctx, { ...ME.member, early: { legend: true, features: { 'scout-export': day } } });
+    await scoutTab(p);
+    check('export, a Club Legend: the button with the badge', await p.isVisible(GO) && await p.locator('.scout-export .early-badge').count() === 1);
+    const all = await exported(p), lines = all.rows;
+    check('export: an .xlsx file named after the save', all.name === 'Scouting 2001-07-29 Scout.xlsx', all.name);
+    check('export: the heads and the ten rows in their order, as on the screen', lines[0] === 'Name|Age|Club|Position|Ability|Potential' && lines.length === 11
+      && lines[1].startsWith('Aurelio Scoutson|18|') && lines[1].endsWith('|120|190'), lines.slice(0, 2).join(' / '));
+    await p.selectOption('#scout-filters [data-attr="0"]', 'Finishing');
+    await p.fill('#scout-filters [data-min="0"]', String(MIN));
+    await p.waitForFunction((n) => document.querySelectorAll('#scout-results .ed-row').length === n, fifteenPlus, { timeout: 8000 }).catch(() => {});
+    const some = (await exported(p)).rows;
+    check('export: a filter leaves its rows out, and its attribute has a column', some.length === fifteenPlus + 1 && some[0].includes('|Finishing|'), some[0]);
+    await p.selectOption('#scout-filters [data-k="order"]', 'worth');
+    await p.waitForFunction(() => /the usual/.test(document.getElementById('scout-results').textContent), null, { timeout: 8000 }).catch(() => {});
+    check('export: with Value for money its three columns', (await exported(p)).rows[0].includes('Value (£)|Wage a week (£)|Below the usual (£)'));
+    await p.fill('#scout-filters [data-k="paMin"]', '200');
+    check('export: nothing found, no button', await p.waitForSelector(GO, { state: 'detached', timeout: 8000 }).then(() => true, () => false));
+    await ctx.close();
+    for (const [label, me, out] of [['a member who is no Club Legend', ME.member, false], ['signed out', ME.out, true]]) {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+      const q = await editorOn(c, { ...me, early: { legend: false, features: { 'scout-export': day } } });
+      await scoutTab(q);
+      check(`export, early, ${label}: the locked line, no button`, await q.isVisible('#scout-export-locked .early-locked') && await q.locator(GO).count() === 0);
+      check(`export, early, ${label}: ${out ? '' : 'no '}Sign in on it`, await q.locator('#scout-export-locked [data-early-signin]').count() === (out ? 1 : 0));
+      await c.close();
+    }
+    const c = await browser.newContext({ ...devices['iPhone 15'], locale: 'de-DE' });
+    const q = await editorOn(c, ME.free);
+    await scoutTab(q);
+    await q.waitForSelector(GO, { timeout: 8000 }).catch(() => {});
+    const three = (await exported(q)).rows;
+    check('export, open to everyone, a free player on a German phone: the three rows shown, no more', three.length === 4 && three[1].startsWith('Aurelio Scoutson|18|')
+      && await q.locator('.scout-export .early-badge').count() === 0, three.join(' / '));
+    await shot(q, 'export-phone');
+    await c.close();
   }
   // ---- The locked lines of Staff and Clubs: their Sign in opens the account, as the other tabs' do. ----
   {
