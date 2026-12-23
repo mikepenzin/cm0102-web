@@ -29,7 +29,7 @@ export type Picture = 'more' | 'share' | 'share-top' | 'list' | 'add' | 'file' |
       }
       @case ('add') {
         <div class="sheet"><span class="head"><em></em><b class="lit">{{ t('Add') }}</b></span>
-          <span class="app"><img src="/icon-180.png" alt="" width="30" height="30" /><b data-raw>CM 01/02</b></span>
+          <span class="app"><img src="/icon-180.png" alt="" width="30" height="30" /><b data-raw>{{ name }}</b></span>
           @if (webApp()) { <span class="switch">{{ t('Open as Web App') }}<u></u></span> } @else { <i></i> }</div>
       }
       @case ('file') {
@@ -48,5 +48,6 @@ export class InstallPicture {
   readonly host = input('');
   readonly webApp = input(false);
   protected readonly t = t;
+  protected readonly name = 'CM 01/02';
   protected readonly share = 'M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5M8 10.5H6.5A1.5 1.5 0 0 0 5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16';
 }

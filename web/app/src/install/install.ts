@@ -53,7 +53,7 @@ interface Step { text: string; more?: string; picture?: Picture }
               <h3>{{ t('Last, in the app') }}</h3>
               <p>{{ size() ? t('The game files load once more there ({size}).', { size: size() }) : t('The game files load once more there.') }}
                 @if (bring()) { {{ t('Then open Saved games, Upload a save…, and choose the zip.') }} <b>{{ t('Keep the saves in this browser until yours open in the app.') }}</b> }</p>
-              @if (saves()?.sets && bring()) { <p class="small">{{ t('Your data sets are in the zip too, in the folder Databases: add them under Data sets.') }}</p> }
+              @if (saves()?.sets && bring()) { <p class="small">{{ t('Your data sets are in the zip too, in the folder Databases: add them in Saved games, Databases.') }}</p> }
             </section>
           } @else { <p class="small" id="install-same">{{ t('Your saves come along: the app and this browser share them.') }} {{ t('Installed already? Then open it from your apps.') }}</p> }
         }

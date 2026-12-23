@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { FEATURES } from '../features.js';
 import { appIn } from '../server.mjs';
 import { startDemoSite } from './demo-site.mjs';
+import { pagePlurals, pageStrings } from './i18n-strings.mjs';
 
 const require = createRequire(import.meta.url);
 export const { chromium, devices } = require('playwright');
@@ -28,7 +29,7 @@ const MAC = 'Macintosh; Intel Mac OS X 10_15_7', LAPTOP = { viewport: { width: 1
 export const IPHONE = { ...devices['iPhone 15'], userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1' };
 export const BROWSERS = {
   iphone: IPHONE,
-  iphone18: devices['iPhone 15'],
+  iphone18: { ...devices['iPhone 15'], userAgent: IPHONE.userAgent.replace('Version/26.1', 'Version/18.5') },
   iphoneChrome: { ...devices['iPhone 15'], userAgent: IPHONE.userAgent.replace('Version/26.1', 'CriOS/143.0') },
   iphoneInApp: { ...devices['iPhone 15'], userAgent: IPHONE.userAgent.replace(/ Version.*$/, ' Mobile/15E148') },
   android: devices['Pixel 7'],
@@ -51,12 +52,18 @@ const storeInBrowser = async ({ saves, sets }) => {
   db.close();
 };
 
+const marked = () => {
+  const plurals = pagePlurals(), as = (s) => `DE:${s}:ED`;
+  return `export default ${JSON.stringify(Object.fromEntries([...pageStrings().keys()].map((s) => [s, plurals.has(s) ? { one: as(s), other: as(plurals.get(s)) } : as(s)])))};`;
+};
+
 // A page of a new context. browser: a key of BROWSERS; who: of ME; saves: names to put into the browser's storage (sets: data sets);
-// inApp: the installed app; prompt: the browser can ask (window.__asked counts, window.__answer is its answer).
-export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], path = '/', inApp = false, prompt = false, lang = 'en', scale, ctx = null } = {}) {
+// inApp: the installed app; table: this language's table is the English between DE: and :ED; prompt: the browser can ask (window.__asked counts, window.__answer is its answer).
+export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], path = '/', inApp = false, prompt = false, lang = 'en', table = null, scale, ctx = null } = {}) {
   const made = ctx ?? await b.newContext({ ...BROWSERS[browser], ...(scale ? { deviceScaleFactor: scale } : {}) });
   made.setDefaultTimeout(10000);
   await made.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME[who]) }));
+  if (table) await made.route(`**/i18n-${table}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body: marked() }));
   await made.addInitScript(({ l, app, ask }) => {
     try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999-12-31'], ['cm0102-draw-seen', '1'], ['cm0102-lang', l]]) localStorage.setItem(k, v); } catch { /* none */ }
     if (app) Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: () => true });

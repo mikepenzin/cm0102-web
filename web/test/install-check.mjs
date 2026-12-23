@@ -1,0 +1,202 @@
+// Install the game on the page, in a real browser with the stand-in engine (early access 'install-app'; web/install.js,
+// web/app/src/install): the button in Help and on a phone's browser tip, who sees the locked line, the browser's own
+// question and what follows it, the steps of each browser with the saves first, no button inside the app, and the icon's
+// shortcuts: signed out, without a connection, with a game in this tab or another. install-site.mjs has the page.
+// Needs Playwright and the checks' build: node web/build-app.mjs --check, then
+// NODE_PATH=$(npm root -g) node web/test/install-check.mjs
+import { chromium, openHelp, openPage, openSteps, startSite, toGame } from './install-site.mjs';
+
+let ok = true;
+const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
+const site = await startSite(), b = await chromium.launch();
+const TWO = ['Leeds 2004.sav', 'Betis 2009.sav'];
+const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/\s+/g, ' ');
+const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
+const isOpen = (p, id) => until(p, (x) => document.getElementById(x)?.open === true, id);
+const logOf = (p) => p.evaluate(() => document.getElementById('log')?.textContent ?? '');
+// Nothing sticks out of the open window sideways.
+const fits = (p, id) => p.evaluate((x) => {
+  const d = document.getElementById(x), edge = d.getBoundingClientRect();
+  return edge.left >= 0 && edge.right <= innerWidth && [...d.querySelectorAll('*')].every((e) => { const r = e.getBoundingClientRect(); return !r.width || (r.right <= edge.right + 1 && r.left >= edge.left - 1); });
+}, id);
+const scene = (label, opts, fn) => async () => {
+  let o;
+  try {
+    o = await openPage(b, site, opts);
+    await fn(o);
+    const wrong = [...o.errors, ...(await logOf(o.p)).split('\n').filter((l) => /a screen's error|the shortcut:/.test(l))];
+    check(`${label}: no error on the page`, wrong.length === 0, wrong.join('\n'));
+  } catch (e) { check(`${label}: ran to its end`, false, e.message.split('\n').slice(0, 6).join(' | ')); } finally { await o?.ctx.close(); }
+};
+
+const scenes = [
+  scene('without a connection', { browser: 'chrome', who: 'openOut' }, async ({ p, ctx }) => {
+    await toGame(p);
+    // The kept copy, whole (the page makes it a while after the start): then the browser is offline and the shortcut starts
+    // from it. Asked from here: waitForFunction does not wait for an async answer.
+    let kept = null;
+    for (const end = Date.now() + 40000; !kept && Date.now() < end;) {
+      kept = await p.evaluate(async () => (await (await (await caches.open('cm0102-shell')).match('/__copy/current'))?.text()) ?? null);
+      if (!kept) await p.waitForTimeout(500);
+    }
+    await p.close({ runBeforeUnload: false });
+    await ctx.setOffline(true);
+    const q = await ctx.newPage(), errors = [];
+    q.on('pageerror', (e) => errors.push(String(e)));
+    await q.goto(`${site.BASE}/?open=saves`).catch((e) => errors.push(e.message));
+    await toGame(q);
+    check('a shortcut without a connection, signed out: the game starts from the kept copy and Saved games opens', kept && await isOpen(q, 'saves') && !errors.length, { kept, errors });
+    await ctx.setOffline(false);
+    // scene() reads the first page's log: this one's in its place.
+    p.evaluate = (...a) => q.evaluate(...a);
+  }),
+  scene('an iPhone, a Club Legend', { browser: 'iphone', saves: TWO, sets: ['My set'] }, async ({ p, ctx }) => {
+    const app = [];
+    ctx.on('request', (r) => { if (/^\/app\//.test(new URL(r.url()).pathname)) app.push(r.url()); });
+    await toGame(p);
+    await p.waitForSelector('#browser-tip:not([hidden]) .install-go');
+    check('on a phone the browser tip has Install the game with the badge, and its text as before', /You're in the browser\. Have CM01\/02 on your Home Screen\?/.test(await text(p, '#browser-tip'))
+      && (await text(p, '#browser-tip-install')) === 'Install the game Early access', await text(p, '#browser-tip'));
+    await openHelp(p);
+    check('Help has the button under As an app, with the badge', (await text(p, '#help-install')) === 'Install the game Early access', await text(p, '#help-install'));
+    await p.locator('#help-close').click();
+    await p.locator('#browser-tip .install-go').click();
+    await p.waitForSelector('#install .cm-app #install-download');
+    const t = await text(p, '#install-body');
+    check('the steps on an iPhone: the saves first, with what brings them, then Share, Add to Home Screen, Add', t.search(/your saves do not come along by themselves/i) >= 0
+      && t.search(/your saves do not come along/i) < t.indexOf('Tap •••') && t.indexOf('Tap •••') < t.indexOf('In the list, tap Add to Home Screen') && /With Cloud Saves/.test(t) && /2 saves/.test(t) && /folder Databases/.test(t), t);
+    check('the pictures are drawn, one a step', (await p.locator('#install-steps ins-picture').count()) === 3);
+    check('the sheet fits the phone', await fits(p, 'install'));
+    const [zip] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.locator('#install-download').click()]);
+    check('Download all gives the zip', /\.zip$/.test(zip.suggestedFilename()), zip.suggestedFilename());
+    await p.locator('#install-close').click();
+    check('Close closes the sheet and lets the screen go', await until(p, () => !document.getElementById('install').open && !document.querySelector('#install .cm-app')));
+  }),
+  scene('nothing of the steps before they are opened', { browser: 'mac', saves: TWO }, async ({ p }) => {
+    await toGame(p);
+    const has = () => p.evaluate(() => performance.getEntriesByType('resource').filter((r) => /\/app\/install-/.test(r.name)).map((r) => r.initiatorType));
+    await openHelp(p);
+    // The page keeps a copy of the screens in the background (loader.js); nothing of them runs before the press.
+    check('the screen is not there before the press', (await p.locator('cm-install').count()) === 0 && !(await has()).some((x) => x === 'script' || x === 'other'), await has());
+    await p.locator('#help-install .install-go').click();
+    await p.waitForSelector('#install #install-steps');
+    const t = await text(p, '#install-body');
+    check('Safari on a Mac: File, Add to Dock, with the saves first', /open File and choose Add to Dock/.test(t) && /do not come along/.test(t), t);
+    check('the sheet fits the laptop', await fits(p, 'install'));
+  }),
+  scene('an iPhone, signed in, not a Club Legend', { browser: 'iphone', who: 'free' }, async ({ p }) => {
+    await toGame(p);
+    await p.waitForSelector('#browser-tip:not([hidden])');
+    check('a Free player before the day: the tip as before, with no button', (await p.locator('#browser-tip .install-go').count()) === 0 && /Home Screen/.test(await text(p, '#browser-tip')));
+    await openHelp(p);
+    check('and the locked line in Help, no button', /Club Legends have it now/.test(await text(p, '#help-install')) && (await p.locator('#help-install .install-go').count()) === 0, await text(p, '#help-install'));
+  }),
+  scene('Chrome, signed out before the day', { browser: 'chrome', who: 'out', prompt: true, path: '/?open=saves' }, async ({ p }) => {
+    await toGame(p);
+    check('a shortcut before the day opens Help at the locked line', await isOpen(p, 'help') && /Club Legends have it now/.test(await text(p, '#help-install')), await text(p, '#help-install'));
+    check('with Sign in, no button, and the browser was not asked', /Sign in/.test(await text(p, '#help-install')) && (await p.locator('.install-go').count()) === 0 && (await p.evaluate(() => window.__asked)) === 0);
+  }),
+  scene('Chrome that can ask', { browser: 'chrome', who: 'openOut', prompt: true }, async ({ p }) => {
+    await toGame(p);
+    check('the event that comes before the page\'s code is kept, and Chrome\'s own offer is not stopped', (await p.evaluate(() => window.__early)) === false);
+    await openHelp(p);
+    check('open to everyone: the button without the badge', (await text(p, '#help-install')) === 'Install the game', await text(p, '#help-install'));
+    await p.locator('#help-install .install-go').click();
+    check('one press opens the browser\'s own question, and no steps', (await p.evaluate(() => window.__asked)) === 1 && !(await p.evaluate(() => document.getElementById('install').open)));
+    await p.locator('#help-install .install-go').click();
+    await p.waitForSelector('#install #install-steps');
+    check('after a no the same button opens the steps, which say the saves come along', /Your saves come along/.test(await text(p, '#install-body')));
+    await p.evaluate(() => { window.__answer = 'accepted'; window.__offer(); });
+    await p.locator('#install-ask').click();
+    check('the open steps turn into the one button when the browser can ask again', (await p.evaluate(() => window.__asked)) === 2);
+    await p.evaluate(() => dispatchEvent(new Event('appinstalled')));
+    check('once installed the button is gone from both, and they say so', await until(p, () => document.getElementById('install-done')) && (await p.locator('.install-go').count()) === 0 && /installed on this device/.test(await text(p, '#install-done')));
+    await p.reload();
+    await p.waitForSelector('#help-install', { state: 'attached' });
+    check('and at the next visit the browser that offers it again has the button again', await until(p, () => document.querySelector('#help-install .install-go')));
+  }),
+  scene('Firefox', { browser: 'firefox' }, async ({ p }) => {
+    await toGame(p);
+    await openHelp(p);
+    check('Firefox on Linux: a true line and no dead button', /This browser cannot install a page as an app; Chrome and Edge can/.test(await text(p, '#help-install')) && (await p.locator('.install-go').count()) === 0, await text(p, '#help-install'));
+  }),
+  scene('Android', { browser: 'android', prompt: true, saves: TWO }, async ({ p }) => {
+    await toGame(p);
+    await p.locator('#browser-tip .install-go').click();
+    check('Android: the tip\'s button asks at once', (await p.evaluate(() => window.__asked)) === 1);
+  }),
+  ...['iphoneChrome', 'iphoneInApp', 'iphone18'].map((browser) => scene(browser, { browser }, async ({ p }) => {
+    await toGame(p);
+    await openSteps(p);
+    await p.waitForSelector(browser === 'iphoneInApp' ? '#install-elsewhere' : '#install-no-saves');
+    const t = await text(p, '#install-body');
+    check(`${browser}: its own steps`, { iphoneChrome: /Tap Share, at the right end of the address/, iphoneInApp: /cannot install it\. Open 127\.0\.0\.1:\d+ in Safari/, iphone18: /Tap Share, at the bottom of the screen/ }[browser].test(t), t);
+    check(`${browser}: the sheet fits`, await fits(p, 'install'));
+  })),
+  // The texts: every one through the table (its German is the English between DE: and :ED), and the real tables fit a phone.
+  ...['iphone', 'mac', 'chrome'].map((browser) => scene(`${browser}, another language`, { browser, saves: TWO, sets: ['My set'], lang: 'de', table: 'de' }, async ({ p }) => {
+    await toGame(p);
+    await openSteps(p);
+    await p.waitForSelector(browser === 'chrome' ? '#install-same' : '#install-download');
+    const left = await p.evaluate(() => {
+      const out = [];
+      for (const root of ['install', 'continue', 'help-install', 'browser-tip-install'].map((x) => document.getElementById(x)).filter(Boolean)) {
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement.closest('[data-raw]') && n.data.replace(/DE:[^]*?:ED/g, '').trim()) out.push(n.data.trim());
+      }
+      return out;
+    });
+    check(`${browser}: no English beside the table`, left.length === 0, left);
+  })),
+  ...['de', 'fr', 'nl', 'es'].map((lang) => scene(`an iPhone in ${lang}`, { browser: 'iphone', saves: TWO, lang }, async ({ p }) => {
+    await toGame(p);
+    check(`${lang}: the tip fits`, await fits(p, 'browser-tip'));
+    await openSteps(p);
+    await p.waitForSelector('#install-download');
+    check(`${lang}: the sheet fits, its pictures too`, await fits(p, 'install'));
+    if (process.argv[2]) await p.locator('#install').screenshot({ path: `${process.argv[2]}/${lang}.png` });
+  })),
+  scene('the installed app', { browser: 'iphone', inApp: true, saves: TWO, path: '/?open=continue' }, async ({ p }) => {
+    await toGame(p);
+    check('Continue asks first, with the last save\'s name, and loads nothing by itself', await isOpen(p, 'continue') && /\.sav$/.test(await text(p, '#continue-name')) && (await p.evaluate(() => (window.__played ?? []).length)) === 0, await text(p, '#continue'));
+    check('the address loses the shortcut, so a reload does not ask again', !/open=/.test(p.url()), p.url());
+    const name = await text(p, '#continue-name');
+    await p.locator('#continue-go').click();
+    check('Continue opens that save', await until(p, (n) => (window.__played ?? []).flat().includes(n), name), await p.evaluate(() => window.__played));
+    await openHelp(p);
+    check('inside the app: no button and no tip', await p.locator('#help-install').isHidden() && await p.locator('#browser-tip').isHidden());
+  }),
+  scene('the shortcut Online', { browser: 'chrome', path: '/?open=online' }, async ({ p }) => {
+    await toGame(p);
+    check('the shortcut Online opens the Online window', await until(p, () => document.querySelector('dialog[open]')?.id?.startsWith('online')), await p.evaluate(() => document.querySelector('dialog[open]')?.id));
+  }),
+  scene('a made-up shortcut', { browser: 'chrome', who: 'openOut', path: '/?open=delete' }, async ({ p }) => {
+    await toGame(p);
+    await p.waitForTimeout(2500);
+    check('an address with another word opens nothing', (await p.locator('dialog[open]').count()) === 0);
+  }),
+  scene('a game in another tab', { browser: 'chrome', who: 'openOut' }, async ({ p, ctx }) => {
+    await toGame(p);
+    await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 15000 }).catch(() => {});
+    const q = await ctx.newPage();
+    await q.goto(`${site.BASE}/?open=continue`);
+    await q.waitForTimeout(3000);
+    const [first, second] = await Promise.all([p, q].map((x) => x.evaluate(() => ({ box: document.querySelector('.box')?.offsetParent ? document.querySelector('.box').textContent.replace(/\s+/g, ' ').slice(0, 90) : '', engine: Boolean(window.__fake) }))));
+    check('a shortcut with a game in another tab: that game goes on, and the new tab asks first', first.engine && !first.box && !second.engine && /another tab/i.test(second.box), { first, second });
+    await q.close();
+    // The same tab: the browser asks before it leaves a running game.
+    let asked = 0;
+    p.on('dialog', (d) => { asked++; d.dismiss().catch(() => {}); });
+    await p.mouse.click(400, 400);
+    await p.evaluate((u) => { location.href = u; }, `${site.BASE}/?open=saves`).catch(() => {});
+    await p.waitForTimeout(1000);
+    check('a shortcut over the running game in its own window: the browser asks, and Stay keeps the game', asked === 1 && await p.evaluate(() => Boolean(window.__fake)) && !/open=/.test(p.url()), { asked, url: p.url() });
+  }),
+];
+// Four pages at a time.
+const queue = [...scenes];
+await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await queue.shift()(); }));
+await b.close();
+await site.close();
+console.log(ok ? 'install check: all ok' : 'install check: FAILED');
+process.exit(ok ? 0 : 1);
