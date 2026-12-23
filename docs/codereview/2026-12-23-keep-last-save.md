@@ -95,7 +95,7 @@ The same with and without fingerprints.
 
 ### Reviewer's note on ab60ced5 (23 December 2026): partly fixed, still open
 
-claude/keep-last-save ab60ced5 has a fix that its author made before reading this finding: the sync notes the size and time of the version the storage still had (`older`), and at the next start brings the cloud's down over exactly that one. claude/keep-last-save-live does not have it yet.
+claude/keep-last-save ab60ced5 has a fix that its author made before reading this finding: the sync notes the size and time of the version the storage still had (`older`), and at the next start brings the cloud's down over exactly that one. claude/keep-last-save-live has the same fix since b294b5b7, with the same results in every run below.
 
 **Right now (run with the head's own sync code):** the old version no longer goes up by itself: after one save, after three in a row, when the answer of the upload never came, and when v1 was never synced. With room at the next start, the new version comes down. A save stored later and played on goes up as it should.
 
@@ -146,7 +146,11 @@ At that rate it is about 45 GB an hour, on a phone or laptop whose disk is full,
 
 **Fix:** no such toast while the vault has not stored the save (`vaultFailing`, or `vault.stores` false for a save), with a line for it in `vault-warn-check.mjs`.
 
+**Reviewer's note on b294b5b7 (23 December 2026): still open.** The live head now has a card with Download and Make room, and the browser asks before the tab closes while a save waits (run). But "Saved in this browser" still comes, now beside the card that says "NOT saved in this browser": the save at 3.5 s, the card, the false line at 7 s.
+
 ## For the owner to know (not a finding)
+
+*At 0a5878a8; since b294b5b7 the live head has the card.*
 
 Where there is no room for both versions, the live site has a warning of 15 seconds after each save and no card with Download: the card is not in its code yet. Closing the tab asks while the game runs, on a computer; an iPhone does not ask.
 
