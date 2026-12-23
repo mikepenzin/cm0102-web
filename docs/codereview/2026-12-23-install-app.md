@@ -95,3 +95,11 @@ those saves too, and only the log names the vault.
 Run here at b89134a8: npm test 1501 pass, 0 fail; install-check, move-check, notkept-check and userfiles-check all ok. CI on GitHub: all seven jobs green, page-check and cloud-check among them. No merge conflict with origin/main 180824af (23 commits behind), nor with databases-word, dead-sign-in and browser-counts, each tried alone.
 
 **Verdict:** b89134a8 is not ready to merge: C418 (P3) is open, one condition and its test. Nothing else is.
+
+## Review of feb50f59
+
+**C418: Fixed.** With only the store of the large saves refused, the sheet now says that saves which are only there may be missing. The new case of install-check covers it; run here, ok. The remark about Saved games' own Download all is true and as on main: no finding of this branch.
+
+CI on GitHub: all seven jobs green. No merge conflict with origin/main 1d766285 (65 commits behind) or with claude/cloud-stall.
+
+**Verdict:** feb50f59 is ready to merge, after main is merged in and the checks run again.
