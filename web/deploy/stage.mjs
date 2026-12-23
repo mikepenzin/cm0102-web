@@ -65,14 +65,19 @@ export function stageDeps(out, { npm = ['npm'], web = join(ROOT, 'web') } = {}) 
 
 // The Angular screens a site serves now, into the folder out: gives out back, or null when the site has none or does not
 // answer. Some of them missing stops the deploy: half a set would open nothing.
-export async function liveApp(site, out, { log = console.log } = {}) {
+export async function liveApp(site, out, { log = console.log, pause = 5000 } = {}) {
   const without = (why) => { log(`!! ${why}: this deploy goes out WITHOUT the Angular screens. Players who open one read that it could not be loaded.`); return null; };
   let info;
-  try {
-    const r = await fetch(`${site}/files.json`, { signal: AbortSignal.timeout(30000) });
-    if (!r.ok) throw new Error(`files.json gave ${r.status}`);
-    info = await r.json();
-  } catch (err) { return without(`${site} does not answer (${err.message})`); }
+  for (let left = 3; !info; left--) {                  // three times: one failed answer must not take the screens away
+    try {
+      const r = await fetch(`${site}/files.json`, { signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error(`files.json gave ${r.status}`);
+      info = await r.json();
+    } catch (err) {
+      if (left <= 1) return without(`${site} does not answer (${err.message})`);
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
   if (!info.app) return without(`${site} has no Angular screens`);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
