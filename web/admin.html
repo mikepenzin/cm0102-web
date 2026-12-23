@@ -1144,7 +1144,7 @@ $('reports').onclick = (e) => {
 const PERSON_FILES = 20000, PERSON_PAUSE = 250;      // files read, then it asks before it goes on; ms between two steps
 let person = null;                       // { id, list, looked, read, failed, before, from, running, why, shown, answering, draft, sentOnly }
 function openAllReports(id) {
-  if (person) person.running = false;
+  if (person) stopReports(person);
   person = { id, list: [], looked: 0, read: 0, failed: 0, before: '', from: null, running: false, why: '', shown: 50, answering: null, draft: null, sentOnly: false };
   $('person-title').textContent = `All reports of ${whoOf(id)}`;
   $('person-sent').checked = false;
@@ -1152,26 +1152,33 @@ function openAllReports(id) {
   findReports(person);
 }
 async function findReports(p) {
-  const upTo = p.read + PERSON_FILES;
+  // Its own mark: a loop that was stopped ends, also when Go on started another before its last step was back (review C294).
+  const upTo = p.read + PERSON_FILES, mine = p.search = new AbortController(), stopped = () => p.search !== mine;
   p.running = true; p.why = '';
   renderPerson();
-  for (let busy = 0; p.running && p.before !== null;) {
+  for (let busy = 0; p.before !== null;) {
     try {
-      const res = await fetch('/api/admin/person-reports', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ id: p.id, before: p.before }) });
+      const res = await fetch('/api/admin/person-reports', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, signal: mine.signal, body: JSON.stringify({ id: p.id, before: p.before }) });
       const r = await res.json().catch(() => ({}));
-      if (res.status === 429 && busy++ < 20) { await new Promise((ok) => setTimeout(ok, 1000)); continue; }      // another admin's search
+      if (stopped()) return;
+      if (res.status === 429 && busy++ < 20) { await new Promise((ok) => setTimeout(ok, 1000)); if (stopped()) return; continue; }      // another admin's search
       if (!res.ok) throw new Error(r.error ?? `the server answered ${res.status}`);
       busy = 0;
       p.list.push(...r.reports);
       for (const k of ['looked', 'read', 'failed']) p[k] += r[k];
       p.before = r.before; p.from = r.from;
-    } catch (err) { p.why = `Stopped: ${err.message}.`; break; }
+    } catch (err) { if (stopped()) return; p.why = `Stopped: ${err.message}.`; break; }
     if (p.read >= upTo && p.before !== null) { p.why = `Stopped after ${num(PERSON_FILES)} files read.`; break; }
     renderPerson();
     if (p.before !== null) await new Promise((ok) => setTimeout(ok, PERSON_PAUSE));
+    if (stopped()) return;
   }
   p.running = false;
   renderPerson();
+}
+function stopReports(p) {
+  p.search?.abort();
+  p.search = null; p.running = false; p.why = '';
 }
 function renderPerson() {
   const p = person;
@@ -1189,7 +1196,7 @@ function renderPerson() {
   if (box && box.value !== p.draft) box.value = p.draft;
   setHtml($('person-more'), list.length > page.length ? `<button>Show ${Math.min(50, list.length - page.length)} more</button>` : '');
 }
-$('person-stop').onclick = () => { person.running = false; person.why = ''; renderPerson(); };
+$('person-stop').onclick = () => { stopReports(person); renderPerson(); };
 $('person-on').onclick = () => { if (!person.running) findReports(person); };
 $('person-sent').onchange = (e) => { person.sentOnly = e.target.checked; renderPerson(); };
 $('person-more').onclick = (e) => { if (e.target.closest('button')) { person.shown += 50; renderPerson(); } };
@@ -1200,7 +1207,7 @@ $('person-rows').onclick = (e) => {
 };
 $('person-rows').onchange = (e) => { const sel = e.target.closest('[data-state]'); if (sel) changeState(sel, person.list[Number(sel.dataset.state)], renderPerson); };
 $('person-x').onclick = () => $('person-reports').close();
-$('person-reports').addEventListener('close', () => { if (person) person.running = false; person = null; renderErrors(); });
+$('person-reports').addEventListener('close', () => { if (person) stopReports(person); person = null; renderErrors(); });
 
 // What Chrome said of a tab it closed (stats.mjs crash: a crash report's reason, or an intervention's id). Under a
 // sudden stop it is a match by browser and time (stats.mjs crashOfStops), so it is worded as one (review C184).

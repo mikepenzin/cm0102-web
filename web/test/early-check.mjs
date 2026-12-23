@@ -254,6 +254,31 @@ try {
     check('All reports: the answer reaches the player, though the report has left the list', got.answers?.some((x) => x.key === old && x.text === 'Please try the next version.'), JSON.stringify(got));
     await rows.first().locator('[data-state]').selectOption('fixed');
     await p.waitForFunction(() => !document.querySelector('#person-rows [data-state]').disabled);
+    // Stop, then Go on before the step on its way is back: one search goes on, not two (review C294; with two server machines
+    // both would be answered). The server stands in: six steps of ten files, one report each, half a second a step.
+    await p.click('#person-x');
+    {
+      const steps = [];
+      await p.route('**/api/admin/person-reports', async (r) => {
+        const { before } = r.request().postDataJSON(), i = before ? Number(/-(\d)\.json$/.exec(before)[1]) : 0;
+        steps.push(i);
+        await new Promise((ok) => setTimeout(ok, 500));
+        const key = `reports/2026-12-0${8 - i}/1-${i}.json`;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ reports: [{ key, at: `2026-12-0${8 - i}T00:00:00Z`, id: 'g:7100002', message: `step ${i}`, browser: '', engine: '' }],
+          looked: 10, read: 10, failed: 0, from: '2026-09-24', before: i === 5 ? null : `reports/2026-12-0${8 - i}/1-${i + 1}.json` }) }).catch(() => {});
+      });
+      await p.locator('#people [data-all-reports="g:7100002"]').click();
+      await p.waitForFunction(() => person?.looked === 10);
+      await p.waitForTimeout(350);                                  // the second step is on its way
+      await p.click('#person-stop');
+      check('All reports: Stop is at once, and says so', /^Stopped\./.test(await p.textContent('#person-status')) && await p.isVisible('#person-on'), await p.textContent('#person-status'));
+      await p.click('#person-on');
+      await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
+      await p.waitForTimeout(700);
+      const end = await p.textContent('#person-status');
+      check('All reports: Stop and Go on at once: each step counted once', /6 reports found, 0 sent by the player, in 60 files/.test(end) && await rows.count() === 6 && steps.length === 7, `${end} ${steps}`);
+      await p.unroute('**/api/admin/person-reports');
+    }
     await p.click('#person-x');
     await p.locator('#people [data-all-reports="g:7100002"]').click();
     await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
