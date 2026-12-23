@@ -5,6 +5,9 @@ Against its merge base with origin/main (385e8f76); origin/main is 852e91fa and 
 
 **Verdict:** ready to merge. No finding.
 
+**Second pass, 9c26079e:** ready to merge, no finding (it is in main since 68be15b9). The commit adds only the note's table of data sets. Two of its rows run here, all nations, rules on, each in its own season: October 2014 and October 2025 stop at
+usa_mls..cpp 95 on 385e8f76 and are made and saved on 9c26079e. The other 23 data sets were not run again.
+
 **Read:** the whole diff; `rt_readable` (rt.h:65); every other call of a `readable` test with a sum in it in src/recomp_rt (15 calls): each that asks for the end of a block now asks for its last byte. In the original
 0x906f80 (the box at 0x9071b1), 0x9086e0, 0x908560 (12 clubs, 0x908648). `season_closed_active` and all its callers: only the MLS of 2001 changes; the A-League and every season from 2002 are as before.
 

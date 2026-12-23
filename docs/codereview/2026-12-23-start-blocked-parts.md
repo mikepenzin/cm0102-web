@@ -109,6 +109,18 @@ and Join with a save that was not stored have no browser step of their own.
 
 ---
 
+# Fourth pass @ f88bfdd2, by the fourth reviewer
+
+23 December 2026, UTC. **Verdict:** ready to merge. C408, C409, C410 and C412 are Fixed; nothing is open.
+
+- The merge of main with the Careers window (fce31623): every conflict keeps both sides, `onDeleted` and `notKept` of the account, `keepCareer` and `where` of Saved games, both lists of texts. The merge in f88bfdd2 is what git makes by itself.
+- Main has moved again (8a98b6bf): one line conflicts, `PAGE_FILES` in web/server.mjs. It needs both new names, `notkept.js` and `seasonrules.js`.
+- Run here: npm test on f88bfdd2, 1478 pass, 0 fail; notkept-check on 022612b6, all ok. CI was green for 022612b6; for f88bfdd2 it was still running when this was written.
+
+What can a player no longer see or do after it? Nothing. Not run: Firefox, Safari, a phone.
+
+---
+
 # Third pass @ 57011200, by the fourth reviewer
 
 23 December 2026, UTC. **Verdict:** C408, C409 and C410 are Fixed. Two things before the merge: C412 (P3, below), and main (8b79d7d6) must come in again: it now conflicts in 14 files, among them loader.js, account.js, saves.js, server.mjs and
@@ -217,6 +229,9 @@ Run with the real engine and its real vault, only the folder's write failing: "Y
 Taken. Fixed in 022612b6: `goWhenKept` closes the open windows before it draws its box, as `stopHere` does; that covers Reload in
 Saved games and Join and Resume in the Online window. notkept-check presses Reload inside Saved games (failed first); the Online
 window has no step of its own. Main (Careers) is merged in, in the commit before.
+
+### Reviewer, f88bfdd2: Fixed
+Read, and notkept-check run here on 022612b6: all ok, with the new step. For Join and Resume the page counts the game as ended before it asks (`restartTo`, loader.js), so their box has the download and "Go on anyway", not "Stay here this time". That is so with Restart Game too; no answer needed.
 
 ## Small points (no answer needed)
 

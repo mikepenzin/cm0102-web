@@ -58,7 +58,7 @@ Run on this head, with main in it, in a new game of my own (Scotland and Turkey)
 | England, at most 3 non-EU players: 79 clubs (237 picks) | 0 refused | 0 refused |
 | Scotland's other 29 clubs, no limit (87 picks) | 0 refused | 0 refused |
 
-- No place in an eleven is left empty by the limit. Three later days (up to 28 August) show the same for the few clubs with a match.
+- No place in an eleven is left empty by the limit. Of three later days tried, two had a few English clubs with a match (none refused) and one had none.
 - The author's check on that save, `--reserves --limited`, the same with `--limit 0` (as Turkey's rule), and for the first team: ok.
 - No Turkish reserve match came up on those four days, so Turkey's own rule is read, not run.
 
