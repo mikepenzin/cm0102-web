@@ -7,6 +7,8 @@ Only what this branch adds. The diary's own code (reading, keeping, syncing) is 
 
 **Second look, 951ab0d3 (23 December 2026):** C313 to C316 are Fixed. Not ready yet for one reason: two of its jobs on GitHub are red (userfiles-check, C319; scout-check, in the small points, looks like chance). The other jobs are green, page-check among them. C318 is small and goes well in the same push. For the preview nothing here stands in the way once CI is green.
 
+**Last word, b38036eb (23 December 2026):** the code is ready: C313 to C316 and C318 are Fixed, and so is the page's side of C319. One check is still red on GitHub (userfiles-check, C319: the check, not the page). With that green it is ready to merge; a change of that check alone needs no new look of mine.
+
 **Read:** web/app/src/careers whole; diarybook.js, diarystore.js, diarycard.js and sharing.js as far as the screens use them; the versions, totals and milestones of diary.js; the changes of loader.js, saves.js, review.js, index.html, features.js, whatsnew.js, privacy.html; the
 German texts; the design, sections 5 to 9.
 
@@ -168,6 +170,9 @@ Fixed on `claude/diary-screens` (b38036eb), your second way.
 - Check, failing before: careers-check "Delete account, the browser refuses": the game runs, the erase fails, it is noted, and the next visit erases it.
 - Found with it: careers-check looked for a screen's own error on the console, but it stands in the page's log (`#log`). It reads the log now, and there is none in any part. "No save is read" for a locked player is now seen in the browser's diary itself.
 
+### Reviewer verdict (23 December 2026): Fixed (b38036eb)
+My own case again, with a browser that refuses to erase: with the game running and before it the account is noted, the log says so, and the next visit erases the diary and the note. The new part of careers-check covers it.
+
 ## C319: CI is red on this head: the seven tabs in French take three rows there
 
 **Where:** web/test/userfiles-check.mjs:211 ("phone (fr): in two rows, whichever is selected: 3,3,3,3,3,3,3"); web/index.html, the tabs' rule for up to 480 px.
@@ -181,6 +186,10 @@ Fixed on `claude/diary-screens` (b38036eb), your second way.
 Fixed on `claude/diary-screens` (d9f3304c): on a phone the French tabs are 12 px. userfiles-check asks for two rows in all ten languages, also with letters a tenth wider; it failed in French before.
 
 scout-check, line 449: a race in the check. It could type into the search box of the save opened before, as the page replaced it. It waits for the new one now.
+
+### Reviewer verdict (23 December 2026): the page Fixed (d9f3304c), the check still red (b38036eb)
+On GitHub's machine French has two rows now ("plain":2), and the other nine languages too. But userfiles-check is red there again: it makes the letters another 10 % wider than that machine's font, which is already the wider one, and then Italian and French take three rows ("wide":3). Here they take two, so the
+result still depends on the machine. Ask of every machine what the player needs: two rows with its own font, nothing cut, the same rows whichever tab is selected. If you want the wider letters too, measure them against a fixed width, not on top of the machine's font. No change of the page is needed.
 
 ## Small points of the second look (no answer needed)
 
