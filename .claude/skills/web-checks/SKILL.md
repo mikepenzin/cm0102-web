@@ -7,7 +7,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, early-check.mjs, careers-check.mjs, careers-account-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -27,6 +27,7 @@ lines and the last line ("… check: all ok").
 | review-check.mjs | ~1 min | Season review (review.js, career.js), the Saved games row and its ⋯ menu (saves.js, setspanel.js) |
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
+| notkept-check.mjs | ~1 min | notkept.js, the storing of the saves in loader.js (sync, storeEverything, leaveStored, the watcher), the start with site data blocked |
 | whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |
 | myreports-check.mjs | ~30 s | myreports.js, Your reports in Help, `/api/report/mine` |
@@ -36,6 +37,8 @@ lines and the last line ("… check: all ok").
 | phonehost-check.mjs | ~2 min | hosting from a phone (phonehost.js, onlineui.js, online.js wake): an emulated iPhone and Android phone away for a minute (`PHONE_AWAY_MS` shortens it) |
 | invitecard-check.mjs | ~1 min | the host's invite card (onlineui.js: the card, Copy link, Share, Invite in the bar), on a laptop and an iPhone 15 |
 | app-check.mjs | ~30 s | the Angular screens (appscreens.js, web/app), the keys of a dialog (keyboard.js), the screens' background copy (loader.js, sw.js); build first: `node web/build-app.mjs --check` |
+| careers-check.mjs | ~30 s | the Career diary (diarybook.js, web/app/src/careers), Season review's opening on a season; build first: `node web/build-app.mjs --check` |
+| careers-account-check.mjs | ~20 s | the Career diary in the account (diarybook.js sync, careers.mjs), Delete account (server.mjs deletionSteps, account.js); the same build first |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill) |
 | screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label |
 

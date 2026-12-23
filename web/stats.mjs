@@ -378,9 +378,10 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     rollDay(t);
     const id = user ? `g:${user.sub}` : `a:${anon}`;
     const r = {
-      // No name of a save or a data set (redact.js), also from a page of before the page took them out itself.
-      at: new Date(t).toISOString(), id, message: withoutNames([text(body.message, 500)])[0], engine: text(body.engine, 40), browser: browserOf(ua),
-      where: text(body.where, 200), log: withoutNames((Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400))),
+      // No name of a save or a data set (redact.js), also from a page of before the page took them out itself;
+      // before the cut, which would leave the beginning of a name (review C405).
+      at: new Date(t).toISOString(), id, message: withoutNames([text(body.message, 2000)])[0].slice(0, 500), engine: text(body.engine, 40), browser: browserOf(ua),
+      where: text(body.where, 200), log: withoutNames((Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 2000))).map((l) => l.slice(0, 400)),
       ...(user && validSaveName(body.play) ? { play: body.play } : {}), ...releaseIn(body, body.where), ...tagged,   // play: an account's only (review C40)
     };
     const counted = () => {
@@ -649,6 +650,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const buf = await store.get(key);
     if (!buf) return null;
     const { token, ...r } = JSON.parse(buf.toString());
+    // An automatic report stored before a pattern of redact.js was there is shown without the names too.
+    if (!r.sent) { r.message = withoutNames([r.message ?? ''])[0]; if (Array.isArray(r.log)) r.log = withoutNames(r.log); }
     if (r.save?.done && store.presign) r.saveUrl = store.presign('GET', r.save.key, { expires: 3600 }).url;
     return r;
   }
@@ -887,6 +890,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const [st, hist, records, versions, ans] = await Promise.all([fresh ? statesFile.fresh() : statesFile.read(), fresh ? historyFile.fresh() : historyFile.read(), fresh ? causesFile.fresh() : causesFile.read(), versionsFile.read(), answers(fresh)]);
     const chrome = crashOfStops(data.reports ?? []);
     const rows = (data.reports ?? []).map(({ cause, ...r }) => {
+      if (!r.sent) r.message = withoutNames([r.message ?? ''])[0];       // as reportFile shows it
       const c = cause ?? (({ needsLog, ...x }) => ({ ...x, waiting: true }))(causeOf(r));      // its file is read by a later request
       const { own, past } = ownState(Object.hasOwn(st, r.key) ? st[r.key] : null, Object.hasOwn(hist, r.key) ? hist[r.key] : []), record = c.known && Object.hasOwn(records, c.id) ? records[c.id] : null;
       return { ...r, cause: c, ...reportState(r, own, record, versions), ...(past.length ? { past } : {}), ...(ans[r.key] ? { answer: ans[r.key] } : {}),

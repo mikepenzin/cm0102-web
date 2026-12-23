@@ -10,7 +10,7 @@
 // No i18n import (errors carry key and vars, as savedit.js), and nothing of the page: it runs in diaryworker.js too.
 import { SaveFile, STAFF_SIZE as STAFF, NAME_SIZE as NAME, CLUB_SIZE as CLUB, tablesOf } from './savedit.js';
 import { FEW_GOALS, keyOf, resultKey, seasonMark } from './diary.js';
-import { at, finalOf, firstSeason, isFinal, kindsOf, NATIONS, ordinal, placeSeasons, playedOf, runsOf, SEASON_DAY, seasonsOf, tablesFor, titleByMatches, titleOf, titleYear } from './seasonrules.js';
+import { at, finalOf, firstSeason, isFinal, kindsOf, NATIONS, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonsOf, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch } from './seasonrules.js';
 
 const PIECE = 1 << 20;
 const COMP = 0x6b, HIST = 0x1a, FIXTURE = 0x4f, NONPLAYER = 0x44, MANAGER_RECORD = 0xd2;
@@ -297,6 +297,7 @@ export class SaveReader {
     await this.finished();
     const all = this.humans.flatMap((p) => p.seasons), want = new Map();      // league and season -> the rows of its table
     for (const [comp, y] of tablesFor(all)) want.set(comp * 65536 + y, [[], []]);
+    const tabled = new Map(all.map((s) => [s.comp, new Set()]));      // league -> the seasons it has a table of
     let start = Infinity;
     if (want.size) {
       const index = await this.whole('club history.dat'), iv = dvOf(index), clubs = Math.max(0, Math.min(iv.getInt32(0, true), Math.floor((index.length - 4 + 8) / 16)));
@@ -306,6 +307,7 @@ export class SaveReader {
       if (this.file.has('club league history.tmp')) await follow(this.file, 'club league history.tmp', { step: LEAGUE_NODE, nextAt: 0x15, heads, lasts, guard: 1000, how: this.how }, (c, dv, b, o) => {
         const y = dv.getInt16(o + 4, true), rows = want.get(dv.getInt32(o, true) * 65536 + y)?.find((t) => !t.some((r) => r.club === c));
         start = Math.min(start, y);
+        tabled.get(dv.getInt32(o, true))?.add(y);
         if (rows) {
           rows.push({ pos: dv.getInt8(o + 6) + 1, club: c, p: b[o + 0x0b], w: b[o + 0x0c], d: b[o + 0x0d], l: b[o + 0x0e],
             gf: dv.getInt16(o + 0x0f, true), ga: dv.getInt16(o + 0x11, true), pts: dv.getInt16(o + 0x13, true) });
@@ -313,13 +315,13 @@ export class SaveReader {
       });
     }
     start = this.start = firstSeason(start, all, this.g);                    // older titles are the database's
-    const mine = new Set(all.map((s) => s.club)), titles = new Map(all.map((s) => [s.comp, new Map()]));    // league -> year -> its titles, any club's
+    const mine = new Set(all.map((s) => s.club)), titles = new Map(all.map((s) => [s.comp, []]));    // league -> its titles, any club's
     this.rowsWon = [];
     if (mine.size) {
       await this.rows(this.need('club_comp_history.dat'), HIST, (dv, _, o) => {
-        const comp = dv.getInt32(o + 4, true), year = dv.getUint16(o + 8, true), first = dv.getInt32(o + 0x0a, true), second = dv.getInt32(o + 0x0e, true), of = titles.get(comp);
-        if (of) of.set(year, [...(of.get(year) ?? []), { first, second }]);
-        if (mine.has(first) || mine.has(second)) this.rowsWon.push({ comp, year, first, second });
+        const comp = dv.getInt32(o + 4, true), year = dv.getUint16(o + 8, true), first = dv.getInt32(o + 0x0a, true), second = dv.getInt32(o + 0x0e, true), row = { comp, year, first, second };
+        titles.get(comp)?.push(row);
+        if (mine.has(first) || mine.has(second)) this.rowsWon.push(row);
       });
     }
     for (const p of this.humans) {
@@ -328,11 +330,12 @@ export class SaveReader {
         s.key = keyOf(s.y, s.mark);
         return !s.doubtful && list.findIndex((x) => x.key === s.key) === i;
       });
+      putTitled(p.seasons, (comp) => tabled.get(comp), (comp) => titles.get(comp), start);
       for (const s of p.seasons) {
-        const row = s.row, won = titles.get(s.comp).get(titleYear(s)) ?? [], title = won.find((x) => x.first === s.club);
+        const row = s.row, won = titles.get(s.comp).filter((x) => x.year === titleYear(s)), title = won.find((x) => x.first === s.club);
         s.lg = row ? [s.played, row.w, row.d, row.l, row.gf, row.ga, row.pts] : null;
-        const { ours = false, doubt = false, sole } = title ? titleOf(s, title, won, start, this.g) : {};
-        Object.assign(s, { champ: ours, doubt, sole });
+        const { ours = false, doubt = false, rivals = [] } = title ? titleOf(s, title, won, start, this.g) : {};
+        Object.assign(s, { champ: ours, doubt, rivals });
         // The season's players' records hold both halves: all the goals they can add up to, and when they are put away.
         s.goals = s.both((x) => x.gf); s.games = s.both(playedOf);
         s.late = s.fin[0] === s.y && !s.spring && s.y <= start ? at(s.y + 1, SEASON_DAY) : s.ends;     // perhaps a half
@@ -362,6 +365,7 @@ export class SaveReader {
       a?.push(m);
       if (b !== a) b?.push(m);
     }, this.how);
+    for (const p of this.humans) toLastMatch(p.seasons, (s) => own.get(s.club).filter((m) => m.comp === s.comp));
   }
 
   isFinal(m) { return isFinal(m, this.early.get(m.comp) ?? []); }
@@ -372,7 +376,7 @@ export class SaveReader {
   // The database has the winners of the year the game begins in too, from before its first match (C262): a row of that
   // year counts only with its final, and is the database's without one.
   placed(club) {
-    const mine = this.humans.flatMap((p) => p.seasons).filter((s) => s.club === club), leagues = new Set(mine.flatMap((s) => (s.half || s.fin[0] > s.y ? [s.y, s.y + 1] : [s.y]).map((y) => `${s.comp}|${y}`)));
+    const mine = this.humans.flatMap((p) => p.seasons).filter((s) => s.club === club), leagues = new Set(mine.flatMap((s) => (s.half || s.fin[0] > s.y ? [s.y, s.y + 1] : [s.y, titleYear(s)]).map((y) => `${s.comp}|${y}`)));
     const years = new Set(mine.flatMap((s) => [Math.floor(s.from / 1000), Math.floor((s.to - 1) / 1000)])), runs = new Map(), out = [];
     for (const comp of new Set(this.matches.get(club).map((m) => m.comp))) runs.set(comp, runsOf(this.matches.get(club).filter((m) => m.comp === comp)));
     for (const r of this.rowsWon) {
@@ -398,7 +402,7 @@ export class SaveReader {
         const home = m.home === s.club;
         return { ...m, us: home ? m.hg : m.ag, them: home ? m.ag : m.hg, atHome: home, other: home ? m.away : m.home };
       });
-      if (s.doubt && titleByMatches(s, s.sole, this.matches.get(s.club), (m) => this.isFinal(m))) { s.champ = true; s.doubt = false; }
+      if (s.doubt && titleByMatches(s, s.rivals, this.matches.get(s.club), (m) => this.isFinal(m))) { s.champ = true; s.doubt = false; }
       const by = (sign) => mine.filter((m) => (m.us - m.them) * sign > 0).sort((a, b) => sign * ((b.us - b.them) - (a.us - a.them)) || (sign > 0 ? b.us - a.us : b.them - a.them) || a.at - b.at)[0];
       games.set(s, [by(1), by(-1)]);
       const got = cache.get(s.club).filter((t) => t.at >= s.from && t.at < s.to), name = (c) => [c, this.comps.get(c) ?? ''];

@@ -179,6 +179,10 @@ if(NOT WIN32)
         src/recomp_rt/win/fitness_keepers.c)
     target_include_directories(match_rules_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME match_rules COMMAND match_rules_test)
+    # Substitutes (rule option): which competition gets which counts.
+    add_executable(substitutes_rule_test tests/rules/test_substitutes_rule.c src/recomp_rt/win/substitutes_rule.c)
+    target_include_directories(substitutes_rule_test PRIVATE src/recomp_rt/win)
+    add_test(NAME substitutes_rule COMMAND substitutes_rule_test)
     # No foreign player limits (0.8.0 slice 7): the calls it acts on.
     add_executable(foreign_limits_test tests/rules/test_foreign_limits.c)
     target_include_directories(foreign_limits_test PRIVATE src/recomp_rt/win)
@@ -842,6 +846,14 @@ if(NOT WIN32)
     target_link_options(season_lng_load_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_lng_load COMMAND season_lng_load_test)
+    # A league's dates at the end of the heap (usa_mls..cpp 95 in a new game). Not position independent: with symbols
+    # left unresolved some loaders refuse the other form ("unexpected PLT reloc type").
+    add_executable(season_dates_at_top_test tests/seasons/test_season_dates_at_top.c src/recomp_rt/win/season_sizes.c
+        src/recomp_rt/win/season_template.c)
+    target_include_directories(season_dates_at_top_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_dates_at_top_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_dates_at_top COMMAND season_dates_at_top_test)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
