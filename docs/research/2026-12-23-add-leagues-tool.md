@@ -56,10 +56,14 @@ Refused, with a reason and no file:
 
 - A career whose start season or first day is not of 2001, and one with changing rules from 1 July 2002 on. A new game makes the clubs and
   league sizes of such a season for the nations it starts with, so an added Serie A had the 18 clubs of 2001 in 2005.
-- Nations with a calendar-year season (Finland, Japan, Norway, Russia, South Korea, Sweden, United States) after 2001: their
-  constructors take the year of the career's first day (0xdd6eca, for example 0x83816f) and would play years behind.
-- The United States from 26 July 2001: the MLS All-Star teams get their players on one day only (0x90a900), and after it the
-  match stops the game (0x90d4c1). Saves of 25 and 28 July played through; 31 July, December and June stopped.
+- Nations with a calendar-year season (Brazil, Finland, Japan, Norway, Russia, South Korea, Sweden) from 1 August of the
+  first year on. Their constructors take the year of the career's first day (0xdd6eca, for example 0x83816f), and the game
+  puts all matches between today and the end of that season. **Corrected on 23 December:** this rule allowed them until
+  December 2001, because the test games played on with no error; the matches themselves (`check_fixtures.py`) show Norway,
+  Russia, South Korea and Sweden right on 25 July, and 24 to 28 matches of a club in a week on 11 December.
+- The United States. Added on 25 July 2001, clubs play up to 10 matches in a week, some two on a day; from 26 July the MLS
+  All-Star match also stops the game (0x90a900, 0x90d4c1). It was allowed before 26 July until this correction.
+- Argentina and France in November and December (right on 20 October), and the Republic of Ireland from 2003.
 
 - A damaged save: every part that is read must have the size that `index.dat` counts for it, `general.dat` 4,007 + 79 for
   each person + 10 for each team, `awards.dat` and `discipline.dat` (writer 0x555dd0) must end to the byte. The game stops at

@@ -56,7 +56,7 @@ past the end of a block.
 | Brazil: the game stops on a history list | `check_lists.py` |
 | Belgium, Croatia: an error box; in every other save, added players silently shared season figures with the career's own | `check_lists.py`, bad-write engine |
 | National teams in the job lists not moved (seen in one career of 14; the builder now stops on any mismatch) | `national_ids.py` |
-| **Nine nations with a wrecked season** (up to 44 matches of a club in a week): seven played on with no error, the United States stopped after a day, Norway after four months | `check_fixtures.py` |
+| **Nine nations with a wrecked season** (up to 44 matches of a club in a week): seven played on with no error, the United States stopped after a day, Norway after four months. Stage 1's rule let some of them in too, until December 2001; both ways now refuse them | `check_fixtures.py` |
 
 ## Nations
 

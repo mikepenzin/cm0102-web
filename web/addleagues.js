@@ -19,13 +19,22 @@ export const MIN_SQUAD = 11;
 const TODAY = 3944, FIRST_DAY = 3965;     // general.dat: the date of the game and of its first day (day of the year, year)
 const PEOPLE = 4003, PERSON = 79, PER_TEAM = 10;   // and at its end the count of people, 79 bytes for each, 6 and 4 for each team
 
-// Nations whose season is a calendar year: their first season is that of the career's first day (0xdd6eca, for example
-// 0x83816f), not of today, so from the next year on they would play years behind the others.
-const CALENDAR_YEAR = ['Finland', 'Japan', 'Norway', 'Russia', 'South Korea', 'Sweden', 'United States'];
-const JULY = 181;                         // 1 July as a day of the year, from 0 (the game's dates)
-// 26 July: the MLS All-Star teams get their players on one day only, a set weekday nearest to it (0x90a900; 28 July in
-// 2001). Added after it, the match comes with two empty teams and stops the game (0x90d4c1).
-const ALL_STARS = 206;
+const JULY = 181, AUGUST = 212, NOVEMBER = 304;   // the first of the month as a day of the year, from 0 (the game's dates)
+
+// An added nation's matches are all put between today and the end of its season; with too few days a club plays twice on a
+// day. The dates were measured on test saves (tools/research/merge_leagues/check_fixtures.py), the last good and the first
+// bad one in the test. A season that is a calendar year is that of the career's first day (0xdd6eca, for example 0x83816f),
+// not of today, so in a later year it is long over.
+const CALENDAR_YEAR = ['Brazil', 'Finland', 'Japan', 'Norway', 'Russia', 'South Korea', 'Sweden'];
+export function dateAgainst(name, today, first) {
+  // Its season ends in September, and its All-Star teams get their players on one day of July only (0x90a900): added after
+  // it, the match comes with two empty teams and stops the game (0x90d4c1).
+  if (name === 'United States') return 'the leagues of {nation} cannot be added to a career';
+  if (CALENDAR_YEAR.includes(name) && (today.year !== first.year || today.day >= AUGUST)) return 'the leagues of {nation} can be added only before 1 August of the first year of a career';
+  if (name === 'Republic of Ireland' && today.year >= 2003) return 'the leagues of {nation} can be added only before 2003';   // from then on a calendar year too
+  if ((name === 'Argentina' || name === 'France') && today.day >= NOVEMBER) return 'the leagues of {nation} cannot be added in November and December';
+  return null;
+}
 
 // Divisions that the game plays as one, [the joined one, its parts]. Their constructors join them in a season of 2001
 // only (Belgium 0x4224ec, Germany 0x5db23e) and keep the old division at club +0x60. A nation's first season is in the
@@ -331,13 +340,13 @@ function reasonAgainst({ nations, squad, clubs, today, first, season, source }, 
   const start = season.start !== DATA_SEASON ? season.start : first.year;
   // source: a new game that the nation's clubs and people come from, { year: its start, sizes: Map(division: clubs) }. A load
   // makes an added nation in the season of the year of the save's date (0x832682), so a source of that year has its clubs and
-  // league sizes, a nation that plays by the calendar year included.
+  // league sizes. The dates hold for it all the same.
   const sameSeason = source?.year === today.year;
   if (!sameSeason && start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: start });
   if (!sameSeason && season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
     return fail('leagues can be added to a career with changing rules only in its first season', vars);
-  if (!sameSeason && CALENDAR_YEAR.includes(name) && today.year !== first.year) return fail('the leagues of {nation} can be added only in the first year of a career', vars);
-  if (!sameSeason && name === 'United States' && today.day >= ALL_STARS) return fail('the leagues of {nation} can be added only before 26 July of the first year', vars);
+  const date = dateAgainst(name, today, first);
+  if (date) return fail(date, vars);
   const dv = dvOf(clubs), rows = [];
   for (let at = 0; at + CLUB_SIZE <= clubs.length; at += CLUB_SIZE)
     rows.push({ id: at / CLUB_SIZE, nation: dv.getInt32(at + CLUB_NATION, true), now: dv.getInt32(at + CLUB_DIVISION, true), last: dv.getInt32(at + LAST_DIVISION, true) });
