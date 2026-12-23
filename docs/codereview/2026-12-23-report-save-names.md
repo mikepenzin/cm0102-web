@@ -42,7 +42,7 @@ report's body with each line, the server's second pass, a line cut in the name, 
 
 ### Reviewer, 4a663b31: Fixed
 Read against every line that the engine writes in net_lobby.c, invite.c, savename.c and play.c. Run: 200,000 made-up lines in these nine shapes, with names that hold quotes, ": ", ", version ", brackets and "(2 times in a row)": no name is left.
-Cut somewhere in the middle as well, about 1 in 100 leaves a piece, only for names that imitate the line's own end; the page cuts at 2000 characters before the names go, so that does not come up.
+Cut somewhere in the middle as well, about 1 in 55 leaves a piece, only for names that imitate the line's own end; the page cuts at 2000 characters before the names go, so that does not come up.
 The cause of a report is the same with and without the names (three kinds tried).
 
 ## C404: "save name suggested" gives a save's name without ".sav"
