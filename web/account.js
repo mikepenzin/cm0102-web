@@ -149,6 +149,10 @@ const isTheSame = (c, v) => {
 // cut before both versions went up) is not brought down again: the save here goes up over it (docs/research/
 // 2026-12-06-cloud-save-copies.md: each cut sync made one more "(other device) (2)").
 //
+// older (state, and in its sending): the version this browser's storage still had when a newer one went up from the tab's
+// memory (no room for both: vault.js persist). When that older one is the save here, the tab closed before the newer one
+// was stored: it is no change, and the cloud's comes down over it, never the older one up over the cloud's.
+//
 // A cloud save of a newer release (newer: made on the Club Legends preview, preview.mjs) is never brought here and never
 // sent over: the engine here would read it wrong. A save here of the same name that changed (the game played here) is
 // set aside before the game starts (replace): renamed "<name> (main site).sav" and sent under that name ('aside'), so
@@ -160,7 +164,8 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
   const record = (etag, l, sha = l.sha) => (sha ? { etag, size: l.size, mtime: l.mtime, sha } : { etag, size: l.size, mtime: l.mtime });
   for (const name of new Set([...local.keys(), ...cloud.keys(), ...Object.keys(state)])) {
     const l = local.get(name), c = cloud.get(name), e = state[name];
-    const localChanged = Boolean(l) && (!e || e.size !== l.size || e.mtime !== l.mtime);
+    const isHere = (v) => Boolean(l && v) && v.size === l.size && v.mtime === l.mtime;
+    const wentBack = isHere(e?.older), localChanged = Boolean(l) && !isHere(e) && !wentBack;
     const isCopyOf = (v) => isTheSame(c, v);
     // The cloud's version already kept here as one of this save's "… (other device)" copies.
     const keptAs = () => [...local].find(([n, v]) => isOtherDeviceName(n, name) && isCopyOf(v))?.[0] ?? null;
@@ -200,6 +205,10 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
     if (resent) settle[name] = { ...e, etag: c.etag };
     const cloudChanged = c.etag !== e.etag && !resent;
     if (cloudChanged && isCopyOf(l)) { settle[name] = record(c.etag, l, l.sha ?? c.sha); continue; }
+    if (wentBack || (cloudChanged && isCopyOf(e.sending) && isHere(e.sending.older))) {
+      if (replace) jobs.push({ do: 'down', name, why: 'this device sent it from memory, and its storage has the version before' });
+      continue;
+    }
     if (cloudChanged && isCopyOf(e.sending)) {                    // this device's upload; the save here changed since
       jobs.push({ do: 'up', name, base: c.etag, why: 'changed here since this device sent the cloud\'s copy' });
       continue;
@@ -377,8 +386,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   }
 
   async function up(name, base, signal, over = false) {
-    await storedFirst(FS, `${SAVE_DIR}/${name}`);              // a save just written: read the stored copy, not memory
-    const before = stat(name);
+    const older = await storedFirst(FS, `${SAVE_DIR}/${name}`);   // a save just written: read the stored copy, not memory
+    const its = older ? { older } : {}, before = { ...stat(name), ...its };   // older: the storage could not take this one (planSync)
     const known = printOf(name, before);                        // its fingerprint, when this version's is known
     let bytes = readBlobNow(FS, `${SAVE_DIR}/${name}`);       // with the stat above: the same version of the file
     if (bytes instanceof Promise) bytes = await bytes;          // a placeholder: from the browser's storage
@@ -389,7 +398,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     }
     // The version going up, kept before it goes: if the tab closes after the store took it but before its answer came, the
     // next start knows the cloud's copy for this device's own (planSync), not another device's.
-    state.saves[name] = { ...(state.saves[name] ?? {}), sending: { size: rawSize, mtime: before.mtime } };
+    state.saves[name] = { ...(state.saves[name] ?? {}), sending: { size: rawSize, mtime: before.mtime, ...its } };
     keep();
     // Its fingerprint in a worker while it is packed (the game does not wait for either); it goes with it as metadata.
     const blob = new Blob([bytes]);
@@ -400,7 +409,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       const sha = (await printing) ?? null;
       if (sha) {
         remember(name, before, sha);
-        state.saves[name] = { ...state.saves[name], sending: { size: rawSize, mtime: before.mtime, sha } };
+        state.saves[name] = { ...state.saves[name], sending: { size: rawSize, mtime: before.mtime, sha, ...its } };
         keep();
       }
       return await send(name, base, signal, before, body, rawSize, sha, over);
@@ -413,7 +422,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     }
     // This version is in the cloud under etag.
     const settled = (etag, replaced) => {
-      state.saves[name] = { etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...(sha ? { sha } : {}) };
+      state.saves[name] = { etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...(sha ? { sha } : {}), ...(before.older ? { older: before.older } : {}) };
       // The cloud's was another device's, and an earlier one: the server kept it (one of before says nothing, and no line then).
       if (replaced) {
         if (replaced.at) replacedOnes = [{ name, at: replaced.at, saved: replaced.saved }, ...replacedOnes];

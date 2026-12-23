@@ -882,6 +882,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // Whether the storage has a version of the file that is not the file as it is now: the one before (the page says so
   // when the new one did not get there).
   const hasOlder = (path) => { const node = lookup(path); return Boolean(node) && !stores(path) && mine.has(path) && !unreadable.has(path); };
+  // Its size and time ({ size, mtime }), or null: the cloud sync must know it from the file as it is now (account.js planSync).
+  const older = async (path) => { const r = hasOlder(path) ? await get(path) : null; return r ? { size: r.size, mtime: +new Date(r.mtime) } : null; };
 
   // The records the browser can no longer read: { key, size, mtime, why } each.
   const unreadableList = () => [...unreadable.values()];
@@ -917,7 +919,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     get exports() { return exportsOf; },
     stop,
     set active(on) { active = Boolean(on); },
-    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, bytes, view, blob, owns, stores, records,
+    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
     openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },

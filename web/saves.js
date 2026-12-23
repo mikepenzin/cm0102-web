@@ -434,13 +434,15 @@ export async function readBlob(FS, path) { return vaultRef ? vaultRef.blob(path)
 // A save the game has just written (in memory, not yet in the vault): the vault stores it now, and the reader then
 // takes the stored copy. The cloud upload once read it at once, while the vault was storing it: a Blob of the whole
 // file made from memory, a third copy of the save in the tab beside the file and the vault's (an iPhone closed the tab
-// after a save, 21 November 2026). Without the vault, or when the store fails, the reader takes it from memory as before.
+// after a save, 21 November 2026). Without the vault, or when the store fails, the reader takes it from memory as before;
+// then gives { size, mtime } of the version before, when the storage still has that one (vault.js older), else null.
 export async function storedFirst(FS, path) {
-  if (!vaultRef?.active) return;
+  if (!vaultRef?.active) return null;
   let node = null;
-  try { node = FS.lookupPath(path).node; } catch { return; }
-  if (isAway(node)) return;
+  try { node = FS.lookupPath(path).node; } catch { return null; }
+  if (isAway(node)) return null;
   try { await vaultRef.persist({ force: true }); } catch { /* it stays in memory: read from there */ }
+  return (await vaultRef.older?.(path).catch(() => null)) ?? null;
 }
 
 // The save's stored copy, a Blob read from the browser's disk (one still in the engine's memory is stored first), or null:

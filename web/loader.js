@@ -1810,7 +1810,7 @@ function drawNotKept() {
   const rows = keeper.list(), card = $('notkept-card');
   if (rows.length) log(`page: ${rows.length} saves are not in the browser's storage (${rows[0].why})`);
   showNotKept(rows.length > 0 && notKeptClosed !== keeper.key());
-  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row"><button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
+  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row">${vault?.active && rows[0].why !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
   for (const el of document.querySelectorAll('[data-saves-line]')) el.textContent = savesLine();
   markSavesButton();
   if (cloud) drawPaused();
@@ -1828,6 +1828,7 @@ const savesLineHtml = () => `<span data-saves-line>${esc(savesLine())}</span>`;
 document.addEventListener('click', (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (el?.closest('[data-notkept-close]')) { notKeptClosed = keeper.key(); drawNotKept(); return; }
+  if (el?.closest('[data-notkept-room]')) { $('saves-open').click(); return; }      // what the saves take, each with its Delete
   const name = el?.closest('[data-notkept-download]')?.dataset.notkeptDownload;
   if (!name) return;
   downloadSave(window.Module.FS, { name, path: `${SAVE_DIR}/${name}` }).then(() => keeper.downloaded(name), (err) => {

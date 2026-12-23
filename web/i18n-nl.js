@@ -2199,4 +2199,5 @@ export default {
   "The Scout's list as a file for Excel and other spreadsheets.": "De lijst van de Scout als bestand voor Excel en andere spreadsheets.",
   "value {value}, wage not known": "waarde {value}, salaris niet bekend",
   "The version before it is still in this browser.": "De versie daarvoor staat nog in deze browser.",
+  "Make room": "Ruimte maken",
 };

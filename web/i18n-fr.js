@@ -2199,4 +2199,5 @@ export default {
   "The Scout's list as a file for Excel and other spreadsheets.": "La liste du Recruteur dans un fichier pour Excel et d'autres tableurs.",
   "value {value}, wage not known": "valeur {value}, salaire inconnu",
   "The version before it is still in this browser.": "La version précédente est toujours dans ce navigateur.",
+  "Make room": "Libérer de la place",
 };

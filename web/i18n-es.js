@@ -2199,4 +2199,5 @@ export default {
   "The Scout's list as a file for Excel and other spreadsheets.": "La lista del Ojeador en un archivo para Excel y otras hojas de cálculo.",
   "value {value}, wage not known": "valor {value}, sueldo desconocido",
   "The version before it is still in this browser.": "La versión anterior sigue en este navegador.",
+  "Make room": "Hacer sitio",
 };

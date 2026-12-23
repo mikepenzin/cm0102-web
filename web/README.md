@@ -322,7 +322,11 @@ save (`dropped`). With older copies on, the records of the renamed files move to
 the first save after a start wrote the save's record over the newest older copy's. A page that closes or is hidden starts
 one more round; whether it ends or not, the storage has one whole version.
 Where the storage has no room for both versions, the old one stays, the new one is tried again at every round, and the
-card says that the version before it is still in this browser. Taking the old one out first, held in memory, was tried: on
+card says that the version before it is still in this browser, with a Download, and **Make room**, which opens Saved games
+(the sizes, and Delete); once it is stored the page says so. With Cloud Saves the new version goes up from the tab's
+memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
+planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
+changed here and went up over the newer game in the cloud. Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
 and WebKit in `.github/workflows/vault-browsers.yml`.
