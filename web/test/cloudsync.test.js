@@ -4,7 +4,8 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { fakeSaveBytes } from './fakes.mjs';
-import { createCloudSync } from '../account.js';
+import { createCloudSync, planSync } from '../account.js';
+import { useVault } from '../saves.js';
 import { memFS } from './memfs.mjs';
 
 const S1 = '1'.repeat(64), S2 = '2'.repeat(64);
@@ -354,4 +355,41 @@ test('remove(name) sends a plain DELETE; remove(name, { deleted: true }) asks fo
   await sync.remove('A b.sav');
   await sync.remove('A b.sav', { deleted: true });
   assert.deepEqual(sent.filter((x) => x.startsWith('DELETE')), ['DELETE /api/saves/A%20b.sav', 'DELETE /api/saves/A%20b.sav?deleted=1']);
+});
+
+// A browser with no room for a save's new version keeps the one before it (vault.js persist, review C292); the new one goes
+// to the cloud from the tab's memory. The next start finds the old one here: it once counted as "changed here" and went
+// up over the newer game in the cloud.
+test('a save that went up from memory: the older version left in the browser never goes up over it, it is replaced by it', async () => {
+  const L = (size, mtime) => new Map([['X.sav', { size, mtime }]]), C = (etag, rawSize, saved) => new Map([['X.sav', { etag, rawSize, saved }]]);
+  const older = { size: 10, mtime: 100 }, went = { etag: '"2"', size: 20, mtime: 200, older }, cut = { etag: '"0"', size: 5, mtime: 50, sending: { size: 20, mtime: 200, older } };
+  const plan = (l, c, e, replace = true) => planSync(l, c, { 'X.sav': e }, { replace }).jobs.map((j) => `${j.do} ${j.base ?? ''}`.trim()).join();
+  assert.equal(plan(L(10, 100), C('"2"', 20, 200), went), 'down', 'the cloud has the version this tab sent');
+  assert.equal(plan(L(10, 100), C('"2"', 20, 200), went, false), '', 'not while the game runs');
+  assert.equal(plan(L(10, 100), C('"3"', 30, 300), went), 'down', 'another device played on from it');
+  assert.equal(plan(L(10, 100), C('"2"', 20, 200), cut), 'down', 'the tab closed before the answer came');
+  assert.equal(plan(L(10, 100), C('"0"', 5, 50), cut), 'up "0"', 'the upload never arrived: the one here is the later');
+  assert.equal(plan(L(20, 200), C('"2"', 20, 200), went), '', 'it was stored here after all');
+  assert.equal(plan(L(30, 400), C('"2"', 20, 200), went), 'up "2"', 'and played on');
+  assert.deepEqual(planSync(L(10, 100), new Map(), { 'X.sav': went }).jobs, [], 'deleted on another device: the older one does not go up');
+});
+
+test('the page records which version its storage still holds while it sends one from memory', async () => {
+  const v1 = fakeSaveBytes(50), v2 = fakeSaveBytes(51), FS = memFS();
+  FS.writeFile('/user/Career.sav', v2); FS.utime('/user/Career.sav', 7000, 7000);
+  const cloud = [{ name: 'Career.sav', etag: '"E1"', rawSize: v1.length, saved: 1000, sha: S1 }];
+  standIn(cloud, { bytes: v2, saved: 7000 });
+  FS.writeFile('/user/.cloud-sync.json', JSON.stringify({ account: 'a@example.com', store: 's1', saves: { 'Career.sav': { etag: '"E1"', size: v1.length, mtime: 1000 } } }));
+  useVault({ active: true, persist: async () => { throw new DOMException('no room', 'QuotaExceededError'); }, older: async () => ({ size: v1.length, mtime: 1000 }) });
+  const make = () => createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+  try {
+    assert.deepEqual((await make().run({ replace: false })).map((j) => j.do), ['up']);
+  } finally { useVault(null); }
+  assert.equal(puts.length, 1);
+  // The next start: the folder has the version before again.
+  FS.writeFile('/user/Career.sav', v1); FS.utime('/user/Career.sav', 1000, 1000);
+  standIn([{ name: 'Career.sav', etag: '"E3"', rawSize: v2.length, saved: 7000 }], { bytes: v2, saved: 7000 });
+  assert.deepEqual((await make().run({ replace: true })).map((j) => j.do), ['down']);
+  assert.equal(puts.length, 1, 'nothing more went up');
+  assert.deepEqual([...FS.readFile('/user/Career.sav')], [...v2], 'the newer game is here again');
 });

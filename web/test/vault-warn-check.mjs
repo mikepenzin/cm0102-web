@@ -1,5 +1,5 @@
-// The page's words when the vault could not store a save (loader.js vaultRound; review C292): once for each such save, and
-// whether the version before it is still in this browser. The stand-in engine has no reads to hook, so the page's own
+// The card of a save that the vault could not store (loader.js drawNotKept, notkept.js; review C292): what it says, its
+// buttons, whether the version before is still in this browser, and the browser's question before the tab is left. The stand-in engine has no reads to hook, so the page's own
 // vault is marked active and its rounds are made to fail (what the storage then holds: vault-keep-check.cjs).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/vault-warn-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
@@ -28,18 +28,31 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     v.hasOlder = (path) => window.__older && path === '/user/Known.sav';
     v.persist = async () => { throw new DOMException('no room', 'QuotaExceededError'); };
   });
-  const said = () => p.evaluate(() => window.__toasts.filter((x) => /did not reach/.test(x)));
+  const CARD = '#notkept-card', card = () => p.locator(CARD).innerText();
   const save = (name, n) => p.evaluate(([nm, b]) => window.Module.FS.writeFile(`/user/${nm}`, new Uint8Array(70000).fill(b)), [name, n]);
-  await save('First.sav', 1); await p.waitForTimeout(7000);
-  const one = await said();
-  check('a first save that found no room: told once, nothing of a version before', one.length === 1 && /is full\. It stays in this tab/.test(one[0]) && !/version before/.test(one[0]), one.join(' | '));
+  const ONLY = 'it is only in this tab, and is lost when the tab closes or loads again', BEFORE = 'The version before it is still in this browser.';
+  await save('First.sav', 1);
+  await p.waitForSelector(`${CARD}:not([hidden])`, { timeout: 15000 }).catch(() => {});
+  const one = await card();
+  check('a first save that found no room: the card names it, with a Download, and says that it is only in this tab', one.includes('First.sav') && one.includes(ONLY) && one.includes('is full') && !one.includes(BEFORE), one.replace(/\s+/g, ' '));
+  check('its Download gives the file', await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('[data-notkept-download="First.sav"]')]).then(([d]) => d.suggestedFilename() === 'First.sav', () => false));
+  await p.click(`${CARD} [data-notkept-close]`);
+  await p.waitForTimeout(5000);
+  check('Close hides the card, and the next rounds leave it closed', await p.locator(CARD).isHidden());
   await p.evaluate(() => { window.__older = true; });
   await save('Known.sav', 2);
-  await p.waitForFunction(() => window.__toasts.filter((x) => /did not reach/.test(x)).length > 1, null, { timeout: 25000 }).catch(() => {});   // one toast at a time, 15 s each
-  await p.waitForTimeout(1500);
-  const two = await said();
-  check('a newer save over one that is stored: told again, with the version before', two.length === 2 && /The version before it is still in this browser\.$/.test(two[1]), two[1]);
+  await p.waitForSelector(`${CARD}:not([hidden])`, { timeout: 15000 }).catch(() => {});
+  const lines = await p.locator(`${CARD} li`).allInnerTexts();
+  check('a newer save over one that is stored: the card is back, and says that the version before is still here',
+    lines.some((l) => l.includes('Known.sav') && l.includes(BEFORE)) && lines.some((l) => l.includes('First.sav') && !l.includes(BEFORE)), lines.join(' | ').replace(/\s+/g, ' '));
   if (process.argv[2]) await p.screenshot({ path: join(process.argv[2], 'vault-warn-phone.png') });
+  const asked = await Promise.race([new Promise((ok) => p.once('dialog', (d) => { ok(d.type()); d.dismiss(); })), p.evaluate(() => { window.__fake = null; location.reload(); }).then(() => new Promise((ok) => setTimeout(() => ok('none'), 4000)))]);
+  check('the browser asks before the tab is left while a save waits', asked === 'beforeunload', asked);
+  await p.click(`${CARD} [data-notkept-room]`);
+  check('Make room opens Saved games', await p.locator('#saves[open]').count() === 1);
+  await p.evaluate(() => { const v = window.__vault; v.stores = () => true; v.persist = async () => ({ stored: 2, removed: 0 }); window.__toasts.length = 0; });
+  const said = await p.waitForFunction(() => window.__toasts.includes("Your saves are in this browser's storage again"), null, { timeout: 40000 }).then(() => true, () => false);
+  check('room again: the card goes, and the page says that the saves are stored', said && await p.locator(CARD).isHidden());
 } finally { await browser.close(); await site.close?.(); }
 console.log(failed ? 'vault warn check: FAILED' : 'vault warn check: all ok');
 process.exit(failed ? 1 : 0);

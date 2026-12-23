@@ -322,7 +322,12 @@ save (`dropped`). With older copies on, the records of the renamed files move to
 the first save after a start wrote the save's record over the newest older copy's. A page that closes or is hidden starts
 one more round; whether it ends or not, the storage has one whole version.
 Where the storage has no room for both versions, the old one stays, the new one is tried again at every round, and the
-page says so once for each such save, and that the version before it is still in this browser. Taking the old one out first, held in memory, was tried: on
+page says so in a card (`notkept.js`, loader.js drawNotKept): the save is only in this tab, a Download, whether the version
+before it is still in this browser, and **Make room**, which opens Saved games (the sizes, and Delete). The browser asks
+before the tab is left; once it is stored the page says so. With Cloud Saves the new version goes up from the tab's
+memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
+planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
+changed here and went up over the newer game in the cloud. Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
 and WebKit in `.github/workflows/vault-browsers.yml`.
@@ -2765,6 +2770,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   start from the browser's cache. Needs Playwright.
 - `NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs`: the version before of a save stays in the storage until the
   new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
+- `NODE_PATH=$(npm root -g) node web/test/vault-warn-check.mjs`: the card of a save that found no room: its text, Download,
+  Make room, Close, and the browser's question before the tab is left.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
