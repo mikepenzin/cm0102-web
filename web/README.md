@@ -1131,6 +1131,8 @@ refactor) fails its check, **where that check runs**:
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
   the browser checks in groups (page check, christmas, cloud and draw, two more); a new check goes into a group in the
   workflow's matrix.
+- **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
+  hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -1169,8 +1171,14 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
 | `history-appearances` | Settings, Patches row; the game: Player History's career list shows appearances as one number, or league only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases history` (start.sav after a holiday) |
 | `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
+| `compare-without-asking` | Settings, Patches row; the game: Compare Players in a player's Action menu sets him at once, without the question | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases compare` (start.sav) |
+| `attribute-display` | Settings, Patches row; the game: attributes as stars, or hidden, on every screen of the game that shows their numbers | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases attributes` (start.sav) |
+| `clear-future-line` | Settings, Patches row; the game: the Future line that names a team mate has no darker band | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases future` (start.sav) |
+| `more-offer-amounts` | Settings, Patches row; the game: the amounts of a bid go up to 175 million, and the Asking Price list has them too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases amounts` (start.sav) |
 | `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
+| `tactics-positions` | Settings, Patches row (group Game); the game: the tactics screen shows each player's position in every entry of its View menu | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/tactics_positions_run.py` ("the first eleven's positions on, none off"; start.sav) |
+| `middle-scores` | Settings, Patches row (group Game); the game: the two scores of a match screen side by side in the middle | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/middle_scores_run.py` ("the save after the match is the same on and off", and the away score's place in pictures; start.sav, to the first match) |
 | `squad-size-limit` | Settings, Patches row; the game: the Rules tab's row, and a squad of more than 50 at a human's club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_size_run.py` ("the squad screen lists every player, those of the extra slots too"; a new game at 75, filled to 70 by its test switch) |
 | `substitutes` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row, the bench and the substitutes used in the matches of a game started with it | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py substitutes` |
 | `european-squad-30` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row, the registration news in August and the screen it opens | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py squads` |
@@ -1848,7 +1856,12 @@ has a button in its this-game column, with the original's confirm. Not offered i
 
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
 finances, Your manager's attributes, Hidden attributes column, All jobs together (`all-jobs-together`), Chairmen's
-attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
+attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md),
+Compare without asking (`compare-without-asking`, docs/research/2026-12-22-patch-screens-1.md with the next three),
+Show attributes as (`attribute-display`: Numbers, Stars or Hidden),
+Clear Future line (`clear-future-line`),
+More offer amounts (`more-offer-amounts`, in the group Transfers),
+Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
 option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Contract back (`contract-back`, in the group Transfers: change the
 contract offered to a player you are buying before he answers, docs/specs/2026-12-18-contract-back.md), Squad size limit (`squad-size-limit`, in the
 group Transfers: 50, 60 or 75 players in the squad of a club a human manages; a rule option of a new game, kept by the game, the
@@ -1857,7 +1870,8 @@ Every knock, with an info tag (the seventh field of its `GROUPS` row); stored as
 everyone, so its lock is partial: Off and On stay open to every player on the page and in the box, and only the two new
 levels wait, `options_lock_open`; the sixth field of its `GROUPS` row is that count), Quick Result button (`quick-result-button`, in the group Game: on, the default, is the match screen's
 Quick Result button of Bosman 0.8.0; off takes it away, docs/specs/2026-12-18-quick-result-option.md; locked, it runs at
-its default, so the button stays), and in the group Rules of a new game the rule options
+its default, so the button stays), Scores in the middle (`middle-scores`) and Positions in tactics (`tactics-positions`), both in the
+group Game, docs/research/2026-12-22-patch-screens-2.md, and in the group Rules of a new game the rule options
 of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out

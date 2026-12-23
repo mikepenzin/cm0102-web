@@ -37,6 +37,7 @@ Run independent commands in one tool call. Chain build and test in one command w
 - `again` differs from `normal`: the runs are not repeatable, nearly always machine load. Check `uptime`. Rerun the check alone when the load is low. This is not a finding.
 - A run with `no saved game (code 3)`: a wait step timed out under load. Rerun alone.
 - A difference only in the five `LAYOUT_PARTS` (`fifa_rankings.dat`, `general.dat`, `national_teams.dat`, `staff history.tmp`, `transfer.dat`) when a screen opens with the option on: memory layout. It is accepted for the `off` run only, never for `on again`. Say so to Max.
+- Seen: `middle_scores_run.py --mode classic` on 23 December 2026, six saves of the same clicks (three with the option off, three on). One differed, in `transfer.dat` only: a run with the option **off**, with other games running beside it; the other five were equal. So one odd `transfer.dat` in one run is no finding by itself: repeat the check twice and compare all the saves. If the odd one is always the option on, it is.
 - Any other part differs and `again` is equal: the change alters the game. Stop, find the cause, and report it. Do not widen the accepted parts.
 - A smoke screen that differs where the change draws something new: look at the picture. If the change is the intended one, keep a copy of the old reference in `smoke-ref/backup-...` and re-record with `--record`.
 
