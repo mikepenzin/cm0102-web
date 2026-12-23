@@ -645,6 +645,16 @@ HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the pa
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
+**Your reports (`myreports.js`, `stats.mjs` `sentBy`; features.js `my-reports`, Club Legends first; 22 December 2026).**
+Help, under the answers, lists the reports this player sent with Send to the developer, the newest 50 of the last 90
+days: the day, the start of their own words (without a note, the error the box showed), and how each stands: *Received*
+(Open, Ask Claude), *Fixed*, *Fixed in the next update* (the version with the fix is not live yet, `causestate.mjs`
+`fixLive`), *Noted as an idea* (Feature request), *Closed* (No fix, No need to fix), and whether it has an answer. The
+answers themselves stay in the list above, for every player. Automatic reports are not listed. The page asks
+`GET /api/report/mine` each time Help opens: signed in, the account's own by its session; signed out, this browser's by
+its random id (`?anon=`, sent only when the statistics are allowed). The server gives no key, cause or name, and until
+the day it answers only a Club Legend (403 with the day). Tests: `test/myreports.test.js`, `test/myreports-check.mjs`.
+
 **20 sent reports a person a day.** By the account, the browser's random id, or, without one, a hash of the
 address under a random key of that day, in memory only and gone when the day ends (`stats.mjs` `send`; a day is UTC). The next one is refused (429 with `limit`), and the dialog says so and that what the
 player wrote is kept: it is in this browser (localStorage `cm0102-report-draft`, a month) after any report that was not sent,
@@ -1143,6 +1153,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `rules-this-game` | Settings, Options: the Rules row (where to change them, or the locked line); the game: the Rules tab's this-game column has a button for each of the six rules that can change, a confirm, and the next save carries the value in bosman_rules.dat | CI; by hand | `test/settings-check.mjs` ("rules of this game, a Club Legend", "no Club Legend", "signed out", "open"); `tests/smoke/rules_this_game_run.py` ("open: the tab offers the six rules of this game", "open: the save carries it in bosman_rules.dat", "locked: nothing is set, the save has no rules part") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
 | `online-plain-pc` | Online, Host a game: "Friends on the PC game may join", the same rules | CI | `test/online-check.mjs` ("a Club Legend: the option for friends on the PC game, no longer marked untested") |
@@ -1169,6 +1180,24 @@ record in all competitions and the league finish. Every season the save holds is
 running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
+
+The game removes retired players from the save (0x7a59e0, docs/research/2026-11-26-condition-retirement-fields.md), so an
+old season's squad can be incomplete. `Career.unsureOf` compares the players' league goals with the club's in its
+matches of that league, when the save has them all (play-off goals are a player's league goals, and not in the table;
+review C263), else in the final table: up to 3 more of the club's are own goals; with more, the review says under the facts that the player of the season
+and the biggest signing and sale are not certain, and beside the top scorer, when a player who is gone could have scored
+as many, how many of the goals were found. The names stay. The picture and the text give only numbers that are true
+("scored 20 goals"), so they are as before.
+
+Two leagues finished in one season at two clubs (one that ends in November, then one that ends in May) are two seasons of
+that year, each with its own Review, in the list, the year card and the year ledger. For one club a season counts once,
+its first finish. The career's first season (the ledger's and the year card's key) stays the one finished first.
+
+**Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
+editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
+the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that
+year against the row's other finalist; of several, one whose last match the row's winner did not lose, the earliest; with
+none against the finalist, the year's only run, else the last. So a cup stays in its season however late the save is read.
 
 **Share** goes as a song does from Spotify: the text with a link, and the app it goes to (WhatsApp, X, Discord,
 iMessage, Reddit) shows the picture as the link's preview (`shares.mjs`). The page sends the picture (JPEG) with its
@@ -2794,6 +2823,21 @@ every season of the saves: a season finished in 2026 and one in 2024 look the sa
 a small ledger, so that next December's story counts only what a player achieved that year. No feature of its own: it
 shows nothing and takes nothing (no `features.js` key; the story that reads it will be one).
 
+- **Two careers of one name:** the key is the manager and the first season's year and club, which two careers can share.
+  `Career.mark` (8 hex digits, from the first finished season and its row in the final table) tells them apart: the career
+  that has the key carries it in `m`, another gets the key `<key>~<mark>`. A page or a server from before the marks (22
+  December 2026) keeps both and drops `m`, which the next look puts back. A ledger from before: the entry stays whole with
+  the career whose first season ended in the place kept there, with matches that can hold the club's row in that final table
+  (`keyIn`; when neither tells, the first read, and a whole read that shows it wrong gives the entry back); the other career
+  gets its own entry with the days its seasons had (`takeOldDays`, at this browser's first look and first merge with the
+  cloud), and a season both entries hold counts once (`careersOfYear`). A career with no finished season has no mark and
+  goes by the key. The light read takes the clubs' league rows for it (`club history.dat`, `club league history.tmp`).
+  A first season played again from an older save is another career, as in the Career diary. `o: 1` on a season: a save of
+  that career has it, so it is its own; one without it may be the other career's (review C258). In a merge, a career with a mark
+  goes to its own key when the entry it meets there has no mark and surely another first season; of two seasons that are
+  surely two (`another`) the career's own whole one stays, never the earlier day's; and a whole read of a career takes the
+  place of facts that another career has as its own (`isOthers`). `careersOfYear` leaves out what an entry holds of a
+  career that has it itself.
 - **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
   career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
   finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of
@@ -2806,7 +2850,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   running game, on any device. A look records a new season with its day and what the light read has (year, club,
   league, place), marked `p: 1`. Its whole facts are filled (`fill`) when the player opens the year card (its careers,
   `mountYearCard` `onCareers`) or a Season review (its career, `mountReview` `onCareer`: only its seasons without facts
-  are reviewed), which read the save anyway; the day stays the first seen. A season whose save goes before that keeps
+  are reviewed), which read the save anyway; the day stays the first seen. After a Season review it goes one season at a
+  time and gives way to the page in between (`fillFrom`; the players of all the seasons in one pass, in slices of 12 ms,
+  `Career.readPeople`): 30 seasons of a made-up save of 60,000 players held the page for 526 ms in one go before, 16 ms
+  at most now. A change of account stops it; the seasons done stay in their account's ledger. A season whose save goes before that keeps
   only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
   at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
   side.
@@ -2815,6 +2862,17 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   MB compressed in an England game by 2011, docs/research/2026-12-07-save-size.md). Not measured on a 448 MB save (none
   in this session); the whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
   fixtures) happens only when the player asks.
+- **Facts read too early, or with a cup in the wrong season:** a season's whole facts are not the last word. A later whole
+  read of the same season (same league and place, a record with at least as much in every column) adds what is new: the
+  record, the trophies, a bigger win, defeat or fee; the players stay from the read that had them, and the day stays. A cup
+  kept in the wrong season (read before `Career.trophies` was corrected, review C230) moves when the career is surely the
+  same (its mark), every league match of the season is in the save (`review().full`), the records are equal, and the
+  season before or after at the same club gains the cup by it (or the next one along seasons in a row that had it), one
+  gain for one cup; else it stays. A cup kept twice (the season before or after has it by today's rule) goes from the season
+  that did not have it, when besides that the save places every final of the club in that cup in those years by a match of its
+  own (`Career.unplaced`; review C259). `v` on an entry: the cups moved away from it. `t` on an entry: 2, its trophies are placed by
+  that rule; 1, read since, but not surely. A page or server from before drops `t` and `v`; the merge with it settles. `fillFrom`
+  reads a kept season again only when it has no `t`, or the save now has more of its matches (`wantsRead`, `gamesOf`).
 - **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
   after the last save (`soon()`, from the saves' watcher in loader.js: a debounce, each save moves it, review C97), and
   when the year card opens. Every look first waits while the game writes a save (breadcrumb.js `crumbs.saving()`, the
@@ -2949,6 +3007,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+- `NODE_PATH=$(npm root -g) node web/test/myreports-check.mjs [folder]`: Your reports in Help: locked signed out and below
+  Club Legend, a Club Legend's list with each state, gone at sign-out, a browser's own once it is open to everyone.
 - `NODE_PATH=$(npm root -g) node web/test/reportlimit-check.mjs [folder]`: the 21st sent report of a day: the message, and
   what the player wrote there after a reload and sent the next day.
 - `NODE_PATH=$(npm root -g) node web/test/whatsnew-check.mjs [folder]`: What's new and the order at the start: a new
