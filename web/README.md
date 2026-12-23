@@ -785,7 +785,10 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   goes over for 30 days (`cloud.mjs` keepReplaced: `backup/<id>/<time>/replaced/…`, copied on the store before the write;
   the newest 3 of a save, 10 of an account), and a message tells the player; an admin brings it back on the admin page
   (Cloud backups), beside the later save, as "<name> (other device).sav". Without that copy nothing is written over: both
-  are kept, as below. These copies go with the save (Remove from the cloud, Delete), with the account, and after 30 days.
+  are kept, as below. When the write fails, the copy goes only if the store answered with an error and still has the version
+  of before: an answer that is lost says nothing, and one copy too many costs nothing. A page whose answer was lost sends
+  the file again and is refused (409): it knows its own upload by the fingerprint and records it (`account.js` settled).
+  These copies go with the save (Remove from the cloud, Delete), with the account, and after 30 days.
   When the cloud's is the newer, both are kept, nothing is lost: the other
   device's version as "<name> (other device).sav", in both places. A player asked for it (21 November 2026): "if the
   browser's version is newer than the cloud's, use it and update the cloud".
@@ -2356,7 +2359,11 @@ the Christmas week: cloud.mjs `dropCloudFiles`) first copies them on the store t
 (saves, data sets, pictures, tactics, the year ledger, the careers of the Career diary; unfinished uploads are only deleted), where no page, sync or API of
 the account looks. `purgeBackups` (each hour, the main site, server.mjs) removes a backup 30 days on, with a log line of the id
 and a count. The admin page (People, an account's details, **Cloud backups**) lists them by date and restores one
-(`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, and an account
+(`GET`/`POST /api/admin/backups`): each file returns under its own key, one that exists again is not overwritten, also not one that is uploaded at that
+moment (`moveFree`: the turn of the file's key, and the store's rename with `If-None-Match: *`, which holds between two servers
+too; the server first tries on scratch keys whether the store honours it, `renameHonoursAbsent`, and copies in the turn
+when it does not: then an upload through another server between a look and the copy after it would be written over;
+`test/restorerace.test.js`), and an account
 with no Cloud Saves meets the normal rules again (told first, two weeks). The account's own deletion (`DELETE /api/account`)
 is a real, immediate erasure: no backup, and every backup of an earlier deletion (`backup/<id>/`) goes with it before it
 reports success (`eraseBackups`; a failed removal means the account is not deleted, and the request can be repeated).

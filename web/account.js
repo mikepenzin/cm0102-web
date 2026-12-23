@@ -123,6 +123,14 @@ export function otherDeviceName(name, taken) {
 export const BIG_SAVE = 100 << 20;
 export const BIG_EVERY_MS = 10 * 60000;
 
+// v (a version of a save here) is the cloud's version c: by fingerprints when both have one, else the same length and the
+// same save time to the millisecond (the upload names the file's own mtime as saved).
+const isTheSame = (c, v) => {
+  if (!v || !c) return false;
+  if (v.sha && c.sha) return v.sha === c.sha;
+  return c.rawSize === v.size && c.saved === v.mtime;
+};
+
 // The plan of one sync: what to do with each save, from the local files, the cloud's list and the state. A save changed
 // both here and in the cloud: the one here goes up over the cloud's when it is the newer (its time against the cloud's
 // saved); else both are kept, the cloud's as "… (other device)".
@@ -157,13 +165,7 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
   for (const name of new Set([...local.keys(), ...cloud.keys(), ...Object.keys(state)])) {
     const l = local.get(name), c = cloud.get(name), e = state[name];
     const localChanged = Boolean(l) && (!e || e.size !== l.size || e.mtime !== l.mtime);
-    // v is the cloud's version: by fingerprints when both have one, else the same length and the same save time to the
-    // millisecond (the upload names the file's own mtime as saved).
-    const isCopyOf = (v) => {
-      if (!v || !c) return false;
-      if (v.sha && c.sha) return v.sha === c.sha;
-      return c.rawSize === v.size && c.saved === v.mtime;
-    };
+    const isCopyOf = (v) => isTheSame(c, v);
     // The cloud's version already kept here as one of this save's "… (other device)" copies.
     const copies = `${name.slice(0, -4)} (other device)`.toLowerCase();
     const keptAs = () => [...local].find(([n, v]) => n.toLowerCase().startsWith(copies) && isCopyOf(v))?.[0] ?? null;
@@ -413,6 +415,15 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (limits.packed && body.size > limits.packed) {
       return tooBig(name, before, `${mb(body.size)} packed; the cloud takes ${mb(limits.packed)}`, t('{size} packed; the cloud takes {most}', { size: mb(body.size), most: mb(limits.packed) }));
     }
+    // This version is in the cloud under etag.
+    const settled = (etag, replaced) => {
+      state.saves[name] = { etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...(sha ? { sha } : {}) };
+      // The cloud's was another device's, and an earlier one: the server kept it (one of before says nothing, and no line then).
+      if (replaced) {
+        log(`page: cloud saves: ${name} went over another device's earlier save, which the server keeps 30 days`);
+        toast(t('{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.', { name }), { ms: 15000 });
+      }
+    };
     // Straight to the store (direct.js), or through the server when that is off.
     let way = 'through the server';                              // for the log: which way the file went
     const r = await retrying(`${name} up`, async () => {
@@ -425,7 +436,11 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       const j = await r.json();
       // The cloud's save is of a newer release (the preview's, preview.mjs): never sent over; the next sync sets this aside.
       if (j.error === 'newer') { log(`page: cloud saves: ${name}: the cloud's is of a newer release (${j.game}): not sent over it`); return { newer: j.game }; }
-      return { conflict: j.cloud };
+      // The cloud's is the very file sent here: this upload, whose answer was lost, and no other device's (review C424).
+      if (!isTheSame(j.cloud, { size: rawSize, mtime: before.mtime, sha })) return { conflict: j.cloud };
+      settled(j.cloud.etag, j.replaced);
+      log(`page: cloud saves: ${name} is in the cloud: it had arrived before`);
+      return { up: true };
     }
     if (r.status === 413 || r.status === 422) {                 // the server's own word on its size (an older page's limit)
       const why = (await r.json().catch(() => ({}))).error ?? `HTTP ${r.status}`;
@@ -439,13 +454,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }
     if (!r.ok) throw fail(`${name} up`, r);
     const j = await r.json();
-    state.saves[name] = { etag: j.etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...(sha ? { sha } : {}) };
     log(`page: ${name} is in the cloud (${(j.size / 1048576).toFixed(1)} MB compressed, ${way})`);
-    // The cloud's was another device's, and an earlier one: the server kept it (one of before says nothing, and no line then).
-    if (j.replaced) {
-      log(`page: cloud saves: ${name} went over another device's earlier save, which the server keeps 30 days`);
-      toast(t('{name} was also saved on another device, earlier. The later save, from this device, was kept. The other one can be brought back for 30 days: Help, Send to the developer.', { name }), { ms: 15000 });
-    }
+    settled(j.etag, j.replaced);
     return { up: true };
   }
 
