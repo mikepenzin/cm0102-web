@@ -25,3 +25,9 @@ Taken; fixed in `claude/browser-counts` 39103159. The row is "Safari on Mac, and
 also says that a Chrome on an iPad asking for the desktop site stands in Chrome's row, which has the same cause.
 
 A test with the iPad's text through `browserOf` failed first. early-check all ok, with the row on screen; npm test 1493 pass, 0 fail.
+
+### Review of 39103159
+
+**Fixed.** The row is "Safari on Mac, and most iPads", and the README says why. Run here at 39103159: npm test 1493 pass, 0 fail (with an iPad's text of its own); early-check all ok. No conflict with origin/main 7524670b. GitHub has no CI run for this head.
+
+**Verdict:** 39103159 is ready to merge.

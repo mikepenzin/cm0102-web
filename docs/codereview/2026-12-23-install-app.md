@@ -1,0 +1,43 @@
+# Review: claude/install-app @ 418aa8d2
+
+23 December 2026 (UTC), by the fourth reviewer. Against its merge base 969a9841; it merges with origin/main 7524670b without a conflict. Meant for the preview.
+
+**Verdict:** not ready yet: C415 (P2) first. C416 (P3) wants an answer. The rest does what the README says.
+
+**Read:** the whole diff but the nine tables (German only); `inventory`, `exportFiles` and `openStores` (move.js), Download all and Upload in Saved games (saves.js, upload.js), the upload of a data set (setspanel.js, datasets.js), `mountPlay`, `sw.js`, `earlyState`.
+
+**Run here at 418aa8d2:** npm test 1500 pass, 0 fail; install-check all ok. GitHub's CI is green on this head, so the other suites were not repeated. My own runs, on the stand-in site with made-up saves:
+- the zip of the sheet, with a save the browser did not store, and with a record without its contents (C415);
+- the whole way: Download all on the sheet, then Upload a save… in the "app": both saves arrive, the older copy stays out, as it should; then the same zip in Databases (C416);
+- a shortcut's window that had to wait while Help was open and a game began.
+
+**The author's questions:**
+- Can a link from outside do more than open a window? No. `open` has three words, each opens a window; Continue needs a press, and with a game in play Play's own question comes after it (run).
+- A shortcut with no answer from the server (no connection): the feature counts as open, so a Club Legend is not sent to the locked line. Read.
+- The locked state: right (install-check).
+- The question's box (ask.ts), which now loads later: a second press while it loads counts as no, and nothing is removed by it. Read.
+
+**What can a player no longer see or do after it?** Nothing. On a phone held sideways the browser tip is narrower, for everyone, and the buttons it lay over can be pressed.
+
+**Not run:** a real iPhone, iPad, Mac or Android phone; Firefox; the steps' words against the devices; eight of the nine tables.
+
+## C415: Download all on the sheet leaves saves out without a word, the newest one first
+
+- Where: web/loader.js `installPart.downloadAll` and `downloadAllHere`; web/move.js `exportFiles` (`if (blob) out.push(…)`).
+- Case 1, run (an iPhone's page, two saves stored, the browser's room then full, a third save made): the card says "NOT saved in this browser … Newest.sav". The sheet says "2 saves", and its zip has the two old ones. No message. `storeEverything()` ends without an error when the write failed (`storeAll` only logs it), and the zip is made from the storage alone. Download all in Saved games gives Newest.sav, since it reads the game's folder.
+- Case 2, run: a save whose contents the storage no longer has. The sheet says "3 saves", the zip has 2, and nothing says which is missing. Saved games names it: "Left out, because the browser's storage no longer has them: …".
+- What it costs: this is the step that says how to bring the saves. A player goes over to the app with the zip and finds the newest career missing; when the browser's tab is closed, a save that only the tab had is gone. "Keep the saves in this browser until yours open in the app" helps in case 2, not in case 1. A full storage is likeliest on a phone.
+- Severity: P2. How sure: both run.
+- Fix: while the game runs, take the files Saved games takes (its Download all, with its "Left out" line), and the storage only when no game runs here. In both, say which files were left out, and count what will be in the zip.
+
+## C416: the sheet sends a player to Databases with a zip that is read into memory whole
+
+- Where: web/app/src/install/install.ts ("Your data sets are in the zip too, in the folder Databases: add them in Saved games, Databases."); web/setspanel.js:72, `new Uint8Array(await f.arrayBuffer())`.
+- Shown: with one save of 60 MB and a data set, the tab Databases read 60.6 MB at once: the saves too. Upload a save… reads only the entries it needs. A file of 2.3 GB cannot be read this way at all (Chromium: NotReadableError), so its data sets cannot be added.
+- What it costs: on an iPhone, where this text is shown, the zip holds all saves, often hundreds of MB, and the game is running. The page can be closed by iOS for its memory. The saves uploaded before are stored, so no loss, but the data sets do not come over.
+- Severity: P3 (the reading is as on main; the text that leads a phone to it is new). How sure: the reading is run in Chromium; an iPhone that closes the page is not.
+- Fix: read the zip's entries from the file, as upload.js does (`zipBlobEntries`, `zipBlobEntry`), and only those of data sets. Or a zip of the data sets alone.
+
+## Seen, no finding
+
+- A shortcut's window waits until no other window is open, for as long as that takes. If a player opens Help in the first second and starts a game behind it, "Continue your last save?" comes up in that game when Help closes. Continue then asks again before it closes the game, so nothing is lost. An end to the waiting once a game is in play would be tidier.

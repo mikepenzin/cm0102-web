@@ -26,3 +26,10 @@ place that draws the line (each user of `a.locked`, `lockedHtml` and the preview
 
 Tests that failed first (0 requests in 5.5 s): myreports-check and review-check, "after its Become a Club Legend the page asks for the new level". Both
 checks all ok after the fix; npm test 1491 pass, 0 fail.
+
+### Review of 57039a5f
+
+**Fixed.** Read: both places now start the wait, and both get it from loader.js. Run here at 57039a5f: npm test 1491 pass, 0 fail; myreports-check and review-check all ok, each with its new line "after its Become a Club Legend the page asks for the new level".
+No conflict with origin/main 7524670b. GitHub has no CI run for this head.
+
+**Verdict:** 57039a5f is ready to merge.
