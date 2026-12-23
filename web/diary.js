@@ -53,6 +53,12 @@ export function seasonMark({ fin, club, comp, pos, table }) {
     .map((r) => [r.club, r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts].join(','));
   return sha([fin[0], fin[1], club, comp, pos, ...rows].join('|')).slice(0, 32);
 }
+// Whether a season's mark is its last one: its final table is in the save (whole, or once it is over the club's row). The game writes the finish with the
+// league's last round, but the table only when every later stage is over (0x6849aa to 0x6849fa: Argentina's December in
+// May, others after the play-offs): between them the mark would be another, and the career there twice (C276). A table
+// that has not come by 1 October of the next year never comes (Poland's second division): the league has begun its new
+// season (by 1 August, 0x5d5bc8), and it holds nobody's career up. g: the save's date.
+export const settled = (s, g) => s.whole || (s.over && (Boolean(s.lg) || g >= (s.y + 1) * 1000 + 273));
 export const careerId = (place, firstMark) => sha(`${place}|${firstMark}`).slice(0, 24);
 export const keyOf = (y, mark) => `${y}.${mark.slice(0, 8)}`;
 // What tells two endings of a season apart: the club's played matches in it, [[year, day, comp, home, away, home goals,
@@ -216,7 +222,7 @@ export function mergeCareers(a, b) {
 // stays as it is.
 export function addLook(rec, looked, { at, day }) {
   if (rec && (isRemoved(rec) || isNewer(rec))) return { rec, added: 0 };
-  const stop = looked.seasons.findIndex((s) => !s.whole && !s.over), seasons = stop < 0 ? looked.seasons : looked.seasons.slice(0, stop);
+  const stop = looked.seasons.findIndex((s) => !settled(s, looked.g)), seasons = stop < 0 ? looked.seasons : looked.seasons.slice(0, stop);
   if (!seasons.length) return { rec, added: 0 };
   const out = structuredClone(rec) ?? { v: VERSION, id: careerId(looked.place, seasons[0].mark), place: looked.place, life: 0, gone: 0, name: '', seen: 0, s: {}, n: {}, tips: {} };
   const keys = seasons.map((s) => keyOf(s.y, s.mark)), rs = seasons.map((s) => (s.over && s.res ? s.rk : undefined));
