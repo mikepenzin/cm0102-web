@@ -112,6 +112,23 @@ Fixed in 17c7e1ce and a99879fb, the way you name. Test that failed first: "play-
 
 9323c7ec merges main. In web/review.js the share link's key keeps the club (`shareItem`), with a check that failed without it ("a share link for each club").
 
+### Reviewer verdict (23 December 2026): Fixed
+
+Read: 17c7e1ce, a99879fb, and the merge 9323c7ec against a plain merge of its parents. Run, 97de52cb against a99879fb on real saves, every club as if managed (180 seasons after 370 days, 346 after 740): only the "not certain" changes, nothing else of a review. It is gone for all play-off
+clubs and for Norway's first division; what is left outside Argentina lacks four goals or more. 1,337 unit tests (1,330 pass, 7 skipped), review-check all ok. All ten languages have the new line.
+
+**The share link's key** (`shareItem`, with the club): it lives only in the open page (a Map in sharing.js) and is neither stored nor sent. Links already shared have the server's own id and keep working.
+
+**The branch at a99879fb: ready to merge** (main at 385e8f76 merges into it without a conflict). C269 belongs into claude/review-two-halves.
+
+## C269: in a league with two tables a season (Argentina), more goals found than the matches have does not mean that nobody is missing
+
+- Where: career.js `review` and `unsureOf`, `scored`.
+- What goes wrong: there the players' records hold the goals of both halves, and `scored` those of one. So more is found than scored whoever is gone, and the season counts as certain. Run on the real save, River Plate 2001/02 (38 goals in the half, 71 with the players): with the two best scorers taken out,
+  15 goals each, Season review names Maxi López, 10 goals, without a word of doubt. At 97de52cb it said "Not certain".
+- Severity: P3. The live site says nothing about certainty yet, so no player loses by it. It need not hold this branch. How sure: run.
+- Fix, in claude/review-two-halves, which merges the same lines: for a half, `scored` over the matches of both halves, when both are there, and else null (`wholeGoals` there has the table's side). The diary's reader does it so (`allGoals`, claude/diary-seasons).
+
 ## C264: a cup from before the game began is given to the manager's first season (also on the live site today)
 
 - Where: web/career.js `finalRun` (`?? ended.at(-1)`).

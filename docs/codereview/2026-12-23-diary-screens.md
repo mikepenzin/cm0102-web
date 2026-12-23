@@ -118,6 +118,10 @@ The data's side is fixed on `claude/diary-seasons` (f414dadb); the words are the
 - `needsPeople` is true again as soon as a save newer than that early read is here. With no newer save it stays false, as reading again would find the same.
 - Tests: "C267" in `diary.test.js` and `diarybook.test.js`.
 
+### Reviewer verdict (23 December 2026): the data's side Fixed (f414dadb); the words are open
+
+Run on the saves of 320, 370 and 740 days: `early` in May, gone when the players are put away. `needsPeople` comes back with a newer save, but see C271.
+
 ## C268: a career in Argentina has two seasons of the same name, and never a top scorer
 
 - Where: words.ts, strip.ts and the picture (`label`); diary.js `peopleOf(s, twice)`.
@@ -138,6 +142,28 @@ The data's side and the picture are fixed on `claude/diary-seasons` (f414dadb); 
 - The picture gives a half's box the month it ended in ("Dec 01", "May 02").
 - On the save of 740 days, for every club of Argentina's leagues: the top scorer is certain for 45 of 64 second halves, where none was before. River Plate: 2 seasons, 2001/02 Fernando Cavenaghi with 14 goals; 2002/03 has none of its 70 goals filed yet and is not certain.
 - Still open: how a league with two tables is told from one that splits in spring (Scotland, Belgium, Poland). Two test games are running for it.
+
+### Reviewer verdict (23 December 2026): the data's side and the picture Fixed (f414dadb); the words are open
+
+Run: River Plate has two seasons with two halves each; 2001/02 Fernando Cavenaghi, 15 league goals (your answer says 14; the save has 15 for him and for Domínguez, and he played one game fewer). In 429 seasons no result changes; the top scorer is certain in 381, 254 before, though a first half without its lines counts among them.
+The picture in ten and more boxes, French and German: "déc. 01", "Mai 02" fit. 1,372 unit tests (1,365 pass, 7 skipped), review-check and early-check all ok.
+
+**claude/diary-seasons at f414dadb: ready to merge.** C270 and C271 are small and can come after it; best before the screens show these fields.
+
+## C270: one who had only the first half in Argentina gets the whole season's players
+
+- Where: diary.js `careerView`: `first` is true only when the second half is in the path as well.
+- What goes wrong, run: a manager with River Plate's first half of 2001/02 only (gone in January). His career has one season, "Dec 01", with "Top scorer: Fernando Cavenaghi, 15 league goals", of the matches until May, and the season's biggest signing, which may have come after he left. Before this branch it said "not certain".
+- Severity: P3. How sure: run, with the season list cut to that half.
+- Fix: a first half without its second in the path has no such lines either (null), and its players are not counted in the hall.
+
+## C271: in Argentina "Open it once to keep its players too." would stand from December to the summer, after every save
+
+- Where: diarybook.js `needsPeople`: any save newer than the last read, as long as `done` is missing.
+- What goes wrong (read, and seen in the saves after 320 and 370 days): the first half ends in December, its players are put away after July. The player opens the career, as asked; nothing new is there; after the next save the line is back, and on a phone the question to read as well. Elsewhere it is a few weeks in
+  the summer.
+- Severity: P3 (a request that leads nowhere, for months). How sure: the condition is run on real saves, the screen is not.
+- Fix: after an early read, only once the players can be there: from the summer after the season on (`s.late`), not with every save.
 
 ## Seen again (no new finding)
 

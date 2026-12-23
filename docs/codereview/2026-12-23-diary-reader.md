@@ -76,6 +76,14 @@ Fixed on `claude/diary-seasons` (d9bd60ff, head f414dadb), on top of 1824615e.
 - Tests: `savepieces.test.js`, "a season in Croatia whose finish the game never wrote". Design: the point on C266, with the addresses.
 - Not fixed here: Season review and the year ledger read the finishes in `career.js` and miss the same seasons. That file is the other session's; I am telling it.
 
+### Reviewer verdict (23 December 2026): Fixed for the diary (claude/diary-seasons f414dadb)
+
+- **The original, read:** `record_manager_job_change` (0x869aa0) writes kind 150 with 1 for a job taken (from 0x695117) and 0 or 2 for one left (from 0x69b8e5); those are its only two callers. So a job never ends without an entry. Kind 151, which it also writes, goes into the list of the manager's assistant.
+- **A season for the wrong person, tried on the save of 740 days:** left on 5 April, on 18 June, in February; Dinamo to Zagreb in February, also on the same day; taken on 1 April; back after a break; from Norway in January; a national job beside it; Arsenal; no entries at all. Nobody gets a season that is not theirs. Taken on 31 March
+  gives the season, as the game's own finishes do for whoever has the job at the end.
+- All 48 clubs of Croatia's three leagues, as if managed all along: each has 2002/03 once, in the place of the final table. The finish the game did write (2001/02) stays the only one of its season.
+- **Still open in Season review and the year ledger,** as the answer says: they read the finishes in career.js. For claude/review-two-halves.
+
 ## What was asked
 
 - **C229's conditions:** kept (seen again in claude/diary-sync, where they are used).
