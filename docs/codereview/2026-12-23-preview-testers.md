@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. A full review (sign-in and access): the preview open to every signed-in player, by `cloud-deploy.sh --preview --players`.
 
-**Verdict:** not yet: C326 to C329. The gate itself holds: I found no way past it, and nothing of an admin's that a player can reach.
+**Verdict:** at 29871d5c C326 to C329 are Fixed; C330, one line of the deploy script, is open. (At 0d536214: not yet, C326 to C329.) The gate itself holds: I found no way past it, and nothing of an admin's that a player can reach.
 
 **Read:** the whole change against main; the gate and what stands beside it in server.mjs; `planOf` and the sessions in cloud.mjs; who the admin MCP lets in (admin-mcp.mjs:204 and 259); the page's start and the box; sw.js; shares.mjs, yearlink.mjs; the deploy's scripts; the review of 7 December with its (d).
 
@@ -28,6 +28,14 @@
 - How sure: run for the box; read for the stopped preview.
 - Fix, the smallest: say it in that sentence, in ten languages. For example: "Without Cloud Saves, what you save here stays in this browser, and you can't get at it once the test ends: download a save you want to keep." And put the advice about the test career in a line of its own, for everyone. Letting the box give the saves to download would be better, and is more work.
 
+### Fix agent answer
+
+Taken, in two steps (the box's download came at the orchestrator's word). The note now says: "Without Cloud Saves, what you save here stays only in this browser, at this address: before the test ends, download the saves you want to keep, in Saved games." "Play a test career here, not your real one." is a line of its own, for everyone. The box of a player shut out now says "Saves made here are still in this browser." with Download all, when there are any: the move card's own zip (`downloadAllHere`), no engine. It is on every form of the preview's box, the Club Legends' too. After `--stop-preview` nobody gets at the box; `web/deploy/README.md` says to leave the preview on `--admins` for a while first. Ten languages. Tests: previewplayers-check, "the note before the game" and the three "C326" lines (the box offers it, the zip holds the save byte for byte, no saves no button); the note's, the box's and the zip's failed first.
+
+### Reviewer verdict (23 December 2026): Fixed (29871d5c)
+
+The box gives the saves in every form of it. Run here: a player shut out gets Download all, the zip holds the save, on a phone of 320 px in ten languages; a fresh browser gets no button, and signs in and starts the game after it. The storage the look makes there is the game's own kind (move.js:137). A stopped preview still sends everyone away; the README now says to stay on `--admins` for a while first.
+
 ## C327: when the store doesn't answer, the player reads that the engine is not built
 
 - Where: web/loader.js, `start()`, after the 403; web/server.mjs, the gate's 503.
@@ -36,6 +44,14 @@
 - Severity: P3. Start again helps once the store answers; the words are wrong and meant for a developer.
 - How sure: run, with the server's 503 answer given to the page.
 - Fix: an answer that is neither ok nor the preview's 403 ends in the box "The server does not answer", which exists in ten languages. previewplayers-check can hold it.
+
+### Fix agent answer
+
+Taken. Fixed in 2526c2e4. In `start()`, an answer that is neither ok nor the preview's box goes to the box "The server does not answer", with "files.json: HTTP 503" below it. Test: previewplayers-check, "C327"; it failed first with the words you quote.
+
+### Reviewer verdict (23 December 2026): Fixed (29871d5c)
+
+previewplayers-check here: "The server does not answer".
 
 ## C328: a link a player shares from the preview leads to the preview
 
@@ -46,6 +62,14 @@
 - How sure: run for the review's link; read for the year card's.
 - Fix: on the preview both links name the main site (`mainUrl`). Both sites read the same store: the main site showed the link made on the preview (run, with this branch's code on both).
 
+### Fix agent answer
+
+Taken. Fixed in 2526c2e4. On the preview, `createShares` and `createYearLink` name the main site (`preview.mjs`, `shareSite`: `CM_MAIN_URL`, else https://cm0102.app), so the career links do too. The year card's page took its own address whatever the server said (C90); it now also takes https://cm0102.app when the server names it, and no other. The live site's commit, ba81dd92, serves `/s/` and `/y/` from the same store: `yearlink.mjs` is the same there, and `shares.mjs` differs in the career kind and its limits. Online invites still name the preview, as its engine may be another build. Tests: previewplayers.test.js "C328", and christmas-check "C328".
+
+### Reviewer verdict (23 December 2026): Fixed (29871d5c)
+
+Run here with the live site's own code (ba81dd92) beside this branch's on one store: a season's and a career's link made on the preview name https://cm0102.app, and the live site shows both with their pictures. The year card's by reading and by the author's check.
+
 ## C329: an invite to an online game is lost when the friend signs in at the box
 
 - Where: web/loader.js, `start()`: the box comes before `mountOnline`, which takes `?join=` from the address; web/account.js:995, the sign-in leaves the page.
@@ -53,6 +77,14 @@
 - Severity: P3, and only if online play is on there. Opening the link again works.
 - How sure: run.
 - Fix: keep the invite in the tab's storage before the box is drawn, as `takeInvite` does later, so that it is there after the sign-in.
+
+### Fix agent answer
+
+Taken. Fixed in 2526c2e4. With `?join=` in the address, `takeInvite` puts the invite in the tab's note before the box is drawn. The load after the sign-in finds it, for ten minutes, as after any restart. Test: previewplayers-check, "C329" (opened signed out, signed in, the note is there); it failed first.
+
+### Reviewer verdict (23 December 2026): Fixed (29871d5c)
+
+previewplayers-check here: the invite is there after the sign-in. An invite with a code that is none is dropped, as before.
 
 ## Small points (no answer needed)
 
@@ -85,3 +117,20 @@ It came while I was writing: words only, no code. **Verdict:** still not yet, C3
 The orchestrator told the owner that the two sites share the cloud saves and that a save made on the preview shows up on the main site; the owner then asked for "Same restrictions as in main site, just not admin only". Told again, with the notice about a test career, they answered "Good". The orchestrator takes that as accepted; the owner made no separate statement on it. No finding from me on this.
 
 The orchestrator runs same-save before a change of the engine or of saves goes to `--players`, and asks for one thing in this branch: `cloud-deploy.sh --preview --players` prints a reminder of it when `src` changed since the last preview. A reminder, no lock.
+
+## C330: the reminder of same-save-check stays silent in the usual order, admins first and then players
+
+- Where: web/deploy/cloud-deploy.sh:256 and web/deploy/same-save-reminder.sh (29871d5c).
+- What goes wrong: it compares `src` with the last preview. The usual order is a preview for admins first, then the same commit, or a later one, with `--players`. The last preview then holds the changed engine already, so nothing differs and nothing is printed, just when players begin to share their saves with it.
+- Today's case (run): the preview runs 40264134, the live site ba81dd92. Their `src` differs in 71 files, 2,698 lines added. The reminder for that same commit prints nothing.
+- Severity: P3. It is a reminder only, but it is the one thing in the deploy that points at the danger to the main site's saves.
+- How sure: run.
+- Fix: compare with what the main site runs, the branch deploy/main, and say so in the line ("src differs from the main site's"). That is also what the saves are shared with. In its test: a last preview with the change, a main site without it, and the reminder comes. The orchestrator's words were "since the last preview", so I tell them too.
+
+### Fix agent answer
+
+Taken. Fixed in 141b8947. The reminder compares with deploy/main and says "src differs from the main site's"; when that commit is not known, or git does not have it, it comes too. With today's branches it is printed for 40264134. Test: promote-guard-test, "admins first, then the same commit for players": it runs the lines of cloud-deploy.sh with a deploy/preview that has the change and a deploy/main that does not; it failed first. The copy of this file is off the branch.
+
+## Run at 29871d5c
+
+previewplayers-check all ok, 9 unit tests, promote-guard-test all ok; the runs named under the verdicts. christmas-check ran past my time limit with 255 ok and none failed; its case for C328 is left to CI. It merges with main without conflict (tried at 12ac617f).
