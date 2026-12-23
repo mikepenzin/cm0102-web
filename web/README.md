@@ -1907,6 +1907,11 @@ when they are needed. Only the owner raises a limit.
 What a screen itself loads with `import()` while it opens is not in the 125 kB. The page gets a turn before a screen is
 made and before it is drawn (`turn` in main.ts), so the longest stop is mostly the first drawing: what is not in view at
 once can be drawn later. Compare two builds in turns, on a quiet machine: the same build differs by a quarter between runs.
+Three runs of 12 visits each are enough for a number to give (`--visits=12`); of single visits the slowest takes twice the
+fastest. The sample screen, which players do not have and which carries more of Material than any of theirs, opens in 555 to
+680 ms in the container where the screens are written, on every build since 22 December 2026: read it as a comparison, and hold
+a real screen to the limits. Season review (`--review`, 23 December 2026, three runs of 10): 404 to 452 ms, again 113 to 141,
+the longest stop 63 to 73; as plain code it was 143 to 197, again 107 to 118, 30 to 38.
 
 ## Settings
 

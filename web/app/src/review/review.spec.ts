@@ -64,6 +64,7 @@ describe('Season review', () => {
   it('says all of a season in another language at once', async () => {
     const s = await screen();
     await s.press('[data-review-year="2001"]');
+    expect(s.text('.rv-trophies')).toBe('Final lost: FA Cup');
     expect(s.text('.rv-facts')).toContain('Al Good, 20 goals');
     expect(s.text('.rv-facts')).toContain('2nd, 68 points2 points behind York');
     await setLanguage('de', { keep: false });
@@ -105,6 +106,17 @@ describe('Season review', () => {
     await s.shown();
     expect(reads).toBe(1);
     expect(s.text('p')).toContain('No finished season yet');
+  });
+
+  it('selects the text where the browser refuses to copy it', async () => {
+    const s = await screen();
+    await s.press('[data-review-year="2001"]');
+    await s.press('[data-review-picture]');
+    const had = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('refused'); } } });
+    try { await s.press('[data-review-copy]'); } finally { if (had) Object.defineProperty(navigator, 'clipboard', had); else Reflect.deleteProperty(navigator, 'clipboard'); }
+    expect(String(getSelection()).trim()).toBe(s.el.querySelector('#review-text')!.textContent!.trim());
+    expect(s.page.toasts).toEqual([]);
   });
 
   it('puts the link into the text of its own season and language only', async () => {

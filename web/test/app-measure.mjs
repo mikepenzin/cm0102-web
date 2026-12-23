@@ -5,8 +5,9 @@
 // Chromium at phone size, the processor slowed four times, the stand-in engine; the medians of fresh visits. That is a
 // stand-in for a mid-range phone, not one. Times are from the click to the frame that shows the screen; the longest stop is
 // the longest the page's thread, which the game and its sound share, was held meanwhile.
-//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile] [--install]
+//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile] [--install | --review]
 //   --install: Install the game (web/app/src/install) in place of the sample screen
+//   --review: Season review of a small save, from its row in Saved games
 //   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -14,13 +15,17 @@ import { join } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
 import { appIn } from '../server.mjs';
+import { careerSave } from './career-fake.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (name, otherwise) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? otherwise);
 const VISITS = arg('visits', 5), SLOW = arg('slow', 4), MOBILE = process.argv.includes('--mobile');
 const LIMITS = { first: 600, again: 200, stop: 400 };
 // The screen measured: its button, its dialog, and what is there once it is drawn.
-const SCREEN = process.argv.includes('--install') ? { open: '#help-install .install-go', dialog: '#install', ready: '#install .cm-app #install-steps' }
+// before: what the player has open when they press it.
+const REVIEW = process.argv.includes('--review'), ROW = '#saves-list button[data-review]:not(.dim)';
+const SCREEN = REVIEW ? { open: ROW, dialog: '#review', ready: '#review .rv-seasons li' }
+  : process.argv.includes('--install') ? { open: '#help-install .install-go', dialog: '#install', ready: '#install .cm-app #install-steps' }
   : { open: '#sample-open', dialog: '#sample', ready: '#sample .cm-app td[data-raw]' };
 const SETTINGS = { open: '#settings-open', dialog: '#account', ready: '#account[open] #settings-tabs' };
 
@@ -45,6 +50,13 @@ const openOnce = ({ open, dialog, ready }) => new Promise((done) => {
   look();
 });
 
+const before = async (p) => {
+  if (!REVIEW) return;
+  if (!await p.isVisible('#saves[open]')) await p.evaluate(() => document.getElementById('saves-open').click());
+  await p.waitForSelector(ROW);
+  await p.waitForTimeout(500);
+};
+const career = REVIEW ? [...await careerSave()] : null;
 const packed = new Map(appIn(appDir).files.map((f) => [`/app/${f}`, brotliCompressSync(readFileSync(join(appDir, f)))]));     // quality 11, as the site's
 const browser = await chromium.launch();
 async function visit({ mobile = false } = {}) {
@@ -57,6 +69,7 @@ async function visit({ mobile = false } = {}) {
   const p = await ctx.newPage();
   await p.goto(BASE);
   await toGame(p);
+  if (career) await p.evaluate((b) => window.Module.FS.writeFile('/user/Career 2002-05-30.sav', new Uint8Array(b)), career);
   await p.waitForTimeout(1500);
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
@@ -64,7 +77,11 @@ async function visit({ mobile = false } = {}) {
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 });
   }
-  const settings = await p.evaluate(openOnce, SETTINGS), first = await p.evaluate(openOnce, SCREEN), again = await p.evaluate(openOnce, SCREEN);
+  const settings = await p.evaluate(openOnce, SETTINGS);
+  await before(p);
+  const first = await p.evaluate(openOnce, SCREEN);
+  await before(p);
+  const again = await p.evaluate(openOnce, SCREEN);
   const kB = at.asked.reduce((n, [f]) => n + packed.get(f).length, 0) / 1000;
   await ctx.close();
   return { settings, first, again, kB };
