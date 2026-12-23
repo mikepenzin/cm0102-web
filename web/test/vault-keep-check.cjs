@@ -173,6 +173,21 @@ const WHICH = process.env.BROWSER || 'chromium';
       return out;
     }), ['DataError', 1, true, 2, false]);
 
+    // account.js planSync knows the version before again at the next start by these two.
+    check('no room: older gives the size and the time that the next visit finds for the version before', await run(async () => {
+      const v = await visit(), X = '/user/X.sav', put = IDBObjectStore.prototype.put;
+      v.FS.writeFile(X, save(1, 5)); v.FS.nodes.get(X).mtime = 1700000000123; await v.round(true);
+      const stored = await v.vault.older(X);
+      safely(v.FS, X, save(2, 6));
+      IDBObjectStore.prototype.put = () => { throw new DOMException('no', 'QuotaExceededError'); };
+      await v.round(true);
+      IDBObjectStore.prototype.put = put;
+      const { createVault } = await import('/vault.js'), FS = window.folder(), n = createVault({ FS });
+      await n.open(); n.active = true; await n.mount();
+      const st = FS.stat(X), then = { size: st.size, mtime: +st.mtime }, now = await v.vault.older(X);
+      return [stored, now, then];
+    }), [null, { size: 5 * 1048576 + 77, mtime: 1700000000123 }, { size: 5 * 1048576 + 77, mtime: 1700000000123 }]);
+
     check('a save the player deletes goes: stored; just saved over; in the page while the engine stopped in a save', await run(async () => {
       const v = await visit(), out = [];
       for (const n of ['A', 'B', 'C']) v.FS.writeFile(`/user/${n}.sav`, save(1));
