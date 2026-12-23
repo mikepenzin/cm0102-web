@@ -215,3 +215,51 @@ test('shares sent all at once keep the cap of a day (R2 of the review of 5 Decem
   assert.equal(codes.filter((c) => c === 429).length, 10);
   assert.equal((await s3.list('shares/users/3000009/')).length, MAX_A_DAY);
 });
+
+// Shared careers (kind=career; the Career diary's design, section 7).
+const inHand = ({ sub, level = 'legend', early: e = null, s3: store = s3, clock, create = createShares }) => {
+  const sh = create({ s3: store, userOf: () => ({ sub }), levelOf: async () => level, early: e, now: () => clock.t, site: () => SITE });
+  const make = (kind) => new Promise((resolve) => {
+    const res = { writeHead(s) { this.s = s; }, end(b) { resolve({ status: this.s, ...JSON.parse(b) }); } };
+    const req = Object.assign((async function* () { yield Buffer.from(jpeg()); })(), { headers: { 'x-cm': '1', host: 'x' }, method: 'POST', resume() {} });
+    sh.handle(req, res, new URL(`http://x/api/shares?title=T&text=x&lang=en${kind ? `&kind=${kind}` : ''}`));
+  });
+  return { sh, make };
+};
+
+test('careers and seasons each keep their own newest MAX_KEPT; the account\'s deletion takes both', async () => {
+  const clock = { t: Date.parse('2026-12-01T00:00:00Z') }, sub = '3000010', { sh, make } = inHand({ sub, clock });
+  const made = { season: [], career: [] };
+  const go = async (kind) => { const r = await make(kind === 'career' ? 'career' : ''); assert.equal(r.status, 200); made[kind].push(r.id); clock.t += 3600e3; };
+  await go('season'); await go('career');
+  const left = async (kind) => (await Promise.all(made[kind].map(async (id) => ((await s3.getBuffer(`shares/${id}.jpg`)) ? 1 : 0)))).reduce((a, b) => a + b, 0);
+  for (let i = 0; i < MAX_KEPT; i++) await go('career');
+  assert.deepEqual([await left('career'), await left('season')], [MAX_KEPT, 1], '101 careers leave 100, and the older season');
+  assert.equal(await s3.getBuffer(`shares/${made.career[0]}.jpg`), null, 'the oldest went');
+  for (let i = 0; i < MAX_KEPT; i++) await go('season');
+  assert.deepEqual([await left('career'), await left('season')], [MAX_KEPT, MAX_KEPT], 'and the other way round');
+  // The owner's object: the key as ever, the word in it for a career only.
+  const own = await s3.list(`shares/users/${sub}/`);
+  assert.ok(own.every((o) => /\/\d{13}-[0-9a-f]{16}$/.test(o.key)));
+  const of = (id) => own.find((o) => o.key.endsWith(id));
+  assert.deepEqual([(await s3.getBuffer(of(made.career.at(-1)).key)).toString(), of(made.season.at(-1)).size], ['career', 0]);
+  await sh.forget(sub);
+  assert.deepEqual([await left('career'), await left('season'), (await s3.list(`shares/users/${sub}`)).length], [0, 0, 0]);
+});
+
+test('MAX_A_DAY is one limit for seasons and careers together', async () => {
+  const clock = { t: Date.parse('2026-12-01T00:00:00Z') }, { sh, make } = inHand({ sub: '3000011', clock });
+  for (let i = 0; i < MAX_A_DAY; i++) assert.equal((await make(i % 2 ? 'career' : '')).status, 200);
+  assert.deepEqual([(await make('career')).status, (await make('')).status], [429, 429]);
+  await sh.forget('3000011');
+});
+
+test('a career\'s link has the Career diary\'s own gate: a Club Legend while it is early or not known here', async () => {
+  const clock = { t: Date.parse('2026-12-20T00:00:00Z') }, days = (d, keys = Object.keys(d)) => ({ features: keys.map((key) => ({ key })), dates: async () => d });
+  const status = async (level, e, kind) => { const x = inHand({ sub: '3000012', level, early: e, clock }), r = await x.make(kind); await x.sh.forget('3000012'); return r.status; };
+  const diaryEarly = days({ 'career-diary': '2027-01-16', 'season-review': null }), reviewEarly = days({ 'career-diary': null, 'season-review': '2027-01-16' });
+  assert.deepEqual([await status('free', diaryEarly, 'career'), await status('legend', diaryEarly, 'career'), await status('free', diaryEarly, '')], [403, 200, 200]);
+  assert.deepEqual([await status('free', reviewEarly, 'career'), await status('free', reviewEarly, '')], [200, 403]);
+  assert.deepEqual([await status('free', days({ 'season-review': null }), 'career'), await status('legend', days({ 'season-review': null }), 'career')], [403, 200], 'not in features.js yet');
+  assert.equal(await status('free', diaryEarly, 'other'), 200, 'any other kind: a season, as ever');
+});
