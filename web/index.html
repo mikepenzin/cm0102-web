@@ -548,7 +548,10 @@
      above the text below. French, whose names are the longest, has them a little smaller. */
   @media (max-width: 480px) { #saves .tabs { gap: 0; margin-inline: calc(-1 * var(--pad)); padding-left: calc(var(--pad) - 5px); --pad: 22px; }
     #saves .tabs button { justify-content: center; min-width: 44px; padding: 0 5px; font-size: 13px; }
-    #saves .tabs button:lang(fr) { padding: 0 3.5px; font-size: 12px; } }
+    #saves .tabs button:lang(fr) { padding: 0 3.5px; font-size: 12px; }
+    /* Room for seven bold names is not there in a wide font: here the chosen one is bold by an outline, which takes no width. */
+    #saves .tabs button[aria-selected="true"], #saves .tabs button::before { font-weight: 400; }
+    #saves .tabs button[aria-selected="true"] { -webkit-text-stroke: .45px currentColor; } }
   /* Four tabs in the Online window: on a phone in a longer language a label takes two lines, never cut. */
   #online .tabs [role="tab"] { flex: 0 1 auto; min-width: 0; white-space: normal; height: auto; }
   @media (max-width: 480px) { #online .tabs { gap: 0; } #online .tabs [role="tab"] { flex: 1 1 auto; padding: 0 4px; text-align: center; } }

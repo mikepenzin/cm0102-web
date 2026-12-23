@@ -37,7 +37,7 @@ const look = (p, row) => p.evaluate((row) => {
     const words = range.getBoundingClientRect(), r = on.getBoundingClientRect();
     if (words.left < r.left - 0.5 || words.right > r.right + 0.5 || words.top < r.top || words.bottom > r.bottom) cut.add(on.textContent.trim());
     if (!scrolls && (r.left < dlg.left - 1 || r.right > dlg.right + 1)) cut.add(`${on.textContent.trim()} is out of the window`);
-    bold.add(Number(getComputedStyle(on).fontWeight) >= 600);
+    bold.add(Number(getComputedStyle(on).fontWeight) >= 600 || parseFloat(getComputedStyle(on).webkitTextStrokeWidth) > 0);       // an outline: Saved games on a phone
   });
   // The names of one line of the row stand level, by the middle of their text.
   const middles = tabs.map((b) => { range.selectNodeContents(b); const r = range.getBoundingClientRect(), y = b.getBoundingClientRect(); return [Math.round(y.top), (r.top + r.bottom) / 2, b.textContent.trim()]; });
