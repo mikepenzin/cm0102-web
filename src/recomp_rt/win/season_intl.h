@@ -270,11 +270,13 @@ typedef struct {
 extern const SeasonIntlRename season_intl_renames[];
 extern const int season_intl_rename_count;
 
-/* The name that a rename gives in another language of the game (2 to 10, game.cfg +8), long and short name alike, or NULL
- * when the nation keeps its name there. adjective: NULL when it stays. */
+/* The name that a rename gives in another language of the game (2 to 10, game.cfg +8), or NULL when the nation keeps its
+ * name there. adjective: NULL when it stays. short_name: NULL when it is the long one; the tables show it, in some 200 of
+ * 800 pixels, and leave out the words that do not fit. */
 typedef struct {
     const char *name, *adjective;
     int gender;
+    const char *short_name;
 } SeasonIntlLocalName;
 const SeasonIntlLocalName *season_intl_local_name(const char *english, int language);
 /* The word for the people of the new country in place of one of the program's for the old country, or NULL. */

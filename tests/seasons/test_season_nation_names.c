@@ -95,6 +95,7 @@ int main(void)
     put(2, "Tschechien", "Czech Republic", "CZE", "Tschechisch");
     start(3, 2003);
     is("German 2003", field(0, 4), "Serbien und Montenegro");
+    is("German 2003, short", field(0, 0x38), "Serbien & Montenegro");
     is("German 2003, code", field(0, 0x53), "SCG");
     is("German 2003, Swaziland", field(1, 4), "Swaziland");
     start(3, 2017);
@@ -126,6 +127,13 @@ int main(void)
     start(0, 2017);
     is("English 2017", field(0, 4), "Serbia");
     is("English 2017, a word", word(0, "Jugoslav"), "Jugoslav");
+    /* The tables show the short name and leave out the words that do not fit ("Serbien und"): 20 letters do. */
+    for (int l = 2; l <= 10; l++)
+        for (int i = 0; i < season_intl_rename_count; i++) {
+            const SeasonIntlLocalName *n = season_intl_local_name(season_intl_renames[i].name, l);
+            const char *shown = !n ? "" : n->short_name ? n->short_name : n->name;
+            if (strlen(shown) > 20) fails++, printf("FAIL language %d: \"%s\" is too long for a table\n", l, shown);
+        }
     if (!fails) printf("season_nation_names: ok\n");
     return fails != 0;
 }

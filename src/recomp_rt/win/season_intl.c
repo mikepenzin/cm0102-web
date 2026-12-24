@@ -1708,7 +1708,7 @@ static int nations_rename_local(int season, int news, int language)
         snprintf(old, sizeof old, "%s", win_str(rec + NATION_NAME));
         if (!local || (!strcmp(old, local->name) && (!local->adjective || !strcmp(win_str(rec + 0x57u), local->adjective)))) continue;
         put_field(rec + NATION_NAME, local->name, 51);
-        put_field(rec + NATION_SHORT, local->name, 26);
+        put_field(rec + NATION_SHORT, local->short_name ? local->short_name : local->name, 26);
         g_mem[rec + NATION_GENDER] = g_mem[rec + NATION_SHORT_GENDER] = (uint8_t)local->gender;
         if (local->adjective) {                         /* another country: its code is new too */
             put_field(rec + 0x53u, nation_renames[i].code, 4);
