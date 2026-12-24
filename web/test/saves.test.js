@@ -1,7 +1,8 @@
 // Tests of the Saved games logic (web/saves.js): which files are saves, the check of an upload, its name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backupsOffOnce, backupsOn, checkSave, heldInCloud, copiesOf, errorDetail, ownerOfCopy, removeOrphanCopies, fileView, isWorkFile, listSaves, lowOnSpace, saveName, savesSignature, skipWorkFiles, spaceState, spaceText, zipParts } from '../saves.js';
+import { autoNote, madeByAuto, newestAuto, ownerOfAuto, backupsOffOnce, backupsOn, checkSave, heldInCloud, copiesOf, errorDetail, ownerOfCopy, removeOrphanCopies, fileView, isWorkFile, listSaves, lowOnSpace, saveName, savesSignature, skipWorkFiles, spaceState, spaceText, zipParts } from '../saves.js';
+import { memFS } from './memfs.mjs';
 
 // A save container as tools/save/savfile.py reads it: version, count, the entries, then the parts.
 function save(parts = 1, extra = 16) {
@@ -255,4 +256,22 @@ test('QuotaExceededError is said in plain words, with the room when the browser 
     await noteRoom();
     assert.deepEqual(quotaText(e), { key: 'The browser has no room left for this site: {left} of the {quota} it gives the site. Free some space on the disk, or leave a private window.', vars: { left: '10 MB', quota: '100 MB' } });
   } finally { Object.defineProperty(globalThis, 'navigator', was ?? { configurable: true, value: undefined }); }
+});
+
+test('a file of the game\'s Auto Save: the save it belongs to, and which of the two is the newer', () => {
+  assert.equal(ownerOfAuto('Leeds 2001 (auto).sav'), 'Leeds 2001.sav');
+  assert.equal(ownerOfAuto('Leeds 2001 (auto 2).sav'), 'Leeds 2001.sav');
+  // The engine's list (auto_save.c), also of a name with an accent (C448): by size, time and name.
+  const FS = memFS();
+  for (const [name, at] of [['Köln (auto).sav', 5000], ['Köln (auto 2).sav', 7500], ['Köln (auto 3).sav', 9000]]) { FS.writeFile(`/user/${name}`, new Uint8Array(4)); FS.utime(`/user/${name}`, at, at); }
+  FS.writeFile('/user/auto_saves.txt', '4 7 Köln (auto 2).sav\n4 5 Köln (auto).sav\n4 8 Köln (auto 3).sav\n');
+  assert.deepEqual(listSaves(FS).saves.map((f) => madeByAuto(FS, f)), listSaves(FS).saves.map((f) => f.name !== 'Köln (auto 3).sav'));
+  assert.equal(newestAuto(FS, 'Köln.sav'), 'Köln (auto 2).sav');
+  assert.equal(newestAuto(FS, 'Leeds.sav'), null);
+  for (const name of ['Leeds.sav', ' (auto).sav', 'Leeds (auto) 2.sav', 'Leeds (online).sav']) assert.equal(ownerOfAuto(name), null, name);
+  const at = (t) => ({ mtime: new Date(t) });
+  assert.match(autoNote(at(2000), at(1000)).key, /after your own save \{name\} \(\{when\}\): this one is the newer/);
+  assert.match(autoNote(at(1000), at(2000)).key, /before your own save \{name\} \(\{when\}\): that one is the newer/);
+  assert.equal(autoNote(at(1000), at(2000)).newer, undefined);
+  assert.equal(autoNote(at(1000), undefined).key, 'Made by the game\'s Auto Save.');
 });

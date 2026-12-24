@@ -234,10 +234,17 @@ try {
     const scroll = async () => { for (let i = 0; i < 30; i++) { await p.evaluate(() => { document.getElementById('editor-results').scrollTop += 600; }); await p.waitForTimeout(30); } };
     await scroll();
     if (gap) {
-      const y = await p.evaluate(async () => { const el = document.getElementById('editor-results'), top = () => el.getBoundingClientRect().top, row = [...el.querySelectorAll('.ed-row')].find((r) => r.getBoundingClientRect().top > top());
-        for (let n = 0; n < 4; n++) { el.scrollTop += row.getBoundingClientRect().top - top() - 2.5; await new Promise((r) => { setTimeout(r, 100); }); }
-        const hits = document.elementsFromPoint(el.getBoundingClientRect().left + 20, top() + 1);
-        return hits.some((x) => x !== el && el.contains(x)) ? `${hits.slice(0, 3).map((x) => `${x.tagName}#${x.id}.${x.className}`).join(' ')}; ${row.previousElementSibling.getBoundingClientRect().bottom - top()} to ${row.getBoundingClientRect().top - top()}` : ''; });
+      const y = await p.evaluate(async () => {
+        const el = document.getElementById('editor-results'), top = () => el.getBoundingClientRect().top, row = [...el.querySelectorAll('.ed-row')].find((r) => r.getBoundingClientRect().top > top());
+        const hits = () => document.elementsFromPoint(el.getBoundingClientRect().left + 20, top() + 1), found = () => hits().some((x) => x !== el && el.contains(x));
+        // Until it is there: the rows coming into sight get their heights, and the list moves (code review C355).
+        for (let n = 0; n < 50; n++) {
+          if (!found()) { await new Promise((r) => { setTimeout(r, 100); }); if (!found()) return ''; }
+          el.scrollTop += row.getBoundingClientRect().top - top() - 2.5;
+          await new Promise((r) => { setTimeout(r, 100); });
+        }
+        return `${hits().slice(0, 3).map((x) => `${x.tagName}#${x.id}.${x.className}`).join(' ')}; ${row.previousElementSibling.getBoundingClientRect().bottom - top()} to ${row.getBoundingClientRect().top - top()}`;
+      });
       check(`Players on ${where}: the gap is there`, y === '', y);
     }
     const was = await middle();

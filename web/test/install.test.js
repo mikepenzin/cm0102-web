@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { inAppWindow, installKind, mountInstall, shortcutOf, withoutShortcut } from '../install.js';
+import { inAppWindow, installKind, mountInstall, shortcutOf, takeOpened, withoutShortcut } from '../install.js';
 import { PAGE_FILES } from '../server.mjs';
 
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
@@ -138,7 +138,9 @@ test('the shortcuts\' addresses: three windows and nothing else, and an invite w
 test('the manifest: each shortcut is one the page knows, each picture is there in its size and served, none in the kept copy', async () => {
   const web = new URL('../', import.meta.url), m = JSON.parse(readFileSync(new URL('manifest.webmanifest', web), 'utf8'));
   assert.deepEqual(m.shortcuts.map((s) => shortcutOf(s.url.slice(1))), ['continue', 'online', 'saves']);
-  const pictures = [...m.icons, ...m.shortcuts.flatMap((s) => s.icons), ...m.screenshots];
+  // A save opened with the installed app: its address opens Saved games, in the app's own scope.
+  assert.deepEqual(m.file_handlers.map((h) => [shortcutOf(h.action.slice(1)), Object.values(h.accept).flat()]), [['saves', ['.sav']]]);
+  const pictures = [...m.icons, ...m.file_handlers.flatMap((h) => h.icons), ...m.shortcuts.flatMap((s) => s.icons), ...m.screenshots];
   for (const { src, sizes, type } of pictures.filter((p) => p.type === 'image/png')) {
     const file = src.slice(1), png = readFileSync(new URL(file, web));
     assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
@@ -153,4 +155,33 @@ test('the manifest: each shortcut is one the page knows, each picture is there i
   }
   const server = readFileSync(new URL('server.mjs', web), 'utf8');
   assert.match(server, /NOT_SHELL = new Set\(\[\.\.\.INSTALL_PICTURES/);
+});
+
+test('saves opened with the app: each opening once, also when the browser gives it again; without launchQueue nothing', async () => {
+  const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const file = (name, size = 5) => ({ kind: 'file', name, getFile: async () => ({ name, size, lastModified: 7 }) });
+  const load = (over = {}) => {
+    const got = [], failed = [], win = { launchQueue: { setConsumer(fn) { win.fn = fn; } } };
+    const part = takeOpened({ win, storage, take: (f) => got.push(f), failed: (n, e) => failed.push(`${n}: ${e.message}`), ...over });
+    return { win, got, failed, part };
+  };
+  const a = load();
+  await a.win.fn({ files: [] });
+  await a.win.fn({ targetURL: '/' });
+  assert.equal(a.got.length, 0, 'an opening without a file');
+  await a.win.fn({ files: [file('A.sav'), { kind: 'directory', name: 'd' }, { kind: 'file', name: 'B.sav', getFile: async () => { throw new Error('gone'); } }] });
+  assert.deepEqual([a.got[0].map((f) => f.name), a.failed], [['A.sav'], ['B.sav: gone']]);
+  const again = load();
+  await again.win.fn({ files: [file('A.sav')] });
+  assert.equal(again.got.length, 1, 'loaded again before it was stored: once more');
+  again.part.taken(again.got[0]);
+  const last = load();
+  await last.win.fn({ files: [file('A.sav')] });
+  await last.win.fn({ files: [file('A.sav', 6)] });
+  assert.deepEqual(last.got.map((f) => f[0].size), [6], 'stored: not again; a changed file is another');
+  const refused = load({ storage: { getItem() { throw new Error('off'); }, setItem() { throw new Error('off'); } } });
+  await refused.win.fn({ files: [file('A.sav')] });
+  refused.part.taken(refused.got[0]);
+  assert.equal(refused.got.length, 1);
+  takeOpened({ win: {}, take: () => assert.fail() }).taken([]);
 });
