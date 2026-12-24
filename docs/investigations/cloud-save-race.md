@@ -31,4 +31,11 @@ Closed on 23 December 2026 by a condition on the write of step 3 (`cloud.mjs` wr
 - While one of the two servers still runs the code of before (the preview has this first, the main site later): that server's own look and write stay open (reviewer 4 ran the two side by side).
 - Data sets: the turn only.
 
+**Can two servers still lose a save? (24 December 2026)** The live site has two machines, both in Frankfurt (one of them stopped while the other is enough), not one, as a comment of cloudrace.test.js said.
+- With the condition on the write, on a store that keeps it: no. Tried with a random delay before and after each request to the stand-in store, 360 rounds each of two servers with a direct upload, two servers with uploads through them, and one server with each. Each write over another device's version had looked at that version and had kept its copy (backup/…/replaced/).
+- On a store that does not move on a condition, two servers and a direct upload: yes, in 61 of 720 of those rounds, in which both devices were made to send within 70 ms of each other. That is no measure of how often it happens to players. Uploads through the servers lost none there either (their write is a PutObject, with its own condition). Which of the two the real store is, the server's log says at its first check ("the store moves a file only to a free name" or "does not move files on a condition").
+- The code before the condition (the live site until the deploy that brings it): yes, the order above. It takes two devices of one account that save the same game at once, their requests on two different machines, and the one's write between the other's look and its write, two requests that follow each other.
+
+cloudrace.test.js failed now and then on a busy machine for its own excuse: it knew the loss that is left by the request after which the other device began, and on a slow machine that device goes on for some requests before it writes. It goes by what was written over now, and only for a direct upload on a store without the condition.
+
 **Not known:** whether a player ever lost a save this way. Nothing in the server's log tells it.

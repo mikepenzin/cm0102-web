@@ -615,8 +615,9 @@ fly scale memory 512
 and copy the `[http_service.concurrency]` and `[[http_service.checks]]` parts of `web/deploy/fly.toml` into
 `web/deploy/stage/fly.toml` (keep its `app =` line), then `fly deploy`.
 
-`fly launch` may have made two machines (`fly status` lists them). Both serve the same files, and the statistics
-add up across them (each write adds what its machine counted). One is enough: `fly scale count 1` leaves one.
+`fly launch` may have made two machines (`fly status` lists them); the main site has two, in Frankfurt. Both serve the same files, and the statistics
+add up across them (each write adds what its machine counted); two cloud saves at once are kept apart by the store's
+condition on the write (`docs/investigations/cloud-save-race.md`, Two servers). One is enough: `fly scale count 1` leaves one.
 
 ## No rollback past one tab at a time
 

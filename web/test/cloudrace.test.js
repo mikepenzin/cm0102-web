@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { writeZip } from '../zip.js';
 import { fakeDataSet, fakeSaveBytes } from './fakes.mjs';
 import { NAME, USER, device, realFetch, site } from './twodevices.mjs';
@@ -25,8 +25,18 @@ async function round(t, way, n, rename) {
   const theirs = fakeSaveBytes(3);
   a.save(fakeSaveBytes(2), time + 1000);
   b.save(theirs, time + 60000);
-  let i = 0, at = '', other = null;
-  watch.seen = async (op, key) => {
+  // blind: A's server wrote over B's version without having looked at it: its last look at the save saw another one.
+  const place = [...store.objects.keys()].find((k) => k.startsWith(`saves/${USER}/`)), put = store.objects.set.bind(store.objects);
+  let i = 0, at = '', other = null, looked = null, blind = false;
+  const look = (op, key, answer, server) => { if (op === 'head' && key === place && server === 0) looked = answer?.etag ?? null; };
+  const isTheirs = (o) => Boolean(o) && gunzipSync(o.body).equals(theirs);
+  store.objects.set = (key, o) => {
+    const old = key === place ? store.objects.get(key) : null;
+    if (isTheirs(old) && !isTheirs(o) && !String(old.etag).includes(String(looked).replaceAll('"', ''))) blind = true;
+    return put(key, o);
+  };
+  watch.seen = async (op, key, to, answer, server) => {
+    look(op, key, answer, server);
     if (other || ++i !== n) return;
     at = `${op} ${key.replace(USER, 'u').slice(0, 24)}`;
     other = b.run();
@@ -35,29 +45,31 @@ async function round(t, way, n, rename) {
   await a.run();
   const reached = Boolean(other);
   await other;
-  watch.seen = async () => {};
+  watch.seen = async (op, key, to, answer, server) => look(op, key, answer, server);
   a.save(fakeSaveBytes(4), time + 2000);                           // A plays on, its clock still behind B's save
   await a.run();
   await b.run();
   await a.run();
   const kept = versions().some(([, v]) => v.equals(theirs));
   store.close();
-  return { reached, at, kept, log };
+  return { reached, at, kept, blind, log };
 }
-for (const [way, rename] of [['direct', 'yes'], ['server', 'yes'], ['machines', 'yes'], ['machines', 'no'], ['machines', 'blind']])
+for (const [way, rename] of [['direct', 'yes'], ['server', 'yes'], ['machines', 'yes'], ['servers', 'yes'], ['servers', 'no'], ['machines', 'no'], ['machines', 'blind']])
   test(`another device's save is never lost, wherever its sync falls in this one's upload (${way}, rename: ${rename})`, async (t) => {
+    // Two servers share no turn (the live site has two machines): between them the store's own condition on the write holds
+    // (the version that was looked at, or none). Only a direct upload on a store that does not move a file on a condition is
+    // copied without one: there a version written between the one's look and its write is still lost, and nothing else. By
+    // what was written over, not by where B's sync began: on a busy machine B goes on while A does (soon).
+    const mayBeBlind = way === 'machines' && rename !== 'yes';
     const lost = [];
     let n = 1;
     for (; n < 60; n++) {
       const r = await round(t, way, n, rename);
-      if (!r.kept) lost.push(`${n} after ${r.at}`);
+      if (!r.kept && !(r.blind && mayBeBlind)) lost.push(`${n} after ${r.at}${r.blind ? ', written over unseen' : ''}`);
       if (!r.reached) break;
     }
     assert.ok(n > 5 && n < 60, `the upload was met at each request (${n})`);
-    // Two machines share no turn: the store's own condition on the write (the version that was looked at, or none) holds
-    // between them. On a store that has no rename on a condition, a version written between the one's check and its write is
-    // still lost. What the page is told is its own version on any number of machines.
-    assert.deepEqual(lost.filter((x) => rename === 'yes' || !/after head saves/.test(x)), []);
+    assert.deepEqual(lost, []);
   });
 
 // A phone that lost its connection: the head of the request and a part of its body came, and no more. The same file sent
