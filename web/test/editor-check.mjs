@@ -314,6 +314,273 @@ async function bigSets() {
   await ctx.close();
 }
 
+// Squad Hub closed while a save is being written (a big one takes seconds on a phone; here the write is held): Edit, Play and
+// Delete of that save in Saved games wait for it, and say so.
+async function whileWritten(p, label) {
+  const NAME = 'Held write.sav';
+  const caOf = async () => { const bytes = await fileOf(p, `/user/${NAME}`); if (!bytes) return null; const g = new SaveGame(new Uint8Array(bytes)); return g.read(g.search('del piero')[0].row).ca; };
+  const press = async (what) => {
+    if (what !== 'play') await p.click(`#saves-list tr:has-text("${NAME}") button[data-more]`);
+    await p.click(`#saves-list tr:has-text("${NAME}") button[data-${what}]`);
+  };
+  // CA is changed to ca and saved, and Squad Hub closed with the write held; then Saved games is open.
+  const heldAt = async (ca) => {
+    await p.fill('#editor-search', 'del pie');
+    await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
+    await p.click('.ed-row');
+    await p.click('#editor-form [data-ftab="details"]');
+    await p.fill('[data-f="ca"]', String(ca));
+    await p.press('[data-f="ca"]', 'Tab');
+    await p.evaluate(() => {
+      const { arrayBuffer } = Blob.prototype;
+      window.__held = new Promise((begun) => {
+        Blob.prototype.arrayBuffer = function () {           // the first whole save that is read: the one to write
+          if (this.size < 200000) return arrayBuffer.call(this);
+          Blob.prototype.arrayBuffer = arrayBuffer;
+          return new Promise((ok) => { window.__letWrite = () => ok(arrayBuffer.call(this)); begun(); });
+        };
+      });
+    });
+    await p.click('#editor-save');
+    await p.evaluate(() => window.__held);
+    await p.click('#editor-close');
+    await p.click('#saves-open');
+  };
+  const waits = (at) => p.waitForFunction((x) => document.getElementById(x).textContent === 'Writing the game file…', at, { timeout: 3000 }).then(() => true, () => false);
+  const played = () => p.evaluate(() => (window.__played ?? []).length);
+  await p.evaluate(([b, n]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(b)), [Array.from(save), NAME]);
+  await p.click('#saves-open');
+  await press('edit');
+  await p.waitForSelector('#editor[open] .ed-row');
+
+  await heldAt(150);
+  await press('edit');
+  const said = await waits('editor-note'), early = await p.locator('#editor .ed-row').count();
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForSelector('#editor[open] .ed-row');
+  check(`${label}: a save opened again while it is written waits for it, and says so`, said && early === 0, `${said} ${early}`);
+  await p.fill('#editor-search', 'del pie');
+  await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
+  await p.click('.ed-row');
+  await p.click('#editor-form [data-ftab="details"]');
+  check(`${label}: and it has the change`, await p.inputValue('[data-f="ca"]') === '150', await p.inputValue('[data-f="ca"]'));
+
+  // Another save opened meanwhile, and changed: its change still counts when the first one's write ends.
+  await heldAt(149);
+  await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-more]');
+  await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-edit]');
+  await p.waitForFunction(() => document.getElementById('editor-title').textContent === 'Juventus 2001-07-29.sav' && document.querySelector('#editor[open] .ed-row'));
+  await p.click('#editor .ed-row');
+  await p.click('#editor-form [data-ftab="details"]');
+  await p.fill('[data-f="ca"]', '99');
+  await p.press('[data-f="ca"]', 'Tab');
+  const count = () => p.evaluate(() => { const b = document.getElementById('editor-save'); return b.offsetParent ? b.textContent : ''; });
+  const counted = await count();
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForTimeout(500);
+  check(`${label}: another save opened and changed while one is written keeps its count of changes`, /1 changed/.test(counted) && await count() === counted, `${counted} / ${await count()}`);
+  check(`${label}: and the first one has its change`, await caOf() === 149, `${await caOf()}`);
+  await p.click('#editor-close');
+  await p.click('#saves-open');
+  await press('edit');
+  await p.waitForSelector('#editor[open] .ed-row');
+  await heldAt(151);
+  const before = await played();
+  await press('play');
+  const playWaits = await waits('saves-note') && await played() === before;
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForFunction((n) => (window.__played ?? []).length > n, before, { timeout: 5000 }).catch(() => {});
+  check(`${label}: Play of a save that is being written waits for it, then plays it with the change`, playWaits && await played() === before + 1 && await caOf() === 151, `${playWaits} ${await played() - before} ${await caOf()}`);
+
+  // Pressed, and Saved games closed and opened again before the write ends (review C357): that press is over, a new one counts.
+  for (const again of [false, true]) {
+    await p.click('#saves-open');
+    await press('edit');
+    await p.waitForSelector('#editor[open] .ed-row');
+    await heldAt(again ? 154 : 153);
+    const from = await played();
+    await press('play');
+    await waits('saves-note');
+    await p.click('#saves-close');
+    await p.click('#saves-open');
+    if (again) { await press('play'); await waits('saves-note'); }
+    await p.evaluate(() => window.__letWrite());
+    if (again) await p.waitForFunction((n) => (window.__played ?? []).length > n, from, { timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    const n = await played() - from, open = await p.evaluate(() => document.getElementById('saves').open);
+    check(`${label}: Play during a write, Saved games closed and opened again${again ? ', Play pressed there: played once' : ': not played, and the window stays'}`, again ? n === 1 && !open : n === 0 && open, `played ${n}, open ${open}`);
+    if (open) await p.click('#saves-close');
+  }
+
+  await p.click('#saves-open');
+  await press('edit');
+  await p.waitForSelector('#editor[open] .ed-row');
+  await heldAt(152);
+  await press('delete');
+  const deleteWaits = await waits('saves-note') && await caOf() === 154;
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForFunction((n) => !document.getElementById('saves-list').textContent.includes(n), NAME, { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(300);
+  check(`${label}: Delete of a save that is being written waits for it, and the save does not come back`, deleteWaits && await caOf() === null, `${deleteWaits} ${await caOf()}`);
+  await p.click('#saves-close');
+}
+
+// A file that opens slowly (review C358): the one opened after it stays, and what Save writes is the file that was opened. The
+// slow one's reading (a save) or the pause before it (a data set) is held.
+async function slowOpening(p, label) {
+  const A = 'Slow A.sav', B = 'Other B.sav', SET = 'Slow set', bytesOf = async (n) => new Uint8Array(await fileOf(p, `/user/${n}`));
+  const player = (g, who) => g.read(g.search(who)[0].row), ca = async (n) => { const g = new SaveGame(await bytesOf(n)); return `${player(g, 'del piero').ca},${player(g, 'buffon').ca}`; };
+  const made = (dp, bu) => { const g = new SaveGame(new Uint8Array(save)); for (const [who, x] of [['del piero', dp], ['buffon', bu]]) { const { row } = g.search(who)[0], f = g.read(row); f.ca = x; g.write(row, f); } return g.toBlob().arrayBuffer().then((b) => Array.from(new Uint8Array(b))); };
+  const put = async () => { for (const [n, b] of [[A, await made(180, 170)], [B, await made(120, 77)]]) await p.evaluate(([x, y]) => window.Module.FS.writeFile(`/user/${x}`, new Uint8Array(y)), [n, b]); };
+  const home = async () => { await p.click('#editor-open'); await p.waitForSelector('#editor[open] #editor-new'); };
+  // Presses the button in the page and holds the first reading of a Blob, or the first pause of 30 ms, that follows.
+  const held = (selector, what) => p.evaluate(([s, w]) => {
+    const { arrayBuffer } = Blob.prototype, { setTimeout: wait } = window;
+    window.__held = new Promise((begun) => {
+      if (w === 'reading') Blob.prototype.arrayBuffer = function () { Blob.prototype.arrayBuffer = arrayBuffer; return new Promise((ok) => { window.__letGo = () => ok(arrayBuffer.call(this)); begun(); }); };
+      else window.setTimeout = (fn, ms, ...rest) => { if (ms !== 30) return wait(fn, ms, ...rest); window.setTimeout = wait; window.__letGo = fn; begun(); return 0; };
+    });
+    document.querySelector(s).click();
+    return window.__held;
+  }, [selector, what]);
+  const go = async () => { await p.evaluate(() => window.__letGo()); await p.waitForTimeout(400); };
+  const rows = () => p.$$eval('#editor .ed-row', (l) => l.length);
+  const open = async (kind, n) => { await p.click(`[data-open-${kind}="${n}"]`); await p.waitForFunction((x) => document.getElementById('editor-title').textContent === x && document.querySelector('#editor .ed-row'), n); };
+  const setCa = async (x) => {
+    await p.fill('#editor-search', 'del pie');
+    await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
+    await p.click('.ed-row');
+    await p.click('#editor-form [data-ftab="details"]').catch(() => {});
+    await p.fill('[data-f="ca"]', String(x), { timeout: 3000 }).then(() => p.press('[data-f="ca"]', 'Tab'), () => {});
+  };
+  const saved = async () => { await p.click('#editor-save', { timeout: 3000 }).catch(() => {}); await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent), null, { timeout: 5000 }).catch(() => {}); return p.textContent('#editor-note'); };
+  await home();
+  await p.fill('#editor-new-name', SET);
+  await p.click('#editor-new');
+  await p.waitForFunction((n) => document.getElementById('editor-title').textContent === n && document.querySelector('#editor .ed-row'), SET);
+  const ofSet = await rows();
+  await p.click('#editor-close');
+
+  for (const [slow, sel, hold, leave] of [['a save, closed', `[data-open-save="${A}"]`, 'reading', 'close'], ['a save, left by the home button', `[data-open-save="${A}"]`, 'reading', 'home'], ['a data set, left by the home button', `[data-open-set="${SET}"]`, 'pause', 'home']]) {
+    await put();
+    await home();
+    await held(sel, hold);
+    if (leave === 'close') { await p.click('#editor-close'); await home(); } else await p.click('#editor-home-button');
+    await open('save', B);
+    await go();
+    const title = await p.textContent('#editor-title');
+    await setCa(130);
+    const note = await saved(), now = [await ca(A), await ca(B)].join(' / ');
+    check(`${label}: ${slow}, opens slowly, and another save is opened meanwhile: that one stays, and Save writes it alone`, title === B && now === '180,170 / 130,77' && note.includes(B), `${title}; A / B ${now}; ${note}`);
+    await p.click('#editor-close');
+  }
+  await put();
+  await home();
+  await held(`[data-open-save="${A}"]`, 'reading');
+  await p.click('#editor-home-button');
+  await open('set', SET);
+  await go();
+  const n = await rows(), title = await p.textContent('#editor-title');
+  await p.locator('#editor .ed-row').first().click();
+  await p.click('#editor-form [data-ftab="details"]').catch(() => {});
+  await p.fill('[data-f="ca"]', '131'); await p.press('[data-f="ca"]', 'Tab');
+  const note = await saved();
+  check(`${label}: a save opens slowly, and a data set is opened meanwhile: the data set stays, and Save writes it`, title === SET && n === ofSet && note.includes(SET) && await ca(A) === '180,170', `${title}, ${n} of ${ofSet} rows; ${note}; A ${await ca(A)}`);
+  await p.click('#editor-close');
+
+  // Save pressed, and in the moment before the write the window goes to another save.
+  await put();
+  await home();
+  await open('save', A);
+  await setCa(140);
+  await held('#editor-save', 'pause');
+  await p.evaluate(() => { window.__letSave = window.__letGo; document.getElementById('editor').close(); });
+  await p.click('#saves-open');
+  await p.click(`#saves-list tr:has-text("${B}") button[data-more]`);
+  await p.$eval(`#saves-list tr:has-text("${B}") button[data-edit]`, (b) => { b.id = 'edit-b'; });
+  await held('#edit-b', 'reading');
+  await p.evaluate(() => window.__letSave());
+  await p.waitForTimeout(400);
+  await go();
+  const both = [await ca(A), await ca(B)].join(' / '), shows = [await p.textContent('#editor-title'), await rows()].join();
+  check(`${label}: Save pressed, and another save opened before the write begins: nothing is written into that one`, both === '180,170 / 120,77' && shows === `${B},2`, `A / B ${both}; ${shows}`);
+  await p.click('#editor-close');
+  await p.evaluate(([a, b, s]) => { const { FS } = window.Module; for (const n of FS.readdir('/user')) if (n === a || n === b) FS.unlink(`/user/${n}`); for (const n of FS.readdir(`/user/Databases/${s}`)) if (!/^\.+$/.test(n)) FS.unlink(`/user/Databases/${s}/${n}`); FS.rmdir?.(`/user/Databases/${s}`); }, [A, B, SET]);
+}
+
+// The seconds of a write (held here): the form takes no change, for it would be in neither the file nor the count (review
+// C359); then it goes on where it was.
+async function typedMeanwhile(p, label) {
+  const NAME = 'Typed meanwhile.sav', file = async () => { const g = new SaveGame(new Uint8Array(await fileOf(p, `/user/${NAME}`))); const f = g.read(g.search('del piero')[0].row); return `${f.ca},${f.pa}`; };
+  await p.evaluate(([b, n]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(b)), [Array.from(save), NAME]);
+  await p.click('#editor-open');
+  await p.click(`[data-open-save="${NAME}"]`);
+  await p.waitForSelector('#editor .ed-row');
+  await p.fill('#editor-search', 'del pie');
+  await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
+  await p.click('.ed-row');
+  await p.click('#editor-form [data-ftab="details"]');
+  await p.fill('[data-f="ca"]', '161'); await p.press('[data-f="ca"]', 'Tab');
+  // PA is typed and the focus still in it: a press of Save that does not take the focus (Safari).
+  await p.fill('[data-f="pa"]', '171');
+  await p.evaluate(() => {
+    const { arrayBuffer } = Blob.prototype;
+    window.__held = new Promise((begun) => { Blob.prototype.arrayBuffer = function () { if (this.size < 200000) return arrayBuffer.call(this); Blob.prototype.arrayBuffer = arrayBuffer; return new Promise((ok) => { window.__letWrite = () => ok(arrayBuffer.call(this)); begun(); }); }; });
+    document.getElementById('editor-save').click();
+    return window.__held;
+  });
+  // As a person does it: a press on the field, then the keys (fill() would write into it whatever holds it).
+  const type = async (x) => { const b = await p.locator('[data-f="ca"]').boundingBox(); await p.mouse.click(b.x + 12, b.y + b.height / 2, { clickCount: 3 }); await p.keyboard.type(x); return p.inputValue('[data-f="ca"]'); };
+  const during = await type('62'), says = await p.textContent('#editor-note');
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent), null, { timeout: 5000 }).catch(() => {});
+  const focus = await p.evaluate(() => document.activeElement?.dataset?.f ?? document.activeElement?.tagName);
+  check(`${label}: while a save is written the form takes no change, and the window says why`, during === '161' && says === 'Writing the game file…' && await file() === '161,171', `field ${during}, file ${await file()}, ${says}`);
+  check(`${label}: written, the form goes on where it was, the focus too`, focus === 'pa', focus);
+  const after = await type('62'); await p.keyboard.press('Tab'); const button = await p.textContent('#editor-save');
+  check(`${label}: and takes the next change`, after === '62' && await p.isVisible('#editor-save') && /1 changed/.test(button), `${after} ${button}`);
+  await p.click('#editor-close');
+  await p.evaluate((n) => window.Module.FS.unlink(`/user/${n}`), NAME);
+}
+
+// Upload in Saved games: two different saves of one name, chosen together or one after the other before the first is stored,
+// both stay, and a second choice takes nothing from the first.
+async function uploads(p, label) {
+  const file = (name, end) => { const buffer = Buffer.from(save); buffer[buffer.length - 1] = end; return { name, mimeType: 'application/octet-stream', buffer }; };
+  const ends = (names) => p.evaluate((l) => l.map((n) => { try { return window.Module.FS.readFile(`/user/${n}`).at(-1); } catch { return null; } }), names);
+  const settled = async (names) => { for (let i = 0; i < 20 && (await ends(names)).includes(null); i++) await p.waitForTimeout(100); return (await ends(names)).join(); };
+  await p.click('#saves-open');
+  await p.setInputFiles('#saves-file', [file('Genoa.sav', 1), file('Genoa.sav', 2)]);
+  const one = await settled(['Genoa.sav', 'Genoa (2).sav']);
+  check(`${label}: two saves of one name in one choice are both there`, one === '1,2', one);
+  for (const [what, first, second, names] of [
+    ['of one name, Upload pressed twice, are both there', [['Parma.sav', 1]], [['Parma.sav', 2]], ['Parma.sav', 'Parma (2).sav']],
+    ['chosen while the first ones are stored: all are there', [['Lecce.sav', 1], ['Bari.sav', 2]], [['Pisa.sav', 3]], ['Lecce.sav', 'Bari.sav', 'Pisa.sav']],
+  ]) {
+    await p.evaluate((size) => {
+      const { arrayBuffer } = Blob.prototype;
+      window.__held = new Promise((begun) => {
+        Blob.prototype.arrayBuffer = function () {           // the first whole save that is read: the one to store
+          if (this.size < size) return arrayBuffer.call(this);
+          Blob.prototype.arrayBuffer = arrayBuffer;
+          return new Promise((ok) => { window.__letWrite = () => ok(arrayBuffer.call(this)); begun(); });
+        };
+      });
+    }, save.length);
+    await p.setInputFiles('#saves-file', first.map((x) => file(...x)));
+    await p.evaluate(() => window.__held);
+    await p.setInputFiles('#saves-file', second.map((x) => file(...x)));
+    await p.waitForTimeout(500);                             // time enough for the second to be stored, if nothing holds it
+    const word = await p.textContent('#saves-note');
+    check(`${label}: a second Upload says which save it waits for`, word.startsWith(`Storing ${first[0][0]} (`), word);
+    await p.evaluate(() => window.__letWrite());
+    const got = await settled(names), want = [...first, ...second].map((x) => x[1]).join();
+    check(`${label}: saves ${what}`, got === want, `last bytes ${got}, expected ${want}`);
+  }
+  await p.evaluate(() => { for (const n of window.Module.FS.readdir('/user')) if (/^(Genoa|Parma|Lecce|Bari|Pisa)/.test(n)) window.Module.FS.unlink(`/user/${n}`); });
+  await p.click('#saves-close');
+}
+
 try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
@@ -406,7 +673,8 @@ try {
     check(`${label}: a file that is not a full saved game is refused`, /cannot be edited/.test(await p.textContent('#editor-note')));
     await p.click('#editor-close');
     check(`${label}: the Close button too leaves no editor phase`, !/^editor/.test((await crumbPhase(p)) ?? ''), await crumbPhase(p));
-    if (!touch) { await dataSets(p, label); await setsPanel(p, label); }
+    if (!touch) { await whileWritten(p, label); await typedMeanwhile(p, label); await uploads(p, label); }
+    if (!touch) { await dataSets(p, label); await setsPanel(p, label); await slowOpening(p, label); }   // slowOpening last: the stand-in's data sets share the bytes of the game's data
     check(`${label}: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
   }

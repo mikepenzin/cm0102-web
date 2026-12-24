@@ -287,6 +287,23 @@ const WHICH = process.env.BROWSER || 'chromium';
       out.push(await v.round(true), await next(), v.vault.hasOlder?.(X), [...held.values()].reduce((a, b) => a + b, 0) >> 20);
       return out;
     }), ['ok', 1, 'QuotaExceededError', 1, 'QuotaExceededError', 1, true, 25, 'ok', { 'X.sav': 2 }, false, 11]);
+
+    // account.js downInstead asks this before the older save goes: only a real lack of room may cost it.
+    check('canBeRoom: yes when a small record goes in or is refused for room, no for another failure; nothing of it stays', await run(async () => {
+      room(1000);
+      const v = await visit(), out = [], { put } = IDBObjectStore.prototype;
+      v.FS.writeFile('/user/X.sav', save(1, 10)); await v.round(true);
+      const count = () => new Promise((ok, no) => { const q = indexedDB.open('cm0102-vault'); q.onerror = () => no(q.error); q.onsuccess = () => { const c = q.result.transaction(['files']).objectStore('files').count(); c.onsuccess = () => { q.result.close(); ok(c.result); }; }; });
+      const before = await count();
+      out.push(await v.vault.canBeRoom());
+      for (const e of [new DOMException('', 'QuotaExceededError'), new DOMException('Unable to store record in object store', 'UnknownError')]) {
+        IDBObjectStore.prototype.put = () => { throw e; };
+        out.push(await v.vault.canBeRoom());
+      }
+      IDBObjectStore.prototype.put = put;
+      out.push(await count() === before, (await next())['X.sav']);
+      return out;
+    }), [true, true, false, true, 1]);
   } finally {
     server.close();
   }
