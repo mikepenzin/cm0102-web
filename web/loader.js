@@ -26,7 +26,9 @@ import { mountUserFiles } from './userfiles.js';
 import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
+import './ownclub.js';                                // for its screen (web/app/src/hub/hub-ownclub.ts)
 import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
+import './playerwords.js';                              // for the player's and the staff's forms (web/app/src/hub/)
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
@@ -2665,9 +2667,11 @@ function runEngine(files, info) {
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
-      // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
+      // What is open in Squad Hub (hub.js), for its window (editor.js) and its Angular screens (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
-        onSetChange: () => setSync?.run(), onShowPlayer: (row, how) => editor.showPlayer(row, how) });
+        onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()),
+        onOpen: (kind, name) => (kind === 'set' ? editor.openSet(name) : editor.openSave(name)), onShowPlayer: (row, how) => editor.showPlayer(row, how), onClosePlayer: () => editor.closePlayer(),
+        openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); } });
       // Its tab Progress (squadbook.js): two saves compared, each read from the browser's stored copy, one at a time. On an iPhone
       // a save that is in the game's memory only is not copied for it.
       progressPart = {
@@ -2676,26 +2680,16 @@ function runEngine(files, info) {
         // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
-      const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
-        access: () => scoutAccess(account.me, keptMember()), invite: () => account.open(), onPageKey,
-        // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
-        // Scout a player: the same, 'scout-request'.
-        shortlistAccess: () => featureAccess('shortlist'),
-        requestAccess: () => featureAccess('scout-request'),
-        nationAccess: () => featureAccess('nationality'),
-        leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
-        playerAccess: () => featureAccess('player-details'),
-        ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
+      const editor = mountEditor({ hub, screens: appScreens, opensAlone, backToGame: editorAlone ? gameAgain : null, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
+        onPageKey,
         coloursAccess: () => featureAccess('attribute-colours'),
-        onColoursChange: () => gameColours.refresh(),
-        joining: () => account.waitForLegend(),
-        onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()) });
+        onColoursChange: () => gameColours.refresh() });
       // The colours of the game's attribute numbers, from Help (gamecolours.js), with Squad Hub's: early access 'game-colours'.
       const gameColours = mountGameColours({ module: () => (editorAlone ? null : window.Module), access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
       $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings
-      account.onAccountChange(() => editor.redraw());      // joined or signed out: the open Scout follows
+      account.onAccountChange(() => editor.redraw());      // joined or signed out: its colours of the numbers follow
       $('editor-open').hidden = false;
       $('editor-open').onclick = () => editor.open();
       // With no game (the editor on its own), Use writes the choice into settings.txt for the next start.

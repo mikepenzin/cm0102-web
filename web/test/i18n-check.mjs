@@ -9,7 +9,9 @@ import { startDemoSite } from './demo-site.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appIn } from '../server.mjs';
-import { fakeSaveGame, withPlayerManager } from './fakes.mjs';
+import { fakeDataSet, fakeSaveGame, withPlayerManager } from './fakes.mjs';
+import { DATA_SET_FILES } from '../dataset.js';
+import { clubData, clubExe } from './ownclub-fake.mjs';
 import { unavailableSave } from './unavailable-fake.mjs';
 
 const require = createRequire(import.meta.url);
@@ -242,16 +244,64 @@ try {
       await p.waitForSelector(`#editor-form [data-form-tab]:nth-of-type(${i + 1})[aria-selected="true"]`);
       staff.push(...await english());
     }
+    // A player's form, each tab of it, then a data set's player and a new one.
+    await p.locator('#editor-tab-players').click();
+    await p.locator('#editor-results .ed-row').first().click();
+    await p.waitForSelector('#editor-form [data-form-tab]');
+    const player = [], playerTabs = await p.locator('#editor-form [data-form-tab]').count();
+    for (let i = 0; i < playerTabs; i++) {
+      await p.locator('#editor-form [data-form-tab]').nth(i).click();
+      await p.waitForSelector(`#editor-form [data-form-tab]:nth-of-type(${i + 1})[aria-selected="true"]`);
+      player.push(...await english());
+    }
+    await p.evaluate((files) => { const { FS } = window.Module; for (const d of ['/user/Databases', '/user/Databases/10']) try { FS.mkdir(d); } catch { /* it is there */ } for (const [f, b] of files) FS.writeFile(`/user/Databases/10/${f}`, new Uint8Array(b)); },
+      Object.entries(fakeDataSet()).filter(([f]) => DATA_SET_FILES.includes(f)).map(([f, b]) => [f, [...b]]));
+    await p.locator('#editor-home-button').click();
+    await p.locator('#editor-home [data-open-set="10"]').click();
+    await p.locator('#editor-results .ed-row').first().click();
+    await p.waitForSelector('#editor-form [data-cf="first"]');
+    player.push(...await english());
+    await p.locator('#editor-add').click();
+    await p.waitForSelector('#editor-apply');
+    player.push(...await english());
+    // The home, then each step of Create club, the made squad and a made player, and Create player, on data with clubs to replace.
+    const own = [], steps = [];
+    await p.evaluate((files) => { const { FS } = window.Module; for (const [f, b] of files) FS.writeFile(f, new Uint8Array(b)); },
+      [['/game/cm0102.exe', [...new Uint8Array(clubExe())]], ...Object.entries(clubData()).filter(([f]) => DATA_SET_FILES.includes(f)).map(([f, b]) => [`/user/Databases/10/${f}`, [...b]])]);
+    const look = async (sel) => { await p.waitForSelector(sel); steps.push(await p.textContent('#editor-form h3').catch(() => '')); own.push(...await english()); };
+    await p.locator('#editor-home-button').click();
+    await look('#editor-home [data-open-set="10"]');
+    await p.locator('#editor-home [data-open-set="10"]').click();
+    await p.locator('#editor-tab-ownclub').click();
+    await p.waitForSelector('#oc-nation');
+    await p.selectOption('#oc-nation', { label: 'Italy' });
+    await p.selectOption('#oc-league', { label: 'A Lower Division' });
+    await p.locator('#editor-ownclub [data-oc-club]:has-text("Pro Test")').click();
+    await look('#editor-form p.bad');
+    await p.locator('#oc-next').click();
+    await look('[name="oc-style"]');
+    await p.locator('#oc-next').click();
+    await look('[data-cf="stadium"]');
+    await p.fill('[data-cf="name"]', 'Harbour Rovers');
+    await p.fill('[data-cf="stadium"]', 'The Quay');
+    await p.locator('#oc-make').click();
+    await look('.oc-squad-row');
+    await p.locator('.oc-squad-row .ed-row').first().click();
+    await look('#editor-form [data-cf="ca"]');
+    await p.locator('#editor-tab-ownplayer').click();
+    await look('#editor-form #editor-apply');
     const log = await p.evaluate(() => document.getElementById('log').textContent);
-    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, review, scout, hurt, clubs, staff };
+    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, review, scout, hurt, clubs, staff, player, own };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
-    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, Season review, the Scout, Injuries and bans, Clubs and Staff', n === 0,
+    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, Season review, the Scout, Injuries and bans, Clubs, Staff and a player\'s form', n === 0,
       Object.entries(left).filter(([, x]) => x.length).map(([k, x]) => `${k}: ${x.slice(0, 12).join(' | ')}`).join(' || '));
     check('the toasts and the refusal were seen: saved, the cloud hint, and junk.sav refused in Saved games', toastsSeen >= 2 && /junk\.sav/.test(refusal),
       `${await p.evaluate(() => window.__toasts.join(' | '))} || ${refusal}`);
     check('Settings was swept with the game\'s options showing', optionRows > 10, String(optionRows));
     check('Injuries and bans was swept with its players', hurtRows === 6, String(hurtRows));
     check('Staff was swept with each tab of a player/manager\'s form', staffTabs === 5, String(staffTabs));
+    check('Players was swept with each tab of a player\'s form', playerTabs >= 5, String(playerTabs));
+    check('Squad Hub\'s home, each step of Create club, a made player and Create player were swept', steps.length === 7 && new Set(steps.slice(1)).size === 6, steps.join(' | '));
     check('Clubs was swept with a club\'s finances', clubBoxes === 21, String(clubBoxes));
     check('the Scout was swept as a free player (its invitation showed)', invited);
     check('Season review was swept with its facts', facts >= 6, String(facts));

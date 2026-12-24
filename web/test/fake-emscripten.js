@@ -30,7 +30,8 @@
     },
     readFile(path) {
       if (!files.has(path)) throw enoent(path);
-      return files.get(path).data;
+      const { data } = files.get(path);
+      return data.slice?.() ?? data;                   // a copy, as the engine's; page-check's file of 3 GB is a length alone
     },
     readdir(dir) {
       if (!dirs.has(dir)) throw enoent(dir);

@@ -44,7 +44,8 @@ async function screen({ who = 'acc', careers = madeUp(), tweak = {} as Tweak, pr
   if (settle) for (let i = 0; i < 20 && el.querySelector('.cd-looking, cd-careers:empty'); i++) await shown();
   await shown();
   const button = (name: string, at: ParentNode = document) => [...at.querySelectorAll('button')].find((b) => text(b) === name);
-  const press = async (name: string, at: ParentNode = document) => { const b = button(name, at); if (!b) throw new Error(`no button ${name}`); b.click(); await shown(); };
+  // A dialog's code comes when it is first asked for: its button is waited for.
+  const press = async (name: string, at: ParentNode = document) => { for (let i = 0; i < 50 && !button(name, at); i++) await shown(); const b = button(name, at); if (!b) throw new Error(`no button ${name}`); b.click(); await shown(); };
   const open = async (n = 0) => { el.querySelectorAll<HTMLElement>('.car')[n].querySelector<HTMLElement>('.act button')!.click(); await shown(); };
   const type = async (what: string) => { const a = el.querySelector('textarea')!; a.value = what; a.dispatchEvent(new Event('input')); await shown(); };
   return { f, el, page, real, opened, reads, sends, shown, button, press, open, type, careers };
