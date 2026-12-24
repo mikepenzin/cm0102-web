@@ -31,7 +31,7 @@ def other(name):
 def without(path, nations, out):
     """The save with the files of these nations' competitions under names that the game does not look for."""
     s = savio.Save(path)
-    b = bytes(s.get("club_comp.dat"))
+    b = bytes(s.get("club_comp.dat")) + bytes(s.get("nation_comp.dat"))         # the second holds the engine's own new records too
     ids = {struct.unpack_from("<i", b, k)[0] for k in range(0, len(b), COMP) if struct.unpack_from("<i", b, k + COMP_NATION)[0] in nations}
     gone = [m for m in s.members if m.name.endswith(".tmp") and m.name[:-4].rpartition("_")[2].isdigit() and int(m.name[:-4].rpartition("_")[2]) in ids]
     names = {m.name for m in gone}
@@ -62,7 +62,7 @@ subprocess.run([sys.executable, os.path.join(ROOT, "tools", "research", "merge_l
 n = without(full, {95, 172, 76}, bare)
 check("the files of the three nations are out", n >= 9, str(n))
 data, log = load(bare, {})
-check("without the switch the load leaves the steps out", data and not any(x in log for x in NEW[::2]))
+check("without the switch the load leaves the steps out", data and not any(x in log for x in NEW))
 data, log = load(bare, {"RECOMP_ADD_LEAGUES": "1"})
 for x in NEW: check(x, data and x in log)
 check("the engine names no fault", not er.log_faults(log), "; ".join(er.log_faults(log))[:300])
