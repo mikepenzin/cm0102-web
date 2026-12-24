@@ -30,6 +30,7 @@ are not a load's:
 
 A cup whose first day is before the career's date is not played that season, in September for example the Portuguese league cup
 from 2007 on, the Australian cup from 2014 on and the super cups of August. The Portuguese league cup of 2020 is not played either, though it starts in December: its clubs come from the league table of the day (`T1.1` in its form), and at the load there is none yet.
+From the next season on they are played: a career of 2011, whose Portuguese league cup was skipped, played the one of 2012 with 32 clubs.
 
 ## Not covered
 
@@ -45,8 +46,8 @@ from 2007 on, the Australian cup from 2014 on and the super cups of August. The 
 | `tests/smoke/add_leagues_run.py`, on the engine before | fails on all four new points |
 | The same on this engine | all ok; a save that has all its files comes out the same with and without the switch |
 | 17 nations into England careers, September 2001 to 2025, and England into Holland careers | the table below |
-| Same save against main's engine, without the switch | OPEN |
-| 330 days on main's engine after the first load | OPEN |
+| Same save against main's engine, without the switch (Q152) | a new game and `start.sav`: every run of `smoke_run.py --same-save --ref-build`, no difference; one run that a full disk had stopped was done again. An England career of September 2016, two weeks: the same save twice on each engine |
+| 330 days on main's engine after the first load, 14 nations added in September | 2011, 2013, 2016 and 2020: no box, nothing wrong in the log, people and lists clean, into August of the next season |
 
 ```
                   01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
