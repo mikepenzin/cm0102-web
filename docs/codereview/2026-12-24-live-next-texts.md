@@ -2,7 +2,9 @@
 
 Date: 24 December 2026 (UTC). One commit on main 26360725: the big version's note in What's new, in ten languages, with its day from the server.
 
-**Verdict: one finding, C512, P3. With the deploy and the days as planned everything is right. It should be answered before the merge, which waits for the owner's yes to the texts anyway.**
+**Verdict after the second look (ab9162b1): C512 is Fixed, nothing open. The merge waits for CI on that head and for the owner's yes to the texts.**
+
+**Verdict of the first look: one finding, C512, P3. With the deploy and the days as planned everything is right. It should be answered before the merge, which waits for the owner's yes to the texts anyway.**
 
 **Read:** the change, all of `whatsnew.js`, `early.mjs`, the texts in the nine tables.
 
@@ -26,6 +28,14 @@ Date: 24 December 2026 (UTC). One commit on main 26360725: the big version's not
 **How sure:** sure. It needs the owner to move that one day.
 
 **Fix:** let the entry name several features of the release, or all, and take the day that most of them have, for the date and for the line. Then one that is moved changes nothing.
+
+### Fix agent answer
+
+Fixed: `with` is a list now, seven features of the release, and the release takes the day most of them have, for the date and for the line; of two days as frequent the later one, so nothing is promised too early. A unit test has the review's cases (moved later, opened at once, most already open, the next release's "New for you"); it failed first. whatsnew-check moves the Careers alone now, and the note still says 19 January. The line for At the deploy is in claude/live-readiness f09728b5.
+
+### Reviewer verdict (24 December 2026): Fixed (ab9162b1)
+
+My cases again with the real news: moved later and opened at once both give 5 January and 19 January, as the plan does, and the next release lists the six that opened under "New for you". All seven keys are in `features.js`. Run: whatsnew.test.js 12 of 12, whatsnew-check all ok.
 
 ## The three questions
 

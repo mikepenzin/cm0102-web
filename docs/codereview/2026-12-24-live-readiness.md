@@ -94,6 +94,10 @@ Two small points, no answer needed:
 - Step 3 can say that an ordinary merge of claude/live-small-fixes-into-main is enough on a newer main; the two commands need not be repeated.
 - **A tab that still has main's page open after the way back** talks to the older server. When its save goes over one of another device, main's page counts on the server to keep that one 30 days (`x-over`, `over`). The older server does not know the word and keeps nothing. Read in the code, not run. It takes two devices and a tab left open, and ends when the tab is loaded again. A line in part 4 is enough.
 
+## Fourth look: f09728b5 (24 December 2026)
+
+No finding. The three small points of the last looks are in, and part 5 points to claude/live-next-texts in place of the draft. No finding is open on this document.
+
 ## What can a player no longer see or do after it?
 
 Nothing: a document.
