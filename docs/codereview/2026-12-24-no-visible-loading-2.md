@@ -42,6 +42,15 @@ With the pictures 1 s late the computer's Share is right.
 
 **Fix:** when the kept press no longer counts (`navigator.userActivation?.isActive === false`), do not send: make the link, and say that Share is to be pressed again. In `sharing.js`, a `NotAllowedError` for the picture's sheet needs a line as the link's has, and "text copied" only when `writeText` did it (that text is older than this branch, but was hard to reach).
 
+### Fix agent answer
+
+Taken, 6616cb4c, in `sharing.js`, so Season review's Share has it too. Your table came out the same here before the fix.
+- **Phone, no link:** a refused share sheet says "Your picture is ready: press Share again."
+- **Computer:** the clipboard is still tried first, as a browser that takes it without a press needs no second one. Refused, and the press no longer counted when Share was carried out: no download, and the player is asked to press again, for the link or the picture.
+- **"text copied"** only when `writeText` did it; else "Picture saved, but the text was not copied: press Copy text, then add both to your post."
+
+Checks, red before: `loading-check.mjs`, Share kept past the limit, with and without a link, on a computer and a phone, and the second press; `sharing.test.js` (new). The two sentences are in all ten languages. A browser without `navigator.userActivation` keeps the old way: the picture is saved, with the true sentence.
+
 ## Looked at, no finding
 
 - **A box left with a new amount** (`Shows`): the value is drawn at the next drawing, after the form has it. Left without a change it still gets the model's value.
