@@ -4,7 +4,7 @@
 // worker and the worker of the merge are stand-ins; the real ones are proven in tools/research/merge_leagues.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/addleagues-check.mjs [folder for screenshots]
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,14 +25,19 @@ const me = (who) => ({ auth: true, offer: { price: '$5 a month', coffee: true, u
   user: who === 'out' ? null : { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: who === 'legend' ? 'legend' : 'free', cloud: false, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } });
 // The engine's worker: each run gives its files, and the page's window hears what was asked. The merge's worker: the faults that the scene wants.
 const ENGINE = `onmessage = ({ data }) => { new BroadcastChannel('ran').postMessage({ env: data.env, save: data.save?.bytes.length ?? 0 });
-  const made = new Uint8Array(300000); made[0] = 1; made[8] = 1; made[12] = 100; made.fill(7, 280000);        // a header that Saved games takes
+  const save = data.save?.bytes, made = new Uint8Array((save?.length ?? 9) + (data.env.RECOMP_ADD_LEAGUES ? 20 : 0)).fill(7); if (save) made.set(save);        // the first load's own save: 20 bytes more
   postMessage({ log: 'recomp: rules table: 9 rows' });
   setTimeout(() => postMessage({ files: Object.fromEntries(data.want.map((n) => [n, made])), memory: 1, seconds: 1, code: 0 }), WAIT); };`;
-const MAKER = `onmessage = ({ data }) => postMessage(data.merge ? { answer: { bytes: new Uint8Array(9), made: { clubs: 5, people: 99 } } } : { answer: FAULTS });`;
+const MAKER = `onmessage = ({ data }) => postMessage(data.merge ? { answer: { bytes: data.merge.plain.slice(), made: { clubs: 5, people: 99 } } } : { answer: { faults: FAULTS, added: [{ first: { day: 280, year: 2001 }, cups: ['Dutch Cup', 'Dutch Super Cup'] }] } });`;
 
 // A table whose every text is the English between DE: and :ED, so what stands beside it did not go through t().
 const MARKED = () => { const plurals = pagePlurals(), as = (s) => `DE:${s}:ED`; return `export default ${JSON.stringify(Object.fromEntries([...pageStrings().keys()].map((s) => [s, plurals.has(s) ? { one: as(s), other: as(plurals.get(s)) } : as(s)])))};`; };
 
+async function start(p) {
+  await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake);
+  if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
+  await p.waitForFunction(() => window.__fake && !document.getElementById('editor-open').hidden && !document.querySelector('.box')?.offsetParent);
+}
 async function scene(label, { who = 'legend', saves = {}, database, faults = [], wait = 30, agent = CHROME, lang = 'en', marked = false, size = { width: 1280, height: 860 } } = {}, fn) {
   const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: shots ? 2 : 1, serviceWorkers: 'block', userAgent: agent });
   try {
@@ -46,9 +51,7 @@ async function scene(label, { who = 'legend', saves = {}, database, faults = [],
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('request', (r) => asked.push(new URL(r.url()).pathname));
     await p.goto(site.BASE);
-    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake);
-    if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
-    await p.waitForFunction(() => window.__fake && !document.getElementById('editor-open').hidden && !document.querySelector('.box')?.offsetParent);
+    await start(p);
     await p.evaluate(({ files, data }) => {
       const { FS } = window.Module;
       for (const n of FS.readdir('/user')) if (/\.sav$/i.test(n)) FS.unlink(`/user/${n}`);
@@ -76,23 +79,30 @@ await scene('Club Legend', base, async ({ p, text, shot, names, bytes }) => {
   check('it opens on the newest save, with its day', await p.locator('#leagues-save').inputValue() === 'Leeds.sav' && /22 November 2001/.test(await text('#leagues-day')), await text('#leagues-day'));
   const open = await p.locator('#leagues-open input').evaluateAll((all) => all.map((e) => e.value));
   check('the countries that can be added now', open.includes('Holland') && open.includes('Wales') && !open.includes('England') && !open.includes('United States'), open);
-  check('the others: from which month, and those that cannot at all', /Not possible yet: .*United States/.test(await text('#leagues-not')), await text('#leagues-not'));
+  check('those that cannot at all stand apart', /Not possible yet .*United States/i.test(await text('#leagues-never')), await text('#leagues-never'));
   check('the line about a cup that has begun', /not played until next season/.test(await text('#leagues-cups')));
-  check('nothing chosen, nothing to make', await p.locator('#leagues-go').isDisabled());
+  check('nothing chosen, nothing to make, and it says why', await p.locator('#leagues-go').isDisabled() && /Tick at least one country/.test(await text('#leagues-tick')));
+  check('one row at the foot, one Close', await p.locator('#leagues button:visible').filter({ hasText: /^Close$/ }).count() === 1);
   await shot('choose');
   await p.locator('#leagues-open input[value="Holland"]').check();
   await p.locator('#leagues-go').click();
   await p.locator('#leagues-done, #leagues-failed').waitFor();
   check('the new save is made', await p.locator('#leagues-done').count() === 1, (await p.evaluate(() => document.getElementById('log').textContent)).split('\n').filter((l) => /page: leagues/.test(l)).join(' | '));
   check('the new save is named, and stands beside the old one', /Leeds more leagues\.sav/.test(await text('#leagues-done')) && JSON.stringify(await names()) === JSON.stringify(['Leeds more leagues.sav', 'Leeds.sav', 'Rules off.sav']), await names());
-  check('the new save is what the engine wrote at the first load', (await bytes('Leeds more leagues.sav')).endsWith('\x07'.repeat(20000)));
+  check('the new save is what the engine wrote at the first load', (await bytes('Leeds more leagues.sav')) === Buffer.from(mine.bytes).toString('latin1') + '\x07'.repeat(20));
   check('the old save is as it was, to the byte', await bytes('Leeds.sav') === Buffer.from(mine.bytes).toString('latin1'));
   const ran = await p.evaluate(() => window.ran.map(({ env, save }) => [env.RECOMP_DONOR_LEAGUES ?? '', env.RECOMP_START_SEASON ?? '', env.RECOMP_ADD_LEAGUES ?? '', save > 0]));
   check('three runs of the engine: the career, the second game of its season, the first load', JSON.stringify(ran) === JSON.stringify([['', '', '', true], ['1', '2001', '', false], ['', '', '1', true]]), ran);
+  check('what was added, its first match, and the cups that wait', /Holland first league match 8 October 2001 Already begun, so played from next season: Dutch Cup, Dutch Super Cup/.test(await text('#leagues-added')), await text('#leagues-added'));
   await shot('done');
   await p.locator('#leagues-show').click();
   await p.locator('#saves[open]').waitFor();
   check('Open Saved games shows it', /Leeds more leagues/.test(await text('#saves')), (await text('#saves')).slice(0, 300));
+  // It opens. (That it is still there in a new visit needs a real engine's storage, which the stand-in has not: tools/research/merge_leagues, README of the runs.)
+  await p.locator('#saves-close').click();
+  await p.locator('#editor-open').click();
+  await p.locator('#editor-home [data-open-save="Leeds more leagues.sav"]').click();
+  check('it opens', await p.waitForFunction(() => /Leeds more leagues/.test(document.getElementById('editor').innerText) && document.getElementById('editor-home').hidden).then(() => true, () => false), (await text('#editor')).slice(0, 300));
 });
 
 await scene('a career that can take none', base, async ({ p, text }) => {
@@ -112,6 +122,18 @@ await scene('a new save that fails a check', { ...base, faults: ['clubs: two of 
   await shot('failed');
 });
 
+await scene('a new save that the browser does not keep', base, async ({ p, text, names, shot }) => {
+  await p.evaluate(() => { const no = () => { throw new DOMException('no room', 'QuotaExceededError'); }, { FS } = window.Module, write = FS.writeFile; FS.writeFile = (path, ...a) => (/more leagues/.test(path) ? no() : write.call(FS, path, ...a)); });
+  await p.locator('#editor-leagues').click();
+  await p.locator('#leagues-open input[value="Holland"]').check();
+  await p.locator('#leagues-go').click();
+  await p.locator('#leagues-failed').waitFor();
+  check('it says that the save is made and not kept, and why', /made, but this browser did not keep it.*is full/.test(await text('#leagues-failed')) && (await names()).length === 2, [await text('#leagues-failed'), await names()]);
+  await shot('not-kept');
+  const [file] = await Promise.all([p.waitForEvent('download'), p.locator('#leagues-download').click()]);
+  check('and gives it as a download', file.suggestedFilename() === 'Leeds more leagues.sav' && statSync(await file.path()).size === mine.bytes.length + 20, file.suggestedFilename());
+});
+
 await scene('Stop', { ...base, wait: 60000 }, async ({ p, names, shot }) => {
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-open input[value="Holland"]').check();
@@ -122,7 +144,7 @@ await scene('Stop', { ...base, wait: 60000 }, async ({ p, names, shot }) => {
   check('Stop goes back to the choice, and nothing was made', await p.locator('#leagues-go').waitFor().then(() => true) && (await names()).length === 2);
   await p.locator('#leagues-go').click();
   await p.locator('#leagues-steps .now').waitFor();
-  await p.locator('#leagues-close').click();
+  await p.keyboard.press('Escape');
   await p.locator('#editor-leagues').click();
   check('closing the window stops the work too', await p.locator('#leagues-go').waitFor().then(() => true) && (await names()).length === 2);
 });

@@ -379,14 +379,25 @@ test('Chrome, Edge and Firefox on a computer', () => {
 });
 
 test('the page stores the new save beside the old one, or says why it did not', async () => {
-  const stored = [], log = [], part = (over = {}) => createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({ info: 1, chosen: 2 }), store: async (n, b) => { stored.push([n, b]); return null; },
-    playing: () => false, show() {}, said: () => '', log: (l) => log.push(l), load: async () => ({ DATABASE_PARTS: ['club.dat'], addTo: async (o) => { assert.deepEqual([o.blob, o.names, o.database, o.info, o.chosen], ['blob', ['Holland'], { 'club.dat': 'club.dat' }, 1, 2]); o.onStep('read'); return { bytes: 'new', made: { clubs: 1, people: 2 } }; } }), ...over });
+  const stored = [], log = [], kept = [], added = [{ name: 'Holland', first: null, cups: [] }];
+  const part = (over = {}, work = async () => ({ bytes: 'new', made: { clubs: 1, people: 2 }, added })) => createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({ info: 1, chosen: 2 }),
+    store: async (n, b) => { stored.push([n, b]); return { name: n, why: null }; }, playing: () => false, show() {}, close() {}, download: (...a) => kept.push(a), said: () => '', log: (l) => log.push(l),
+    load: async () => ({ DATABASE_PARTS: ['club.dat'], addTo: async (o) => { assert.deepEqual([o.blob, o.names, o.database, o.info, o.chosen], ['blob', ['Holland'], { 'club.dat': 'club.dat' }, 1, 2]); return work(); } }), ...over });
   const on = () => { const stop = new AbortController(); return { stop, onStep() {} }; }, go = (p, o = on()) => p.add('A.sav', ['Holland'], { onStep: o.onStep, stop: o.stop.signal });
-  assert.equal(await go(part()), 'A more leagues.sav');
+  assert.deepEqual(await go(part()), { name: 'A more leagues.sav', added });
   assert.deepEqual(stored, [['A more leagues.sav', 'new']]);
-  await assert.rejects(go(part({ store: async () => ({ message: 'no room', key: 'no room' }) })), (e) => e.key === 'no room');
+  assert.equal((await go(part({ store: async () => ({ name: 'A more leagues (2).sav', why: null }) }))).name, 'A more leagues (2).sav', 'the name was taken meanwhile');
+  // Not kept: the finished save can be downloaded, and the sentence says why.
+  for (const [store, key] of [[async (n) => ({ name: n, why: { message: 'no', key: 'no room' } }), /^no room$/], [async () => { throw Object.assign(new Error('x'), { name: 'QuotaExceededError' }); }, /is full/], [async () => { throw new Error('x'); }, /did not take it/]])
+    await assert.rejects(go(part({ store })), (e) => { assert.match(e.key, key); e.download(); return true; });
+  assert.deepEqual(kept, Array(3).fill(['A more leagues.sav', 'new']));
   const late = on(); late.stop.abort();
   await assert.rejects(go(part(), late), /stopped/);
   assert.equal(stored.length, 1, 'a stopped work stores nothing');
-  assert.ok(log.some((l) => /not made: no room/.test(l)) && log.some((l) => /: stopped/.test(l)));
+  assert.ok(log.some((l) => /not made: no$/.test(l) || /not made: no,/.test(l)) && log.some((l) => /: stopped/.test(l)), log.join('|'));
+  // The browser's own trouble is not told as a fault of the save.
+  const says = async (message) => go(part({}, async () => { throw new Error(message); })).then(() => null, (e) => e.key ?? null);
+  assert.match(await says('RangeError: WebAssembly.Memory(): could not allocate memory'), /enough memory/);
+  assert.match(await says('Data/club.dat: HTTP 503'), /connection/);
+  assert.equal(await says('the new save has 1 faults: fixtures: nation 5'), null);
 });

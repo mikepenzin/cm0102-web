@@ -2,7 +2,7 @@ import { setLanguage } from '/i18n.js';
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage } from '../testing';
 import { Leagues } from './leagues';
-import type { Country, LeaguesPart, Look, Step } from './types';
+import type { Added, Country, LeaguesPart, Look, Step } from './types';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const COUNTRIES: Country[] = [{ name: 'Belgium', state: 'later', from: { month: 0, year: 2016 } }, { name: 'England', state: 'in', from: null }, { name: 'France', state: 'open', from: null },
@@ -11,8 +11,8 @@ const LOOK: Look = { day: { day: 295, year: 2015 }, no: null, countries: COUNTRI
 
 async function screen({ look = LOOK as Look | Error, part = {} as Partial<LeaguesPart>, saves = ['New.sav', 'Old.sav'], locked = false } = {}) {
   TestBed.resetTestingModule();
-  const calls: string[] = [], work: { step: (s: Step) => void; done: (name: string) => void; fail: (err: unknown) => void; stop: AbortSignal; countries: string[] }[] = [];
-  const all: LeaguesPart = { fits: true, playing: () => false, saves: () => saves, newName: (n) => n, said: (w) => w.key ?? w.message, show: () => { calls.push('show'); },
+  const calls: string[] = [], work: { step: (s: Step) => void; done: (made: { name: string; added: Added[] }) => void; fail: (err: unknown) => void; stop: AbortSignal; countries: string[] }[] = [];
+  const all: LeaguesPart = { fits: true, playing: () => false, saves: () => saves, newName: (n) => n, said: (w) => w.key ?? w.message, show: () => { calls.push('show'); }, close: () => { calls.push('close'); },
     look: async (n) => { calls.push(`look ${n}`); if (look instanceof Error) throw look; return look; },
     add: (_, countries, { onStep, stop }) => new Promise((done, fail) => { work.push({ step: onStep, done, fail, stop, countries }); }), ...part };
   const page = Object.defineProperty(fakePage(), 'leagues', { value: all });
@@ -32,8 +32,10 @@ describe('the Add leagues screen', () => {
     expect(s.calls).toEqual(['look New.sav']);
     expect([...s.el.querySelectorAll('#leagues-open label')].map(text)).toEqual(['France', 'Italy']);
     expect(text(s.at('#leagues-day'))).toContain('23 October 2015');
-    expect([...s.el.querySelectorAll('#leagues-not li')].map(text)).toEqual(['From January 2016: Belgium, Wales']);
-    expect(text(s.at('#leagues-not'))).toContain('Not possible yet: Sweden');
+    expect([...s.el.querySelectorAll('#leagues-later li')].map(text)).toEqual(['From January 2016: Belgium, Wales']);
+    expect(text(s.at('#leagues-later'))).toContain('Later in this career');
+    expect(text(s.at('#leagues-never'))).toContain('Sweden');
+    expect(text(s.at('#leagues-tick'))).toContain('Tick at least one country');
     expect(text(s.at('#leagues-cups'))).toContain('until next season');
     expect((s.at('#leagues-go') as HTMLButtonElement).disabled).toBe(true);
   });
@@ -48,9 +50,10 @@ describe('the Add leagues screen', () => {
     await s.settle();
     expect(s.el.querySelectorAll('#leagues-steps .done')).toHaveLength(2);
     expect(text(s.at('#leagues-steps .now'))).toContain('Putting them into a new save');
-    s.work[0]!.done('New more leagues.sav');
+    s.work[0]!.done({ name: 'New more leagues.sav', added: [{ name: 'France', first: { day: 218, year: 2015 }, cups: ['French League Cup', 'French Super Cup'] }, { name: 'Italy', first: null, cups: [] }] });
     await s.settle();
     expect(text(s.at('#leagues-done'))).toContain('New more leagues.sav');
+    expect([...s.el.querySelectorAll('#leagues-added li')].map(text)).toEqual(['France first league match 7 August 2015Already begun, so played from next season: French League Cup, French Super Cup', 'Italy']);
     await s.click('#leagues-show');
     expect(s.calls).toContain('show');
   });
@@ -81,6 +84,30 @@ describe('the Add leagues screen', () => {
     }
   });
 
+  it('a finished save that the browser did not keep can be downloaded', async () => {
+    const s = await screen(), got: string[] = [];
+    await s.click('#leagues-open input[value="Italy"]');
+    await s.click('#leagues-go');
+    s.work[0]!.fail(Object.assign(new Error('x'), { key: 'is full', download: () => got.push('it') }));
+    await s.settle();
+    expect(text(s.at('#leagues-failed'))).toContain('The new save is made, but this browser did not keep it. is full');
+    await s.click('#leagues-download');
+    expect(got).toEqual(['it']);
+    expect(s.at('#leagues-back')).toBeNull();
+  });
+
+  it('one Close in the row of the main button, and none while it works: there it is Stop', async () => {
+    const s = await screen(), foot = () => [...s.el.querySelectorAll('.foot button')].map(text);
+    expect(foot()).toEqual(['Close', 'Make the new save']);
+    await s.click('#leagues-open input[value="Italy"]');
+    expect(s.at('#leagues-tick')).toBeNull();
+    await s.click('#leagues-shut');
+    expect(s.calls).toContain('close');
+    await s.click('#leagues-go');
+    expect(foot()).toEqual(['Stop']);
+    expect([...(await screen({ part: { fits: false } })).el.querySelectorAll('.foot button')].map(text)).toEqual(['Close']);
+  });
+
   it('a career that can take none says why, and shows no countries', async () => {
     const s = await screen({ look: { ...LOOK, no: { key: 'You have no club', message: '' } } });
     expect(text(s.at('#leagues-no'))).toBe('You have no club');
@@ -97,7 +124,7 @@ describe('the Add leagues screen', () => {
 
   it('locked, in another browser, or beside a game: one line and nothing read', async () => {
     const locked = await screen({ locked: true }), other = await screen({ part: { fits: false } }), game = await screen({ part: { playing: () => true } });
-    expect(text(locked.el)).toBe('later');
+    expect(text(locked.el)).toMatch(/^later ?Close$/);
     expect(locked.calls).toEqual([]);
     expect(text(other.el)).toContain('Chrome, Edge and Firefox');
     expect(other.calls).toEqual([]);

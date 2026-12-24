@@ -116,7 +116,7 @@ export function keepAsk({ storage = globalThis.navigator?.storage, asks = false,
 }
 
 // The reason and a line with Download for each save. t: the page's translation; esc: escapes HTML.
-const WHY = {
+export const WHY = {
   full: { key: 'The disk, or the room the browser gives this site, is full.' },
   refused: { key: 'The browser refuses to keep data for this site: a setting that blocks it, or a private window.' },
   other: { key: 'The browser\'s storage did not take it.' },
