@@ -9,8 +9,8 @@ interface Spot { top: number; row: number; off: number }
 const places = new WeakMap<OpenFile, Map<string, Spot>>();
 
 const spotOf = (el: HTMLElement): Spot => {
-  const { left, top } = el.getBoundingClientRect(), hit = document.elementFromPoint(left + 20, top + 1);
-  let row = hit && el.contains(hit) && hit !== el ? hit : null;
+  const { left, top } = el.getBoundingClientRect(), at = (y: number): Element | null => { const hit = document.elementFromPoint(left + 20, top + y); return hit !== el && el.contains(hit) ? hit : null; };
+  let row = at(1) ?? at(7);                              // the gap between two rows may be at the top
   while (row && row.parentElement !== el) row = row.parentElement;
   return { top: el.scrollTop, row: row ? Array.prototype.indexOf.call(el.children, row) : -1, off: row ? top - row.getBoundingClientRect().top : 0 };
 };

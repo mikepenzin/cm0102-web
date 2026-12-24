@@ -223,14 +223,22 @@ try {
   // his form (a phone's way back) and after another tab (code review C351: the rows out of sight were squeezed).
   const league = await fakeSaveGame(Array.from({ length: 600 }, (_, i) => ({ first: `Player${String(i).padStart(3, '0')}`, second: 'Scoutson', ca: 1 + (i % 200), pa: 150, gk: 1, born: [1975, 1, 1], club: 0, fill: 10 })),
     { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
-  for (const [where, what] of [['a computer', { viewport: { width: 1280, height: 720 } }], ['a phone', devices['iPhone 13']], ['a narrow phone', { ...devices['iPhone 13'], viewport: { width: 320, height: 568 } }]]) {
-    const ctx = await browser.newContext(what), p = await editorOn(ctx, ME.member, league), phone = where !== 'a computer';
+  // gap: with the gap between two rows at the top of the list, where no row is found at once.
+  const small = { ...devices['iPhone 13'], viewport: { width: 320, height: 568 } };
+  for (const [where, what, gap] of [['a computer', { viewport: { width: 1280, height: 720 } }], ['a computer, a gap at the top', { viewport: { width: 1280, height: 720 } }, true], ['a phone', devices['iPhone 13']], ['a narrow phone', small], ['a narrow phone, a gap at the top', small, true]]) {
+    const ctx = await browser.newContext(what), p = await editorOn(ctx, ME.member, league), phone = !where.startsWith('a computer');
     await p.selectOption('#editor-league', { index: 1 });
     await p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 600);
     const middle = () => p.evaluate(() => { const rows = [...document.querySelectorAll('#editor-results .ed-row')], r = document.getElementById('editor-results').getBoundingClientRect(), y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
       return rows.findIndex((x) => x.getBoundingClientRect().bottom >= y); });
     const scroll = async () => { for (let i = 0; i < 30; i++) { await p.evaluate(() => { document.getElementById('editor-results').scrollTop += 600; }); await p.waitForTimeout(30); } };
     await scroll();
+    if (gap) {
+      const y = await p.evaluate(async () => { const el = document.getElementById('editor-results'), top = () => el.getBoundingClientRect().top, row = [...el.querySelectorAll('.ed-row')].find((r) => r.getBoundingClientRect().top > top());
+        for (let n = 0; n < 4; n++) { el.scrollTop += row.getBoundingClientRect().top - top() - 2.5; await new Promise((r) => { setTimeout(r, 100); }); }
+        return document.elementFromPoint(el.getBoundingClientRect().left + 20, top() + 1) === el ? '' : `${row.getBoundingClientRect().top - top()}`; });
+      check(`Players on ${where}: the gap is there`, y === '', y);
+    }
     const was = await middle();
     if (phone) {
       await p.locator('#editor-results .ed-row').nth(was).tap();
