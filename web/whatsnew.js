@@ -30,10 +30,15 @@ export function unseen(news, seen) {
 
 // The days a new feature is the Club Legends' (early.mjs has the same number; the server imports no page file here).
 export const EARLY_DAYS = 14;
-// The day a feature opens to everyone, or null (not known: signed in or not, /api/me has it).
-const opensOn = (me, key) => me?.early?.features?.[key] ?? me?.early?.opened?.[key] ?? null;
-// A release with the feature it came with (news.js with): its date is the day the main site first ran it, which nobody knows
-// when the entry is written. The server's day of that feature says it: 14 days earlier.
+// The day a release's features (news.js with: a key or a list) open to everyone, or null (the server did not say): the day most of them
+// have, for the admin can move or open one of them alone (review C512); of two as frequent, the later.
+function opensOn(me, keys) {
+  const days = [keys].flat().map((k) => me?.early?.features?.[k] ?? me?.early?.opened?.[k]).filter(Boolean).sort();
+  const count = (d) => days.filter((x) => x === d).length;
+  return days.reduce((best, d) => (best === null || count(d) >= count(best) ? d : best), null);
+}
+// A release with the features it came with: its date is the day the main site first ran it, which nobody knows when the entry is
+// written. The server's day of those features says it: 14 days earlier.
 function dated(r, me) {
   const opens = r.with ? opensOn(me, r.with) : null;
   return opens ? { ...r, date: new Date(Date.parse(`${opens}T00:00:00Z`) - EARLY_DAYS * 86400e3).toISOString().slice(0, 10) } : r;

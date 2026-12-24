@@ -128,7 +128,7 @@ try {
 
   // The big version's note (news.js with, noteSoon): its day comes from the server's days, on a phone and in another language too.
   for (const [who, opts, lang, day] of [['a computer', { viewport: { width: 1280, height: 800 } }, 'en', 'Jan 19, 2027'], ['a phone', devices['iPhone 13'], 'de', '19.01.2027']]) {
-    const early = { legend: false, features: { 'career-diary': '2027-01-19' }, opened: {} };
+    const early = { legend: false, features: { 'career-diary': '2027-02-19', 'squad-planner': '2027-01-19', 'squad-progress': '2027-01-19' }, opened: {} };
     const { ctx, p } = await page({ ...opts, defaultBrowserType: undefined }, { clock: '2027-01-06T09:00:00Z', me: { auth: true, user: null, early, offer: { price: '$5 a month', free: false, url: 'https://example.com/m' } },
       local: { 'cm0102-tour-seen': '1', 'cm0102-news-seen': '2026-12-24', 'cm0102-lang': lang } });
     await p.goto(site.BASE);

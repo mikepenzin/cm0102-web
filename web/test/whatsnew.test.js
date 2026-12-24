@@ -119,9 +119,23 @@ test('a release that names the feature it came with (news.js with): its day is t
   assert.deepEqual([none.date, none.notes[0].soon], ['2026-12-20', null]);
 });
 
+test('one feature of a release moved by the admin: the release keeps the day most of its features have (C512)', () => {
+  const with_ = [{ id: '2026-12-20b', date: '2026-12-20', with: ['a', 'b', 'c'], title: 'T', note: ['P'], noteSoon: 'From {day}' }, ...news];
+  const of = (early, day = '2027-01-06', more = {}) => panelContent({ early: { legend: false, features: {}, opened: {}, ...early } }, { news: with_, features, seen: '2026-12-20', day, ...more });
+  const said = (c) => [c.date, c.notes[0].soon?.day ?? null];
+  assert.deepEqual(said(of({ features: { a: '2027-02-19', b: '2027-01-19', c: '2027-01-19' } })), ['2027-01-05', '2027-01-19'], 'one later');
+  assert.deepEqual(said(of({ features: { b: '2027-01-19', c: '2027-01-19' }, opened: { a: '2027-01-06' } })), ['2027-01-05', '2027-01-19'], 'one opened at once');
+  assert.deepEqual(said(of({ features: { a: '2027-02-19' }, opened: { b: '2027-01-19', c: '2027-01-19' } }, '2027-01-20')), ['2027-01-05', null], 'most are open: no line');
+  assert.deepEqual(said(of({ features: { a: '2027-01-19', b: '2027-01-26' } })), ['2027-01-12', '2027-01-26'], 'as many of each: the later, nothing promised too early');
+  // The next release: what opened since this one was seen is new.
+  const next = panelContent({ early: { legend: false, features: { a: '2027-02-19' }, opened: { b: '2027-01-19', c: '2027-01-19' } } },
+    { news: [{ id: '2027-01-25', date: '2027-01-25', fixed: ['X'] }, ...with_], features, seen: '2026-12-20b', day: '2027-01-26' });
+  assert.deepEqual(next.fresh.map((f) => f.key), ['b', 'c']);
+});
+
 test('the entry of the big version: it names a feature that is there, and says no day of its own', () => {
   const r = NEWS.find((x) => x.with);
-  assert.ok(FEATURES.some((f) => f.key === r.with && !f.legends && !f.everyone));
+  assert.ok(r.with.length >= 5 && r.with.every((k) => FEATURES.some((f) => f.key === k && !f.legends && !f.everyone)));
   assert.match(r.noteSoon, /\{day\}/);
   assert.doesNotMatch([r.title, ...r.note, r.noteSoon].join(' '), /January|December|202\d/);
 });

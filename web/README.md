@@ -2224,8 +2224,8 @@ out when empty:
 - **A note** from the site to every player (`news.js` `note`, under its entry's `title`, with a button where `show` says:
   the note of 24 December 2026 and Your 2026 in CM, "Christmas 2026"; the note of 18 December 2026 and Open Online, "Online
   play"; each note is its own section with its own button). An entry of `news.js` shows from its `date` until its `until`.
-  A note may have several paragraphs (`note` as a list). An entry that names the feature it came with (`with`) has no day of its own:
-  the server's day of that feature says when it opens to everyone, so its release day is 14 days before (`dated`), and
+  A note may have several paragraphs (`note` as a list). An entry that names features it came with (`with`, a list) has no day of its own:
+  the server's day of most of them says when they open to everyone, so its release day is 14 days before (`dated`), and
   `noteSoon` is a last paragraph with that `{day}`, until it has come. So the entry can wait in the code for a deploy day that is not known yet.
 - **Game update**: the Bosman Edition release in it, in one line (`news.js`).
 - **New for you**: the features of `features.js` opened to this player since the release they saw last (the server's

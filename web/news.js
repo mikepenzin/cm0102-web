@@ -5,8 +5,8 @@
 //   fixed: short lines a player notices, or none.
 //   title: the heading of its note (default: A word from us).
 //   note:  a word from the site to every player, or none; notePaying: its words for a player who pays, if other; show: where its button takes the player (whatsnew.js showMe).
-//   note may be a list: a paragraph each. noteSoon: a last paragraph with {day}, the day the feature `with` opens to everyone, until then.
-//   with:  the feature (features.js) it came with: the release's day is then the day the main site first ran it, from the server's
+//   note may be a list: a paragraph each. noteSoon: a last paragraph with {day}, the day the features of `with` open to everyone, until then.
+//   with:  features (features.js) that came with it, several, so that one the admin moves changes nothing: the release's day is then the day the main site first ran it, from the server's
 //          days (whatsnew.js dated), and date stands only where those are not known. Its id must still sort after the one before.
 //   until: the day it is no longer shown (a note of its days), or none. An entry shows from its date (the page's clock,
 //          christmas.js pageDay: an admin's pretend day on the preview).
@@ -18,7 +18,7 @@ export const NEWS = [
     // The big version after Christmas 2026 (docs/live-readiness.md). Its texts wait for the owner's yes. No day is written here: with.
     id: '2026-12-24b',
     date: '2026-12-24',
-    with: 'career-diary',
+    with: ['career-diary', 'squad-planner', 'injuries-bans', 'squad-progress', 'install-app', 'substitutes', 'attribute-display'],
     title: 'Your careers now have a home',
     note: [
       'Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.',
