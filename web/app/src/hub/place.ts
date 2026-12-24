@@ -3,7 +3,22 @@ import { DestroyRef, ElementRef, Injectable, afterRenderEffect, inject, signal, 
 import { Hub } from './hub';
 import type { OpenFile } from './types';
 
-const places = new WeakMap<OpenFile, Map<string, number>>();
+// row, off: which of its children was at its top, and how far that one was scrolled out. The heights of rows not seen yet are a guess
+// (index.html, content-visibility), so pixels alone lead to another row (code review C351).
+interface Spot { top: number; row: number; off: number }
+const places = new WeakMap<OpenFile, Map<string, Spot>>();
+
+const spotOf = (el: HTMLElement): Spot => {
+  const { left, top } = el.getBoundingClientRect(), hit = document.elementFromPoint(left + 20, top + 1);
+  let row = hit && el.contains(hit) && hit !== el ? hit : null;
+  while (row && row.parentElement !== el) row = row.parentElement;
+  return { top: el.scrollTop, row: row ? Array.prototype.indexOf.call(el.children, row) : -1, off: row ? top - row.getBoundingClientRect().top : 0 };
+};
+const goTo = (el: HTMLElement, { top, row, off }: Spot): void => {
+  el.scrollTop = top;
+  const it = el.children[row];
+  if (it) el.scrollTop += it.getBoundingClientRect().top - el.getBoundingClientRect().top + off;
+};
 
 // In the providers of a tab. What scrolls is found by its id: the list, or on a phone the whole tab (index.html).
 @Injectable()
@@ -11,7 +26,7 @@ export class Place {
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly drawn = signal(false);
 
-  private at = new Map<string, number>();
+  private at = new Map<string, Spot>();
 
   constructor() {
     const file = inject(Hub).file();
@@ -25,14 +40,14 @@ export class Place {
       untracked(() => {
         const tab = this.el.nativeElement.closest<HTMLElement>('[data-app]');
         if (!tab || gone.signal.aborted) return;
-        for (const [id, top] of at) { const el = document.getElementById(id); if (el && tab.contains(el)) el.scrollTop = top; }
-        tab.addEventListener('scroll', (e) => { const { id, scrollTop } = e.target as HTMLElement; if (id) at.set(id, scrollTop); }, { capture: true, passive: true, signal: gone.signal });
+        for (const [id, spot] of at) { const el = document.getElementById(id); if (el && tab.contains(el)) goTo(el, spot); }
+        tab.addEventListener('scroll', (e) => { const el = e.target as HTMLElement; if (el.id) at.set(el.id, spotOf(el)); }, { capture: true, passive: true, signal: gone.signal });
       });
     });
   }
 
   // How far down that is: a list drawn in parts has its rows up to there first.
-  furthest(): number { return Math.max(0, ...this.at.values()); }
+  furthest(): number { return Math.max(0, ...[...this.at.values()].map((x) => x.top)); }
 
   // The rows are in the page (called once or more): the list goes to its place.
   rows(): void { this.drawn.set(true); }
