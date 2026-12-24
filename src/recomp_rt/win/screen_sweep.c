@@ -33,7 +33,9 @@
  * RECOMP_SCREEN_SWEEP=schedules opens the Schedule tab (view 4) of every competition at the first human turn of October
  * and of February, in the middle of a season, and then ends the program. A line for each says what the tab shows: its
  * dates, and whether it has the text "The competition has not been scheduled yet." (0x99c2bc); the first and the last
- * date on the screen are pressed, and the view that each opened is named (tests/seasons/schedule_tabs_run.py, F162).
+ * date on the screen are pressed, and the view that each opened is named; "stages" counts the stages with a match to
+ * come, and "far" those of them with no match day near a date of the tab. From the first turn on, another line names each
+ * competition that has no list for the scout duty (tests/seasons/schedule_tabs_run.py, F162, C468).
  *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
@@ -223,6 +225,75 @@ static int press_date(int w)
     return rt_unwinding ? 0 : (int)slot_value(1);
 }
 
+#define MATCH_DATES 0x0048d500u     /* Comp::build_match_date_list, thiscall (int *count) */
+#define FREE 0x009452cau
+#define GAME_DAY 0xae2c90u          /* s16 day of the year, s16 year */
+#define FIXTURES 0xae2a58u          /* the year blocks: checks_core.c */
+#define FIXTURE_TYPES 0xb64738u
+#define NEXT_YEAR 0x112cu
+#define BLOCK_YEAR 0x1130u
+#define NEAR 3                      /* days */
+
+static long day_number(int y, int d) { return y * 365L + (y - 1) / 4 + d; }
+
+/* The stages (fixture +0x42) of the competition of record rec with a match on day now or after it, and in *far how many of them have
+ * no match day near a date of the tab's list (count entries of 0x14 bytes: s16 day +0xc, s16 year +0xe). One match alone can be
+ * far from every date (moved for a clash or the weather), a stage cannot: its other matches, back to 60 days before now, count. */
+static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *far)
+{
+    char coming[256] = {0}, near[256] = {0};
+    int types = (int8_t)g_mem[FIXTURE_TYPES], blocks = 0, stages = 0;
+    uint32_t first = rd32(g_mem, FIXTURES), block = first;
+    do {
+        if (!readable(block)) break;
+        int year = (int16_t)rd16(g_mem, block + BLOCK_YEAR);
+        for (int i = 0; i < 366 * 3; i++) {
+            long at = day_number(year, i / 3);
+            uint32_t lists = at < now - 60 || at > now + 300 ? 0 : rd32(g_mem, block + 4u * (uint32_t)i);
+            int on = 0;
+            for (int k = 0; readable(list) && readable(lists) && k < count && !on; k++) {
+                uint32_t e = list + 0x14u * (uint32_t)k;
+                on = labs(at - day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc))) <= NEAR;
+            }
+            for (int t = 0; readable(lists) && t < types; t++) {
+                uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2) : 0;
+                for (int n = 0; readable(node) && n < 5000; node = rd32(g_mem, node + 6), n++) {
+                    uint32_t f = rd32(g_mem, node);
+                    if (!readable(f) || rd32(g_mem, f + 0x14) != rec) continue;
+                    coming[g_mem[f + 0x42]] |= at >= now;
+                    near[g_mem[f + 0x42]] |= on;
+                }
+            }
+        }
+        block = rd32(g_mem, block + NEXT_YEAR);
+    } while (block != first && ++blocks < 8);
+    *far = 0;
+    for (int s = 0; s < 256; s++) stages += coming[s], *far += coming[s] && !near[s];
+    return stages;
+}
+
+/* The scout duty reads the first and the last row of the list of match dates without a test (0x7aec41, 0x7f7118), so on every
+ * day a competition must have a list. One line for each that has none, on the first day of it. */
+static void scout_lists(const uint32_t *all, int n, int y, int m, int d)
+{
+    static uint32_t told[MAX_OBJECTS];
+    static int tolds;
+    for (int i = 0; i < n; i++) {
+        int known = 0;
+        for (int k = 0; k < tolds; k++) known |= told[k] == all[i];
+        if (known || !openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
+        uint32_t esp = cpu.esp;
+        cpu.esp -= 16;
+        uint32_t ask[1] = {cpu.esp}, list = call_this(MATCH_DATES, all[i], 1, ask);
+        if (!rt_unwinding && list) call(FREE, 1, &list);
+        if (rt_unwinding) return;
+        cpu.esp = esp;
+        if (list || tolds == MAX_OBJECTS) continue;
+        told[tolds++] = all[i];
+        fprintf(stderr, "recomp: screen sweep: no list of match dates for a scout on %02d.%02d.%04d: %s\n", d, m, y, season_change_file(all[i]));
+    }
+}
+
 static void sweep_schedules(void)
 {
     static int passes = -1;
@@ -231,10 +302,12 @@ static void sweep_schedules(void)
         passes = v && !strcmp(v, "schedules") ? 0 : 2;
     }
     int y = 0, m = 0, d = 0;
-    if (passes > 1 || !win_game_date(&y, &m, &d) || (passes == 0 ? m < 10 : m < 2 || m > 6)) return;
-    passes++;
+    if (passes > 1 || !win_game_date(&y, &m, &d)) return;
     uint32_t all[MAX_OBJECTS];
     int n = season_change_comps(all, MAX_OBJECTS), tabs = 0;
+    scout_lists(all, n, y, m, d);
+    if (rt_unwinding || (passes == 0 ? m < 10 : m < 2 || m > 6)) return;
+    passes++;
     const char *dump = getenv("RECOMP_SCREEN_SWEEP_DUMP");
     for (int i = 0; i < n; i++) {
         if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
@@ -267,9 +340,11 @@ static void sweep_schedules(void)
         if (rt_unwinding) return;
         if (dates) two = press_date(last);
         if (rt_unwinding) return;
+        long now = day_number((int16_t)rd16(g_mem, GAME_DAY + 2), (int16_t)rd16(g_mem, GAME_DAY));
+        int far = 0, stages = match_stages(rec, list, count, now, &far);
         fprintf(stderr, "recomp: screen sweep: schedule %02d.%02d.%04d %s (%.51s): %s, drawn %u, list %s %d, %d on the screen, "
-                        "pressed %d %d\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
-                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two);
+                        "pressed %d %d, stages %d, far %d\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
+                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two, stages, far);
         tabs++;
     }
     fprintf(stderr, "recomp: screen sweep: %d schedule tabs drawn on %02d.%02d.%04d\n", tabs, d, m, y);

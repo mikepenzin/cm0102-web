@@ -42,6 +42,7 @@
 #include "season_cup_forms.h"
 #include "season_cup_forms_game.h"
 #include "season_cup_engine.h"
+#include "season_match_dates.h"
 #include "season_clubs.h"
 #include "season_pol_first.h"
 #include "season_intl.h"
@@ -1220,4 +1221,20 @@ RT_WRAP(0056b2b0, groups_auto_fate_news)
         return;
     }
     o_0056b2b0();
+}
+
+/* The days of the groups and the knockout that are not drawn yet (season_match_dates.h). */
+int season_cup_groups_dates(uint32_t cup, int now, SeasonDates *d)
+{
+    const SeasonCupGroups *g = layout(cup);
+    if (!g) return 0;
+    int year = (int16_t)rd16(g_mem, cup + CUP_YEAR), ties0 = 0, rounds = 0;
+    for (int i = 0; now < 0 && i < 10 && g->days[i][0]; i++)
+        season_dates_add(d, 0, i, year + g->days[i][2], g->days[i][1], g->days[i][0], SEASON_DATES_GROUPS, 0);
+    if (now < g->groups && g->ko_clubs > 1 && season_new_cup_layout(g->ko_clubs, &ties0, &rounds) && rounds <= 5)
+        for (int r = 0; r < rounds; r++) {
+            const SeasonNewRound *k = &g->ko[rounds - 1 - r];
+            season_dates_round(d, g->groups, r, year + k->year, k->month, k->day, k->legs, k->gap, 0, season_new_cup_round_code(rounds, r));
+        }
+    return g->base_rounds > 0 ? 2 : 1;
 }

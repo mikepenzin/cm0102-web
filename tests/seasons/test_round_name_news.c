@@ -75,7 +75,7 @@ static uint32_t rows;
 void f_0048d500(void);
 /* The schedule tab asks for its list as at 0x4948d4; here the competition has none (NULL, and the count of 0x48d556). */
 void o_0048d500(void) { wr32(g_mem, rd32(g_mem, cpu.esp + 4u), 1000), cpu.eax = 0; }
-void season_cup_engine_listing(int now) { (void)now; }
+uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at) { (void)comp, (void)count_at; return list; }
 static void list(void)
 {
     Cpu saved = cpu;

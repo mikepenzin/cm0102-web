@@ -13,6 +13,9 @@ the Schedule tab of every competition and presses the first and the last date on
     - the program ends with code 0 after the two passes, with no message box
     - every competition whose draw is made has dates on the tab and not the text, but Friendly, which makes no schedule: it has
       the text and no dates
+    - every stage with matches to come has a match day within 3 days of a date on the tab (C468: a cup whose stages the season code
+      plays had the dates of the format of 2001/02)
+    - every competition but Friendly has a list of match dates on every day from the start on, for the scout duty, which reads it without a test (0x7aec41, 0x7f7118)
     - ALWAYS, leagues with and without a split and cups, has dates in both passes (with --nations all)
     - some dates open the results and some the fixtures (0x497dd0); a date with no match of the competition opens nothing
 --judge reads the logs of an earlier run in --keep and plays nothing. --pictures keeps a picture of each tab there.
@@ -31,9 +34,10 @@ sys.path.insert(0, os.path.join(HERE, "..", "smoke"))
 import rules_report_check as rrc  # noqa: E402
 
 TAB = re.compile(r"recomp: screen sweep: schedule (\S+) (\S+) \((.*)\): (not scheduled|dates), drawn (\d+), list (yes|no) (-?\d+), "
-                 r"(\d+) on the screen, pressed (\d+) (\d+)$")
+                 r"(\d+) on the screen, pressed (\d+) (\d+), stages (\d+), far (\d+)$")
 NO_SCHEDULE = {"friendly"}
 ALWAYS = ("eng_prm", "ita_ser_a", "ger_first", "bra_nat_first", "bel_first", "sco_prm", "eng_cc_cup", "ita_cup", "european_cup")
+NO_LIST = re.compile(r"recomp: screen sweep: no list of match dates for a scout on (\S+): (\S+)$")
 DONE = re.compile(r"recomp: screen sweep: (\d+) schedule tabs drawn on (\S+)$")
 
 
@@ -58,6 +62,7 @@ def judge(work, everything):
         lines = f.read().splitlines()
     bad = [] if code == "0" else [f"code {code}"]
     bad += [line for line in lines if "message box" in line]
+    bad += [f"{m[1]} {m[2]}: no list of match dates for a scout" for m in map(NO_LIST.match, lines) if m and m[2] not in NO_SCHEDULE]
     passes = [m.groups() for m in map(DONE.match, lines) if m]
     if len(passes) != 2:
         bad.append(f"{len(passes)} passes, not 2")
@@ -67,16 +72,18 @@ def judge(work, everything):
         if len(here) != int(count):
             bad.append(f"{day}: {len(here)} lines for {count} tabs")
         dated = set()
-        for _, file, name, text, drawn, there, n, shown, _, _ in here:
+        for _, file, name, text, drawn, there, n, shown, _, _, _, far in here:
             if file in NO_SCHEDULE:
                 if text == "dates" or shown != "0":
                     bad.append(f"{day} {file} ({name}): {shown} dates of a competition that makes no schedule")
             elif drawn != "0" and (text != "dates" or shown == "0" or there == "no"):
                 bad.append(f"{day} {file} ({name}): no dates ({text}, list {there} {n}, {shown} on the screen)")
+            elif far != "0":
+                bad.append(f"{day} {file} ({name}): {far} stages with matches to come have no match day near a date of the tab")
             elif text == "dates":
                 dated.add(file)
         bad += [f"{day} {file}: not among the tabs with dates" for file in ALWAYS if everything and file not in dated]
-        opened = {v for t in here for v in t[8:]}
+        opened = {v for t in here for v in t[8:10]}
         bad += [f"{day}: no date opens the {what}" for v, what in (("2", "results"), ("3", "fixtures")) if v not in opened]
     return bad, f"{len(tabs)} tabs, {sum(t[3] == 'dates' for t in tabs)} with dates, on {' and '.join(d for _, d in passes)}"
 
