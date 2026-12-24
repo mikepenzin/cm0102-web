@@ -600,7 +600,7 @@ now, beside the seven days before the newest one. The server counts them a day a
 report names (`days[day].by`, at most 20 engines a day), so the page sends nothing new and only players who allowed statistics count.
 A change of the page alone brings no new engine: its counts stay with the version before. A sudden stop is told at the next visit, so
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
-It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
+The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
