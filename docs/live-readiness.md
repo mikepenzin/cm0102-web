@@ -163,6 +163,7 @@ means that two machines can still, rarely, write over each other's direct upload
   main site has no such screens yet, so Careers, Planner, Progress and Season review would not open.
 - Early access days that others wait for, from the live site: online play and four more on 28 December, `online-phone-host` on the 29th, three on the 30th,
   `online-pc-address` on the 31st, `user-files`, `contract-back` and `quick-result-button` on 1 January. The deploy does not move them.
+- **No What's new entry with a later id than `2026-12-24b` before the big version** (claude/live-next-texts): who saw such a one would never get this version's note.
 - **After it: `cloud-deploy.sh --back --dry-run` at once** (part 4), so that the way back is known.
 
 ## 4. The way back
@@ -252,18 +253,7 @@ web/deploy/cloud-deploy.sh --back
 A yes in advance, for the days after the big version, saves the time when it matters. Without the two branches set back, a later small fix of main would go live on the old
 engine, unnoticed by the guard (review C508); `--back` sets them itself.
 
-## 5. The What's new note: a draft, English only
+## 5. The What's new note
 
-Not in the code. If the features go to Club Legends first, the last line stays; its day follows from the day of the deploy.
-
-> **Your careers now have a home**
->
-> Careers, a new tab in Saved games, remembers every career you play here: seasons, trophies, your own notes. It stays even when the save is gone.
->
-> Squad Hub has two new tabs. The Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.
->
-> There are 18 new options too, from more substitutes to attributes as stars. All are off until you turn them on.
->
-> Saving is safer: your last save stays until the new one is stored, and the game tells you if your browser is full.
->
-> Club Legends have the new features now. Everyone gets them on {day}.
+Written in ten languages on `claude/live-next-texts`, "Your careers now have a home"; not to be merged before the owner agrees to the text. Its day comes from the server's early access
+days, so no day is written in it.
