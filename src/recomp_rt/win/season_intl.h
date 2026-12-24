@@ -270,6 +270,16 @@ typedef struct {
 extern const SeasonIntlRename season_intl_renames[];
 extern const int season_intl_rename_count;
 
+/* The name that a rename gives in another language of the game (2 to 10, game.cfg +8), long and short name alike, or NULL
+ * when the nation keeps its name there. adjective: NULL when it stays. */
+typedef struct {
+    const char *name, *adjective;
+    int gender;
+} SeasonIntlLocalName;
+const SeasonIntlLocalName *season_intl_local_name(const char *english, int language);
+/* The word for the people of the new country in place of one of the program's for the old country, or NULL. */
+const char *season_intl_local_word(const char *old, int language);
+
 /* 1 when the game renamed a nation from old to now: old is an earlier name of now in a chain of the rename table
  * (Turkey for T\xfcrkiye), without case, and no nation record holds old any more. A database that holds Serbia
  * beside its dead record Yugoslavia gives 0 for Yugoslavia: that nation was never renamed. */

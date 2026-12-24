@@ -336,6 +336,8 @@ static int english_in_memory(void)
     return l <= 1 || l == 11 || l == 12;
 }
 
+int season_lng_language(void) { return english_in_memory() ? 0 : (int32_t)rd32(g_mem, NAMES_LANGUAGE); }
+
 static const char *english_name_of(int id)
 {
     if (english_in_memory()) return NULL;

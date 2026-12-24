@@ -874,6 +874,14 @@ if(NOT WIN32)
     target_link_options(season_lng_load_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_lng_load COMMAND season_lng_load_test)
+    # The renamed nations in a game in another language (F159). Not position independent: with symbols left unresolved
+    # some loaders refuse the other form ("unexpected PLT reloc type").
+    add_executable(season_nation_names_test tests/recomp/heap_top_stub.c tests/seasons/test_season_nation_names.c
+        src/recomp_rt/win/season_intl.c src/recomp_rt/win/season_intl_rules.c)
+    target_include_directories(season_nation_names_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_nation_names_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_nation_names COMMAND season_nation_names_test)
     # The nations of the tables in a game in another language (C457). It writes its eng.lng into its own folder.
     add_executable(season_lng_find_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_find.c
         src/recomp_rt/win/season_lng.c)
