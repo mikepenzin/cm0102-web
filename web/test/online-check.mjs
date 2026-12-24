@@ -339,11 +339,14 @@ try {
   // line (below Club Legend, with the old "closing it ends the game"). A page that hosted and went less than 5 minutes
   // ago (its note in the browser) offers "Resume your online game", only to a player who has the feature.
   const RELOAD = { 'online-reload-pause': LATER };
-  async function reloadCase(me, { note = null, hostGame = false } = {}) {
+  async function reloadCase(me, { note = null, hostGame = false, auto = null } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
     await ctx.route('**/api/online/host-pass', json(200, { pass: 'p', expireSeconds: 3600 }));
     await ctx.route('https://online.example.com/**', lobbyOk);
+    // A file of the game's Auto Save beside the career's (auto_save.c, auto_saves.txt), there before the game runs.
+    if (auto) await ctx.addInitScript((name) => { setInterval(() => { try { const { FS } = window.Module; FS.writeFile(`/user/${name}`, new Uint8Array(4)); FS.utime(`/user/${name}`, 9000, 9000);
+      FS.writeFile('/user/auto_saves.txt', `4 ${Math.floor(+FS.stat(`/user/${name}`).mtime / 1000)} ${name}\n`); } catch { /* not yet */ } }, 50); }, auto);
     const p = await ctx.newPage();
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -395,6 +398,9 @@ try {
   const rResume = await reloadCase(who('legend', { ...EARLY, ...RELOAD }, true), { note });
   check('reload pause, the page after a reload: "Resume your online game" with the badge, naming both saves',
     rResume.resume && /Resume your online game/.test(rResume.resumeText) && rResume.resumeBadge && /Sunday \(online\)\.sav/.test(rResume.resumeText) && /Sunday\.sav/.test(rResume.resumeText), rResume.resumeText);
+  check('reload pause: no word of an auto file that is not there', !/\(auto\)/.test(rResume.resumeText), rResume.resumeText);
+  const rAuto = await reloadCase(who('legend', { ...EARLY, ...RELOAD }, true), { note, auto: 'Sunday (auto).sav' });
+  check('reload pause, the Auto Save has a file of the career: Resume names it too', /newest of Sunday \(online\)\.sav, Sunday \(auto\)\.sav and Sunday\.sav/.test(rAuto.resumeText) && !rAuto.errors.length, rAuto.resumeText);
   check('reload pause, Resume with an engine that cannot restore: a toast says how to do it by hand', /Network Play, Restore Network Game/.test(rResume.toast), rResume.toast);
   const rNoResume = await reloadCase(who('squad', RELOAD), { note });
   check('reload pause, a member before the day: no Resume box', !rNoResume.resume);

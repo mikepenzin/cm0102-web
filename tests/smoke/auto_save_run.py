@@ -15,6 +15,8 @@ Every Week, and goes on holiday; three runs at a time.
   game says so (box.bmp), and that file and Career.sav are as they were; Exit Game asks to save (exit.bmp).
 - taken: "Career (auto).sav" is there and is the player's own (C447). It stays as it was; the Auto Save writes "Career (auto 2).sav".
 - named: the player's own "Mine (auto).sav" is loaded, with another Mine.sav beside it. Both stay as they were.
+- accent: the career is saved as "CareerKöln", typed in the game (code page 1252). The log and auto_saves.txt name its auto
+  file in UTF-8, as the disk does (C448).
 - loaded: only the auto file is there, and the list says that the Auto Save wrote it. It loads, Save Game offers "Career" (save.bmp), and Exit Game asks to save (exit.bmp).
 """
 import argparse
@@ -132,7 +134,7 @@ def main():
     ap.add_argument("game")
     ap.add_argument("--save", default=os.path.join(fixtures.DEFAULT_DIR, "start.sav"))
     ap.add_argument("--out")
-    ap.add_argument("--only", default="off,on,killed,full,loaded,taken,named")
+    ap.add_argument("--only", default="off,on,killed,full,loaded,taken,named,accent")
     ap.add_argument("--away", action="store_true", help="the save was made on holiday")
     a = ap.parse_args()
     a.program, a.game, a.save = (os.path.abspath(x) for x in (a.program, a.game, a.save))
@@ -149,6 +151,10 @@ def main():
     }
     jobs["taken"] = lambda: play(a, "taken", "on", away, days=9, auto=True, mark=False, opens="Career")
     jobs["named"] = lambda: play(a, "named", "on", away, days=9, own=False, name="Mine (auto)", opens="Mine (auto)")
+    jobs["accent"] = lambda: play(a, "accent", "on", ["1500 click 45 345", "3000 click 138 334", "5500 type K\udcf6ln",
+                                                      "9500 dump {d}/typed.bmp", "10000 click 705 573"]    # Save Game, Ok
+                                  + [f"{int(t) + 14000} {what}" for t, what in (s.split(" ", 1) for s in EVERY_WEEK + HOLIDAY[:1])]
+                                  + HOLIDAY[1:], days=16, opens="Career")       # the week counts from that save
     fails = 0
 
     def check(ok, what, detail=""):
@@ -180,6 +186,13 @@ def main():
             check(x["code"] == 0 and x["autos"] and all(ln.endswith(" saved") for ln in x["autos"]), f"{kind}: the auto save is made", x["autos"])
             check(all(x["all"].get(n) == d for n, d in x["all_before"].items()), f"{kind}: every save of the player's is as it was", sorted(x["all"]))
             check(new in x["all"], f"{kind}: it has a name of its own", new)
+    if x := r.get("accent"):
+        new = "CareerKöln (auto).sav"
+        with open(os.path.join(x["user"], "auto_saves.txt"), encoding="utf-8") as f:
+            listed = f.read()
+        st = os.stat(os.path.join(x["user"], new)) if new in x["all"] else None
+        check(st and listed == f"{st.st_size} {int(st.st_mtime)} {new}\n", "accent: the auto file is on the list with its name as on the disk", (sorted(x["all"]), listed))
+        check(x["autos"] and x["autos"][-1].endswith(new + " saved"), "accent: the log line too", x["autos"])
     print(f"pictures, saves and logs in {a.out}")
     print("auto save check: " + ("FAILED" if fails else "all ok"))
     return 1 if fails else 0
