@@ -41,6 +41,8 @@ STARTS = list(range(2001, 2027))
 # The second group of Greece's second tier takes clubs of the Lower Division by a draw among the best (0x4afbd0): two runs
 # in English with other seeds differ there too.
 DRAWN = {"gre_second"}
+# The end of its groups gives a place more, to a best third (0x5e1b27), and falls between the start dates of 2001.
+PLACES_CHANGE = {"goldcup"}
 WEEKS = 5
 LATER = "English later"     # the same career five weeks on: the competitions that begin in the weeks between the start dates
 
@@ -72,7 +74,8 @@ def state(work, start):
         if r["year"] == str(start):
             form += ["rounds " + r["rounds"]]
             if r["kind"] == "league":
-                form += [f"{k} {r[k]}" for k in ("clubs", "matches", "up", "playoff_up", "playoff_down", "down", "above", "below")]
+                form += [f"{k} {r[k]}" for k in ("clubs", "matches", "up", "playoff_up", "playoff_down", "down", "above", "below")
+                         if k != "up" or r["file"] not in PLACES_CHANGE]
                 if r["file"] not in DRAWN:
                     leagues.add(r["record"])
         comps[r["record"], r["file"]] = tuple(form)
