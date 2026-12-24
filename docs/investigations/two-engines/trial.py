@@ -1,6 +1,8 @@
 """trial.py <chain>: a game made and played on by the engines of a chain, main and live in turn. One line a leg."""
 import os, subprocess, sys, shutil
-S = os.environ['TRIAL_WORK']        # the folder with trial/pmain, trial/plive (a program each), dl (the game's files), db, ml
+S = os.environ['TRIAL_WORK']        # the folder with trial/pmain, trial/plive (a program each), dl (the game's files), db (the data of 2024)
+T = S + '/trial'                    # the games go here, a folder each: an older one of the same name is deleted
+M = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'research', 'merge_leagues')
 NEW = ['european_squad_30=on', 'bigger_national_squads=on', 'loans_end_any_time=on', 'substitutes=9_5',
        'no_foreign_limits_in=eu', 'basque_clubs_any_player=on', 'manager_potential_200=on', 'marking_limit=100',
        'restricted_tactics=on']

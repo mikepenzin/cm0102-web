@@ -108,6 +108,6 @@ G's first live leg ended in "Disk I/O Error" (`FILE_LLIST::add_node`, 0x58e96e).
 
 ## Again
 
-`docs/investigations/two-engines/trial.py <game>` plays a chain, with the tools of `tools/research/merge_leagues/` (`make_game.py`, `run.py`); `make_game.py` needs a
-one-line change for a team when several nations run. `node docs/investigations/two-engines/readall.mjs <saves>` reads the saves.
+`TRIAL_WORK=<folder> python3 docs/investigations/two-engines/trial.py <game>` plays a chain, with the tools of `tools/research/merge_leagues/` (`make_game.py`, `run.py`);
+the head of the script says what the folder holds. `node docs/investigations/two-engines/readall.mjs <saves>` reads the saves.
 `browser.mjs <jspi|asyncify> <game folder> <out> <main checkout> <main builds> <live checkout> <live builds>` plays the chain in the browser.
