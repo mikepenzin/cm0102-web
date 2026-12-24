@@ -6,6 +6,7 @@ import { Badge, Locked } from '../early';
 import { Account } from '../page';
 import { t } from '../texts';
 import { Hub } from './hub';
+import { Place } from './place';
 import type { OpenFile } from './types';
 import { playerName } from '/hub.js';
 
@@ -19,6 +20,7 @@ const kept = new WeakMap<OpenFile, WritableSignal<Asked>>();
 @Component({
   selector: 'hub-players',
   imports: [Badge, Locked],
+  providers: [Place],
   styles: ':host { display: contents; }',
   template: `
     <div class="ed-search"><input id="editor-search" type="search" [placeholder]="t('Search a player or a club')" [attr.aria-label]="t('Search a player or a club')" autocomplete="off" spellcheck="false" [value]="first" (input)="type($event)">
@@ -68,6 +70,7 @@ export class HubPlayers {
 
   constructor() {
     kept.set(this.file, this.asked);
+    inject(Place).rows();
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 

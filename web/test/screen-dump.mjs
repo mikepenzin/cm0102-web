@@ -29,6 +29,22 @@ const fromSaves = async (p, name, which) => {
   const row = p.locator('#saves-list tr', { hasText: name });
   if (which === 'edit') { await row.locator('button[data-more]').click(); await row.locator('button[data-edit]').click(); } else await row.locator('button[data-review]').click();
 };
+const field = (p, box, role, name) => p.locator(box).getByRole(role, { name, exact: true }).first();
+const say = (p, code) => p.evaluate(async (c) => (await import('/i18n.js')).setLanguage(c, { keep: false }), code);
+// Many fields of a form one after another: [label, value], a number's box unless the label starts with "text:", "list:", "date:" or "tick:".
+const fill = (steps) => steps.map(([what, value]) => [`${what} ${value ?? ''}`.trim(), async (p) => {
+  const [, kind = 'number', name] = /^(?:(text|list|date|tick):)?(.*)$/.exec(what);
+  if (kind === 'list') await field(p, '#editor-form', 'combobox', name).selectOption(typeof value === 'number' ? { index: value } : value);
+  else if (kind === 'tick') await field(p, '#editor-form', 'checkbox', name).click();
+  else if (kind === 'date') { await p.locator('#editor-form').getByLabel(name, { exact: true }).fill(value); await p.locator('#editor-form').getByLabel(name, { exact: true }).press('Tab'); }
+  else await typed(field(p, '#editor-form', kind === 'text' ? 'textbox' : 'spinbutton', name), value);
+}]);
+// The files in the user folder of that name, by what is in them: written into the dump.
+const written = (p, path) => p.evaluate(async (at) => {
+  const { FS } = window.Module, all = FS.isDir(FS.stat(at).mode) ? FS.readdir(at).filter((f) => f[0] !== '.').sort().map((f) => `${at}/${f}`) : [at], out = [];
+  for (const f of all) out.push(`(${f.split('/').at(-1)} ${[...new Uint8Array(await crypto.subtle.digest('SHA-256', FS.readFile(f)))].slice(0, 8).map((x) => x.toString(16).padStart(2, '0')).join('')})`);
+  return out.join('\n');
+}, path);
 // Per window: its dialog, its features' keys, its saves and the steps [name, what to do]. A step whose control is not there
 // (a locked line in its place) is written as such, and the ones after it are taken all the same.
 const WINDOWS = {
@@ -42,6 +58,86 @@ const WINDOWS = {
       ['its picture', (p, box) => button(p, box, 'Make a picture to share')],
       ['back to the review', (p, box) => button(p, box, '← Review')],
       ['in German', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('de', { keep: false }))],
+    ],
+  },
+  players: {
+    box: '#editor', keys: ['shortlist', 'scout-request', 'nationality', 'league-club', 'manager-attributes', 'club-finances', 'own-club', 'player-details', 'attribute-colours', 'season-review',
+      'value-for-money', 'scout-export', 'squad-planner', 'injuries-bans'],
+    saves: async () => ({ 'Hub 2001-07-29.sav': await withPlayerManager(await fakeSaveGame(['Alessandro', 'Gianluigi', 'Pavel', 'Filippo'].map((first, i) =>
+      ({ first, second: ['Del Piero', 'Buffon', 'Nedved', 'Inzaghi'][i], ca: 150 + i, pa: 190 - i, gk: i === 1 ? 20 : 1, born: [1975 + i, 1, 1], club: 0, fill: 10 + i })),
+    { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Anna', second: 'Testa' }], contracts: true, prefs: true,
+      finance: { balance: 59516431, wageBill: 889495, topWage: 65497, thisYear: { 0x08: 19491130, 0x20: 33094379 }, lastYear: { 0x20: 51520409 } } }), 1, 1) }),
+    steps: [
+      ['opened from Saved games', (p) => fromSaves(p, 'Hub 2001-07-29.sav', 'edit')],
+      ['a club searched', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search a player or a club' }).fill('JUV')],
+      ['two words', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search a player or a club' }).fill('juv del')],
+      ['nobody', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search a player or a club' }).fill('zzz')],
+      ['a nationality', async (p, box) => { await p.locator(box).getByRole('searchbox', { name: 'Search a player or a club' }).fill(''); await list(p, box, 'Nationality').selectOption({ index: 1 }); }],
+      ['any nationality', (p, box) => list(p, box, 'Nationality').selectOption('')],
+      ['a league', (p, box) => list(p, box, 'League').selectOption({ index: 1 })],
+      ['a club of it', (p, box) => list(p, box, 'Club').selectOption({ index: 1 })],
+      ['Clubs, and Players again', async (p, box) => { await tab(p, box, 'Clubs'); await tab(p, box, 'Players'); }],
+      ['any league', async (p, box) => { await list(p, box, 'League').selectOption(''); await list(p, box, 'Club').selectOption(''); }],
+      ['the list in German', (p) => say(p, 'de')], ['the list in English', (p) => say(p, 'en')],
+      ['a player', (p, box) => p.locator(box).getByRole('button', { name: /^Gianluigi Buffon/ }).first().click()],
+      ...fill([['Current ability', '171'], ['Current ability', '999'], ['Potential ability', '180'], ['date:Born', '1979-02-03'], ['date:Born', ''], ['list:Nationality', 1], ['list:Second nationality', 1], ['Caps', '300'], ['International goals', '12'],
+        ['text:Transfer value', '1234567'], ['tick:Club first team squad'], ['tick:Club reserve squad'], ['Condition (%)', '55'], ['list:Fitness', 'Exhausted']]),
+      ['his tab Attributes', (p, box) => tab(p, box, 'Attributes')],
+      ...fill([['Home reputation', '4321'], ['World reputation', '99999'], ['Morale', '7'], ['GK', '3'], ['FR', '25'], ['Finishing', '19'], ['Passing', '1'], ['Pace', '0'], ['Consistency', '14']]),
+      ['red for the best', (p, box) => list(p, box, 'Colours').selectOption({ label: 'Red for the best' })],
+      ['his tab Personality', (p, box) => tab(p, box, 'Personality')],
+      ...fill([['Ambition', '3'], ['Loyalty', '33']]),
+      ['a favourite club', async (p, box) => { const b = p.locator(box).getByPlaceholder('None').nth(-6); await b.fill('Ital'); await typed(b, 'Italy (Italy)'); }],
+      ['his tab Contract', (p, box) => tab(p, box, 'Contract')],
+      ...fill([['text:Wage a week', '12345'], ['Squad number', '77'], ['date:Contract starts', '2000-01-02'], ['date:Contract ends', '2005-06-30'], ['list:Squad status', 'Backup'], ['Played in a row', '9'], ['text:Goal bonus', '-5'],
+        ['text:Release fee', '1000001'], ['tick:Relegation release clause'], ['tick:Leaving on a Bosman']]),
+      ['his tab Unhappiness', (p, box) => tab(p, box, 'Unhappiness')],
+      ...fill([['tick:Is homesick']]),
+      ['his tab Loan', (p, box) => tab(p, box, 'Loan')],
+      ...fill([['text:Weekly wage contribution', '777'], ['list:Squad status', 'Backup'], ['date:Loan ends', '2002-02-03'], ['tick:Can play in cup matches']]),
+      ['in German, he is open', (p) => say(p, 'de')], ['in English, he is open', (p) => say(p, 'en')],
+      ['back to the list', async (p, box, phone) => { if (phone) await button(p, box, '← Players'); }],
+      ['another player', (p, box) => p.locator(box).getByRole('button', { name: /^Alessandro Del Piero/ }).first().click()],
+      ['his ability', (p, box) => typed(field(p, box, 'spinbutton', 'Current ability'), '100')],
+      ['his changes undone', (p, box) => button(p, box, 'Undo changes')],
+      ['saved', async (p, box) => { await p.click('#editor-save'); await p.waitForSelector('#editor-save[hidden]', { state: 'attached' }); return written(p, '/user/Hub 2001-07-29.sav'); }],
+      ['changed after it', async (p, box, phone) => { await tab(p, box, 'Attributes').catch(() => {}); await typed(field(p, box, 'spinbutton', 'Finishing'), '9'); }],
+      ['undone after it', (p, box) => button(p, box, 'Undo changes')],
+      ['back to the list again', async (p, box, phone) => { if (phone) await button(p, box, '← Players'); }],
+      ['Squad Hub\'s home', (p, box) => button(p, box, '← Squad Hub')],
+    ],
+  },
+  set: {
+    box: '#editor', keys: ['nationality', 'league-club', 'own-club', 'player-details', 'attribute-colours'], saves: async () => ({}),
+    steps: [
+      ['Squad Hub', (p) => p.evaluate(() => document.getElementById('editor-open').click())],
+      ['a new data set', async (p, box) => { await p.locator(box).getByRole('textbox', { name: 'Name of the new data set' }).fill('Mine'); await button(p, box, 'New data set'); }],
+      ['a club searched', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search a player or a club' }).fill('juv')],
+      ['a league', async (p, box) => { await p.locator(box).getByRole('searchbox', { name: 'Search a player or a club' }).fill(''); await list(p, box, 'League').selectOption({ index: 1 }); }],
+      ['any league', (p, box) => list(p, box, 'League').selectOption('')],
+      ['a player', (p, box) => p.locator(box).getByRole('button', { name: /^Gianluigi Buffon/ }).first().click()],
+      ...fill([['text:First name', 'Gigi'], ['text:Surname', 'Example'], ['text:Known as (optional)', 'Gig'], ['text:First name', ''], ['list:Nationality', 1], ['list:Second nationality', 1]]),
+      ['a club that is none', (p, box) => typed(field(p, '#editor-form', 'combobox', 'Club'), 'zzz')],
+      ['no club', (p, box) => typed(field(p, '#editor-form', 'combobox', 'Club'), '')],
+      ...fill([['date:Contract ends', '2006-06-30'], ['date:Contract ends', ''], ['date:Born', ''], ['date:Born', '1980-04-05'], ['Current ability', '0'], ['Potential ability', '-2'], ['Potential ability', '-3'], ['GK', '4'], ['Finishing', '0'], ['Finishing', '25'], ['Pace', '17']]),
+      ['red for the best', (p, box) => list(p, box, 'Colours').selectOption({ label: 'Red for the best' })],
+      ['his changes undone', (p, box) => button(p, box, 'Undo changes')],
+      ['his pace once more', (p, box) => typed(field(p, box, 'spinbutton', 'Pace'), '16')],
+      ['in German, he is open', (p) => say(p, 'de')], ['in English, he is open', (p) => say(p, 'en')],
+      ['back to the list', async (p, box, phone) => { if (phone) await button(p, box, '← Players'); }],
+      ['Add a player', (p, box) => button(p, box, 'Add a player')],
+      ['added with no name', (p, box) => button(p, box, 'Add this player')],
+      ...fill([['text:First name', 'Mario'], ['text:Surname', 'Rossi'], ['Finishing', '18']]),
+      ['his club', async (p, box) => { const b = field(p, '#editor-form', 'combobox', 'Club'), v = await p.locator('#editor-club-names option').first().getAttribute('value'); await typed(b, v); }],
+      ['in German, a new one', (p) => say(p, 'de')], ['in English, a new one', (p) => say(p, 'en')],
+      ['cleared', (p, box) => button(p, box, 'Clear')],
+      ...fill([['text:First name', 'Mario'], ['text:Surname', 'Rossi'], ['Finishing', '18']]),
+      ['added', (p, box) => button(p, box, 'Add this player')],
+      ['his new ability', (p, box) => typed(field(p, box, 'spinbutton', 'Current ability'), '88')],
+      ['back to the list again', async (p, box, phone) => { if (phone) await button(p, box, '← Players'); }],
+      ['Create player', (p, box) => tab(p, box, 'Create player')],
+      ['Players again', (p, box) => tab(p, box, 'Players')],
+      ['saved', async (p) => { await p.click('#editor-save'); await p.waitForSelector('#editor-save[hidden]', { state: 'attached' }); return written(p, '/user/Databases/Mine'); }],
     ],
   },
   hub: {
@@ -198,7 +294,8 @@ async function one({ who, day, device, game, name }) {
       p.setDefaultTimeout(lines.length ? 1500 : 30000);
       lines.push(`== ${name}: ${step}`);
       // Found but not pressed in the time is a busy machine, not a control that is missing.
-      try { await act(p, w.box, phone).catch((e) => { if (!/resolved to/.test(e.message)) throw e; p.setDefaultTimeout(20000); return act(p, w.box, phone); }); } catch { lines.push('(not there)'); continue; }
+      let more;
+      try { more = await act(p, w.box, phone).catch((e) => { if (!/resolved to/.test(e.message)) throw e; p.setDefaultTimeout(20000); return act(p, w.box, phone); }); } catch { lines.push('(not there)'); continue; }
       // Written once it stands still: a save is read, a screen fetched, a picture drawn.
       let now = '', same = 0;
       for (let i = 0; i < 100 && same < 5; i++) {
@@ -207,6 +304,7 @@ async function one({ who, day, device, game, name }) {
         same = next === now && !/Reading the/.test(next) && !(await p.locator(`${w.box} [aria-busy]`).count()) ? same + 1 : 0;
         now = next;
       }
+      if (typeof more === 'string') lines.push(more);
       lines.push(now === last ? '(as before)' : now);
       last = now;
     }

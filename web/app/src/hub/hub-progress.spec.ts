@@ -1,3 +1,4 @@
+import { setLanguage } from '/i18n.js';
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage, type FakePage } from '../testing';
 import { HubProgress } from './hub-progress';
@@ -49,6 +50,8 @@ const pick = async (d: Awaited<ReturnType<typeof open>>, id: string, value: stri
 };
 
 describe('HubProgress', () => {
+  beforeEach(() => setLanguage('en', { keep: false }));
+
   it('opens on the chosen pair and my squad, the most gained first', async () => {
     const x = fake(), { el } = await open(x);
     expect(x.asked).toEqual([{ one: '/user/then.sav', two: '/user/now.sav', scope: { club: 1 } }]);

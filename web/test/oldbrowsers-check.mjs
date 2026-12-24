@@ -60,6 +60,19 @@ const CASES = {
     await o.p.waitForTimeout(300);
     return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '8,000,000' && await o.p.inputValue('#editor-form [data-cf="wageLimit"]') === '80,000' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
   },
+  // The players of a league, one of them beside the list.
+  async 'hub-players'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame() } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.waitForSelector('#editor-results .ed-row');
+    await o.p.selectOption('#editor-nation', { index: 1 });
+    await o.p.fill('#editor-search', 'buff');
+    await o.p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 1);
+    await o.p.click('#editor-results .ed-row');
+    await o.p.waitForSelector('#editor-results .ed-row.on');
+    return { ...o, seen: (await o.p.textContent('#editor-player')) === 'Gianluigi Buffon' };
+  },
   // A player/manager found by his job, a value and a contract's end typed in, date part by part.
   async 'hub-staff'(b) {
     const save = await withPlayerManager(await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] }), 1);

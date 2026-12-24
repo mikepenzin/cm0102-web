@@ -223,6 +223,7 @@ try {
   const twelve = await fakeSaveGame(undefined, { managers: Array.from({ length: 12 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) });
   for (const [where, what, tab, sel, row, bytes] of [['Scout, another tab and back, on a computer', { viewport: { width: 1280, height: 420 } }, 'scout', '#scout-results', '#scout-results .ed-row', saveBytes],
     ['Scout, another tab and back, on a phone', devices['iPhone 13'], 'scout', '#editor-scout', '#scout-results .ed-row', saveBytes],
+    ['Players, another tab and back', { viewport: { width: 1280, height: 420 } }, 'players', '#editor-results', '#editor-results .ed-row', saveBytes],
     ['Staff, another tab and back', { viewport: { width: 1280, height: 420 } }, 'managers', '#editor-managers', '#managers-results .ed-row', twelve]]) {
     const ctx = await browser.newContext(what);
     const p = await editorOn(ctx, ME.member, bytes);
