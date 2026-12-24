@@ -50,7 +50,27 @@ opened in the game all the same. Shown in the browser: played 1, the window clos
 
 **Fix:** a number for each opening of the window; after the wait it must be the same one.
 
+## C360: With no room for the cloud's save, a save that the game wrote during the download is removed
+
+(On ed888439 and c9c9e923, read later the same day.)
+
+**Where:** `web/account.js` `downInstead`: `dropSave` after a download that failed for room.
+
+**What goes wrong:** ed888439 makes `down` leave a save that changed meanwhile alone. But it looks only when the download arrives whole. In `downInstead` the download fails for room, and then whatever has the name now is dropped, also a save the game wrote during the minutes of the download.
+The next `down` finds the name free and the cloud's comes. Shown in a test with the module's own `visit2`: the game's new save is gone, there is no "(other device)" copy, and the log says "the version before it: that one goes".
+
+**Severity:** P2. A save is lost for good; it needs a full disk and a save during the download.
+
+**How sure:** certain for the code; the live site today and the live branch do the same.
+
+**Fix:** before `dropSave`, look again whether the file is still `was`; if it is another one, it stays and the next sync finds both.
+
 ## Small points (no answer needed)
+
+- c9c9e923 is good otherwise: `down`'s other callers give a name that is free, an upload during a download gets a free name, and a download during an upload waits. Unit tests of the touched files pass (39, 23, 18, 19, 7).
+- A save the game makes between the last look and the save's record: `adoptStream` looks before it queues, and the queue can be busy for seconds with another big save. Asked inside the queue, just before `put`, the gap is almost nothing.
+- A download that did not come because the name was taken is still counted: "1 saved game came from the cloud" (`loader.js`, `came`).
+
 
 - An upload that never ends holds every later one, with no word: the second file is neither stored nor named. Only a reload helps. A line that it waits would do. The author named this one.
 - A write that hangs does the same to Play and Delete of that save. The vault's queue is stuck then as well, so a reload was needed before too.

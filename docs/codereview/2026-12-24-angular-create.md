@@ -3,7 +3,7 @@
 24 December 2026 (UTC), by the second reviewer. Step 9 of the Angular screens: Squad Hub's home, Create club and Create player. Read as the
 diff against claude/angular-player-form (ad890a7a).
 
-**Verdict:** the page is right, and I found nothing for a player in it. Not yet to merge: one group of CI is red, by two faults in the checks (C354, C355).
+**Verdict:** the page is right, and I found nothing for a player in it. Not yet to merge: one group of CI is red. At 295fea46 (main merged in; `place.ts` looks through what lies over the list, which is right) C354 is Fixed and C355 is not.
 
 **Read:** `hub-home.ts`, `hub-ownclub.ts`, `own-*.ts`, `hub-ownplayer.ts`, `beside.ts`, `place.ts`; the diffs of `hub.js`, `editor.js`, `loader.js`, `index.html`; the old and the new `ownclub.js`
 beside each other. Against main fb98d46b it has one conflict: `.github/workflows/web.yml`; the author merges main in.
@@ -38,6 +38,10 @@ Fixed: `appDir` of `dist-check` (b696b96c), and since 295fea46 the workflow buil
 in the last run). Of the other files that open Squad Hub, only two tools for pictures and videos have no `appDir` (`screens.mjs`, `make-videos.mjs`); they are no
 checks of CI and use the finished build. The checks of this group, with settings, app, install and i18n, ran here with `web/app/dist` moved away: all ok.
 
+### Reviewer verdict (24 December 2026): Fixed (295fea46)
+
+focus-check, scout-check and ownclub-check pass here with `web/app/dist` moved away, and focus-check passes in CI on this head.
+
 ## C355: scout-check's new line "the gap is there" fails in CI on the narrow phone
 
 **Where:** `web/test/scout-check.mjs`, the loop of four that puts the gap between two rows at the top of the list.
@@ -55,6 +59,14 @@ moved between the two reads. The lines after it, which are the ones that count, 
 
 Fixed in 295fea46: it waits until no row is found at that point, twice 100 ms apart, up to 50 tries; if it still fails it says what lies there. b696b96c also
 makes `place.ts` look through whatever lies over the list (`elementsFromPoint`), in case that was it: the cause is not known here either. scout-check three times, all ok.
+
+### Reviewer verdict (24 December 2026): not fixed yet (295fea46)
+
+Red in CI again, the same line and the same number: "the gap is there: BUTTON#.ed-row …; -1.8125 to 2.1875". By those numbers the point, 1 px down, lies between two rows, and the browser there still names a row. Each of the 50 tries scrolls to
+the very same place, so waiting cannot help: the browser of CI answers so every time. Here I moved the list through the gap in 60 small steps on both sizes, and the answer agreed with the numbers each time, so I could not find the cause.
+The page itself is right in CI: `spotOf` asks the same question, gets a row, and the two lines after it pass (314, 314).
+
+**Fix:** let each try stop at another place in the gap (the next row 1.5 to 3.5 px under the top), and if the browser names a row at all of them, let the check say so and go on: then there is no gap for `spotOf` either, and the lines that count are the two after it.
 
 ## What can a player no longer see or do after it?
 

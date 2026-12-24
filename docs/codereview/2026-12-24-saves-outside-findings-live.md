@@ -36,3 +36,5 @@ and A's whole game is stored as B, with the line "Saved: 1 player changed in Oth
 **How sure:** certain. The live site today does the same. main's `hub.js` keeps such changes apart (`since`).
 
 **Fix:** as in `hub.js`: what is changed since the write began stays counted.
+
+C360 (`2026-12-24-saves-outside-findings.md`), a save made during a download that finds no room, is in this branch and on the live site as well.
