@@ -54,6 +54,8 @@ the computer played on holiday, on an engine built to stop on a write past the e
 | Data of 2012, 2021 and 2026, England, September of that year | 14; Argentina, France and Australia (not with 2012); Holland and Scotland | the same nations fail as with the standard data; no stop in 300 days |
 | England, started in each year of the table below, 20 September | 17 in two lots | the table |
 | Holland, started in each year, 20 September | England | the table |
+| England, 12 August 2001; 24 August 2010; 21 December 2005; 19 May 2020 on the data of 2012 | Scotland; six; Spain alone; six | clean, 60 days each (review C443 to C445) |
+| England, 21 December 2005 | Italy with five others | **refused by the last check**: too many matches in a week in Italy's second league |
 | England from 2001 without changing rules | Holland and France | September 2003: clean, 300 days. **Only that season is allowed**: my careers of other years had lost their manager's club, or France's clubs lacked players in the second game |
 
 "300 days" is without the full match engine. **Not tested:** a person playing the new save (transfers, a change of club), a second addition to
@@ -127,7 +129,9 @@ Beside the table:
   Ireland: from 2003 its season is a calendar year too, and the rest of it is crammed in before December.
 - **15 nations in a career at most**, the tool's own limit: more was not tried.
 - **Where the year alone says nothing:** the table was measured in September. Other months stand on the runs above and on the last check of the
-  page, which looks at the matches of every new save before the player gets it.
+  page, which looks at the matches of every new save before the player gets it. That check does refuse some: Italy with five others on 21 December
+  2005 (four matches of a club in a week in the second league) comes out wrong, though September 2005 is clean. The player then has waited for nothing.
+  A table by month is not made yet.
 
 ## What the player is told before the button
 
