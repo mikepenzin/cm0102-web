@@ -42,7 +42,7 @@ const CASES = {
     await careers.openCareer(o.p, made.tom.rec.id);
     return { ...o, seen: listed === 3 && await o.p.locator('#careers .sea').count() > 0 };
   },
-  // A club found, beside its list, and a value of it changed.
+  // A club found, beside its list, and amounts typed into it.
   async 'hub-clubs'(b) {
     const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame(undefined, { finance: { balance: 59516431, wageBill: 1, topWage: 1 } }) } });
     await o.p.click('#editor-open');
@@ -50,10 +50,15 @@ const CASES = {
     await o.p.click('#editor-tab-clubs');
     await o.p.fill('#clubs-search', 'juv');
     await o.p.click('#clubs-results [data-club]');
-    await o.p.fill('#editor-form [data-cf="reputation"]', '4321');
-    await o.p.press('#editor-form [data-cf="reputation"]', 'Enter');
+    // By keys, one after another: each replaces what is there (review C341).
+    await o.p.click('#editor-form [data-cf="balance"]');
+    for (const typed of ['7000000', '8000000']) { await o.p.keyboard.type(typed); await o.p.keyboard.press('Enter'); }
+    await o.p.click('#editor-form [data-cf="wageLimit"]');
+    await o.p.keyboard.type('80000');
+    await o.p.keyboard.press('Tab');
     await o.p.waitForSelector('#editor-save:not([hidden])');
-    return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '59,516,431' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
+    await o.p.waitForTimeout(300);
+    return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '8,000,000' && await o.p.inputValue('#editor-form [data-cf="wageLimit"]') === '80,000' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
   },
   // The squad, and a gap pressed.
   async 'hub-planner-tab'(b) {

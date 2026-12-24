@@ -422,6 +422,35 @@ try {
     check('Clubs: saved, the file has the new balance, reputation, match day, kit, rival and capacity', clubFinances(saved, 0)?.balance === 90000000
       && j?.reputation === 9900 && j.matchDay === 3 && j.kit.awayBack === 0 && j.rivals[0] === 1 && j.stadium.capacity === 70000,
       JSON.stringify([clubFinances(saved, 0)?.balance, j?.reputation, j?.matchDay, j?.kit, j?.rivals, j?.stadium?.capacity]));
+    // Typed by keys, one box after another: what is typed replaces what a box had, also in a box that got the focus before the
+    // change of the one before it was drawn (review C341: it was added to the old amount).
+    const cf = (k) => `#editor-form [data-cf="${k}"]`, reads = (k) => p.inputValue(cf(k));
+    await p.waitForTimeout(300);
+    for (const pause of [0, 300]) {
+      await p.click(cf('balance'));
+      await p.keyboard.type('5000000');
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('80000');
+      await p.click(cf('balance'));
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('7000000');
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('8000000');
+      await p.click(cf('wageLimit'));
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('90000');
+      await p.click(cf('reputation'), { clickCount: 3 });
+      await p.keyboard.type('4321');
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('5000');
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(300);
+      check(`Clubs: typed by keys, box after box, ${pause} ms between: each has what was typed`, [await reads('balance'), await reads('wageLimit'), await reads('reputation')].join() === '8,000,000,90,000,5000'
+        && (await p.textContent('#editor-form [data-fin="balance"]')).trim() === '8,000,000', [await reads('balance'), await reads('wageLimit'), await reads('reputation')].join(' | '));
+    }
     // A negative balance in Swedish (written with U+2212, the minus sign): a click into the box and out again, with no
     // edit, keeps it negative; saved and the save opened again, the file and the box are -1,234,567.
     const minus = '\u22121\u00a0234\u00a0567';

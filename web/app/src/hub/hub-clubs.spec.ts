@@ -87,6 +87,24 @@ describe('Clubs', () => {
     expect(s.field('[data-cf="training"]').value).toBe('20');
   });
 
+  it('writes nothing into a box the player is typing in, and chooses the whole text of the one with the focus (C341)', async () => {
+    const s = await screen();
+    await s.open();
+    const balance = s.field('[data-cf="balance"]'), wage = s.field('[data-cf="wageLimit"]'), chosen = (b: HTMLInputElement) => b.value.slice(b.selectionStart!, b.selectionEnd!);
+    await s.fire(wage, '10000000', 'input', 'change');
+    wage.focus();                                          // the next box, before the change of the one before is drawn
+    await s.fire(balance, '5000000', 'input', 'change');
+    expect([wage.value, chosen(wage)]).toEqual(['10000000', '10000000']);
+    wage.value = '8';                                      // typed already
+    wage.dispatchEvent(new Event('input'));
+    await s.fire(balance, '6000000', 'change');
+    expect(wage.value).toBe('8');
+    await s.fire(wage, '80000', 'change');
+    expect([wage.value, chosen(wage), (clubFinances(s.model, 0) as { wageLimit: number }).wageLimit]).toEqual(['80000', '80000', 80000]);
+    wage.blur();
+    expect(wage.value).toBe('80,000');
+  });
+
   it('takes a rival by name; a name that is none writes nothing and says so', async () => {
     const s = await screen();
     await s.open();
