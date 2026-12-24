@@ -1,7 +1,7 @@
 /* The key nations of a load in another language (F157). set_key_ids 0x601a40 asks match_nation_key_id 0x60d810 about each
  * row with its name, and in a game in another language with its English name of eng.lng. In a game in Spanish the renames
  * made the row Yugoslavia Serbia, as that is its Spanish name too, and eng.lng still says Yugoslavia: the row was taken
- * for a dead record beside a live Serbia, and no such career loaded (index..cpp 5809). The test runs the wrap of
+ * for a dead record beside a live Serbia, and every load of such a career showed the box index..cpp 5809. The test runs the wrap of
  * season_intl.c; what else the file links to stays unresolved, as this path does not reach it (CMakeLists.txt). */
 #include "win.h"
 #include "season.h"

@@ -1879,8 +1879,8 @@ static int held_beside(const char *name, void *old)
 }
 
 /* The later name must be on another row: a load of a game in Spanish asks with the names of eng.lng, where the row that
- * nations_rename has made Serbia is still Yugoslavia. Taken for dead, it left the key nation out, and no such career
- * loaded (index..cpp 5809). */
+ * nations_rename has made Serbia is still Yugoslavia. Taken for dead, it left the key nation out, and every load of
+ * such a career showed the box index..cpp 5809. */
 static int dead_name(const char *name)
 {
     for (int i = 0; i < NATION_RENAMES; i++)
