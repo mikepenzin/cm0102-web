@@ -37,3 +37,20 @@ The three places the author named:
 ## The old code beside the new
 
 It writes one key, `cm0102-hub-used`, in localStorage, which the old code does not read. Saves, data sets and the sync are not touched.
+
+## Second look, claude/hub-early-check-fix @ d7091df4: ready once its CI has ended green
+
+What came after 974e3bf6: the merge f14dab44 (claude/nifty-mendel-llnd8p c2ac95d4 taken in) and four commits, 963f3bdf (a save opens faster), 6ada9d95 (the small point on the ResizeObserver), 3db34c6d and d7091df4 (checks). No new finding.
+
+**Read:** the merge against the one git makes by itself: hub.js's imports and hub.test.js only, both sides kept. The four commits whole. Every use of the three name tables in web/: none is left that reads them as arrays. decodeRuns: the array is always a new one, so a run of zeros can be passed over. writeManagerName: the old name is read before anything is written; the row and the kept name are changed together; a name not asked for yet comes from the bytes as they are then.
+
+**Run here:** savedit.js, career.js and shortlist.js of f14dab44 and of d7091df4 side by side:
+
+- decodeRuns on 60,000 random and cut streams: the same bytes, the same count, the same errors.
+- Six careers made by the native game (English, French, Spanish and Portuguese, 16 to 32 MB): every member, the players, the staff, all names of the three tables, the human manager renamed four times (with letters beyond a to z, and back) with the file after each, some players changed, the written file and that file opened again: all the same. The names of every staff row as Season review reads them: the same in the one career old enough to have one. Opening and listing the players: 137 to 198 ms before, 47 to 74 ms now (node, this machine).
+- The scenes of the ResizeObserver on two phones and a laptop: no error any more, the head as before.
+- editor-check (132), unavailable-check (42), hub-look-check in English and French (31): none failing. 151 unit tests of the modules touched, none failing.
+
+**Not run:** Safari, a real phone, a save with several human managers. At 15:50 UTC CI on this head had its unit tests, Angular and one browser group green and the other browser groups running.
+
+**What can a player no longer see or do?** Nothing. **The old code beside the new:** the written files are byte for byte the same.
