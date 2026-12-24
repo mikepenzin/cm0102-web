@@ -4093,3 +4093,406 @@ England	2021-08-22	Scotland	ok
 England	2021-08-22	Spain	ok
 England	2021-08-22	Turkey	ok
 England	2021-08-22	Wales	ok
+England	2021-08-22	France	ok
+England	2021-08-22	Australia	ok
+England	2023-12-22	Belgium	league 2: 4 matches in seven days, the donor 2
+England	2023-12-22	Croatia	ok
+England	2023-12-22	Denmark	ok
+England	2023-12-22	Germany	ok
+England	2023-12-22	Greece	league 1: 4 matches in seven days, the donor 2; league 1: twice on a day; league 2: 4 matches in seven days, the donor 2
+England	2023-12-22	Holland	ok
+England	2023-12-22	Italy	ok
+England	2023-12-22	Northern Ireland	league 1: 5 matches in seven days, the donor 2; league 1: twice on a day; league 2: 6 matches in seven days, the donor 2; league 2: twice on a day
+England	2023-12-22	Poland	ok
+England	2023-12-22	Portugal	ok
+England	2023-12-22	Scotland	ok
+England	2023-12-22	Spain	league 3: 6 matches fewer than the donor's
+England	2023-12-22	Turkey	ok
+England	2023-12-22	Wales	league 1: 7 matches in seven days, the donor 2; league 1: twice on a day
+England	2023-12-22	France	refused: the leagues of France cannot be added in November and December
+England	2006-03-15	Belgium	ok
+England	2006-03-15	Croatia	ok
+England	2006-03-15	Denmark	ok
+England	2006-03-15	Germany	ok
+England	2006-03-15	Greece	ok
+England	2006-03-15	Holland	ok
+England	2006-03-15	Italy	ok
+England	2006-03-15	Northern Ireland	ok
+England	2006-03-15	Poland	ok
+England	2006-03-15	Portugal	ok
+England	2006-03-15	Scotland	ok
+England	2006-03-15	Spain	ok
+England	2006-03-15	Turkey	ok
+England	2006-03-15	Wales	ok
+England	2023-12-22	Australia	ok
+England	2022-07-22	Belgium	ok
+England	2022-07-22	Croatia	ok
+England	2022-07-22	Denmark	ok
+England	2022-07-22	Germany	ok
+England	2022-07-22	Greece	ok
+England	2022-07-22	Holland	ok
+England	2022-07-22	Italy	ok
+England	2022-07-22	Northern Ireland	ok
+England	2022-07-22	Poland	ok
+England	2022-07-22	Portugal	ok
+England	2022-07-22	Scotland	ok
+England	2022-07-22	Spain	ok
+England	2022-07-22	Turkey	ok
+England	2022-07-22	Wales	ok
+England	2022-07-22	lot	check_round.py: continent.dat: 65 bytes, first at [0, 7, 8, 9, 12], of 1188 | staff_comp.dat: 13 bytes, first at [487, 488, 42907, 43008, 43109], of 54843 | club_comp.dat: 17 bytes, first at [12073, 12074, 21596, 21703, 21810], of 46331 | nation_comp.dat: 2 bytes, f
+England	2006-03-15	France	ok
+England	2006-03-15	Australia	ok
+England	2021-09-22	Belgium	ok
+England	2021-09-22	Croatia	ok
+England	2021-09-22	Denmark	ok
+England	2021-09-22	Germany	ok
+England	2021-09-22	Greece	ok
+England	2021-09-22	Holland	ok
+England	2021-09-22	Italy	ok
+England	2021-09-22	Northern Ireland	ok
+England	2021-09-22	Poland	ok
+England	2021-09-22	Portugal	ok
+England	2021-09-22	Scotland	ok
+England	2021-09-22	Spain	ok
+England	2021-09-22	Turkey	ok
+England	2021-09-22	Wales	ok
+England	2022-07-22	France	ok
+England	2022-07-22	Australia	ok
+England	2021-09-22	France	ok
+England	2021-09-22	Australia	ok
+England	2006-03-31	Belgium	ok
+England	2006-03-31	Croatia	ok
+England	2006-03-31	Denmark	ok
+England	2006-03-31	Germany	ok
+England	2006-03-31	Greece	ok
+England	2006-03-31	Holland	ok
+England	2006-03-31	Italy	ok
+England	2006-03-31	Northern Ireland	ok
+England	2006-03-31	Poland	ok
+England	2006-03-31	Portugal	ok
+England	2006-03-31	Scotland	ok
+England	2006-03-31	Spain	ok
+England	2006-03-31	Turkey	ok
+England	2006-03-31	Wales	ok
+England	2006-03-31	France	ok
+England	2006-03-31	Australia	ok
+England	2021-10-22	Belgium	ok
+England	2021-10-22	Croatia	ok
+England	2021-10-22	Denmark	ok
+England	2021-10-22	Germany	ok
+England	2021-10-22	Greece	ok
+England	2021-10-22	Holland	ok
+England	2021-10-22	Italy	ok
+England	2021-10-22	Northern Ireland	ok
+England	2021-10-22	Poland	ok
+England	2021-10-22	Portugal	ok
+England	2021-10-22	Scotland	ok
+England	2021-10-22	Spain	ok
+England	2021-10-22	Turkey	league 3: 5 matches in seven days, the donor 1; league 3: twice on a day
+England	2021-10-22	Wales	ok
+England	2024-01-21	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'K Lyra TSV', b'KFC Merelbeke', b'KV Red Star Waasland']; division 430: 18 and 16 clubs, [b'FC
+England	2024-01-21	Croatia	ok
+England	2024-01-21	Denmark	ok
+England	2024-01-21	Germany	ok
+England	2024-01-21	Greece	ok
+England	2024-01-21	Holland	ok
+England	2024-01-21	Italy	ok
+England	2024-01-21	Northern Ireland	ok
+England	2024-01-21	Poland	ok
+England	2024-01-21	Portugal	ok
+England	2024-01-21	Scotland	ok
+England	2024-01-21	Spain	ok
+England	2024-01-21	Turkey	ok
+England	2024-01-21	Wales	ok
+England	2021-10-22	France	league 4: twice on a day
+England	2021-10-22	Australia	ok
+England	2022-08-22	Scotland	league 4: 3 matches in seven days, the donor 1
+England	2022-08-22	Belgium	ok
+England	2022-08-22	Croatia	ok
+England	2022-08-22	Denmark	ok
+England	2022-08-22	Germany	ok
+England	2022-08-22	Greece	ok
+England	2022-08-22	Holland	ok
+England	2022-08-22	Italy	ok
+England	2022-08-22	Northern Ireland	ok
+England	2022-08-22	Poland	ok
+England	2022-08-22	Portugal	ok
+England	2022-08-22	Spain	ok
+England	2022-08-22	Turkey	ok
+England	2022-08-22	Wales	ok
+England	2022-08-22	lot	check_round.py: injury.dat: 1814643 -> 1814660 bytes | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2006-04-01	Belgium	ok
+England	2006-04-01	Croatia	ok
+England	2006-04-01	Denmark	ok
+England	2006-04-01	Germany	ok
+England	2006-04-01	Greece	ok
+England	2006-04-01	Holland	ok
+England	2006-04-01	Italy	ok
+England	2006-04-01	Northern Ireland	ok
+England	2006-04-01	Poland	ok
+England	2006-04-01	Portugal	ok
+England	2006-04-01	Scotland	ok
+England	2006-04-01	Spain	ok
+England	2006-04-01	Turkey	ok
+England	2006-04-01	Wales	ok
+England	2022-08-22	France	ok
+England	2022-08-22	Australia	ok
+England	2024-01-21	France	ok
+England	2024-01-21	Australia	ok
+England	2006-04-01	France	ok
+England	2006-04-01	Australia	ok
+England	2021-11-22	Belgium	league 2: 4 matches in seven days, the donor 2
+England	2021-11-22	Croatia	ok
+England	2021-11-22	Denmark	ok
+England	2021-11-22	Germany	ok
+England	2021-11-22	Greece	ok
+England	2021-11-22	Holland	ok
+England	2021-11-22	Italy	ok
+England	2021-11-22	Northern Ireland	ok
+England	2021-11-22	Poland	ok
+England	2021-11-22	Portugal	ok
+England	2021-11-22	Scotland	ok
+England	2021-11-22	Spain	ok
+England	2021-11-22	Turkey	league 3: 6 matches in seven days, the donor 1; league 3: twice on a day
+England	2021-11-22	Wales	ok
+England	2021-11-22	France	refused: the leagues of France cannot be added in November and December
+England	2021-11-22	Australia	ok
+England	2006-04-08	Belgium	ok
+England	2006-04-08	Croatia	ok
+England	2006-04-08	Denmark	ok
+England	2006-04-08	Germany	ok
+England	2006-04-08	Greece	ok
+England	2006-04-08	Holland	ok
+England	2006-04-08	Italy	ok
+England	2006-04-08	Northern Ireland	ok
+England	2006-04-08	Poland	ok
+England	2006-04-08	Portugal	ok
+England	2006-04-08	Scotland	ok
+England	2006-04-08	Spain	ok
+England	2006-04-08	Turkey	ok
+England	2006-04-08	Wales	ok
+England	2024-02-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'K Lyra TSV', b'KFC Merelbeke', b'KV Red Star Waasland']; division 430: 18 and 16 clubs, [b'FC
+England	2024-02-22	Croatia	ok
+England	2024-02-22	Denmark	ok
+England	2024-02-22	Germany	ok
+England	2024-02-22	Greece	ok
+England	2024-02-22	Holland	ok
+England	2024-02-22	Italy	ok
+England	2024-02-22	Northern Ireland	ok
+England	2024-02-22	Poland	ok
+England	2024-02-22	Portugal	ok
+England	2024-02-22	Scotland	ok
+England	2024-02-22	Spain	ok
+England	2024-02-22	Turkey	ok
+England	2024-02-22	Wales	ok
+England	2006-04-08	France	ok
+England	2006-04-08	Australia	ok
+England	2022-09-22	Turkey	league 3: 3 matches in seven days, the donor 1
+England	2022-09-22	Belgium	ok
+England	2022-09-22	Croatia	ok
+England	2022-09-22	Denmark	ok
+England	2022-09-22	Germany	ok
+England	2022-09-22	Greece	ok
+England	2022-09-22	Holland	ok
+England	2022-09-22	Italy	ok
+England	2022-09-22	Northern Ireland	ok
+England	2022-09-22	Poland	ok
+England	2022-09-22	Portugal	ok
+England	2022-09-22	Scotland	ok
+England	2022-09-22	Spain	ok
+England	2022-09-22	Wales	ok
+England	2024-02-22	France	ok
+England	2024-02-22	Australia	ok
+England	2021-12-22	Belgium	ok
+England	2021-12-22	Croatia	ok
+England	2021-12-22	Denmark	ok
+England	2021-12-22	Germany	ok
+England	2021-12-22	Greece	league 1: 4 matches in seven days, the donor 2; league 1: twice on a day; league 2: twice on a day
+England	2021-12-22	Holland	ok
+England	2021-12-22	Italy	ok
+England	2021-12-22	Northern Ireland	league 1: 4 matches in seven days, the donor 2; league 2: twice on a day
+England	2021-12-22	Poland	ok
+England	2021-12-22	Portugal	ok
+England	2021-12-22	Scotland	ok
+England	2021-12-22	Spain	league 3: 5 matches fewer than the donor's
+England	2021-12-22	Turkey	league 3: 6 matches in seven days, the donor 1; league 3: twice on a day
+England	2021-12-22	Wales	league 1: 8 matches in seven days, the donor 2; league 1: twice on a day
+England	2021-12-22	France	refused: the leagues of France cannot be added in November and December
+England	2022-09-22	France	ok
+England	2022-09-22	Australia	ok
+England	2021-12-22	Australia	ok
+England	2006-04-15	Belgium	ok
+England	2006-04-15	Croatia	ok
+England	2006-04-15	Denmark	ok
+England	2006-04-15	Germany	ok
+England	2006-04-15	Greece	ok
+England	2006-04-15	Holland	ok
+England	2006-04-15	Italy	ok
+England	2006-04-15	Northern Ireland	ok
+England	2006-04-15	Poland	ok
+England	2006-04-15	Portugal	ok
+England	2006-04-15	Scotland	ok
+England	2006-04-15	Spain	ok
+England	2006-04-15	Turkey	ok
+England	2006-04-15	Wales	ok
+England	2006-04-15	France	ok
+England	2006-04-15	Australia	ok
+England	2024-03-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'K Lyra TSV', b'KFC Merelbeke', b'KV Red Star Waasland']; division 430: 18 and 16 clubs, [b'FC
+England	2024-03-22	Croatia	ok
+England	2024-03-22	Denmark	ok
+England	2024-03-22	Germany	ok
+England	2024-03-22	Greece	ok
+England	2024-03-22	Holland	ok
+England	2024-03-22	Italy	ok
+England	2024-03-22	Northern Ireland	ok
+England	2024-03-22	Poland	ok
+England	2024-03-22	Portugal	ok
+England	2024-03-22	Scotland	ok
+England	2024-03-22	Spain	ok
+England	2024-03-22	Turkey	ok
+England	2024-03-22	Wales	ok
+England	2022-10-22	Turkey	league 3: 4 matches in seven days, the donor 1
+England	2022-10-22	Belgium	ok
+England	2022-10-22	Croatia	ok
+England	2022-10-22	Denmark	ok
+England	2022-10-22	Germany	ok
+England	2022-10-22	Greece	ok
+England	2022-10-22	Holland	ok
+England	2022-10-22	Italy	ok
+England	2022-10-22	Northern Ireland	ok
+England	2022-10-22	Poland	ok
+England	2022-10-22	Portugal	ok
+England	2022-10-22	Scotland	ok
+England	2022-10-22	Spain	ok
+England	2022-10-22	Wales	ok
+England	2022-01-21	Belgium	ok
+England	2022-01-21	Croatia	ok
+England	2022-01-21	Denmark	ok
+England	2022-01-21	Germany	ok
+England	2022-01-21	Greece	ok
+England	2022-01-21	Holland	ok
+England	2022-01-21	Italy	ok
+England	2022-01-21	Northern Ireland	ok
+England	2022-01-21	Poland	ok
+England	2022-01-21	Portugal	ok
+England	2022-01-21	Scotland	ok
+England	2022-01-21	Spain	ok
+England	2022-01-21	Turkey	ok
+England	2022-01-21	Wales	ok
+England	2022-01-21	lot	check_round.py: injury.dat: 1882006 -> 1882040 bytes | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2022-10-22	France	league 4: 9 matches fewer than the donor's
+England	2022-10-22	Australia	ok
+England	2024-03-22	France	ok
+England	2024-03-22	Australia	ok
+England	2006-04-30	Belgium	ok
+England	2006-04-30	Croatia	ok
+England	2006-04-30	Denmark	ok
+England	2006-04-30	Germany	ok
+England	2006-04-30	Greece	ok
+England	2006-04-30	Holland	ok
+England	2006-04-30	Italy	ok
+England	2006-04-30	Northern Ireland	ok
+England	2006-04-30	Poland	ok
+England	2006-04-30	Portugal	ok
+England	2006-04-30	Scotland	ok
+England	2006-04-30	Spain	ok
+England	2006-04-30	Turkey	ok
+England	2006-04-30	Wales	ok
+England	2022-01-21	France	ok
+England	2022-01-21	Australia	ok
+England	2006-04-30	France	ok
+England	2006-04-30	Australia	ok
+England	2022-02-22	Belgium	ok
+England	2022-02-22	Croatia	ok
+England	2022-02-22	Denmark	ok
+England	2022-02-22	Germany	ok
+England	2022-02-22	Greece	ok
+England	2022-02-22	Holland	ok
+England	2022-02-22	Italy	ok
+England	2022-02-22	Northern Ireland	ok
+England	2022-02-22	Poland	ok
+England	2022-02-22	Portugal	ok
+England	2022-02-22	Scotland	ok
+England	2022-02-22	Spain	ok
+England	2022-02-22	Turkey	ok
+England	2022-02-22	Wales	ok
+England	2022-02-22	lot	check_round.py: injury.dat: 1882037 -> 1882071 bytes | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2022-11-22	Turkey	league 3: 4 matches in seven days, the donor 1
+England	2022-11-22	Belgium	ok
+England	2022-11-22	Croatia	ok
+England	2022-11-22	Denmark	ok
+England	2022-11-22	Germany	ok
+England	2022-11-22	Greece	ok
+England	2022-11-22	Holland	ok
+England	2022-11-22	Italy	ok
+England	2022-11-22	Northern Ireland	ok
+England	2022-11-22	Poland	ok
+England	2022-11-22	Portugal	ok
+England	2022-11-22	Scotland	ok
+England	2022-11-22	Spain	ok
+England	2022-11-22	Wales	ok
+England	2022-11-22	France	refused: the leagues of France cannot be added in November and December
+England	2006-05-01	Belgium	ok
+England	2006-05-01	Croatia	ok
+England	2006-05-01	Denmark	ok
+England	2006-05-01	Germany	ok
+England	2006-05-01	Greece	ok
+England	2006-05-01	Holland	ok
+England	2006-05-01	Italy	ok
+England	2006-05-01	Northern Ireland	ok
+England	2006-05-01	Poland	ok
+England	2006-05-01	Portugal	ok
+England	2006-05-01	Scotland	ok
+England	2006-05-01	Spain	ok
+England	2006-05-01	Turkey	ok
+England	2006-05-01	Wales	ok
+England	2024-04-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'K Lyra TSV', b'KFC Merelbeke', b'KV Red Star Waasland']; division 430: 18 and 16 clubs, [b'FC
+England	2024-04-22	Croatia	ok
+England	2024-04-22	Denmark	ok
+England	2024-04-22	Germany	ok
+England	2024-04-22	Greece	ok
+England	2024-04-22	Holland	ok
+England	2024-04-22	Italy	ok
+England	2024-04-22	Northern Ireland	ok
+England	2024-04-22	Poland	ok
+England	2024-04-22	Portugal	ok
+England	2024-04-22	Scotland	ok
+England	2024-04-22	Spain	ok
+England	2024-04-22	Turkey	ok
+England	2024-04-22	Wales	ok
+England	2022-02-22	France	ok
+England	2022-02-22	Australia	ok
+England	2022-11-22	Australia	ok
+England	2006-05-01	France	ok
+England	2006-05-01	Australia	ok
+England	2024-04-22	France	ok
+England	2024-04-22	Australia	ok
+England	2022-03-22	Belgium	ok
+England	2022-03-22	Croatia	ok
+England	2022-03-22	Denmark	ok
+England	2022-03-22	Germany	ok
+England	2022-03-22	Greece	ok
+England	2022-03-22	Holland	ok
+England	2022-03-22	Italy	ok
+England	2022-03-22	Northern Ireland	ok
+England	2022-03-22	Poland	ok
+England	2022-03-22	Portugal	ok
+England	2022-03-22	Scotland	ok
+England	2022-03-22	Spain	ok
+England	2022-03-22	Turkey	ok
+England	2022-03-22	Wales	ok
+England	2022-03-22	lot	check_round.py: injury.dat: 1882006 -> 1882040 bytes | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2006-05-08	Belgium	ok
+England	2006-05-08	Croatia	ok
+England	2006-05-08	Denmark	ok
+England	2006-05-08	Germany	ok
+England	2006-05-08	Greece	ok
+England	2006-05-08	Holland	ok
+England	2006-05-08	Italy	ok
+England	2006-05-08	Northern Ireland	ok
+England	2006-05-08	Poland	ok
+England	2006-05-08	Portugal	ok
+England	2006-05-08	Scotland	ok
+England	2006-05-08	Spain	ok
+England	2006-05-08	Turkey	ok
+England	2006-05-08	Wales	ok
