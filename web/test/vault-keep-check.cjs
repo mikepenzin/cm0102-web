@@ -115,6 +115,21 @@ const WHICH = process.env.BROWSER || 'chromium';
       try { return await page.evaluate(body, arg); } catch (e) { return `error: ${e.message.split('\n')[0]}`; } finally { await ctx.close(); await rm(dir, { recursive: true, force: true }); }
     };
 
+    check('the browser deletes the storage under the open page: the lost saves are told once, one still in memory is stored again', await run(async () => {
+      const lost = [], v = await visit({ onLost: (l) => lost.push(l) }), out = [];
+      for (const n of ['A', 'B', 'C']) v.FS.writeFile(`/user/${n}.sav`, save(1));
+      await v.round(true);
+      v.FS.writeFile('/user/B.sav', save(2)); await v.round(true);
+      v.FS.nodes.get('/user/C.sav').vault = 'in';                                 // C is loaded: its bytes are in memory
+      v.FS.nodes.get('/user/C.sav').contents = save(1);
+      v.FS.nodes.get('/user/C.sav').usedBytes = save(1).length;
+      out.push(lost.length);
+      await new Promise((ok, no) => { const r = indexedDB.deleteDatabase('cm0102-vault'); r.onsuccess = ok; r.onerror = no; });
+      await v.round(); await v.round(); await v.round(true);
+      out.push(lost.map((l) => l.join()).join(' | '), v.vault.isLost('/user/A.sav'), v.vault.isLost('/user/C.sav'), await next());
+      return out;
+    }), [0, '/user/A.sav,/user/B.sav', true, false, { 'C.sav': 1 }]);
+
     check('Save Safely on: a round too early for the new file leaves the old one', await run(async () => {
       const v = await visit(), X = '/user/X.sav', out = [];
       v.FS.writeFile(X, save(1)); await v.round(true);

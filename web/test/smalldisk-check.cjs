@@ -3,7 +3,8 @@
 // is no room for both: the older one goes and the cloud's comes, however little is free, and another save here stays. After a
 // failure that passes the cloud's comes at the second try, and the older one was never taken out for it. A stand-in storage
 // that says QuotaExceededError hid that Chromium says "DataError: Failed to write blobs (IOError)".
-// With 0 bytes left Chromium loses its whole storage at the next write, whatever the page does (so did the page before this
+// With 0 bytes left Chromium's storage does not open after the next write, and it deletes the storage of the sites it promised
+// nothing, at once (lowdisk-check.cjs: 5 minutes after its start on a disk that is only low), whatever the page does (so did the page before this
 // check): the other save here is then gone too, which is told and does not fail. A few KB left can do the same, by chance
 // (a full disk that the download fills to its last KB); the cloud has the save all the same.
 // no-store below keeps the browser's cache off this disk, so that the room left is the same at every run.

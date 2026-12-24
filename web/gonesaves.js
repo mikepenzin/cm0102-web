@@ -1,0 +1,89 @@
+// The saves the browser deleted (web/README.md, "Saves the browser deleted"). Chromium deletes the whole storage of a site
+// that it promised nothing (notkept.js keepAsk) once the disk is low, the page open or not, and tells the page nothing: the
+// next visit looked like a new player's. localStorage is left alone (measured, 24 December 2026), so the page keeps a list
+// there of the saves this browser has, and says what is gone. The list never leaves the browser: names of saves are not for
+// the log, the report or the statistics.
+import { savesInStorage } from './vault.js';
+import { whyNot } from './notkept.js';
+
+const KEY = 'cm0102-saves-here';
+const isRow = (x) => x && typeof x.name === 'string';
+const rowOf = ({ name, size, mtime, cloud }) => ({ name, size, mtime: +mtime, cloud: Boolean(cloud) });
+
+// A save is { name, size, mtime, cloud }; cloud: the account's Cloud Saves had it.
+export function createSavesNote({ storage } = {}) {
+  let saves = [], gone = [], written = '';
+  try {
+    written = storage.getItem(KEY) ?? '';
+    const x = JSON.parse(written);
+    if (Array.isArray(x?.saves)) saves = x.saves.filter(isRow);
+    if (Array.isArray(x?.gone)) gone = x.gone.filter(isRow);
+  } catch { /* none yet, or no storage */ }
+  const write = () => {
+    const text = JSON.stringify(gone.length ? { saves, gone } : { saves });
+    if (text === written) return;
+    written = text;
+    try { storage.setItem(KEY, text); } catch { /* not kept: nothing is said later */ }
+  };
+  const lose = (rows) => {
+    const names = new Set(rows.map((x) => x.name));
+    gone = [...gone.filter((x) => !names.has(x.name)), ...rows];
+    saves = saves.filter((x) => !names.has(x.name));
+    write();
+    return rows.length > 0;
+  };
+  return {
+    list: () => saves,
+    // The saves this browser keeps now.
+    note(now) { saves = now.map(rowOf); write(); },
+    // The start: the names in the storage. The browser deletes all of a site or nothing: gone only when none is there.
+    atStart: (names) => names.length === 0 && lose(saves),
+    // The storage lost these while the page was open.
+    lost: (names) => lose(saves.filter((x) => names.includes(x.name))),
+    gone: () => gone,
+    // The player has read it.
+    close() { gone = []; write(); },
+  };
+}
+
+// What the browser's storage has before the game runs: { names }; { full: true } when the disk is too full for the browser to
+// open it (the saves are most likely still in it); null when it does not say. Makes nothing that is not there.
+export function storageNow({ idb = globalThis.indexedDB, saves = savesInStorage, ms = 3000 } = {}) {
+  return new Promise((ok) => {
+    setTimeout(() => ok(null), ms);
+    const read = () => Promise.resolve(saves(idb)).then((l) => ok({ names: l.map((x) => x.name) })).catch(() => ok(null));
+    try {
+      const r = idb.open('cm0102-vault');
+      r.onupgradeneeded = () => r.transaction.abort();
+      r.onsuccess = () => { r.result.close(); read(); };
+      r.onerror = (e) => {
+        e?.preventDefault?.();
+        if (whyNot(r.error) === 'full') ok({ full: true });
+        else if (r.error?.name === 'AbortError') read();
+        else ok(null);
+      };
+    } catch { ok(null); }
+  });
+}
+
+export const DELETED = { key: "Your browser deleted this site's saves, probably because the disk was almost full." };
+export const DISK_FULL = { key: "The disk is full, so the browser cannot open its storage: saves kept in this browser cannot be read now. Free some room on the disk, then load the page again." };
+
+// '' when none is missing. here: the names of the saves that this browser has again (one that the cloud did not have: the player's own
+// copy, or a new one; nothing to tell). cloud: this account has Cloud Saves now. plays: a game runs.
+export function goneHtml({ gone, here, cloud, plays, t, esc }) {
+  const back = gone.filter((x) => x.cloud && here.includes(x.name)), away = gone.filter((x) => !here.includes(x.name));
+  const names = (l) => l.map((x) => x.name).join(', ');
+  const inCloud = away.filter((x) => x.cloud), lost = away.filter((x) => !x.cloud);
+  return !back.length && !away.length ? '' : `<p><b>${esc(t(DELETED.key))}</b></p><div class="notkept-list">${[
+    inCloud.length ? (cloud ? t('Still in your cloud, coming back: {names}', { names: names(inCloud) }) : t('In your cloud, see Account: {names}', { names: names(inCloud) })) : '',
+    back.length ? t('Back from your cloud: {names}', { names: names(back) }) : '',
+    lost.length ? t('Gone from this browser: {names}', { names: names(lost) }) : '',
+    plays ? t('Your game still runs: save it now in the game, then download the save.') : '',
+  ].filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('')}</div>`;
+}
+
+// Chromium (Chrome, Edge) gives its promise by how the site is used, and never asks: an installed site always has it, a
+// bookmarked one unless five bookmarked sites are used more. On an iPhone or iPad every browser is WebKit.
+export const decidesByUse = (ua = globalThis.navigator?.userAgent ?? '') => /Chrome\//.test(ua);
+export const keepTip = (t) => t("Install this site as an app, and your browser won't delete its saves when the disk runs low. A bookmark makes it less likely.");

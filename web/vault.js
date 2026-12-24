@@ -173,8 +173,9 @@ export function asyncifyImport(A, fn, failed) {
   };
 }
 
+// onLost(paths): the browser's storage no longer has these files, though the page removed none of them (gonesaves.js).
 // log(text): the engine log. idb: indexedDB (a test can pass another). saving(): engineSaves.
-export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
+export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, onLost = () => {}, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
   const FS = new Proxy({}, { get: (_, k) => getFS()[k], set: (_, k, v) => { getFS()[k] = v; return true; } });
   let db = null, active = false, filtering = false, memory = null, exportsOf = null;
@@ -281,8 +282,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 
   // After a file did not go in, with an error that does not say why: whether that can be for room. Yes when the storage takes a
   // small record without a Blob (it works), or refuses that for room too. Room itself is never tried with large records: a disk
-  // filled to its last bytes makes Chromium's next small write fail, and Chromium then starts an empty storage, without any
-  // save (24 December 2026, test/smalldisk-check.cjs).
+  // filled to its last bytes makes Chromium's next small write fail, and Chromium then looks at once for storage to delete:
+  // this site's, unless it promised to keep it (gonesaves.js; test/smalldisk-check.cjs).
   async function canBeRoom() {
     const id = newPartsId();
     writing.add(id);
@@ -783,6 +784,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // writes all that fits, and with a try every round a full disk was written about 45 GB an hour (review C296). At once
   // when something was removed, or in a forced round.
   const refused = new Map();
+  // The placeholders whose record the browser deleted (Chromium, the whole storage of the site, on a low disk).
+  const lost = new WeakSet();
+  const isLost = (path) => { const node = lookup(path); return isAway(node) && lost.has(node); };
   const REFUSED_WAIT = [2000, 60000];
 
   // One pass: renamed files keep their records; records that no file needs go (first: a save the player deletes makes
@@ -797,7 +801,13 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       for (const node of [...managed]) if (!alive(node)) managed.delete(node);
       await moveRenamed();
       const wanted = new Set([...managed].map((n) => n.vaultKey));
-      const there = new Set(await keys());
+      const there = new Set(await keys()), lostNow = [];
+      for (const node of managed) {
+        if (there.has(node.vaultKey)) lost.delete(node);
+        else if (node.vault === 'in') node.vault = undefined;           // its bytes are still in memory: stored again below
+        else if (isAway(node) && !lost.has(node)) { lost.add(node); lostNow.push(node.vaultKey); }
+      }
+      if (lostNow.length) onLost(lostNow);
       for (const k of [...mine]) {
         if (wanted.has(k) || !unwanted(k)) continue;
         if (there.has(k)) { await del(k); removed++; }
@@ -951,7 +961,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     get exports() { return exportsOf; },
     stop,
     set active(on) { active = Boolean(on); },
-    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
+    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, isLost, hasOlder, older, bytes, view, blob, owns, stores, records,
     openForGame, readForGame, settle, adopt, adoptStream, canBeRoom, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },

@@ -40,7 +40,8 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
-import { createKeeper, keepAsk, keptHtml, storageOpens } from './notkept.js';
+import { createKeeper, keepAsk, keptHtml, storageOpens, whyNot } from './notkept.js';
+import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, keepTip, storageNow } from './gonesaves.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
@@ -1029,6 +1030,7 @@ async function startCloud(FS, { replace, onStep }) {
   cloud.onChange(drawElsewhere);
   cloud.onChange(drawPaused);
   cloud.onChange(() => keeper.refresh());
+  cloud.onChange(noteSaves);
   setSync = createSetSync({ FS, root: SAVE_DIR, sync, log, toast, account: me.user.email });   // runs once the game is up
   tacticSync = createTacticSync({ FS, sync, log, account: me.user.email });
   tacticSync.run();                                     // the tactics of the other devices, before the game lists them
@@ -1864,10 +1866,14 @@ function storeFolder(FS) {
 const inFullScreen = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
 const storagePromise = keepAsk({ asks: isFirefox(), inFull: inFullScreen,
   onLeave: (f) => { document.addEventListener('fullscreenchange', function left() { if (inFullScreen()) return; document.removeEventListener('fullscreenchange', left); f(); }); },
-  onAnswer: (kept) => { log(`page: browser storage ${kept}, answered later`); setStorageKept(kept); drawStorageLine(); savesRedraw?.(); } });
+  onAnswer: (kept) => { log(`page: browser storage ${kept}, answered later`); setStorageKept(kept);
+    if (kept === 'kept' && $('saves').open && !$('saves-keep').hidden) toast(t('Your browser now keeps these saves when the disk runs low.'));
+    drawStorageLine(); savesRedraw?.(); } });
 // A browser that said no may say yes later: asked again after each save (at most every 10 minutes), a sign-in and an install, and
 // when the player is back (the page bookmarked meanwhile). Never one that asks the player.
 const back = () => { if (!document.hidden) void storagePromise.again(60000); };
+// While Saved games shows how to get it (drawKeepTip), a bookmark or an install is seen at once.
+setInterval(() => { if (!document.hidden && $('saves').open && !$('saves-keep').hidden) void storagePromise.again(); }, 3000);
 document.addEventListener('visibilitychange', back);
 window.addEventListener('focus', back);
 window.addEventListener('appinstalled', () => { void storagePromise.again(); });
@@ -1881,19 +1887,59 @@ const keeper = createKeeper({
   stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
   older: (f) => (vault?.active ? vault.hasOlder(f.path) : folderHas.has(f.name) && folderHas.get(f.name) !== `${f.size}:${+f.mtime}`),
   inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
-  onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); },
+  onSaved: () => { noteSaves(); toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); },
   onChange: () => drawNotKept(),
 });
 // A write of the user folder ended. With the vault on, the saves are the vault's: its rounds say how they stand.
 const folderWrote = (err) => (vault?.active ? false : keeper.wrote(err));
+// The saves the browser deleted, or cannot read on a full disk (gonesaves.js): the list outside its storage, and the card.
+const savesNote = createSavesNote({ storage: (() => { try { return localStorage; } catch { return null; } })() });
+let diskFull = false, diskFullClosed = false, noting = false, looked = false;
+const savesHere = () => (window.Module?.FS ? listSaves(window.Module.FS).saves.filter((f) => !vault?.isLost(f.path)) : []);
+// Only from a folder that was read whole: an empty one that was not says nothing about the storage.
+function noteSaves() {
+  if (!noting || handedOver || !folderWhole()) return;
+  savesNote.note([...savesHere().filter((f) => (vault?.active ? vault.stores(f.path) || vault.hasOlder(f.path) : folderHas.has(f.name)))
+    .map((f) => ({ ...f, cloud: Boolean(cloud && !cloud.stopped && cloud.status(f.name, f) === 'cloud') })),
+  ...[...unreadableSaves()].map(([name, f]) => ({ name, ...f }))]);
+}
+function savesLost(paths) {
+  const names = paths.map((p) => /^\/user\/([^/]+\.sav)$/i.exec(p)?.[1]).filter(Boolean);
+  log(`page: the browser deleted the storage of this site while the page was open: ${paths.length} files, ${names.length} of them saves`);
+  if (savesNote.lost(names)) drawNotKept();
+}
+// Before the start box: the browser deletes the game's files too, and the page took such a player for a new one.
+async function lookForSaves() {
+  const now = await storageNow();
+  looked = Boolean(now?.names);
+  if (now?.full) { diskFull = true; log('page: the disk is full: the browser does not open its storage'); }
+  if (now?.names && savesNote.atStart(now.names)) log(`page: the browser deleted the storage of this site: ${savesNote.gone().length} saves are gone from it`);
+  if (diskFull || savesNote.gone().length) drawNotKept();
+}
+// The folder is read, before the cloud's saves come: a storage that did not say before (or opens now, or no more).
+function folderSays(err) {
+  const was = diskFull;
+  diskFull = err ? whyNot(err) === 'full' : diskFull && !folderWhole();
+  const gone = !looked && folderWhole() && savesNote.atStart([...savesHere().map((f) => f.name), ...unreadableSaves().keys()]);
+  if (gone || diskFull !== was) drawNotKept();
+}
+const goneCard = () => {
+  const gone = goneHtml({ gone: savesNote.gone(), here: savesHere().map((f) => f.name), cloud: Boolean(account.me?.user?.cloud), plays: Boolean(running && window.Module?._rt_web_in_game?.()), t, esc });
+  if (gone) {
+    return `${gone}${
+      storagePromise.kept() || !decidesByUse() ? '' : `<p class="small">${esc(keepTip(t))}</p>`}<div class="row"><button data-gone-close>${esc(t('Close'))}</button></div>`;
+  }
+  return diskFull && !diskFullClosed ? `<p><b>${esc(t(DISK_FULL.key))}</b></p><div class="row"><button class="primary" data-gone-reload>${esc(t('Load the page again'))}</button><button data-gone-close>${esc(t('Close'))}</button></div>` : '';
+};
 let notKeptClosed = '';                                // the failure whose card the player closed
 // The tour waits while the card shows (index.html .notkept): it is over the page, and covered the card.
 const showNotKept = (on) => { $('notkept-card').hidden = !on; document.body.classList.toggle('notkept', on); };
 function drawNotKept() {
   const rows = keeper.list(), card = $('notkept-card');
   if (rows.length) log(`page: ${rows.length} saves are not in the browser's storage (${rows[0].why})`);
-  showNotKept(rows.length > 0 && notKeptClosed !== keeper.key());
-  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row">${vault?.active && rows[0].why !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
+  const told = rows.length > 0 && notKeptClosed !== keeper.key(), gone = told ? '' : goneCard();
+  showNotKept(told || gone !== '');
+  card.innerHTML = gone || (rows.length ? `${keptHtml(rows, { t, esc })}<div class="row">${vault?.active && rows[0].why !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '');
   for (const el of document.querySelectorAll('[data-saves-line]')) el.textContent = savesLine();
   markSavesButton();
   if (cloud) drawPaused();
@@ -1906,11 +1952,14 @@ const notKeptLine = () => {
   const names = keeper.list().map((r) => r.name);
   return names.length ? t('NOT saved in this browser: {names}. Download before you close this tab.', { names: names.join(', ') }) : null;
 };
-const savesLine = () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : t('Your saves stay in this browser.'));
+const noStorageLine = () => (storageRefused ? t(NO_STORAGE.key) : diskFull ? t(DISK_FULL.key) : null);
+const savesLine = () => notKeptLine() ?? (noStorageLine() ?? t('Your saves stay in this browser.'));
 const savesLineHtml = () => `<span data-saves-line>${esc(savesLine())}</span>`;
 document.addEventListener('click', (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (el?.closest('[data-notkept-close]')) { notKeptClosed = keeper.key(); drawNotKept(); return; }
+  if (el?.closest('[data-gone-close]')) { if (savesNote.gone().length) savesNote.close(); else diskFullClosed = true; drawNotKept(); return; }
+  if (el?.closest('[data-gone-reload]')) { leaveStored(() => location.reload(), 5000); return; }
   if (el?.closest('[data-notkept-room]')) { $('saves-open').click(); return; }      // what the saves take, each with its Delete
   const name = el?.closest('[data-notkept-download]')?.dataset.notkeptDownload;
   if (!name) return;
@@ -1996,6 +2045,7 @@ function sync() {
   const FS = window.Module?.FS;
   if (!FS || handedOver) return;
   if (!folderRead) { if (readError) folderWrote(readError); return; }   // the folder was not read: nothing goes there
+  noteSaves();                                         // a save the player deleted is no save that is gone
   if (vault?.active) vaultRound();
   if (syncing) { syncAgain = true; return; }
   syncing = true;
@@ -2420,7 +2470,7 @@ function runEngine(files, info) {
   // to give back what an earlier visit put in it (prepareVault: restore).
   const lazy = vaultWanted() && lazyEngine(info);
   const asyncify = info.chosen.suspend === 'asyncify';
-  vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks }) : null;
+  vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks, onLost: savesLost }) : null;
   let hooked = false;                                  // the engine's open and read go through the vault
   // The engine that does not compile or instantiate here, streamed nor from its bytes: the page says so, as the trial
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
@@ -2543,6 +2593,7 @@ function runEngine(files, info) {
         dlNote({ readFiles: read.files, readBytes: read.bytes }, true);
         if (turnGone) return;                            // handed over while it started: the start ends here
         await finishVault(FS);                           // the placeholders, before the cloud sync and the game list them
+        folderSays(err);
         // The display mode of the settings file, for an engine that does not tell the size of its picture.
         try { if (/^\s*display\s*=\s*classic\b/m.test(FS.readFile('/user/settings.txt', { encoding: 'utf8' }))) layout.setPicture(800, 600); }
         catch { /* no settings file yet: widescreen */ }
@@ -2643,6 +2694,9 @@ function runEngine(files, info) {
       let lastSaves = savesSignature(FS), seen = lastSaves;
       watcher = { rebase() { lastSaves = seen = savesSignature(FS); keeper.fromCloud(); } };
       keeper.start();
+      noting = true;
+      noteSaves();
+      if (savesNote.gone().length) drawNotKept();      // what the cloud gave back
       setInterval(() => {
         if (handedOver) return;
         if (vault?.active) vaultRound();
@@ -2734,7 +2788,9 @@ function runEngine(files, info) {
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       const savesPanel = mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
-        whole: folderWhole, review, t, tn, onLanguage, where: () => notKeptLine() ?? (storageRefused ? t(NO_STORAGE.key) : null),
+        whole: folderWhole, review, t, tn, onLanguage, where: () => notKeptLine() ?? noStorageLine(),
+        none: () => (diskFull ? DISK_FULL : savesNote.gone().length ? DELETED : null),
+        tip: (saves) => (decidesByUse() && !storageRefused && !storagePromise.kept() && saves.some((f) => !cloud || cloud.stopped || cloud.status(f.name, f) !== 'cloud') ? keepTip(t) : null),
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open(), joining: () => account.waitForLegend() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
@@ -3438,6 +3494,7 @@ async function start() {
   }
   await moveStep(info);
   await testSiteNote(info);
+  if (!storageRefused) await lookForSaves();
   if (navigator.serviceWorker && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), storagePromise.start()]);

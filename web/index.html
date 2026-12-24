@@ -298,6 +298,7 @@
   /* A save this browser did not keep (notkept.js): over the other cards and the tour, never held back by them. */
   .notkept-card { z-index: 9; border-color: var(--bad); }
   .notkept #tour { display: none; }
+  .notkept-card > p.small { margin: 0 0 10px; } #saves-keep { margin-top: 10px; }
   .notkept-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: min(200px, 30vh); overflow-y: auto; }
   .notkept-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 0; }
   .notkept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; } .notkept-list button { flex: none; }
@@ -1374,6 +1375,7 @@
       <button id="saves-all" title="One zip of every save, older copy, tactic, training schedule, search, printout and data set, as the save folder holds them" data-t-attr="title" data-t>Download all</button>
       <input type="file" id="saves-file" accept=".sav,.zip" multiple hidden>
     </div>
+    <p id="saves-keep" class="small" hidden></p>
     </div>
     <section id="careers" role="tabpanel" aria-labelledby="tab-careers" data-app hidden></section>
     <section id="tactics" role="tabpanel" aria-labelledby="tab-tactics" hidden>

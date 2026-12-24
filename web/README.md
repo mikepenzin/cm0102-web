@@ -334,9 +334,9 @@ the download is itself the try of the room the save needs. One that names room c
 blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
 `UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
 small record (the vault's `canBeRoom`). There is no try with a file of
-its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then started an empty
-storage, without any save. The download itself can meet that too, by chance, and with 0 bytes left it is certain
-(Chromium's own, on the page before this as well). A save
+its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then looked at once for storage
+to delete, this site's too ("Saves the browser deleted", below). The download itself can meet that too, by chance, and with 0
+bytes left it is certain, unless the browser gave its promise (Chromium's own, on the page before this as well). A save
 played on from the older one (no connection at the start) goes up with `over`, so the server keeps the cloud's 30
 days (C295). A save
 that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
@@ -373,6 +373,39 @@ account's texts (Sign out, Delete account, a save too large for the cloud), Clou
 write of the user folder is told of the settings and tactics (C410). At the start `storageOpens` opens a database of its own once: a
 refusal gives the warning in the start box, and nothing there says that the saves stay. Tests: `test/notkept.test.js`,
 `test/notkept-check.mjs`.
+
+**Saves the browser deleted (`gonesaves.js`).** A player wrote "why do I lose my saved game every time". Chromium deletes the
+whole storage of a site by itself when the disk is low. Its source (`storage/browser/quota`, read on 24 December 2026): it wants
+2 GB free, or a tenth of the disk where that is less; below that, and when all sites together hold at least half of what is
+missing, it deletes sites, the longest unused first, until it has enough. It looks 5 minutes after the browser starts, then every
+30 minutes, and at once after a write or an open that met a full disk. A site that it gave its promise to (`navigator.storage.persist`) is
+left out. Measured in the whole Chromium 159 on a disk of 1 GB with 40 MB free: the page open and nothing written, all of the
+site's IndexedDB, storage buckets, OPFS and Cache API gone after 301 seconds, localStorage and cookies left; with the promise, nothing gone.
+The page learns nothing before it: `estimate()` gives the same quota on an empty disk and a full one. Nor is there a second
+copy to make in the browser: it goes too.
+
+- *The promise* (`notkept.js` `keepAsk`). Chromium gives it without a question to a site that is installed, or among the player's
+  10 most important: used a lot, with notifications allowed, or bookmarked (with more than 5 bookmarks, only the 5 most used of
+  them count). It was asked once a visit, at the start, when a new player gets a no. Now it is asked again after a save (at most
+  every 10 minutes), a sign-in, an install and when the player is back on the tab. A no does no harm: after 60 of them a bookmark still
+  got the yes. Firefox asks the player, so it is still asked once a visit, at the first save.
+- *Saved games* says under Download all how to get the promise, in Chromium, while it is not given and a save is not in the
+  cloud. While that line shows the promise is asked every 3 seconds, so a bookmark or an install is seen at once and the line goes.
+- *The list.* `createSavesNote` keeps the saves of this browser (name, size, time, whether the cloud has it) in localStorage
+  (`cm0102-saves-here`). It never leaves the browser: not in the log, a report, the statistics or a move to another address.
+  At the start, before the start box (the game's files go too, so the page took such a player for a new one), `storageNow`
+  asks the storage which saves it has. None, and the list has some: the card says that the browser deleted them, which
+  the cloud still has, which are gone, and how to keep the next ones, until the player closes it. In the open page the vault's round sees that its records are
+  gone (`onLost`): the card comes at once and says to save in the game now; a file still in memory is stored again.
+- *A full disk.* With no room at all Chromium does not open the storage, though the saves may well be there. The card and Saved games then
+  say so, instead of an empty list, and the list stays as it is.
+
+Other browsers, from their own pages only (not measured): Edge is Chromium, and nothing was found on rules of its own. Firefox
+deletes the least recently used sites when its limit for all sites is met, and keeps the ones the player allowed
+(developer.mozilla.org, Storage quotas and eviction criteria). Safari leaves out a site with an open page or in persistent mode, and deletes a site's
+storage after 7 days of use without a visit, not for a page on the home screen. The line in Saved games is not shown in Firefox and Safari.
+Tests: `test/gonesaves.test.js`, `test/notkept.test.js`, `test/gonesaves-check.mjs`, `test/vault-keep-check.cjs`, and what Chromium itself
+does, `test/lowdisk-check.cjs` (7 minutes, not in CI).
 
 **Without the vault: the save being written (`midsave.js`).** Browsers without the vault (an engine that could not be
 hooked, Chromium before 137, `?vault=0`) keep the saves in the user folder, which the page writes whole to IndexedDB every
@@ -3564,6 +3597,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
+- `NODE_PATH=$(npm root -g) node web/test/gonesaves-check.mjs [folder]`: the saves that the browser deleted: the card at the next visit
+  and in the open page, a full disk that keeps the storage shut, the line in Saved games. In a folder: its pictures.
+- `NODE_PATH=$(npm root -g) node web/test/lowdisk-check.cjs`: what Chromium itself deletes on a disk that runs low, with and without a
+  bookmark, and what the next visit says. Linux, root or sudo; about 7 minutes; not in CI.
 - `NODE_PATH=$(npm root -g) node web/test/notkept-check.mjs [folder]`: a save the browser does not keep, with Chromium's own
   setting that blocks a site's data (the whole Chromium, `channel: 'chromium'`: the headless shell ignores the setting) and
   with a full storage: the start box, the card and its download, Saved games, Restart Game, Cloud Saves, and the start of

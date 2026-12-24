@@ -703,7 +703,7 @@ function askDelete(texts, offers) {
 
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
   review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, keepCareer = () => null,
-  where = () => null, whole = () => true }) {
+  where = () => null, whole = () => true, none = () => null, tip = () => null }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -793,7 +793,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       <button class="link danger" data-forget="${i}" title="${esc(tx({ key: 'Remove {name} from this browser', vars: { name: f.name } }))}">${esc(tx({ key: 'Remove' }))}</button></td></tr>`;
     list.innerHTML = shown.saves.length || lost.length
       ? `<table><tr><th>${esc(tx({ key: 'Save' }))}</th><th class="num">${esc(tx({ key: 'Size' }))}</th><th>${esc(tx({ key: 'Saved' }))}</th>${c ? `<th>${esc(tx({ key: 'Cloud' }))}</th>` : ''}<th></th></tr>${lost.map(lostRow).join('')}${shown.saves.map((f, i) => row(f, i, 'save')).join('')}</table>`
-      : `<p class="small">${esc(tx({ key: 'No saved games yet. Save in the game (Game Options, Save Game), or upload one.' }))}</p>`;
+      : none() ? `<p class="small warn">${esc(tx(none()))}</p>` : `<p class="small">${esc(tx({ key: 'No saved games yet. Save in the game (Game Options, Save Game), or upload one.' }))}</p>`;
     // The older copies with what they take: the game keeps three of each save, 2 GB for one save of 690 MB.
     if (shown.backups.length) list.innerHTML += `<details><summary>${esc(tx({ key: 'Older copies ({n}, {size})', vars: { n: shown.backups.length, size: size(shown.backups.reduce((a, f) => a + f.size, 0)) } }))}</summary>
       <p class="small">${esc(tx({ key: 'Copies of earlier saves, kept while Save backups was on. The game makes no new ones unless you turn Save backups on in its Options.' }))}
@@ -809,6 +809,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     });
     if (c && c !== watched) { watched = c; c.onChange(() => { if (dialog.open) render(); }); }
     review?.check(shown.saves, dimReview);
+    const keep = document.getElementById('saves-keep'), how = shown.saves.length ? tip(shown.saves) : null;
+    keep.hidden = !how;
+    keep.textContent = how ?? '';
   }
   // A save the Season review has just read: only its button changes (a redraw of the list would close an open ⋯ menu
   // and drop the keyboard's focus). The save is looked for in the list as it is now (it may have been drawn again).

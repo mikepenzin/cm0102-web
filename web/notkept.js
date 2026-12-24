@@ -89,7 +89,7 @@ export function storageOpens({ idb = globalThis.indexedDB, ms = 2000 } = {}) {
 // player leaves it). The start never waits longer than ms. onAnswer(kept): an answer after start() gave its own.
 // Chromium deletes the storage of the sites without the promise once the disk is low (under 2 GB or 10 % free), 5 minutes after it
 // starts, with the page open too. It gives the promise to a site that is installed, or among the player's 10 most important ones: used a
-// lot, bookmarked, or with notifications allowed. So a no at the first visit is asked again (web/README.md, "The browser's promise").
+// lot, bookmarked, or with notifications allowed. So a no at the first visit is asked again (web/README.md, "Saves the browser deleted").
 const PROMISED = 'kept', NOT_PROMISED = 'may be cleared when the disk is nearly full';
 export function keepAsk({ storage = globalThis.navigator?.storage, asks = false, ms = 2000, inFull = () => false, onLeave = () => {}, onAnswer = () => {}, now = Date.now } = {}) {
   let kept = 'unknown', asked = false, begun = false, last = 0;
@@ -112,6 +112,7 @@ export function keepAsk({ storage = globalThis.navigator?.storage, asks = false,
   };
   return {
     again,
+    kept: () => kept === PROMISED,
     // 'kept', 'may be cleared when the disk is nearly full' or 'unknown'.
     async start() {
       await Promise.race([read(), new Promise((r) => { setTimeout(r, ms); })]);
