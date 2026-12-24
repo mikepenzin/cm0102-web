@@ -32,9 +32,11 @@
  * the dates of create_schedule have passed or end on or after the Polish update day (dates_from_today below), and the
  * Polish season change waits for a play-off that still runs on its update day (season_pol_playoff_unfinished). A game
  * where the spring stage ends first is not changed: the test passes on the same day as the original's, and the
- * original's dates (draw about day 144, legs about days 150 and 154) are ahead of that day and before day 170. The
- * base game and RECOMP_SEASON_CODE=off keep the original (Q152). */
+ * original's dates (draw about day 144, legs about days 150 and 154) are ahead of that day and before day 170. A
+ * game with changing rules off waits only when a place would stay empty (season_pol_playoff_waits, F152), and
+ * RECOMP_SEASON_CODE=off keeps the original (Q152). */
 #include "win.h"
+#include "season.h"
 #include "season_names.h"
 #include "season_pol_playoff.h"
 #include "season_pol_first.h"
@@ -195,6 +197,76 @@ int season_pol_playoff_unfinished(int e, int year, const char **file)
     return 0;
 }
 
+/* ---- A game with changing rules off (F152) ---- */
+
+#define ROW_SIZE 0x3bu
+#define ROW_STATUS 0x37u        /* 5 champion, 0 up, 1 play-off up, 2 play-off down, 3 down, -2 none of them */
+#define PAIRS 2                 /* clubs that each league gives to the play-off (0x7cc310..0x7cc375) */
+
+static uint8_t *row_status(uint32_t lg, int i) { return &g_mem[rd32(g_mem, lg + 0xb1u) + ROW_SIZE * (uint32_t)i + ROW_STATUS]; }
+
+static int count_status(uint32_t lg, int status)
+{
+    int n = 0;
+    for (int i = 0; i < (int16_t)rd16(g_mem, lg + 0x3eu); i++) n += *row_status(lg, i) == status;
+    return n;
+}
+
+/* The final table of a complete league gives the play-off its clubs by place: the zones +0xbe (up), +0xbf (play-off
+ * up), +0xc0 (play-off down) and +0xc1 (down), as League::update_positions_and_status 0x684cd0 lays them out
+ * (0x684db0..0x684ef5). A row of the play-off zone that took another status while clubs were level gets the play-off's,
+ * and a row outside it loses that (F035, season_level_ties_game.c). */
+static void status_by_place(uint32_t lg, int status)
+{
+    int n = (int16_t)rd16(g_mem, lg + 0x3eu), from, to;
+    if (status == 1) from = (int8_t)g_mem[lg + 0xbeu], to = from + (int8_t)g_mem[lg + 0xbfu];
+    else to = n - (int8_t)g_mem[lg + 0xc1u], from = to - (int8_t)g_mem[lg + 0xc0u];
+    if (to - from != PAIRS || from < 0 || to > n) return;
+    for (int i = 0; i < n; i++) {
+        uint8_t *s = row_status(lg, i);
+        if (i >= from && i < to) *s = (uint8_t)status;
+        else if (*s == status) *s = 0xfe;
+    }
+}
+
+/* create_play_off_stage 0x7cc290 makes the play-off with an empty place when the I liga has fewer than two rows of
+ * status 1, or the last stage fewer than two of status 2. Cup::draw_round 0x51c410 then never draws it, and both
+ * leagues stop for good. Nothing else is changed: with all four places known the original goes on, on its own day. */
+int season_pol_playoff_waits(uint32_t second)
+{
+    if (season_game_changes() || !season_code_on()) return 0;
+    uint32_t table = rd32(g_mem, COMP_OBJECTS), id = rd32(g_mem, KEY_POL_FIRST);
+    uint32_t first = readable(table) && id < rd32(g_mem, COMP_SLOTS) ? rd32(g_mem, table + 4u * id) : 0;
+    uint32_t stages = readable(first) ? rd32(g_mem, first + 0xcu) : 0, stage = readable(stages) ? rd32(g_mem, stages + 4u) : 0;
+    if (!readable(stage) || !readable(rd32(g_mem, stage + 0xb1u)) || !readable(rd32(g_mem, second + 0xb1u))) return 0;
+    int up = count_status(second, 1), down = count_status(stage, 2);
+    if (up >= PAIRS && down >= PAIRS) return 0;
+    int year = (int16_t)rd16(g_mem, second + 0x40u), day = (int16_t)rd16(g_mem, TODAY);
+    if (down < PAIRS && !league_complete(stage)) {
+        static int logged = -1;         /* for the log only: update_for_date asks more than once a day */
+        if (logged != year)
+            fprintf(stderr, "recomp: playoffs: pol_second %d: a place of the play-off is open on day %d, it waits\n",
+                    year, day);
+        logged = year;
+        wr32(g_mem, second + 0x30u, 0xffffffffu);
+        return 1;
+    }
+    if (up < PAIRS) status_by_place(second, 1);
+    if (down < PAIRS) status_by_place(stage, 2);
+    fprintf(stderr, "recomp: playoffs: pol_second %d: %d and %d clubs for the play-off on day %d, by place %d and %d\n",
+            year, up, down, day, count_status(second, 1), count_status(stage, 2));
+    return 0;
+}
+
+/* The same game, a play-off made so late that both legs would fall on tomorrow (0x51cf13..0x51cf46, 0x51d241..
+ * 0x51d284), which ends in the box "Cup..cpp 1278". */
+static int legs_on_one_day(uint32_t self, uint32_t t)
+{
+    if (!readable(t) || !season_code_on()) return 0;
+    return abs_day((int16_t)rd16(g_mem, self + 0x40u) + (int8_t)g_mem[t + 5u], (int16_t)rd16(g_mem, t + 3u)) +
+           g_mem[t + 0x22u] <= abs_day((int16_t)rd16(g_mem, TODAY + 2u), (int16_t)rd16(g_mem, TODAY)) + 1;
+}
+
 void o_007cc1c0(void);
 
 static int waiting_edition = -1;        /* the I liga edition whose play-off waits, for the log lines only */
@@ -228,7 +300,8 @@ RT_WRAP(007cb4a0, pol_second_schedule)
     int stage = (int8_t)g_mem[cpu.esp + 4u];
     o_007cb4a0();
     if (!rt_unwinding && ret == MAKE_PLAYOFF_RET && stage == 0) season_pol_first_playoff_round(self, cpu.eax);
-    if (!rt_unwinding && ret == MAKE_PLAYOFF_RET && stage == 0 && season_game_changes())
+    if (!rt_unwinding && ret == MAKE_PLAYOFF_RET && stage == 0 &&
+        (season_game_changes() || legs_on_one_day(self, cpu.eax)))
         dates_from_today(self, cpu.eax);
 }
 
