@@ -248,6 +248,19 @@ const scenes = [
     // Another one while Saved games is open; then one that is no save, and one that can't be read.
     await p.evaluate(() => window.__launch(['Betis 2012.sav', 'Ajax.sav']));
     check('two at once, with Saved games open', await until(p, () => /^Uploaded Betis 2012\.sav, Ajax\.sav\./.test(document.getElementById('saves-note').textContent)), await text(p, '#saves-note'));
+    // Review C349: a double click on the same file again adds nothing; the same name with other bytes comes in beside it.
+    // (Another file between the two: a window takes the file it had last once, for a reload.)
+    const were = (await names()).length;
+    const between = async () => { await p.evaluate(() => window.__launch(['Betis 2012.sav'])); await until(p, () => /^Betis 2012\.sav is in Saved games already/.test(document.getElementById('saves-note').textContent)); };
+    await p.evaluate(() => window.__launch(['Ajax.sav']));
+    check('the same file again: nothing is added, and the page says that it is there', await until(p, () => document.getElementById('saves-note').textContent === 'Ajax.sav is in Saved games already, so nothing was added.') && (await names()).length === were
+      && await p.locator('#saves-note.bad').count() === 0, `${await text(p, '#saves-note')} ${await names()}`);
+    await between();
+    await p.evaluate(() => { const f = window.Module.FS.readFile('/user/Ajax.sav').slice(); f[f.length - 1] ^= 1; window.Module.FS.writeFile('/user/Ajax.sav', f); window.__launch(['Ajax.sav']); });
+    check('played on here since (as large, other bytes): the file comes in under a free name', await until(p, () => /^Uploaded Ajax \(2\)\.sav\./.test(document.getElementById('saves-note').textContent)), await text(p, '#saves-note'));
+    await between();
+    await p.evaluate(() => window.__launch(['Ajax.sav']));
+    check('and once more: it is there as Ajax (2).sav', await until(p, () => /^Ajax \(2\)\.sav is in Saved games already/.test(document.getElementById('saves-note').textContent)) && (await names()).length === were + 1, await text(p, '#saves-note'));
     await p.evaluate(() => window.__launch([['survey.sav', 'a text of another program']]));
     check('a .sav of another program is refused, with why', await until(p, () => /survey\.sav: it is /.test(document.getElementById('saves-note').textContent)), await text(p, '#saves-note'));
     await p.evaluate(() => window.__launch([['Lost.sav']]));

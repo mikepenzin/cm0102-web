@@ -520,6 +520,7 @@ export default {
   "Storing {name} ({size})…": "Guardando {name} ({size})…",
   "it was not stored: {why}": "no se guardó: {why}",
   "Uploaded {names}. Press Play to open it in the game.": "Se ha subido {names}. Pulsa Jugar para abrirla en el juego.",
+  "{name} is in Saved games already, so nothing was added.": "{name} ya está en Mis partidas, así que no se añadió nada.",
   "Uploaded {names}. Open Restore Saved Game in the game to play it.": "Se ha subido {names}. Abre Restore Saved Game en el juego para jugarla.",
   "{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).": {"one":"{names} es una táctica: ahora está en Tácticas (en la pantalla de tácticas: Tactics, Load).","many":"{names} son tácticas: ahora están en Tácticas (en la pantalla de tácticas: Tactics, Load).","other":"{names} son tácticas: ahora están en Tácticas (en la pantalla de tácticas: Tactics, Load)."},
   "No data sets yet. Get one from the list below, upload one, or make one from the game's data (New data set).": "Aún no hay bases de datos. Consigue una de la lista de abajo, sube una o crea una a partir de los datos del juego (Nueva base de datos).",

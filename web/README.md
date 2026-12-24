@@ -2491,7 +2491,8 @@ so where there is nothing to press (installed already, Firefox on a computer, an
   Android, Safari or Firefox: nothing changes there). A double click on a `.sav`, or Open with, opens the app at
   `/?open=saves`; the browser asks once whether the app may open the file. Once the game runs in that window the file goes
   into Saved games the way an upload does: refused with its reason when it is no save, under a free name (`Career (2).sav`)
-  when the name is taken, never over a save, and none is loaded: the player presses Play. Over a game in play no window
+  when the name is taken, never over a save, and none is loaded: the player presses Play. The very same file again (`sameSaveHere`:
+  its name or the free one it got, its size, its bytes) adds nothing, and the page says that it is there; Upload still adds a copy. Over a game in play no window
   opens, a word says what came. With the game open in another window the new one asks first, as always, and has the file after
   Play here. A file is taken once per window, also if the browser gives it again after a reload (`cm0102-opened`, sessionStorage).
   Before the feature's day: Help at the locked line, nothing comes in. An app installed before this gets it when the browser

@@ -556,6 +556,7 @@ export default {
   "Storing {name} ({size})…": "Lagrer {name} ({size})…",
   "it was not stored: {why}": "det blev ikke lagret: {why}",
   "Uploaded {names}. Press Play to open it in the game.": "Uploadede {names}. Tryk på Spil for at åbne det i spillet.",
+  "{name} is in Saved games already, so nothing was added.": "{name} er allerede i Gemte spil, så intet blev tilføjet.",
   "Uploaded {names}. Open Restore Saved Game in the game to play it.": "Uploadede {names}. Åbn Restore Saved Game i spillet for at spille det.",
   "{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).": {"one":"{names} er en taktik: den ligger nu under Taktikker (på taktikskærmen: Tactics, Load).","other":"{names} er taktikker: de ligger nu under Taktikker (på taktikskærmen: Tactics, Load)."},
   "No data sets yet. Get one from the list below, upload one, or make one from the game's data (New data set).": "Ingen datasæt endnu. Hent et fra listen nedenfor, upload et, eller lav et ud fra spillets data (Nyt datasæt).",

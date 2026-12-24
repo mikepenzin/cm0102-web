@@ -396,6 +396,25 @@ export function saveName(fileName, taken) {
   for (let i = 2; ; i++) if (!taken.has(`${stem} (${i}).sav`.toLowerCase())) return `${stem} (${i}).sav`;
 }
 
+// The save of the folder that is this very file: under its name, or the free one it once got ("Career (2).sav"), the same size
+// and the same bytes, read in parts. Its name, or null.
+export async function sameSaveHere(FS, fileName, blob, saves = listSaves(FS).saves) {
+  const own = saveName(fileName, new Set());
+  if (!own) return null;
+  const stem = own.slice(0, -4).toLowerCase(), PART = 4 << 20;
+  const mine = (n) => n === `${stem}.sav` || (n.startsWith(`${stem} (`) && /^\d+\)\.sav$/.test(n.slice(stem.length + 2)));
+  for (const f of saves.filter((s) => s.size === blob.size && mine(s.name.toLowerCase()))) {
+    const here = await readBlobNow(FS, f.path);             // the save of this moment, not the copy stored before it
+    let same = here.size === blob.size;
+    for (let at = 0; same && at < blob.size; at += PART) {
+      const [a, b] = (await Promise.all([here, blob].map((x) => x.slice(at, at + PART).arrayBuffer()))).map((x) => new Uint8Array(x));
+      same = a.length === b.length && a.every((v, i) => v === b[i]);
+    }
+    if (same) return f.name;
+  }
+  return null;
+}
+
 // A name for the other device's version of name, free among the names taken (lower case): "Career (other device).sav"; of a
 // save that has such a name itself, "Career (other device 2).sav" and on.
 const COPY_NAME = / \(other device(?: (\d+))?\)(?: \(\d+\))?$/i;
@@ -899,8 +918,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     catch (err) { say({ key: '{name} could not be read: {why}', vars: { name: f.name, why: errText(err) } }, true); }
   });
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
-  const takeFiles = async (files) => {
-    const done = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
+  // app: opened with the installed app: the same file again adds nothing (a double click means "open this one", review C349).
+  const takeFiles = async (files, { app = false } = {}) => {
+    const done = [], there = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
     for (const file of files) {
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
@@ -911,6 +931,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         continue;
       }
       for (const one of sorted.saves) {
+        const here = app && one.blob ? await sameSaveHere(FS, one.name, await one.blob()).catch(() => null) : null;
+        if (here) { there.push(here); log(`page: ${one.name}, opened with the app, is here already as ${here}`); continue; }
         const taken = new Set(listSaves(FS).saves.map((f) => f.name.toLowerCase()));
         const name = saveName(one.name, taken);
         const label = one.name === file.name ? file.name : { key: '{name} (in {zip})', vars: { name: one.name, zip: file.name } };
@@ -957,7 +979,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     render();
     if (tacticsDone.length) document.dispatchEvent(new CustomEvent('cm-tactics-changed'));   // tactics.js: the list, the cloud
     if (trainingDone.length || searchesDone.length) document.dispatchEvent(new CustomEvent('cm-user-files-changed'));   // userfiles.js: the lists
-    say([done.length ? (play?.can() ? { key: 'Uploaded {names}. Press Play to open it in the game.', vars: { names: done.join(', ') } }
+    say([...there.map((name) => ({ key: '{name} is in Saved games already, so nothing was added.', vars: { name } })), done.length ? (play?.can() ? { key: 'Uploaded {names}. Press Play to open it in the game.', vars: { names: done.join(', ') } }
       : { key: 'Uploaded {names}. Open Restore Saved Game in the game to play it.', vars: { names: done.join(', ') } }) : null,
     tacticsDone.length ? { key: '{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).',
       other: '{names} are tactics: they are under Tactics now (on the tactics screen: Tactics, Load).', n: tacticsDone.length, vars: { names: tacticsDone.join(', ') } } : null,
@@ -966,7 +988,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     searchesDone.length ? { key: '{names} is a search: it is under Searches now.',
       other: '{names} are searches: they are under Searches now.', n: searchesDone.length, vars: { names: searchesDone.join(', ') } } : null,
     ...notes, ...refused],
-    refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
+    refused.length > 0 && there.length === 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
   };
   input.onchange = async () => { await takeFiles([...input.files]); input.value = ''; };
   // Another language: what is shown again in it.
@@ -977,5 +999,5 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   });
   document.getElementById('saves-open').hidden = false;
   // take(files): files that came another way than Upload (loader.js, a save opened with the installed app); what it said.
-  return { redraw: () => { if (dialog.open) render(); }, take: async (files) => { await takeFiles(files); return note.textContent; } };
+  return { redraw: () => { if (dialog.open) render(); }, take: async (files) => { await takeFiles(files, { app: true }); return note.textContent; } };
 }
