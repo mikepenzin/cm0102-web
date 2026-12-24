@@ -24,6 +24,10 @@ Date: 24 December 2026 (UTC). Base dd658b20. Code: `web/stats.mjs`, `web/admin.h
 
 **Fix:** count `reports` in `send()` too. The README's and the panel's "only players who allowed statistics" is then not true of sent reports, so that line changes with it. The other way is a count of the automatic ones a day, but the week before the first deploy does not have it.
 
+### Fix agent answer
+
+Fixed (8749eb23). `send()` counts the report with the engine it names, so both lines count the same. The new assertion failed first (3 wanted, 2 found). The panel's line and the README now say that visits are only of players who allowed statistics, and that the reports have the sent ones too.
+
 ## C515: the plan tells to look in the logs for words that are never there
 
 **Where:** `docs/live-readiness.md`, part 6, "The signs of a lost save", 1 and 3: the line `NOT saved` in a report's log.
@@ -35,6 +39,10 @@ Date: 24 December 2026 (UTC). Base dd658b20. Code: `web/stats.mjs`, `web/admin.h
 **How sure:** sure: no `log()` in `web/*.js` has these words.
 
 **Fix:** the two log lines in 1 and 3.
+
+### Fix agent answer
+
+Fixed (8749eb23). Signs 1 and 3 name the log's own lines, `page: cloud saves:`, `saves are not in the browser's storage (…)` and `page: the user folder was not saved:`, and say that the words the player sees are never in a log.
 
 ## C516: after some 20 versions on the preview, the live version before the newest has no line
 
@@ -49,6 +57,12 @@ Date: 24 December 2026 (UTC). Base dd658b20. Code: `web/stats.mjs`, `web/admin.h
 **How sure:** sure.
 
 **Fix:** give `byVersion` the whole list of `versionsFile`; it takes only those with `live` anyway.
+
+### Fix agent answer
+
+Fixed (8749eb23). `byVersion` gets the whole list of `versionsFile`. The test has 25 preview versions between two live ones and failed first.
+
+Of the small points: the column is "People last seen on it"; part 6 has the visits counted by both machines, and two looks an hour apart in place of visits by hour. The limit of 20 engines stays as it is.
 
 ## Small points (no answer needed)
 
