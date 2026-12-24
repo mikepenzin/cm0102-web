@@ -481,6 +481,27 @@ try {
     await p.keyboard.press('Tab');
     await p.waitForTimeout(300);
     check('Clubs: an amount, Enter, a click into the box, another amount: that one', await reads('balance') === '8,100,000', await reads('balance'));
+    // Another club chosen while a box has the focus (Safari and a screen reader can leave it there): the number typed is never the
+    // next one's (C346).
+    const found = await p.inputValue('#clubs-search');
+    await p.fill('#clubs-search', 't');
+    await p.waitForFunction(() => document.querySelectorAll('#clubs-results [data-club]').length > 1);
+    const [first, second] = await p.$$eval('#clubs-results [data-club]', (b) => b.map((x) => x.dataset.club));
+    const openClub = async (id) => { await p.click(`#clubs-results [data-club="${id}"]`); await p.waitForTimeout(200); };
+    await openClub(second);
+    const itsOwn = await reads('reputation');
+    await openClub(first);
+    await p.click(cf('reputation'));
+    await p.keyboard.type('1234');
+    await p.$eval(`#clubs-results [data-club="${second}"]`, (b) => b.click());
+    await p.waitForTimeout(200);
+    const shows = await reads('reputation');
+    await p.keyboard.press('Tab');
+    await p.waitForTimeout(200);
+    check('Clubs: another club chosen with the focus still in a box: its own number, not the one typed', itsOwn !== '1234' && shows === itsOwn && await reads('reputation') === itsOwn, `${itsOwn}: ${shows}, ${await reads('reputation')}`);
+    await p.fill('#clubs-search', found);
+    await p.waitForTimeout(200);
+    await openClub(second);
     // A negative balance in Swedish (written with U+2212, the minus sign): a click into the box and out again, with no
     // edit, keeps it negative; saved and the save opened again, the file and the box are -1,234,567.
     const minus = '\u22121\u00a0234\u00a0567';
