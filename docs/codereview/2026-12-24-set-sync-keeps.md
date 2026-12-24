@@ -39,6 +39,10 @@ Date: 24 December 2026 (UTC). On top of claude/keep-last-save 58ad6290. `web/dat
 
 Fixed in f038e6da, another way than taking the mark out there: the mark now holds the times of the set's files, so a start tells what it has (see C501). A version that never got to the cloud, with none of its files here, leaves an ordinary set: the mark goes at the next start, and also when the next edit is made before the first sync. Two cases in `setsync-check.cjs` ("C299" and "the same, the next edit made with no connection"); both made the copy on d4561757.
 
+### Reviewer verdict (24 December 2026): Fixed (f038e6da)
+
+My own case, and the one with five starts and an edit in each: no copy, no message. The new rule for a version that never reached the cloud has a gap of its own: C503.
+
 ## C500: the mark goes before the cloud's version is safe under its other name
 
 **Where:** `web/datasets.js`, `keepBoth`: `delete state.sets[name].unstored` right after `down(name, other)`.
@@ -55,6 +59,10 @@ Fixed in f038e6da, another way than taking the mark out there: the mark now hold
 
 Fixed in f038e6da. `keepBoth` goes on to the set here only when the cloud's version is safe under its other name: stored here, or up there. Else nothing changes, and the next sync does it again, with no second copy (one with the same bytes is used again). That covers a second way to the same loss: the copy found no room here and none of the 5 places in the cloud, and the set here still went over the cloud's. Also new: it goes up over the very version that was kept, not over whatever the cloud has by then, so a third version that comes meanwhile is a conflict and stays. Cases: "C500", "no room for the copy here nor in the cloud", "a third version comes to the cloud meanwhile"; all three lost a version on d4561757.
 
+### Reviewer verdict (24 December 2026): Fixed (f038e6da)
+
+The tab closed during the upload of the copy, and no place here nor in the cloud: v2 stays. A kept copy that the player removed from the cloud is right too, by reading: it counts only when it is stored here. The "no second copy" does not hold in one case: C504.
+
 ## C501: with another device's clock ahead, an edit here is replaced by the cloud's version
 
 **Where:** `web/datasets.js`, `once`: `later = older || l.mtime > e.unstored`.
@@ -70,6 +78,10 @@ Fixed in f038e6da. `keepBoth` goes on to the set here only when the cloud's vers
 ### Fix agent answer
 
 Fixed in f038e6da. The mark holds, for each file, the time the storage had and the times of the versions that were not stored (`lookOf`), and no two clocks are compared any more. Any file with another time is the player's edit, and both are kept. Case "C501" (the other clock an hour ahead); on d4561757 the edit was lost. Unit test: `lookOf` in `datasets.test.js`. It also ends the copy too many that you accepted (stored later, edited before the first sync): a set that was stored after all is an ordinary one.
+
+### Reviewer verdict (24 December 2026): Fixed (f038e6da)
+
+The clock an hour ahead: v3 stays, v7 beside it. The set that was stored after all makes no copy at an ordinary start; when the player edits it before the first sync (my case 5), one copy still comes, as before. I accepted that and still do.
 
 ## C502: a data set changed on two devices: the later one goes over the other, with no copy (older than this branch, live too)
 
@@ -89,6 +101,55 @@ Fixed in f038e6da, on this branch as the orchestrator asked. A job with `over` b
 
 What changes for the player: such a set takes one more of the 5 places in the cloud, and with the cloud full the copy stays in this browser only. One more thing in the same commit: a kept copy that has not gone up yet no longer shows as "in the cloud".
 
+### Reviewer verdict (24 December 2026): Fixed (f038e6da)
+
+Both kept with either side the later, and with the cloud full the copy stays here. The live site has this fault until this branch is there.
+
 ## What can a player no longer see or do after it?
 
 Nothing. New: a set that was not stored comes from the cloud again, and in more cases an "(other device)" copy is kept.
+
+# Second look @ f038e6da (24 December 2026, UTC)
+
+**Verdict: C299, C500, C501 and C502 are fixed. Not yet ready: C503 is new in this commit and can put a mix of two versions over the only whole one in the cloud. C504 is a needless copy.**
+
+**Read:** all of the change, against `planSync`, `isStored` and `older`.
+
+**Run:** the author's `setsync-check.cjs`, all ok (Firefox and WebKit green in CI); my cases of the first look again, and five new ones, the main ones also on d4561757 and 58ad6290.
+
+## C503: a mix of two versions is taken for the version before, and goes over the whole one in the cloud
+
+**Where:** `web/datasets.js`, `up`: `setStored(name)` first, then `markSet`, which fills `was` with `storedTime`. In `once`: `!sent && (look === 'was' || look === 'edited')` makes it an ordinary set.
+
+**What goes wrong:** when there is room for some of the files only, `setStored` stores those, and then `was` is read. So for these files `was` has the time of the new version. If the upload does not arrive and the tab closes, the files here are that mix, `lookOf` says 'was' ("the version before"), and the mark goes. `planSync` then sees an edit, and the mix goes over v1. v1 was only in the cloud, and nothing keeps it.
+
+**Run:** v1 stored and sent; v2, with room for one of its two changed files; the upload fails, or the tab closes during it; next start: `{"Mine":"2/1"}` here and in the cloud, v1 nowhere. On d4561757: the mix, and v1 kept beside it. When the upload did arrive, v2 comes back whole, which is right.
+
+**Severity:** P2. A disk that is nearly full mostly has room for the small files, so a set stored in part is the usual form of "no room". It also needs an upload that did not arrive (up to 48 MB). What is left is a set of files that do not belong together. **How sure:** certain.
+
+**Fix:** `was` is the version before only if it is whole. The state has that version's time: `was` is whole when its latest time is `state.sets[name].mtime`. If not, "the same as `was`" is a mix, and an edit on it is a mix with an edit. Reading `was` before `setStored` helps in this case but not when a round of the vault stored some files earlier.
+
+## C504: cut after the copy went up, a second copy of the same version comes
+
+**Where:** `web/datasets.js`, `keepBoth`: the copy is looked for among the sets here only.
+
+**What goes wrong:** the copy went up, but had no room here, and the tab closed before the player's own set went up. At the next start the copy is not here, so the cloud's version is kept once more, under another name.
+
+**Run:** `Mine` 3, `Mine (other device)` 7 and `Mine (other device) (2)` 7, here and in the cloud: 3 of the 5 places. Nothing is lost.
+
+**Severity:** P3. **How sure:** certain.
+
+**Fix:** the state still has the entry of the first copy, with its etag and with the time of the version (`mtime` is `got.saved`). If the cloud's list has that name with that etag, the version is safe already.
+
+## Small points (no answer needed)
+
+- While a set waits because there is no room for the copy here nor in the cloud, each sync downloads the cloud's version again: 5 downloads in 5 syncs, one after each edit. Rare.
+- `keepBoth` holds the cloud's files until the player's own set has gone up as well (by reading). On an iPhone that may be one more data set in memory. Setting `got.files` to null once the copy is written would end it. I did not measure it.
+
+## For the owner to know
+
+A data set changed on two devices is now always kept twice. The copy takes one of the 5 places for data sets in the cloud; the player can delete it.
+
+## What can a player no longer see or do after it?
+
+Nothing. A kept copy that has not gone up yet now shows as waiting, no longer as in the cloud, which is true.
