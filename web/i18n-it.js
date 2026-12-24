@@ -2273,7 +2273,7 @@ export default {
   "{n} more": "altri {n}",
   "Contract until {date} (was {before})": "Contratto fino al {date} (prima {before})",
   "Contract until {date}": "Contratto fino al {date}",
-  "On loan at {club}": "In prestito: {club}",
+  "On loan at {club}": "In prestito a {club}",
   "None of his attributes changed.": "Nessuno dei suoi attributi è cambiato.",
   "from {club}, on loan": "da {club}, in prestito",
   "had no club": "era senza club",
