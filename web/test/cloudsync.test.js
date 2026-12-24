@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { fakeSaveBytes } from './fakes.mjs';
 import { createCloudSync, planSync } from '../account.js';
-import { useVault } from '../saves.js';
+import { uploadSave, useVault } from '../saves.js';
 import { memFS } from './memfs.mjs';
 
 const S1 = '1'.repeat(64), S2 = '2'.repeat(64);
@@ -584,5 +584,82 @@ test('a save saved again while its removal from the cloud is on its way goes up 
     await again;
     assert.deepEqual([...await sync.run({ replace: false })], []);
     assert.equal(sync.status('Career.sav', { size: v2.length, mtime: 9000 }), 'here');
+  }
+});
+
+// A save of the cloud that is not here comes down while another save gets its name here: an upload, or the game's own save.
+// Neither may go over the other. hold: the store gives the bytes of that save only when let() is called.
+async function meeting({ hold = 'Genoa.sav', first = [], before = false } = {}) {
+  const theirs = fakeSaveBytes(60), ours = fakeSaveBytes(61), FS = memFS();
+  standIn([...first, 'Genoa.sav'].map((name) => ({ name, etag: '"E2"', rawSize: theirs.length, saved: 5000, sha: S2 })), { bytes: theirs, saved: 5000 });
+  const { fetch } = globalThis;
+  let begun, let_, asked = null;
+  const isAsked = new Promise((ok) => { begun = ok; }), held = new Promise((ok) => { let_ = ok; });
+  globalThis.fetch = async (url, opts) => {
+    if (/direct=get/.test(url)) asked = decodeURIComponent(new URL(url, 'http://page').pathname.split('/').pop());
+    if (url === 'https://store/get' && asked === hold) { begun(); await held; }
+    return fetch(url, opts);
+  };
+  if (before) {
+    const v0 = fakeSaveBytes(59);
+    FS.writeFile('/user/Genoa.sav', v0); FS.utime('/user/Genoa.sav', 1000, 1000);
+    FS.writeFile('/user/.cloud-sync.json', JSON.stringify({ account: 'a@example.com', store: 's1', saves: { 'Genoa.sav': { etag: '"E0"', size: v0.length, mtime: 1000 } } }));
+  }
+  const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+  const now = () => Object.fromEntries(FS.readdir('/user').filter((n) => /\.sav$/.test(n)).map((n) => [n, { [theirs.join()]: 'theirs', [ours.join()]: 'ours' }[FS.readFile(`/user/${n}`).join()]]));
+  const upload = (blob = async () => new Blob([ours])) => uploadSave(FS, { name: 'Genoa.sav', size: ours.length, blob });
+  return { FS, sync, ours, isAsked, let: () => let_(), now, upload };
+}
+
+test('an upload while the cloud\'s save of that name comes down: it gets a free name, and both are there', async () => {
+  const m = await meeting(), run = m.sync.run({ replace: true });
+  await m.isAsked;
+  assert.equal((await m.upload()).name, 'Genoa (2).sav');
+  m.let();
+  await run;
+  assert.deepEqual(m.now(), { 'Genoa (2).sav': 'ours', 'Genoa.sav': 'theirs' });
+});
+
+test('the cloud\'s save comes down while an upload of that name is being stored: the upload stays, and the next sync sends it over, the cloud\'s kept there 30 days', async () => {
+  const m = await meeting();
+  m.let();
+  let store;
+  const up = m.upload(() => new Promise((ok) => { store = () => ok(new Blob([m.ours])); }));
+  await m.sync.run({ replace: true });
+  store();
+  await up;
+  assert.deepEqual(m.now(), { 'Genoa.sav': 'ours' });
+  assert.deepEqual((await m.sync.run({ replace: true })).map((j) => [j.do, j.name, j.over]), [['up', 'Genoa.sav', true]]);    // over: cloud.mjs keepReplaced
+});
+
+test('an upload that is stored after the list was read and before its turn to come down: it stays, and the next sync sends it over, the cloud\'s kept there 30 days', async () => {
+  const m = await meeting({ hold: 'Ajax.sav', first: ['Ajax.sav'] }), run = m.sync.run({ replace: true });
+  await m.isAsked;
+  await m.upload();
+  m.let();
+  await run;
+  assert.deepEqual(m.now(), { 'Ajax.sav': 'theirs', 'Genoa.sav': 'ours' });
+  assert.deepEqual((await m.sync.run({ replace: true })).map((j) => [j.do, j.name, j.over]), [['up', 'Genoa.sav', true]]);
+});
+
+test('the game saves under that name while the cloud\'s comes down: its save stays, and the next sync keeps both', async (t) => {
+  t.after(() => useVault(null));
+  // before: a new name; or a save here that the cloud's newer one was to replace. vault: stored in parts, asked at the end.
+  for (const [before, vault] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const m = await meeting({ before });
+    useVault(vault ? { active: true, stores: () => true, persist: async () => ({}), older: async () => null, blob: async (path) => new Blob([m.FS.readFile(path)]),
+      adoptStream: async (path, stream, mtime, check) => {
+        const bytes = new Uint8Array(await new Response(stream).arrayBuffer()), why = check(bytes, bytes.length);
+        if (!why) { m.FS.writeFile(path, bytes); m.FS.utime(path, mtime, mtime); }
+        return why;
+      } } : null);
+    const run = m.sync.run({ replace: true });
+    await m.isAsked;
+    m.FS.writeFile('/user/Genoa.sav', m.ours); m.FS.utime('/user/Genoa.sav', 2000, 2000);
+    m.let();
+    await run;
+    assert.deepEqual(m.now(), { 'Genoa.sav': 'ours' });
+    await m.sync.run({ replace: true });
+    assert.deepEqual(m.now(), { 'Genoa.sav': 'ours', 'Genoa (other device).sav': 'theirs' });
   }
 });

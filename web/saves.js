@@ -401,12 +401,13 @@ export async function storeUploadedSave(FS, name, one, { log = () => {} } = {}) 
 // A save that comes as a stream (a cloud download, unpacked as it comes) into the save folder under name. With the
 // vault it goes in parts as it comes (vault.adoptStream): never whole in the page's memory, which an iPhone could not
 // hold for a 446 MB save (18 November 2026). Without it, as storeSave. Resolves to why it was refused, or null.
-export async function storeSaveStream(FS, name, stream, { mtime = Date.now() } = {}) {
+// refuse(): asked once the stream has ended, before the save takes its name: why it may not, or null.
+export async function storeSaveStream(FS, name, stream, { mtime = Date.now(), refuse = () => null } = {}) {
   const path = `${SAVE_DIR}/${name}`;
   if (vaultRef?.active && typeof vaultRef.adoptStream === 'function')
-    return vaultRef.adoptStream(path, stream, mtime, (head, size) => checkSave(head.subarray(0, Math.min(head.length, HEADER)), size));
+    return vaultRef.adoptStream(path, stream, mtime, (head, size) => checkSave(head.subarray(0, Math.min(head.length, HEADER)), size) ?? refuse());
   const kept = await toStoredBlob(stream);
-  try { return await storeSave(FS, name, kept.blob, { mtime, owned: kept.owned }); } finally { await kept.done(); }
+  try { return refuse() ?? await storeSave(FS, name, kept.blob, { mtime, owned: kept.owned }); } finally { await kept.done(); }
 }
 
 // A copy of a file of the user folder under another name (the save editor's older copy). A file of the vault is copied
@@ -475,6 +476,22 @@ export function fileView(FS, path) {
   } catch { /* below */ }
   return FS.readFile(path);
 }
+// The same under a free name: { name, why }.
+export async function uploadSave(FS, one, { log } = {}) {
+  const name = saveName(one.name, new Set([...listSaves(FS).saves.map((f) => f.name.toLowerCase()), ...comingIn]));
+  const done = comesIn(name);
+  try { return { name, why: await storeUploadedSave(FS, name, one, { log }) }; } finally { done?.(); }
+}
+// The names (in small letters) of the saves on their way in, an upload or a cloud download: not in the list yet, and taken.
+const comingIn = new Set();
+// null: another one has the name. Else the call that says it is in, or did not come.
+export function comesIn(name) {
+  const key = name?.toLowerCase();
+  if (!key || comingIn.has(key)) return null;
+  comingIn.add(key);
+  return () => { comingIn.delete(key); };
+}
+
 
 // The vault (vault.js) when it is on: saves, older copies and data sets are then placeholders in the user folder, and
 // the page reads them with these. Without it they read from the engine's memory, as before.
@@ -1066,12 +1083,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       for (const one of sorted.saves) {
         const here = app && one.blob ? await sameSaveHere(FS, one.name, await one.blob()).catch(() => null) : null;
         if (here) { there.push(here); log(`page: ${one.name}, opened with the app, is here already as ${here}`); continue; }
-        const taken = new Set(listSaves(FS).saves.map((f) => f.name.toLowerCase()));
-        const name = saveName(one.name, taken);
         const label = one.name === file.name ? file.name : { key: '{name} (in {zip})', vars: { name: one.name, zip: file.name } };
         if (one.size > 50 << 20) say({ key: 'Storing {name} ({size})…', vars: { name: label, size: mb(one.size) } });
-        let why;
-        try { why = await storeUploadedSave(FS, name, one, { log }); } catch (err) {
+        let why, name;
+        try { ({ name, why } = await uploadSave(FS, one, { log })); } catch (err) {
           if (err?.name === 'QuotaExceededError') await noteRoom();
           why = { key: 'it was not stored: {why}', vars: { why: errText(err) } };
           log(`page: the upload of ${one.name} (${mb(one.size)}) was not stored: ${errorDetail(err)}${room && err?.name === 'QuotaExceededError' ? ` (the browser's room: ${mb(room.left)} left of ${mb(room.quota)})` : ''}`);

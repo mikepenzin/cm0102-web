@@ -909,6 +909,9 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   sync's state (`prints`). Cloud saves sent before December 2026 have none: the length and time decide, as before.
   A data set's zip has one too, which the server works out itself on both ways in (`cloud.mjs` `sha256Of`), so a write
   that the store refused is never told as stored because the set there has the same length and time.
+- A download never goes over a save that took its name after the list was read (`account.js` `down`, `saves.js` `comesIn`): an
+  upload being stored or stored since, or a save in the game. That one stays, and the next sync finds both (above). An
+  upload while a save of that name comes down gets a free name, as if it were here.
 - A download straight from the store is pinned to the version its link names: the GET carries `If-Match` with the
   link's ETag, so a version another device sent between the link and the GET is refused (412), and a new link is asked
   for (at most 3 times, `direct.js` `downDirect`); a store that ignores `If-Match` is caught by the ETag it answers

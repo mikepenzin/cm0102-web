@@ -13,7 +13,7 @@
 // and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
 // fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
 import { openModal } from './modal.js';
-import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom } from './saves.js';
+import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom, comesIn } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
@@ -480,8 +480,22 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     return { up: true };
   }
 
-  // The cloud's save into the user folder as file (its own name, or another one).
-  async function down(name, file, signal) {
+  // The cloud's save into the user folder as file (its own name, or another one). was: the file it goes over ({ size, mtime }),
+  // null when there is none. With another one there by now (an upload, a save in the game) it does not come: that one stays,
+  // and the next sync finds both.
+  async function down(name, file, signal, was = null) {
+    const other = () => {
+      let now = null;
+      try { now = stat(file); } catch { /* none */ }
+      return (now ? was && now.size === was.size && now.mtime === was.mtime : !was) ? null : 'another save took its name here meanwhile';
+    };
+    const done = comesIn(file), why = done ? other() : 'a save of that name is being stored here';
+    try {
+      if (why) { log(`page: ${name} from the cloud waits for the next sync: ${why}`); return null; }
+      return await fetched(name, file, signal, other);
+    } finally { done?.(); }
+  }
+  async function fetched(name, file, signal, refuse) {
     let link = null;                                            // the store's link, its ETag and time (direct.js)
     const r = await retrying(`${name} down`, async () => {
       link = await downDirect({ url: at(name), signal, log, send: call });
@@ -500,7 +514,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const print = link?.response === r ? link.sha ?? null : r.headers.get('x-save-sha256') || null;
     // Unpacked as it comes and stored in parts (storeSaveStream, vault.adoptStream): never whole in the page's memory. An
     // iPhone kept the whole save in memory, and iOS closed the tab at each start (18 November 2026).
-    const why = await storeSaveStream(FS, file, r.body.pipeThrough(new DecompressionStream('gzip')), { mtime: saved }).catch((err) => {
+    const why = await storeSaveStream(FS, file, r.body.pipeThrough(new DecompressionStream('gzip')), { mtime: saved, refuse }).catch((err) => {
       if (err instanceof TypeError || err?.name === 'AbortError' || err?.name === 'TimeoutError') throw err;    // the connection, a stop
       throw Object.assign(new Error(`${file} down: the browser's storage did not take it (${err?.name ?? 'Error'}: ${err?.message ?? err})`), { notStored: true, cause: err });
     });
@@ -518,8 +532,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // goes first: the cloud has the later one. On any other failure of the storage it stays, for the next try may fail as well,
   // and the next sync gets the cloud's. A disk that was full gives the room back only a while after (Chromium: up to
   // 13 s), so it is asked for again; if it still does not fit, or the tab closes, the next sync gets it.
-  async function downInstead(name, signal) {
-    try { return await down(name, name, signal); } catch (err) { if (!err.notStored || !(await outOfRoom(err.cause))) throw err; }
+  async function downInstead(name, signal, was) {
+    try { return await down(name, name, signal, was); } catch (err) { if (!err.notStored || !(await outOfRoom(err.cause))) throw err; }
     log(`page: cloud saves: no room for ${name} from the cloud beside the version before it: that one goes`);
     await dropSave(FS, `${SAVE_DIR}/${name}`);
     onWrote();
@@ -647,7 +661,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       onStep(job.do === 'down' ? t('Getting {name} ({i} of {n})', step) : t('Saving {name} ({i} of {n})', step), job);
       try {
         if (job.do === 'down') {
-          const got = job.instead ? await downInstead(job.name, signal) : await down(job.name, job.name, signal);
+          const got = job.instead ? await downInstead(job.name, signal, local.get(job.name)) : await down(job.name, job.name, signal, local.get(job.name));
           if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
         } else if (job.do === 'aside') {
           await setAside(job.name, cloud, signal);
