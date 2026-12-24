@@ -23,7 +23,8 @@ export class Kept {
 @Component({
   selector: 'scout-filters',
   imports: [Badge, Kept, Locked, Shows],
-  styles: ':host { display: contents; }',
+  // The fields take the width there is, not that of the longest nation: on a phone they went out of the window.
+  styles: ':host { display: contents; } .scout-filters { grid-template-columns: auto minmax(0, 1fr); }',
   template: `<div id="scout-filters" class="scout-filters">
     @if (s.managers().length > 1 && (s.listOpen() || s.askOpen())) {
       <span>{{ t('Manager') }}</span><span class="pair"><select data-sl-manager [attr.aria-label]="t('Manager')" [shows]="hub.manager() ?? ''" (change)="hub.part.setManager(number($event))">
