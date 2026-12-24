@@ -3,7 +3,8 @@
 - Commit: `a2800009` (the head on 24 December 2026; it holds f1e327b8 and the later change about hand-named saves), against
   main at `d06e969a`
 - Reviewer: the third code reviewer, 24 December 2026
-- **Second look, 24 December 2026, at f1b320a7: ready to merge.** C447, C448 and C449 are Fixed, C450 is Accepted; no new finding.
+- **Second look, 24 December 2026, at f1b320a7 and then 0f64f338 (Delete offers the auto file): ready to merge once C451 is answered.** C447,
+  C448 and C449 are Fixed, C450 is Accepted. C451 is new, low, with a two-line fix that I tried.
 - Verdict of the first look (a2800009): **not ready**. C447 loses a save of the player's own, so it comes before the merge. C448 and C449 are in the
   option's own promise and should be fixed too. C450 is small.
 
@@ -115,6 +116,24 @@ not take its name (too long for the box?). Download it, then upload it under a s
 screen opens it too." Read in the code, not run with your name.
 
 **Accepted.** The message is there (`play.js`, code 6), with the sentence about Restore Saved Game, which opens the file.
+
+## C451 (low): a save deleted while it goes up to the cloud comes back
+
+0f64f338, `web/saves.js`, the Delete of Saved games. `inCloud` is read when the player clicks Delete and used when they answer. The browser's own question
+stopped the page meanwhile; the new box does not, so the cloud sync goes on behind it. A save made a moment ago is "Saving…" at the click and "In the cloud"
+at the answer: Delete then takes it from this browser only, and the next sync brings it back.
+
+Run (the stand-in site of `cloud-check.mjs`, the upload held until the box was open): the row said "In the cloud" behind the box. After Delete, "Leeds.sav" was gone here and still in
+the cloud; 75 seconds later it was here again. Nothing is lost, but a deleted save returns, and the question did not name the cloud.
+
+On main the same happens when the player answers the browser's question while the row says "Saving…" (run too: it came back). So it is not new, but the box makes
+the time for it as long as the player reads.
+
+Fix, tried in the same run: read the state again at the delete, in `remove`: `const { inCloud, others } = backup ? {} : about(x);`. The save then goes from both
+and stays away. Better still, also wait for an upload that is on its way (`status` 'up') before the delete: that closes the case of main as well.
+
+The rest of 0f64f338 holds: the tick is off, Escape and Cancel delete nothing, a save the player named "(auto)" is not offered, and a save with no auto file has the
+browser's own question as before (`settings-check.mjs`, all ok here).
 
 ## What can a player no longer see or do?
 
