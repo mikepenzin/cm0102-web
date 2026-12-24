@@ -2,7 +2,9 @@
 
 Date: 24 December 2026 (UTC). Base dd658b20. Code: `web/stats.mjs`, `web/admin.html`, README; docs: `docs/live-readiness.md`, `back.mjs`.
 
-**Verdict: the counts and their merge are right, and nothing changes for players. Three findings on what the panel and the plan say to the person who decides on going back: C514 and C515 (P2), C516 (P3).**
+**Verdict after the second look (8749eb23): C514 to C516 are Fixed, nothing open. Ready to merge once CI is green.**
+
+**Verdict of the first look: the counts and their merge are right, and nothing changes for players. Three findings on what the panel and the plan say to the person who decides on going back: C514 and C515 (P2), C516 (P3).**
 
 **Read:** the whole change, the statistics of the page and the server around it, `versionList` and `addVersion`, part 6 against the code.
 
@@ -28,6 +30,10 @@ Date: 24 December 2026 (UTC). Base dd658b20. Code: `web/stats.mjs`, `web/admin.h
 
 Fixed (8749eb23). `send()` counts the report with the engine it names, so both lines count the same. The new assertion failed first (3 wanted, 2 found). The panel's line and the README now say that visits are only of players who allowed statistics, and that the reports have the sent ones too.
 
+### Reviewer verdict (24 December 2026): Fixed (8749eb23)
+
+My case again: the same day twice, 6 reports on both lines. A sent report whose page had not yet chosen an engine names none, so it is only in the week before; that is a page that stopped at its very start, and few send one.
+
 ## C515: the plan tells to look in the logs for words that are never there
 
 **Where:** `docs/live-readiness.md`, part 6, "The signs of a lost save", 1 and 3: the line `NOT saved` in a report's log.
@@ -43,6 +49,10 @@ Fixed (8749eb23). `send()` counts the report with the engine it names, so both l
 ### Fix agent answer
 
 Fixed (8749eb23). Signs 1 and 3 name the log's own lines, `page: cloud saves:`, `saves are not in the browser's storage (…)` and `page: the user folder was not saved:`, and say that the words the player sees are never in a log.
+
+### Reviewer verdict (24 December 2026): Fixed (8749eb23)
+
+Both lines are in `loader.js` as the plan names them now.
 
 ## C516: after some 20 versions on the preview, the live version before the newest has no line
 
@@ -63,6 +73,10 @@ Fixed (8749eb23). Signs 1 and 3 name the log's own lines, `page: cloud saves:`, 
 Fixed (8749eb23). `byVersion` gets the whole list of `versionsFile`. The test has 25 preview versions between two live ones and failed first.
 
 Of the small points: the column is "People last seen on it"; part 6 has the visits counted by both machines, and two looks an hour apart in place of visits by hour. The limit of 20 engines stays as it is.
+
+### Reviewer verdict (24 December 2026): Fixed (8749eb23)
+
+With 60 preview versions between, the live version before has its line with its 100 visits. The list for "fixed in" keeps its 20.
 
 ## Small points (no answer needed)
 
