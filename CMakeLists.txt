@@ -841,7 +841,8 @@ if(NOT WIN32)
     add_test(NAME season_stage_past_count COMMAND season_stage_past_count_test)
     # The English names of the nations are forgotten before and after a data load (C228). season_comps.c names every
     # competition of the season code, so what the test does not reach stays unresolved.
-    add_executable(season_lng_load_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
+    add_executable(season_lng_load_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
         src/recomp_rt/win/season_comps.c)
     target_include_directories(season_lng_load_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     target_link_options(season_lng_load_test PRIVATE
@@ -877,7 +878,8 @@ if(NOT WIN32)
     add_test(NAME season_club_editions COMMAND season_club_editions_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
     set_tests_properties(season_club_editions PROPERTIES FIXTURES_REQUIRED rules_table)
     # The whole season part of a save (0.6.1 items 4 and 10): its write keeps inside its size.
-    add_executable(season_part_test tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
+    add_executable(season_part_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
         src/recomp_rt/win/season_change.c src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_years.c
         src/recomp_rt/win/season_stage_plan.c src/recomp_rt/win/season_tie_legs.c
         src/recomp_rt/win/caps_wide.c src/recomp_rt/win/season_intl_marks.c
