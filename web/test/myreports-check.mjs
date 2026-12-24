@@ -109,7 +109,8 @@ try {
   check('signed out: the account\'s reports are gone', !/A fixed one/.test(await text(p)), await text(p));
 
   // Open to everyone: a browser's own, without a badge.
-  check('opened to everyone', (await admin('early', 'PUT', { key: 'my-reports', day: null })).ok);
+  const { legends, everyone } = (await (await admin('early', 'GET')).json()).features.find((f) => f.key === 'my-reports');
+  check('opened to everyone', (await admin('early', 'PUT', { key: 'my-reports', day: null, was: { legends, everyone } })).ok);
   await again(guest);
   await openHelp(guest);
   await guest.waitForSelector('#help-myreports li');
