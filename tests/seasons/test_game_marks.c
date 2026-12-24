@@ -59,6 +59,10 @@ int main(void)
     CHECK(game_marks_read("x") == -1 && !game_marks_part_needed());
     part_size = 12;
     game_marks_new_game(1);                                     /* no Scottish League Two in the game: no mark, no part */
+    game_marks_add(GAME_MARK_TUR_LEAGUE_PHASE);       /* a rule that a game in play takes: beside its other marks */
+    CHECK(game_mark(GAME_MARK_SCO_PYRAMID) && game_mark(GAME_MARK_TUR_LEAGUE_PHASE) && !game_mark(GAME_MARK_GRE_LEAGUE_PHASE));
+    game_marks_drop(GAME_MARK_TUR_LEAGUE_PHASE);
+    CHECK(game_mark(GAME_MARK_SCO_PYRAMID) && !game_mark(GAME_MARK_TUR_LEAGUE_PHASE));
     game_marks_drop(GAME_MARK_SCO_PYRAMID);
     CHECK(!game_mark(GAME_MARK_SCO_PYRAMID) && !game_marks_part_needed());
     have = 0;                                                   /* a game made before the marks */
