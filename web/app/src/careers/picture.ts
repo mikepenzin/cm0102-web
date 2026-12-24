@@ -2,21 +2,26 @@
 import { Component, ElementRef, type OnDestroy, afterNextRender, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { PAGE } from '../page';
 import { language, t } from '../texts';
-import { fetchTrophies, forPicture } from './trophies';
+import { Loading } from '../loading';
+import { awaited, forPicture } from './trophies';
 import type { Career, Share } from './types';
 
 @Component({
   selector: 'cd-picture',
+  imports: [Loading],
   styleUrl: './careers.scss',
   template: `
     <div class="back">
       <h3 class="big" tabindex="-1" #name data-raw [title]="career().name">{{ career().name }}</h3>
       <button type="button" class="link" (click)="back.emit()">{{ t('← Career') }}</button>
     </div>
-    <canvas #canvas width="1200" height="675" role="img" [attr.aria-label]="text()" data-raw></canvas>
+    <div class="drawing" [attr.aria-busy]="coming() || null">
+      <canvas #canvas width="1200" height="675" role="img" [attr.aria-label]="text()" data-raw></canvas>
+      @if (coming()) { <cm-loading /> }
+    </div>
     <div class="row share">
-      <button type="button" class="primary" [attr.aria-disabled]="busy()" (click)="send()">{{ t('Share') }}</button>
-      <button type="button" (click)="save()">{{ t('Save picture') }}</button>
+      <button type="button" class="primary" [attr.aria-disabled]="busy() || coming()" (click)="send()">{{ t('Share') }}</button>
+      <button type="button" [attr.aria-disabled]="coming()" (click)="save()">{{ t('Save picture') }}</button>
       <button type="button" (click)="copy()">{{ t('Copy text') }}</button>
     </div>
     <p class="small post">{{ text() }}</p>
@@ -30,6 +35,7 @@ export class Picture implements OnDestroy {
 
   protected readonly t = t;
   protected readonly busy = signal(false);
+  protected readonly coming = awaited;          // the trophies' pictures: drawn once, with them, and not sent or kept before
   private readonly linked = signal(0);
   private readonly page = inject(PAGE);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -41,9 +47,8 @@ export class Picture implements OnDestroy {
 
   constructor() {
     const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    afterRenderEffect(() => { language(); this.share().draw(this.canvas().nativeElement, this.career(), this.art()); });
+    afterRenderEffect(() => { language(); if (!this.coming()) this.share().draw(this.canvas().nativeElement, this.career(), this.art()); });
     afterNextRender(() => {
-      fetchTrophies();
       el.closest('.dlg-body')?.scrollTo?.(0, 0);
       this.name().nativeElement.focus({ preventScroll: true });
     });
@@ -52,7 +57,7 @@ export class Picture implements OnDestroy {
 
   // Its own link is for this picture alone: another version, a cup put right, another language or a closed screen does not take it.
   protected async send(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.coming()) return;
     const career = this.career(), art = this.art(), key = this.share().key(career, art);
     this.busy.set(true);
     try {
@@ -60,6 +65,7 @@ export class Picture implements OnDestroy {
     } catch (err) { this.page.log(`page: career share: ${(err as Error)?.message}`); } finally { this.busy.set(false); }
   }
   protected async save(): Promise<void> {
+    if (this.coming()) return;
     try { await this.share().save(this.career(), this.art()); } catch (err) { this.page.log(`page: career picture: ${(err as Error)?.message}`); }
   }
   protected async copy(): Promise<void> {

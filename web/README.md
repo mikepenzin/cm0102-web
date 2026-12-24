@@ -1349,7 +1349,7 @@ the club and its neighbours, the bottom three), the top scorer, the player of th
 rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
 record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
 running one. The trophies won are pictures, as in Careers (`trophyart.js`, below), a tap or the mouse shows a name (`app/src/tips.ts`;
-the owner's wish, 22 and 23 December 2026: pictures in place of the names in words); without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
+the owner's wish, 22 and 23 December 2026: pictures in place of the names in words); while they are on their way their places, without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
 large letters, it has a line of its own (`review.scss`, `.rv-table`). **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
@@ -1449,8 +1449,10 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 - **The trophies** are pictures (`web/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
   plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
   by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
-  nothing. It is a file of its own, fetched when first needed (`review.js` `trophyArt`, in Careers `trophies.ts`); without it the names are there in
-  words. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  nothing. It is a file of its own, asked for at the press that opens Careers or a Season review (`review.js` `artOnItsWay`,
+  `app/src/trophies.ts`). While it is on its way each trophy has its place, in its size and with its name, and after 300 ms one
+  sign for all of them (`app/src/loading.ts`, `<cm-loading>`: any screen's sign that something is coming); the names in words
+  are only for a file that can't be had (the owner, 24 December 2026: the loading is not to be seen; `test/loading-check.mjs`). `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
   every season); what a career won comes from the diary (`won`). `app/src/tips.ts` is the bubble with the name: it goes by the press,
   not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
@@ -3656,6 +3658,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:
   `test/unavailable.test.js` (the reader), `app/src/hub/hub-unavailable.spec.ts` (the screen).
+- `NODE_PATH=$(npm root -g) node web/test/loading-check.mjs` (after `node web/build-app.mjs --check`): the trophies' pictures two
+  seconds late, in Careers, a career, its picture to share and Season review, on a laptop and a phone: no frame has the words,
+  nothing moves when they come, one sign after 300 ms; with the file failing, the words, and at the next opening another try.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career

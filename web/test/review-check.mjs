@@ -562,14 +562,15 @@ try {
       await lp.waitForSelector('#review .rv-facts');
     };
     await season();
-    const words = await lp.locator('#review .rv-trophies').innerText();
+    // Its place, with its name, and no words (loading-check.mjs has every frame of it).
+    const waits = await lp.locator('#review .rv-trophies').evaluate((e) => `${e.getAttribute('aria-busy')} ${e.querySelector('.rv-cup')?.getAttribute('aria-label')} ${e.innerText.trim()}`.trim());
     await lp.click('#review-close');
     await lp.waitForSelector('#review', { state: 'hidden' });
     const came = lp.waitForResponse('**/trophyart.js');
     release();
     await came;
     await lp.waitForTimeout(500);
-    check('the pictures come after the review was closed: no page errors', words === 'Serie A' && errors.length === 0, `${words} | ${errors.join(' | ')}`);
+    check('the pictures come after the review was closed: no page errors', waits === 'true Champions: Serie A' && errors.length === 0, `${waits} | ${errors.join(' | ')}`);
     await season();
     check('and they are there when it is opened again', (await lp.locator('#review .rv-cup').count()) === 1 && errors.length === 0, errors.join(' | '));
     await c.close();

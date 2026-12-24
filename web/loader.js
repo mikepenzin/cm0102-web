@@ -19,7 +19,7 @@ import { createHub } from './hub.js';
 import { createSquadBook } from './squadbook.js';
 import './unavailable.js';                            // read by Squad Hub's tab Planner (web/app/src/hub/): of this release
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
-import { mountReview } from './review.js';
+import { artOnItsWay, mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
 import { mountUserFiles } from './userfiles.js';
@@ -887,7 +887,11 @@ async function openShortcut(player) {
   $('continue-go').onclick = () => { $('continue').close(); player.play(last.name); };
   openModal($('continue'));
 }
-openCareers = () => { if (careersPart && !$('careers').querySelector('.cm-app')) appScreens.open('careers', { host: $('careers') }); };
+openCareers = () => {
+  if (!careersPart || $('careers').querySelector('.cm-app')) return;
+  artOnItsWay(featureAccess('career-diary'));
+  appScreens.open('careers', { host: $('careers') });
+};
 closeCareers = () => appScreens.close($('careers'));
 // Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in
 // this browser; with neither the diary stays shut: a player who is signed in must not find a second one.
