@@ -135,3 +135,12 @@ Fixed in `d5bf5494`, by your first way: no way round is asked of the player.
 The unit tests for the page (62) and the Python tools (74) pass. The author's browser check was read, not run; CI is green on this head. One new save (the 13 countries of November 2005) was played on for 280 days, past the season change to 27 August 2006, and saved: no box, and the leagues of England, Scotland, Germany, Holland and Spain that I looked at stand in 2006/07. Not run: Safari and phones (not offered there), adding to a career past its first season (the author measured fourteen).
 
 What a player can no longer see or do: nothing. The old save is only read.
+
+## Short look at `b2e66d47` (and `a85f0cd8` of claude/add-leagues-career)
+
+**READY, both. No findings.** CI green on `b2e66d47`; none shown for `a85f0cd8`.
+
+- `d5bf5494` to `b2e66d47`: main merged in; the list of months, its results file, two tests and the document. No page code. `proven.py --check` ok: the list is what the results give. Open now: 2001 to 2003 and July to December 2014, less the months with a fault. A closed month is refused before any work, with the sentence that names it.
+- `a85f0cd8`: a supercup left out counts as no fault only when the log has the line "one club won both titles" for the same cup and the same year (the text the engine writes, `season_new_cups.c` 617); the test covers another year and no such line. The changes in `monkey.c` are reached only with `RECOMP_MONKEY`. `npm test` passes at this head.
+
+What a player can no longer see or do: nothing, as nobody has the feature yet.
