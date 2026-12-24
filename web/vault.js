@@ -32,6 +32,7 @@
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
+import { whyNot } from './notkept.js';
 import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
 
 export const VAULT_DB = 'cm0102-vault';
@@ -279,6 +280,17 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       await dropParts(id).catch(() => {});
       throw e;
     } finally { writing.delete(id); }
+  }
+
+  // Whether the storage is out of room now: it refuses one more part, and says that it is for room (navigator.storage.estimate
+  // does not know a full disk: it told of 1 GB left with 0 bytes free, Chromium, 24 December 2026).
+  async function noRoom() {
+    const id = newPartsId();
+    writing.add(id);
+    try { await put(partKey(id, 0), { part: true, blob: new Blob([new Uint8Array(PIECE)]) }); return false; } catch (e) { return whyNot(e) === 'full'; } finally {
+      await dropParts(id).catch(() => {});
+      writing.delete(id);
+    }
   }
 
   // The parts that no record names go: of a version replaced, of a file removed, of one that did not fit.
@@ -941,7 +953,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     stop,
     set active(on) { active = Boolean(on); },
     open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
-    openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget, retry,
+    openForGame, readForGame, settle, adopt, adoptStream, noRoom, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
     held: () => [...managed].filter((n) => n.vault === 'in').length,

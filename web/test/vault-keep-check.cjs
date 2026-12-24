@@ -287,6 +287,22 @@ const WHICH = process.env.BROWSER || 'chromium';
       out.push(await v.round(true), await next(), v.vault.hasOlder?.(X), [...held.values()].reduce((a, b) => a + b, 0) >> 20);
       return out;
     }), ['ok', 1, 'QuotaExceededError', 1, 'QuotaExceededError', 1, true, 25, 'ok', { 'X.sav': 2 }, false, 11]);
+
+    // account.js downInstead asks this before the older save goes: only a real lack of room may cost it.
+    check('noRoom: no while there is room and for another failure, yes when full; what it tried with goes', await run(async () => {
+      room(1000);
+      const v = await visit(), out = [], used = () => [...held.values()].reduce((a, b) => a + b, 0);
+      v.FS.writeFile('/user/X.sav', save(1, 10)); await v.round(true);
+      const before = used();
+      out.push(await v.vault.noRoom(), used() === before);
+      room(12); out.push(await v.vault.noRoom(), used() === before);
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = () => { throw new DOMException('Unable to store record in object store', 'UnknownError'); };
+      out.push(await v.vault.noRoom());
+      IDBObjectStore.prototype.put = put;
+      out.push((await next())['X.sav']);
+      return out;
+    }), [false, true, true, true, false, 1]);
   } finally {
     server.close();
   }

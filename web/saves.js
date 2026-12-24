@@ -13,6 +13,7 @@ import { sortUpload } from './upload.js';
 import { TACTICS_DIR, listTactics, tacticName } from './tactics.js';
 import { KINDS, listUserFiles, userFileName } from './userfiles.js';
 import { isAway } from './vault.js';
+import { whyNot } from './notkept.js';
 import { plainName, plainSave } from './pcsave.js';
 
 export const SAVE_DIR = '/user';
@@ -430,6 +431,10 @@ export async function storedFirst(FS, path) {
 
 // Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
 export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
+// Whether the browser's storage has no room, after it did not take a file (err): the error says so, or the storage does when asked.
+export async function outOfRoom(err) {
+  return whyNot(err) === 'full' || Boolean(vaultRef?.active && await vaultRef.noRoom?.().catch(() => false));
+}
 // A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
 export async function dropSave(FS, path) {
   FS.unlink(path);

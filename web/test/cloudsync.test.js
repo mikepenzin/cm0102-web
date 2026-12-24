@@ -410,7 +410,7 @@ test('the next start has no room for the cloud\'s newer version beside the older
   const { FS, v1, v2, sync, lines } = visit2(), dropped = [];
   const exists = (p) => { try { FS.stat(p); return true; } catch { return false; } };
   // A storage with room for one version of Career.sav.
-  useVault({ active: true, stores: () => true, dropped: (p) => dropped.push(p), persist: async () => ({}), older: async () => null,
+  useVault({ active: true, stores: () => true, dropped: (p) => dropped.push(p), persist: async () => ({}), older: async () => null, noRoom: async () => true,
     adoptStream: async (path, stream, mtime) => {
       const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
       if (exists(path)) throw new DOMException('Failed to write blobs (IOError)', 'DataError');
@@ -494,3 +494,47 @@ test('the note itself was not stored, and there is no room: the newer one in the
     assert.ok(exists('/user/Career.sav'));
   } finally { useVault(null); }
 });
+
+// Only a lack of room may cost the older version here: any other failure of the browser's storage may pass, or may hit the
+// next try as well, and the browser then had neither (an outside review, 24 December 2026).
+const cut = async (error, { noRoom } = {}) => {
+  const { FS, v1, v2, sync, lines, saves } = visit2(), dropped = [];
+  let broken = true;
+  const now = () => { try { return [...FS.readFile('/user/Career.sav')]; } catch { return null; } };
+  useVault({ active: true, stores: () => true, dropped: (p) => dropped.push(p), persist: async () => ({}), older: async () => null, ...(noRoom ? { noRoom } : {}),
+    adoptStream: async (path, stream, mtime) => {
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (broken && path.endsWith('Career.sav') && !dropped.length) throw error;
+      FS.writeFile(path, bytes); FS.utime(path, mtime, mtime);
+      return null;
+    } });
+  try {
+    const jobs = await sync.run({ replace: true }), after = now();
+    broken = false;
+    const next = await sync.run({ replace: true });
+    return { dropped, failed: jobs.failed, stays: JSON.stringify(after) === JSON.stringify([...v1]), came: JSON.stringify(now()) === JSON.stringify([...v2]), next: next.map((j) => j.do), older: saves()['Career.sav'].older, lines };
+  } finally { useVault(null); }
+};
+for (const [what, error, more] of [
+  ['an UnknownError of IndexedDB', new DOMException('Internal error committing transaction.', 'UnknownError')],
+  ['a connection that closed', new DOMException('The database connection is closing.', 'InvalidStateError')],
+  ['a Blob that was not written, with room for one', new DOMException('Failed to write blobs (IOError)', 'DataError'), { noRoom: async () => false }],
+  ['a Blob that was not written, and the question fails too', new DOMException('Failed to write blobs (IOError)', 'DataError'), { noRoom: async () => { throw new Error('closed'); } }],
+]) test(`the cloud's newer version is cut by ${what}: the older one here stays, and the next sync brings the newer`, async () => {
+  const r = await cut(error, more);
+  assert.deepEqual([r.dropped, r.failed, r.stays], [[], ['Career.sav'], true], r.lines.join('\n'));
+  assert.deepEqual([r.next, r.came, r.older], [['down'], true, undefined]);
+});
+for (const [what, error, more] of [
+  ['QuotaExceededError', new DOMException('', 'QuotaExceededError')],
+  ['it as the cause of another error', Object.assign(new Error('not stored'), { cause: new DOMException('', 'QuotaExceededError') })],
+  ['it in the message of another error', new Error('AbortError: QuotaExceededError')],
+  ['Chromium\'s connection closed by a full disk', new DOMException('Connection is closing because of: IO error: 000003.log: FILE_ERROR_NO_SPACE (ChromeMethodBFE: 3::WritableFileAppend::8)', 'UnknownError')],
+  ['a nameless failure of the storage (Safari), which has no room for a part either', new DOMException('Unable to store record in object store', 'UnknownError'), { noRoom: async () => true }],
+]) test(`no room for the cloud's newer version (${what}): the older one goes, and the newer comes`, async () => {
+  const r = await cut(error, more);
+  assert.deepEqual([r.dropped, r.failed, r.came], [['/user/Career.sav'], [], true], r.lines.join('\n'));
+});
+
+// The save as it was when the player pressed Remove (or Delete) is the one that was removed. A version that the game wrote
+// while the cloud's answer was on its way was marked removed as well, and never went up.

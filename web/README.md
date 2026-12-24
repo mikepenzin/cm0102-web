@@ -328,7 +328,10 @@ before the tab is left; once it is stored the page says so. With Cloud Saves the
 memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
-the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). A save
+the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
+after any other failure of the storage the older one stays and the next sync tries again. The error decides (`whyNot`), or, as
+a full disk also comes as an `UnknownError` or a `DataError` (Chromium, measured; Safari gives its `QuotaExceededError` for the
+site's quota alone), whether the storage refuses one more part for room (`outOfRoom`, the vault's `noRoom`). A save
 played on from the older one (no connection at the start) is kept beside the cloud's, as "… (other device)" (C295). A save
 that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
 after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab is hidden: at every round, a full disk was written about 45 GB an hour
