@@ -88,7 +88,8 @@ It prints `game files: 764 (461 MB)`, `every SHA-256 matches the clean files`, t
 http://127.0.0.1:8080 in Chrome`. Open that address in Chrome and press Start the game. The first start loads about
 460 MB of game files into the browser (seconds from your own computer; later starts read them from the browser), the
 browser compiles the engine, and the game starts as on the desktop: the settings screen of a first start, then Setup
-Game.
+Game. One default differs from the desktop: Database is Normal, not Minimum (`src/recomp_rt/win/first_database.c`,
+`docs/research/2026-12-24-first-start-database.md`: why, and what it costs). A size that `game.cfg` holds stays.
 
 ## Other systems
 

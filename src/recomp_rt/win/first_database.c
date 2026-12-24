@@ -4,8 +4,8 @@
  * os_get_cpu_speed_class 0x7a1750 for the speed: that loads cpuinf32.dll, which the game does not ship, and
  * without it takes 150 MHz (0x7a17c4), the slowest class, 2 (200 MHz or less, 0x7a17fd). The slowest class, or less than
  * 63 MB of memory (0x5d7bdc), gets Database: Minimum (bit 2, 0x5d7be5); every other PC gets Normal (bit 1, 0x5d7be1). So
- * each first start here had Minimum, whatever the device, and players missed players (the owner's decision, see
- * docs/research/2026-12-24-first-start-database.md).
+ * each first start here had Minimum, whatever the device, and players missed players. Why, and what it costs:
+ * docs/research/2026-12-24-first-start-database.md.
  *
  * The wrap changes the size alone, the low 3 bits (the bits that create_game 0x828110 gives to the trims of a new game,
  * 0x828376..0x828395). The other defaults that go by the speed (0x10000, 0x80000) stay. The defaults have two callers:
