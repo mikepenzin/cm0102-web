@@ -873,7 +873,8 @@ if(NOT WIN32)
     add_test(NAME season_euro_pool COMMAND season_euro_pool_test)
     # The English names of the nations are forgotten before and after a data load (C228). season_comps.c names every
     # competition of the season code, so what the test does not reach stays unresolved.
-    add_executable(season_lng_load_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
+    add_executable(season_lng_load_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
         src/recomp_rt/win/season_comps.c)
     target_include_directories(season_lng_load_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     target_link_options(season_lng_load_test PRIVATE
@@ -905,7 +906,8 @@ if(NOT WIN32)
     add_test(NAME season_english COMMAND season_english_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
     # A league's dates at the end of the heap (usa_mls..cpp 95 in a new game). Not position independent: with symbols
     # left unresolved some loaders refuse the other form ("unexpected PLT reloc type").
-    add_executable(season_dates_at_top_test tests/seasons/test_season_dates_at_top.c src/recomp_rt/win/season_sizes.c
+    add_executable(season_dates_at_top_test tests/recomp/season_english_stub.c
+        tests/seasons/test_season_dates_at_top.c src/recomp_rt/win/season_sizes.c
         src/recomp_rt/win/season_template.c)
     target_include_directories(season_dates_at_top_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     target_link_options(season_dates_at_top_test PRIVATE
@@ -923,7 +925,8 @@ if(NOT WIN32)
         src/recomp_rt/win/season_sco_pyramid_plan.c)
     target_include_directories(season_sco_pyramid_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_sco_pyramid COMMAND season_sco_pyramid_test)
-    add_executable(season_sco_pyramid_game_test tests/recomp/heap_top_stub.c tests/seasons/test_season_sco_pyramid_game.c
+    add_executable(season_sco_pyramid_game_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_sco_pyramid_game.c
         src/recomp_rt/win/season_sco_pyramid.c src/recomp_rt/win/season_sco_pyramid_plan.c)
     target_include_directories(season_sco_pyramid_game_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_sco_pyramid_game COMMAND season_sco_pyramid_game_test)
@@ -931,12 +934,14 @@ if(NOT WIN32)
     target_include_directories(game_marks_test PRIVATE src/recomp_rt/win)
     add_test(NAME game_marks COMMAND game_marks_test)
     # The club moves leave no class and no cup short (ire_prm..cpp 82, bel_third..cpp 758, por_cup..cpp 74).
-    add_executable(season_clubs_short_test tests/seasons/test_season_clubs_short.c src/recomp_rt/win/season_clubs.c
+    add_executable(season_clubs_short_test tests/recomp/season_english_stub.c
+        tests/seasons/test_season_clubs_short.c src/recomp_rt/win/season_clubs.c
         src/recomp_rt/win/season_club_names_table.c)
     target_include_directories(season_clubs_short_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_clubs_short COMMAND season_clubs_short_test)
     # The whole season part of a save (0.6.1 items 4 and 10): its write keeps inside its size.
-    add_executable(season_part_test tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
+    add_executable(season_part_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
         src/recomp_rt/win/season_change.c src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_years.c
         src/recomp_rt/win/season_stage_plan.c src/recomp_rt/win/season_tie_legs.c
         src/recomp_rt/win/caps_wide.c src/recomp_rt/win/season_table_view.c src/recomp_rt/win/season_intl_marks.c
