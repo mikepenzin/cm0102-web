@@ -28,16 +28,17 @@ const site = await startDemoSite({ appDir, movedScreens: ['sample'], features: [
 // An address of the site for one part of the check, with what goes wrong there: gone (addresses that give 404, as a file
 // of the release before after a deploy), release (the server has gone to that one), changed (with other screens: the same
 // ones under other names), gameFile (one game file has another version there), down (no connection),
+// held (a promise: the screens' files wait for it; not by Playwright's route, which turns the browser's cache off),
 // packed (a Map: the address of a script -> its bytes in brotli, which the site has from web/deploy/stage.mjs).
 const hashes = new RegExp(appIn(appDir).files.map((f) => /-([\w-]{8})\.js$/.exec(f)[1]).join('|'), 'g');
 const otherNames = (text) => text.replace(hashes, (h) => [...h].reverse().join(''));     // and back again
 const mirrored = new RegExp(appIn(appDir).files.map((f) => otherNames(f)).join('|').replaceAll('.', '\\.'));
 export async function front() {
-  const at = { gone: null, release: null, changed: false, gameFile: false, down: false, packed: null, asked: [] };
-  const server = createServer((req, res) => {
+  const at = { held: null, gone: null, release: null, changed: false, gameFile: false, down: false, packed: null, asked: [] };
+  const server = createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     if (at.down) { res.destroy(); return; }
-    if (path.startsWith('/app/')) at.asked.push([path, Date.now()]);
+    if (path.startsWith('/app/')) { at.asked.push([path, Date.now()]); await at.held; }
     if (at.gone?.test(path)) { res.writeHead(404, { 'cache-control': 'no-cache' }); res.end('not found'); return; }
     if (at.packed?.has(path)) {
       res.writeHead(200, { 'content-type': 'text/javascript', 'content-encoding': 'br', 'cache-control': 'public, max-age=31536000, immutable' });
@@ -61,7 +62,8 @@ export async function front() {
       }, () => res.destroy());
       return;
     }
-    const up = request(site.BASE + req.url, { method: req.method, headers: { ...req.headers, ...(path === '/' ? { 'accept-encoding': 'identity' } : {}) } }, (r) => {
+    // A connection of its own: one kept from before may be closed by the site just now, and the browser would ask a second time.
+    const up = request(site.BASE + req.url, { agent: false, method: req.method, headers: { ...req.headers, ...(path === '/' ? { 'accept-encoding': 'identity' } : {}) } }, (r) => {
       if (path !== '/') { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
       const parts = [];
       r.on('data', (d) => parts.push(d)).on('end', () => {

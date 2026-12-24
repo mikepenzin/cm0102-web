@@ -2,18 +2,26 @@
 // page.hub itself (types.ts). A tab lives within one open file, so file() stays the same as long as it is there.
 import { Injectable, inject, signal } from '@angular/core';
 import { PAGE } from '../page';
+import type { PlayerForm } from './player-types';
 import type { HubManager, HubPart, OpenFile, SaveGame, Told } from './types';
 
 @Injectable({ providedIn: 'root' })
 export class Hub {
   readonly part: HubPart = inject(PAGE).hub;
-  private readonly told = { file: signal(0), changes: signal(0), managers: signal(0), players: signal(0), player: signal(0), said: signal(0) };
+  private readonly told = { file: signal(0), changes: signal(0), managers: signal(0), players: signal(0), player: signal(0), clubs: signal(0), said: signal(0) };
 
   constructor() {
     this.part.on((what: Told) => this.told[what].update((n) => n + 1));
   }
 
   file(): OpenFile | null { this.told.file(); return this.part.file(); }
+
+  // The open file, for a tab, which is never without one.
+  open(): OpenFile {
+    const f = this.file();
+    if (!f) throw new Error('nothing is open in Squad Hub');
+    return f;
+  }
 
   // The open save; an error where none is, which a tab of a save never meets.
   save(): { name: string; model: SaveGame } {
@@ -30,5 +38,6 @@ export class Hub {
   asked(row: number): boolean { this.told.managers(); return this.part.asked(row); }
   canAsk(row: number): boolean { this.told.managers(); return this.part.canAsk(row); }
   player(): number | null { this.told.player(); return this.part.player(); }
+  form(): PlayerForm | null { this.told.player(); return this.part.form(); }
   playersWritten(): number { return this.told.players(); }                 // another number: a player was written
 }

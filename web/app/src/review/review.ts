@@ -3,6 +3,7 @@
 // Hub's head, or for one season from Careers. The save is only read. Its title, badge and Close are the page's (web/review.js).
 import { Component, DestroyRef, ElementRef, Injector, ViewEncapsulation, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { tips } from '../tips';
+import { Loading } from '../loading';
 import { Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { t } from '../texts';
@@ -15,7 +16,7 @@ import * as w from './words';
 
 @Component({
   selector: 'rv-review',
-  imports: [Locked, PictureView, SeasonView, Seasons],
+  imports: [Loading, Locked, PictureView, SeasonView, Seasons],
   encapsulation: ViewEncapsulation.None,
   styleUrl: './review.scss',
   template: `
@@ -31,7 +32,7 @@ import * as w from './words';
         <rv-seasons [career]="c" [file]="data().file" [managers]="managers()" [chosen]="manager()" (manager)="chosen.set($event)" (season)="open($event)" />
       }
     } @else {
-      <p class="small">{{ t('Reading the saved game…') }}</p>
+      <cm-loading>{{ t('Reading the saved game…') }}</cm-loading>
     }
   `,
 })

@@ -7,6 +7,7 @@ import { DATA_SET_FILES } from '../dataset.js';
 import { useVault } from '../saves.js';
 import { fakeDataSet, fakeSaveGame } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
+import { clubExe } from './ownclub-fake.mjs';
 
 const MANAGERS = [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Mike', second: 'Penzin' }], KLAUS = 3, MIKE = 4;
 async function make({ managers = MANAGERS, storage = null } = {}) {
@@ -229,6 +230,44 @@ test('with no file open nothing counts as a change; one file is one object; more
   hub.close();
   hub.change(1);
   assert.equal(hub.changes(), 0);
+});
+
+test('the data sets of the user folder: a new one is a copy of the game\'s data, a name taken or refused makes none, and one is deleted', async () => {
+  const { FS, hub } = await make(), files = fakeDataSet();
+  FS.rmdir = () => {};
+  for (const f of DATA_SET_FILES) FS.writeFile(`/game/Data/${f}`, (files.files ?? files)[f]);
+  const did = [], more = createHub({ FS, dir: '/user', sync() {}, log() {}, storage: null, onSetChange: (...x) => did.push(x), onOpen: async (...x) => did.push(x) });
+  assert.equal(hub.openDatabases, null);
+  assert.deepEqual(more.sets(), []);                                 // this memory lists no folders; editor-check has the list
+  await more.makeSet(' ');
+  assert.ok(more.said().bad && /Give/.test(more.said().text));
+  await more.makeSet(' Yours ');
+  assert.deepEqual(did, [['Yours', 'made'], ['set', 'Yours']]);
+  assert.equal(more.said().text, 'Yours is ready. Change players or add new ones, then save it.');
+  assert.deepEqual(Buffer.from(FS.readFile('/user/Databases/Yours/club.dat')), Buffer.from((files.files ?? files)['club.dat']));
+  // Another file opened while it is copied stays open; the set is there.
+  const late = more.makeSet('Late');
+  await more.openSet('Yours');
+  await late;
+  assert.deepEqual([did.at(-1), more.name], [['Late', 'made'], 'Yours']);
+  assert.equal(more.said().text, 'Late is ready: open it from the start of Squad Hub.');
+  more.close();
+  more.removeSet('Yours');
+  assert.deepEqual(did.at(-1), ['Yours', 'deleted']);
+  assert.throws(() => FS.readFile('/user/Databases/Yours/club.dat'));
+  FS.unlink('/game/Data/club.dat');
+  await more.makeSet('Theirs');
+  assert.equal(more.said().text, "The data set was not made: the game's data has no club.dat");
+});
+
+test('the names of the clubs the game looks for come from its program, and are asked again when it could not be read', async () => {
+  const { FS, hub, log } = await make();
+  assert.equal(await hub.keyClubs(), null);
+  assert.ok(/key clubs were not read/.test(log.at(-1)));
+  FS.writeFile('/game/cm0102.exe', new Uint8Array(clubExe()));
+  const keys = await hub.keyClubs();
+  assert.ok(keys.has('juventus'));
+  assert.equal(await hub.keyClubs(), keys);
 });
 
 // The browser's storage, whose write of a save ends when let() is called (a big save on a slow phone takes seconds).

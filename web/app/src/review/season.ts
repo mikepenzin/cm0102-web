@@ -18,7 +18,7 @@ import * as w from './words';
     @if (r.trophies.length) {
       <div class="rv-trophies" [attr.aria-busy]="(awaited() && won().length > 0) || null">
         @if (inPictures()) {
-          @for (x of cups(); track $index) { <button type="button" class="rv-cup" data-raw [attr.aria-label]="x.name" [attr.data-tip]="x.name"><img [src]="x.src" alt="">@if ($first && awaited()) { <cm-loading /> }</button> }
+          @for (x of cups(); track $index) { <button type="button" class="rv-cup" data-raw [attr.aria-label]="x.name" [attr.data-tip]="x.name"><img [src]="x.src" alt="">@if ($first && awaited()) { <cm-loading over /> }</button> }
         } @else {
           @for (x of won(); track $index) { <span class="rv-trophy" data-raw>{{ x.compName }}</span> }
         }

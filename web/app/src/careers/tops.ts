@@ -30,7 +30,7 @@ const FIRST = 4;
   host: { 'data-raw': '' },
   template: `
     @if (awaited()) {
-      @if (places().length) { <span class="tops" aria-busy="true">@for (x of places(); track x.id) { <span class="top">@if ($first && sign()) { <cm-loading /> }</span> }</span> }
+      @if (places().length) { <span class="tops" aria-busy="true">@for (x of places(); track x.id) { <span class="top">@if ($first && sign()) { <cm-loading over /> }</span> }</span> }
     } @else if (tops(); as l) {
       @if (l.length) {
         @if (plain()) { <span class="tops" role="img" [attr.aria-label]="said()">@for (x of l; track x.id) { <span class="top" [attr.data-tip]="w.times(x)"><ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: x }" /></span> }</span> }

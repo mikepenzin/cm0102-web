@@ -230,16 +230,16 @@ try {
     const signIn = await after.locator('[data-early-signin]').count().catch(() => 0);
     const locks = Object.fromEntries(await q.evaluate(() => window.__optionLocks));
     const all = 'off,on,knocks_20,every_knock';
-    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens a text that says
+    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens (info.js) a text that says
     // what each level pauses for and what a knock's strength of 20 is.
     const names = await sel.locator('option').evaluateAll((o) => o.map((x) => x.textContent)).catch(() => []);
     const tag = q.locator('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
     const tagThere = await tag.count();
     let infoText = '', infoShut = null;
     if (tagThere) {
-      infoShut = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').isHidden();
+      infoShut = !(await q.locator('#info-bubble').isVisible());
       await tag.click();
-      infoText = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').innerText().catch(() => '');
+      infoText = await q.locator('#info-bubble').innerText({ timeout: 3000 }).catch(() => '');
     }
     // No number a player must decode (the owner: the threshold stays inside the code); how often each level pauses.
     const infoOk = tagThere === 1 && infoShut === true && ["Game's own warnings", 'Bigger knocks', 'Every knock', 'About two or three times a match']
@@ -497,6 +497,14 @@ try {
     await q.keyboard.press('Escape');
     check(`${what}: Escape empties the search and goes back to the tab, with Settings open`, await q.inputValue('#settings-find') === '' && await q.locator('#account[open]').count() === 1
       && await q.isVisible('#settings-patches select[data-option="auto_save_own_file"]'));
+    // C364: a space is no word: the rows stay, with it and after it is deleted.
+    const rows = () => q.locator('#settings-game select[data-option], #settings-patches select[data-option]').count(), all = [await rows()];
+    await q.focus('#settings-find');
+    await q.keyboard.press('Space');
+    all.push(await rows());
+    await q.keyboard.press('Backspace');
+    all.push(await rows());
+    check(`${what}: a space in the search, and its deletion, leave every option where it is`, all[0] > 20 && all[1] === all[0] && all[2] === all[0], all.join(' '));
     // Auto Save's own file: the note, the info tag, and the game's Auto Save off (game.cfg: bit 0x2000 of the word at 4).
     const cfg = (on) => q.evaluate((o) => { const b = new Uint8Array(1024); b[5] = 0x52 & ~0x20 | (o ? 0x20 : 0); window.Module.FS.writeFile('/user/game.cfg', b); }, on);
     const own = '#settings-patches select[data-option="auto_save_own_file"]', warn = () => q.locator('#auto-save-off').count();
@@ -505,9 +513,41 @@ try {
     await q.selectOption(own, 'on');
     check(`${what}: on while the game's Auto Save is off: the row says so`, before === 0 && await warn() === 1 && /The game's Auto Save is off/.test(await q.textContent('#auto-save-off')));
     await q.click('button[data-info="auto_save_own_file"]');
-    const info = (await q.textContent('[data-info-text="auto_save_own_file"]')).replace(/\s+/g, ' ');
+    const info = (await q.locator('#info-bubble').innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ');
     check(`${what}: the info tag says what Auto Save is, off, on, and where the file stays`, ['It does nothing until you choose how often', 'Off: Auto Save saves over your own save', '"<name> (auto)"', 'does not go to your account'].every((x) => info.includes(x)) && !(await wide()), info);
     if (SHOTS) { await q.locator(own).scrollIntoViewIfNeeded(); await shot(q, `auto-save-info-${what.replace(/\W/g, '-')}`); }
+    // The same bubble at a row that the search found, in one box for both tabs; it closes when the search draws again, also with the row still
+    // there and when nothing is found, and Escape closes it before the search and Settings.
+    const bubble = () => q.locator('#info-bubble').isVisible(), tagged = '#settings-game button[data-info="auto_save_own_file"]';
+    const away = () => q.mouse.move(2, 2);          // a mouse left where the new row's ⓘ comes opens it again, as it should
+    await away();
+    await q.fill('#settings-find', 'auto save');
+    check(`${what}: the search draws again: the open bubble closes`, !(await bubble()));
+    for (const [then, why] of [['auto save keeps', 'the row still found'], ['zzz', 'nothing found']]) {
+      await q.fill('#settings-find', 'auto save');
+      await q.click(tagged);
+      const opened = await bubble() && /On is the safer choice/.test(await q.innerText('#info-bubble')) && await q.locator('#auto-save-off').isVisible();
+      await away();
+      await q.evaluate((v) => { const f = document.querySelector('#settings-find'); f.value = v; f.dispatchEvent(new Event('input')); }, then);      // no press outside, which closes it too
+      check(`${what}: a found row has the bubble and its line; it closes with the next search (${why})`, opened && !(await bubble()));
+    }
+    await q.fill('#settings-find', 'auto save');
+    await q.click(tagged);
+    await q.keyboard.press('Escape');
+    const first = [await bubble(), await q.inputValue('#settings-find'), await q.locator('#account[open]').count()];
+    await q.focus('#settings-find');
+    await q.keyboard.press('Escape');
+    check(`${what}: Escape closes the bubble, then empties the search, with Settings open`, JSON.stringify(first) === '[false,"auto save",1]' && await q.inputValue('#settings-find') === '' && await q.locator('#account[open]').count() === 1, JSON.stringify(first));
+    // The same with the bubble opened by a mouse over the ⓘ while the search has the focus.
+    await q.fill('#settings-find', 'auto save');
+    await q.hover(tagged);
+    const over = [await bubble()];
+    await q.keyboard.press('Escape');
+    over.push(await bubble(), await q.inputValue('#settings-find'));
+    await q.keyboard.press('Escape');
+    over.push(await q.inputValue('#settings-find'), await q.locator('#account[open]').count());
+    check(`${what}: Escape in the search closes a bubble under the mouse first, then empties the search`, JSON.stringify(over) === '[true,false,"auto save","",1]', JSON.stringify(over));
+    await away();
     await cfg(true);
     await q.click('#settings-tab-options');
     await q.click('#settings-tab-patches');

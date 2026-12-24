@@ -11,6 +11,7 @@ import { band } from '/playerwords.js';
 export class Form {
   private readonly part = inject(Hub).part;
   private readonly times = signal(0);
+  marks = false;                                            // a box with another value than at first is marked, as in the player's form
   readonly offered = signal<ReadonlyMap<string, number>>(new Map());     // the last people or clubs offered: label → id
 
   drawn(): void { this.times.update((n) => n + 1); }
@@ -22,7 +23,8 @@ export class Form {
 }
 
 // The model's value in a box. The one with the focus is drawn with care (review C341: an amount typed was added to the old one):
-// - while the player types in it, nothing is written into it;
+// - while the player types in it, nothing is written into it; left, it is drawn at the next drawing, not at once: what was given
+//   a moment before has not come back from the form yet, and the old value would show until then;
 // - money stays in plain digits there, as HubMoney's focus made it;
 // - after Enter, and wherever its text is written anew, all of it is chosen: what is typed next replaces it. A click into
 //   money after Enter chooses it all again, as the first click did: the box is left before it, so that it gets the focus anew.
@@ -32,8 +34,17 @@ export class Shows {
 
   constructor() {
     const el = inject<ElementRef<HTMLInputElement | HTMLSelectElement>>(ElementRef).nativeElement, form = inject(Form);
-    let typing = false, waits = false, entered = false;
-    const draw = (v: string | number | boolean): void => {
+    const left = signal(0);
+    let typing = false, waits = false, entered = false, first: string | null = null;
+    // What the box says of itself while it is typed in, and after: whether it is changed, and the colour of a value of 1 to 20.
+    const tell = (): void => {
+      const now = el.type === 'checkbox' ? String((el as HTMLInputElement).checked) : el.dataset['money'] !== undefined ? String(amountOf(el.value)) : el.value;
+      first ??= now;
+      if (form.marks) el.classList.toggle('changed', now !== first);
+      if (el.dataset['band'] !== undefined) el.dataset['band'] = band(el.value);
+    };
+    const draw = (v: string | number | boolean): void => { write(v); tell(); };
+    const write = (v: string | number | boolean): void => {
       if (typeof v === 'boolean') { (el as HTMLInputElement).checked = v; return; }
       waits = typing;
       if (typing) return;
@@ -42,6 +53,7 @@ export class Shows {
       el.value = text;
       if (has && el instanceof HTMLInputElement) el.select();
     };
+    el.addEventListener('input', tell);
     if (el instanceof HTMLInputElement) {
       el.addEventListener('input', () => { typing = true; entered = false; });
       // A change with the focus still here is Enter's (the box that is left has none by then; the page's keys do not come here). But
@@ -53,11 +65,12 @@ export class Shows {
         if (entered && el.type !== 'checkbox') el.select();
       });
       el.addEventListener('mousedown', () => { if (entered && el.dataset['money'] !== undefined) el.blur(); });
-      el.addEventListener('blur', () => { typing = entered = false; if (waits) draw(this.shows()); });
+      el.addEventListener('blur', () => { typing = entered = false; if (waits) left.update((n) => n + 1); });
     }
     afterRenderEffect(() => {                              // after the choices of a select are there
       const v = this.shows();
       form.again();
+      left();
       draw(v);
     });
   }
@@ -69,7 +82,7 @@ const valueOf = (e: Event): string => (e.target as HTMLInputElement | HTMLSelect
   selector: 'hub-number',
   imports: [Shows],
   styles: ':host { display: contents; }',
-  template: `<label [class.big]="max() > 255"><span>{{ label() }}</span><input type="number" inputmode="numeric" step="1" [min]="min()" [max]="max()"
+  template: `<label [class.big]="max() > 255"><span [attr.title]="hint() || null">@if (hint()) {<bdi data-raw>{{ label() }}</bdi>} @else {{{ label() }}}</span><input type="number" inputmode="numeric" step="1" [min]="min()" [max]="max()"
     [attr.data-cf]="field()" [attr.data-band]="max() === 20 ? band(value()) : null" [shows]="value()" (change)="given.emit(number($event))"></label>`,
 })
 export class HubNumber {
@@ -78,6 +91,7 @@ export class HubNumber {
   readonly value = input.required<number>();
   readonly min = input(0);
   readonly max = input.required<number>();
+  readonly hint = input('');                                 // for a label cut short
   readonly given = output<number>();
   protected readonly band = band;
   protected number(e: Event): number { return Number(valueOf(e)); }
@@ -128,13 +142,14 @@ export class HubTick {
   selector: 'hub-text',
   imports: [Shows],
   styles: ':host { display: contents; }',
-  template: `<label class="big"><span>{{ label() }}</span><input type="text" autocomplete="off" spellcheck="false" [attr.data-cf]="field()" [maxLength]="max()" [shows]="value()" (change)="given.emit(text($event))"></label>`,
+  template: `<label [class.big]="!full()"><span>{{ label() }}</span><input type="text" autocomplete="off" spellcheck="false" [attr.data-cf]="field()" [maxLength]="max()" [shows]="value()" (change)="given.emit(text($event))"></label>`,
 })
 export class HubText {
   readonly field = input.required<string>();
   readonly label = input.required<string>();
   readonly value = input.required<string>();
   readonly max = input.required<number>();
+  readonly full = input(false, { transform: booleanAttribute });      // the box as wide as its place
   readonly given = output<string>();
   protected text(e: Event): string { return valueOf(e); }
 }
@@ -145,17 +160,20 @@ export interface Day { year: number; month: number; day: number }
   selector: 'hub-date',
   imports: [Shows],
   styles: ':host { display: contents; }',
-  template: `<label class="when"><span>{{ label() }}</span><input type="date" [attr.data-cf]="field()" [min]="min()" max="2060-12-31" [shows]="text()" (change)="day($event)"></label>`,
+  template: `<label class="when"><span>{{ label() }}</span><input type="date" [attr.data-cf]="field()" [min]="min()" [max]="max()" [shows]="text()" (change)="day($event)"></label>`,
 })
 export class HubDate {
   readonly field = input.required<string>();
   readonly label = input.required<string>();
   readonly value = input.required<Day | null>();
   readonly min = input.required<string>();
+  readonly max = input('2060-12-31');
   readonly given = output<Day>();
+  readonly none = output();                                 // emptied
   protected readonly text = computed(() => { const d = this.value(); return d ? [d.year, d.month, d.day].map((n, i) => String(n).padStart(i ? 2 : 4, '0')).join('-') : ''; });
-  // No date, or one of a year the save cannot hold (savedit.js readDate): nothing is given.
+  // One of a year the save cannot hold (savedit.js readDate): nothing is given.
   protected day(e: Event): void {
+    if (!valueOf(e)) { this.none.emit(); return; }
     const [year, month, day] = valueOf(e).split('-').map(Number);
     if (year! > 1900 && year! < 10000) this.given.emit({ year: year!, month: month!, day: day! });
   }

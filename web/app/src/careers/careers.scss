@@ -87,6 +87,7 @@ p.won:has(.cup) { display: flex; flex-wrap: wrap; margin-left: -6px; }      // t
 .drawing { position: relative; }
 canvas { display: block; width: 100%; height: auto; border-radius: var(--r); border: 1px solid var(--line); }
 .share { margin: 12px 0; }
+.share [aria-busy] { position: relative; color: transparent; transition: color .15s .3s; }      /* the ring in place of the words, in the button's own size */
 .post { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 @media (hover: hover) and (pointer: fine) { .cd-views [role=tab]:hover { background: none; color: var(--text); } }

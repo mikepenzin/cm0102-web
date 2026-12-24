@@ -1,16 +1,19 @@
 // What is open in Squad Hub, apart from how it is drawn (web/README.md, "Squad Hub's state"): the saved game or the data
 // set, its changes not saved yet, the line under the head, the save's human managers with their Short Lists and scouts, and
-// the writing. editor.js draws the plain tabs from it, and a tab that is an Angular screen gets the same (page.hub,
-// web/app/src/hub/). Neither owns it, and nothing here knows an element of the page.
+// the writing; and the data sets of the user folder, which its home lists. editor.js has the window around it, and the tabs are
+// Angular screens (page.hub, web/app/src/hub/). Neither owns it, and nothing here knows an element of the page.
 //
 // One file at a time. A read that ends after another file was opened, or after Squad Hub was closed, is dropped: its
 // contents never stand under another file's name.
 //
 // on(fn) tells what changed: 'file' (another one is opened or none, or its reading ended), 'changes' (their number, or a
 // value written), 'managers' (the one chosen, his name, his Short List, his scouts' requests), 'players' (one was written: the Scout has
-// him anew), 'player' (whose form shows) and 'said' (the line). It gives back the call that ends it.
+// him anew), 'player' (whose form shows), 'clubs' (a data set's
+// clubs have other names) and 'said' (the line). It gives back the call that ends it.
 import { SaveGame, clubNationName, nonPlayers } from './savedit.js';
 import { DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
+import { noteSeason } from './datasets.js';
+import { keyClubNames } from './keyclubs.js';
 import { copyFile, listSaves, readBlob, readBytes, storeSave, whileWritten, writtenNow } from './saves.js';
 import { scoutIndex, scoutUpdate } from './scout.js';
 import { scoutManager } from './shortlist.js';
@@ -25,10 +28,38 @@ export const fold = (x) => x.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').t
 export const playerName = (x) => (x.name === '(no name)' ? t('(no name)') : x.name);
 const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
 
+// A press leaves the box typed in before it is a click: the value counts then, the message changes, Undo changes comes. What
+// moves the page under the finger waits until the press has ended, or the click finds another place, and the tick or button that
+// was pressed does nothing. (Tested by test/typed-check.mjs.)
+let pressed = false;
+const held = new Set();
+if (typeof document !== 'undefined') {
+  const end = () => { pressed = false; const all = [...held]; held.clear(); for (const f of all) f(); };
+  document.addEventListener('mousedown', () => { pressed = true; }, true);
+  addEventListener('click', end);                            // after the button's own work
+  for (const e of ['mouseup', 'dragend']) document.addEventListener(e, () => setTimeout(end), true);     // no click came of it
+  addEventListener('blur', end);
+}
+export function afterPress(f) { if (pressed) held.add(f); else f(); }
+
+// A name for a data set folder: what dbfolders_path takes (no path part), and no month and year, which would make
+// the game list it as a season.
+export function dataSetNameProblem(name, taken) {
+  const n = String(name ?? '').trim();
+  if (!n) return t('Give the data set a name.');
+  if (n.length > 60) return t('The name is too long: 60 letters at most.');
+  if (/[\\/:*?"<>|]/.test(n) || n.startsWith('.')) return t('The name cannot have \\ / : * ? " < > | or start with a dot.');
+  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|spring|autumn)\b.*\b\d{4}\b/i.test(n))
+    return t('Leave the month and year out of the name: the game would take it for a season.');
+  if (taken.has(n.toLowerCase())) return t('A data set of that name exists.');
+  return null;
+}
+
 // FS, dir, sync, log, gameData: the user folder and the game's own data. onActivity(state): what Squad Hub is at, for the
-// page's log of a visit. onSetChange(name, 'saved'): a data set was written. onShowPlayer(row, { beside }).
+// page's log of a visit. onSetChange(name, 'made' | 'saved' | 'deleted'). What the window does for a tab (editor.js): onOpen('save'
+// or 'set', name), onShowPlayer(row, how), onClosePlayer(); openDatabases() goes to the tab Databases of Saved games, or is null.
 export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActivity = () => {}, isRunning = () => false, onSetChange = () => {},
-  onShowPlayer = () => {}, storage = (() => { try { return localStorage; } catch { return null; } })() }) {
+  onOpen = async () => {}, onShowPlayer = () => {}, onClosePlayer = () => {}, openDatabases = null, storage = (() => { try { return localStorage; } catch { return null; } })() }) {
   const SETS = `${dir}/Databases`;
   const told = new Set();
   const tell = (what) => { for (const fn of [...told]) fn(what); };
@@ -39,7 +70,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
   let clubs = null, nations = null;                              // a data set's, for its players' form
   let lists, manager = null, reading = null;                     // lists: undefined until read, null when the save has none
   let index = null, indexing = null, more = null;
-  let shown = null;                                              // the row of the player whose form shows
+  let form = null;                                               // the player's form that shows (web/app/src/hub/player-types.ts, PlayerForm)
 
   function begin(kind_, name_) {
     kind = kind_; name = name_; model = null; opening++;
@@ -47,7 +78,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     edited = new Set(); since = null; backedUp = false; count = 0;
     clubs = nations = null;
     lists = kind === 'save' ? undefined : null; manager = null; reading = null;
-    index = null; indexing = null; more = null; shown = null;
+    index = null; indexing = null; more = null; form = null;
     tell('file');
     return opening;
   }
@@ -162,6 +193,60 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     }
     tell('file');
     return model !== null;
+  }
+
+  // ---- The data sets of the user folder: a folder with every file of one, by name ----
+
+  function sets() {
+    let names = [];
+    try { names = FS.readdir(SETS).filter((n) => n !== '.' && n !== '..'); } catch { return []; }
+    return names.filter((n) => {
+      try { const have = new Set(FS.readdir(`${SETS}/${n}`).map((f) => f.toLowerCase())); return DATA_SET_FILES.every((f) => have.has(f)); }
+      catch { return false; }
+    }).sort((a, b) => a.localeCompare(b));
+  }
+
+  // A new one, a copy of the game's own data, and it opens.
+  async function makeSet(typed) {
+    const set = typed.trim(), taken = new Set(sets().map((x) => x.toLowerCase()));
+    if (dataSetNameProblem(set, taken)) { say(() => dataSetNameProblem(set, taken), true); return; }
+    say(() => t('Copying the game\'s database…'));
+    const was = opening;
+    await later();
+    try {
+      const have = new Map(FS.readdir(gameData).map((f) => [f.toLowerCase(), f]));
+      for (const f of DATA_SET_FILES) if (!have.has(f)) throw Object.assign(new Error(`the game's data has no ${f}`), { key: 'the game\'s data has no {file}', vars: { file: f } });
+      try { FS.mkdir(SETS); } catch { /* there already */ }
+      FS.mkdir(`${SETS}/${set}`);
+      for (const f of DATA_SET_FILES) FS.writeFile(`${SETS}/${set}/${have.get(f)}`, await readBytes(FS, `${gameData}/${have.get(f)}`));
+      noteSeason(FS, dir, set, 2001);                              // the game's own data is the 2001/02 data
+      sync();
+      log(`page: data set ${set} made from the game's data`);
+      onSetChange(set, 'made');
+      // The player opened another file meanwhile: it stays, with what they changed in it.
+      if (opening !== was) { say(() => t('{name} is ready: open it from the start of Squad Hub.', { name: set })); return; }
+      await onOpen('set', set);
+      say(() => t('{name} is ready. Change players or add new ones, then save it.', { name: set }));
+    } catch (e) {
+      say(() => t('The data set was not made: {why}', { why: reason(e) }), true);
+    }
+  }
+
+  function removeSet(set) {
+    try {
+      for (const f of FS.readdir(`${SETS}/${set}`)) if (f !== '.' && f !== '..') FS.unlink(`${SETS}/${set}/${f}`);
+      FS.rmdir(`${SETS}/${set}`);
+      sync();
+      onSetChange(set, 'deleted');
+      say(() => t('{name} is deleted.', { name: set }));
+    } catch (e) { say(() => t('{name} was not deleted: {why}', { name: set, why: reason(e) }), true); }
+  }
+
+  // The names of the clubs the game looks for (keyclubs.js), read once from its program; null when it cannot be read.
+  let keys = null;
+  async function keyClubs() {
+    try { return keys ??= keyClubNames(await readBytes(FS, `${gameData.replace(/\/[^/]*$/, '')}/cm0102.exe`)); }
+    catch (e) { log(`page: Create club: the key clubs were not read (${e.message})`); return null; }
   }
 
   // ---- Saving ----
@@ -347,11 +432,13 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     // The open file, or null while there is none or it is still read. kind 'save': model is a SaveGame; 'set': a DataSet.
     file: () => (model ? open ??= { kind, name, model } : null),
     get kind() { return kind; }, get name() { return name; }, get model() { return model; },
-    openSave, openSet, playersOf, save,
+    openSave, openSet, playersOf, save, sets, makeSet, removeSet, openDatabases, keyClubs,
+    // Opens it in the window: what the page asks first, its name in the head, its tabs.
+    show: (what, name_) => onOpen(what, name_),
     close() { begin(null, null); },
     // The clubs and nations of the open data set, for a player's form.
     get clubs() { return clubs; }, get nations() { return nations; },
-    clubsChanged() { clubs = model.clubs(); tell('changes'); },
+    clubsChanged() { clubs = model.clubs(); tell('clubs'); },
 
     say, said: () => said && { text: typeof said.text === 'function' ? said.text() : said.text, bad: said.bad },
     changes: () => edited.size, get writing() { return writing !== null && writing === model; }, isChanged: (key) => edited.has(key), change, undoOf,
@@ -366,11 +453,12 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     players, get index() { return index; }, playerWritten, more: readMore, get hasMore() { return kind !== 'save' || !model || Boolean(more?.now); },
     personLabel, clubLabel, offers,
 
-    // Goes to the tab Players with that player's form. beside: his form in the panel beside the list of the tab shown.
-    showPlayer: (row, { beside = false } = {}) => onShowPlayer(row, { beside }),
-    // The player whose form shows, null for none; editor.js, which draws the form, says so.
-    player: () => shown,
-    playerShown(row) { if (shown === row) return; shown = row; tell('player'); },
+    // Goes to the tab Players with that player's form. beside: his form in the panel beside the list of the tab shown. The rest of how
+    // is the form's (web/app/src/hub/player-types.ts, PlayerForm). closePlayer: the panel empty again.
+    showPlayer: (row, how = {}) => onShowPlayer(row, { beside: false, ...how }), closePlayer: () => onClosePlayer(),
+    // The player's form that shows, null for none, and his row (null for a new one too). editor.js opens and closes it.
+    form: () => form, player: () => form?.row ?? null,
+    showForm(f) { if (form === f) return; form = f; tell('player'); },
 
     // The other saves of this browser and the older copies, the newest first in each: [{ name, path, size, mtime, older }].
     saves() {

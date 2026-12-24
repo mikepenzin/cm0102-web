@@ -135,7 +135,7 @@ try {
   await a.click(`#saves-list button[data-remove="From iPad.sav"]`);
   await waitFor('the removal', () => !s3fake.objects.has(keyOf('From iPad.sav')));
   check('Remove takes it from the cloud and leaves it here', !s3fake.objects.has(keyOf('From iPad.sav')) && same(await localBytes(a, 'From iPad.sav'), fromIpad));
-  check('it shows as Only here', (await a.$$eval('#saves-list td.cloud', (tds) => tds.map((t) => t.textContent.trim()))).includes('Only here'));
+  check('it shows as Only here', (await a.$$eval('#saves-list td.cloud', (tds) => tds.map((t) => t.textContent.trim()))).some((c) => c.startsWith('Only here')));
   await a.click('#saves-close');
 
   // Two devices, the save here the newer: another device sent an older version of Harbour City (saved an hour ago), then
@@ -345,7 +345,7 @@ try {
     && /the cloud store is another one/.test(await a.textContent('#log')));
   await a.click('#saves-open');
   const after = await a.$$eval('#saves-list td.cloud', (tds) => tds.map((t) => t.textContent.trim()));
-  check('and Saved games shows them in the cloud, not Only here', after.length > 0 && !after.includes('Only here'), after.join(', '));
+  check('and Saved games shows them in the cloud, not Only here', after.length > 0 && !after.some((c) => c.startsWith('Only here')), after.join(', '));
   // With the cloud column and the Play button, a window of 820 once squeezed the Saved column to a letter a line (a
   // player's screenshot, 16 November 2026): each date keeps its width, the day over the time.
   await a.setViewportSize({ width: 820, height: 800 });

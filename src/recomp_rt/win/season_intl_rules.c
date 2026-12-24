@@ -614,6 +614,120 @@ const SeasonIntlRename season_intl_renames[] = {
 };
 const int season_intl_rename_count = (int)(sizeof season_intl_renames / sizeof season_intl_renames[0]);
 
+/* The new names in the nine other languages of the game (the numbers of game.cfg +8), in the letters of code page 1252.
+ * Names and adjectives: the Interinstitutional Style Guide of the EU, Annex A5, in each language
+ * (https://style-guide.europa.eu/<language>/content/-/isg/topic?identifier=annex-a5-list-countries-territories-currencies);
+ * Serbia and Montenegro: the Council's decision 2004/520/EC of 14 June 2004 in each language
+ * (https://eur-lex.europa.eu/eli/dec/2004/520/oj); Norwegian: Store norske leksikon (https://snl.no/Serbia_og_Montenegro,
+ * Serbia, Eswatini, Nord-Makedonia, Cura%C3%A7ao). All read on 2026-12-24. The Norwegian words for a player of
+ * Curacao follow the Danish ones. No adjective: it stays the language's own.
+ * No row: the game's name in that language is still the right one (Tschechien, Tuerkei, Turquia, Turquie, Tyrkia).
+ * gender: the byte after a name in the language's file, which chooses the article (0x5339a0), as the file gives it to the
+ * old name or to a like one: French 1 feminine, 5 masculine before a vowel; Italian 3 feminine, 4 before a vowel;
+ * Spanish 5 feminine; Portuguese 1 feminine, 4 with no article; 0 none or masculine. */
+enum { FRENCH = 2, GERMAN, ITALIAN, SPANISH, DANISH, DUTCH, NORWEGIAN, PORTUGUESE, SWEDISH };
+static const struct {
+    int language;
+    const char *english;
+    SeasonIntlLocalName local;
+} local_names[] = {
+    {FRENCH, "Serbia and Montenegro", {"Serbie-et-Mont\351n\351gro", "Serbe", 1, "Serbie & Mont\351n\351gro"}},
+    {GERMAN, "Serbia and Montenegro", {"Serbien und Montenegro", "Serbisch", 0, "Serbien & Montenegro"}},
+    {ITALIAN, "Serbia and Montenegro", {"Serbia e Montenegro", "Serbo", 3, "Serbia & Montenegro"}},
+    {SPANISH, "Serbia and Montenegro", {"Serbia y Montenegro", "Serbio", 5}},
+    {DANISH, "Serbia and Montenegro", {"Serbien og Montenegro", "Serber", 0, "Serbien & Montenegro"}},
+    {DUTCH, "Serbia and Montenegro", {"Servi\353 en Montenegro", "Servische", 0, "Servi\353 & Montenegro"}},
+    {NORWEGIAN, "Serbia and Montenegro", {"Serbia og Montenegro", "Serbisk", 0, "Serbia & Montenegro"}},
+    {PORTUGUESE, "Serbia and Montenegro", {"S\351rvia e Montenegro", "S\351rvio", 1, "S\351rvia & Montenegro"}},
+    {SWEDISH, "Serbia and Montenegro", {"Serbien och Montenegro", "Serbisk", 0, "Serbien & Montenegro"}},
+    {FRENCH, "Serbia", {"Serbie", "Serbe", 1}},
+    {GERMAN, "Serbia", {"Serbien", "Serbisch", 0}},
+    {ITALIAN, "Serbia", {"Serbia", "Serbo", 3}},
+    {SPANISH, "Serbia", {"Serbia", "Serbio", 5}},
+    {DANISH, "Serbia", {"Serbien", "Serber", 0}},
+    {DUTCH, "Serbia", {"Servi\353", "Servische", 0}},
+    {NORWEGIAN, "Serbia", {"Serbia", "Serbisk", 0}},
+    {PORTUGUESE, "Serbia", {"S\351rvia", "S\351rvio", 1}},
+    {SWEDISH, "Serbia", {"Serbien", "Serbisk", 0}},
+    {FRENCH, "Cura\347ao", {"Cura\347ao", "de Cura\347ao", 0}},
+    {GERMAN, "Cura\347ao", {"Cura\347ao", "von Cura\347ao", 0}},
+    {ITALIAN, "Cura\347ao", {"Cura\347ao", "di Cura\347ao", 0}},
+    {SPANISH, "Cura\347ao", {"Curazao", "Curazole\361o", 0}},
+    {DANISH, "Cura\347ao", {"Cura\347ao", "fra Cura\347ao", 0}},
+    {DUTCH, "Cura\347ao", {"Cura\347ao", "Cura\347aose", 0}},
+    {NORWEGIAN, "Cura\347ao", {"Cura\347ao", "fra Cura\347ao", 0}},
+    {PORTUGUESE, "Cura\347ao", {"Cura\347au", "Cura\347auense", 4}},
+    {SWEDISH, "Cura\347ao", {"Cura\347ao", "fr\345n Cura\347ao", 0}},
+    {FRENCH, "Czechia", {"Tch\351quie", NULL, 1}},
+    {ITALIAN, "Czechia", {"Cechia", NULL, 3}},
+    {SPANISH, "Czechia", {"Chequia", NULL, 5}},
+    {PORTUGUESE, "Czechia", {"Ch\351quia", NULL, 1}},
+    {FRENCH, "Eswatini", {"Eswatini", NULL, 5}},
+    {GERMAN, "Eswatini", {"Eswatini", NULL, 0}},
+    {ITALIAN, "Eswatini", {"Eswatini", NULL, 4}},
+    {SPANISH, "Eswatini", {"Esuatini", NULL, 0}},
+    {DANISH, "Eswatini", {"Eswatini", NULL, 0}},
+    {DUTCH, "Eswatini", {"Eswatini", NULL, 0}},
+    {NORWEGIAN, "Eswatini", {"Eswatini", NULL, 0}},
+    {PORTUGUESE, "Eswatini", {"Essuat\355ni", NULL, 0}},
+    {SWEDISH, "Eswatini", {"Eswatini", NULL, 0}},
+    {FRENCH, "North Macedonia", {"Mac\351doine du Nord", NULL, 1}},
+    {GERMAN, "North Macedonia", {"Nordmazedonien", NULL, 0}},
+    {ITALIAN, "North Macedonia", {"Macedonia del Nord", NULL, 3}},
+    {SPANISH, "North Macedonia", {"Macedonia del Norte", NULL, 5}},
+    {DANISH, "North Macedonia", {"Nordmakedonien", NULL, 0}},
+    {DUTCH, "North Macedonia", {"Noord-Macedoni\353", NULL, 0}},
+    {NORWEGIAN, "North Macedonia", {"Nord-Makedonia", NULL, 0}},
+    {PORTUGUESE, "North Macedonia", {"Maced\363nia do Norte", NULL, 1}},
+    {SWEDISH, "North Macedonia", {"Nordmakedonien", NULL, 0}},
+};
+
+const SeasonIntlLocalName *season_intl_local_name(const char *english, int language)
+{
+    for (size_t i = 0; i < sizeof local_names / sizeof local_names[0]; i++)
+        if (local_names[i].language == language && !strcmp(local_names[i].english, english)) return &local_names[i].local;
+    return NULL;
+}
+
+/* The words for the people of a nation that the program holds itself, by key nation and form (one or more, man or woman:
+ * nation_get_nationality_adjective 0x6181d0, Yugoslavia at 0x61aa79, 0x61f6ed, 0x62573e, 0x628911 and 0x62a3d2, the
+ * Netherlands Antilles at 0x61d332 and 0x622adc), and those of the new country. The other languages take the
+ * adjective of the record. */
+static const struct {
+    int language;
+    const char *old, *now;
+} local_words[] = {
+    {PORTUGUESE, "Jugoslavo", "S\351rvio"},
+    {PORTUGUESE, "Jugoslava", "S\351rvia"},
+    {PORTUGUESE, "Jugoslavos", "S\351rvios"},
+    {PORTUGUESE, "Jugoslavas", "S\351rvias"},
+    {ITALIAN, "jugoslavo", "serbo"},
+    {ITALIAN, "jugoslavi", "serbi"},
+    {ITALIAN, "jugoslava", "serba"},
+    {ITALIAN, "jugoslave", "serbe"},
+    {SPANISH, "Yugoslavo", "Serbio"},
+    {SPANISH, "Yugoslava", "Serbia"},
+    {SPANISH, "Yugoslavos", "Serbios"},
+    {SPANISH, "Yugoslavas", "Serbias"},
+    {SWEDISH, "Jugoslav", "Serber"},
+    {DANISH, "Jugoslav", "Serber"},
+    {ITALIAN, "antilliano", "di Cura\347ao"},
+    {ITALIAN, "antilliani", "di Cura\347ao"},
+    {ITALIAN, "antilliana", "di Cura\347ao"},
+    {ITALIAN, "antilliane", "di Cura\347ao"},
+    {SPANISH, "Antillano", "Curazole\361o"},
+    {SPANISH, "Antillana", "Curazole\361a"},
+    {SPANISH, "Antillanos", "Curazole\361os"},
+    {SPANISH, "Antillanas", "Curazole\361as"},
+};
+
+const char *season_intl_local_word(const char *old, int language)
+{
+    for (size_t i = 0; i < sizeof local_words / sizeof local_words[0]; i++)
+        if (local_words[i].language == language && !strcmp(local_words[i].old, old)) return local_words[i].now;
+    return NULL;
+}
+
 int season_intl_later_held(int i, int (*held)(const char *name, void *ctx), void *ctx)
 {
     if (i < 0 || i >= season_intl_rename_count) return 0;

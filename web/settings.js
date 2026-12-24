@@ -17,6 +17,7 @@
 // game's own Options box, Rules tab. The engine offers it only when the page opens it (rt_web_rules_this_game, sent at
 // each applyLocks: a restarted engine starts locked); Options shows its row with the badge, or the locked line.
 import { openModal } from './modal.js';
+import { closeInfo, infoRedrawn, infoTag } from './info.js';
 import { onLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,8 +25,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // [option, label, note, choices, feature, open, info]: choices null is On / Off; feature: the option's own key in features.js
 // (every new option has one: it is Club Legends' first, as any new feature); open: for an option that gained choices,
-// how many of them stay open while the feature is locked (the rest show the locked line under them); info: lines an
-// info tag (ⓘ after the choice) opens under the row, in plain words. The labels and
+// how many of them stay open while the feature is locked (the rest show the locked line under them); info: the lines
+// of an ⓘ after the choice (info.js), in plain words. The labels and
 // notes as the game's box has them.
 const RULES_THIS_GAME = 'rules-this-game';
 // Read by the engine at its start alone: after a choice their own note stays.
@@ -275,18 +276,21 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     for (const el of PAGE_ROWS) el.classList.toggle('found', on && has(el.querySelector('label, h3').textContent));
   }
   function clearFind() { find.value = ''; foundFrom = null; markPageRows(); }
+  // Drawn again for the search: an open ⓘ closes, for its row may move, or go.
+  function drawFound() { gameBox.innerHTML = patchBox.innerHTML = ''; infoRedrawn(); drawGame(); }
   find.addEventListener('input', () => {
     if (asked().length) {
       if (foundFrom === null) foundFrom = tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.tab ?? 'options';
       if ($('settings-options').hidden) choose('options');
       markPageRows();
-      drawGame();
-    } else if (foundFrom !== null) { const back = foundFrom; clearFind(); choose(back); drawGame(); }
+      drawFound();
+    } else if (foundFrom !== null) { const back = foundFrom; clearFind(); choose(back); drawFound(); }
   });
-  // Escape empties the search first; the next one closes Settings, as ever.
+  // Escape closes an open ⓘ first (info.js), then empties the search; the next one closes Settings, as ever.
   onPageKey?.((e) => {
     if (e.key !== 'Escape' || e.target !== find || !find.value) return;
-    e.preventDefault();
+    e.preventDefault();                            // the browser empties a search field by itself, with the bubble still open
+    if (closeInfo()) return;
     find.value = '';
     find.dispatchEvent(new Event('input'));
   });
@@ -295,14 +299,8 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     applyLocks();
     findRow.hidden = !engine() || accessOf().state === 'locked';
     if (asked().length) { patchBox.innerHTML = ''; drawRows(gameBox, null); } else { drawRows(gameBox, false); drawRows(patchBox, true); }
+    infoRedrawn();
   };
-  // An info tag (the seventh field of GROUPS): a button after the choice that opens its lines under the row; open stays
-  // open over a redraw (a change, the language).
-  const infoOpen = new Set();
-  const infoTag = (id) => `<button type="button" class="info-tag" data-info="${id}" aria-controls="info-${id}" aria-expanded="${infoOpen.has(id)}"
-    aria-label="${esc(t('What each choice does'))}" title="${esc(t('What each choice does'))}">ⓘ</button>`;
-  const infoText = (id, lines) => `<div class="small info-text" id="info-${id}" data-info-text="${id}"${infoOpen.has(id) ? '' : ' hidden'}>${
-    lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`;
   // patches: the rows of Patches, those of Options, or null, the found ones of both.
   function drawRows(box, patches) {
     const a = accessOf();
@@ -336,7 +334,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       const off = id === 'auto_save_own_file' && now === 'on' && autoSaveOff() === true
         ? `<p class="small" id="auto-save-off"><b>${esc(t("The game's Auto Save is off, so there is no second file yet. In the game: Game Options, Game Settings, Auto Save."))}</b></p>` : '';
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
-        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${off}${info ? infoText(id, info) : ''}${part ? own.locked : ''}`;
+        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id, t('What each choice does'), info) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${off}${part ? own.locked : ''}`;
     }).join('')}`).join('');
     if (patches === false || (finding && has(`${t('Rules')} ${t('Rules of the game in play')} rules of the game in play`))) box.insertAdjacentHTML('beforeend', rulesRow());
     if (had) box.querySelector(`select[data-option="${had}"]`)?.focus();
@@ -349,14 +347,6 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     return `<div data-feature="${RULES_THIS_GAME}">${head}<p class="small">${esc(t("Six rules can change for the game you play, in the game's Options box, Rules tab."))}</p></div>`;
   }
   for (const box of boxes) box.addEventListener('click', (e) => {                // the locked line (early.js)
-    const tag = e.target.closest('button.info-tag');
-    if (tag) {                                                                    // the info tag: open or shut its text
-      const id = tag.dataset.info, text = box.querySelector(`[data-info-text="${id}"]`);
-      if (infoOpen.has(id)) infoOpen.delete(id); else infoOpen.add(id);
-      if (text) text.hidden = !infoOpen.has(id);
-      tag.setAttribute('aria-expanded', String(infoOpen.has(id)));
-      return;
-    }
     if (e.target.closest('[data-early-signin]')) show('account');
     else if (e.target.closest('.early-join')) joining();
   });

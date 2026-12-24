@@ -11,6 +11,12 @@
     for (const part of p.split('/').filter(Boolean)) { cur += `/${part}`; dirs.add(cur); }
   };
   const enoent = (p) => Object.assign(new Error(`ENOENT ${p}`), { errno: 44 });
+  // This folder is stored nowhere, so each visit's saves are gone at the next one, and the page would say that the browser
+  // deleted them (gonesaves.js). Its list is left out, unless the check is about it (window.__noteSaves).
+  if (!window.__noteSaves) {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (k, v) { if (k !== 'cm0102-saves-here') setItem.call(this, k, v); };
+  }
   window.__syncs = { load: 0, store: 0, opened: 0 };
   M.FS = {
     mkdirTree,
@@ -30,7 +36,8 @@
     },
     readFile(path) {
       if (!files.has(path)) throw enoent(path);
-      return files.get(path).data;
+      const { data } = files.get(path);
+      return data.slice?.() ?? data;                   // a copy, as the engine's; page-check's file of 3 GB is a length alone
     },
     readdir(dir) {
       if (!dirs.has(dir)) throw enoent(dir);
