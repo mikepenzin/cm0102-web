@@ -334,16 +334,18 @@ test('why nothing can be added to a career is a sentence for the player', async 
 });
 
 // The engine and the worker, played: each call is noted with what it was given.
-function played({ faults = [], stop = null, at = null } = {}) {
+function played({ faults = [], stop = null, at = null, log = ['recomp: new cups: new_x_super 2001 not made, its first match is past'] } = {}) {
   const calls = [], note = (name, answer) => async (...a) => { calls.push([name, a]); if (at === name) stop.abort(); return answer; };
-  return { calls, runs: { careerRun: note('career', { plain: 'plain', map: 'map', raised: 'raised' }), donorRun: note('donor', { donor: 'donor' }), firstRun: note('first', { done: 'done', map: 'doneMap' }) },
-    make: () => ({ merge: note('merge', { bytes: 'merged', made: { clubs: 1 } }), check: note('check', { faults, added: [{ name: 'Holland', first: null, cups: [] }] }), end: () => { calls.push(['end', []]); } }) };
+  return { calls, runs: { careerRun: note('career', { plain: 'plain', map: 'map', raised: 'raised' }), donorRun: note('donor', { donor: 'donor' }), firstRun: note('first', { done: 'done', map: 'doneMap', log }) },
+    make: () => ({ merge: note('merge', { bytes: 'merged', made: { clubs: 1 } }), check: note('check', { faults, told: { first: [null], cups: ['Super Cup'] } }), end: () => { calls.push(['end', []]); } }) };
 }
 
 test('the work goes step by step, and what the engine wrote is the new save', async () => {
   const c = inPage(), p = played(), steps = [];
   const r = await addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, onStep: (s) => steps.push(s), ...p });
-  assert.deepEqual(r, { bytes: 'done', made: { clubs: 1 }, added: [{ name: 'Holland', first: null, cups: [] }] });
+  assert.deepEqual(r, { bytes: 'done', made: { clubs: 1 }, added: { countries: [{ name: 'Holland', first: null }], cups: ['Super Cup'] } });
+  const other = await addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, ...played({ log: [] }) });
+  assert.equal(other.added.cups, null, 'the engine and the checks do not agree: no names');
   assert.deepEqual(steps, ['read', 'season', 'merge', 'load', 'check']);
   assert.deepEqual(p.calls.map(([n]) => n), ['career', 'donor', 'merge', 'first', 'check', 'end']);
   assert.deepEqual(p.calls[1][1][2], { nations: [1], season: 2001, rules: true });
@@ -369,17 +371,17 @@ test('the new save gets a free name beside the old one', () => {
   assert.equal(newName('Arsenal.SAV', ['arsenal More Leagues.sav', 'Arsenal more leagues 2.sav']), 'Arsenal more leagues 3.sav');
 });
 
-test('Chrome, Edge and Firefox on a computer', () => {
+test('Chrome and Edge on a computer', () => {
   const on = (userAgent, maxTouchPoints = 0) => fits({ userAgent, maxTouchPoints });
   assert.ok(on('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0'));
-  assert.ok(on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0'));
+  assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0'), 'Firefox: not yet');
   assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'));
   assert.ok(!on('Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'));
   assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143 Chrome/143 Safari/605', 5), 'an iPad that calls itself a Mac');
 });
 
 test('the page stores the new save beside the old one, or says why it did not', async () => {
-  const stored = [], log = [], kept = [], added = [{ name: 'Holland', first: null, cups: [] }];
+  const stored = [], log = [], kept = [], added = { countries: [{ name: 'Holland', first: null }], cups: [] };
   const part = (over = {}, work = async () => ({ bytes: 'new', made: { clubs: 1, people: 2 }, added })) => createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({ info: 1, chosen: 2 }),
     store: async (n, b) => { stored.push([n, b]); return { name: n, why: null }; }, playing: () => false, show() {}, close() {}, download: (...a) => kept.push(a), said: () => '', log: (l) => log.push(l),
     load: async () => ({ DATABASE_PARTS: ['club.dat'], addTo: async (o) => { assert.deepEqual([o.blob, o.names, o.database, o.info, o.chosen], ['blob', ['Holland'], { 'club.dat': 'club.dat' }, 1, 2]); return work(); } }), ...over });

@@ -4,10 +4,10 @@ import { WHY, whyNot } from './notkept.js';
 
 export const KEY = 'add-leagues';
 
-// The browsers it was measured in: Chrome, Edge and Firefox on a computer. Any other gets one line in the screen's place.
+// The browsers it is open in: Chrome and Edge on a computer. Firefox waits for the owner's word (the orchestrator, 24 December 2026). Any other gets one line in the screen's place.
 export function fits(nav = navigator) {
   const ua = nav.userAgent ?? '', computer = !/Android|iPhone|iPad|iPod|Mobile/.test(ua) && !(/Macintosh/.test(ua) && nav.maxTouchPoints > 1);
-  return computer && /\b(Chrome|Chromium|Edg|Firefox)\//.test(ua);
+  return computer && /\b(Chrome|Chromium|Edg)\//.test(ua);
 }
 
 // Why the work stopped, where it is not the save's fault: the browser had no memory for a second engine, or a file did not come.

@@ -27,8 +27,9 @@ const me = (who) => ({ auth: true, offer: { price: '$5 a month', coffee: true, u
 const ENGINE = `onmessage = ({ data }) => { new BroadcastChannel('ran').postMessage({ env: data.env, save: data.save?.bytes.length ?? 0 });
   const save = data.save?.bytes, made = new Uint8Array((save?.length ?? 9) + (data.env.RECOMP_ADD_LEAGUES ? 20 : 0)).fill(7); if (save) made.set(save);        // the first load's own save: 20 bytes more
   postMessage({ log: 'recomp: rules table: 9 rows' });
+  if (data.env.RECOMP_ADD_LEAGUES) postMessage({ log: 'recomp: new cups: new_x_super 2001 not made, its first match is past' });
   setTimeout(() => postMessage({ files: Object.fromEntries(data.want.map((n) => [n, made])), memory: 1, seconds: 1, code: 0 }), WAIT); };`;
-const MAKER = `onmessage = ({ data }) => postMessage(data.merge ? { answer: { bytes: data.merge.plain.slice(), made: { clubs: 5, people: 99 } } } : { answer: { faults: FAULTS, added: [{ first: { day: 280, year: 2001 }, cups: ['Dutch Cup', 'Dutch Super Cup'] }] } });`;
+const MAKER = `onmessage = ({ data }) => postMessage(data.merge ? { answer: { bytes: data.merge.plain.slice(), made: { clubs: 5, people: 99 } } } : { answer: { faults: FAULTS, told: { first: [{ day: 280, year: 2001 }], cups: ['Dutch Super Cup'] } } });`;
 
 // A table whose every text is the English between DE: and :ED, so what stands beside it did not go through t().
 const MARKED = () => { const plurals = pagePlurals(), as = (s) => `DE:${s}:ED`; return `export default ${JSON.stringify(Object.fromEntries([...pageStrings().keys()].map((s) => [s, plurals.has(s) ? { one: as(s), other: as(plurals.get(s)) } : as(s)])))};`; };
@@ -80,7 +81,7 @@ await scene('Club Legend', base, async ({ p, text, shot, names, bytes }) => {
   const open = await p.locator('#leagues-open input').evaluateAll((all) => all.map((e) => e.value));
   check('the countries that can be added now', open.includes('Holland') && open.includes('Wales') && !open.includes('England') && !open.includes('United States'), open);
   check('those that cannot at all stand apart', /Not possible yet .*United States/i.test(await text('#leagues-never')), await text('#leagues-never'));
-  check('the line about a cup that has begun', /not played until next season/.test(await text('#leagues-cups')));
+  check('the line about a cup that has begun', /comes next season/.test(await text('#leagues-cups')));
   check('nothing chosen, nothing to make, and it says why', await p.locator('#leagues-go').isDisabled() && /Tick at least one country/.test(await text('#leagues-tick')));
   check('one row at the foot, one Close', await p.locator('#leagues button:visible').filter({ hasText: /^Close$/ }).count() === 1);
   await shot('choose');
@@ -93,7 +94,7 @@ await scene('Club Legend', base, async ({ p, text, shot, names, bytes }) => {
   check('the old save is as it was, to the byte', await bytes('Leeds.sav') === Buffer.from(mine.bytes).toString('latin1'));
   const ran = await p.evaluate(() => window.ran.map(({ env, save }) => [env.RECOMP_DONOR_LEAGUES ?? '', env.RECOMP_START_SEASON ?? '', env.RECOMP_ADD_LEAGUES ?? '', save > 0]));
   check('three runs of the engine: the career, the second game of its season, the first load', JSON.stringify(ran) === JSON.stringify([['', '', '', true], ['1', '2001', '', false], ['', '', '1', true]]), ran);
-  check('what was added, its first match, and the cups that wait', /Holland first league match 8 October 2001 Already begun, so played from next season: Dutch Cup, Dutch Super Cup/.test(await text('#leagues-added')), await text('#leagues-added'));
+  check('what was added, its first match, and the cups that wait', /Holland first league match 8 October 2001 Begun already, so played from next season: Dutch Super Cup/.test(await text('#leagues-added')), await text('#leagues-added'));
   await shot('done');
   await p.locator('#leagues-show').click();
   await p.locator('#saves[open]').waitFor();
@@ -162,7 +163,7 @@ await scene('after its day', { ...base, who: 'open' }, async ({ p, text }) => {
 await scene('Safari on a Mac', { ...base, agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' }, async ({ p, text }) => {
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-browser').waitFor();
-  check('a browser it was not measured in: one line, no choice', /Chrome, Edge and Firefox/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  check('a browser it was not measured in: one line, no choice', /Chrome and Edge/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
 });
 
 await scene('another language', { ...base, lang: 'de', marked: true }, async ({ p }) => {

@@ -96,12 +96,13 @@ test('C458: a fixture list more crowded than the donor\'s, and a ninth club in a
 });
 
 test('what the player is told of each added country: its first league match, and the cups that wait for next season', () => {
-  const clubs = [0, 1].map((i) => clubRow(i, `Club ${i}`, 0, 22, 22, i + 1)), comp = (id, name) => { const b = Buffer.alloc(107); b.writeInt32LE(id, 0); b.write(name, 4, 'latin1'); b.writeInt32LE(0, 0x5d); return b; };
+  const clubs = [0, 1].map((i) => clubRow(i, `Club ${i}`, 0, 22, 22, i + 1)), comp = (id, name) => { const b = Buffer.alloc(107); b.writeInt32LE(id, 0); b.write(name, 4, 'latin1'); b.writeInt32LE(id === 5 ? 9 : 0, 0x5d); return b; };
   const BASE = 0x70001000, match = (id, day) => { const b = Buffer.alloc(79); b.writeInt32LE(0, 12); b.writeInt32LE(1, 16); b.writeInt32LE(BASE + 107 * id, 20); b.writeInt16LE(day, 42); b.writeInt16LE(2005, 44); return b; };
-  const save = (today, matches, cups) => { const g = Buffer.alloc(4000); g.writeInt16LE(today, 3944); g.writeInt16LE(2005, 3946);
-    return saved(({ 'general.dat': g, 'nation.dat': nationRow(1), 'club.dat': Buffer.concat(clubs), 'club_comp.dat': Buffer.concat([comp(22, 'First'), comp(90, 'Old Cup'), comp(91, 'Super Cup'), comp(92, 'Winter Cup')]),
-      'fixtures_2005.dat': Buffer.concat([Buffer.alloc(4), ...matches.map((m) => match(...m))]), ...Object.fromEntries(Object.entries(cups).map(([id, n]) => [`Cup_${id}.tmp`, Buffer.alloc(n)])) })); };
-  const donor = save(180, [[22, 220], [22, 260], [90, 190], [92, 330]], { 90: 900, 91: 500, 92: 700 });
-  assert.deepEqual(added(save(240, [[22, 246], [22, 260]], { 90: 100, 92: 700 }), donor, [0]), [{ first: { day: 246, year: 2005 }, cups: ['Old Cup', 'Super Cup'] }]);
-  assert.deepEqual(added(save(180, [[22, 220], [90, 190], [92, 330]], { 90: 900, 91: 500, 92: 700 }), donor, [0]), [{ first: { day: 220, year: 2005 }, cups: [] }]);
+  const save = (matches, parts) => { const g = Buffer.alloc(4000); g.writeInt16LE(240, 3944); g.writeInt16LE(2005, 3946);
+    return saved({ 'general.dat': g, 'nation.dat': nationRow(1), 'club.dat': Buffer.concat(clubs), 'club_comp.dat': Buffer.concat([comp(22, 'First'), comp(5, 'Another country'), comp(90, 'Cup'), comp(91, 'Super Cup')]),
+      'fixtures_2005.dat': Buffer.concat([Buffer.alloc(4), ...matches.map((m) => match(...m))]), ...Object.fromEntries(parts.map((n) => [n, Buffer.alloc(9)])) }); };
+  // A cup with a part is played on, also from a round that is past (22 October 2023: all but four). One of another country, or of nations (up to 463), is not told.
+  const donor = save([[22, 220]], ['Cup_90.tmp', 'Super Cup_91.tmp', 'Another country_5.tmp', '2015 CONCACAF Gold Cup_458.tmp', 'Ta\xc3\xa7a da Liga_488.tmp']);
+  assert.deepEqual(added(save([[22, 236], [22, 246], [22, 260], [90, 242]], ['Old name_90.tmp']), donor, [0]), { first: [{ day: 246, year: 2005 }], cups: ['Super Cup', 'Ta\u00e7a da Liga'] });
+  assert.deepEqual(added(save([], ['Cup_90.tmp', 'Super Cup_91.tmp', 'Ta_488.tmp']), donor, [0]), { first: [null], cups: [] });
 });

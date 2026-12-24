@@ -11,7 +11,7 @@ const LOOK: Look = { day: { day: 295, year: 2015 }, no: null, countries: COUNTRI
 
 async function screen({ look = LOOK as Look | Error, part = {} as Partial<LeaguesPart>, saves = ['New.sav', 'Old.sav'], locked = false } = {}) {
   TestBed.resetTestingModule();
-  const calls: string[] = [], work: { step: (s: Step) => void; done: (made: { name: string; added: Added[] }) => void; fail: (err: unknown) => void; stop: AbortSignal; countries: string[] }[] = [];
+  const calls: string[] = [], work: { step: (s: Step) => void; done: (made: { name: string; added: Added }) => void; fail: (err: unknown) => void; stop: AbortSignal; countries: string[] }[] = [];
   const all: LeaguesPart = { fits: true, playing: () => false, saves: () => saves, newName: (n) => n, said: (w) => w.key ?? w.message, show: () => { calls.push('show'); }, close: () => { calls.push('close'); },
     look: async (n) => { calls.push(`look ${n}`); if (look instanceof Error) throw look; return look; },
     add: (_, countries, { onStep, stop }) => new Promise((done, fail) => { work.push({ step: onStep, done, fail, stop, countries }); }), ...part };
@@ -36,7 +36,7 @@ describe('the Add leagues screen', () => {
     expect(text(s.at('#leagues-later'))).toContain('Later in this career');
     expect(text(s.at('#leagues-never'))).toContain('Sweden');
     expect(text(s.at('#leagues-tick'))).toContain('Tick at least one country');
-    expect(text(s.at('#leagues-cups'))).toContain('until next season');
+    expect(text(s.at('#leagues-cups'))).toContain('comes next season');
     expect((s.at('#leagues-go') as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -50,12 +50,20 @@ describe('the Add leagues screen', () => {
     await s.settle();
     expect(s.el.querySelectorAll('#leagues-steps .done')).toHaveLength(2);
     expect(text(s.at('#leagues-steps .now'))).toContain('Putting them into a new save');
-    s.work[0]!.done({ name: 'New more leagues.sav', added: [{ name: 'France', first: { day: 218, year: 2015 }, cups: ['French League Cup', 'French Super Cup'] }, { name: 'Italy', first: null, cups: [] }] });
+    s.work[0]!.done({ name: 'New more leagues.sav', added: { countries: [{ name: 'France', first: { day: 218, year: 2015 } }, { name: 'Italy', first: null }], cups: ['French Super Cup'] } });
     await s.settle();
     expect(text(s.at('#leagues-done'))).toContain('New more leagues.sav');
-    expect([...s.el.querySelectorAll('#leagues-added li')].map(text)).toEqual(['France first league match 7 August 2015Already begun, so played from next season: French League Cup, French Super Cup', 'Italy']);
+    expect([...s.el.querySelectorAll('#leagues-added li')].map(text)).toEqual(['France first league match 7 August 2015', 'Italy']);
+    expect(text(s.at('#leagues-waits'))).toBe('Begun already, so played from next season: French Super Cup');
     await s.click('#leagues-show');
     expect(s.calls).toContain('show');
+  });
+
+  it('says how long it takes with the countries ticked', async () => {
+    const s = await screen();
+    expect(text(s.at('#leagues-time'))).toBe('Takes a few minutes, longer with many countries.');
+    await s.click('#leagues-open input[value="Italy"]');
+    expect(text(s.at('#leagues-time'))).toBe('Takes about 3 minutes with the countries you ticked.');
   });
 
   it('Stop, and closing the window, stop the work', async () => {
@@ -126,7 +134,7 @@ describe('the Add leagues screen', () => {
     const locked = await screen({ locked: true }), other = await screen({ part: { fits: false } }), game = await screen({ part: { playing: () => true } });
     expect(text(locked.el)).toMatch(/^later ?Close$/);
     expect(locked.calls).toEqual([]);
-    expect(text(other.el)).toContain('Chrome, Edge and Firefox');
+    expect(text(other.el)).toContain('Chrome and Edge');
     expect(other.calls).toEqual([]);
     expect(text(game.el)).toContain('A game is running');
   });

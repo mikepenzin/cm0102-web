@@ -13,7 +13,7 @@ import type { Added, Look, Month, Step, Why } from './types';
   template: `
     <div class="body">
     @if (locked()) { <cm-locked [feature]="key" /> } @else if (!part.fits) {
-      <p id="leagues-browser">{{ t('For now this works in Chrome, Edge and Firefox on a computer.') }}</p>
+      <p id="leagues-browser">{{ t('For now this works in Chrome and Edge on a computer.') }}</p>
     } @else if (part.playing()) {
       <p id="leagues-playing">{{ t('A game is running, and this work needs the memory it holds. Save it in the game, load this page again, and come back here before you load a save. The work starts from the save as you last saved it.') }}</p>
     } @else if (!saves.length) { <p>{{ t('No saved games yet.') }}</p> } @else {
@@ -45,8 +45,8 @@ import type { Added, Look, Month, Step, Why } from './types';
               </section>
             }
             @if (open().length) {
-              <p class="small" id="leagues-cups">{{ t('A cup of an added country that has already begun this season is not played until next season.') }}</p>
-              <p class="small">{{ t('Takes a few minutes, longer with many countries.') }}</p>
+              <p class="small" id="leagues-cups">{{ t('Most cups of an added country are still played this season. One whose day has passed, a super cup in August for example, comes next season.') }}</p>
+              <p class="small" id="leagues-time">{{ minutes() }}</p>
             }
           }
         }
@@ -59,9 +59,8 @@ import type { Added, Look, Month, Step, Why } from './types';
           <p id="leagues-done" role="status"><b>{{ t('Your new save is ready:') }} <span data-raw>{{ made() }}</span></b></p>
           <p>{{ t('It passed every check. Load it in the game as any other save.') }}</p>
           <section class="not" id="leagues-added"><h3>{{ t('Added') }}</h3>
-            <ul>@for (a of added(); track a.name) {
-              <li><b data-raw>{{ a.name }}</b>@if (a.first) {<span>&ngsp;{{ t('first league match {date}', { date: a.first }) }}</span>}
-                @if (a.cups) { <div class="small">{{ t('Already begun, so played from next season: {cups}', { cups: a.cups }) }}</div> }</li> }</ul></section>
+            <ul>@for (a of added(); track a.name) { <li><b data-raw>{{ a.name }}</b>@if (a.first) {<span>&ngsp;{{ t('first league match {date}', { date: a.first }) }}</span>}</li> }</ul>
+            @if (waits(); as w) { <p class="small" id="leagues-waits">{{ w }}</p> }</section>
         }
         @case ('failed') {
           @if (why()?.download) {
@@ -108,7 +107,7 @@ export class Leagues {
   protected readonly chosen = signal<ReadonlySet<string>>(new Set());
   protected readonly at = signal(0);
   protected readonly made = signal('');
-  private readonly told = signal<Added[]>([]);
+  private readonly told = signal<Added>({ countries: [], cups: [] });
   protected readonly why = signal<Why | null>(null);
   private work: AbortController | null = null;
 
@@ -118,7 +117,8 @@ export class Leagues {
   private readonly date = computed(() => { const l = this.look(); return l && new Date(Date.UTC(l.day.year, 0, 1 + l.day.day)); });
   private on(date: Date): string { return date.toLocaleDateString(language() === 'en' ? 'en-GB' : language(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); }
   protected readonly day = computed(() => { const d = this.date(); return d ? this.on(d) : ''; });
-  protected readonly added = computed(() => this.told().map((a) => ({ name: a.name, first: a.first && this.on(new Date(Date.UTC(a.first.year, 0, 1 + a.first.day))), cups: a.cups.join(', ') })));
+  protected readonly added = computed(() => this.told().countries.map(({ name, first }) => ({ name, first: first && this.on(new Date(Date.UTC(first.year, 0, 1 + first.day))) })));
+  protected readonly waits = computed(() => { const { cups } = this.told(); return !cups ? t('Some of their cups have begun without them and are played from next season.') : cups.length ? t('Begun already, so played from next season: {cups}', { cups: cups.join(', ') }) : ''; });
   protected readonly now = computed(() => { const d = this.date(); return d ? this.month({ month: d.getUTCMonth(), year: d.getUTCFullYear() }) : ''; });
   private of(state: string): string[] { return (this.look()?.countries ?? []).filter((c) => c.state === state).map((c) => c.name); }
   protected readonly open = computed(() => this.of('open'));
@@ -130,6 +130,8 @@ export class Leagues {
   });
   protected readonly full = computed(() => this.chosen().size >= (this.look()?.room ?? 0));
   protected readonly countries = computed(() => [...this.chosen()].join(', '));
+  // Measured in Chromium: 2 min 25 s with two countries, 5 min 25 s with fourteen (docs/research/2026-12-24-add-leagues-by-month.md, In a browser).
+  protected readonly minutes = computed(() => { const n = this.chosen().size; return n ? t('Takes about {n} minutes with the countries you ticked.', { n: Math.ceil(2 + n / 4) }) : t('Takes a few minutes, longer with many countries.'); });
   protected readonly steps = computed(() => [t('Reading your career'), t('Making a second game of the same season, for the clubs and players'), t('Putting them into a new save'), t('Loading the new save for the first time'), t('Checking it')]);
   protected readonly failure = computed(() => { const w = this.why(); return w?.key ? this.said(w) : t('Something in it was not right, so it was not kept. Try fewer countries, or another month of the career.'); });
   protected said(w: Why): string { language(); return this.part.said(w); }

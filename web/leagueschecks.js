@@ -308,28 +308,24 @@ export function compareLeagues(donor, now, { today, year }) {
   return faults;
 }
 
-// What the player is told of each added nation: { first: { day (of the year, from 0), year } of its first league match, cups: the names of its cups that
-// have begun already and are played from the next season on }. A match names its competition by the address of its row in the game's table of
-// club_comp.dat (107 bytes a row), so a league match, whose division its clubs name, gives the table's address. A competition's own part ends in its
-// number. A cup waits when the donor has matches of it, or a part, and this save has none; at the load a cup that has begun loses its rounds.
-const COMP = 107, COMP_NATION = 0x5d;
+// What the player is told of the added nations: { first: for each, { day (of the year, from 0), year } of its first league match or null, cups: the names of
+// their cups that wait for the next season }. A match names its competition by the address of its row in the game's table of club_comp.dat (107 bytes a
+// row), so a league match, whose division its clubs name, gives the table's address. A competition's own part ends in its number: a cup waits when the
+// donor has one and this save has none. All others are played, also from a round whose day is past (played on from 22 October 2023, with 14 nations).
+const COMP = 107, COMP_NATION = 0x5d, OF_NATIONS = 463;                    // the numbers after the table's 433 are the engine's new ones, up to here those of national teams
 export function added(save, donor, ids) {
-  const of = (s) => {
-    const c = view(s, 'club.dat'), n = Math.floor(c.length / CLUB), votes = new Map(), days = new Map(), rows = [...matches(s)], division = (k) => c.i4(k * CLUB + DIVISION);
-    for (const [home, away, comp] of rows) if (home >= 0 && away >= 0 && home < n && away < n && division(home) >= 0 && division(home) === division(away)) { const b = comp - COMP * division(home); votes.set(b, (votes.get(b) ?? 0) + 1); }
-    const base = [...votes].reduce((best, v) => (v[1] > best[1] ? v : best), [0, 0])[0];
-    for (const [, , comp, day] of rows) { const id = (comp - base) / COMP; if (!days.has(id)) days.set(id, []); days.get(id).push(day); }
-    const parts = new Map(s.names.map((name) => [/_(\d+)\.tmp$/.exec(name)?.[1], name]).filter(([id]) => id).map(([id, name]) => [Number(id), s.get(name).length]));
-    return { days, parts, leagues: new Set(range(0, n).map(division)) };
+  const c = view(save, 'club.dat'), n = Math.floor(c.length / CLUB), division = (k) => (k >= 0 && k < n ? c.i4(k * CLUB + DIVISION) : -1), votes = new Map(), leagues = new Set(range(0, n).map(division));
+  const rows = [...matches(save)], g = view(save, 'general.dat'), today = Date.UTC(g.i2(TODAY), 0, 1) / DAY + g.i2(TODAY - 2);
+  for (const [home, away, comp] of rows) if (division(home) >= 0 && division(home) === division(away)) { const b = comp - COMP * division(home); votes.set(b, (votes.get(b) ?? 0) + 1); }
+  const base = [...votes].reduce((best, v) => (v[1] > best[1] ? v : best), [0, 0])[0], comps = view(save, 'club_comp.dat'), nation = new Map(), first = new Map();
+  for (let o = 0; o + COMP <= comps.length; o += COMP) nation.set(comps.i4(o), comps.i4(o + COMP_NATION));
+  for (const [, , comp, day] of rows) { const id = (comp - base) / COMP; if (leagues.has(id) && day >= today) first.set(nation.get(id), Math.min(day, first.get(nation.get(id)) ?? Infinity)); }
+  const parts = (s) => new Map(s.names.map((name) => /^(.*)_(\d+)\.tmp$/.exec(name)).filter((m) => m && !m[1].startsWith('fixtures')).map(([, name, id]) => [Number(id), name])), here = parts(save);
+  const plain = (name) => { const b = Uint8Array.from(name, (x) => x.charCodeAt(0)); try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return name; } };
+  return {
+    first: ids.map((x) => { if (!first.has(x)) return null; const year = new Date(first.get(x) * DAY).getUTCFullYear(); return { day: first.get(x) - Date.UTC(year, 0, 1) / DAY, year }; }),
+    cups: [...parts(donor)].filter(([id]) => !here.has(id) && (nation.has(id) ? ids.includes(nation.get(id)) : id > OF_NATIONS)).map(([, name]) => plain(name)).sort(),
   };
-  const now = of(save), then = of(donor), comps = view(save, 'club_comp.dat'), g = view(save, 'general.dat'), today = Date.UTC(g.i2(TODAY), 0, 1) / DAY + g.i2(TODAY - 2);
-  const mine = ids.map(() => []);
-  for (let o = 0; o + COMP <= comps.length; o += COMP) mine[ids.indexOf(comps.i4(o + COMP_NATION))]?.push({ id: comps.i4(o), name: text(comps.b, o + 4) });
-  return mine.map((all) => {
-    const first = Math.min(...all.filter((x) => now.leagues.has(x.id)).flatMap((x) => now.days.get(x.id) ?? []).filter((d) => d >= today)), date = new Date(first * DAY);
-    const waits = ({ id }) => !now.leagues.has(id) && !now.days.has(id) && then.parts.has(id) && (then.days.has(id) || (now.parts.get(id) ?? 0) < then.parts.get(id));
-    return { first: Number.isFinite(first) ? { day: first - Date.UTC(date.getUTCFullYear(), 0, 1) / DAY, year: date.getUTCFullYear() } : null, cups: all.filter(waits).map((x) => x.name) };
-  });
 }
 
 // Every check, for the page. plain and its map: the career; merged: the save that the engine loaded; done and its map: what it wrote, the save for the
@@ -343,8 +339,8 @@ export function faultsOf({ plain, map, merged, done, doneMap, donor }, ids, save
   return out;
 }
 
-// The same for the page's worker, with what the player is told: { faults, added }.
+// The same for the page's worker, with what the player is told: { faults, told (added) }.
 export function checked(files, ids) {
   const saves = [files.plain, files.merged, files.done, files.donor].map((b) => new Parts(b)), faults = faultsOf(files, ids, saves);
-  return { faults, added: faults.length ? [] : added(saves[2], saves[3], ids) };
+  return { faults, told: faults.length ? null : added(saves[2], saves[3], ids) };
 }

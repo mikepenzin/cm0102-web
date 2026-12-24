@@ -3,8 +3,8 @@ export interface Month { month: number; year: number }                    // mon
 export interface Country { name: string; state: 'in' | 'open' | 'later' | 'no'; from: Month | null }     // from: the first month it can be added
 export interface Why { key?: string; vars?: Record<string, unknown>; message: string; download?: () => void }      // key: a sentence of the page's tables; download: the finished save, which this browser did not keep
 export interface Look { day: { day: number; year: number }; no: Why | null; countries: Country[]; room: number }     // day: of the year, from 0
-export interface Added { name: string; first: { day: number; year: number } | null; cups: string[] }      // its first league match; the cups that wait for next season
-export interface Made { name: string; added: Added[] }                    // the new save's name
+export interface Added { countries: { name: string; first: { day: number; year: number } | null }[]; cups: string[] | null }     // first: its first league match; cups: those that wait for next season, null: some, not named
+export interface Made { name: string; added: Added }                      // the new save's name
 export type Step = 'read' | 'season' | 'merge' | 'load' | 'check';
 export interface LeaguesPart {
   readonly fits: boolean;                      // a browser it was measured in

@@ -60,7 +60,7 @@ function maker(stop) {
 }
 
 export const STEPS = ['read', 'season', 'merge', 'load', 'check'];
-// The save (a Blob) with these nations' leagues, as bytes: { bytes, made, added: [{ name, first, cups }] (leagueschecks.js added) }. onStep(step): as each of STEPS begins; stop: an AbortSignal. An error of the
+// The save (a Blob) with these nations' leagues, as bytes: { bytes, made, added: { countries: [{ name, first }], cups: the names of those that wait, or null: some do } }. onStep(step): as each of STEPS begins; stop: an AbortSignal. An error of the
 // engine or of a check has log: its lines, for the page's log.
 export async function addTo({ blob, names, database, info, chosen, onStep = () => {}, onLog = () => {}, stop = null, runs = { careerRun, donorRun, firstRun }, make = maker }) {
   const bytes = new Uint8Array(await blob.arrayBuffer()), file = new SaveFile(bytes), no = against(file, database) ?? (names.some((n) => LEFT_OUT.includes(n)) ? why('left out') : careerAgainst(file, names));
@@ -77,8 +77,10 @@ export async function addTo({ blob, names, database, info, chosen, onStep = () =
     onStep('load');
     const first = await runs.firstRun(info, chosen, merged.bytes, more);
     onStep('check');
-    const { faults, added } = await work.check({ done: first.done, doneMap: first.map });
+    const { faults, told } = await work.check({ done: first.done, doneMap: first.map });
     if (faults.length) throw Object.assign(new Error(`the new save has ${faults.length} faults: ${faults[0]}`), { log: faults });
-    return { bytes: first.done, made: merged.made, added: added.map((a, i) => ({ name: names[i], ...a })) };
+    // The engine says how many cups it did not make; their names are told when that is how many the checks found.
+    const waits = first.log.filter((l) => /new cups: \w+ \d+ not made/.test(l)).length;
+    return { bytes: first.done, made: merged.made, added: { countries: names.map((name, i) => ({ name, first: told.first[i] })), cups: told.cups.length === waits ? told.cups : null } };
   } finally { work.end(); }
 }
