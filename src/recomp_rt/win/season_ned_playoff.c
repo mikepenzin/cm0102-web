@@ -751,6 +751,11 @@ static int complete(uint32_t comp, uint32_t slot, int nargs)
 
 static int any_match(uint32_t f, uint32_t *arg) { (void)f, (void)arg; return 1; }
 
+int season_ned_playoff_match_on(uint32_t league, int stage, int year, int day)
+{
+    return each_match(league, stage, year, day, any_match, NULL);
+}
+
 /* 1 when no match of the stage lies in the last LOST_DAYS days or in the LOST_AHEAD days to come. */
 static int no_match(uint32_t self, int stage, int year, int day)
 {
