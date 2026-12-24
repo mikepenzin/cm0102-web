@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """proven.py [--check]: writes web/addleaguesmonths.js, the months in which the page may add a nation, from the results of months.py
 (docs/research/2026-12-24-add-leagues-by-month.tsv). A month is open for a nation when it was measured and every run of that month
-was right; a fault of a whole lot ("lot") closes its month for all. Careers of England count for every other nation, and those of
+was right; a career that was refused before any run says nothing; a fault of a whole lot ("lot") closes its month for all. Careers of England count for every other nation, and those of
 Holland for England. --check: writes nothing, exit code 1 when the file is not what the results give."""
 import collections, os, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -14,7 +14,8 @@ def months(lines):
     rows = [x.rstrip("\n").split("\t") for x in lines if x.strip()]
     broken = {day[:7] for _, day, nation, _ in rows if nation == "lot"}
     runs = collections.defaultdict(list)
-    for _, day, nation, result in rows: runs[nation, day[:7]].append(result == "ok")
+    for _, day, nation, result in rows:
+        if not result.startswith("refused"): runs[nation, day[:7]].append(result == "ok")
     out = {}
     for (nation, month), right in sorted(runs.items()):
         if nation == "lot" or month in broken or not all(right): continue

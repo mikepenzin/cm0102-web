@@ -52,11 +52,12 @@ def leagues(s, nation, before=None, career=None):
     return out
 
 def moved(donor, new):
-    """The distance between the two saves' addresses of a competition: the one that puts most clubs in the same league."""
+    """The distance between the two saves' addresses of a competition: the one that puts most clubs in the same league,
+    and no others there: a league's clubs all play in the nation's cup too."""
     votes = collections.Counter()
     for a in donor:
         for b in new:
-            votes[b - a] += len(set(donor[a]) & set(new[b]))
+            votes[b - a] += len(set(donor[a]) & set(new[b])) ** 2 / len(set(donor[a]) | set(new[b]))
     return votes.most_common(1)[0][0] if votes else 0
 
 def week(l):
