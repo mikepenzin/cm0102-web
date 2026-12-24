@@ -260,9 +260,9 @@ test('what is known to refuse a career is said before any work: the managers, th
   assert.match(key({}, ['England']), /in this career already/);
   assert.equal(key({ season: null }, ['Wales']), 'in a career without changing rules, only the leagues of France and Holland can be added so far');
   assert.equal(key({ season: [2005, 0], first: [194, 2005], today: [194, 2005] }), 'leagues can be added to a career without changing rules only when it starts in 2001, and this one starts in 2005');
-  assert.equal(key({ season: [2005, 1], first: [194, 2005], today: [194, 2005] }, ['Holland']), null);
+  assert.equal(key({ season: [2002, 1], first: [194, 2002], today: [202, 2002] }, ['Holland']), null);
   assert.match(key({}, ['United States']), /cannot be added to a career/);
-  assert.match(key({ first: [194, 2025], today: [194, 2025] }, ['South Korea', 'Holland']), /South Korea cannot be added in July 2025 yet/);
+  assert.match(key({ season: [2002, 1], first: [194, 2002], today: [194, 2002] }, ['South Korea', 'Holland']), /South Korea cannot be added in July 2002 yet/);
   assert.match(key({ today: [220, 2001] }, ['South Korea']), /before 1 August/);
   assert.match(key({}, Object.keys(NATIONS).slice(0, 15)), /15 nations at most|no leagues of/);
 });
@@ -279,11 +279,11 @@ test('a month in which no run was right for a nation is refused before any work'
   assert.deepEqual(monthAgainst('Italy', day(12, 2005), true, MONTHS).vars, { nation: 'Italy', month: 'December 2005' });
   // Without changing rules: the two careers of September 2003.
   assert.deepEqual([monthAgainst('Holland', day(9, 2003), false), monthAgainst('Holland', day(10, 2003), false).key, monthAgainst('Italy', day(9, 2003), false).key], [null, no, no]);
-  const e = careerAgainst(new SaveFile(career({ season: [2025, 1], first: [194, 2025], today: [262, 2025] }).bytes), ['Holland', 'Belgium']);
-  assert.deepEqual([e.key, e.vars], [no, { nation: 'Belgium', month: 'September 2025' }]);
+  const e = careerAgainst(new SaveFile(career({ season: [2002, 1], first: [194, 2002], today: [194, 2002] }).bytes), ['Holland', 'South Korea']);
+  assert.deepEqual([e.key, e.vars], [no, { nation: 'South Korea', month: 'July 2002' }]);
   // The runs that make the table must get past it, and past nothing else.
-  const late = new SaveFile(career({ season: [2025, 1], first: [194, 2025], today: [262, 2025] }).bytes);
-  assert.equal(careerAgainst(late, ['Belgium'], { measuring: true }), null);
+  const late = new SaveFile(career({ season: [2002, 1], first: [194, 2002], today: [194, 2002] }).bytes);
+  assert.equal(careerAgainst(late, ['South Korea'], { measuring: true }), null);
   assert.equal(careerAgainst(late, ['England'], { measuring: true }).key, 'the leagues of {nation} are in this career already');
 });
 
