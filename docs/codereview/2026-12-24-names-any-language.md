@@ -88,3 +88,46 @@ One commit, `7193b498..d6947eb5`: the short name of Serbia and Montenegro has "&
 
 Run: German and Portuguese, 2003 start, 75 days, no box; `season_nation_names` passes. On screen the lists say "Sérvia & Montenegro", the squad's title "Sérvia e Montenegro", the buttons below a match "Serbien & Montenegro Statistiken", nothing cut there.
 **C464 stays open, low:** the header of a match still cuts it. Portuguese shows "Sérvia & Monteneg" with the score over the end, as English does. German, Danish and Swedish have one letter more, so the last word goes: "Serbien &". There a short name of at most 19 letters stays whole or nearly so ("Serbien & Monteneg.", or "Serbien/Montenegro", 18). The test allows 20.
+
+## The new `eng.lng` in a save (C463, F163): the author's answer to the orchestrator's question (2026-12-24)
+
+The same-save check of the Schedule session: a new English career with changing rules on differs from one of `dfa70246` in
+`eng.lng` alone (`8e59ce0d`, `season_lng.c` fitted_file). It is intended. When the files do not fit the database, `eng.lng`
+now gets the names of the records themselves; before, it kept the row of the 3.9.68 file with the same long name.
+Pairs of new careers in English, engine `dfa70246` against `7c33742a`; nothing but the `.lng` files differs in any of them:
+
+| What differs in `eng.lng` | 3.9.68, 2001 and 2024 | October 2021 | Winter 2025 | October 2026 |
+|---|---|---|---|---|
+| Long names, every kind | 0 | 0 | 0 | 0 |
+| Short names of clubs | 0 | 396 of 10,614 | 408 of 11,786 | 459 of 13,330 |
+| Nations: short name, code or adjective | 0 | 75 | 75 | 91 |
+| Short names of competitions | 0 | 0 | 0 | 1 |
+| Abbreviations of competitions | 0 | 3 ("Reg", now "REG") | 3 | 6 |
+| Bytes that are no text (the two gender bytes, bytes after a name's end) | nearly every entry | the same | the same | the same |
+
+**The names, old and new.** The new text is the set's own, which the English game shows. In the three sets every changed nation,
+and every changed club that is still in the save, has the new text in its record and none has the old one (the other changed
+clubs are not in the save). Examples: "AC Horsens" now "Horsens", "KAA Gent": "AA Gent" now "Gent", "Tampa Bay Mutiny":
+"Tampa Bay" now "Seattle", "Miami Fusion FC": "Miami" now "Inter Miami"; codes AGO now ANG, HRV now CRO.
+
+**The gender bytes** are 0 in the old file and 255 (the records' value, "none") in the new one. Only
+`database_load_language_names` 0x5339a0 reads them, and it makes 0 of every value that is not above 0 (clubs 0x5340e2 to
+0x534110, stadiums 0x5350de to 0x5350f6, competitions 0x535641 to 0x5357af). Cities have the change as bytes after the name too: a
+name is copied to its end only.
+
+**Does a player see it?** Not in an English career: the names there come from the records. 0x5339a0 returns at once when the
+language is that of the names in memory (0x5339d5). The two saves of October 2021, loaded in English and played one day, are
+the same but for the `.lng` files.
+A player sees it when a career in another language is changed to English, which writes the names of `eng.lng` into the records, and it
+is better there: a German career of October 2021 loaded in English has, of the 1,772 clubs that the English career has too, 108
+with another short name than that career before, and none now.
+
+**An old career with its old `eng.lng`** plays as before. 3.9.68, English, 2001: loaded in the new engine, no club or nation
+changes its name. October 2021, German: one day in the old and in the new engine gives the same save to the byte. It keeps the old
+file, so changed to English it still shows the 108 old short names; nothing gets worse and nothing repairs it.
+
+**An online guest** does not read the file. The host sends its screens and the guest draws them; the guest needs neither the
+database nor the save (`docs/research/2026-10-27-network-code-reading.md`, the joiner's loop, `run_network_client` 0x7fdc00).
+By that reading, not run for this question.
+
+What a player can no longer see or do: nothing.
