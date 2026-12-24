@@ -1,8 +1,10 @@
-# Review: claude/no-visible-loading-2 @ 202e1569
+# Review: claude/no-visible-loading-2 @ 202e1569, then 6616cb4c
 
 Date: 24 December 2026 (UTC). Read as the diff against a merge of its two parts, claude/no-visible-loading 489000e9 (reviewed) and claude/hub-early-with-create 974e3bf6: 32 files.
 
-**Verdict: one finding, C473 (P3): Share, kept while the pictures are on their way, comes too late for the browser when the wait was long. The rest is right.**
+**Verdict after the second look (6616cb4c): C473 is Fixed; C474 (P3) is open, in what the fix says on a phone whose upload is slow. Before a merge also the join with claude/hub-early-with-create and main, and CI on this head (Unit tests and Angular green, seven browser groups still running).**
+
+**Verdict of the first look: one finding, C473 (P3): Share, kept while the pictures are on their way, comes too late for the browser when the wait was long. The rest is right.**
 
 **Before a merge, besides C473:**
 - **claude/hub-early-with-create has no review file here.** This branch brings it all with it (Squad Hub's screens got ready early, its head on a phone, changed words). Not read in this review.
@@ -50,6 +52,24 @@ Taken, 6616cb4c, in `sharing.js`, so Season review's Share has it too. Your tabl
 - **"text copied"** only when `writeText` did it; else "Picture saved, but the text was not copied: press Copy text, then add both to your post."
 
 Checks, red before: `loading-check.mjs`, Share kept past the limit, with and without a link, on a computer and a phone, and the second press; `sharing.test.js` (new). The two sentences are in all ten languages. A browser without `navigator.userActivation` keeps the old way: the picture is saved, with the true sentence.
+
+### Reviewer verdict (24 December 2026): Fixed (6616cb4c)
+
+Trying the clipboard first is right: a browser that takes it needs no second press. `loading-check.mjs` with the four new cases and the unit tests (13 of 13) are ok here. The two sentences read in all ten languages: they name the buttons as the page does, and Season review has a Copy text button too.
+
+## C474: on a phone whose upload is slow to fail, "press Share again" comes at every press
+
+**Where:** `web/sharing.js` `send`, the phone's part: `url = await link`, then `again(null)` at a refused picture.
+
+**What goes wrong:** a link that failed is forgotten (`links.delete`), so the next press uploads again and waits for it first. When that takes longer than the browser counts a press (about 5 s), the picture's share sheet is refused again, and the page says again "Your picture is ready: press Share again." It never opens, as long as the connection is so. That is the connection C473 is about.
+
+**Run:** `createSharer` alone, stand-ins of a phone: uploads that fail after 6 s, a share sheet that wants a press of the last 5 s. Three presses, three times the same sentence, no share sheet. The new check does not see it, as its upload fails at once.
+
+**Severity:** P3. Before this branch the same press said nothing at all, so nothing is lost; but the page now promises what does not come. Save picture works.
+
+**How sure:** certain with these stand-ins; not run on a phone.
+
+**Fix:** remember that this picture was refused, and share the picture at once at the next press, without waiting for a link. A test with an upload that fails late.
 
 ## Looked at, no finding
 
