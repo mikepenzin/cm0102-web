@@ -52,8 +52,9 @@ All 18 options are off by default, and off is the original game. Players below C
 **The game**, whatever its options
 - A look at the Home or Away table no longer changes who plays a play-off or who goes up or down.
 - The Assistant's picks stay inside the next match's limits on foreign and older players.
-- **Not fixed yet, a fix is on its way:** a career that starts in 2005/06 can stop in its first autumn, at the play-off between Asia and Europe for the World Cup. Careers from
-  2001/02 went through that autumn without a stop (seven of the trial's in part 4). **Not known yet: whether today's live version has the same fault.** If it does not, that is a reason to wait for the fix.
+- **Not fixed yet, and the same on today's live version** (so the big version makes nothing worse): a career that starts in 2005/06 can stop in its first autumn, about late October to
+  November, at the play-off between Asia and Europe for the World Cup. The game reads a leftover value there, and stops only when that value is bad. The same read was seen in careers from 2009/10
+  and 2013/14, and is expected from 2017/18. Seven careers from 2001/02 went through that autumn without a stop (part 4). A fix is on its way; these facts are from the session that works on it and not final.
 - New games that stopped at the start now start: some data sets with an earlier season (Italy, the MLS of 2001, October 2021).
 
 **The game with changing rules on**
