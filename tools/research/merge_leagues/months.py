@@ -1,10 +1,11 @@
-"""months.py <cm0102_recomp> <game folder> <work folder> <results.tsv> <career nation: England|Holland> <start year>...
+"""months.py <cm0102_recomp> <game folder> <work folder> <results.tsv> <career nation: England|Holland> <start year>... [--days 1,8,15,31]
 
 Which nations can be added in which month? For each start year: a new game with one nation and changing rules, played on holiday, and
-saved around the 22nd of every month to the next June. To each of those saves the other nations' leagues are added in lots, as the page does it, with
+saved around the 22nd of every month (or on --days) to the next June. To each of those saves the other nations' leagues are added in lots, as the page does it, with
 every check, and the first load on the engine with the new-game steps (RECOMP_ADD_LEAGUES=1). One line a nation goes into the results at
 once: career, day of the save, nation, "ok" or what is wrong. When a nation is at fault the others are measured once more without it. A line for "lot" is
 a fault that no single nation could be named for: it counts for all of that lot. What is in the results is not measured again, so a stopped run goes on where it was. The work folder keeps the newest career only."""
+import calendar
 import datetime
 import glob
 import os
@@ -19,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOTS = [["Belgium", "Croatia", "Denmark", "Germany", "Greece", "Holland", "Italy", "Northern Ireland", "Poland", "Portugal", "Scotland", "Spain", "Turkey", "Wales"],
         ["France", "Australia", "Argentina"]]
 ARGENTINA_TO = 2003                              # later the next Copa Libertadores fails: refused, not measured
-TARGET = 22
+TARGET = (22,)                                   # --days 1,8,15,31: these instead, 31 for the last day of any month
 HOLLAND = ["--click", "390 320", "--click", "390 430"]          # England off, Holland on, on Select League(s)
 
 
@@ -28,11 +29,14 @@ def today(save):
     return datetime.date(y, 1, 1) + datetime.timedelta(d)
 
 
-def next_day(day):
-    """The next 22nd that is at least five days away."""
-    y, m = day.year, day.month
-    while (datetime.date(y, m, TARGET) - day).days < 5: y, m = (y, m + 1) if m < 12 else (y + 1, 1)
-    return datetime.date(y, m, TARGET)
+def next_day(day, days=TARGET):
+    """The next of these days of a month. The 22nd alone is at least five days away."""
+    y, m = day.year, day.month; gap = 5 if len(days) == 1 else 1
+    while True:
+        for d in days:
+            goal = datetime.date(y, m, min(d, calendar.monthrange(y, m)[1]))
+            if (goal - day).days >= gap: return goal
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
 
 
 def numbers(save):
@@ -53,7 +57,8 @@ def faults(fixtures, others, names):
 
 
 class Run:
-    def __init__(self, program, game, work, results):
+    def __init__(self, program, game, work, results, days=TARGET):
+        self.days = days
         self.program, self.game, self.work, self.results = os.path.abspath(program), os.path.abspath(game), os.path.abspath(work), os.path.abspath(results)
         os.makedirs(self.work, exist_ok=True)
 
@@ -114,7 +119,7 @@ class Run:
         while day < datetime.date(year + 1, 6, 10):
             if kept: out, kept = kept[-1], []
             else:
-                goal = next_day(day); out = self.at(f"{career}-{year}-{goal:%m}-HOLIDAY.sav")
+                goal = next_day(day, self.days); out = self.at(f"{career}-{year}-{goal:%m%d}-HOLIDAY.sav")
                 self.play(save, (goal - day).days, out)
             if save != first: self.drop(out, save)
             save, day, done, ready = out, today(out), self.done(), False
@@ -137,8 +142,10 @@ class Run:
 
 
 if __name__ == "__main__":
+    days = TARGET
+    if "--days" in sys.argv: i = sys.argv.index("--days"); days = tuple(map(int, sys.argv[i + 1].split(","))); del sys.argv[i:i + 2]
     if len(sys.argv) < 7: sys.exit(__doc__)
-    run = Run(*sys.argv[1:5])
+    run = Run(*sys.argv[1:5], days=days)
     if sys.argv[5] not in ("England", "Holland"): sys.exit(__doc__)
     for y in map(int, sys.argv[6:]):
         try: run.year(sys.argv[5], y)

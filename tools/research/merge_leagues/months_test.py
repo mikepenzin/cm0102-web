@@ -15,6 +15,13 @@ class Months(unittest.TestCase):
         self.assertEqual(next_day(D(2001, 7, 20)), D(2001, 8, 22))
         self.assertEqual(next_day(D(2001, 12, 23)), D(2002, 1, 22))
 
+    def test_a_sample_of_days(self):                                              # --days 1,8,15,31: 31 is the last day of any month
+        days, day, seen = (1, 8, 15, 31), D(2003, 12, 30), []
+        for _ in range(9): day = next_day(day, days); seen.append((day.month, day.day))
+        self.assertEqual(seen, [(12, 31), (1, 1), (1, 8), (1, 15), (1, 31), (2, 1), (2, 8), (2, 15), (2, 29)])
+        self.assertEqual(next_day(D(2005, 7, 14), days), D(2005, 7, 15))
+        self.assertEqual(next_day(D(2005, 7, 26), (1, 8, 15)), D(2005, 8, 1))
+
     def test_one_line_a_nation(self):
         text = "nation 95 league 2: 20 clubs\nnation 95 today 2005-12-21; faults league 2: 4 matches in seven days, the donor 2\nnation 74 today 2005-12-21; faults none\n"
         self.assertEqual(faults(text, [], {95: "Italy", 74: "Germany", 76: "Greece"}),
