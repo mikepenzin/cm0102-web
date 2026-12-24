@@ -3,7 +3,8 @@
 - Commit: `a2800009` (the head on 24 December 2026; it holds f1e327b8 and the later change about hand-named saves), against
   main at `d06e969a`
 - Reviewer: the third code reviewer, 24 December 2026
-- Verdict: **not ready**. C447 loses a save of the player's own, so it comes before the merge. C448 and C449 are in the
+- **Second look, 24 December 2026, at f1b320a7: ready to merge.** C447, C448 and C449 are Fixed, C450 is Accepted; no new finding.
+- Verdict of the first look (a2800009): **not ready**. C447 loses a save of the player's own, so it comes before the merge. C448 and C449 are in the
   option's own promise and should be fixed too. C450 is small.
 
 The core is good. A kill in the middle of an auto save and a full disk both leave the last auto file and the player's save whole.
@@ -48,6 +49,11 @@ the auto file up over the player's own of that name.
 `auto_save_run.py` has your two cases (`taken`, `named`): both fail with the engine of a2800009 and pass now. The rest of the run is all ok.
 `test_leave_save.c` has the names and the list.
 
+**Fixed.** My cases, 20 days with two auto saves each, option on: the player's own "Career (auto)", "Career (auto 2)" or "Mine (auto)" loaded, beside
+other saves of such names. All of them stay as they were, and the Auto Save has a file of its own. A file that is on the list is written over both times, so no
+second one piles up. The list and the saves go to the browser's storage in the same round (`sync`, loader.js), and the last three lines cover a tab that
+is killed between them.
+
 ## C448 (medium): the page does not know the auto file of a career whose typed name has an accent
 
 `auto_save.c`, the log line in `auto_save_end`, and `noteAutoSave` in `web/saves.js`. A name typed in Save Game is in code page
@@ -68,6 +74,8 @@ Fixed in f3c515c8. The page no longer reads the log: `madeByAuto` reads the engi
 UTF-8. The log line goes through `cp1252_to_utf8` as you say. `auto_save_run.py` types "Köln" (case `accent`): the list and the log
 have "CareerKöln (auto).sav". `saves.test.js` has the accented name on the page's side. The upload itself: `cloudsync.test.js`, with a plain name.
 
+**Fixed.** "Málaga" from my own save: the list and the log line name "Málaga (auto).sav" as the disk does. The page's `madeByAuto` reads it (settings-check, unit tests).
+
 ## C449 (medium): an online host who resumes gets the older save
 
 `src/recomp_rt/win/play.c`, `pick_file`: it takes the newer of "<career> (online).sav" and "<career>.sav". Before, the Auto Save
@@ -86,6 +94,13 @@ the newest of {online}, {auto} and {career}.", ten languages) and is as before w
 Run in the real browser engine with a relay, option off: Mine.sav older, "Mine (auto).sav" newer. The log: "the file is Mine (auto).sav",
 "the game's file name is Mine again; Exit Game asks to save", and the game opened in the lobby.
 
+**Fixed.** Run on the native engine with a test line of mine that calls `win_play_network`: the auto file newest, option off and on; the player's own save
+newest; the online save newest; "Málaga". Each opens the newest file, and the game's file name is the career's again.
+
+To know, not a finding: with a career name so long that the auto file does not fit the File entry (C450), the resume stops there when the auto file is the
+newest. The host then reads "Your online game could not open by itself. On the start screen: Network Play, Restore Network Game." A long "(online)" name stops
+in the same place already on main.
+
 ## C450 (low): Play does not open the auto file of a long name
 
 The game's File entry has a width. "Manchester United away days of 2007" fits and Play opens it; with " (auto)" it does not fit:
@@ -99,9 +114,13 @@ Not changed: the message is there. The engine answers 6, and `play.js` (`didNotO
 not take its name (too long for the box?). Download it, then upload it under a shorter name. Restore Saved Game on the game's start
 screen opens it too." Read in the code, not run with your name.
 
+**Accepted.** The message is there (`play.js`, code 6), with the sentence about Restore Saved Game, which opens the file.
+
 ## What can a player no longer see or do?
 
 Nothing with the option off: that is the default, and the file written is the same. With it on: C447.
+
+Second look: nothing, with the option on or off.
 
 ## Run
 
@@ -112,6 +131,14 @@ Nothing with the option off: that is the default, and the file written is the sa
 - My own cases: C447 (two), C448, C450, and an accented name that comes from the list (right).
 - `web/`: the unit tests 1732 pass, 0 fail, 7 skipped; `settings-check.mjs` all ok.
 - On screen: the box of a full disk, Save Game Before Exit after it, Save Game after a load.
+
+Second look, f1b320a7:
+
+- The cases under C447, C448 and C449.
+- One save, 20 days, option on and off: the save at the end is byte for byte the same, and the auto file is the file that the original's Auto Save writes.
+- `auto_save_run.py` on my own save (`--away`): all ok but one line of `accent`. That line wants exactly one auto save, and my save has two in 16 days. The
+  list is right in both; only the check depends on the save it gets.
+- Unit tests 1732 pass, 0 fail, 7 skipped. `settings-check.mjs` all ok. Web CI is green on f1b320a7.
 
 ## Not tested
 
