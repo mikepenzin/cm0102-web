@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHub } from '../hub.js';
 import { SaveGame } from '../savedit.js';
 import { DATA_SET_FILES } from '../dataset.js';
+import { useVault } from '../saves.js';
 import { fakeDataSet, fakeSaveGame } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
 
@@ -228,4 +229,96 @@ test('with no file open nothing counts as a change; one file is one object; more
   hub.close();
   hub.change(1);
   assert.equal(hub.changes(), 0);
+});
+
+// The browser's storage, whose write of a save ends when let() is called (a big save on a slow phone takes seconds).
+function slowStorage(t, FS) {
+  let let_ = null;
+  const vault = {
+    active: true, slow: true,
+    bytes: async (path) => FS.readFile(path),
+    blob: async (path) => new Blob([FS.readFile(path)]),
+    copy: async (from, to) => { FS.writeFile(to, FS.readFile(from)); return true; },
+    async adopt(path, blob) {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (vault.slow) await new Promise((ok) => { let_ = ok; });
+      FS.writeFile(path, bytes);
+    },
+    begun: async () => { while (!let_) await new Promise((r) => setTimeout(r, 1)); },
+    let() { vault.slow = false; let_(); },
+  };
+  useVault(vault);
+  t.after(() => useVault(null));
+  return vault;
+}
+const soon = () => new Promise((r) => setTimeout(r, 60));
+
+test('a save closed while it is written, and opened again: it opens once it is written, so neither change is lost', async (t) => {
+  const { FS, hub, readBack } = await make(), storage = slowStorage(t, FS);
+  await hub.openSave('One.sav');
+  raise(hub, 0, 150);
+  const writing = hub.save();
+  await storage.begun();
+  hub.close();
+  const again = hub.openSave('One.sav');
+  await soon();
+  assert.ok(hub.file() === null, 'the version from before the change is not opened');
+  assert.equal(hub.said().text, 'Writing the game file…', 'the player sees what it waits for');
+  storage.let();
+  await writing;
+  assert.equal(await again, true);
+  assert.equal(hub.said().text, '');
+  assert.equal(hub.model.read(0).ca, 150);
+  raise(hub, 1, 90);
+  await hub.save();
+  const back = await readBack();
+  assert.deepEqual([back.read(0).ca, back.read(1).ca], [150, 90]);
+});
+
+test('while a save is written another one opens at once, and one closed during its wait never opens', async (t) => {
+  const { FS, hub } = await make(), storage = slowStorage(t, FS);
+  await hub.openSave('One.sav');
+  raise(hub, 0, 150);
+  const writing = hub.save();
+  await storage.begun();
+  const again = hub.openSave('One.sav');
+  await soon();
+  assert.equal(await hub.openSave('Two.sav'), true);
+  raise(hub, 0, 99);
+  storage.let();
+  await writing;
+  assert.equal(await again, null);
+  assert.equal(hub.changes(), 1, 'the change in the other save still counts');
+  assert.deepEqual([hub.name, hub.said().text], ['Two.sav', '']);
+});
+
+test('a write that fails lets the save open again as it was', async (t) => {
+  const { FS, hub } = await make(), storage = slowStorage(t, FS);
+  const adopt = storage.adopt;
+  storage.adopt = async (...a) => { await adopt('/user/other', a[1]); throw new Error('no storage'); };
+  await hub.openSave('One.sav');
+  const was = hub.model.read(0).ca;
+  raise(hub, 0, was - 1);
+  const writing = hub.save();
+  await storage.begun();
+  hub.close();
+  const again = hub.openSave('One.sav');
+  storage.let();
+  await writing;
+  assert.equal(await again, true);
+  assert.equal(hub.model.read(0).ca, was);
+});
+
+test('a data set is written in one go: closed and opened again at once it has the change', async (t) => {
+  const { FS, hub } = await make();
+  slowStorage(t, FS);
+  await hub.openSet('Mine');
+  const first = hub.model.players()[0], row = first.row ?? first.id ?? 0;
+  raise(hub, row, 111);
+  const write = FS.writeFile;
+  let begun = false, again = null;
+  FS.writeFile = (path, data) => { write(path, data); if (!begun) { begun = true; queueMicrotask(() => { hub.close(); again = hub.openSet('Mine'); }); } };
+  await hub.save();
+  assert.equal(await again, true);
+  assert.equal(hub.model.read(row).ca, 111);
 });
