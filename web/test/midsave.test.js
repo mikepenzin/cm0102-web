@@ -23,11 +23,13 @@ function visit(files) {
     },
   };
   skipWorkFiles(IDBFS, undefined, mid.holds);
-  return {
+  const v = {
     folder, mid, IDBFS, save: (on) => { saving = on; },
+    page: (p, text) => v.mid.pageWrites(p, () => { v.mid.opened(p, W); v.folder.set(p, text); }),
     game: (p, text) => { mid.opened(p, W); folder.set(p, text); },
     write: () => { IDBFS.syncfs({}, false, (err) => assert.equal(err, null)); return Object.fromEntries([...stored].sort()); },
   };
+  return v;
 }
 const CAREER = '/user/Career.sav', TEMP = '/user/temp_save_file.sav', SET = '/user/settings.txt';
 
@@ -57,11 +59,23 @@ test('an engine that stops in a save, whose flag stays up: the rest is still wri
   v.save(true); v.folder.delete(CAREER); v.game(CAREER, 'cut');
   v.folder.set(SET, 'b');
   for (let i = 0; i < 3; i++) assert.deepEqual(v.write(), { [CAREER]: 'old', '/user/B.sav': 'b', [SET]: 'b' });
-  v.mid.opened('/user/Up.sav', W); v.folder.set('/user/Up.sav', 'up'); v.mid.pageWrote('/user/Up.sav');
+  v.page('/user/Up.sav', 'up');
   v.folder.delete('/user/B.sav'); v.mid.pageRemoved('/user/B.sav');
   assert.deepEqual(v.write(), { [CAREER]: 'old', '/user/Up.sav': 'up', [SET]: 'b' }, 'an upload is stored, a deleted save goes');
   v.folder.delete(CAREER); v.mid.pageRemoved(CAREER);
   assert.deepEqual(v.write(), { '/user/Up.sav': 'up', [SET]: 'b' }, 'the save itself deleted by the player goes too');
+});
+
+test('two saves of different names, one after the other: the first, whole, is stored while the second is written (C342)', () => {
+  const v = visit([[CAREER, 'old']]);
+  v.save(true); v.folder.delete(CAREER); v.game(CAREER, 'new'); v.save(false);
+  v.save(true); v.game('/user/Other.sav', 'cut');
+  assert.deepEqual(v.write(), { [CAREER]: 'new' });
+  v.page('/user/Up.sav', 'up');
+  assert.deepEqual(v.write(), { [CAREER]: 'new', '/user/Up.sav': 'up' }, 'an upload does not let go of the cut one');
+  assert.throws(() => v.mid.pageWrites('/user/Up2.sav', () => { throw new Error('no memory'); }));
+  v.game('/user/Third.sav', 'cut');
+  assert.equal(v.mid.holds('/user/Third.sav', true), true, 'nor does one that failed hide the next save of the game');
 });
 
 test('a save that ends while the storage lists its files is stored, not removed', () => {

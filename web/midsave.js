@@ -19,10 +19,14 @@ const isSave = (path) => typeof path === 'string' && /\.sav$/i.test(path);
 // saving(): engineSaves (a test can give another).
 export function createMidSave({ saving = () => false } = {}) {
   const writing = new Set(), removed = new Set();
+  let own = false;                               // the page itself is writing (pageWrites)
   return {
-    // A file opened, by the game or by the page (which then says pageWrote).
-    opened(path, flags) { if (isSave(path) && opensToWrite(flags) && saving()) { writing.add(path); removed.delete(path); } },
-    pageWrote(path) { writing.delete(path); },
+    // A file opened. The game writes one save at a time: one that it opens to write means that those before are whole, also
+    // when no write of the folder came between the two (review C342).
+    opened(path, flags) { if (!own && isSave(path) && opensToWrite(flags) && saving()) { writing.clear(); writing.add(path); removed.delete(path); } },
+    // The page's own write of a save (write: at once, not a promise), and a save that the page gave this name.
+    pageWrites(path, write) { own = true; try { return write(); } finally { own = false; this.pageWrote(path); } },
+    pageWrote(path) { writing.delete(path); removed.delete(path); },
     pageRemoved(path) { if (saving()) { writing.delete(path); removed.add(path); } },
     // Whether the storage keeps what it has of path. here: the folder has a file of that name.
     holds(path, here) {
@@ -35,5 +39,6 @@ export function createMidSave({ saving = () => false } = {}) {
 // The page's one (loader.js sets it, for saves.js and account.js to tell of their own writes).
 let current = null;
 export const useMidSave = (m) => { current = m; };
+export const pageWrites = (path, write) => (current ? current.pageWrites(path, write) : write());
 export const pageWrote = (path) => current?.pageWrote(path);
 export const pageRemoved = (path) => current?.pageRemoved(path);

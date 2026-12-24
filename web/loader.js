@@ -1786,17 +1786,20 @@ function storeAll(FS) {
   return Promise.all([vaultDone, folderDone]);
 }
 // One write of the user folder into IndexedDB: null, or its error. The saves as they were when it began are then in the
-// storage (folderHas), a save written meanwhile is not. folderLeft: the saves this write left as they were stored, for the
-// game is writing them (midsave.js): the storage has the version before, or none.
+// storage (folderHas), a save written meanwhile is not. folderLeft: for each write on its way (sync's, and
+// storeEverything's beside it: review C343) the saves it left as they were stored, for the game is writing them
+// (midsave.js): the storage has the version before, or none.
 let folderHas = new Map();
 const folderLeft = new Set();
 function storeFolder(FS) {
   const was = new Map(listSaves(FS).saves.map((f) => [f.name, `${f.size}:${+f.mtime}`]));
+  const left = new Set();
+  folderLeft.add(left);
   return new Promise((done) => {
-    folderLeft.clear();
     FS.syncfs(false, (err) => {
+      folderLeft.delete(left);
       if (!err) {
-        for (const path of folderLeft) {
+        for (const path of left) {
           const name = path.slice(SAVE_DIR.length + 1), before = folderHas.get(name);
           if (before) was.set(name, before); else was.delete(name);
         }
@@ -2451,7 +2454,7 @@ function runEngine(files, info) {
       }
       FS.mkdirTree('/user');
       const idbfs = M.IDBFS || FS.filesystems.IDBFS;           // newer Emscripten has no FS.filesystems
-      if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)), (p, here) => { if (vault?.owns(p) || !midSave.holds(p, here)) return false; folderLeft.add(p); return true; })) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
+      if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)), (p, here) => { if (vault?.owns(p) || !midSave.holds(p, here)) return false; for (const left of folderLeft) left.add(p); return true; })) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
       FS.mount(idbfs, {}, '/user');
       // The breadcrumb's save being written (crumbSaves, above): the engine's opens of a .sav for writing, until its
       // close. The save loaded the engine tells itself (rt_web_save_loaded).

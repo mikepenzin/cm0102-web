@@ -13,7 +13,7 @@ import { sortUpload } from './upload.js';
 import { TACTICS_DIR, listTactics, tacticName } from './tactics.js';
 import { KINDS, listUserFiles, userFileName } from './userfiles.js';
 import { isAway } from './vault.js';
-import { pageRemoved, pageWrote } from './midsave.js';
+import { pageRemoved, pageWrites } from './midsave.js';
 import { plainName, plainSave } from './pcsave.js';
 
 export const SAVE_DIR = '/user';
@@ -235,7 +235,7 @@ export function removeOrphanCopies(FS, { inCloud = () => false, log = () => {}, 
   for (const f of backups) {
     const owner = ownerOfCopy(f.name);
     if (!owner || (!all && (here.has(owner.toLowerCase()) || inCloud(owner, f)))) continue;
-    try { FS.unlink(f.path); n++; bytes += f.size; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); }
+    try { FS.unlink(f.path); pageRemoved(f.path); n++; bytes += f.size; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); }
   }
   return { n, bytes };
 }
@@ -333,8 +333,8 @@ export async function storeSaveProblem(FS, name, blob, { mtime = Date.now(), own
     }
   } else {
     onWay('into the user folder, in memory (no vault)');
-    FS.writeFile(path, new Uint8Array(await blob.arrayBuffer()), { canOwn: true });   // the file system takes the array, no copy
-    pageWrote(path);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    pageWrites(path, () => FS.writeFile(path, bytes, { canOwn: true }));              // the file system takes the array, no copy
     try { FS.utime(path, mtime, mtime); } catch { /* an older file system: the time of the copy */ }
   }
   return null;
@@ -382,8 +382,8 @@ export async function storeSaveStream(FS, name, stream, { mtime = Date.now() } =
 // name all the while.
 export async function copyFile(FS, from, to) {
   if (vaultRef?.active && await vaultRef.copy(from, to)) return;
-  FS.writeFile(to, await readBytes(FS, from));
-  pageWrote(to);
+  const bytes = await readBytes(FS, from);
+  pageWrites(to, () => FS.writeFile(to, bytes));
 }
 
 // The name an uploaded file gets in the save folder, or null when it is not a .sav file.
@@ -770,7 +770,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const old = shown.backups, bytes = old.reduce((a, f) => a + f.size, 0);
       if (!confirm(tx({ key: 'Remove all {n} older copies ({size})? The saves themselves stay. This cannot be undone.', vars: { n: old.length, size: size(bytes) } }))) return;
       let gone = 0;
-      for (const f of old) { try { FS.unlink(f.path); gone++; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); } }
+      for (const f of old) { try { FS.unlink(f.path); pageRemoved(f.path); gone++; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); } }
       sync();
       say({ key: 'Removed {n} older copies: {size} free again.', vars: { n: gone, size: size(bytes) } });
       log(`page: removed ${gone} older copies (${size(bytes)})`);
