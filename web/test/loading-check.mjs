@@ -42,9 +42,10 @@ const watch = () => {
 const frames = (p) => p.evaluate(() => window.frames_.splice(0));
 const names = (p, at) => p.locator(at).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).filter(Boolean));
 
-async function visit(label, dev, answer, fn, of = {}) {
+async function visit(label, dev, answer, fn, { saveData = false, ...of } = {}) {
   const ctx = await browser.newContext({ ...dev, serviceWorkers: 'block' });
   try {
+    if (saveData) await ctx.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }); });
     const made = madeUp(of), { p, errors } = await openPage(site, ctx, { made, cloud: cloudOf(), saves: { 'Juventus 2002-05-30.sav': save } });
     await ctx.route('**/trophyart*.js*', answer);
     await p.evaluate(watch);
@@ -55,6 +56,7 @@ async function visit(label, dev, answer, fn, of = {}) {
 const toReview = async (p) => { if (!await p.isVisible('#saves[open]')) await p.click('#saves-open'); await p.click('#tab-saves'); await p.click('#saves-list button[data-review]:not(.dim)'); await p.click('#review [data-review-year="2001"]'); await p.waitForSelector('#review .rv-facts'); };
 
 // A screen's own files a second late, at its first opening: its place is empty for 300 ms, then has the ring until the screen stands,
+// With data saving on, as then no screen is fetched ahead (appscreens.js).
 // never both, and nothing that is not true (the panel's "Pick a player…" once one is picked). Every frame again.
 const watchPlace = (at) => {
   window.place_ = [];
@@ -103,7 +105,7 @@ for (const [what, before, go, at] of [
     check(`${what}, its files late: words under the ring do not blink`, !words.length || words[0].t - reads[0].t > 280, words.length && Math.round(words[0].t - reads[0].t));
     check(`${what}, its files late: the place does not grow for the words (the Planner has its own head by then)`, !reads[0]?.only || Math.abs(reads[0].high - late.at(-1).high) <= 2, reads.length && [late.at(-1).high, reads[0].high]);
     check(`${what}, its files late: no other words in its place`, all.every((f) => f.t < 60 || !f.says), all.find((f) => f.t >= 60 && f.says));
-  });
+  }, { saveData: true });
 }
 
 // The file held back until release(): the frames before and after it.

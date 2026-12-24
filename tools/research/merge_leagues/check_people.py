@@ -46,7 +46,7 @@ def faults(path, career=None):
     for i in range(people):
         if I(staff, 110 * i + 0x39) >= 0 and I(staff, 110 * i + 0x61) >= 0 and i not in listed:
             out.append(f"person {i}: a player of club {I(staff, 110 * i + 0x39)}, not in its list")
-    if career: out += [f"club {c}: in a European cup with {n} registered players" for c, n in savio.short_squads(career, s)]
+    if career: out += [f"nation {I(club, 581 * c + 0x53)}: club {c} is in a European cup with {n} registered players" for c, n in savio.short_squads(career, s)]
     return out
 
 

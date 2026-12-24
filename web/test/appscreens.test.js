@@ -42,8 +42,11 @@ function pageWith(...dialogs) {
   const code = { '/app/main-X.js': 'import{a as b}from"./chunk-Z.js";const s=()=>import("./a-YYYYYYYY.js")', '/app/chunk-Z.js': 'import"./main-X.js";"from \'./not-a-file.js\'"' };
   const get = async (url) => { got.push(url); if (app.gone?.test(url)) return { ok: false, status: 404 }; return { ok: true, text: async () => code[url] ?? '' }; };
   const screens = mountAppScreens({ info: async () => ({ app: '/app/main-X.js', appFiles: ['/app/a-YYYYYYYY.js', '/app/a-part-ZZZZZZZZ.js', '/app/b-YYYYYYYY.js', '/app/careers-YYYYYYYY.js', '/app/chunk-Z.js', '/app/main-X.js'], release: 'r1' }), page: { log: (t) => logged.push(t) }, doc, onFail: (err) => failed.push([err.message]), onNewer: () => failed.push(['newer']), serverRelease: async () => app.server, tooOld: () => app.old ?? false,
-    get, load: async (url) => { loads.push(url); if (app.noLoad-- > 0) throw new TypeError('404'); return app; } });
+    get, savesData: () => app.saves, load: async (url) => { loads.push(url); if (app.noLoad-- > 0) throw new TypeError('404'); return app; } });
   app.noLoad = 0;
+  app.saves = false;
+  app.readied = [];
+  app.getReady = async (name) => { if (app.noReady-- > 0) throw new Error('no room'); app.readied.push(name); };
   app.server = 'r1';
   const click = (name) => { const b = { dataset: { appOpen: name } }; clicks.forEach((f) => f({ target: { closest: () => b } })); };
   return { ...screens, app, got, loads, failed, logged, drawn, waits, click };
@@ -348,4 +351,80 @@ test('the line of the page stays until the screen stands, and nothing else does'
   await tick();
   assert.deepEqual(shown(a), ['']);
   assert.ok(!host.attrs.has('data-coming'));
+});
+
+test('ahead: the screens are got ready one after another and nothing is drawn; the opening fetches and loads nothing again', async () => {
+  const a = dialogOf('a'), p = pageWith(a);
+  await p.ahead('a', 'b');
+  assert.deepEqual(p.app.readied, ['a', 'b']);
+  assert.equal(p.loads.length, 1, 'one application');
+  assert.deepEqual([a.open, p.drawn], [false, []]);
+  const files = [...p.got];
+  assert.equal(new Set(files).size, files.length, files.join());
+  await p.open('a');
+  await p.ahead('a', 'b');
+  assert.deepEqual([shown(a), p.got, p.loads.length], [['a'], files, 1]);
+});
+
+test('ahead: a screen opened while it is on its way comes, from the same fetch and the same application', async () => {
+  const a = dialogOf('a'), p = pageWith(a), before = p.ahead('a');
+  await p.open('a');
+  await before;
+  assert.deepEqual([shown(a), p.loads.length, new Set(p.got).size], [['a'], 1, p.got.length]);
+});
+
+test('ahead: what does not come is not told, and the opening tries again', async () => {
+  for (const break_ of [(p) => { p.app.gone = /./; }, (p) => { p.app.noLoad = 1; }, (p) => { p.app.noReady = 1; }]) {
+    const a = dialogOf('a'), p = pageWith(a);
+    break_(p);
+    await p.ahead('a', 'b');
+    assert.deepEqual([p.failed, p.logged, a.open, p.app.readied], [[], [], false, []]);
+    p.app.gone = null;
+    await p.open('a');
+    assert.deepEqual([shown(a), p.failed], [['a'], []]);
+  }
+});
+
+test('ahead: with data saving on nothing is fetched before it is asked for', async () => {
+  const a = dialogOf('a'), p = pageWith(a);
+  p.app.saves = true;
+  await p.ahead('a');
+  assert.deepEqual([p.got, p.loads], [[], []]);
+  await p.open('a');
+  assert.deepEqual(shown(a), ['a']);
+});
+
+test('ahead: waits while a screen is on its way, and goes on once it is drawn', async () => {
+  const a = dialogOf('a'), p = pageWith(a);
+  p.app.slow = true;
+  const opening = p.open('a');
+  await tick();
+  const n = p.got.length, before = p.ahead('b');
+  await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual([p.got.length, p.app.readied], [n, []]);
+  p.waits.forEach((go) => go());
+  await opening;
+  await before;
+  assert.deepEqual([shown(a), p.app.readied], [['a'], ['b']]);
+});
+
+test('ahead: waits for each opening on its way without asking for quiet moments meanwhile, also when that one is closed', async () => {
+  const a = dialogOf('a', 2), p = pageWith(a), real = globalThis.requestIdleCallback;
+  let asked = 0;
+  globalThis.requestIdleCallback = (fn) => { asked++; setTimeout(fn); };
+  try {
+    p.app.slow = true;
+    const one = p.open('a', { host: a.hosts[0] }), two = p.open('a', { host: a.hosts[1] });
+    await tick();
+    const before = p.ahead('b');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual([asked, p.app.readied], [0, []]);
+    p.close(a.hosts[0]);                                // it never comes
+    p.waits[1]();
+    await two;
+    await before;
+    assert.deepEqual(p.app.readied, ['b']);
+    p.waits[0]();
+    await one;
+  } finally { globalThis.requestIdleCallback = real; p.waits.forEach((go) => go()); a.close(); }
 });

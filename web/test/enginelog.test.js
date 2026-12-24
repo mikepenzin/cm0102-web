@@ -33,4 +33,12 @@ test('a cup of an added nation that began before the career\'s date is not made 
   assert.deepEqual(wrongLines([TABLE, clubs.replace('2013', '2020')]), []);      // its clubs come from the table of that day, not made yet at the load
 });
 
+test('the second Asian cup of a game with Australia alone has the same empty places as an ordinary one', () => {      // main's engine, new game of 2025
+  assert.deepEqual(wrongLines([TABLE, 'recomp: club chain: new_acl_two 2025: place of HKG empty, Tai Po is not in the database (L28)',
+    'recomp: club cup new_acl_two 2025: place 32 stays empty (no club of its nation, L28)',
+    'recomp: cup entrants: new_acl_two (AFC Champions League Two) 2025: 20 of 33 places empty, not filled (clubs of 12 other nations)']), []);
+  const other = 'recomp: club cup uefa_cup 2025: place 32 stays empty (no club of its nation, L28)';
+  assert.deepEqual(wrongLines([TABLE, other]), [other]);
+});
+
 test('every known line has a reason', () => { for (const [line, why] of KNOWN) { assert.ok(line instanceof RegExp); assert.ok(why.length > 10); } });

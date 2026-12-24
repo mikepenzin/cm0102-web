@@ -1756,6 +1756,22 @@ async function keepAppFiles(info) {
   await copying;
   if (kept) log(`page: the Angular screens are kept for a start without a connection: ${kept} files`);
 }
+// Squad Hub's start (an Angular screen, web/app/src/hub/hub-home.ts) got ready before its button is pressed, so that it opens
+// whole: at the first sign (the pointer over the button, a finger down on it, the focus), and for who has opened it in this
+// browser before, once the page has been quiet for a while. Not with data saving on (appscreens.js ahead).
+const HUB_KEY = 'cm0102-hub-used', HUB_QUIET_S = 4;
+const hubStartAhead = () => appScreens.ahead('hub-home');
+function hubStartWhenQuiet() {
+  if (!noted(HUB_KEY)) return;
+  // The game runs, and not in a long job (a save's load, a new game); before the first one it waits in its menu.
+  const busy = () => !running || storing || syncing || crumbs.saving() || document.hidden || document.querySelector('[data-app][aria-busy]')
+    || /^(Loading game data|Processing, Please Wait)/.test(visit.currentStep) || NEW_GAME_STEP.test(visit.currentStep);
+  let quiet = 0;
+  const look = setInterval(() => {
+    quiet = busy() ? 0 : quiet + 1;
+    if (quiet > HUB_QUIET_S) { clearInterval(look); hubStartAhead(); }
+  }, 1000);
+}
 // Where this tab's page came from, as the service worker noted it: { note: { from: 'copy' | 'server', release }, current }.
 function whence() {
   const worker = navigator.serviceWorker?.controller;
@@ -2693,7 +2709,8 @@ function runEngine(files, info) {
       $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings
       account.onAccountChange(() => editor.redraw());      // joined or signed out: its colours of the numbers follow
       $('editor-open').hidden = false;
-      $('editor-open').onclick = () => editor.open();
+      $('editor-open').onclick = () => { try { localStorage.setItem(HUB_KEY, '1'); } catch { /* storage off: not known next time */ } editor.open(); };
+      for (const sign of ['pointerenter', 'pointerdown', 'focus']) $('editor-open').addEventListener(sign, hubStartAhead, { passive: true });
       // With no game (the editor on its own), Use writes the choice into settings.txt for the next start.
       const sets = mountSetsPanel({ FS, root: SAVE_DIR, sync, log, toast, module: () => (editorAlone ? null : window.Module), cloud: () => setSync,
         edit: (name) => editor.openSet(name), create: () => editor.open(), changed: () => setSync?.run(), library: Boolean(info.library),
@@ -2771,6 +2788,7 @@ function runEngine(files, info) {
       document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); });
       keepCopyWhenQuiet();
       if (editorAlone) { aloneStarted(editor); return; }
+      hubStartWhenQuiet();
       keyboard = mountKeyboard({ log, layout, toast });
       // What the engine says about itself, a few times a second: the size of its picture, and the text entry that takes
       // keys (user32.c). An engine built before these calls has neither; the page then works without them.

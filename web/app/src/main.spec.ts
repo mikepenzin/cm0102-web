@@ -1,6 +1,6 @@
 import { Component, type OnDestroy } from '@angular/core';
 import { injectAsk } from './ask';
-import { openScreen } from './main';
+import { getReady, openScreen } from './main';
 import { SCREENS } from './screens';
 import { fakePage } from './testing';
 import { Sample } from './sample/sample';
@@ -50,6 +50,17 @@ describe('openScreen', () => {
       await expect(openScreen('late', host, page)).rejects.toThrow(/no room/);
       expect(host.innerHTML).toBe('');
     } finally { document.head.appendChild = real; }
+    const off = await openScreen('late', host, page);
+    expect(host.textContent).toBe('here');
+    off();
+  });
+
+  it('got ready: the code is there and nothing is made or drawn until the opening', async () => {
+    const before = document.body.innerHTML, n = Late.made;
+    let asked = 0;
+    SCREENS['late'] = async () => { asked++; return Late; };
+    await getReady('late', page);
+    expect([asked, Late.made, document.body.innerHTML]).toEqual([1, n, before]);
     const off = await openScreen('late', host, page);
     expect(host.textContent).toBe('here');
     off();

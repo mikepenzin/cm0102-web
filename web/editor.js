@@ -16,7 +16,7 @@ import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// hub: what is open (hub.js, createHub). screens: { open, close }, the Angular screens (appscreens.js).
+// hub: what is open (hub.js, createHub). screens: { open, close, ahead }, the Angular screens (appscreens.js).
 // onPageKey: keyboard.js's, for the tabs' arrow keys (its guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
 // opensAlone({ name, players }): resolves true when the page takes a data set's opening over (bigset.js: a large one on
@@ -46,6 +46,22 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
   const moreTabs = () => { const from = tabs.scrollLeft, to = tabs.scrollWidth - tabs.clientWidth - from; tabs.dataset.more = [from > 1 && 'start', to > 1 && 'end'].filter(Boolean).join(' '); };
   tabs.addEventListener('scroll', moreTabs, { passive: true });
   if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(moreTabs); for (const el of [tabs, ...tabs.children]) sizes.observe(el); }
+  // On a phone upright the file's name has a line of its own under the buttons (index.html); one that fits stands beside them, when
+  // no button of the second line shows. The buttons come and go, and change their words with the language and the changes.
+  const head = dialog.querySelector('.ed-head');
+  const nameBeside = () => {
+    const width = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+    const shown = [...head.children].filter((el) => el.offsetWidth && el !== title && !el.matches('.spacer'));
+    let one = false;
+    if (!shown.some((el) => el.matches('#editor-review, #editor-back-game'))) {
+      const line = title.style.whiteSpace, gap = parseFloat(getComputedStyle(head).columnGap) || 0;
+      title.style.whiteSpace = 'nowrap';
+      one = shown.reduce((n, el) => n + el.offsetWidth + gap, Math.ceil(width(title)) + gap) <= head.clientWidth;
+      title.style.whiteSpace = line;
+    }
+    head.classList.toggle('one-line', one);
+  };
+  if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(nameBeside); for (const el of [head, ...head.children]) sizes.observe(el); }
   let pane = 'players';                               // the tab shown ('players', 'scout' and so on: the tabs' data-pane)
   const say = hub.say;
   const drawSaid = () => {
@@ -99,8 +115,9 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     home.hidden = false;
     $('editor-home-button').hidden = true;            // the start itself: no way back to it
     $('editor-review').hidden = true;
-    openScreen('hub-home', home);
+    const there = openScreen('hub-home', home);
     keepKeys();
+    return there;
   }
 
   // ---- Opening ----
@@ -126,18 +143,22 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
   async function openSave(file) {
     const opened = hub.openSave(file);
     openModal(dialog);
+    screens?.ahead('hub-players');                    // while the file is read
     showEditing(file);
     opening(t('Opening the saved game…'));
+    if (!await shown(opened)) return;
+    screens?.ahead('hub-player', 'hub-scout', 'hub-staff', 'hub-clubs', 'hub-planner-tab');
     // The save's managers while the list is looked at: a player's form has what belongs to them from its first frame.
-    if (await shown(opened)) (globalThis.requestIdleCallback ?? setTimeout)(() => { hub.managers(); });
+    (globalThis.requestIdleCallback ?? setTimeout)(() => { hub.managers(); });
   }
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await hub.playersOf(n) })) return;
     const opened = hub.openSet(n);
     openModal(dialog);
+    screens?.ahead('hub-players');
     showEditing(n);
     opening(t('Opening the data set…'));
-    await shown(opened);
+    if (await shown(opened)) screens?.ahead('hub-player', 'hub-ownclub', 'hub-ownplayer');
   }
   // Said where the players will be.
   function opening(line) { panelOf('players').innerHTML = line && waitingHtml(esc(line)); }
@@ -171,11 +192,16 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
 
   // ---- The tabs ----
 
+  // What is beside a tab's list while nobody of it is chosen (index.html, .ed-form:empty).
+  const drawEmpty = () => {
+    form.dataset.empty = pane === 'managers' ? t('Pick a member of staff from the list to change them.')
+      : pane === 'clubs' ? t('Search for a club and pick it from the list to change it.') : t('Pick a player from the list to change him.');
+  };
   // show: draw the pane now (false while a save is still opening).
   const buttonOf = (which) => tabs.querySelector(`[data-pane="${which}"]`);
   const panelOf = (which) => $(buttonOf(which).getAttribute('aria-controls'));
   let screenOn = null;                                // where an Angular screen is, a tab's or the home's
-  function openScreen(name, host) { screenOn = host; screens.open(name, { host }); }
+  function openScreen(name, host) { screenOn = host; return screens.open(name, { host }); }
   function closeScreen() { if (screenOn) screens.close(screenOn); screenOn = null; }
   function setPane(which, show = true) {
     closeScreen();
@@ -186,6 +212,7 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
       body.classList.remove('detail');
     }
     pane = which;
+    drawEmpty();
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
     buttonOf(pane).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // on a phone the row scrolls
     for (const b of tabs.querySelectorAll('[data-pane]')) panelOf(b.dataset.pane).hidden = b.dataset.pane !== pane;
@@ -253,7 +280,7 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
   // A new language: the head and the line under it; the screens do it themselves.
   onLanguage(() => {
     if (!dialog.open) return;
-    if (home.hidden) dirty(); else title.textContent = t('Squad Hub');
+    if (home.hidden) { dirty(); drawEmpty(); } else title.textContent = t('Squad Hub');
     drawSaid();
   });
   return {
@@ -269,6 +296,15 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
       show(row, { ...(from && row !== null ? { toTab: true, back: { text: () => `← ${buttonOf(from).textContent}`, go: () => setPane(from) } } : {}), ...how });
     },
     closePlayer,
-    open() { openModal(dialog); say(''); showHome(); },
+    // The window comes with its start in it: until that is drawn it is not seen, for a tenth of a second at most (index.html).
+    async open() {
+      dialog.classList.add('opening');
+      openModal(dialog);
+      say('');
+      const there = showHome();
+      screens?.ahead('hub-players');                  // while the player chooses a file
+      await there;
+      dialog.classList.remove('opening');
+    },
   };
 }

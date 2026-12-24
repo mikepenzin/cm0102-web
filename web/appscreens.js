@@ -1,5 +1,5 @@
 // The page's Angular screens (web/README.md, "Angular screens"): the one place that loads Angular, when a screen is opened
-// and never before. A screen lives in an element with data-app inside one of the page's own dialogs: the dialog stays the
+// or the page says that one is about to be (ahead), and never at the page's own start. A screen lives in an element with data-app inside one of the page's own dialogs: the dialog stays the
 // page's (its title, Close, Escape, the focus on opening and the way back to the game), the screen is made at each opening
 // and taken away when the dialog closes. Several can be there at once: one over another in a dialog of its own (closing it
 // leads back to the one under it), or two in one dialog, each in its place.
@@ -50,12 +50,13 @@ function scriptsBefore(get) {
 // info(): files.json as this tab got it: app (the address of the app's entry, null for a server without a build), appFiles
 // and release. page: what the screens get of loader.js (web/app/src/page.ts). onFail(err): for the log. onNewer(): the server
 // has another release, so the page shows its New version button. get(url): a file of the screens; loader.js also keeps it.
-export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = document, get = (url) => fetch(url), load = (url) => import(url), serverRelease = releaseNow, tooOld = olderBrowser }) {
+export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = document, get = (url) => fetch(url), load = (url) => import(url), savesData = () => Boolean(globalThis.navigator?.connection?.saveData), serverRelease = releaseNow, tooOld = olderBrowser }) {
   let app = null;                                      // the loading of the app: once, and again after a failure
-  const there = new Map();                             // host -> the opening in it: { dialog, host, came, off, ended, fail, again }
+  const there = new Map();                             // host -> the opening in it: { dialog, host, came, off, ended, fail, again, over }; over: kept once it is drawn, failed or taken away
   // Each opening takes away only its own: a dialog's close event comes late, when it may be open again.
   const end = (it) => {
     it.ended = true;
+    it.settle();
     if (there.get(it.host) === it) there.delete(it.host);
     try { it.off?.(); } catch (err) { page.log(`page: an Angular screen broke as it closed: ${err?.message ?? err}`); }
   };
@@ -111,6 +112,7 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
   async function open(name, { host = doc.querySelector(`#${name} [data-app]`), data } = {}) {
     if (!host) throw new Error(`no dialog of the page has a place for the screen ${name}`);
     const dialog = host.closest('dialog'), before = there.get(host), it = { dialog, host, came: false, off: null, ended: false, fail: null, again: () => open(name, { host, data }) };
+    it.over = new Promise((r) => { it.settle = r; });
     if (before) end(before);
     if (!dialog.open) endAllIn(dialog);                // closed just now: its close event is still to come
     there.set(host, it);
@@ -133,6 +135,25 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
       if (!it.ended) await failed(it, err);
     }
     if (!there.has(host) || there.get(host) === it) for (const a of ['aria-busy', 'data-coming']) host.removeAttribute(a);
+    it.settle();
+  }
+
+  // Gets these screens ready before they are asked for: their files, the application, their code. Nothing is drawn. One after
+  // another, at the page's quiet moments, and not while a screen that was asked for is on its way. What does not come is not
+  // told: the opening tries again and tells it. With data saving on, only what is opened is fetched.
+  const calm = () => new Promise((r) => (globalThis.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 100)));
+  const opening = () => [...there.values()].find((it) => !it.off && !it.fail);
+  async function ahead(...names) {
+    if (savesData()) return;
+    try {
+      for (const name of names) {
+        for (let it; (it = opening());) await it.over;
+        const { getReady } = await ready(name, {});
+        await calm();
+        await getReady(name, page);
+        await calm();
+      }
+    } catch { /* the opening tells it */ }
   }
 
   // Takes the screen away and leaves the dialog open: for a screen in a tab, when the player goes to another tab.
@@ -142,5 +163,5 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
     const b = e.target.closest?.('[data-app-open]');
     if (b) open(b.dataset.appOpen);
   });
-  return { open, close };
+  return { open, close, ahead };
 }

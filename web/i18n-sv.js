@@ -2486,4 +2486,6 @@ export default {
   "Squad": "Trupp",
   "The version before it is still in this browser.": "Versionen före den finns kvar i den här webbläsaren.",
   "Make room": "Frigör utrymme",
+  "Pick a member of staff from the list to change them.": "Välj en i staben i listan för att ändra uppgifterna.",
+  "Search for a club and pick it from the list to change it.": "Sök efter en klubb och välj den i listan för att ändra den.",
 };

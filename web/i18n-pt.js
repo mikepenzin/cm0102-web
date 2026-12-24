@@ -2486,4 +2486,6 @@ export default {
   "Squad": "Elenco",
   "The version before it is still in this browser.": "A versão anterior continua neste navegador.",
   "Make room": "Liberar espaço",
+  "Pick a member of staff from the list to change them.": "Escolha alguém do staff na lista para alterar os dados.",
+  "Search for a club and pick it from the list to change it.": "Procure um clube e escolha-o na lista para alterá-lo.",
 };
