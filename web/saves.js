@@ -447,10 +447,6 @@ export async function storedFirst(FS, path) {
 
 // Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
 export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
-// The time of the version of the file that the storage has: of the one before when this one is not stored; undefined: none.
-export async function storedTime(FS, path) {
-  return isStored(path) ? +new Date(FS.stat(path).mtime) : (await vaultRef.older?.(path).catch(() => null))?.mtime;
-}
 // A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
 export async function dropSave(FS, path) {
   FS.unlink(path);

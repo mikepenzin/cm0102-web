@@ -1593,8 +1593,8 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
   A set's files reach the browser's storage one by one, a little after they are written, and not at all with no room. A
   tab closed before that left the version before, or a mix of both, while the sync's state named the new one: the next
   start sent the old set over the newer one in the cloud, or took the mix for the cloud's own. Now the state marks a set
-  until all its files are stored (`unstored`, `datasets.js`), with the times of the files that were stored before and of
-  those that were not. The next start looks at the files here against it (`lookOf`): the version before, or a mix, comes from
+  until all its files are stored (`unstored`, `datasets.js`), with the times of the files of the version
+  last stored whole and of those that were not, before a file of it is stored and before the cloud is asked. The next start looks at the files here against it (`lookOf`): the version before, or a mix, comes from
   the cloud again; a set edited since is kept beside the cloud's; a version that never reached the cloud leaves an ordinary set.
   No clock is compared, so another device's may be wrong. A set changed on two devices is kept twice whichever is the later,
   unless the two are the same byte for byte: the cloud's version is first safe under "<name> (other device)", stored here or

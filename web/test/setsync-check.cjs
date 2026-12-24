@@ -256,6 +256,31 @@ const WHICH = process.env.BROWSER || 'chromium';
       takesAll(); v = await visit(); await v.sync.run(); await v.round();
       return [await v.has(), await cloudHas(), Boolean(JSON.parse(window.kept).sets.Mine.unstored)];
     }), [{ Mine: 3 }, { Mine: 3 }, false]);
+
+    // Room for some files of v2 only, and the cloud never gets it: a mix. The whole version in the cloud must stay.
+    for (const [what, off] of [['its upload fails', 'puts'], ['there is no connection', 'all'], ['a round of the storage came first', 'round']])
+      check(`half stored, and never sent (${what}): the mix does not go over the only whole version (C503)`, await run(`(async () => {
+        let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+        const order = [...v.FS.nodes.keys()].filter((p) => p.includes('/Mine/') && !/\\/\\./.test(p)).sort(), at = TWO.map((f) => order.findIndex((p) => p.endsWith('/' + f))).sort((a, b) => a - b);
+        takes(at[0] + 1); await v.edit('Mine', 2); if (${off === 'round'}) await v.round();
+        const real = window.fetch; window.fetch = (u, o = {}) => (${off === 'all'} || (o.method ?? 'GET') !== 'GET' ? Promise.reject(new TypeError('Failed to fetch')) : real(u, o));
+        await v.sync.run(); window.fetch = real; takesAll();
+        v = await visit(); const mixed = /\\//.test((await v.has()).Mine); await v.sync.run(); await v.round();
+        return [mixed, Object.values(await cloudHas()).includes(1), Object.values(await v.has()).includes(1), Object.keys(await cloudHas()).length];
+      })()`), [true, true, true, 2]);
+
+    check('the copy went up but had no room here, and the tab closed: no second copy of it (C504)', await run(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      await elsewhere('Mine', 7, -60000); await v.edit('Mine', 3); await v.round(); takes(0);
+      await new Promise((ok) => { window.beforePut = (n) => { if (n !== 'Mine') return undefined; ok(); return new Promise(() => {}); }; v.sync.run(); }); delete window.beforePut;
+      const mid = await cloudHas(); takesAll(); v = await visit(); await v.sync.run(); await v.round(); await v.sync.run();
+      return [mid, await v.has(), await cloudHas()];
+    }), [{ 'Mine (other device)': 7, Mine: 7 }, { 'Mine (other device)': 7, Mine: 3 }, { 'Mine (other device)': 7, Mine: 3 }]);
+
+    check('a new set, half stored and never sent, then with a connection: one set, as it is here', await run(async () => {
+      let v = await visit(); await v.edit('New', 1); window.offline = true; await v.sync.run(); await v.round(); window.offline = false;
+      v = await visit(); await v.sync.run(); return [await v.has(), await cloudHas(), Object.keys(JSON.parse(window.kept).sets.New).sort()];
+    }), [{ New: 1 }, { New: 1 }, ['etag', 'mtime', 'size']]);
   } finally { server.close(); }
   console.log(`${WHICH}: ${ok ? 'set sync check: all ok' : 'set sync check: FAILED'}`);
   process.exit(ok ? 0 : 1);
