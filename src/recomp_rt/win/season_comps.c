@@ -657,9 +657,9 @@ static int adding(void)
     return v && !strcmp(v, "1");
 }
 
-int season_comps_first_made(uint32_t obj)
+int season_comps_first_made(uint32_t rec)
 {
-    return adding() && !objects_made && !season_change_is_creating() && !saved_in_user_folder(rd32(g_mem, obj + 4));
+    return adding() && !objects_made && !season_change_is_creating() && !saved_in_user_folder(rec);
 }
 
 static void find_added(void)
