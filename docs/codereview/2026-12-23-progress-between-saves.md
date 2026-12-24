@@ -92,6 +92,10 @@ It writes nothing: no save, no setting, nothing on the server. The diary's worke
 
 Since 3c4b88b7 no page code of Progress changed. Five merges (injuries-bans-board 9124deba, main ec1e5101, 8c852bce, 2701e127, main d06e969a), each against what git makes by itself and line by line in the files both sides changed: nothing of either side is lost. The author's own additions are checks only: a case for the oldest browsers, the made-up saves in a file of their own, six tabs in Squad Hub.
 
-Run here: progress, tabs, unavailable and i18n checks, and oldbrowsers-check in the real Chrome 109 and Firefox 115: all ok. Not looked at: the join with Season review (caae0085), which is not on GitHub yet.
+Run here: progress, tabs, unavailable and i18n checks, and oldbrowsers-check in the real Chrome 109 and Firefox 115: all ok. The join with Season review is below.
 
 Small point, no answer needed: "On loan at {club}" is in both features and now has Progress's words, while the Planner's "to {date}" beside it keeps the others: in German "Ausgeliehen an" and "Verliehen an", in Spanish "Cedido en" and "Cedido a".
+
+## The join with Season review, claude/nifty-mendel-llnd8p @ 22dc7539 (24 December 2026)
+
+A short look at the join only: no finding. Every merge from 36b90aee and f3fdc9ef up to it, line by line in the files both sides changed: loader.js (appPage), page.ts, testing.ts, screens.ts, angular.json and oldbrowsers-check.mjs hold both sides. PAGE_FILES is both lists together less tips.js, which nothing asks for any more. Run here at 22dc7539: npm test (1755 pass, none fails), app-size, progress, review, app, careers and i18n checks, oldbrowsers-check in the real Chrome 109 and Firefox 115: all ok. CI was still going.
