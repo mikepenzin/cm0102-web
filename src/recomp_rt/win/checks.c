@@ -99,11 +99,9 @@ void checks_turn(void)
     if (day == last_day) return;
     last_day = day;
     double t0 = now_secs();
-#ifdef __EMSCRIPTEN__
-    ChecksMem c = {g_mem, rt_heap_top(), on_fail, NULL, stage_slots};   /* the browser's bound (rt.h rt_readable) */
-#else
-    ChecksMem c = {g_mem, 0xfff00000ull, on_fail, NULL, stage_slots};
-#endif
+    /* the game's heap is the end of what a check may read, as the browser's bound (rt.h rt_readable): a junk pointer past
+     * it is not a table, and under RECOMP_GUARD reading it would stop the run */
+    ChecksMem c = {g_mem, rt_heap_top(), on_fail, NULL, stage_slots, RT_HOST_FROM, RT_HOST_TO};
     checks_run(&c, mask_on);
     double dt = now_secs() - t0;
     secs += dt;
