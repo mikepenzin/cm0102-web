@@ -5,12 +5,13 @@
 // Chromium at phone size, the processor slowed four times, the stand-in engine; the medians of fresh visits. That is a
 // stand-in for a mid-range phone, not one. Times are from the click to the frame that shows the screen; the longest stop is
 // the longest the page's thread, which the game and its sound share, was held meanwhile.
-//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile] [--install | --review | --clubs | --scout | --staff | --players]
+//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile] [--install | --review | --clubs | --scout | --staff | --players | --player]
 //   --install: Install the game (web/app/src/install) in place of the sample screen
 //   --review: Season review of a small save, from its row in Saved games
 //   --clubs: the tab Clubs of Squad Hub for a Squad Player, with a small save open
 //   --staff: the tab Staff, with twelve human managers
 //   --players: the list of players, of a league with 2,000 of them, all shown
+//   --player: one player's form, from the list
 //   --scout: the Scout, with the hundred rows it shows at most, of a save of 2,000 players
 //   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
 import { createRequire } from 'node:module';
@@ -28,9 +29,10 @@ const VISITS = arg('visits', 5), SLOW = arg('slow', 4), MOBILE = process.argv.in
 const LIMITS = { first: 600, again: 200, stop: 400 };
 // The screen measured: its button, its dialog, and what is there once it is drawn.
 // before: what the player has open when they press it. back: what takes the screen away, for one that is a tab.
-const REVIEW = process.argv.includes('--review'), CLUBS = process.argv.includes('--clubs'), SCOUT = process.argv.includes('--scout'), STAFF = process.argv.includes('--staff'), PLAYERS = process.argv.includes('--players'), ROW = '#saves-list button[data-review]:not(.dim)';
+const REVIEW = process.argv.includes('--review'), CLUBS = process.argv.includes('--clubs'), SCOUT = process.argv.includes('--scout'), STAFF = process.argv.includes('--staff'), PLAYERS = process.argv.includes('--players'), PLAYER = process.argv.includes('--player'), ROW = '#saves-list button[data-review]:not(.dim)';
 const SCREEN = REVIEW ? { open: ROW, dialog: '#review', ready: '#review .rv-seasons li' }
   : CLUBS ? { open: '#editor-tab-clubs', back: '#editor-tab-players', ready: '#clubs-search' }
+  : PLAYER ? { open: '#editor-results .ed-row', back: '#editor-form .ed-back', ready: '#editor-form .cm-app [data-form-tab]' }
   : PLAYERS ? { open: '#editor-tab-players', back: '#editor-tab-clubs', ready: '#editor-results .ed-row:nth-of-type(2000)' }
   : STAFF ? { open: '#editor-tab-managers', back: '#editor-tab-players', ready: '#managers-results [data-mgr]' }
   : SCOUT ? { open: '#editor-tab-scout', back: '#editor-tab-players', ready: '#scout-results .scout-item:nth-of-type(100)' }
@@ -60,10 +62,11 @@ const openOnce = ({ open, dialog, back, ready }) => new Promise((done) => {
 });
 
 const before = async (p) => {
-  if ((CLUBS || SCOUT || STAFF || PLAYERS) && !await p.isVisible('#editor[open]')) {
+  if ((CLUBS || SCOUT || STAFF || PLAYERS || PLAYER) && !await p.isVisible('#editor[open]')) {
     await p.evaluate(() => document.getElementById('editor-open').click());
     await p.click('#editor-home [data-open-save]');
     await p.waitForSelector('#editor-results [data-row]');
+    if (PLAYERS) { await p.selectOption('#editor-league', { index: 1 }); await p.waitForSelector(SCREEN.ready); await p.click(SCREEN.back); }
     await p.waitForTimeout(500);
   }
   if (!REVIEW) return;
@@ -73,6 +76,7 @@ const before = async (p) => {
 };
 const career = REVIEW ? [...await careerSave()] : CLUBS ? [...await fakeSaveGame(undefined, { finance: { balance: 1, wageBill: 1, topWage: 1 } })]
   : STAFF ? [...await fakeSaveGame(undefined, { managers: Array.from({ length: 12 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) })]
+  : PLAYER ? [...await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] })]
   : SCOUT || PLAYERS ? [...await fakeSaveGame(Array.from({ length: 2000 }, (_, i) => ({ first: `Player${i}`, second: 'Scoutson', ca: 1 + (i % 200), pa: 200 - (i % 150), gk: 1, born: [1970 + (i % 15), 1, 1], club: 0, fill: 1 + (i % 20) })),
     { managers: [{ first: 'Klaus', second: 'Kastelmann' }] })] : null;
 const MEMBER = { auth: true, early: { legend: false, features: {} }, user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
@@ -85,7 +89,7 @@ async function visit({ mobile = false } = {}) {
     // The service worker fetches the screens' files outside the page, where the slow connection below would not reach them.
     serviceWorkers: mobile ? 'block' : 'allow' });
   await ctx.addInitScript(seen);
-  if (CLUBS || SCOUT || STAFF || PLAYERS) await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MEMBER) }));
+  if (CLUBS || SCOUT || STAFF || PLAYERS || PLAYER) await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MEMBER) }));
   const p = await ctx.newPage();
   await p.goto(BASE);
   await toGame(p);

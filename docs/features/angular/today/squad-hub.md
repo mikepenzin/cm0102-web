@@ -82,7 +82,7 @@ Checks: editor-check.mjs, scout-check.mjs (#editor-nation/league/club), savedit.
 | Right panel empty text "Pick a player from the list to change him." (same attribute on every tab) | nothing picked | index.html:1466, .ed-form:empty CSS |
 
 **Moved (step 8, first merge, `claude/angular-players`):** the list with its search and filters is `web/app/src/hub/hub-players.ts` now; the Code
-column names the plain page before it. The player's form beside it is still editor.js's. DUMP Small differences: the choices "Any
+column names the plain page before it. Small differences: the choices "Any
 nationality", "Any league" and "Any club" follow a change of language (before, they stayed as they were when the file was opened); the row
 pressed keeps the focus.
 
@@ -120,6 +120,16 @@ Checks: editor-check.mjs, scout-check.mjs (GK tabs, preferences, money, Red for 
 | Loan: wage contribution, status, start, end, cup and parent-club ticks | on loan | editor.js:962-965 |
 | Money boxes: separators; focus gives plain digits selected | | editor.js:447-450, 878 |
 | Form first drawn without sub-tabs, redrawn once details are read | save, first form | editor.js:1029-1035, 1040 |
+
+**Moved (step 8, second merge, `claude/angular-player-form`):** the form is `web/app/src/hub/hub-player.ts` now, with the groups of `more.ts`; the
+Code column names the plain page before it. DUMP Small differences:
+
+- A number over or under what the file holds shows as it was cut (999 becomes 200); before, the text typed stayed in the box. A date of birth
+  taken out of a saved game's player comes back at once: the save keeps it, before too.
+- A name in Preferences that is none of those offered, or an unknown club of a data set's player, no longer stops the later changes of the form.
+- A change of the language leaves the form as it is, so Undo changes stays; before, it was gone.
+- Undo changes names him as he was, not as he was called when changed. A made player's form keeps "← Squad" and Make him again after it.
+- "Clear" in Create player keeps that tab's title and button.
 
 ### Scout
 Code: draws: index.html 1461, CSS 1071-1093; editor.js drawFilters 805-828, runScout 831-858, found.onclick 1338-1348, filtersBox 1350-1373. Logic: scout.js 17-104 (scoutIndex, scoutUpdate, scout, presetFilters, scoutAccess, keptAccess, inviteKind, freeCut). scout.js←editor.js:13, loader.js:24.
@@ -177,7 +187,7 @@ Checks: scout-check.mjs, test/shortlist.test.js.
 | Request not made silently if the save has no usable game date | | shortlist.js request(); editor.js:164 |
 
 **Moved (step 5, `claude/angular-scout`):** the Scout with its stars and eyes is `web/app/src/hub/hub-scout.ts`, `scout-filters.ts` and `scout-search.ts`
-now; the Code column names the plain page before it. The two buttons in the player's form and "For {manager}" stay in editor.js until step 8.
+now; the Code column names the plain page before it. The two buttons in the player's form and "For {manager}" are `hub-player.ts`'s (step 8).
 
 ### Staff (managers)
 Code: draws: editor.js names 596-611, drawManagers 612-652, showManager 655-727, detailPanel 454-460. Logic: savedit.js managerAttributes 225, managerName/writeManagerName 267-315, nonPlayers 324, writeManagerAttributes 348, readMore/writeMore.
@@ -295,7 +305,7 @@ Checks: ownclub-check.mjs (#editor-ownplayer, #op-layout).
 | Form opens with the tab: title "Create player", badge, "Create the player", CA/PA line | | ownclub.js:379-390 |
 | All data set player fields (name, nations, club, contract end, CA, PA, born, positions, attributes) | | editor.js:1068-1096 |
 | Defaults: born 1 Jan 1983+shift, CA 100, PA 140, M and C at 20, attributes 0 | | editor.js:1138-1143 |
-| "Clear" redraws the form (the Create player title/button wording is not re-applied) | new form | editor.js:1103 |
+| "Clear" begins the form again (before step 8 the Create player title and button were lost then) | new form | editor.js:1103 |
 | "Added. Save the data set…"; new player opens and is listed | create | editor.js:1217-1225 |
 | "← Create player" back | phone | ownclub.js:392-395 |
 

@@ -71,7 +71,37 @@ const CASES = {
     await o.p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 1);
     await o.p.click('#editor-results .ed-row');
     await o.p.waitForSelector('#editor-results .ed-row.on');
-    return { ...o, seen: (await o.p.textContent('#editor-player')) === 'Gianluigi Buffon' };
+    return { ...o, seen: await o.p.waitForFunction(() => document.getElementById('editor-player')?.textContent === 'Gianluigi Buffon', null, { timeout: 10000 }).then(() => true, () => false) };
+  },
+  // A player's form: his ability, his club from the names offered, a money box and Undo changes.
+  async 'hub-player'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] }) } });
+    const f = '#editor-form ', tab = async (k) => { await o.p.click(`${f}[data-form-tab="${k}"]`); await o.p.waitForSelector(`${f}[data-form-tab="${k}"][aria-selected="true"]`); };
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.click('#editor-results .ed-row');
+    await tab('contract');
+    await o.p.click(`${f}[data-cf="wage"]`);
+    await o.p.keyboard.type('75000');
+    await o.p.keyboard.press('Tab');
+    await tab('personality');
+    await o.p.fill(`${f}[data-pick="favClubs:1"]`, 'Italy (Italy)');
+    await o.p.press(`${f}[data-pick="favClubs:1"]`, 'Tab');
+    await tab('details');
+    const born = o.p.locator(`${f}[data-cf="born"]`);
+    await born.click({ position: { x: 14, y: 12 } });
+    for (const part of ['03', '01', '1982']) await o.p.keyboard.type(part, { delay: 60 });
+    await o.p.fill(`${f}[data-cf="ca"]`, '999');
+    await o.p.press(`${f}[data-cf="ca"]`, 'Tab');
+    await o.p.waitForTimeout(300);
+    const has = [await o.p.inputValue(`${f}[data-cf="ca"]`), await born.inputValue()];
+    await tab('contract');
+    has.push(await o.p.inputValue(`${f}[data-cf="wage"]`), await o.p.textContent('#editor-save'));
+    await o.p.click('#editor-reset');
+    await o.p.waitForSelector('#editor-reset', { state: 'detached' });
+    has.push(await o.p.isVisible('#editor-save'));
+    if (has.join('|') !== '200|1982-03-01|75,000|Save the game file (1 changed)|false') console.log(`     hub-player: ${has.join('|')}`);
+    return { ...o, seen: has.join('|') === '200|1982-03-01|75,000|Save the game file (1 changed)|false' };
   },
   // A player/manager found by his job, a value and a contract's end typed in, date part by part.
   async 'hub-staff'(b) {

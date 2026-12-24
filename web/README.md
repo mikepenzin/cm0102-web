@@ -1516,8 +1516,8 @@ A saved game open in Squad Hub (the Editor) has two tabs over its list: Players 
 `app/src/hub/hub-scout.ts` the tab, `scout-filters.ts`, and `scout-search.ts`, when it searches). The Scout finds the save's players as of its last save by age (from–to), a position (a rating of 15 or
 more there), the lowest potential (PA) and ability (CA), and up to three attributes with the lowest value each, on
 the 1–20 scale the game shows (savedit.js's `read`: the game's own ratings, 0x543540). The matches come best first
-(PA, then CA, then name), at most 100; one opens the player's form beside them, which
-`editor.js` draws (`page.hub.showPlayer(row, { beside: true })`), and Back on a phone returns to them with the
+(PA, then CA, then name), at most 100; one opens the player's form beside them
+(`page.hub.showPlayer(row, { beside: true })`), and Back on a phone returns to them with the
 filters kept. The players are read once when the tab opens (60,000 in about 200 ms in Node) and a search takes a few
 milliseconds; it runs 250 ms after the last change of a filter. A change of a player reads only him again
 (`scoutUpdate`). The two tabs are tabs to the keys too: the arrow keys, Home and End move between them (through
@@ -2046,12 +2046,17 @@ What tabs with a list and a form share:
 - `hub/fields.ts`: the boxes of a form, in the page's one field system (index.html, "The fields"): `<hub-number>`, `<hub-money>`,
   `<hub-tick>`, `<hub-choice>`, `<hub-names>`. A box shows the model's value and tells what the player gave (`(given)`); the form
   writes it and calls `Form.drawn()`, so a text that was cut or refused does not stay in a box. `Form` goes in the form's `providers`.
-  `<hub-text>` and `<hub-date>` too: a date is written once its year can be one.
+  `<hub-text>` and `<hub-date>` too: a date is written once its year can be one. `Form.marks`: a changed box gets the page's mark.
 - `hub/form-tabs.ts`: `<form-tabs>`, the tabs of a form; the form draws what the chosen one holds.
 - `hub/more.ts`: what a save keeps of a player or a member of staff beyond the list (`more-types.ts`, savedit.js `readMore`), in groups:
-  `<more-details>`, `<more-personality>`, `<more-preferences>`, `<more-contract>`, `<more-unhappiness>`. `hub/colours.ts`: the Colours choice.
+  `<more-details>`, `<more-personality>`, `<more-preferences>`, `<more-contract>`, `<more-unhappiness>`, a player's `<more-condition>`,
+  `<more-reputation>` and `<more-loan>`. `hub/colours.ts`: the Colours choice.
 - `showPlayer(row, { beside: true })`: the player's form beside the tab's own list, which stays; `page.hub.player` is the row whose form shows
-  (null for none), and `'player'` tells of a change of it. The form is `editor.js`'s until it is a screen too.
+  (null for none), and `'player'` tells of a change of it. The form is a screen of its own, `hub/hub-player.ts`, in the right-hand panel:
+  `editor.js` opens it with the first player, keeps it from one to the next, and says whose it is and where Back leads (`page.hub.form()`,
+  `hub/player-types.ts`). Create club and Create player open the same form.
+- A form is made anew for each person, club or opening (`@for (… of [one]; track …)`): a number typed for one is never the next one's. A
+  group tells its change only (`Edit`, `more-types.ts`; `Picked`, `fields.ts`), and the form makes it in what the file holds at that moment.
 - `Place` (`hub/place.ts`), in a tab's `providers`: its list is where the player had scrolled it after another tab; the tab calls `rows()`
   once its rows are drawn.
 - The two buttons of a list, for the chosen manager: `listed(row)`, `toggleListed(row)` (the Short List), `asked(row)`, `canAsk()`,
