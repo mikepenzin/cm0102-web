@@ -37,7 +37,7 @@ for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(
 copyFileSync(join(HERE, 'fake-emscripten.js'), join(build, 'cm0102_recomp.js'));
 writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
 writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
-const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv') });
+const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), appDir: join(HERE, '../app/dist-check') });     // the Angular tabs: node web/build-app.mjs --check
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 
@@ -504,7 +504,7 @@ try {
       for (const [pane, act] of [
         ['players', async () => { await p.click('#editor-results .ed-row'); await p.click('#editor-form [data-ftab="attributes"]'); await typed('[data-f="Pace"]', '3'); await p.click('#editor-reset'); }],
         ['clubs', async () => { await p.fill('#clubs-search', 'juv'); await p.click('#clubs-results [data-club]'); await typed('[data-cf="reputation"]', '4321'); }],
-        ['managers', async () => { await p.click('#editor-managers [data-mgr]'); await typed('[data-mf="ca"]', '77'); }],
+        ['managers', async () => { await p.click('#editor-managers [data-mgr]'); await typed('[data-cf="ca"]', '77'); }],
         ['managers', async () => { await p.waitForSelector('#editor-managers [data-mgr]'); }],
         ['scout', async () => { await p.waitForSelector('#editor-scout .ed-row'); }],
       ]) {

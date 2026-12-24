@@ -184,6 +184,9 @@ int season_change_is_creating(void);
 /* The source file of a competition object's class (eng_first), or "?" for a class that is not known. */
 const char *season_change_file(uint32_t obj);
 
+/* The first league table entry (0 to 34) that holds the competition object, or -1. */
+int season_change_entry_of(uint32_t obj);
+
 /* Puts a competition object that a kind has made (in the game's heap) into the array of a league table
  * entry, so the pass starts its seasons from then on. Only inside an entry hook of that entry, before the
  * pass reads the array. The array is made again with the game's operator new 0x944cf1, and the old one goes

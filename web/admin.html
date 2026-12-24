@@ -603,6 +603,20 @@ function attention() {
   return items;
 }
 
+// How the newest version does (stats.mjs byVersion): what to look at in the first hours after a deploy (docs/live-readiness.md, part 6).
+// Per 100 visits, beside the week before; below 50 visits a share says little.
+const FEW_VISITS = 50;
+function versionsHtml(b) {
+  if (!b?.versions?.length) return '';
+  const of = (n, all) => (all ? `${(100 * n / all).toFixed(1).replace(/\.0$/, '')}` : '–');
+  const rows = b.versions.map((v, i) => `<tr${i ? '' : ' data-newest'}><td>${i ? '' : '<b>'}${esc(when(v.live))}${i ? '' : '</b>'}<div class="small muted">${esc([v.game, v.release].filter(Boolean).join(' · '))}</div></td><td class="num">${num(v.visits)}</td><td class="num">${
+    v.visits ? `${of(v.games, v.visits)}%` : '–'}</td><td class="num">${num(v.reports)}</td><td class="num">${of(v.reports, v.visits)}</td><td class="num">${num(v.stops)}</td><td class="num">${of(v.stops, v.visits)}</td><td class="num">${num(v.people)}</td></tr>`).join('');
+  const w = b.before;
+  return `<div class="panel" id="by-version"><h2>Versions <span class="spacer"></span><span class="small muted">by the day each went live, the last 14 days</span></h2><div style="overflow-x:auto"><table><thead><tr><th>Live since</th><th class="num">Visits</th><th class="num">Reached the game</th><th class="num">Error reports</th><th class="num">per 100 visits</th><th class="num">Sudden stops</th><th class="num">per 100 visits</th><th class="num">People last seen on it</th></tr></thead><tbody>${rows}${
+    w ? `<tr data-before><td>The ${num(w.days)} ${w.days === 1 ? 'day' : 'days'} before the newest<div class="small muted">every version</div></td><td class="num">${num(w.visits)}</td><td class="num">–</td><td class="num">${num(w.reports)}</td><td class="num">${of(w.reports, w.visits)}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>` : ''}</tbody></table></div>
+    <p class="small muted" style="margin:8px 0 0">${b.versions[0].visits < FEW_VISITS ? `<span class="warn">Only ${num(b.versions[0].visits)} visits so far: too few to compare.</span> ` : ''}Visits only of players who allowed statistics; the reports with those that players sent. A sudden stop is told at the next visit, so the first ones on a new version can be from the version before.</p></div>`;
+}
+
 function renderOverview() {
   const t = data.totals;
   const openN = data.reports.filter(isOpen).length;
@@ -611,6 +625,7 @@ function renderOverview() {
   const drawnNew = setHtml($('view-overview'), `
     <div class="panel"><h2>To look at</h2><div class="attention">${attention().map((a, i) => `<div class="item t-${a.tone}"><span class="dot"></span>
       <div class="what">${a.text}${a.sub ? `<span class="small muted">${esc(a.sub)}</span>` : ''}</div>${a.act ? `<button class="small" data-act="${i}">${a.label}</button>` : ''}</div>`).join('')}</div></div>
+    ${versionsHtml(data.byVersion)}
     <div class="cards">
       ${card('People', num(t.people), `${num(t.accounts)} with an account · ${num(t.anonymous)} anonymous`, '#people')}
       ${t.moved ? card('Moved to the new address', num(t.moved), `browsers · ${num(t.movedSaves)} saves`) : ''}

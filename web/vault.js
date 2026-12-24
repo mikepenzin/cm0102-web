@@ -32,6 +32,7 @@
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
+import { engineSaves } from './midsave.js';
 import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
 
 export const VAULT_DB = 'cm0102-vault';
@@ -170,10 +171,6 @@ export function asyncifyImport(A, fn, failed) {
     return A.handleSleep((wake) => { r.then(wake, () => wake(failed)); });
   };
 }
-
-// Whether the game is in the middle of a save (host/web.c rt_web_saving: from the start of save_game_data to its end). It
-// stays so when the engine stops in one.
-function engineSaves() { try { return Boolean(globalThis.Module?._rt_web_saving?.()); } catch { return true; } }
 
 // log(text): the engine log. idb: indexedDB (a test can pass another). saving(): engineSaves.
 export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {

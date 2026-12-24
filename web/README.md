@@ -364,6 +364,17 @@ write of the user folder is told of the settings and tactics (C410). At the star
 refusal gives the warning in the start box, and nothing there says that the saves stay. Tests: `test/notkept.test.js`,
 `test/notkept-check.mjs`.
 
+**Without the vault: the save being written (`midsave.js`).** Browsers without the vault (an engine that could not be
+hooked, Chromium before 137, `?vault=0`) keep the saves in the user folder, which the page writes whole to IndexedDB every
+15 seconds, when the settings change and when the page is hidden. With the game's Save Safely off (it is on by default)
+the game deletes the old save and then writes the new one under its name, so such a write in the middle left no save in the
+storage, or a cut one, until the next write (measured with the real engine, 24 December 2026). Now that write leaves the
+saves the game has in hand as they are stored: the ones it opened to write, and the stored ones that no file has, while
+`rt_web_saving` is up. Everything else is written as always and nothing waits, so an engine that stops in a save, whose
+flag stays up, holds back only that save: the version before stays, and the page names the cut one before it loads again.
+What the page itself writes or removes (an upload, a cloud download, Delete) goes at once (`pageWrites`, `pageRemoved`).
+Tests: `test/midsave.test.js`, `test/notkept-check.mjs`.
+
 **A connection the browser closes.** The browser can close a site's IndexedDB connection by itself (Android's Chrome
 did, in an error report of November 2026); every transaction on it then fails with "The database connection is
 closing". The vault opens it again at its next request and tries that request once more. For the user folder the page
@@ -583,7 +594,14 @@ account's level is worked out from them by `planOf` itself (`plansOf`: the list'
 answer only, never the minute's memory that sign-in and the players' levels read), so the lists are as fresh as a read
 of each record. Before: some seven reads an account at each request, 55 s for 2,000 accounts, each minute. Tests:
 `test/adminlists.test.js`, early-check.mjs ("The admin page: its tabs, its refresh, and a slow server").
-It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
+**Versions on Overview** (`#by-version`; `summary()` `byVersion`, for the first hours after a deploy): the main site's last four versions of 14 days,
+each with its visits, how many reached the game, its error reports and sudden stops (also per 100 visits) and the people last
+seen on it, beside the seven days before the newest one. The server counts them a day at a time by the engine that a beat or a
+report names (`days[day].by`, at most 20 engines a day), so the page sends nothing new. The visits are
+of players who allowed statistics only; the reports count the sent ones too, as the days before do.
+A change of the page alone brings no new engine: its counts stay with the version before. A sudden stop is told at the next visit, so
+the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
+The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
@@ -1512,11 +1530,12 @@ Squad is a part of Membership. It reads and changes nothing.
 
 ## The Scout
 
-A saved game open in Squad Hub (the Editor) has two tabs over its list: Players (the search, as before) and Scout (`scout.js`,
-`editor.js`). The Scout finds the save's players as of its last save by age (from–to), a position (a rating of 15 or
+A saved game open in Squad Hub (the Editor) has two tabs over its list: Players (the search, as before) and Scout (`scout.js`;
+`app/src/hub/hub-scout.ts` the tab, `scout-filters.ts`, and `scout-search.ts`, when it searches). The Scout finds the save's players as of its last save by age (from–to), a position (a rating of 15 or
 more there), the lowest potential (PA) and ability (CA), and up to three attributes with the lowest value each, on
 the 1–20 scale the game shows (savedit.js's `read`: the game's own ratings, 0x543540). The matches come best first
-(PA, then CA, then name), at most 100; one opens the player's form, and Back on a phone returns to them with the
+(PA, then CA, then name), at most 100; one opens the player's form beside them, which
+`editor.js` draws (`page.hub.showPlayer(row, { beside: true })`), and Back on a phone returns to them with the
 filters kept. The players are read once when the tab opens (60,000 in about 200 ms in Node) and a search takes a few
 milliseconds; it runs 250 ms after the last change of a filter. A change of a player reads only him again
 (`scoutUpdate`). The two tabs are tabs to the keys too: the arrow keys, Home and End move between them (through
@@ -1530,7 +1549,7 @@ save. The row shows the value, the wage and how far below or above the usual he 
 higher. A player who has retired is not in this order (under Potential he is, as before). The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
 early for a player, the locked line shows in the place of the choice, and the order stays by potential.
 
-**Export to a spreadsheet** (`exportShown` in `editor.js`, `sheetFile` in `scout.js`; features.js `scout-export`, Club Legends first).
+**Export to a spreadsheet** (`save` in `app/src/hub/hub-scout.ts`, `sheetFile` in `scout.js`; features.js `scout-export`, Club Legends first).
 The button over the rows saves them as an `.xlsx` file: the rows on the screen and what each shows, so a free player's file has the three rows
 that player sees. It was a CSV file at first: Excel splits a CSV at the sign of the computer's region, which a page cannot read, so it could
 open in one column (review C438), and a name in a save could be read as a formula. In an `.xlsx` a number is a number and a text a text.
@@ -1548,7 +1567,7 @@ counts as a change of the save and goes with Save the game file (the writer then
 Members only, as the full Scout; a free player's star opens the Account dialog. A feature of `features.js`
 (`shortlist`): Club Legends first.
 
-**Clubs** (`savedit.js` `clubInfo`, `clubFinances`, `writeClub`; docs/research/2026-11-26-club-finances.md,
+**Clubs** (`app/src/hub/hub-clubs.ts` the tab, `club.ts` a club; `savedit.js` `clubInfo`, `clubFinances`, `writeClub`; docs/research/2026-11-26-club-finances.md,
 docs/research/2026-11-26-club-editor-fields.md). A fourth tab of a saved game: search a club, pick it, and the
 right-hand panel shows and changes what the GK Save Game Editor changes of a club, in its groups: General
 (professional status, training facilities, reputation, Euro seeding, public limited company; a linked club shown, as
@@ -1565,7 +1584,7 @@ highest wage allowed and bankruptcy again in its own finance runs, and the Euro 
 a city can be shared by clubs: a change applies to all of them. A member's (a free player sees the Membership
 invitation). A feature of `features.js` (`club-finances`): Club Legends first.
 
-**Staff** (the tab was Managers; `savedit.js` `managerAttributes`; docs/research/2026-11-26-manager-attributes.md). A third tab of a saved
+**Staff** (the tab was Managers; `app/src/hub/hub-staff.ts` the tab, `member.ts` one of the staff; `savedit.js` `managerAttributes`; docs/research/2026-11-26-manager-attributes.md). A third tab of a saved
 game: each human manager (the named places of `scout_manager.dat`) with the twelve attributes the game keeps for a
 non-player and hides for the human managers (the HumanManagerAttributes patch of CM 01/02 showed them): Coaching
 Goalkeepers, Coaching Outfield Players, Physiotherapy, Working With Youngsters; Adaptability, Determination, Level of
@@ -1819,7 +1838,10 @@ band in six leagues, three seeds each).
     taken off, and a close was reported as a sudden stop (`docs/research/2026-12-23-android-stops.md`). A mark whose
     note says closed is dropped; one with a cloud save coming is a log line only, no report, whether the note says closed or
     away (`isSuddenStop`), and the save still stays in the cloud with its line; one whose note says away is the log
-    line only, without the start box's "Your phone closed the game" (`byNote`). A mark that was alive after the note, or
+    line only, without the start box's "Your phone closed the game" (`byNote`). A mark that is older than the note
+    of a later visit is an old one that was still on the disk (a reload, played on, then the browser swiped away): that later visit judged it
+    when it began, so it is no stop, unless the later visit itself was on screen. A stop that is told is noted as told, for its removal
+    waits for the disk too; in both cases a cloud save that was coming still stays in the cloud. A mark that was alive after the note, or
     that itself says away, is told as if there were no note: browsers close a page's database by themselves in the
     background, and then a word is lost until the next one opens it again. Players see no change.
     Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
@@ -2029,13 +2051,33 @@ written into `file().model` at once and told by `change(key)`; Save is the page'
 
 A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `screens.ts`, and in index.html
 
-- its button in `#editor-tabs`: `data-pane="<tab>" data-screen="hub-<tab>" aria-controls="editor-<tab>"`,
+- its button in `#editor-tabs`: `data-pane="<tab>" data-screen="hub-<tab>" aria-controls="editor-<tab>"`, with `data-beside` when it shows
+  something beside its list,
 - its panel beside the others: `<div id="editor-<tab>" role="tabpanel" aria-labelledby="editor-tab-<tab>" data-app hidden>`.
 
-`editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width, and takes it
-away at another tab, another file and Close. So a screen lives within one open file. `showPlayer(row)` opens a player's
+`editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width (with
+`data-beside`: in the list's column), and takes it away at another tab, another file and Close. So a screen lives within one open file. `showPlayer(row)` opens a player's
 form in Players, and Back there leads to the tab that called it: the screen is made again, so it keeps its own place (a
 variable of its module). `web/app/src/sample/hub-sample.ts` is one.
+
+What tabs with a list and a form share:
+
+- `<hub-beside>` (`hub/beside.ts`): what is chosen in the list, drawn in the page's right-hand panel (`#editor-form`), with its
+  name and, on a phone, the link back.
+- `hub/fields.ts`: the boxes of a form, in the page's one field system (index.html, "The fields"): `<hub-number>`, `<hub-money>`,
+  `<hub-tick>`, `<hub-choice>`, `<hub-names>`. A box shows the model's value and tells what the player gave (`(given)`); the form
+  writes it and calls `Form.drawn()`, so a text that was cut or refused does not stay in a box. `Form` goes in the form's `providers`.
+  `<hub-text>` and `<hub-date>` too: a date is written once its year can be one.
+- `hub/form-tabs.ts`: `<form-tabs>`, the tabs of a form; the form draws what the chosen one holds.
+- `hub/more.ts`: what a save keeps of a player or a member of staff beyond the list (`more-types.ts`, savedit.js `readMore`), in groups:
+  `<more-details>`, `<more-personality>`, `<more-preferences>`, `<more-contract>`, `<more-unhappiness>`. `hub/colours.ts`: the Colours choice.
+- `showPlayer(row, { beside: true })`: the player's form beside the tab's own list, which stays; `page.hub.player` is the row whose form shows
+  (null for none), and `'player'` tells of a change of it. The form is `editor.js`'s until it is a screen too.
+- `Place` (`hub/place.ts`), in a tab's `providers`: its list is where the player had scrolled it after another tab; the tab calls `rows()`
+  once its rows are drawn.
+- The two buttons of a list, for the chosen manager: `listed(row)`, `toggleListed(row)` (the Short List), `asked(row)`, `canAsk()`,
+  `toggleAsked(row)` (the scouts). `players()` has every player to search through, read once; `'players'` tells of one written anew.
+- `page.membership`: whether this player has what is a part of Membership, and the invitation.
 
 ### The budget
 
@@ -2133,7 +2175,7 @@ counts it (over the account's) and sends it again. (Two server machines writing 
 ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
 other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
-(`KEPT_OPTIONS`); Display mode stays with the device. A signed-in account with none yet starts from the browser's.
+(`KEPT_OPTIONS`); Display mode and Text size stay with the device. A signed-in account with none yet starts from the browser's.
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
@@ -3473,7 +3515,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/notkept-check.mjs [folder]`: a save the browser does not keep, with Chromium's own
   setting that blocks a site's data (the whole Chromium, `channel: 'chromium'`: the headless shell ignores the setting) and
   with a full storage: the start box, the card and its download, Saved games, Restart Game, Cloud Saves, and the start of
-  the old address.
+  the old address; and without the vault, a write of the folder in the middle of the game's save, and an engine that stops in one.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
   Google, the S3 store (`test/fakes.mjs`, which checks every request's signature as S3 does) and the
   engine: the plans in the start box, the sign-in from the start box and from a small window while the game runs, the

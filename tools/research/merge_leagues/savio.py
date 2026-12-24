@@ -4,12 +4,18 @@ Built on tools/save/savfile.py (zip.cpp of the original: header 0x416ec, entries
 keeps sizes unchanged; this writes each member's size into its header entry, so a member may grow or shrink. A
 file inside a merged member (".parts", save_parts.c) is changed by rebuilding its merged member.
 """
-import os, struct, sys
+import collections, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "save"))
 import savfile  # noqa: E402
 
+SQUAD_CUPS = (326, 328, 330)                                 # the cups that register squads (0x85a9b0): Champions League, UEFA Cup, Intertoto Cup
+_i4 = lambda b, o: struct.unpack_from("<i", b, o)[0]
+
 
 class Save(savfile.Sav):
+    def __contains__(self, name):
+        return any(m.name == name for m in self.members)
+
     def get(self, name):
         return bytearray(self.read_member(name))
 
@@ -32,3 +38,188 @@ class Save(savfile.Sav):
             for m in self.real_members():
                 f.seek(12 + m.index * savfile.ENTRY_SIZE + 4)
                 f.write(struct.pack("<I", m.size))
+
+
+def transfer_tables(b, teams, staff):
+    """transfer.dat (TRANSFER_MANAGER::save_to_disk 0x8bd4b0): the starts of its rows for each team (9 bytes, 40 of 37, 16)
+    and for each person (8)."""
+    i4 = lambda o: struct.unpack_from("<i", b, o)[0]
+    i2 = lambda o: struct.unpack_from("<h", b, o)[0]
+    o = 0
+    for _ in range(2):                           # two lists of offers (0x8bd677, 0x8bd7c6), each after a number of its own
+        n = i4(o + 4); o += 8
+        for _ in range(n):                       # an offer (0x8e5b4d): 65 bytes, then two lists of 4 and of 7
+            o += 65
+            o += 2 + 4 * i2(o)
+            o += 2 + 7 * i2(o)
+    for _ in range(150):
+        o += 2 + 4 * i2(o)
+    o += 10
+    o += 4 + 8 * i4(o)
+    o += 68 + 24 * sum(i4(o + 4 * k) for k in range(16))
+    t9 = o
+    t37 = t9 + 9 * teams
+    o = t37 + 40 * 37 * teams + 4
+    o += 4 + 37 * i4(o)
+    o += 4 + 12 * i4(o)
+    people = o
+    o += 8 * staff
+    o += 2 + 13 * i2(o)
+    for _ in range(3):
+        o += 4 + 13 * i4(o)
+    t16 = o
+    o += 16 * teams + 2
+    o += 4 + 14 * i4(o) + 2
+    assert o == len(b), ("transfer.dat ends at", o, "of", len(b))
+    return t9, t37, t16, people
+
+
+# The season rules add clubs (the A-League's), grounds and cities after the rows of the database, in an order that changes with
+# the season a game starts in. So the same club has another number in a career and in a donor, and the same ground another row.
+# eng.lng holds a save's own tables: nine counts, then 79 bytes a club (the national teams last), the name first.
+LANGUAGES = [f"{l}.lng" for l in ("dan", "por", "nor", "eng", "hol", "ita", "esp", "ger", "fra", "swe")]
+
+
+class Names:
+    """The names of one save's tables: clubs[number of index.dat], None for a national team; grounds[row of stadium.dat]."""
+    def __init__(self, s):
+        lng, st = bytes(s.get("eng.lng")), bytes(s.get("stadium.dat"))
+        text = lambda b, o: b[o:o + 51].split(b"\0")[0]
+        self.clubs = [text(lng, 32 + 79 * i) for i in range(struct.unpack_from("<i", lng, 0)[0])]
+        nations = struct.unpack_from("<i", s.get("index.dat"), 1947 + 4 * (len(s.get("club.dat")) // 581))[0]
+        n = len(s.get("nat_club.dat")) // 581             # two teams a nation: 426 in the 2001 data, up to 462 in later ones
+        self.clubs[nations:nations + n] = [None] * n if nations + n < len(self.clubs) else []     # rows after them: add_names
+        self.grounds = [text(st, 78 * i + 4) for i in range(len(st) // 78)]
+
+
+def renumber(there, here, run=20):
+    """[the place in `here` of each name of `there`], None for a name that is not in it. The database's rows keep their place, a
+    few under a changed name; they end where the last long run of equal names ends. The rows after them are looked up: by name, or
+    a club under its name of another season, alone between the same two."""
+    equal = own = 0
+    for i, (a, b) in enumerate(zip(there, here)):
+        equal = equal + 1 if a == b else 0
+        if equal >= run: own = i + 1
+    late = {}
+    for i in range(own, len(here)):
+        late[here[i]] = None if here[i] in late else i          # a name that stands there twice says nothing
+    out = list(range(own)) + [late.get(n) for n in there[own:]]
+    for i in range(max(own, 1), len(out) - 1):
+        a, b = out[i - 1], out[i + 1]
+        if out[i] is None and None not in (a, b) and b == a + 2 and a + 1 not in out: out[i] = a + 1
+    return out
+
+
+def club_numbers(donor, career):
+    """The number (index.dat) of each of the donor's clubs in the career's own tables; -1 for a club that they lack."""
+    x = bytes(donor.get("index.dat"))
+    to = renumber(Names(donor).clubs, Names(career).clubs)
+    out = [to[struct.unpack_from("<i", x, 1947 + 4 * k)[0]] for k in range(len(donor.get("club.dat")) // 581)]
+    return [-1 if v is None else v for v in out]
+
+
+def add_names(donor, career, clubs):
+    """Rows of the career's name tables, in each language, for these clubs of the donor (their rows of club.dat): clubs that the
+    season rules make for some start seasons only. They stand after the national teams' rows, which keep their numbers. A load
+    does not compare the count of clubs (0x533ecb: a game has a list of its rows, [0xae23fc])."""
+    x = bytes(donor.get("index.dat"))
+    for name in LANGUAGES:
+        a, d = (bytes(s.get(name)) if name in s else None for s in (career, donor))
+        if a is None: continue
+        n = struct.unpack_from("<i", a, 0)[0]; at = 32 + 79 * n
+        rows = b"".join(d[o:o + 79] for o in (32 + 79 * struct.unpack_from("<i", x, 1947 + 4 * k)[0] for k in clubs))
+        career.put(name, struct.pack("<i", n + len(clubs)) + a[4:at] + rows + a[at:])
+
+
+def people(s):
+    """Each person's row of staff.dat but the last 16, the human managers': (name, birth date, year of birth, nation, club, plays)."""
+    b = bytes(s.get("staff.dat")); i4 = lambda o: struct.unpack_from("<i", b, o)[0]
+    return [(b[o + 4:o + 16], b[o + 16:o + 20], struct.unpack_from("<h", b, o + 18)[0], i4(o + 26), i4(o + 0x39), i4(o + 0x61) >= 0)
+            for o in range(0, len(b) - 16 * 110, 110)]
+
+
+def same_people(donor, career, club=lambda v: v):
+    """{row of the donor's person: row of the same person in the career}; club() turns a donor's club into the career's.
+
+    A name is no proof: hundreds of people share one, and the data gives many no birth date, so a new game draws one. In this order:
+    the name and the date; the name, the year and the nation; the name, the nation, the club and player or not; and last a name
+    that one person has in each game, with the nation. Nobody is taken twice. Anyone left is another person."""
+    d, c = people(donor), people(career); out, taken = {}, set()
+    all_c, all_d = collections.Counter(p[0] for p in c), collections.Counter(p[0] for p in d)
+    rules = (lambda p, k: (p[0], p[1]), lambda p, k: (p[0], p[2], p[3]), lambda p, k: (p[0], p[3], k, p[5]) if k >= 0 else None,
+             lambda p, k: (p[0], p[3]) if all_c[p[0]] == all_d[p[0]] == 1 else None)
+    for rule in rules:
+        there = collections.defaultdict(list)
+        for i, p in enumerate(c):
+            if i not in taken: there[rule(p, p[4])].append(i)
+        for i, p in enumerate(d):
+            k = rule(p, club(p[4]))
+            if i not in out and k is not None and there.get(k): out[i] = there[k].pop(0); taken.add(out[i])
+    return out
+
+
+# The countries that the game itself renames when their season comes (season_intl_renames, season_intl_rules.c), only with changing
+# rules on or at a new game: a career without them from 2001 keeps Yugoslavia for good.
+RENAMED = [("Yugoslavia", "Serbia and Montenegro"), ("Serbia and Montenegro", "Serbia"), ("Netherlands Antilles", "Cura\xe7ao"),
+           ("Czech Republic", "Czechia"), ("Swaziland", "Eswatini"), ("FYR of Macedonia", "North Macedonia"), ("Turkey", "T\xfcrkiye")]
+
+
+def countries(s):
+    """The names of a save's countries, each under its last name: two saves of one data set have the same list."""
+    b, last, out = bytes(s.get("nation.dat")), dict(RENAMED), []
+    for o in range(0, len(b), 290):
+        n = b[o + 4:o + 55].split(b"\0")[0].decode("latin1")
+        while n in last: n = last[n]
+        out.append(n)
+    return out
+
+
+def to_register(men):
+    """Who of a club's players (person, ability, keeper or not, staff +0x6d) gets registered for Europe too: the best up to 25 with those who
+    are already, three keepers among them. One with another mark is left alone (0x18: not allowed this season, 0x85aba1)."""
+    free = 25 - sum(m[3] == 2 for m in men); goal = 3 - sum(m[2] and m[3] == 2 for m in men)
+    best = sorted((m for m in men if not m[3]), key=lambda m: -m[1]); first = [m for m in best if m[2]][:max(0, goal)]
+    return [m[0] for m in first + [m for m in best if m not in first]][:max(0, free)]
+
+
+def short_squads(career, new):
+    """[(club, registered players)]: clubs of the nations added to this career, in a European cup, with fewer than 14 players registered for
+    it (staff +0x6d = 2): the game stops at such a match (0x6b8973, 0x6b8aca). The game registers clubs on several days from July on,
+    the career's own ones too (C444), so nothing in a save says for sure whether a club's day has passed. It need not: a player who is
+    registered already is kept and counted on that day (0x85abd9, 0x85ad86), and the first day of a season clears them all (0x85a9d2)."""
+    club, staff = bytes(new.get("club.dat")), bytes(new.get("staff.dat")); on = lambda s: bytes(s.get("nation.dat"))[0x11c::290]
+    before, now = on(career), on(new)
+    marked = collections.Counter(_i4(staff, o + 0x39) for o in range(0, len(staff), 110) if staff[o + 0x6d] == 2 and _i4(staff, o + 0x61) >= 0)
+    return [(c, marked[c]) for c in range(len(club) // 581) if _i4(club, 581 * c + 0x1db) in SQUAD_CUPS and (n := _i4(club, 581 * c + 0x53)) >= 0
+            and now[n] and not before[n] and marked[c] < 14]
+
+
+def lent(s):
+    """{club: its players who play for another club now}: such a man stands in both clubs' lists, and his +0x39 is the other club."""
+    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); out = {}
+    for c in range(len(club) // 581):
+        men = [_i4(club, 581 * c + o) for o in range(0xbf, 0x187, 4)]
+        men = [v for v in men if 0 <= v < len(staff) // 110 and _i4(staff, 110 * v + 0x61) >= 0 and _i4(staff, 110 * v + 0x39) not in (-1, c)]
+        if men: out[c] = men
+    return out
+
+
+def lost_loans(career, new):
+    """[(club, person)]: out on loan in the career, and no longer in his own club's list (C445)."""
+    now = lent(new)
+    return [(c, v) for c, men in lent(career).items() for v in men if v not in now.get(c, [])]
+
+
+def winners(s):
+    """The rows of past winners (26 bytes): a new game's save, and a career's, puts the last ones into the other file (0x539ae0)."""
+    b = bytes(s.get("club_comp_history.dat")) + bytes(s.get("nation_comp_history.dat"))
+    return [b[o:o + 26] for o in range(0, len(b), 26) if _i4(b, o + 4) >= 0]
+
+
+def lost_winners(donor, new, nations, ids):
+    """[(competition, year)] of these nations that the donor has, with a winner that the new save has (ids: its number there), and the
+    new save has not (C443)."""
+    comps = bytes(donor.get("club_comp.dat")); ours = {_i4(comps, o) for o in range(0, len(comps), 0x6b) if _i4(comps, o + 0x5d) in nations}
+    key = lambda r: (_i4(r, 4), struct.unpack_from("<H", r, 8)[0]); there = {key(r) for r in winners(new)}
+    at = lambda c: ids.get(c, -1) if isinstance(ids, dict) else ids[c] if 0 <= c < len(ids) else -1
+    return sorted({key(r) for r in winners(donor) if _i4(r, 4) in ours and at(_i4(r, 10)) >= 0} - there)

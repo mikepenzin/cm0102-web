@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveFile, encodeRuns, tablesOf } from '../savedit.js';
-import { AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies } from '../addleagues.js';
+import { dateAgainst, careerAgainst, seasonAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, pastWinners, readAwards, readBodies, selection } from '../addleagues.js';
 
 // The end of discipline.dat (0x555dd0): the last body, which no nation has, then three counted lists of 20, 8 and 10 bytes a row.
 const TAIL = Buffer.concat([Buffer.alloc(6), Buffer.from([1, 0]), Buffer.alloc(20, 7), Buffer.from([2, 0]), Buffer.alloc(16, 8), Buffer.from([0, 0])]);
@@ -26,7 +26,7 @@ const rows = (b, n) => Array.from({ length: b.length / n }, (_, i) => Buffer.fro
 
 // The database: the clubs of the leagues, and one old Korean club (id 900) that no career holds. The career: England is
 // selected, the clubs of the others lost last season (a new game does that), club ids run from 0 in another order.
-function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001], first = [194, 2001], season = null } = {}) {
+function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001], first = [194, 2001], season = null, managers = [0], nationalTeam = -1 } = {}) {
   const db = [];
   for (const [nation, { leagues }] of Object.entries(NATIONS)) {
     if (!NATION[nation]) continue;
@@ -44,7 +44,9 @@ function career({ squads = 11, active = ['England'], missing = [900], version = 
   const here = db.filter((c) => !missing.includes(c[0])).reverse(), on = (n) => active.includes(n);
   const names = Object.keys(NATION);
   const club = Buffer.concat(here.map(([, name, nation, division, last, place], i) => (on(names[nation]) ? clubRow(i, name, nation, division, last, place) : clubRow(i, name, nation, division, -1, 0))));
-  const staff = Buffer.alloc(here.length * squads * 110, 0xff);
+  // The people, and last the 16 rows of the human managers: managers holds the club of each (-1: without one), the last row first.
+  const staff = Buffer.alloc((here.length * squads + 16) * 110, 0xff);
+  for (let k = 0; k < 16; k++) { const o = staff.length - 110 * (k + 1); staff[o + 0x5f] = k < managers.length ? 1 : 0; staff.writeInt32LE(managers[k] ?? -1, o + 0x39); staff.writeInt32LE(k ? -1 : nationalTeam, o + 0x24); }
   here.forEach((_, i) => { for (let k = 0; k < squads; k++) { const o = (i * squads + k) * 110; staff.writeInt32LE(i * squads + k, o); staff.writeInt32LE(i, o + 0x39); staff.writeInt32LE(1, o + 0x61); } });
   const nation = Buffer.concat(names.map((n) => { const b = Buffer.alloc(290); b.writeInt32LE(NATION[n][0], 0); text(b, 4, n); b.writeInt32LE(NATION[n][1], 0x71); b[0x11c] = on(n) ? 2 : 0; return b; }));
   const continent = Buffer.concat(CONTINENTS.map((n, i) => { const b = Buffer.alloc(198); b.writeInt32LE(i, 0); text(b, 4, n); return b; }));
@@ -137,6 +139,12 @@ test('its clubs get the division and place of last season back, the clubs of the
   assert.equal(korean, 10);
 });
 
+test('the last past winners of a second game stand in its other file (C443)', () => {
+  const parts = { 'club_comp_history.dat': historyRow(7, 2000, 0, 1), 'nation_comp_history.dat': Buffer.concat([historyRow(8, 1999, 1, 0), historyRow(400, 1998, 3, 4)]) };
+  const list = pastWinners({ read: (n) => new Uint8Array(parts[n]) });
+  assert.deepEqual(rows(Buffer.from(list), 26).map((r) => [r.readInt32LE(4), r.readUInt16LE(8)]), [[7, 2000], [8, 1999], [400, 1998]]);
+});
+
 test('the history: rows up to the year, clubs in the ids of the career, the count in the index, the free rows at the end', () => {
   const c = career(), { after, result } = add(c, ['South Korea']), at = (id) => c.here.findIndex((x) => x[0] === id);
   const korean = c.database['club_comp_history.dat'];
@@ -180,7 +188,7 @@ test('what cannot be added, with the reason, and then the saved game is not chan
   const c = career(), wales = c.here.find((x) => x[3] === 186)[0];
   refuses(career({ missing: [900, wales] }), ['Wales'], 'this career does not hold all the clubs that the leagues of {nation} need');
   const list = nationsToAdd(new SaveFile(c.bytes), c.database);
-  assert.deepEqual([...list].filter(([, r]) => !r).map(([n]) => n), ['Belgium', 'Holland', 'South Korea', 'United States', 'Wales']);
+  assert.deepEqual([...list].filter(([, r]) => !r).map(([n]) => n), ['Belgium', 'Holland', 'South Korea', 'Wales']);
   assert.equal(list.get('Denmark').message, 'this career does not hold all the clubs that the leagues of Denmark need');
 });
 
@@ -222,8 +230,9 @@ test('from 2002 on the tool joins the divisions that the game joined in 2001; in
 // its leagues would run years behind; and the clubs and league sizes of later seasons are made at a new game only.
 test('the dates and careers whose leagues would be of the wrong season are refused, with the reason', () => {
   const reason = (options, name) => { const c = career(options), e = nationsToAdd(new SaveFile(c.bytes), c.database).get(name); return e && [e.key, e.vars]; };
-  const late = 'the leagues of {nation} can be added only in the first year of a career';
-  assert.equal(reason({ today: [350, 2001] }, 'South Korea'), null);
+  const late = 'the leagues of {nation} can be added only before 1 August of the first year of a career';
+  assert.equal(reason({ today: [205, 2001] }, 'South Korea'), null);
+  assert.deepEqual(reason({ today: [344, 2001] }, 'South Korea'), [late, { nation: 'South Korea' }]);
   assert.deepEqual(reason({ today: [1, 2002] }, 'South Korea'), [late, { nation: 'South Korea' }]);
   assert.equal(reason({ today: [1, 2002] }, 'Holland'), null);
   const start = 'leagues can be added only to a career that starts in 2001, and this one starts in {year}';
@@ -234,14 +243,62 @@ test('the dates and careers whose leagues would be of the wrong season are refus
   assert.equal(reason({ season: [2001, 0], today: [181, 2004] }, 'Holland'), null, 'without changing rules every season is the same');
 });
 
-// The two teams of the MLS All-Star game get their players on one day only, near 26 July (0x90a900). Added after it, the
-// match came with two empty teams and stopped the game (box at 0x90d4c1): saves of 31 July and December 2001, June 2002.
-test('the United States can be added only before the day that the All-Star teams are picked', () => {
-  const reason = (today) => { const c = career({ today }), e = nationsToAdd(new SaveFile(c.bytes), c.database).get('United States'); return e && [e.key, e.vars]; };
-  const late = 'the leagues of {nation} can be added only before 26 July of the first year';
-  assert.equal(reason([205, 2001]), null);
-  assert.deepEqual(reason([206, 2001]), [late, { nation: 'United States' }]);
-  assert.deepEqual(reason([344, 2001]), [late, { nation: 'United States' }]);
+// The matches of test saves, loaded with the leagues added (tools/research/merge_leagues/check_fixtures.py): on 25 July 2001
+// Norway, Russia, South Korea and Sweden get a right season and the United States 10 matches of a club in a week; on 11
+// December, and in a later year, all of them 24 and more. Argentina and France: right on 20 October, two matches of a club
+// on one day on 17 and 19 November and in December. Ireland, September 2003: the same.
+test('a date that leaves too few days for the matches of a nation is refused, whichever way the clubs come', () => {
+  const late = 'the leagues of {nation} can be added only before 1 August of the first year of a career';
+  const on = (name, day, year, first = 2001) => dateAgainst(name, { day, year }, { day: 194, year: first });
+  for (const name of ['Brazil', 'Finland', 'Japan', 'Norway', 'Russia', 'South Korea', 'Sweden']) {
+    assert.equal(on(name, 205, 2001), null, name);
+    for (const [day, year] of [[212, 2001], [344, 2001], [69, 2004], [252, 2003]]) assert.equal(on(name, day, year), late, `${name} ${day} ${year}`);
+  }
+  for (const day of [194, 205, 344]) assert.equal(on('United States', day, 2001), 'the leagues of {nation} cannot be added to a career');
+  const winter = 'the leagues of {nation} cannot be added in November and December';
+  for (const name of ['Argentina', 'France']) {
+    assert.deepEqual([[292, 2003], [303, 2003], [304, 2003], [364, 2005], [0, 2004], [69, 2004]].map(([d, y]) => on(name, d, y)), [null, null, winter, winter, null, null]);
+  }
+  assert.equal(on('Republic of Ireland', 344, 2002), null);
+  assert.equal(on('Republic of Ireland', 0, 2003), 'the leagues of {nation} can be added only before 2003');
+  for (const name of ['Holland', 'Spain', 'England', 'Italy', 'Turkey', 'Scotland']) assert.equal(on(name, 352, 2003), null, name);
+});
+
+// Turkey's third tier plays its groups from August to December only in 2005/06 to 2009/10 and in the original's own form
+// (src/recomp_rt/win/season_tur_b_plan.c). Added on 19 October 2005 or 18 October 2008 a club played twice on a day, on 16
+// November 2005 12 matches in a week; 11 September 2005 and 8 September 2008 were right. In 2003 its groups play to April.
+test('Turkey is refused from October to December in the seasons whose third tier ends in the winter', () => {
+  const on = (day, year, rules = true) => dateAgainst('Turkey', { day, year }, { day: 194, year: 2001 }, rules), autumn = 'the leagues of {nation} cannot be added from October to December of this season';
+  for (const [day, year] of [[291, 2005], [319, 2005], [291, 2008], [273, 2009], [300, 2006], [300, 2001]]) assert.equal(on(day, year), autumn, `${day} ${year}`);
+  for (const [day, year] of [[253, 2005], [251, 2008], [20, 2006], [294, 2003], [354, 2003], [320, 2004], [300, 2012]]) assert.equal(on(day, year), null, `${day} ${year}`);
+  assert.equal(on(300, 2003, false), autumn, 'without changing rules every season has the original form');
+});
+
+test('a second game as the source of the clubs does not open the dates', () => {
+  const c = career({ today: [252, 2003], season: [2001, 1] });
+  assert.throws(() => addLeagues(new SaveFile(c.bytes), ['South Korea'], c.database, { source: { year: 2003, sizes: new Map() } }), (e) => /1 August/.test(e.key));
+});
+
+// Denmark's third tier in 2008/09: 7 of its 17 clubs have no squad in the donor (a new game of that season) either.
+test('with a second game as the source, a league needs the squads that it has there', () => {
+  const c = career({ squads: 3, today: [252, 2003], season: [2001, 1] }), sizes = new Map(NATIONS.Holland.leagues);
+  const add = (full) => addLeagues(new SaveFile(c.bytes), ['Holland'], c.database, { source: { year: 2003, sizes, full: new Map(NATIONS.Holland.leagues.map(([id]) => [id, full])) } });
+  assert.deepEqual(add(0).nations, ['Holland'], 'no squads there either');
+  assert.throws(() => add(4), (e) => /no players for the leagues/.test(e.key));
+  // Croatia's second division is one league in 2008/09: a division that no club of the donor plays in.
+  assert.deepEqual(addLeagues(new SaveFile(c.bytes), ['Holland'], c.database, { source: { year: 2003, sizes: new Map(), full: new Map() } }).nations, ['Holland']);
+});
+
+// Australia moves to Asia on 1 January 2006. A game with changing rules that starts by 2005/06 keeps its Oceania body all the
+// same (src/recomp_rt/win/season_intl.c rt_discipline_oceania_body); without it the load stopped (ruling_body 116).
+test('Australia in Asia has the rule body of Oceania in a career that began before the move, with changing rules', () => {
+  const oceania = (season, adding = ['Australia'], byte = 0) => {
+    const file = new SaveFile(career({ season }).bytes), nation = file.read('nation.dat');
+    nation.fill(0, 2 * 290 + 4, 2 * 290 + 30); nation.set(Buffer.from('Australia'), 2 * 290 + 4); nation[2 * 290 + 0x11c] = byte;   // was South Korea, in Asia
+    return selection(file, nationsOf(file), new Set(adding))('Oceania');
+  };
+  assert.deepEqual([oceania([2001, 1]), oceania([2005, 1]), oceania([2006, 1]), oceania([2001, 0]), oceania([2001, 1], [])], [true, true, false, false, false]);
+  assert.equal(oceania([2001, 1], [], 2), true, 'a career that has Australia already');
 });
 
 // C420: a part shorter than its count in index.dat. The game refuses such a save at the load (0x767d3c for the past
@@ -278,4 +335,37 @@ test('a database that is not the career\'s own is refused; clubs that the player
 test('the start year comes from the first day too', () => {
   const c = career({ first: [194, 2009], today: [194, 2009] }), e = nationsToAdd(new SaveFile(c.bytes), c.database).get('Holland');
   assert.deepEqual([e.key, e.vars.year], ['leagues can be added only to a career that starts in 2001, and this one starts in {year}', 2009]);
+});
+
+test('what is known to refuse a career is said before any work: the managers, the count of nations, the dates', () => {
+  const key = (options, names = ['Holland']) => careerAgainst(new SaveFile(career({ season: [2001, 1], ...options }).bytes), names)?.message ?? null;
+  assert.equal(key(), null);
+  assert.equal(key({ managers: [0, 3] }), 'leagues can be added only to a career with one manager, and this one has 2');
+  assert.equal(key({ managers: [] }), 'leagues can be added only to a career with one manager, and this one has 0');
+  assert.equal(key({ managers: [-1] }), 'leagues can be added only while the manager of the career has a club');
+  assert.equal(key({ nationalTeam: 2100 }), 'leagues cannot be added while the manager of the career has a national team');
+  assert.match(key({}, ['England']), /in this career already/);
+  assert.equal(key({ season: null }, ['Wales']), 'in a career without changing rules, only the leagues of France and Holland can be added so far');
+  assert.equal(key({ season: [2005, 0], first: [194, 2005], today: [194, 2005] }), 'leagues can be added to a career without changing rules only when it starts in 2001, and this one starts in 2005');
+  assert.equal(key({ season: [2005, 1], first: [194, 2005], today: [194, 2005] }, ['Wales']), null);
+  assert.match(key({}, ['United States']), /cannot be added to a career/);
+  assert.match(key({ first: [194, 2025], today: [194, 2025] }, ['South Korea', 'Holland']), /South Korea cannot be added in the season 2025\/26/);
+  assert.match(key({ today: [220, 2001] }, ['South Korea']), /before 1 August/);
+  assert.match(key({}, Object.keys(NATIONS).slice(0, 15)), /15 nations at most|no leagues of/);
+});
+
+test('a season that no run has proven for a nation is refused before any work', () => {
+  const no = 'the leagues of {nation} cannot be added in the season {season} yet';
+  for (const [name, year, ok] of [['Italy', 2013, true], ['Italy', 2014, false], ['Spain', 2009, true], ['Spain', 2010, false], ['Argentina', 2003, true], ['Argentina', 2008, false], ['Greece', 2012, true],
+    ['Greece', 2013, false], ['Greece', 2016, true], ['Belgium', 2023, true], ['Belgium', 2025, false], ['Holland', 2025, true], ['Poland', 2001, false], ['Poland', 2002, true], ['Holland', 2040, false], ['Sweden', 2001, false]])
+    assert.equal(seasonAgainst(name, year, true)?.key ?? null, ok ? null : no, `${name} ${year}`);
+  assert.deepEqual([seasonAgainst('Holland', 2003, false), seasonAgainst('Holland', 2040, false).key, seasonAgainst('Italy', 2003, false).key], [null, no, no]);
+  assert.deepEqual(seasonAgainst('Italy', 1999, true).vars, { nation: 'Italy', season: '1999/00' });
+  const e = careerAgainst(new SaveFile(career({ season: [2025, 1], first: [194, 2025], today: [262, 2025] }).bytes), ['Holland', 'Belgium']);
+  assert.deepEqual([e.key, e.vars], [no, { nation: 'Belgium', season: '2025/26' }]);
+});
+
+test('Turkey is found in the 2026 data too, which call it Türkiye', () => {
+  const file = { read: () => { const b = Buffer.alloc(290); b.writeInt32LE(192, 0); b.write('Türkiye', 4, 'latin1'); return new Uint8Array(b); } };
+  assert.deepEqual([...nationsOf(file)].map(([name, n]) => [name, n.id]), [['Turkey', 192]]);
 });

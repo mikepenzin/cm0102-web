@@ -4,6 +4,7 @@
 #include "../rt_host.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_comps.h"
 #include "season_names.h"
 #include "season_rules.h"
 #include "season_arg_cal.h"
@@ -2276,8 +2277,12 @@ static void sizes_loaded(int start_year)
     season_sizes_cro_loaded();          /* release set sp2021: the empty South needs its table */
     uint32_t comps[512];
     int n = season_change_comps(comps, 512);
-    for (int i = 0; i < n && !rt_unwinding; i++)
-        if (size_file(season_change_file(comps[i]))) note(comps[i]);
+    for (int i = 0; i < n && !rt_unwinding; i++) {
+        if (!size_file(season_change_file(comps[i]))) continue;
+        /* Leagues added to a career: made by this load, so they need the second pass of sizes_new_game. */
+        if (season_comps_entry_added(season_change_entry_of(comps[i]))) season_sizes_rules(comps[i]);
+        note(comps[i]);
+    }
 }
 
 const SeasonRuleKind season_kind_sizes = {"sizes", sizes_new_game, sizes_loaded, NULL, NULL, NULL, sizes_after};

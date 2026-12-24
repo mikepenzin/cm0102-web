@@ -19,6 +19,9 @@ export const tn = (n: number, forms: { one: string; other: string }, vars?: Reco
   drawn();
   return page.tn(n, forms, vars);
 };
+// A whole number as the player's language writes it, and what is typed in any of the ten read back (NaN: no number).
+export const amount = (n: number): string => page.amountText(n, language());
+export const amountOf = (text: string): number => page.parseAmount(text);
 // The language's code ('en', 'de'), for dates and numbers.
 export const language = (): string => {
   drawn();

@@ -37,7 +37,7 @@ function foldTail(lines, n, scrub) {
 // for hours) keeps its first at; only seenAt moves.
 const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
-// The last note: where the visit was last ("here", "away" in the background, "closed"), kept in IndexedDB beside the mark.
+// The last note: where the visit was last ("here", "away" in the background, "closed"; "told": its stop was told), kept in IndexedDB beside the mark.
 // Chrome keeps localStorage in the browser's own process and writes it to disk 5 s after a change, and at most 60 times an
 // hour, so with a mark that changes every 5 s the last one waits up to a minute. A player who swipes Chrome away on a phone
 // kills that process: the mark on disk was then one of a visit on screen, and a close was told as a sudden stop
@@ -108,9 +108,15 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       const found = read();
       if (!found || found.id === id) return null;
       try { storage?.removeItem(KEY); } catch { /* told once anyway */ }
+      // The removal reaches the disk as late as any write there: the browser killed before that, and the mark is back at the
+      // next start. The note says that it was told.
+      note?.say(found.id, 'told');
+      // A later visit's note: the mark is an old one that the disk still had, as that visit's own had not reached it (a reload, then the
+      // browser swiped away). That visit judged this mark when it began. It counts only when that visit itself was on screen.
+      const judged = last?.id === found.id ? last.how === 'told' && !(lastSeen(found) > last.at) : last?.at > lastSeen(found) && last.how !== 'here';
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
-      if (how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
+      if (judged || how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
       return how === 'away' ? { ...stop, away: true, byNote: true } : stop;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.

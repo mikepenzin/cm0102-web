@@ -450,6 +450,16 @@ export async function fakeSaveGame(players = [
   return new Uint8Array(Buffer.concat([header, ...body]));
 }
 
+// The save with its player of that row a player/manager too: a member of staff with a player's fields, a contract and preferences.
+export async function withPlayerManager(bytes, row, record = 0) {
+  const { SaveGame } = await import('../savedit.js');
+  const g = new SaveGame(bytes), o = row * 110;
+  g.staff.b[o + 0x3d] = 12;
+  g.staff.dv.setInt32(o + 0x69, record, true);
+  g.file.changed(g.staff.name);
+  return g.toBytes();
+}
+
 // A small data set in the format of the game's own data (dataset.js has the facts): the 20 files, index.dat with 22
 // entries, staff.dat with the staff (format 1, 157 bytes), table 8 (empty), the non-players and the players one after
 // another, two clubs, two nations, the name tables with row 0 empty. Two players at Juventus, one coach at Milan, one
