@@ -201,6 +201,11 @@ Shares: right form, `clubShown`/`typedClubs`, offer()/picks, datalist #club-pick
 Browser questions: none.
 Checks: scout-check.mjs ("Clubs…", including Swedish negative money), savedit.test.js.
 
+**Moved (step 3, `claude/angular-clubs`):** the tab is `web/app/src/hub/hub-clubs.ts` and `club.ts` now; the Code column names the plain
+page before it. Every row is there: `test/screen-dump.mjs hub`, with twelve steps in this tab, gave the same in all 864 steps. Two small
+differences: after a change the cursor stays in the form (before, the form was drawn anew and the Tab key began at its top); on a phone,
+a change of language after "← Clubs" no longer opens the club again.
+
 | See or do | When (state) | Code |
 |---|---|---|
 | Tab "Clubs" | save only | editor.js:337 |

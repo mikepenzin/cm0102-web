@@ -135,8 +135,9 @@ const opening = (dev, label) => visit(label, dev, me('legend', false), async (p)
 });
 
 const others = () => visit('before the day', LAPTOP, me('free', true), async (p, { account }) => {
+  await p.click('#planner-view-squad');                       // without the squad the tab starts with Injuries and bans (unavailable-check.mjs)
   await there(p, '#editor-planner cm-locked .early-join');
-  const line = await text(p, '#editor-planner');
+  const line = await text(p, '#editor-planner hub-planner');
   check('signed in, no Club Legend: what it is and the locked line, no squad', /^Your club's squad by position and side/.test(line) && /Club Legends have it now/.test(line) && await p.locator(SQUAD).count() === 0 && !/Juventus|Max Centre/.test(line), line);
   await account(me(null, true));
   check('signed out: the locked line with Sign in', await there(p, '#editor-planner [data-early-signin]') && await p.locator(SQUAD).count() === 0);
@@ -147,8 +148,9 @@ const others = () => visit('before the day', LAPTOP, me('free', true), async (p,
 });
 
 const membership = () => visit('after the day', LAPTOP, me('free', false), async (p, { account }) => {
+  await p.click('#planner-view-squad');                       // without the squad the tab starts with Injuries and bans (unavailable-check.mjs)
   await there(p, '#planner-invite');
-  check('a Free player: the invitation of Membership, no squad', /^The Planner is part of Membership/.test(await text(p, '#editor-planner')) && await text(p, '#planner-invite') === 'Become a member' && await p.locator(SQUAD).count() === 0, await text(p, '#editor-planner'));
+  check('a Free player: the invitation of Membership, no squad', /^The Planner is part of Membership/.test(await text(p, '#editor-planner hub-planner')) && await text(p, '#planner-invite') === 'Become a member' && await p.locator(SQUAD).count() === 0, await text(p, '#editor-planner'));
   await account(me(null, false));
   check('signed out: Sign in', await until(p, () => document.getElementById('planner-invite')?.textContent === 'Sign in'));
   await p.click('#planner-invite');
@@ -190,6 +192,7 @@ const english = (p) => p.evaluate(() => {
 });
 const marked = () => visit('another language', LAPTOP, me('legend', true), async (p, { account }) => {
   await there(p, SQUAD);
+  await p.click('#planner-view-squad');
   await p.check('#planner-reserves');
   const squad = await english(p);
   await account(me('free', true));

@@ -56,7 +56,7 @@ const CASES = {
     return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '59,516,431' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
   },
   // The squad, and a gap pressed.
-  async 'hub-planner'(b) {
+  async 'hub-planner-tab'(b) {
     const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Turin.sav': await squadSave() } });
     await o.p.click('#editor-open');
     await o.p.click('#editor-home [data-open-save="Turin.sav"]');
