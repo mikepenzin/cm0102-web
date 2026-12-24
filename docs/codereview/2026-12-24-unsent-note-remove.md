@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Two commits on claude/nifty-mendel-llnd8p 9a9be878: an X that hides the message about another device's save, and a device's own note taken away when it deletes the save. The look of the lines (index.html, `drawElsewhere`) changes once more, so it is left for the next head, as the orchestrator asked.
 
-**Verdict: not yet.** One finding, C365, still open at 15f8e777. The rest of the store part is right, and so is the new form (second look, below).
+**Verdict: ready at 98722924.** One finding, C365, Fixed there. The rest of the store part is right, and so is the new form (second look, below).
 
 **Read:** the whole diff but the look: `writeNote`, `endNote`, `listNotes` (cloud.mjs), `sendNote`, `takeNotesBack`, `hideNote`, `deletedHere` (account.js), the delete in saves.js, the click in loader.js, the start of the game around `cloud.run`; the same functions on main.
 
@@ -35,6 +35,10 @@ With it, as it now runs beside a sync: one loop for each name (`takeNoteBack`), 
 
 Tests (cloudnote.test.js): `=gone` never answered: the start's sync and the one after a save end, the request gives up by itself, and the note goes with a later sync (failed before the fix). Deleted, made again and deleted again during the first request: no note is left (passed before too; it guards the new loop).
 
+### Reviewer verdict (24 December 2026): Fixed (98722924)
+
+The scene in the page again, with the note's request held: the game starts by itself, before the button "Start without them" is even shown. `createCloudSync` alone: the sync ends at its abort, and goes on to this device's save while the note's request waits. The new loop read whole: one for each name, a second delete is counted, nothing is written after `stop()`, and what did not go stays for the next sync. cloudnote.test.js (12) and cloud.test.js (44) pass; CI on this head is green. The commit changes nothing of the new form. Vault in Firefox and WebKit was not run on this head; vault.js is not touched.
+
 ## Small points (no answer needed)
 
 - A hidden note counts among the account's `maxSaves * 4` notes for 90 days, where a note counted for 14. Only an account with very many deleted saves on several devices would come near it, and it then loses a warning, no save.
@@ -49,7 +53,7 @@ The message that they hide, for that version of that save, and nothing else. In 
 
 Right, as run above: the older server answers 400 to both new requests, and the older page shows no hidden note.
 
-## Second look, @ 15f8e777: the new form is right, C365 is still open
+## Second look, @ 15f8e777: the new form is right, C365 was still open
 
 The messages over the list are one line each, two at most until they are opened, and on a phone the list comes first. **Read:** the four commits after 4fa0aa18, the join with main against the one git makes by itself (no difference), `drawCloudBar`, `drawNotices`, `hideNotes`, the click handler, and the styles. No new finding.
 
