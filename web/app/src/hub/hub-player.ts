@@ -117,7 +117,7 @@ const newPlayer = (shift: number, nation: number): PlayerValues => ({
             </div></section>
             <div class="ed-attrs">
               @for (g of groups(); track g.key) {
-                <section><h4>{{ g.name }}@if (g.key === 'Hidden') { <span class="small">{{ t('the game does not show these') }}</span> } @if (set && g.key === 'Technical') { <span class="small">{{ t('0 is random') }}</span> }</h4><div class="ed-grid">
+                <section><h4>{{ g.name }}@if (g.key === 'Hidden') { &ngsp;<span class="small">{{ t('the game does not show these') }}</span> } @if (set && g.key === 'Technical') { &ngsp;<span class="small">{{ t('0 is random') }}</span> }</h4><div class="ed-grid">
                   @for (a of g.attributes; track a[0]) { <hub-number [field]="a[0]" [label]="a[1]" [min]="set ? 0 : 1" [max]="20" [value]="v().attrs[a[0]]!" (given)="rate(a[0], $event)" /> }
                 </div></section>
               }

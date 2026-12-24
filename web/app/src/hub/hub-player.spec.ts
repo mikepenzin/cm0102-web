@@ -65,6 +65,7 @@ describe("A player's form", () => {
     const s = await screen();
     await s.open(0);
     await s.tab('attributes');
+    expect([...s.el.querySelectorAll('h4')].map(text)).toContain('Hidden the game does not show these');
     const pace = s.field('Pace').value;
     await s.tab('details');
     await s.give('ca', '999');
