@@ -517,6 +517,13 @@ try {
     await q.reload();
     await start();
     check(`${what}: the next start has Goal difference on (settings.txt)`, await q.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt', { encoding: 'utf8' })))));
+    // C519: the server does not answer at the start: the file counts, and nothing of it is taken for a signed-out player's.
+    await q.evaluate(() => localStorage.removeItem('cm0102-game-options'));
+    await q.route('**/api/me', (r) => r.abort());
+    await q.reload();
+    await start();
+    check(`${what}: a start with no answer of the server keeps the file's Goal difference and copies nothing into the browser`, await q.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt', { encoding: 'utf8' }))))
+      && await q.evaluate(() => localStorage.getItem('cm0102-game-options')) === null, String(await q.evaluate(() => localStorage.getItem('cm0102-game-options'))));
     await c.close();
   }
   // The Auto Save's own file (option auto_save_own_file) in Saved games: which of the two is newer, and when, on a phone.
