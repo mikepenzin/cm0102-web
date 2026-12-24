@@ -1,5 +1,5 @@
 /* The test for a fixture of a stage that a competition does not have (season_stage_fixture_missing, season_load.c) and
- * the stages past the stage count (docs/faults/faults.tsv F156). The Eerste Divisie with six periods (2005/06 to
+ * the stages past the stage count (docs/faults/faults.tsv F160). The Eerste Divisie with six periods (2005/06 to
  * 2008/09) keeps the count +0x2c 6 and plays its play-off at stages 6 and 7 of an array of eight; its results were
  * dropped, the play-off never ended and both Dutch leagues stayed in that season for good. */
 #include "win.h"

@@ -8,7 +8,7 @@ Usage:
 
 Each run starts a new game with the Netherlands, changing rules on (off in the runs f<year>), plays on holiday with no match engine and saves
 after 365 days, in July of the next year (soak_run.py). The checks of each run:
-    dropped  no match result of a stage is dropped (F156);
+    dropped  no match result of a stage is dropped (F160);
     box      no message box of the game, and the program saves and ends with code 0;
     drawn    the brackets of the season, each with its clubs;
     ties     each tie of the log is the tie of the plan (list places of the drawn line, winners of the round before),

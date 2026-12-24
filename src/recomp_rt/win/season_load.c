@@ -54,7 +54,7 @@ void season_load_clear_stages(uint32_t obj)
 
 /* Stage `stage` of a competition, or 0. Below the stage count +0x2c the slot says it. A competition may also play
  * stages past its count: the Eerste Divisie with six periods (2005/06 to 2008/09) keeps +0x2c 6 and plays its
- * play-off at stages 6 and 7 of an array of eight (season_sizes_periods.c, F124, F156). Such a stage counts up to the
+ * play-off at stages 6 and 7 of an array of eight (season_sizes_periods.c, F124, F160). Such a stage counts up to the
  * current one (+0x30, the bound of League::update_for_date 0x6848ee and League::save 0x689912), inside the array's
  * block, and only as a stage of this competition: the same record (+4) and year (+0x40). */
 static uint32_t stage_at(uint32_t comp, int stage)

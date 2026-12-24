@@ -860,7 +860,7 @@ if(NOT WIN32)
         src/recomp_rt/win/season_intl_qual.c)
     target_include_directories(season_asia_partner_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_asia_partner COMMAND season_asia_partner_test)
-    # A fixture of a stage past the stage count: the Eerste Divisie's play-off with six periods (F156).
+    # A fixture of a stage past the stage count: the Eerste Divisie's play-off with six periods (F160).
     add_executable(season_stage_past_count_test tests/recomp/heap_top_stub.c
         tests/seasons/test_season_stage_past_count.c tests/seasons/season_load_stubs.c src/recomp_rt/win/season_load.c)
     target_include_directories(season_stage_past_count_test PRIVATE src/recomp_rt/win src/recomp_rt include)
