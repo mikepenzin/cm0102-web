@@ -15,6 +15,7 @@ import { FEATURES } from '../features.js';
 import { careerSave } from './career-fake.mjs';
 import { startDemoSite } from './demo-site.mjs';
 import { fakeSaveGame, withPlayerManager } from './fakes.mjs';
+import { clubData, clubExe } from './ownclub-fake.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), [window_, file] = args.filter((a) => !a.startsWith('--')), against = args.includes('--against'), only = args.find((a) => a.startsWith('--only='))?.slice(7) ?? '';
@@ -138,6 +139,75 @@ const WINDOWS = {
       ['Create player', (p, box) => tab(p, box, 'Create player')],
       ['Players again', (p, box) => tab(p, box, 'Players')],
       ['saved', async (p) => { await p.click('#editor-save'); await p.waitForSelector('#editor-save[hidden]', { state: 'attached' }); return written(p, '/user/Databases/Mine'); }],
+    ],
+  },
+  // The home of Squad Hub, Create club and Create player. The squad is made by chance: Math.random stands still for it.
+  create: {
+    box: '#editor', keys: ['own-club'], saves: async () => ({ 'Older 2001-07-29.sav': await fakeSaveGame(), 'Newer 2002-07-29.sav': await fakeSaveGame() }), still: true,
+    game: () => ({ 'cm0102.exe': clubExe(), ...Object.fromEntries(Object.entries(clubData()).map(([f, b]) => [`Data/${f}`, b])) }),
+    steps: [
+      ['Squad Hub', (p) => p.evaluate(() => document.getElementById('editor-open').click())],
+      ...[['no name', ''], ['a name with a slash', 'a/b'], ['a season for a name', 'May 2026']].map(([what, name]) => [what, async (p, box) => { await p.locator(box).getByRole('textbox', { name: 'Name of the new data set' }).fill(name); await button(p, box, 'New data set'); }]),
+      ['in German, the home', (p) => say(p, 'de')], ['in English, the home', (p) => say(p, 'en')],
+      ['a save opened', (p, box) => button(p, box, 'Edit')],
+      ['the home again', (p, box) => button(p, box, '← Squad Hub')],
+      ['a new data set', async (p, box) => { await p.locator(box).getByRole('textbox', { name: 'Name of the new data set' }).fill('Mine'); await button(p, box, 'New data set'); }],
+      ['the home with a data set', (p, box) => button(p, box, '← Squad Hub')],
+      ['its name again', async (p, box) => { await p.locator(box).getByRole('textbox', { name: 'Name of the new data set' }).fill('mine'); await button(p, box, 'New data set'); }],
+      ['the data set opened', (p, box) => p.locator(box).getByRole('button', { name: 'Edit', exact: true }).last().click()],
+      ['Create club', (p, box) => tab(p, box, 'Create club')],
+      ['another nation', (p, box) => list(p, box, 'Nation').selectOption({ index: 0 })],
+      ['another league', (p, box) => list(p, box, 'League').selectOption({ index: 0 })],
+      ['Italy', (p, box) => list(p, box, 'Nation').selectOption('Italy')],
+      ['its Serie A', (p, box) => list(p, box, 'League').selectOption('Italian Serie A')],
+      ['its Serie B', (p, box) => list(p, box, 'League').selectOption('Italian Serie B')],
+      ['a club', (p, box) => p.locator(box).getByRole('button', { name: /^AC Milan/ }).click()],
+      ['back to the clubs', async (p, box, phone) => { if (phone) { await button(p, box, '← Clubs'); } }],
+      ['the club again', async (p, box, phone) => { if (phone) await p.locator(box).getByRole('button', { name: /^AC Milan/ }).click(); }],
+      ['the style', (p, box) => button(p, box, 'Next: the style')],
+      ['semi-professional', (p, box) => p.locator(box).getByRole('radio', { name: /^Semi-professional/ }).check()],
+      ['too few players', (p, box) => typed(field(p, box, 'spinbutton', 'Players in the squad'), '3')],
+      ['18 players', (p, box) => typed(field(p, box, 'spinbutton', 'Players in the squad'), '18')],
+      ['the details', (p, box) => button(p, box, 'Next: the details')],
+      ['made with no names', (p, box) => button(p, box, 'Make the squad')],
+      ...fill([['text:Name', 'Harbour Rovers'], ['text:Ground', 'The Quay'], ['Reputation', '0'], ['Reputation', '100'], ['text:Cash', '5000000'], ['list:Home shirt', 1], ['list:Professional status', 'Amateur']]),
+      ['made with too much cash', (p, box) => button(p, box, 'Make the squad')],
+      ...fill([['Reputation', '3000'], ['text:Cash', '4000000'], ['Capacity', '300000']]),
+      ['made with too large a ground', (p, box) => button(p, box, 'Make the squad')],
+      ...fill([['Capacity', '20000'], ['text:Name', 'Juventus']]),
+      ['made with a name the game looks for', (p, box) => button(p, box, 'Make the squad')],
+      ...fill([['text:Name', 'Harbour Rovers']]),
+      ['in German, the details', (p) => say(p, 'de')], ['in English, the details', (p) => say(p, 'en')],
+      ['Players, and the details again', async (p, box, phone) => { if (!phone) { await tab(p, box, 'Players'); await tab(p, box, 'Create club'); } }],
+      ['back to the style, and the details', async (p, box) => { await p.locator('#editor-form').getByRole('button', { name: '2 Style', exact: true }).click(); await button(p, box, 'Next: the details'); }],
+      ['the squad made', (p, box) => button(p, box, 'Make the squad')],
+      ['one again', (p, box) => button(p, box, 'Make him again', 2)],
+      ['a made player', (p, box) => p.locator('#editor-ownclub .oc-squad-row button').first().click()],
+      ['he again', (p) => p.locator('#editor-form').getByRole('button', { name: 'Make him again', exact: true }).click()],
+      ['his ability', (p, box) => typed(field(p, box, 'spinbutton', 'Current ability'), '123')],
+      ['back to the squad', async (p, box, phone) => { if (phone) await button(p, box, '← Squad'); }],
+      ['Players, and the squad again', async (p, box) => { await tab(p, box, 'Players'); await tab(p, box, 'Create club'); }],
+      ['in German, the squad', (p) => say(p, 'de')], ['in English, the squad', (p) => say(p, 'en')],
+      ['the whole squad again', (p, box) => button(p, box, 'Make the whole squad again')],
+      ['the club from the squad', (p, box) => p.locator(box).getByRole('button', { name: '1 Club', exact: true }).locator('visible=true').click()],
+      ['the details from there', (p, box) => p.locator('#editor-form').getByRole('button', { name: '3 Details', exact: true }).click()],
+      ...fill([['text:Cash', '3000000']]),
+      ['the details applied', (p, box) => button(p, box, 'Apply the details')],
+      ['Create player', (p, box) => tab(p, box, 'Create player')],
+      ...fill([['text:First name', 'Sam'], ['text:Surname', 'Taylor'], ['Current ability', '60'], ['Potential ability', '200']]),
+      ['his club', (p) => typed(field(p, '#editor-form', 'combobox', 'Club'), 'Harbour Rovers (Italy)')],
+      ['in German, a new one', (p) => say(p, 'de')], ['in English, a new one', (p) => say(p, 'en')],
+      ['made', (p, box) => button(p, box, 'Create the player')],
+      ['back to those made', async (p, box, phone) => { if (phone) await button(p, box, '← Create player'); }],
+      ['one more', (p, box) => button(p, box, 'A new player')],
+      ['back to them again', async (p, box, phone) => { if (phone) await button(p, box, '← Create player'); }],
+      ['the one made', (p, box) => p.locator(box).getByRole('button', { name: /^Sam Taylor/ }).first().click()],
+      ['his potential', (p, box) => typed(field(p, box, 'spinbutton', 'Potential ability'), '199')],
+      ['back once more', async (p, box, phone) => { if (phone) await button(p, box, '← Create player'); }],
+      ['Create club, he in the squad\'s club', (p, box) => tab(p, box, 'Create club')],
+      ['saved', async (p) => { await p.click('#editor-save'); await p.waitForSelector('#editor-save[hidden]', { state: 'attached' }); return written(p, '/user/Databases/Mine'); }],
+      ['Create club from its start', (p, box) => tab(p, box, 'Create club')],
+      ['Create player from its start', (p, box) => tab(p, box, 'Create player')],
     ],
   },
   hub: {
@@ -276,6 +346,7 @@ async function one({ who, day, device, game, name }) {
   const me = { auth: true, offer: OFFER, user: user(who), early: { legend: who === 'legend', features: day === 'early' ? Object.fromEntries(w.keys.map((k) => [k, LATER])) : {} } };
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
   await ctx.route('**/api/saves**', (r) => r.fulfill({ contentType: 'application/json', body: '{"saves":[],"used":0}' }));
+  if (w.still) await ctx.addInitScript(() => { Math.random = () => 0.5; });
   await ctx.addInitScript((g) => {
     window.__inGame = g;
     try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1']]) localStorage.setItem(k, v); } catch { /* none */ }
@@ -289,6 +360,7 @@ async function one({ who, day, device, game, name }) {
     if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
     await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent);
     await p.evaluate((all) => { for (const [f, b] of Object.entries(all)) window.Module.FS.writeFile(`/user/${f}`, new Uint8Array(b)); }, Object.fromEntries(Object.entries(saves).map(([f, b]) => [f, [...b]])));
+    if (w.game) await p.evaluate((all) => { for (const [f, b] of all) window.Module.FS.writeFile(`/game/${f}`, Uint8Array.from(atob(b), (c) => c.charCodeAt(0))); }, Object.entries(w.game()).map(([f, b]) => [f, Buffer.from(b).toString('base64')]));
     let last = '';
     for (const [step, act] of w.steps) {
       p.setDefaultTimeout(lines.length ? 1500 : 30000);
