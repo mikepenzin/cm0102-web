@@ -302,11 +302,8 @@ static void game_free(uint32_t p)
  * edition's (the edition Y of the MLS is the real season Y, season_mls_plan.h). */
 static int form_season(uint32_t obj)
 {
-    int edition = !season_changing_rules() || season_change_is_creating() ? season_start_year()
-                                                                          : (int16_t)rd16(g_mem, obj + COMP_YEAR);
-    /* 0.7.4 slice 22: from the calendar move edition Y is the season Y-Y+1, the real season after the sprint season of
-     * 2027 for Y 2027 (season_calendar_move.h), so its form is that of the year it ends in. */
-    return edition + (season_move_state_of(obj, "usa_mls") == SEASON_MOVE_AFTER);
+    return season_mls_form_season(season_changing_rules(), season_change_is_creating(), season_start_year(),
+                                  (int16_t)rd16(g_mem, obj + COMP_YEAR), season_move_state_of(obj, "usa_mls"));
 }
 
 /* The play-off of the edition; a save of an earlier build keeps its own (season_mls_playoff_saved). A season of
