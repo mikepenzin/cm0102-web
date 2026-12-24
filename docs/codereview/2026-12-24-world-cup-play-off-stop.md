@@ -20,6 +20,10 @@ those bytes as the count at +0x3e, and stops only if they lead it past the end o
 So this is proved: every such career reads memory that nobody wrote, and the fix ends that. That players stop there in the browser is shown by the one report with 0x91def0 on its stack; how often is not known. The
 verdict on the code stays. The note and the F153 row need the same words; a new head with them is announced.
 
+**Second look at 66e21a39 (texts only, no code changed since ad4502c4): ready to merge.** The note and the row now say what is proved, and answer the question above: a browser stops when a slot lies past the end
+of its memory, which depends on the leagues of the game. England with Italy stops in Chromium on the live engine with the report's stack, England alone goes on. The two slots that the note gives for
+England alone, 0x31682968 and 0x31a93189, are the ones that my own run printed. Not repeated by me: the runs in Chromium. The branch claude/world-cup-play-off-live, which the note names, was not looked at.
+
 ## Run
 
 A game.cfg from an earlier visit, England, seed 1, `RECOMP_GUARD=1`. "Main" is the base with one log line that prints what 0x91def0 is about to read.
