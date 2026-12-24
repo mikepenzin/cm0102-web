@@ -105,6 +105,29 @@ describe('Clubs', () => {
     expect(wage.value).toBe('80,000');
   });
 
+  it('a box left with a new amount never shows the old one, not even until the next drawing', async () => {
+    const s = await screen();
+    await s.open();
+    const balance = s.field('[data-cf="balance"]'), wage = s.field('[data-cf="wageLimit"]'), seen: string[] = [];
+    wage.focus();
+    wage.value = '80000';
+    wage.dispatchEvent(new Event('input'));
+    await s.fire(balance, '6000000', 'change');            // the form is drawn while the wage is typed
+    wage.dispatchEvent(new Event('change'));
+    wage.blur();                                           // as Tab does: the change, then the box is left, both before the next drawing
+    seen.push(wage.value);
+    await s.settle();
+    expect([...seen, wage.value]).toEqual(['80,000', '80,000']);
+    // Left without a change: what the save holds, which is what was drawn meanwhile.
+    wage.focus();
+    wage.value = '9';
+    wage.dispatchEvent(new Event('input'));
+    await s.fire(balance, '7000000', 'change');
+    wage.dispatchEvent(new Event('blur'));
+    await s.settle();
+    expect(wage.value).toBe(wage === document.activeElement ? '80000' : '80,000');
+  });
+
   it('takes a rival by name; a name that is none writes nothing and says so', async () => {
     const s = await screen();
     await s.open();

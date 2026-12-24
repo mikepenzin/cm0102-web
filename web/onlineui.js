@@ -389,7 +389,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
         ${lockedHtml(me()?.early?.features?.[GAMES_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null })}`;
       return;
     }
-    const list = games === null ? waitingHtml(esc(t('Looking for open games…')))
+    const list = games === null ? waitingHtml(esc(t('Looking for open games…')), { row: true })
       : gamesError ? `<p class="small bad">${esc(t('Open games could not be loaded. Try again in a moment.'))}</p>`
         : games.length ? `<div id="online-games-list">${games.map(gameRow).join('')}</div>`
           : `<p class="small" id="online-games-empty">${esc(t('No open games right now. Host one and list it, or ask a friend for their code.'))}</p>`;

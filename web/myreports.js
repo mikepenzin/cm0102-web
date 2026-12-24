@@ -37,7 +37,7 @@ export function mountMyReports({ box, badge, body, help, access, who = () => ({}
     // Nothing to ask with (signed out, without the statistics): what such a browser sent is no one's.
     box.hidden = !account() && !who()?.anon;
     if (failed) { body.replaceChildren(line(t('Your reports did not come: open Help again to try.'))); return; }
-    if (!got) { body.innerHTML = waitingHtml(t('Loading…')); return; }
+    if (!got) { body.innerHTML = waitingHtml(t('Loading…'), { row: true }); return; }
     const rows = rowsOf(got);
     if (!rows.length) { body.replaceChildren(line(t('Nothing sent lately.'))); return; }
     const ul = document.createElement('ul');

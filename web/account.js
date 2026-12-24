@@ -932,12 +932,12 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
         ${k.careers ? esc(t('The careers of your diary download in one file.')) : ''}`;
       const kept = k.count && k.christmas && k.until && !u.paying ? `<div class="kept" data-christmas-end><p class="small"><b>${esc(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date: new Date(k.until).toLocaleDateString(dateLocale(), { dateStyle: 'medium', timeZone: 'UTC' }) }))}</b>
         ${others} ${how}</p>
-        <div id="account-kept-list" class="small">${waitingHtml(esc(t('Loading…')))}</div></div>`
+        <div id="account-kept-list" class="small">${waitingHtml(esc(t('Loading…')), { row: true })}</div></div>`
         : k.count || k.tactics || k.sets || k.careers ? `<div class="kept"><p class="small">${k.count ? `<b>${esc(k.until
         ? tn(k.count, { one: '{n} save is still in the cloud, until {date}: download it before then.', other: '{n} saves are still in the cloud, until {date}: download them before then.' }, { date: day(k.until) })
         : tn(k.count, { one: '{n} save is still in the cloud: download it to keep it.', other: '{n} saves are still in the cloud: download them to keep them.' }))}</b>` : ''}
         ${others} ${how}</p>
-        <div id="account-kept-list" class="small">${waitingHtml(esc(t('Loading…')))}</div></div>` : '';
+        <div id="account-kept-list" class="small">${waitingHtml(esc(t('Loading…')), { row: true })}</div></div>` : '';
       body.innerHTML = `${signedIn}${level}${kept}<p class="small">${esc(notKept() ?? t('Your saves stay in this browser, and Saved games downloads them as files.'))}</p>
         ${plansHtml(offer, me.maxSaves)}
         ${u.member && !u.member.on && u.member.level && offer?.coffee

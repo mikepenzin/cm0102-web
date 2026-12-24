@@ -578,7 +578,7 @@ try {
   // The file of the pictures can't be had: the names in words, as before.
   {
     const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    await c.route('**/trophyart.js', (r) => r.abort());
+    await c.route('**/trophyart.js*', (r) => r.abort());
     const { p: np } = await pageWith(c, null);
     await np.click('#saves-open');
     await np.click(`${JUVE_ROW} button[data-review]`);

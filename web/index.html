@@ -248,11 +248,15 @@
     animation: spin .8s linear infinite; will-change: transform; }
   @keyframes spin { to { transform: rotate(360deg); } }
   /* What is on its way (the owner, 24 December 2026: the loading is not to be seen): the ring in the middle of its place, with words
-     where there is something to say, and nothing at all for the first 300 ms. In the page by ui.js waitingHtml, in the Angular screens by
+     where there is something to say, and nothing at all for the first 300 ms, the words counted from when they came (after the ring of
+     the empty place they would blink). In the page by ui.js waitingHtml, in the Angular screens by
      app/src/loading.ts, and by itself in the empty place of a screen whose files are coming (appscreens.js). */
   .cm-wait, [data-coming]:empty:not([hidden]) { display: grid; place-items: center; align-content: center; gap: 10px; margin: 0; padding: 24px 0; text-align: center; }
+  [data-coming]:empty:not([hidden]) { padding-bottom: 48px; }      /* room for the words that may follow: the ring stays where it is */
+  .cm-wait span { min-height: 14px; }
+  .cm-wait.row { display: flex; padding: 0; text-align: left; }      /* a short list among others: one line, and nothing under it moves */
   .cm-wait.over { position: absolute; inset: 0; padding: 0; pointer-events: none; }
-  .cm-wait, .late { animation: late .15s .3s backwards; }
+  .cm-wait, .cm-wait span, .late { animation: late .15s .3s backwards; }
   [data-coming]:empty::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
     animation: spin .8s linear infinite, late .15s .3s backwards; }
   @keyframes late { from { opacity: 0; } }

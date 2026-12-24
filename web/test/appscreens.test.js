@@ -15,6 +15,7 @@ function dialogOf(id, hosts = 1) {
   d.hosts = Array.from({ length: hosts }, () => ({ children: [], attrs: new Set(), closest: (q) => (q === 'dialog' ? d : null), dataset: {},
     ownerDocument: { createElement: () => ({ textContent: '', className: '', setAttribute() {} }) },
     querySelector() { return this.children.find((c) => c.className === 'app-again') ?? null; },
+    querySelectorAll(q) { return this.children.filter((c) => c.classList?.contains(q.slice(1))); },
     replaceChildren(...els) { this.children = els; }, setAttribute(a) { this.attrs.add(a); }, removeAttribute(a) { this.attrs.delete(a); } }));
   return d;
 }
@@ -318,4 +319,33 @@ test('closed before the server said why: no line', async () => {
   answer('r2');
   await opening;
   assert.equal(lineIn(a), '');
+});
+
+// The page's own line for what it reads ("Opening the saved game…") goes on until the screen stands: no empty place between the two.
+// Anything else in the place goes at once, and the place says that a screen is coming (index.html draws the ring by it).
+test('the line of the page stays until the screen stands, and nothing else does', async () => {
+  const a = dialogOf('a'), p = pageWith(a), [host] = a.hosts;
+  const lineOf = (cls) => ({ name: cls, classList: { contains: (c) => c === cls }, style: {}, remove() { host.children = host.children.filter((c) => c !== this); } });
+  p.app.slow = true;
+  host.children = [lineOf('old'), lineOf('cm-wait')];
+  p.open('a');
+  await tick();
+  assert.deepEqual(shown(a), ['cm-wait']);
+  assert.ok(host.attrs.has('data-coming') && host.attrs.has('aria-busy'));
+  p.waits.shift()();
+  await tick();
+  assert.deepEqual(shown(a), ['a']);
+  assert.ok(!host.attrs.has('data-coming') && !host.attrs.has('aria-busy'));
+  // Closed before it came: no line is left behind, and the place waits for nothing.
+  a.close();
+  await tick();
+  host.children = [lineOf('cm-wait')];
+  p.open('a');
+  await tick();
+  a.close();
+  await tick();
+  p.waits.shift()();
+  await tick();
+  assert.deepEqual(shown(a), ['']);
+  assert.ok(!host.attrs.has('data-coming'));
 });

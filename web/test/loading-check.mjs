@@ -42,10 +42,10 @@ const watch = () => {
 const frames = (p) => p.evaluate(() => window.frames_.splice(0));
 const names = (p, at) => p.locator(at).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).filter(Boolean));
 
-async function visit(label, dev, answer, fn) {
+async function visit(label, dev, answer, fn, of = {}) {
   const ctx = await browser.newContext({ ...dev, serviceWorkers: 'block' });
   try {
-    const made = madeUp(), { p, errors } = await openPage(site, ctx, { made, cloud: cloudOf(), saves: { 'Juventus 2002-05-30.sav': save } });
+    const made = madeUp(of), { p, errors } = await openPage(site, ctx, { made, cloud: cloudOf(), saves: { 'Juventus 2002-05-30.sav': save } });
     await ctx.route('**/trophyart*.js*', answer);
     await p.evaluate(watch);
     await fn(p, made);
@@ -64,6 +64,7 @@ const watchPlace = (at) => {
     if (el) {
       const ring = getComputedStyle(el, '::before'), own = el.matches(':empty') && ring.animationName.includes('spin'), line = [...el.querySelectorAll('.cm-wait:not(.over)')].some(seen);
       window.place_.push({ t: performance.now() - t0, ring: (own && Number(ring.opacity) > 0) || line, stands: Boolean(el.querySelector('.cm-app')), waits: Boolean(el.querySelector('.cm-wait:not(.over)')),
+        high: el.offsetHeight, only: el.textContent.trim() === (el.querySelector('.cm-wait')?.textContent.trim() ?? ''), words: line && [...el.querySelectorAll('.cm-wait span')].some((e) => e.textContent && seen(e) && Number(getComputedStyle(e).opacity) > 0),
         says: el.matches(':empty') && !['none', 'normal', '""'].includes(ring.content) ? ring.content : '' });
     }
     requestAnimationFrame(look);
@@ -97,6 +98,10 @@ for (const [what, before, go, at] of [
     const all = await p.evaluate(() => window.place_), from = all[0]?.t, coming = all.filter((f) => !f.stands), early = coming.filter((f) => f.t - from < 280), late = coming.filter((f) => f.t - from > 600);
     check(`${what}, its files late: nothing at first, then the ring until the screen stands`, came && early.every((f) => !f.ring) && late.length > 5 && late.every((f) => f.ring), { came, early: early.filter((f) => f.ring).length, late: [late.filter((f) => f.ring).length, late.length] });
     check(`${what}, its files late: once it stands no ring is left`, !all.at(-1).ring && !all.at(-1).waits);
+    // What the screen says it reads comes under the ring only after 300 ms of its own, and the ring's place does not grow for it.
+    const reads = all.filter((f) => f.stands && f.waits), words = reads.filter((f) => f.words);
+    check(`${what}, its files late: words under the ring do not blink`, !words.length || words[0].t - reads[0].t > 280, words.length && Math.round(words[0].t - reads[0].t));
+    check(`${what}, its files late: the place does not grow for the words (the Planner has its own head by then)`, !reads[0]?.only || Math.abs(reads[0].high - late.at(-1).high) <= 2, reads.length && [late.at(-1).high, reads[0].high]);
     check(`${what}, its files late: no other words in its place`, all.every((f) => f.t < 60 || !f.says), all.find((f) => f.t >= 60 && f.says));
   });
 }
@@ -118,6 +123,8 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
       await p.waitForTimeout(LATE);
       const waiting = await frames(p), here = waiting.filter((f) => f.at === tag), before = here.at(-1);
       const said = cups && await names(p, cups);
+      // Which four stand on top the drawings know: until then no name there, for it could be another one's (C472).
+      if (tag === 'CD-LIST' || tag === 'CD-CAREER') check(`${label}: the row on top has its places, and names none that may be another`, await p.locator('#careers .tops').evaluateAll((ts) => ts.length > 0 && ts.every((t) => t.querySelectorAll('.top').length > 0 && !t.getAttribute('aria-label') && !t.querySelector('[aria-label], [data-tip]'))));
       release();
       const came = await p.waitForFunction(() => !document.querySelector('#careers [aria-busy], #review [aria-busy]'), null, { timeout: 5000 }).then(() => true, () => false);
       await p.waitForTimeout(600);
@@ -140,9 +147,38 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
     const all = await frames(p);
     check(`${kind}, no wait: no old look and no loader`, all.every((f) => !f.old && !f.loaders), all.filter((f) => f.old || f.loaders));
   });
+  // The file never comes and never fails: after the limit it counts as not to be had, and the picture can be sent and saved. Then it
+  // comes after all: nothing changes under the player, the next opening has it.
+  let come;
+  const stuck = new Promise((r) => { come = r; });
+  await visit(`${kind}, an answer that never ends`, dev, async (r) => { await stuck; await r.continue(); }, async (p, made) => {
+    await openTab(p); await openCareer(p, made.tom.rec.id);
+    const words = () => p.evaluate(() => /Champions · European Champions Cup/.test(document.querySelector('#cd-seasons')?.textContent) && !document.querySelector('#careers :is(.cup, .top, cm-loading, [aria-busy])'));
+    const inTime = await p.waitForFunction(() => document.querySelector('#careers p.won') && !document.querySelector('#careers [aria-busy]'), null, { timeout: 12000 }).then(() => true, () => false);
+    check(`${kind}, an answer that never ends: the words after the limit`, inTime && await words());
+    await p.click('#cd-share');
+    const got = p.waitForEvent('download', { timeout: 5000 }).then(() => true, () => false);
+    await p.click('cd-picture .share button:nth-of-type(2)');
+    check(`${kind}, an answer that never ends: the picture is drawn and can be saved`, await got && await p.evaluate(() => document.querySelector('cd-picture canvas').getContext('2d').getImageData(600, 300, 1, 1).data[3] > 0));
+    await p.click('cd-picture .link');
+    come();
+    await p.waitForTimeout(800);
+    check(`${kind}, an answer that never ends: it comes after all, and nothing changes under the player`, await words());
+    await toReview(p);
+    check(`${kind}, an answer that never ends: the next opening has it`, await p.waitForSelector('#review .rv-cup img', { timeout: 5000 }).then(() => true, () => false));
+  });
+  // Nothing won: its picture needs no drawing of a trophy, and waits for none.
+  await visit(`${kind}, a career without a trophy`, dev, () => {}, async (p, made) => {
+    const none = made.careers.at(-1);
+    await openTab(p); await openCareer(p, none.id); await p.click('#cd-share');
+    const got = p.waitForEvent('download', { timeout: 4000 }).then(() => true, () => false);
+    await p.click('cd-picture .share button:nth-of-type(2)', { timeout: 3000 });
+    check(`${kind}, a career without a trophy: the picture is there and can be saved while the drawings are not`, await got && !await p.locator('cd-picture [aria-busy], cd-picture cm-loading').count());
+  }, { many: 1 });
   // The file can't be had: the words. The next opening asks again.
   let gone = true;
-  await visit(`${kind}, without the pictures`, dev, (r) => (gone ? r.abort() : r.continue()), async (p, made) => {
+  await visit(`${kind}, without the pictures`, dev, (r) => (gone || r.request().url().endsWith('trophyart.js') ? r.abort() : r.continue()),      // the first address stays bad, as in Safari
+     async (p, made) => {
     await openTab(p); await openCareer(p, made.tom.rec.id);
     const words = await p.waitForFunction(() => /Champions · European Champions Cup/.test(document.querySelector('#cd-seasons')?.textContent), null, { timeout: 5000 }).then(() => true, () => false);
     check(`${kind}, without the pictures: a career has the words`, words && !await p.locator('#careers :is(.cup, .top, cm-loading)').count());

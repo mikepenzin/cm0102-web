@@ -23,7 +23,8 @@ export class Form {
 }
 
 // The model's value in a box. The one with the focus is drawn with care (review C341: an amount typed was added to the old one):
-// - while the player types in it, nothing is written into it;
+// - while the player types in it, nothing is written into it; left, it is drawn at the next drawing, not at once: what was given
+//   a moment before has not come back from the form yet, and the old value would show until then;
 // - money stays in plain digits there, as HubMoney's focus made it;
 // - after Enter, and wherever its text is written anew, all of it is chosen: what is typed next replaces it. A click into
 //   money after Enter chooses it all again, as the first click did: the box is left before it, so that it gets the focus anew.
@@ -33,6 +34,7 @@ export class Shows {
 
   constructor() {
     const el = inject<ElementRef<HTMLInputElement | HTMLSelectElement>>(ElementRef).nativeElement, form = inject(Form);
+    const left = signal(0);
     let typing = false, waits = false, entered = false, first: string | null = null;
     // What the box says of itself while it is typed in, and after: whether it is changed, and the colour of a value of 1 to 20.
     const tell = (): void => {
@@ -63,11 +65,12 @@ export class Shows {
         if (entered && el.type !== 'checkbox') el.select();
       });
       el.addEventListener('mousedown', () => { if (entered && el.dataset['money'] !== undefined) el.blur(); });
-      el.addEventListener('blur', () => { typing = entered = false; if (waits) draw(this.shows()); });
+      el.addEventListener('blur', () => { typing = entered = false; if (waits) left.update((n) => n + 1); });
     }
     afterRenderEffect(() => {                              // after the choices of a select are there
       const v = this.shows();
       form.again();
+      left();
       draw(v);
     });
   }
