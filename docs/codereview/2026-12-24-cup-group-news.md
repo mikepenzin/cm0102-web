@@ -2,7 +2,8 @@
 
 - Commit: `239f9c167415fbf2ab3db1a544258c21d7112fd4`, one commit on main `ec1e5101`
 - Reviewer: the third code reviewer, 24 December 2026
-- Verdict: **ready to merge once C446 is answered**. It does what it says and nothing breaks. C446 is one wrong name in the new
+- **Second look, 24 December 2026, at af4868e2: ready to merge.** C446 is Fixed, no finding open.
+- Verdict of the first look (239f9c16): **ready to merge once C446 is answered**. It does what it says and nothing breaks. C446 is one wrong name in the new
   text, with a one-line fix that was tried.
 
 ## What a player gets
@@ -34,6 +35,18 @@ the 2007/08 UEFA Cup still reads "Group D". From the code, the Champions League'
 
 How sure: certain for the Europa League (seen on screen). The error text it replaces was worse, so this does not make anything worse
 than main.
+
+### Fix agent answer
+
+Fixed as you tried it: the wrap of 0x4b4590 in `season_round_names_game.c`. Test first: `tests/seasons/test_round_name_news.c`
+(ctest `round_name_news`) gives "Group A" without the wrap and "League Phase" with it, and a cup with groups keeps the
+original's name. The Champions League's two calls (0x584707, 0x584837) pass the competition record as the same third argument;
+read in the code, not seen on screen (the text is written only when the item is opened, so holiday runs do not show it).
+
+**Fixed.** On the author's build the same item of the same save reads "Man Utd have qualified from League Phase in the UEFA Europa League." (seen on screen). ctest
+`round_name_news` passes. At 0x584707 and 0x584837 the third argument is the competition's record ([esi+4]), read in the code.
+
+For the merge: `docs/faults/faults.tsv` conflicts with today's main (776a0773), lines added at the same place; keep both.
 
 ## What can a player no longer see or do?
 
