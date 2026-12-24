@@ -106,7 +106,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.free);
-    check('a saved game in the Editor: tabs Players, Scout, Planner, Managers and Clubs', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,planner,managers,clubs');
+    check('a saved game in the Editor: tabs Players, Scout, Planner, Managers, Clubs and Progress', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,planner,managers,clubs,progress');
     await scoutTab(p);
     const shown = await rowNames(p), html = await pageHtml(p);
     check('free: the first 3 by potential, in full', shown.join() === NAMES.slice(0, 3).join(), shown.join());
@@ -217,6 +217,27 @@ try {
     await p.waitForSelector('#scout-results .ed-row');
     check('phone: Back returns to the results, the filter kept', (await p.inputValue('#scout-filters [data-attr="0"]')) === 'Finishing'
       && (await p.inputValue('#scout-filters [data-min="0"]')) === String(MIN) && await p.isVisible('#scout-results'));
+    await ctx.close();
+  }
+  // A list keeps its place after another tab (code review C345): the list itself scrolls on a computer, the Scout's whole tab on a phone.
+  const twelve = await fakeSaveGame(undefined, { managers: Array.from({ length: 12 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) });
+  for (const [where, what, tab, sel, row, bytes] of [['Scout, another tab and back, on a computer', { viewport: { width: 1280, height: 420 } }, 'scout', '#scout-results', '#scout-results .ed-row', saveBytes],
+    ['Scout, another tab and back, on a phone', devices['iPhone 13'], 'scout', '#editor-scout', '#scout-results .ed-row', saveBytes],
+    ['Staff, another tab and back', { viewport: { width: 1280, height: 420 } }, 'managers', '#editor-managers', '#managers-results .ed-row', twelve]]) {
+    const ctx = await browser.newContext(what);
+    const p = await editorOn(ctx, ME.member, bytes);
+    const down = () => p.$eval(sel, (el) => Math.round(el.scrollTop));
+    await p.click(`#editor-tab-${tab}`);
+    await p.waitForSelector(row);
+    await p.$eval(sel, (el) => { el.scrollTop = 60; });
+    const was = await down();
+    await p.waitForTimeout(100);
+    await p.click('#editor-tab-planner');
+    await p.waitForSelector('#editor-planner .cm-app');
+    await p.click(`#editor-tab-${tab}`);
+    await p.waitForSelector(row);
+    await p.waitForTimeout(100);
+    check(`${where}: the list is where it was`, was > 20 && await down() === was, `${was}, ${await down()}`);
     await ctx.close();
   }
   {
@@ -811,7 +832,7 @@ try {
     const at = async (key) => { await p.keyboard.press(key); return p.evaluate(() => document.querySelector('#editor-tabs [aria-selected="true"]')?.dataset.pane); };
     await p.focus('#editor-tabs [data-pane="players"]');
     const went = [await at('End'), await at('ArrowRight'), await at('ArrowLeft'), await at('Home')].join();
-    check('the tabs of a save by the keys: End and Left from the first go to Clubs, the last one shown', went === 'clubs,players,clubs,players', went);
+    check('the tabs of a save by the keys: End and Left from the first go to Progress, the last one shown', went === 'progress,players,progress,players', went);
     await ctx.close();
   }
   // ---- The game's attribute colours (gamecolours.js, Settings, Options: Colours): one choice with Squad Hub's, in early access. ----

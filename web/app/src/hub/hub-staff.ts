@@ -7,6 +7,7 @@ import { Account, PAGE } from '../page';
 import { t } from '../texts';
 import { Hub } from './hub';
 import { HubMember } from './member';
+import { Place } from './place';
 import { jobNames } from './staff-words';
 import { fold } from '/hub.js';
 import { STAFF_JOBS, managerAttributes, nonPlayers } from '/savedit.js';
@@ -17,6 +18,7 @@ const MOST = 60;
 @Component({
   selector: 'hub-staff',
   imports: [Badge, HubMember, Locked],
+  providers: [Place],
   styles: ':host { display: flex; flex-direction: column; gap: 10px; }',
   template: `
     @if (locked()) { <cm-locked feature="manager-attributes" /> }
@@ -72,6 +74,8 @@ export class HubStaff {
 
   constructor() {
     let asked = false, gone = false;
+    const place = inject(Place);
+    effect(() => { if (this.state() === 'there') place.rows(); });
     inject(DestroyRef).onDestroy(() => { gone = true; });
     // Nothing more of the save is read for a player who does not have the tab.
     effect(() => {

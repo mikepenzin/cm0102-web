@@ -1,7 +1,7 @@
 // Tests of the sudden-stop mark (lastvisit.js). Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createLastNote, mountVisitMark } from '../lastvisit.js';
+import { createLastNote, isSuddenStop, mountVisitMark } from '../lastvisit.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -235,11 +235,17 @@ test('the last note: a stop on screen, another visit\'s note and no note change 
     assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(note), { step: 'in the game', at: 0 }, JSON.stringify(note));
   }
 });
-test('the last note: a visit closed while a cloud save came is told as before (the save stays in the cloud)', () => {
+test('the last note: a visit closed while a cloud save came still names the save (it stays in the cloud), and is no sudden stop', () => {
   const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 0 });
   a.begin({ step: 'in the game' });
   a.step('the cloud saves', { cloudFile: 'X' });
-  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), { step: 'the cloud saves', at: 0, cloudFile: 'X' });
+  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), { step: 'the cloud saves', at: 0, cloudFile: 'X', closed: true });
+});
+test('which stops go to the developer: not one whose page had closed or was in the background, by the note or without a cloud save coming', () => {
+  for (const [stop, want] of [[{}, true], [{ cloudFile: 'X' }, true], [{ away: true }, false], [{ away: true, byNote: true }, false],
+    [{ cloudFile: 'X', closed: true }, false], [{ cloudFile: 'X', away: true, byNote: true }, false],
+    [{ cloudFile: 'X', away: true }, true], [null, false]])   // the system closed a tab in the background while the save came: the save may be why
+    assert.equal(isSuddenStop(stop), want, JSON.stringify(stop));
 });
 test('the visit says in the note where it is: here, away, back, closed; nothing before it begins or after it ends', () => {
   const said = [], v = mountVisitMark({ storage: store(), id: 'a', note: { say: (id, how) => said.push(`${id} ${how}`) } });

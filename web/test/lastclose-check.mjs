@@ -72,11 +72,11 @@ const play = async (t) => {
   if (!on) throw new Error('the game did not start');
   for (const type of ['mousePressed', 'mouseReleased']) await t.s('Input.dispatchMouseEvent', { type, x: 200, y: 600, button: 'left', clickCount: 1 });
 };
-// What the next visit's log says of the last one: 'stop', 'away', or 'nothing'.
+// What the next visit's log says of the last one: 'stop', 'away', 'closed' (with a cloud save coming), or 'nothing'.
 const told = async (t) => {
   const log = await until(t, `(() => { const l = document.getElementById('log')?.textContent ?? ''; return /already in this browser/.test(l) ? l : null; })()`);
   if (!log) return 'the next visit did not start';
-  return /the last visit stopped without the page closing/.test(log) ? 'stop' : /the last visit was closed in the background/.test(log) ? 'away' : 'nothing';
+  return /the last visit stopped without the page closing/.test(log) ? 'stop' : /the last visit was closed in the background/.test(log) ? 'away' : /the last visit was closed, while/.test(log) ? 'closed' : 'nothing';
 };
 const hide = async (b, t) => { await (await b.tab()).front(); if (!await until(t, 'document.hidden', 5000)) throw new Error('the page is not hidden'); };
 const KEPT = 7000;                                     // a visit this long is on disk (localStorage goes there 5 s after a change)
@@ -101,6 +101,20 @@ const CASES = [
   // Chrome writes a site's localStorage at most 60 times an hour, and the mark changes every 5 s: after the first write
   // the next one waits up to a minute.
   ['the whole browser killed 15 s after it went to the background', async (b, t) => { await sleep(KEPT); await hide(b, t); await sleep(15000); b.kill(); return true; }, 'away'],
+  // A cloud save was coming (cloudFile): the marks as such a visit leaves them, for the stand-in site has no cloud saves here.
+  // The start box says that the save stays in the cloud in each of these; only a stop on screen is one.
+  ...[['closed', 'closed'], ['away', 'away'], ['here', 'stop']].map(([how, want]) => [`a cloud save was coming, the last note says ${how}`, async (b, played) => {
+    await b.send('Target.closeTarget', { targetId: played.targetId });
+    const t = await b.tab(`${site.BASE}/privacy.html`);
+    if (!await until(t, "location.pathname === '/privacy.html' && document.readyState === 'complete'")) throw new Error('no page of the site to make the marks on');
+    if (!await t.ev(`new Promise((ok) => { const at = Date.now() - 5000, r = indexedDB.open('cm0102-lastnote', 1);
+      localStorage.setItem('cm0102-visit', JSON.stringify({ step: 'getting X.sav from the cloud', cloudFile: 'X.sav', at: at - 1, id: 'old' }));
+      r.onsuccess = () => { const x = r.result.transaction('s', 'readwrite'); x.objectStore('s').put({ id: 'old', how: '${how}', at }, 'last'); x.oncomplete = () => { r.result.close(); ok(true); }; };
+      r.onerror = () => ok(false); })`)) throw new Error('the marks were not made');
+    await t.s('Page.navigate', { url: site.BASE });
+    if (!await until(t, "document.querySelector('#whatsnew[open]') && document.getElementById('whatsnew-ok')?.click(), /X\\.sav stays in the cloud on this device for now/.test(document.getElementById('overlay')?.textContent ?? '')", 20000)) throw new Error('the start box does not say that the save stays in the cloud');
+    return t;
+  }, want]),
   ['the whole browser killed 0.3 s after the tab closed', async (b, t) => { await sleep(KEPT); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true; }, 'nothing'],
 ].filter(([what]) => what.includes(process.argv[2] ?? ''));
 
@@ -114,7 +128,7 @@ async function one([what, end, want]) {
     const r = await end(b, t);
     if (r === true) { await sleep(300); b = await launch(dir); }
     const got = await told(r?.ev ? r : await b.tab(site.BASE));
-    check(got === want, `${what}: the next visit says ${want === 'stop' ? 'a sudden stop' : want === 'away' ? 'closed in the background' : 'nothing'}`, got === want ? '' : got);
+    check(got === want, `${what}: the next visit says ${want === 'stop' ? 'a sudden stop' : want === 'away' ? 'closed in the background' : want === 'closed' ? 'closed' : 'nothing'}`, got === want ? '' : got);
   } catch (e) { check(false, what, e.message); } finally {
     b?.kill();
     await sleep(200);

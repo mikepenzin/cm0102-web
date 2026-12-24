@@ -141,7 +141,7 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       const headers = { 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])),
         ...(ifAbsent ? { 'if-none-match': '*' } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}) };
       const r = await request('PUT', key, { headers, body });
-      if ((ifAbsent || ifMatch) && (r.status === 412 || r.status === 409)) return null;
+      if (((ifAbsent || ifMatch) && (r.status === 412 || r.status === 409)) || (ifMatch && r.status === 404)) return null;
       if (r.status !== 200) throw fail(r, `put ${key}`);
       return r.headers.etag;
     },

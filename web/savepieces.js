@@ -29,7 +29,7 @@ const daysAfter = (g, to) => ordinal(Math.floor(g / 1000), g % 1000) - ordinal(M
 
 // The unpacked bytes of a part, in pieces of whole records of step bytes. how: { check, piece }: check runs before each
 // piece (it throws to stop), piece is the size of one (the tests make it small).
-class Pieces {
+export class Pieces {
   constructor(file, name, step, { check, piece = PIECE } = {}) {
     const m = file.member(name);
     this.name = name; this.src = m.raw; this.length = m.raw.size ?? m.raw.length; this.size = m.size; this.packed = file.compressed; this.check = check; this.piece = piece;
@@ -84,7 +84,7 @@ class Pieces {
 }
 
 // len bytes of a part from offset from (fewer at its end); what comes before them is unpacked and let go.
-async function bytesAt(file, name, from, len, how) {
+export async function bytesAt(file, name, from, len, how) {
   const p = new Pieces(file, name, 1, how), out = new Uint8Array(Math.max(0, Math.min(len, p.size - from)));
   for (let got = 0; got < out.length;) {
     const x = await p.next(), o = Math.max(0, from + got - x.base);
@@ -556,15 +556,16 @@ export class SaveReader {
 
 // ---- Beside the page ----
 
-// The worker's side (diaryworker.js): one save, one call at a time. port: the worker's own global. The page can be of another
-// version than this file: a call not known here is an error of the reader's (broke), no word on the save.
-const CALLS = ['look', 'read', 'light'];
-export function serve(port) {
+// The worker's side (diaryworker.js, squadworker.js): one save, one call at a time. port: the worker's own global. The page can
+// be of another version than this file: a call not known here is an error of the reader's (broke), no word on the save.
+// open, calls: another reader than the diary's, and what may be asked of it (squadread.js).
+const CALLS = ['look', 'read', 'light'], openSave = (blob, how) => SaveReader.open(blob, how);
+export function serve(port, { open = openSave, calls = CALLS } = {}) {
   let reader = null;
   port.onmessage = async ({ data: { n, blob, call, args } }) => {
     try {
-      if (!CALLS.includes(call)) throw Object.assign(new Error('a call of another version'), { broke: true });
-      if (blob) reader = SaveReader.open(blob);
+      if (!calls.includes(call)) throw Object.assign(new Error('a call of another version'), { broke: true });
+      if (blob) reader = open(blob);
       const r = await reader;
       port.postMessage({ n, value: await r[call](...args) });
     } catch (e) { port.postMessage({ n, error: { key: e.key, vars: e.vars, text: String(e.message), broke: e.broke } }); }
@@ -575,11 +576,11 @@ const stopped = () => Object.assign(new Error('stopped'), { stopped: true });
 const moduleWorker = () => (typeof Worker === 'function' ? new Worker(new URL('./diaryworker.js', import.meta.url), { type: 'module' }) : null);
 // A save's reader in a worker of its own: { look, read, light (SaveReader's), end() }. end ends the worker at once, whatever it
 // does: what is asked then fails with { stopped: true }. A browser that has no module workers reads in the page.
-export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
+export function readerOf(blob, { makeWorker = moduleWorker, open = openSave, calls = CALLS } = {}) {
   const waiting = new Map();
   let worker = null, ended = false, answered = false, page = null, asked = 0;
   const inPage = async (call, args) => {
-    page ??= SaveReader.open(blob, { check: () => { if (ended) throw stopped(); } });
+    page ??= open(blob, { check: () => { if (ended) throw stopped(); } });
     return (await page)[call](...args);
   };
   try { worker = makeWorker(); } catch { worker = null; }
@@ -608,7 +609,7 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
       worker.postMessage({ n, call, args, ...(n === 1 ? { blob } : {}) });
     });
   };
-  return { look: ask('look'), read: ask('read'), light: ask('light'), end() {
+  return { ...Object.fromEntries(calls.map((call) => [call, ask(call)])), end() {
     ended = true;
     worker?.terminate(); worker = null;
     for (const w of waiting.values()) w.fail(stopped());

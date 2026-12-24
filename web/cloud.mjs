@@ -1170,7 +1170,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const same = isSent(now, sent);
     return { etag: same || !etag ? now?.etag ?? null : etag, size: sent.size };
   }
-  // A save (sent: its size and metadata) to its place, only over the version that was looked at in this turn (current: its
+  // A save or a data set (sent: its size and metadata) to its place, only over the version that was looked at in this turn (current: its
   // head, or null: only where there is none), by the store's own condition: another server has turns of its own. write(cond)
   // resolves to the new ETag, or to null when the store refused. A try whose answer was lost may be what the next one is
   // refused for: then the file there is the one sent. { etag, size }, or null: another version is there.
@@ -1417,18 +1417,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (method !== 'POST' || !body) { send(res, 400, { error: 'POST a JSON body' }); return; }
     const conflict = async (base) => {
       const current = await s3.head(key);
-      if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return true; }
+      if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return { no: true }; }
       if (!current && (await s3.list(`sets/${user.sub}/`)).length >= maxSets) {
         send(res, 507, { error: `the cloud holds ${maxSets} data sets at most: remove one first` });
-        return true;
+        return { no: true };
       }
-      return false;
+      return { no: false, current };
     };
     if (how === 'put') {
       const size = Math.floor(Number(body.size));
       const saved = Number.isFinite(Number(body.saved)) && Number(body.saved) > 0 ? Math.floor(Number(body.saved)) : Date.now();
       if (!(size > 0) || size > MAX_SET_ZIP) { send(res, 413, { error: `a data set may be ${MAX_SET_ZIP >> 20} MB at most, zipped` }); return; }
-      if (await conflict(body.base ?? undefined)) return;
+      if ((await conflict(body.base ?? undefined)).no) return;
       const upload = incomingKey(user.sub, 'zip');
       const link = links.presign('PUT', upload, { headers: { 'content-type': 'application/zip', 'content-length': size, 'x-amz-meta-saved': saved } });
       const { 'content-length': _, ...headers } = link.headers;
@@ -1441,12 +1441,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const h = await s3.head(upload);
       if (!h) { send(res, 404, { error: 'the upload did not reach the cloud' }); return; }
       const saved = Number(h.metadata.saved) || Date.now();
-      const { why, rawSize } = h.size > MAX_SET_ZIP ? { why: `it is larger than ${MAX_SET_ZIP >> 20} MB, zipped` } : inspectSetZip(await s3.getBuffer(upload));
+      const bytes = h.size > MAX_SET_ZIP ? null : await s3.getBuffer(upload);
+      const { why, rawSize } = bytes ? inspectSetZip(bytes) : { why: `it is larger than ${MAX_SET_ZIP >> 20} MB, zipped` };
       if (why) { await s3.delete(upload); send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
-      if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return; }
+      const { no, current } = await conflict(body.base ?? undefined);
+      if (no) { await s3.delete(upload); return; }
       const metadata = { 'raw-size': String(rawSize), saved: String(saved) };
-      const now = await placed(s3.copy(upload, key, { type: 'application/zip', metadata }), { size: h.size, metadata }, key);
+      // The bytes are here for the check: written, not copied, for the store takes a condition on a write (writeSave).
+      const now = await writeSave(key, { size: bytes.length, metadata }, current, (cond) => s3.put(key, bytes, { type: 'application/zip', metadata, ...cond }));
       await s3.delete(upload);
+      if (!now) { send(res, 409, { error: 'changed' }); return; }
       send(res, 200, { name, etag: now.etag, size: now.size, rawSize, saved });
       return;
     }
@@ -1514,8 +1518,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     const savedAt = Number(req.headers['x-save-time']);
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
-    const etag = await s3.put(key, body, { type: 'application/zip', metadata: { 'raw-size': rawSize, saved } });
-    send(res, 200, { name, etag, size: body.length, rawSize, saved });
+    const metadata = { 'raw-size': rawSize, saved };
+    const now = await writeSave(key, { size: body.length, metadata }, current, (cond) => s3.put(key, body, { type: 'application/zip', metadata, ...cond }));
+    if (!now) { send(res, 409, { error: 'changed' }); return; }
+    send(res, 200, { name, etag: now.etag, size: body.length, rawSize, saved });
   }
 
   // The tactics of an account (tacticsync.js): one record, tactics/<sub>.json, { tactics: [{ name, data (base64),
@@ -1561,7 +1567,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       .map(([n, at]) => [n, Math.floor(Number(at))])));
     const current = await s3.head(key), base = req.headers['x-base-etag'];
     if (base === undefined || (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return; }
-    const etag = await s3.put(key, Buffer.from(JSON.stringify({ tactics: clean, removed: gone })), { type: 'application/json' });
+    const etag = await s3.put(key, Buffer.from(JSON.stringify({ tactics: clean, removed: gone })), { type: 'application/json', ...(current ? { ifMatch: current.etag } : { ifAbsent: true }) });
+    if (!etag) { send(res, 409, { error: 'changed' }); return; }     // written by another machine since the look: the page merges
     send(res, 200, { etag });
   }
 
