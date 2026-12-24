@@ -204,6 +204,14 @@ try {
     await p.fill('[data-oc="reputation"]', '100');
     await p.fill('[data-oc="cash"]', '5000000');
     await p.press('[data-oc="cash"]', 'Tab');
+    const cash = [await p.inputValue('[data-oc="cash"]')];
+    await p.click('[data-oc="cash"]');
+    cash.push(await p.inputValue('[data-oc="cash"]'));
+    await p.keyboard.type('5000000');
+    cash.push(await p.inputValue('[data-oc="cash"]'));
+    await p.keyboard.press('Tab');
+    check(`${label}: the cash is written with separators; a click makes it plain digits, all chosen, so that what is typed replaces it`,
+      cash.join() === '5,000,000,5000000,5000000' && await p.inputValue('[data-oc="cash"]') === '5,000,000', JSON.stringify(cash));
     check(`${label}: the cash the game uses at the reputation is shown`, /at most 14,999/.test(await p.textContent('#oc-limit')), await p.textContent('#oc-limit'));
     await p.click('#oc-make');
     check(`${label}: too much cash for the reputation is refused, nothing made`, /at most 14,999/.test(await p.textContent('#editor-note')) && !(await visible(p, '.oc-squad-row')));

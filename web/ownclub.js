@@ -317,6 +317,9 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     if (e.target.closest('[data-early-signin]')) invite();
     else if (e.target.closest('.early-join')) joining();
   });
+  // The cash, as a money box of the other forms (web/app/src/hub/fields.ts, HubMoney): plain digits, all chosen, while it has the focus.
+  form.addEventListener('focusin', ({ target: i }) => { if (i.dataset.oc === 'cash') { const n = parseAmount(i.value); if (Number.isFinite(n)) i.value = String(n); i.select(); } });
+  form.addEventListener('focusout', ({ target: i }) => { if (i.dataset.oc === 'cash') { const n = parseAmount(i.value); if (i.value.trim() !== '' && Number.isFinite(n)) i.value = money(n); } });
   form.addEventListener('click', (e) => {
     if (!model() || access().state === 'locked') return;
     const to = e.target.closest('[data-oc-step]');
