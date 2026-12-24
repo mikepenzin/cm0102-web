@@ -1,0 +1,20 @@
+// node serve.mjs <tree> <port> <s3 endpoint> <google json>: the server of one version over the shared store.
+import { join } from 'node:path'; import { mkdirSync, mkdtempSync, writeFileSync, copyFileSync } from 'node:fs'; import { createHash } from 'node:crypto';
+const [tree, port, endpoint, gj] = process.argv.slice(2), W = join(import.meta.dirname, tree, 'web'), I = (f) => import(join(W, f));
+const g = JSON.parse(gj);
+const { createApp, newsLinks } = await I('server.mjs'), { createCloud } = await I('cloud.mjs'), { createS3 } = await I('s3.mjs'), { createStats, statsStore } = await I('stats.mjs'), { createEarly } = await I('early.mjs'), { createShares } = await I('shares.mjs'), { FEATURES } = await I('features.js'), { createLibrary } = await I('library.mjs');
+const tmp = mkdtempSync(join(import.meta.dirname, 'run-')), game = join(tmp, 'game'), build = join(tmp, 'b');
+mkdirSync(join(game, 'Data'), { recursive: true }); mkdirSync(join(build, 'seasons'), { recursive: true });
+const sha = (b) => createHash('sha256').update(b).digest('hex'), { fakeDataSet } = await I('test/fakes.mjs');
+let m = ''; const put = (n, b) => { writeFileSync(join(game, n), b); m += `${sha(b)}\t${b.length}\t${n}\n`; };
+put('cm0102.exe', Buffer.from('MZ the game')); for (const [n, b] of Object.entries(fakeDataSet())) put(`Data/${n}`, b);
+writeFileSync(join(tmp, 'm.tsv'), m); for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(build, 'seasons', `${t}.tsv`), 'x\n');
+copyFileSync(join(W, 'test/fake-emscripten.js'), join(build, 'cm0102_recomp.js')); writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0])); writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
+const s3 = createS3({ endpoint, bucket: 'cm-test', accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true }), log = (t) => console.log('SERVER', t);
+const early = createEarly({ s3, features: FEATURES, log }), google = g.google;
+const cloud = createCloud({ s3, early, clientId: g.clientId, clientSecret: g.clientSecret, sessionSecret: 'z'.repeat(40), cloudFor: 'everyone', google, log, isAdmin: (e) => e === 'player@example.com', storeTtl: 0, diarySync: process.env.DIARY === 'on' });
+const stats = createStats({ store: statsStore(s3) }), shares = createShares({ s3, userOf: (r) => cloud.userOf(r), levelOf: async (u) => (await cloud.planOf(u)).level, early });
+const appDir = join(W, 'app/dist');
+const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'm.tsv'), cloud, stats, statsMode: 'optout', shares, early, admins: ['player@example.com'], adminToken: 'an-admin-token-of-16-chars-x', library: createLibrary({ s3, presign: (a, b, c) => cloud.presign(a, b, c), isDirect: () => cloud.isDirect(), log }), appDir });
+await new Promise((r) => server.listen(Number(port), '127.0.0.1', r)); console.log('EARLY', JSON.stringify(await early.dates(true)));
+console.log('READY'); process.on('SIGTERM', async () => { await stats.flush?.().catch(() => {}); process.exit(0); });
