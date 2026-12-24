@@ -19,13 +19,13 @@ staff_of, new, theirs = dict(same), [], {i for i in range(CD) if I(dc, i * 581 +
 # A club's list has 50 places: the career's own players keep theirs, and the best of the newcomers get the rest.
 dp = D.get('player.dat'); ability = lambda i: struct.unpack_from('<h', dp, 70 * I(ds, 110 * i + 0x61) + 5)[0]
 keeper = lambda i: dp[70 * I(ds, 110 * i + 0x61) + 15] >= 15
-own_at = collections.Counter(I(as_, 110 * v + 0x39) for v in range(SH) if I(as_, 110 * v + 0x61) >= 0); comers = collections.defaultdict(list)
+own_at = collections.Counter(I(as_, 110 * v + 0x39) for v in range(SH) if savio.plays(as_, v)); comers = collections.defaultdict(list)
 for i in range(SD):
-    if I(ds, 110 * i + 0x39) in theirs and I(ds, 110 * i + 0x61) >= 0 and i not in same: comers[I(ds, 110 * i + 0x39)].append(i)
+    if I(ds, 110 * i + 0x39) in theirs and savio.plays(ds, i) and i not in same: comers[I(ds, 110 * i + 0x39)].append(i)
 away = savio.lent(A)                                      # they come back one day, and have to stand in their own club's list then (C445)
 left_out = set()
 for i, men in comers.items():
-    # others: its coaches, and the players it has on loan from another club
+    # others: the players it has lent to another club
     others = sum(0 <= v < SD and (I(ds, 110 * v + 0x61) < 0 or I(ds, 110 * v + 0x39) != i) for v in (I(dc, 581 * i + o) for o in savio.SQUAD))
     left_out |= set(sorted(men, key=lambda m: -ability(m))[max(0, 50 - others - own_at[club(i)] - len(away.get(club(i), []))):])
 for i in range(SD):
@@ -114,7 +114,7 @@ A.put('player stats.dat', ps[:end] + J(season) + ps[end:end + 44] + langs)
 dt = get(D, 'training.dat'); after('training.dat', 6 * PA, [dt[6 * k:6 * k + 6] for k in players])
 # those clubs: chairman, directors, manager, squad, coaches, scouts, physios, team as the donor has them
 # A person the career has at another club by now stays there; a player it has at one of these clubs gets a free place.
-st = get(A, 'staff.dat'); at_club = lambda v: I(st, 110 * v + 0x39); plays = lambda v: I(st, 110 * v + 0x61) >= 0
+st = get(A, 'staff.dat'); at_club = lambda v: I(st, 110 * v + 0x39); plays = lambda v: savio.plays(st, v)
 done = {club(i) for i in theirs}; own_men = collections.defaultdict(list); gone = placed = 0
 for v in range(SH):
     if at_club(v) in done: own_men[at_club(v)].append(v)

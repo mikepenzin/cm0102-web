@@ -113,6 +113,7 @@ test('C460: a player who stands in no squad, or in the chairman\'s place, is a f
   assert.deepEqual(unseated(people2({ 0xd7: 0, 0xcf: 1, 0xdb: 1, 0x19f: 2 }, [player, [0, true, 12], [0, false, 6]])), []);          // a player-manager stands in both
   assert.deepEqual(unseated(people2({ 0xbf: 0, 0x19f: 1 }, [player, player])), [0, 1]);
   assert.deepEqual(unseated(people2({ 0xbf: 0, 0xd7: 0 }, [player])), [0], 'a player is no chairman');
+  assert.deepEqual(unseated(people2({ 0x19f: 0 }, [[0, true, 8]])), [], 'a coach who played once keeps his player row (1860 München 2005)');
 });
 
 test('a player out on loan is found in the last places of the squad too', () => {

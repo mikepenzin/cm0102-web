@@ -43,6 +43,7 @@ class Squad(unittest.TestCase):                                                 
         self.assertEqual(unseated(one_club({0xd7: 0, 0xcf: 1, 0xdb: 1, 0x19f: 2}, [self.PLAYER, (0, True, 12), (0, False, 6)])), [])
         self.assertEqual(unseated(one_club({0xbf: 0, 0x19f: 1}, [self.PLAYER] * 2)), [0, 1])
         self.assertEqual(unseated(one_club({0xbf: 0, 0xd7: 0}, [self.PLAYER])), [0], "a player is no chairman")
+        self.assertEqual(unseated(one_club({0x19f: 0}, [(0, True, 8)])), [], "a coach who played once keeps his player row")
     def test_out_on_loan(self): self.assertEqual(lent(one_club({0x19b: 0, 0xbf: 1}, [(7, True, 11)] * 2)), {0: [0]})
 
 class Save(dict):                                                               # as much of a save as the names need

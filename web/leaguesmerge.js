@@ -103,9 +103,13 @@ export function seat(club, c, men) {
   return out;
 }
 
+// Does this person (his row at o in staff.dat) play? A player's row, and job 11 to 15: player, or player and manager, assistant or coach. In every save looked at these stand
+// in their club's squad; a coach (8) or manager (5) who only played once has a player's row too, and stands in none.
+export const playsStill = (staff, o) => staff.i4(o + PLAYER) >= 0 && staff.u1(o + JOB) >= 11 && staff.u1(o + JOB) <= 15;
+
 // The players with a club who have no place in its squad, and the plain players (job 11) who stand as a chairman, director, manager or assistant.
 export function unseated(save) {
-  const club = view(save, 'club.dat'), staff = view(save, 'staff.dat'), squads = new Set(), wrong = new Set(), people = Math.floor(staff.length / STAFF), plays = (v) => v >= 0 && v < people && staff.i4(STAFF * v + PLAYER) >= 0;
+  const club = view(save, 'club.dat'), staff = view(save, 'staff.dat'), squads = new Set(), wrong = new Set(), people = Math.floor(staff.length / STAFF), plays = (v) => v >= 0 && v < people && playsStill(staff, STAFF * v);
   for (let c = 0; c < Math.floor(club.length / CLUB); c++) {
     for (let o = SQUAD; o < SQUAD_END; o += 4) squads.add(club.i4(CLUB * c + o));
     for (let o = TOP; o < SQUAD; o += 4) { const v = club.i4(CLUB * c + o); if (plays(v) && staff.u1(STAFF * v + JOB) === 11) wrong.add(v); }
@@ -297,8 +301,8 @@ export function addPeople(career, donor, ids) {
 
   // A club's squad has 50 places: the career's own players keep theirs, and the best of the newcomers get the rest.
   const dp = view(D, 'player.dat'), ability = (i) => dp.i2(70 * ds.i4(STAFF * i + PLAYER) + 5), ownAt = new Map(), comers = new Map(), away = lent(A), leftOut = new Set();
-  for (let v = 0; v < SH; v++) if (as.i4(STAFF * v + PLAYER) >= 0) { const c = as.i4(STAFF * v + OWN); ownAt.set(c, (ownAt.get(c) ?? 0) + 1); }
-  for (let i = 0; i < SD; i++) { const c = ds.i4(STAFF * i + OWN); if (theirs.has(c) && ds.i4(STAFF * i + PLAYER) >= 0 && !same.has(i)) push(comers, c, i); }
+  for (let v = 0; v < SH; v++) if (playsStill(as, STAFF * v)) { const c = as.i4(STAFF * v + OWN); ownAt.set(c, (ownAt.get(c) ?? 0) + 1); }
+  for (let i = 0; i < SD; i++) { const c = ds.i4(STAFF * i + OWN); if (theirs.has(c) && playsStill(ds, STAFF * i) && !same.has(i)) push(comers, c, i); }
   for (const [i, men] of comers) {
     // others: the players it has lent to another club
     const others = range(SQUAD, SQUAD_END, 4).filter((o) => { const v = dc.i4(CLUB * i + o); return v >= 0 && v < SD && (ds.i4(STAFF * v + PLAYER) < 0 || ds.i4(STAFF * v + OWN) !== i); }).length;
@@ -377,7 +381,7 @@ export function addPeople(career, donor, ids) {
 
   // Those clubs: chairman, directors, manager, squad, coaches, scouts, physios, team as the donor has them. A person the career has at
   // another club by now stays there; a player it has at one of these clubs gets a free place.
-  const st = change(A, 'staff.dat'), atClub = (v) => st.i4(STAFF * v + OWN), plays = (v) => st.i4(STAFF * v + PLAYER) >= 0, done = new Set([...theirs].map(club)), men = new Map();
+  const st = change(A, 'staff.dat'), atClub = (v) => st.i4(STAFF * v + OWN), plays = (v) => playsStill(st, STAFF * v), done = new Set([...theirs].map(club)), men = new Map();
   for (let v = 0; v < SH; v++) if (done.has(atClub(v))) push(men, atClub(v), v);
   for (const i of theirs) {
     const n = club(i), c = n * CLUB, out = away.get(n) ?? [];

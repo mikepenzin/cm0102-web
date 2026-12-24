@@ -217,13 +217,18 @@ def seat(club, c, men):
     return out
 
 
+def plays(staff, v):
+    """A player's row, and job 11 to 15: player, or player and manager, assistant or coach. In every save looked at these stand in their club's squad; a coach (8)
+    or manager (5) who only played once has a player's row too, and stands in none."""
+    return _i4(staff, 110 * v + 0x61) >= 0 and 11 <= staff[110 * v + 0x3d] <= 15
+
+
 def unseated(s):
     """The players with a club who have no place in its squad, and the plain players (job 11) who stand as a chairman, director, manager or assistant."""
     club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); n = len(staff) // 110; rows = range(0, len(club), 581)
-    plays = lambda v: 0 <= v < n and _i4(staff, 110 * v + 0x61) >= 0
     squads = {_i4(club, c + o) for c in rows for o in SQUAD}
-    wrong = {v for c in rows for v in struct.unpack_from("<6i", club, c + 0xbf) if plays(v) and staff[110 * v + 0x3d] == 11}
-    return [v for v in range(n) if plays(v) and (v in wrong or _i4(staff, 110 * v + 0x39) >= 0 and v not in squads)]
+    wrong = {v for c in rows for v in struct.unpack_from("<6i", club, c + 0xbf) if 0 <= v < n and plays(staff, v) and staff[110 * v + 0x3d] == 11}
+    return [v for v in range(n) if plays(staff, v) and (v in wrong or _i4(staff, 110 * v + 0x39) >= 0 and v not in squads)]
 
 
 def lent(s):
