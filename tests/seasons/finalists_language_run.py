@@ -31,6 +31,7 @@ HOLIDAY = "1000 click 150 427"                                       # Go on Hol
 LANGUAGES = {"English": (1, 427, 280), "French": (2, 427, 280), "German": (3, 406, 280), "Italian": (4, 427, 280),
              "Spanish": (5, 406, 280), "Danish": (6, 427, 280), "Dutch": (7, 427, 280),
              "Norwegian": (8, 427, 390), "Portuguese": (9, 385, 280), "Swedish": (10, 427, 390)}
+LATE_DRAW = {2021: 80}                                                # more days: the World Cup of November 2022 is drawn in May
 STARTS = list(range(2003, 2026, 2))                                  # the season before each row of real_draws
 DRAW = re.compile(r"recomp: season intl: (\w+ \d+): the real draw, (\d+) of (\d+) teams")
 POOL = re.compile(r"wc qualifying \d+: Europe pool of (\d+) nations")
@@ -50,6 +51,7 @@ def league_steps(y):
 
 def one(program, game, keep, start, language):
     number, y, days = LANGUAGES[language]
+    days += LATE_DRAW.get(start, 0)
     work = os.path.join(keep, f"{start}-{language}")
     user, home, shots = soak_run.folders(work)
     soak_run.settings(user, "on", None)                              # the window that the clicks of language_cfg fit
