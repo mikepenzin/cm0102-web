@@ -13,7 +13,7 @@ typedef struct {
     int first, code;                    /* the stage name (0: none) and the round code */
 } SeasonDate;
 typedef struct {
-    int n;
+    int n, every;                       /* every: keep a row that is there already */
     SeasonDate row[SEASON_DATES_MAX];
 } SeasonDates;
 

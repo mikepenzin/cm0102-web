@@ -1,4 +1,4 @@
-/* The list of match days of a cup whose stages the season code plays (C468, F162).
+/* The list of match days of a competition in a season game (C468, F162).
  *
  * Comp::build_match_date_list 0x48d500 (the Schedule tab, the scout duty) asks the competition's class for the table of each
  * stage from -1 to +0x2c - 1 (create_schedule, vtable +0x3c, 0x48d5c4). The class knows the format of 2001/02 only, so for a cup
@@ -8,8 +8,9 @@
  * reads the first and the last row without a test (0x7aec41, 0x7f7118).
  *
  * Here such a cup gets its own days: a stage that is made gives the days of its own table, one that is not made yet the days
- * that its engine plans, and the cup's own round table (stage -1) stays where it is played. Every other competition keeps
- * the original's list. The base game has none of these cups (each engine tests it), so its list is the original's.
+ * that its engine plans, and the cup's own round table (stage -1) stays where it is played. Another competition of a season
+ * game gets the days of the tables that its matches were drawn from, where the class now says others for the same rounds
+ * (drawn_days). The base game keeps the original's list.
  *
  * A row, 0x14 bytes (0x48d6fc..0x48d72c, 0x48d955..0x48d987): s32 stage, s32 round, s32 competition id, s16 day of the year,
  * s16 year, s16 stage name, s16 round code. A made stage: a League_Stage's match days are at +0xba, 0x41 bytes each (day +0, year
@@ -29,6 +30,7 @@
 #define COMP_STAGES 0xcu
 #define COMP_STAGE_NOW 0x30u
 #define COMP_YEAR 0x40u
+#define COMP_DRAWN 0x45u                /* the draw is made (the tab: 0x494855) */
 #define STAGE_NAME 0x3au
 #define ROUND_COUNT 0x3cu
 #define ROUNDS 0xa3u
@@ -59,7 +61,7 @@ static void add(SeasonDates *d, int stage, int round, long abs, int first, int c
     int y, m, day;
     season_from_abs_day(abs, &y, &m, &day);
     SeasonDate row = {stage, round, y, (int)(abs - season_abs_day(y, 1, 1)), first, code};
-    for (int i = 0; i < d->n; i++) {            /* the groups of a stage play on the same days: one row, of the first group */
+    for (int i = 0; !d->every && i < d->n; i++) {            /* the groups of a stage play on the same days: one row, of the first group */
         const SeasonDate *r = &d->row[i];
         if (r->year == row.year && r->day == row.day && r->first == first && r->code == code) return;
     }
@@ -78,11 +80,16 @@ void season_dates_round(SeasonDates *d, int stage, int round, int year, int mont
     if (legs == 2) add(d, stage, round, abs + gap, first, code + 4);
 }
 
-static void group_days(uint32_t st, int stage, int year, SeasonDates *d)
+static int group_name(uint32_t st)
 {
-    int n = (int16_t)rd16(g_mem, st + MATCH_DAY_COUNT), name = (int16_t)rd16(g_mem, st + STAGE_NAME);
+    int name = (int16_t)rd16(g_mem, st + STAGE_NAME);
+    return name >= NAME_GROUP_A && name <= NAME_GROUP_H ? SEASON_DATES_GROUPS : name;
+}
+
+static void group_days(uint32_t st, int stage, int year, int name, SeasonDates *d)
+{
+    int n = (int16_t)rd16(g_mem, st + MATCH_DAY_COUNT);
     uint32_t t = rd32(g_mem, st + MATCH_DAYS);
-    if (name >= NAME_GROUP_A && name <= NAME_GROUP_H) name = SEASON_DATES_GROUPS;
     for (int i = 0; readable(t) && i < n && i < 128; i++, t += MATCH_DAY_SIZE)
         add(d, stage, i, season_abs_day(year + (int16_t)rd16(g_mem, t + 2), 1, 1) + (int16_t)rd16(g_mem, t), name, 0);
 }
@@ -124,30 +131,93 @@ static int planned(uint32_t comp, int now, SeasonDates *d)
     return own;
 }
 
+static SeasonDate row_of(uint32_t r)
+{
+    return (SeasonDate){(int32_t)rd32(g_mem, r), (int32_t)rd32(g_mem, r + 4), (int16_t)rd16(g_mem, r + 0xe),
+                        (int16_t)rd16(g_mem, r + 0xc), (int16_t)rd16(g_mem, r + 0x10), (int16_t)rd16(g_mem, r + 0x12)};
+}
+
+static int compare(const void *a, const void *b);
+
+/* 1 when the m rows of a table are days about the season `year` and have every round of the n rows of the class. */
+static int holds_rounds(const SeasonDate *t, int m, const SeasonDate *class, int n, int year)
+{
+    if (n < 2 || m < n) return 0;
+    for (int i = 0; i < m; i++)
+        if (t[i].year < year - 1 || t[i].year > year + 2) return 0;
+    for (int i = 0; i < n; i++) {
+        int k = 0;
+        while (k < m && (t[k].round != class[i].round || t[k].code != class[i].code)) k++;
+        if (k == m) return 0;
+    }
+    return 1;
+}
+
+/* Any other competition of a season game whose draw is made. The class is asked again on the day of the list, and the season
+ * code's answer can depend on that day (the calendar of the Irish cups, the groups of the OFC Nations Cup): then it is not the
+ * table that the matches were drawn from. That table is in the object: a cup's rounds at +0xa3 (0x4c160d), a league's match
+ * days at +0xba, and the same in a stage. It takes the place of the class's rows where it has each of their rounds
+ * (holds_rounds). Else the class's rows stay: for a stage that is not made yet, a league whose table ends at its split, and a
+ * competition of one match, which has no table there. Returns 0 when no stage changes: the original's list stays then. */
+static int drawn_days(uint32_t comp, int now, int year, uint32_t list, int count, SeasonDates *d)
+{
+    uint32_t stages = rd32(g_mem, comp + COMP_STAGES);
+    int changed = 0;
+    SeasonDate *class = malloc(sizeof *class * (size_t)count);
+    if (!class) return 0;
+    d->every = 1;                                               /* the class lists a day twice too */
+    for (int s = -1; s < 64; s++) {
+        int n = 0, was = d->n;
+        for (int i = 0; i < count; i++) {
+            class[n] = row_of(list + ROW_SIZE * (uint32_t)i);
+            n += class[n].stage == s;
+        }
+        if (!n) continue;
+        uint32_t st = s < 0 ? comp : s <= now && readable(stages) ? rd32(g_mem, stages + 4u * (uint32_t)s) : 0;
+        int cup = class[0].code != 0;                           /* a match day has the round code 0 */
+        if (readable(st) && (s < 0 || rd32(g_mem, st) == (cup ? VT_CUP_STAGE : VT_LEAGUE_STAGE))) {
+            if (cup) knockout_days(st, s, year, class[0].first, d);
+            else group_days(st, s, year, class[0].first, d);
+        }
+        int same = d->n - was == n;
+        qsort(class, (size_t)n, sizeof *class, compare);
+        qsort(d->row + was, (size_t)(d->n - was), sizeof *d->row, compare);
+        for (int i = 0; same && i < n; i++) same = !compare(&class[i], &d->row[was + i]);
+        if (holds_rounds(d->row + was, d->n - was, class, n, year)) {
+            changed |= !same;
+            continue;
+        }
+        d->n = was;
+        for (int i = 0; i < n && d->n < SEASON_DATES_MAX; i++) d->row[d->n++] = class[i];
+    }
+    free(class);
+    return changed;
+}
+
 uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
 {
     if (!readable(comp) || !readable(count_at) || !season_code_on()) return list;
     int now = (int32_t)rd32(g_mem, comp + COMP_STAGE_NOW), year = (int16_t)rd16(g_mem, comp + COMP_YEAR);
     SeasonDates *d = calloc(1, sizeof *d);
     if (!d) return list;
-    int own = planned(comp, now, d);
-    if (!own || rt_unwinding) {
+    int own = planned(comp, now, d), count = readable(list) ? (int32_t)rd32(g_mem, count_at) : 0;
+    int base = season_start_year() == SEASON_FIRST_YEAR && !season_changing_rules();
+    int keep = !own && (!count || base || !rd32(g_mem, comp + COMP_DRAWN));
+    if (rt_unwinding || keep || (!own && !drawn_days(comp, now, year, list, count, d))) {
         free(d);
         return list;
     }
     uint32_t stages = rd32(g_mem, comp + COMP_STAGES);
-    for (int s = 0; readable(stages) && s <= now && s < 64; s++) {
+    for (int s = 0; own && readable(stages) && s <= now && s < 64; s++) {
         uint32_t st = rd32(g_mem, stages + 4u * (uint32_t)s);
         uint32_t vtable = readable(st) ? rd32(g_mem, st) : 0;
-        if (vtable == VT_LEAGUE_STAGE) group_days(st, s, year, d);
+        if (vtable == VT_LEAGUE_STAGE) group_days(st, s, year, group_name(st), d);
         else if (vtable == VT_CUP_STAGE) knockout_days(st, s, year, season_chain_stage_name(comp, s), d);
     }
     int rounds = (int16_t)rd16(g_mem, comp + ROUND_COUNT);      /* the class's later rounds are not played (season_cup_groups.c) */
-    for (int i = 0, n = own == 2 && readable(list) ? (int32_t)rd32(g_mem, count_at) : 0; i < n && d->n < SEASON_DATES_MAX; i++) {
-        uint32_t r = list + ROW_SIZE * (uint32_t)i;
-        if ((int32_t)rd32(g_mem, r) != -1 || (int32_t)rd32(g_mem, r + 4) >= rounds) continue;
-        d->row[d->n++] = (SeasonDate){-1, (int32_t)rd32(g_mem, r + 4), (int16_t)rd16(g_mem, r + 0xe), (int16_t)rd16(g_mem, r + 0xc),
-                                      (int16_t)rd16(g_mem, r + 0x10), (int16_t)rd16(g_mem, r + 0x12)};
+    for (int i = 0; own == 2 && i < count && d->n < SEASON_DATES_MAX; i++) {
+        SeasonDate row = row_of(list + ROW_SIZE * (uint32_t)i);
+        if (row.stage == -1 && row.round < rounds) d->row[d->n++] = row;
     }
     uint32_t t = d->n ? call_cdecl(F_MALLOC, ROW_SIZE * (uint32_t)d->n) : 0;
     if (rt_unwinding || !readable(t)) {

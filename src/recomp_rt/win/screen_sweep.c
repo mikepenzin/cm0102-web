@@ -236,12 +236,14 @@ static int press_date(int w)
 
 static long day_number(int y, int d) { return y * 365L + (y - 1) / 4 + d; }
 
-/* The stages (fixture +0x42) of the competition of record rec with a match on day now or after it, and in *far how many of them have
- * no match day near a date of the tab's list (count entries of 0x14 bytes: s16 day +0xc, s16 year +0xe). One match alone can be
- * far from every date (moved for a clash or the weather), a stage cannot: its other matches, back to 60 days before now, count. */
+/* The stages (fixture +0x42) of the competition of record rec with a match on day now or after it, and in *far how many of them
+ * have no match day near a date of the tab's list (count entries of 0x14 bytes: s16 day +0xc, s16 year +0xe). One match alone
+ * can be far from every date (moved for a clash or the weather), a stage cannot: its other matches, back to 60 days before now,
+ * count. A stage with one match in all that time says nothing. */
 static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *far)
 {
     char coming[256] = {0}, near[256] = {0};
+    int matches[256] = {0};
     int types = (int8_t)g_mem[FIXTURE_TYPES], blocks = 0, stages = 0;
     uint32_t first = rd32(g_mem, FIXTURES), block = first;
     do {
@@ -262,13 +264,14 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
                     if (!readable(f) || rd32(g_mem, f + 0x14) != rec) continue;
                     coming[g_mem[f + 0x42]] |= at >= now;
                     near[g_mem[f + 0x42]] |= on;
+                    matches[g_mem[f + 0x42]]++;
                 }
             }
         }
         block = rd32(g_mem, block + NEXT_YEAR);
     } while (block != first && ++blocks < 8);
     *far = 0;
-    for (int s = 0; s < 256; s++) stages += coming[s], *far += coming[s] && !near[s];
+    for (int s = 0; s < 256; s++) stages += coming[s], *far += coming[s] && !near[s] && matches[s] > 1;
     return stages;
 }
 
