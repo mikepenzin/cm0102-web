@@ -749,6 +749,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       if (e.removed) return 'here';
       return e.size === file.size && e.mtime === +file.mtime ? 'cloud' : 'waiting';
     },
+    stays: (file) => staysHere(file),              // a file of the game's Auto Save, never sent
     // The saves of the user folder whose last version is not in the cloud yet (on its way, waiting its time, or waiting
     // for the next sync): the bar says so (loader.js), so a player does not go on with an older copy elsewhere.
     // With the cloud full, a save never in it cannot go (the page said so): only new versions of saves it holds count.
