@@ -35,6 +35,11 @@ The page with the stand-in engine: Help, Open Settings goes to the row, in view 
 - How sure: sure of 1 and 2; of 3 by reading. How often a phone refuses is not known.
 - Fix: say it at the row ("needs more memory: a phone may not have it"), and, while the option is On, let both lines say to turn off Load every player in Settings and try again. Checks: the row's note, and both lines with the option On and Off.
 
+### Reviewer verdict (24 December 2026), at 0c99e5d9: Open, one part of three done
+
+- 1, the row's note: done. It now says that a phone may not have the memory, in the ten languages; at 320 px nothing goes out of the window in any of them. CI is green.
+- 2, the box when the memory is refused, and 3, the start box's line on an iPhone: not changed (the branch touches neither `loader.js` nor `index.html` since 7da50eec). A player with the option On is still told that the browser cannot run the game. Name the option there while it is On, or answer why not.
+
 ## Small points (no answer needed)
 
 - README says the engine's memory grows "from 896 MB to 1,064". Refused that, it asks for less: 986 was enough here, and it needs 905 at least. Worth a line, for a phone's sake.
