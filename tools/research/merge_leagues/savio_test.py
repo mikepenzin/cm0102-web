@@ -4,7 +4,7 @@ import os
 import re
 import struct
 import unittest
-from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, short_squads
+from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, short_squads, to_register
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
@@ -98,6 +98,13 @@ class Registered(unittest.TestCase):                                            
         career = self.save([1], (1, 326, 0), (2, 326, 0), (3, 328, 0))
         self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 13), (3, 328, 0))), [(1, 13)])
         self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 25), (3, 328, 0))), [])
+    def test_the_whole_squad_is_asked_not_only_the_newcomers(self):               # Barcelona on 22 July 2001: 17 players in the career, none registered, 11 newcomers
+        men = [(k, 100 + k, k in (0, 1, 2, 3), 0) for k in range(28)]
+        self.assertEqual(sorted(to_register(men)), [1, 2, 3] + list(range(6, 28)))
+    def test_who_is_registered_stays_and_counts(self):
+        self.assertEqual(to_register([(0, 1, True, 2), (1, 1, True, 2), (2, 50, True, 0), (3, 40, True, 0), (4, 60, False, 0)]), [2, 4, 3])
+        self.assertEqual(to_register([(k, 1, False, 2) for k in range(25)] + [(30, 200, True, 0)]), [])
+        self.assertEqual(to_register([(0, 200, False, 0x10)]), [])               # played for another club in Europe this season (0x85aba1)
     def test_the_conference_league_registers_nobody(self):
         self.assertEqual(short_squads(self.save([1], (2, 456, 0)), self.save([1, 2], (2, 456, 0))), [])
 

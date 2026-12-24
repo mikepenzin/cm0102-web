@@ -174,6 +174,14 @@ def countries(s):
     return out
 
 
+def to_register(men):
+    """Who of a club's players (person, ability, keeper or not, staff +0x6d) gets registered for Europe too: the best up to 25 with those who
+    are already, three keepers among them. One with another mark is left alone (0x18: not allowed this season, 0x85aba1)."""
+    free = 25 - sum(m[3] == 2 for m in men); goal = 3 - sum(m[2] and m[3] == 2 for m in men)
+    best = sorted((m for m in men if not m[3]), key=lambda m: -m[1]); first = [m for m in best if m[2]][:max(0, goal)]
+    return [m[0] for m in first + [m for m in best if m not in first]][:max(0, free)]
+
+
 def short_squads(career, new):
     """[(club, registered players)]: clubs of the nations added to this career, in a European cup, with fewer than 14 players registered for
     it (staff +0x6d = 2): the game stops at such a match (0x6b8973, 0x6b8aca). The game registers clubs on several days from July on,
