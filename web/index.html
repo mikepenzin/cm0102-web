@@ -763,8 +763,10 @@
   @media (max-height: 480px) {
     #saves[open] { padding: 8px 16px 10px; }
     #saves .dlg-title { min-height: 40px; margin: 0; padding-right: 130px; }
-    #saves .tabs { margin-bottom: 4px; } #saves .tabs button { padding: 0 7px; font-size: 13px; }
-    #saves .tabs:lang(fr) { gap: 0; } #saves .tabs button:lang(fr) { padding: 0 5px; font-size: 12px; }
+    /* The tabs on one line in every language, also in a wide font; one that has still no room is reached by scrolling the row. */
+    #saves .tabs { gap: 0; margin: 0 -16px 4px; padding: 0 9px; flex-wrap: nowrap; justify-content: space-between; overflow-x: auto; scrollbar-width: none; } #saves .tabs::-webkit-scrollbar { display: none; }
+    #saves .tabs button { flex: none; padding: 0 5px; font-size: 12.5px; } #saves .tabs button:lang(fr) { padding: 0 3px; font-size: 11.5px; }
+    #saves .tabs button[aria-selected="true"], #saves .tabs button::before { font-weight: 400; } #saves .tabs button[aria-selected="true"] { -webkit-text-stroke: .45px currentColor; }
     #saves:not([data-tab="careers"]) > .dlg-foot { position: absolute; top: 9px; right: 16px; margin: 0; padding: 0; border: 0; }
     #saves #saves-risk { margin: 2px 0 4px !important; }
   }

@@ -72,12 +72,21 @@ const room = (p) => p.evaluate(() => {
   const head = list.querySelector('tr:has(> th)'), rows = [...list.querySelectorAll('tr:has(> td)')], h = head?.getBoundingClientRect();
   const under = Math.max(top, h?.height ? h.bottom : 0), whole = (r) => r.height > 0 && r.top >= top - 1 && r.bottom <= bottom + 1;
   const messages = ['saves-reload', 'saves-behind', 'saves-elsewhere', 'saves-notices'].map((id) => document.getElementById(id)).filter((e) => e?.offsetParent && !e.parentElement.closest('#saves-notices'));
-  return { head: !h?.height || whole(h), rows: rows.filter((r) => whole(r.getBoundingClientRect()) && r.getBoundingClientRect().top >= under - 1).length,
+  const tabs = new Set([...dialog.querySelectorAll('.tabs [role="tab"]')].filter((t) => t.offsetParent).map((t) => Math.round(t.getBoundingClientRect().top))).size;
+  const strip = dialog.querySelector('.tabs'), cut = strip.scrollWidth > strip.clientWidth + 1;
+  return { tabs, cut, head: !h?.height || whole(h), rows: rows.filter((r) => whole(r.getBoundingClientRect()) && r.getBoundingClientRect().top >= under - 1).length,
     list: Math.round(list.getBoundingClientRect().top), messages: Math.round(messages.reduce((n, e) => n + e.getBoundingClientRect().height, 0)), wide: body.scrollWidth > body.clientWidth + 1 };
 });
 const speak = (p, l) => p.evaluate((code) => import('/i18n.js').then((m) => m.setLanguage(code)), l);
 const slug = (s) => s.replace(/\W+/g, '-');
+// Each state in this machine's font and in a wide one (a phone or a player's setting may have it; CI's machine does).
 async function measure(p, state) {
+  await measureIn(p, state);
+  await p.evaluate(() => { const s = document.createElement('style'); s.id = 'wide'; s.textContent = 'body, body * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }'; document.head.append(s); });
+  await measureIn(p, `${state}, wide font`);
+  await p.evaluate(() => document.getElementById('wide').remove());
+}
+async function measureIn(p, state) {
   for (const [size, [width, height]] of Object.entries(SIZES)) {
     await p.setViewportSize({ width, height });
     const got = {};
@@ -92,7 +101,8 @@ async function measure(p, state) {
     console.log(`     ${state}, ${size} (${width} x ${height}): whole rows ${least} at least; the list begins at ${span('list')} px; the messages ${span('messages')} px high`);
     if (!MEASURE) {
       check(`${state}, ${size}: the head of the list and a whole row are in view, in ten languages`, !bad.length, Object.fromEntries(bad));
-      check(`${state}, ${size}: the messages are two lines at most`, all.every(([, r]) => r.messages <= 90), got);
+      check(`${state}, ${size}: the messages are two lines at most`, all.every(([, r]) => r.messages <= 105), got);
+      check(`${state}, ${size}: the seven tabs are ${width > 480 ? 'one line' : 'two lines'} at most`, all.every(([, r]) => r.tabs <= (width > 480 ? 1 : 2) && !r.cut), got);
     } else if (bad.length) console.log(`     no whole row, or no head: ${bad.map(([l]) => l).join(' ')}`);
   }
   await speak(p, 'en');

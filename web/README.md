@@ -932,7 +932,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   each opening of the window. On a phone (up to 640 px wide or 480 px high) the text, Install the game, the Membership line and the room
   left stand under the list (CSS `order`; a warning of little room stays over it); sideways Close is on the title's line and the tabs on
   one line, except on the tab Careers, which scrolls whole. `test/savesroom-check.mjs` holds it: the list's head and a whole row in
-  view at 667 x 375, 844 x 390 and 375 x 667, with three saves and every message, in ten languages; `--measure` gives only the numbers.
+  view at 667 x 375, 844 x 390 and 375 x 667, under every message, in ten languages, also in a wide font; `--measure` gives only the numbers.
 - The X of such a warning (a player's saves were gone from the phone, and nothing ended its notes; 24 December 2026) hides that one
   note, of that save and device (the X of the line: all of them), on all devices of the account (`account.js` `hideNote`, `POST /api/saves/<name>?unsent=hide` with the
   device and the time of the version shown). No save is touched. The store keeps the note as `{ name, device, saved, at, hidden }` for 90
