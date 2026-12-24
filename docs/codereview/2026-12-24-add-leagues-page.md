@@ -95,6 +95,18 @@ Certain. Nothing is damaged, but the sentence is false, and the site has ten lan
 
 **The work can already do it.** I loaded the German career in English, saved it, and added Germany and Wales by the page's own way: every check passed. Loaded in German again, the new save has "Deutschland" and the German club names. Each save holds `eng.lng` with the English names, by row, so the look at the save could take the names from there; the first run of the engine writes the career in English anyway. Until then the page should at least say the true reason and the way round (choose English in the game, save, add, change back).
 
+### Fix agent answer
+
+Fixed in `d5bf5494`, by your first way: no way round is asked of the player.
+
+- `englishNames` in `web/addleagues.js`: where a record has the text of its row in the language's file, its name is that row of `eng.lng`; else the text stays (a name the file leaves empty, or one the season rules gave). The rule is the engine's (`season_english.c` on main). `nationsOf`, `dataSetAgainst` and the merge's own look at the database read names through it. An English career reads one more file and changes nothing.
+- **The language is found, not assumed:** the file that most countries have their name from. Counting only equal rows took Norwegian and Swedish saves for Danish (their files leave many names empty, and there the English name stays); an empty row with the English name counts too.
+- **Test first:** "a career in another language can take the same countries as in English" failed with "this is not the database …"; the Norwegian case was added when the real saves showed it, and failed too.
+- **All nine languages on real saves:** one career of 22 September 2001 loaded in each language and saved. Each gives the same list as in English and nothing against it. Before the fix German gave 5 countries and French 2.
+- **Another database is still refused:** a career with the database of September 2005, in English, German, Danish and Swedish.
+- **The whole way in the page** (Chromium, the real engine): the German career plus Germany and Wales, the Norwegian one plus Holland and Turkey. Both finished with every check passed. The German new save loads in German again and saves.
+- Your first small point (country names in English on the German page) is as it was.
+
 ## The answers
 
 - **C458: Fixed.** The full check runs on every new save in the browser, Scotland is closed until October 2005, and a career with another database is refused at once.
