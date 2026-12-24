@@ -90,6 +90,8 @@ const char *season_lng_nation_english(int id);
 /* The first nation row with one of the names ("Holland/Netherlands"), without case, that `live` takes, or -1. The English
  * names go first: "Samoa" is American Samoa's name in a Danish game. */
 int season_lng_nation_find(const char *names, int (*live)(int id, const char *name));
+/* The English name of a club record, as season_lng_nation_english. */
+const char *season_lng_club_english(uint32_t club);
 void season_lng_forget(void);
 
 /* Memory that the runtime owns and never frees, zeroed (kernel32.c). */

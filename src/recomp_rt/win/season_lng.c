@@ -325,7 +325,10 @@ static uint8_t *fitted_file(const Lng *file, const Lng *eng, const Rows *rows, s
 static char english_nation[ENGLISH_NATIONS][52];
 static int english_nations = -1;        /* -1 not read, 0 no fitting file */
 
-void season_lng_forget(void) { english_nations = -1; }
+static char (*english_club)[52];        /* read when a club is asked for: the Real new players only */
+static int english_clubs = -1;
+
+void season_lng_forget(void) { english_nations = english_clubs = -1; }
 
 static int english_in_memory(void)
 {
@@ -390,6 +393,32 @@ int season_lng_nation_find(const char *names, int (*live)(int id, const char *na
             if (*p == '/') p++;
         }
     return -1;
+}
+
+/* The row as in club_get_english_name 0x545880: [0xae23fc][the club's index], or the index itself with no such table. */
+const char *season_lng_club_english(uint32_t club)
+{
+    const char *memory = win_str(club + 4u);
+    if (english_in_memory()) return memory;
+    if (english_clubs < 0) {
+        char path[1400];
+        Lng eng;
+        free(english_club);
+        english_club = NULL;
+        english_clubs = 0;
+        if (find_in(win_user_dir, "eng.lng", path, sizeof path) && lng_read(path, &eng, 0)) {
+            int n = eng.count[sections[S_CLUBS].header];
+            if ((english_club = malloc((size_t)(n > 0 ? n : 1) * sizeof *english_club))) {
+                for (int i = 0; i < n; i++)
+                    name_of(eng.data + eng.at[S_CLUBS] + (size_t)i * sections[S_CLUBS].entry, english_club[i]);
+                english_clubs = n;
+            }
+            lng_free(&eng);
+        }
+    }
+    uint32_t map = rd32(g_mem, CLUB_ROW_TABLE), row = rd32(g_mem, club);
+    if (map) row = rd32(g_mem, map + 4u * row);
+    return row < (uint32_t)english_clubs && english_club[row][0] ? english_club[row] : memory;
 }
 
 /* ---- The fit at a data load ---- */

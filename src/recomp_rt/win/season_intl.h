@@ -275,6 +275,10 @@ extern const int season_intl_rename_count;
  * beside its dead record Yugoslavia gives 0 for Yugoslavia: that nation was never renamed. */
 int season_intl_renamed_from(const char *old, const char *now);
 
+/* The first old name of a renamed nation (Yugoslavia for Serbia), or NULL for a nation with none, or when a record holds
+ * that old name. */
+const char *season_intl_first_name(const char *now);
+
 /* 1 when the data holds a later name of the chain of rename row i (Serbia for Yugoslavia), by held(name, ctx),
  * which compares names without case (the databases from 2019 write "eSwatini"). The record of the old name is
  * then a dead record beside the live one. */

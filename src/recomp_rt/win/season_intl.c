@@ -1884,6 +1884,19 @@ static int dead_name(const char *name)
     return 0;
 }
 
+const char *season_intl_first_name(const char *now)
+{
+    const char *first = NULL;
+    for (int step = 0; step < NATION_RENAMES; step++) {
+        const char *older = NULL;
+        for (int i = 0; i < NATION_RENAMES; i++)
+            if (!strcasecmp(nation_renames[i].name, first ? first : now)) older = nation_renames[i].old;
+        if (!older) break;
+        first = older;
+    }
+    return first && !held_any_case(first, NULL) ? first : NULL;
+}
+
 RT_WRAP(0060d810, match_nation_key)
 {
     uint32_t name = rt_arg(0);
