@@ -34,8 +34,8 @@ import type { Look, Month, Step, Why } from './types';
             @if (later().length || never().length) {
               <section class="not" id="leagues-not"><h3>{{ t('Not in {month}', { month: now() }) }}</h3>
                 <p class="small">{{ t('A country is offered only in the months where the new saves we tried were right.') }}</p>
-                @if (later().length) { <ul>@for (g of later(); track g.month) { <li><b>{{ t('From {month}:', { month: g.month }) }}</b> <span data-raw>{{ g.names }}</span></li> }</ul> }
-                @if (never().length) { <p><b>{{ t('Not possible yet:') }}</b> <span data-raw>{{ never().join(', ') }}</span></p> }
+                @if (later().length) { <ul>@for (g of later(); track g.month) { <li><b>{{ t('From {month}:', { month: g.month }) }}</b>&ngsp;<span data-raw>{{ g.names }}</span></li> }</ul> }
+                @if (never().length) { <p><b>{{ t('Not possible yet:') }}</b>&ngsp;<span data-raw>{{ never().join(', ') }}</span></p> }
               </section>
             }
             <p class="small" id="leagues-cups">{{ t('A cup of an added country that has already begun this season is not played until next season.') }}</p>
@@ -46,7 +46,6 @@ import type { Look, Month, Step, Why } from './types';
         @case ('work') {
           <p><b data-raw>{{ countries() }}</b></p>
           <ol class="steps" id="leagues-steps">@for (s of steps(); track $index) { <li [class.done]="$index < at()" [class.now]="$index === at()" [attr.aria-current]="$index === at() ? 'step' : null">{{ s }}</li> }</ol>
-          <progress [value]="at()" max="5" [attr.aria-label]="t('Making the new save')"></progress>
           <p class="small">{{ t('Keep this window open: closing it stops the work. The save you picked is not touched.') }}</p>
           <div class="row"><span class="grow"></span><button type="button" id="leagues-stop" (click)="halt()">{{ t('Stop') }}</button></div>
         }

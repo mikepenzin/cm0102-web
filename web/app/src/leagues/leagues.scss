@@ -24,4 +24,3 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
   .done { color: var(--text); }
   .done::before { content: '✓'; }
 }
-progress { display: block; width: 100%; margin: 0 0 12px; accent-color: var(--accent); }

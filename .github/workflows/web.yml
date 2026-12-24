@@ -81,7 +81,7 @@ jobs:
             checks: page-check.cjs
           - name: Angular screens, install, careers, christmas, phone host, invite card
             timeout: 20
-            checks: app-check.mjs install-check.mjs careers-check.mjs careers-account-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs install-check.mjs addleagues-check.mjs careers-check.mjs careers-account-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
           - name: cloud and draw
             timeout: 20
             checks: cloud-check.mjs draw-check.mjs
