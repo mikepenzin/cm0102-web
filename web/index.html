@@ -741,15 +741,32 @@
   /* Little room left in the browser for saves (saves.js, lowOnSpace): a mark on the bar's button. */
   /* A save only in this browser while Cloud Saves is on (loader.js, drawBehind). */
   #cloud-status { color: var(--warn); border-color: var(--warn); }
-  #saves-behind p { margin: 0.2em 0; color: var(--warn); }
-  #saves-reload p { margin: 0.2em 0; color: var(--warn); }
-  #saves-elsewhere p { margin: 0.2em 0; color: var(--warn); }
-  /* A note of another device's save, with its X (loader.js drawElsewhere). On a finger's screen a line is as high as the X's 44 px. */
-  #saves-elsewhere .note { display: flex; align-items: flex-start; gap: 8px; } #saves-elsewhere .note span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  #saves-elsewhere .note-x { flex: none; width: 22px; height: 22px; margin: -2px 0; padding: 0; border: 0; background: none; color: var(--muted); }
-  #saves-elsewhere .note-x svg { width: 14px; height: 14px; }
-  #saves-elsewhere .note-rest { color: var(--muted); }
-  @media (pointer: coarse) { #saves-elsewhere .note { min-height: 44px; align-items: center; gap: 15px; padding-right: 11px; } }     /* the X's 44 px whole, inside the scroll box */
+  /* The cloud's messages over the list (loader.js, drawNotices): a line each, two at most, the rest opens under its line. */
+  #saves-notices .msg { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+  #saves-notices .msg::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  #saves-notices .msg > span:not(.info-lines) { min-width: 0; overflow-wrap: anywhere; }
+  #saves-notices .act { color: var(--text); }
+  #saves-notices .fold { min-width: 0; height: auto; min-height: 26px; padding: 0; gap: 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: normal; }
+  #saves-notices .fold svg, #saves-notices .msg-x svg { flex: none; width: 14px; height: 14px; }
+  #saves-notices .fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+  #saves-notices .msg-x { flex: none; justify-content: center; width: 26px; height: 26px; margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); }
+  #saves-notices .info-tag { margin: 0 6px 0 0; }        /* its 44 px (button::after) inside the scroll box */
+  @media (hover: hover) and (pointer: fine) { #saves-notices .fold:hover:not(:disabled), #saves-notices .msg-x:hover:not(:disabled) { background: none; color: var(--text); } }
+  #saves-notices .msg button[data-reload] { flex: none; height: 28px; }
+  #saves-notices .unfolded { padding: 0 0 6px 15px; } #saves-notices .unfolded p { display: flex; align-items: center; gap: 8px; margin: 4px 0; } #saves-notices .unfolded p span { min-width: 0; overflow-wrap: anywhere; }
+  @media (pointer: coarse) { #saves-notices .msg, #saves-notices .fold, #saves-notices .unfolded p:has(.msg-x) { min-height: 44px; } #saves-notices .msg-x { width: 44px; height: 44px; margin-right: -4px; }
+    #saves-notices .msg button[data-reload] { height: 36px; } #saves-notices .unfolded p { margin: 6px 0; } }
+  /* A phone: the list comes first, and what is only to read, the installing and the Membership line are under it. Sideways the window also
+     has its title and Close on one line and its tabs on one. test/savesroom-check.mjs measures it. */
+  @media (max-width: 640px), (max-height: 480px) { #saves-intro, #saves-install, #saves-promo, #saves-space:not(.warn) { order: 1; } }
+  @media (max-height: 480px) {
+    #saves[open] { padding: 8px 16px 10px; }
+    #saves .dlg-title { min-height: 40px; margin: 0; padding-right: 130px; }
+    #saves .tabs { margin-bottom: 4px; } #saves .tabs button { padding: 0 7px; font-size: 13px; }
+    #saves .tabs:lang(fr) { gap: 0; } #saves .tabs button:lang(fr) { padding: 0 5px; font-size: 12px; }
+    #saves:not([data-tab="careers"]) > .dlg-foot { position: absolute; top: 9px; right: 16px; margin: 0; padding: 0; border: 0; }
+    #saves #saves-risk { margin: 2px 0 4px !important; }
+  }
   #saves-open.low::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 2px; }
   /* A row's ⋯ menu (saves.js moreHtml): Edit in Squad Hub and Delete, last and in red. Fixed to its button. */
   .more { display: inline-flex; }
@@ -769,7 +786,7 @@
   .more .menu .pc-locked { display: block; padding: 6px 10px; white-space: normal; text-align: left; }
   .more .menu .pc-locked .dim { opacity: .55; }
   .lbl-short { display: none; }
-  @media (max-width: 640px) {       /* a phone: the row's four buttons on one line under the name, ⋯ with them; the
+  @media (max-width: 640px), (max-height: 480px) {       /* a phone: the row's four buttons on one line under the name, ⋯ with them; the
                                        short labels (saves.js, twoLabels): "Review", a download arrow */
     #saves-list .lbl-long { display: none; }
     #saves-list .lbl-short { display: inline; }
@@ -1414,13 +1431,17 @@
     </div>
     <div class="dlg-body">
     <div class="tab-saves" id="saves-panel" role="tabpanel" aria-labelledby="tab-saves">
-    <p class="small"><span id="saves-where">Your saves stay in this browser.</span> <span data-t>Download one to keep a copy on your
+    <p id="saves-intro" class="small"><span id="saves-where">Your saves stay in this browser.</span> <span data-t>Download one to keep a copy on your
     device or to play it on another one; upload a .sav file to play it here.</span></p>
     <p id="saves-risk" class="small warn"></p>
     <p id="saves-install" class="small" hidden></p>
-    <div id="saves-behind" class="small" hidden></div>
-    <div id="saves-elsewhere" class="small" hidden></div>
-    <div id="saves-reload" class="small" hidden></div>
+    <div id="saves-notices" class="small">
+      <div id="saves-reload" hidden></div>
+      <div id="saves-behind" hidden></div>
+      <div id="saves-more" hidden></div>
+      <div id="saves-elsewhere" hidden></div>
+      <div id="saves-newer" hidden></div>
+    </div>
     <p id="saves-promo" class="small promo" hidden><span></span><button class="link" data-t>See Membership</button></p>
     <p id="saves-space" class="small"></p>
     <div id="saves-list" class="dlg-list"></div>

@@ -42,7 +42,7 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
-import { mountInfo } from './info.js';
+import { mountInfo, infoTag, infoRedrawn } from './info.js';
 import { createKeeper, keepAsk, keptHtml, storageOpens, whyNot } from './notkept.js';
 import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, isWebKit, keepTip, storageNow } from './gonesaves.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
@@ -1103,23 +1103,22 @@ const cloudBar = { paused: null, behind: [], behindShown: false, elsewhere: [] }
 function drawCloudBar() {
   const el = $('cloud-status');
   const lines = [];
-  if (cloudBar.paused) lines.push(['reload', t('Reload to sync'), pausedText(cloudBar.paused)]);
-  if (cloudBar.behind.length && cloudBar.behindShown) lines.push(['behind', t('Not in the cloud yet'), behindText(cloudBar.behind)]);
-  if (cloudBar.elsewhere.length) lines.push(['elsewhere', t('On another device'), cloudBar.elsewhere.map(elsewhereText).join('\n')]);
+  if (cloudBar.paused) lines.push(['reload', t('Reload to sync'), pausedShort()]);
+  if (cloudBar.behind.length && cloudBar.behindShown) lines.push(['behind', t('Not in the cloud yet'), behindShort(cloudBar.behind.length)]);
+  if (cloudBar.elsewhere.length) lines.push(['elsewhere', t('On another device'), elsewhereShort(cloudBar.elsewhere.length)]);
   el.hidden = !lines.length;
   if (!lines.length) return;
-  el.dataset.state = lines[0][0];
-  $('cloud-status-label').textContent = lines[0][1];
-  el.title = lines.map((x) => x[2]).join('\n');
-  el.setAttribute('aria-label', el.title);
+  const [state, label, line] = lines[0];                 // one sign, one short line: the first of them; Saved games tells the others
+  el.dataset.state = state;
+  $('cloud-status-label').textContent = label;
+  el.title = line;
+  el.setAttribute('aria-label', line);
 }
 let behindTimer = null;
 function drawBehind() {
   const names = cloud && !cloud.stopped ? cloud.behind() : [];
   cloudBar.behind = names;
-  const box = $('saves-behind');
-  box.hidden = !names.length;
-  box.innerHTML = names.length ? `<p>${esc(behindText(names))}</p>` : '';
+  drawNotices();
   if (!names.length) { clearTimeout(behindTimer); behindTimer = null; cloudBar.behindShown = false; drawCloudBar(); return; }
   if (!cloudBar.behindShown && !behindTimer) behindTimer = setTimeout(() => { behindTimer = null; if (cloud?.behind().length) { cloudBar.behindShown = true; drawCloudBar(); } }, 4000);
   drawCloudBar();
@@ -1185,12 +1184,10 @@ const pausedText = (p) => notKeptLine() ?? t('The site now runs another version 
 let pausedToast = false;
 function drawPaused() {
   const p = cloud && !cloud.stopped ? cloud.paused : null;
-  const box = $('saves-reload');
   cloudBar.paused = p;
   drawCloudBar();
-  box.hidden = !p;
+  drawNotices();
   if (!p) return;
-  box.innerHTML = `<p>${esc(pausedText(p))}</p><div class="row"><button class="primary" data-reload>${esc(t('Reload'))}</button></div>`;
   if (!pausedToast) { pausedToast = true; toast(pausedText(p), { kind: 'bad', ms: 12000 }); }
 }
 function reloadForSync() {
@@ -1198,7 +1195,6 @@ function reloadForSync() {
   log('page: reloaded for the cloud sync (the site runs another release)');
   leaveStored(() => location.reload(), 15000);
 }
-$('saves-reload').addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reloadForSync(); });
 onLanguage(drawPaused);
 account.onAccountChange(drawPaused);
 // A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
@@ -1211,38 +1207,68 @@ const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open 
 const newerText = (n) => (n.withdrawn
   ? t('{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.', { name: n.name, release: n.game })
   : t('{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.', { name: n.name, release: n.game }));
+// The cloud's messages over the list of Saved games (web/README.md, "Saved games on a small screen"): a line each, the one that
+// asks something of the player first; more than two: the first, and one line for the others. Lines open, and are folded at each opening.
+const pausedShort = () => notKeptLine() ?? t('Cloud sync is paused');
+const behindShort = (n) => tn(n, { one: '{n} save is not in the cloud yet: keep this page open', other: '{n} saves are not in the cloud yet: keep this page open' });
+const elsewhereShort = (n) => tn(n, { one: '{n} save on another device not uploaded', other: '{n} saves on another device not uploaded' });
+const newerShort = (n) => tn(n, { one: '{n} save made on the preview', other: '{n} saves made on the preview' });
+const ICON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+const unfolded = new Set();                          // 'more', 'elsewhere', 'newer'
 let newerShown = [], notesShown = [];                // the held saves drawn in Saved games, for their Download, and the notes, for their X
-function drawElsewhere() {
-  const newer = cloud && !cloud.stopped ? cloud.newer() : [];
-  const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
-  const box = $('saves-elsewhere');
-  cloudBar.elsewhere = notes;
-  drawCloudBar();
-  box.hidden = !notes.length && !newer.length;
-  const hide = (n) => esc(t('Hide this message. {name} on {device} stays as it is.', { name: n.name, device: n.deviceName }));
-  box.innerHTML = [...notes.map((n, i) => `<p class="note"><span>${esc(elsewhereText(n))}</span><button type="button" class="note-x" data-note-hide="${i}" aria-label="${hide(n)}" title="${hide(n)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></p>`),
-    ...(notes.length ? [`<p class="note-rest">${esc(t('This does not stop your other saves from uploading.'))}</p>`] : []), ...newer.map((n, i) => `<p data-newer>${esc(newerText(n))} <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`)].join('');
+const foldLine = (id, text, x = '') => `<div class="msg"><button type="button" class="fold" data-fold="${id}" aria-expanded="${unfolded.has(id)}">${esc(text)} ${ICON('M6 9l6 6 6-6')}</button>${x}</div>`;
+const noteX = (i, says) => `<button type="button" class="msg-x" data-note-hide="${i}" aria-label="${esc(says)}" title="${esc(says)}">${ICON('M6 6l12 12M18 6L6 18')}</button>`;
+function drawNotices() {
+  const on = cloud && !cloud.stopped, paused = cloudBar.paused, behind = cloudBar.behind, notes = cloudBar.elsewhere, newer = on ? cloud.newer() : [];
   newerShown = newer;
   notesShown = notes;
+  const hideOne = (n) => t('Hide this message. {name} on {device} stays as it is.', { name: n.name, device: n.deviceName });
+  const html = {
+    reload: paused ? `<div class="msg act"><span>${esc(pausedShort())}</span>${infoTag('sync-paused', t('About this message'), [pausedText(paused)])}<button class="primary" data-reload>${esc(t('Reload'))}</button></div>` : '',
+    behind: behind.length ? `<div class="msg act"><span>${esc(behindShort(behind.length))}</span>${infoTag('sync-behind', t('About this message'), [behindText(behind)])}</div>` : '',
+    elsewhere: notes.length ? foldLine('elsewhere', elsewhereShort(notes.length), noteX('all', notes.length === 1 ? hideOne(notes[0]) : t('Hide these messages. The saves on your other devices stay as they are.')))
+      + (unfolded.has('elsewhere') ? `<div class="unfolded">${notes.map((n, i) => `<p class="note"><span>${esc(elsewhereText(n))}</span>${notes.length > 1 ? noteX(i, hideOne(n)) : ''}</p>`).join('')}<p>${esc(t('This does not stop your other saves from uploading.'))}</p></div>` : '') : '',
+    newer: newer.length ? foldLine('newer', newerShort(newer.length))
+      + (unfolded.has('newer') ? `<div class="unfolded">${newer.map((n, i) => `<p data-newer><span>${esc(newerText(n))}</span> <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`).join('')}</div>` : '') : '',
+  };
+  const kinds = Object.keys(html).filter((k) => html[k]), many = kinds.length > 2;
+  html.more = many ? foldLine('more', t('{n} more messages', { n: kinds.length - 1 })) : '';
+  if (many && $('saves-more').previousElementSibling.id !== `saves-${kinds[0]}`) $(`saves-${kinds[0]}`).after($('saves-more'));
+  for (const [k, h] of Object.entries(html)) {
+    const box = $(`saves-${k}`);
+    if (box.drawn !== h) { box.drawn = h; box.innerHTML = h; }      // the same again: the keyboard's focus stays
+    box.hidden = !h || (many && k !== 'more' && k !== kinds[0] && !unfolded.has('more'));
+  }
+  infoRedrawn();
 }
-$('saves-open').addEventListener('click', () => { drawElsewhere(); drawBehind(); });
-$('saves-elsewhere').addEventListener('click', async (e) => {
-  const x = e.target.closest('[data-note-hide]'), note = x && notesShown[Number(x.dataset.noteHide)];
-  if (note) {
-    const at = Number(x.dataset.noteHide);
-    x.disabled = true;
-    try {
-      await cloud.hideNote(note);
-      log(`page: cloud saves: the message about ${note.name} on another device hidden`);
-      const left = document.querySelectorAll('#saves-elsewhere [data-note-hide]');
-      (left[Math.min(at, left.length - 1)] ?? $('saves-close')).focus({ focusVisible: false });
-    } catch (err) {
-      log(`page: cloud saves: the message about ${note.name} not hidden: ${err.message}`);
-      toast(t('The message was not hidden. Try again.'), { kind: 'bad' });
-      x.disabled = false;
-    }
+function drawElsewhere() {
+  cloudBar.elsewhere = cloud && !cloud.stopped ? cloud.elsewhere() : [];
+  drawCloudBar();
+  drawNotices();
+}
+$('saves-open').addEventListener('click', () => { unfolded.clear(); drawElsewhere(); drawBehind(); });
+async function hideNotes(x, which) {
+  const chosen = which === 'all' ? notesShown : [notesShown[Number(which)]].filter(Boolean);
+  x.disabled = true;
+  const went = await Promise.allSettled(chosen.map((n) => cloud.hideNote(n)));
+  went.forEach((r, i) => log(`page: cloud saves: the message about ${chosen[i].name} on another device ${r.status === 'fulfilled' ? 'hidden' : `not hidden: ${r.reason?.message}`}`));
+  if (went.some((r) => r.status === 'rejected')) { x.disabled = false; toast(t('The message was not hidden. Try again.'), { kind: 'bad' }); }
+  if (x.isConnected) return;
+  const left = [...document.querySelectorAll('#saves-elsewhere .unfolded [data-note-hide]')];
+  (left[Math.min(Number(which) || 0, left.length - 1)] ?? $('saves-elsewhere').querySelector('.fold') ?? $('saves-close')).focus({ focusVisible: false });
+}
+$('saves-notices').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-reload]')) return reloadForSync();
+  const fold = e.target.closest('[data-fold]')?.dataset.fold;
+  if (fold) {
+    const open = !unfolded.has(fold);
+    for (const k of fold === 'more' ? ['more', 'elsewhere', 'newer'] : [fold]) unfolded[open ? 'add' : 'delete'](k);
+    drawNotices();
+    $(`saves-${fold}`).querySelector('.fold').focus({ focusVisible: false });
     return;
   }
+  const x = e.target.closest('[data-note-hide]');
+  if (x) return hideNotes(x, x.dataset.noteHide);
   const b = e.target.closest('[data-newer-download]');
   const n = b && newerShown[Number(b.dataset.newerDownload)];
   if (!n) return;

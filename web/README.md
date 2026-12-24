@@ -905,8 +905,8 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   a large upload, so the save stayed here and the other device played the older copy.
 - While the last version of a save is only in this browser (on its way, waiting its time, or not taken), the bar's one
   cloud note (`#cloud-status`, `loader.js` `drawCloudBar`; the owner, 16 December 2026, "one place": it replaced three
-  buttons) says "Not in the cloud yet" (after 4 seconds; its title names the saves, its click opens Saved games, whose
-  `#saves-behind` line says it too; with the cloud full,
+  buttons) says "Not in the cloud yet" (after 4 seconds; its title is that state's one short line, its click opens Saved games, whose
+  `#saves-behind` line says it too, with the whole sentence and the save's name behind its ⓘ; with the cloud full,
   only new versions of saves it holds), so a player does not go on with an older copy on another device (`loader.js`
   `drawBehind`). A page that comes back into view sends what is behind at once, not at the next minute; on an iPhone,
   an iPad or an Android phone (leaving stopped its upload) a message also says it is not in the cloud yet.
@@ -914,19 +914,27 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   of it on the server with a keepalive request (`account.js` `leaveNotes`, `POST /api/saves/<name>?unsent`: the save's
   name, the time of its version, this device's id and name, no save bytes; once per version, and again at the next hide when the server did not take it). The store keeps one per
   save and device (`unsent/<account>/<name>.<device>.json`). The account's other devices get the notes in the saves
-  list (`unsent`) and show one quiet warning, in the bar's cloud note ("On another device", its title the whole sentence, its click
-  opens Saved games) and at the head of Saved games: "<save> on <device> isn't in the cloud yet. Open the game there to
-  finish uploading it." It asks nothing and blocks nothing; "newer replaces older" is unchanged. A note goes when that
+  list (`unsent`) and show one quiet warning, in the bar's cloud note ("On another device", its title one short line, its click
+  opens Saved games) and at the head of Saved games, one muted line however many: "3 saves on another device not uploaded". It opens
+  to a sentence for each: "<save> on <device> isn't in the cloud yet. Open the game there to finish uploading it." It asks nothing and blocks nothing; "newer replaces older" is unchanged. A note goes when that
   version or a newer one reaches the cloud (an upload through the server or straight clears it; the list drops one the
   cloud has caught up with) and 14 days after it was left (`cloud.mjs` `NOTE_DAYS`). An account keeps `maxSaves * 4`
-  notes at most: one more is refused (507), and a list reads no more than that. Under the warnings stands "This does not stop your
+  notes at most: one more is refused (507), and a list reads no more than that. Under the sentences stands "This does not stop your
   other saves from uploading": a note is only shown, the sync never reads it. A device's name is its kind and
   browser from the user agent ("iPhone (Safari)", `deviceName`); its id is kept in the browser's storage
   (`cm-device`), so a device never sees its own notes. Notes are left, and the warning shown, for every account with
   Cloud Saves: not early access (the owner's choice, 6 December 2026). Tests: `test/cloudnote.test.js` (two devices against the server), `cloud.test.js`
   (the notes on the server), cloud-check.mjs (the bar, Saved games).
+- **Saved games on a small screen** (the owner, 24 December 2026, on a player's phone held sideways: "The orange filling most of
+  screen."). The cloud's messages over the list (`#saves-notices`, `loader.js` `drawNotices`) are a line each: Reload to sync, this
+  device's own saves not in the cloud, other devices' saves, saves of the preview, in that order, so the one that asks something of the
+  player is first and plain. More than two: the first, and one line for the others ("2 more messages"). Lines open, and are folded at
+  each opening of the window. On a phone (up to 640 px wide or 480 px high) the text, Install the game, the Membership line and the room
+  left stand under the list (CSS `order`; a warning of little room stays over it); sideways Close is on the title's line and the tabs on
+  one line, except on the tab Careers, which scrolls whole. `test/savesroom-check.mjs` holds it: the list's head and a whole row in
+  view at 667 x 375, 844 x 390 and 375 x 667, with three saves and every message, in ten languages; `--measure` gives only the numbers.
 - The X of such a warning (a player's saves were gone from the phone, and nothing ended its notes; 24 December 2026) hides that one
-  note, of that save and device, on all devices of the account (`account.js` `hideNote`, `POST /api/saves/<name>?unsent=hide` with the
+  note, of that save and device (the X of the line: all of them), on all devices of the account (`account.js` `hideNote`, `POST /api/saves/<name>?unsent=hide` with the
   device and the time of the version shown). No save is touched. The store keeps the note as `{ name, device, saved, at, hidden }` for 90
   days (`HIDDEN_DAYS`): the same version left again stays hidden, a newer one is told again, and a newer note than the one shown is not
   hidden. It has no `deviceName`, so a page or a server from before this shows nothing for it (such a server forgets it after 14
@@ -3765,6 +3773,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   New data set, an edit with a move to another club, Add a player, an unknown club refused, Save, Delete; the Data sets
   of Saved games: Use (through settings.txt and through the runtime call), Download, Upload of a zip and of the 20
   files, Delete. The cloud check adds a data set uploaded on one device that comes to the other.
+- `NODE_PATH=$(npm root -g) node web/test/savesroom-check.mjs [screenshot folder] [--measure]`: the room of the list in Saved games on a
+  phone, sideways and upright, under every message, in ten languages; the messages' folding.
 - `NODE_PATH=$(npm root -g) node web/test/userfiles-check.mjs [screenshot folder]`: the tabs Training, Searches and
   Printouts of Saved games (early access `user-files`): the seven tabs, Saves first; each list, Upload with its refusals and
   a search's password, Download, Delete; Download all's three folders; a zip's training/ through Upload a save; the
