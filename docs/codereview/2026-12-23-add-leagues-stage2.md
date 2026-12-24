@@ -2,7 +2,8 @@
 
 First look 23 December 2026 (7ba16908, e4de0d6a); second look 24 December 2026 at 6802c3ff, against origin/main 0f50c8fd.
 
-**Verdict of the third look, 24 December 2026, at ee2bd34d: ready to merge. C443, C444 and C445 are Fixed**; no finding is open. The runs are in
+**Verdict of the third look, 24 December 2026, at ee2bd34d: ready to merge once the author's long runs are clean** (September 2020 and September 2016,
+330 days each, which found the fault in the first fix of C444; the author asked to wait for them). C443, C444 and C445 are Fixed; no finding is open. The runs are in
 "What was run at the third look".
 
 **Verdict of the second look: not ready. C429 to C434 are Fixed. C443, C444 and C445 are new and open**; each looks small to fix. Nothing of this is
