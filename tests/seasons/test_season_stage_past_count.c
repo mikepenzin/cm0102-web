@@ -25,6 +25,10 @@ static uint32_t array_bytes;
 int rt_is_block(uint32_t p) { return p == ARRAY && array_bytes; }
 uint32_t rt_block_size(uint32_t p) { return p == ARRAY ? array_bytes : 0; }
 
+static int lost_leg;                    /* what season_ned_playoff.c says of the fixture (F160) */
+void season_ned_playoff_count(uint32_t fx) { (void)fx; }
+int season_ned_playoff_lost_leg(uint32_t obj, uint32_t fx) { return obj == COMP && fx == FIXTURE && lost_leg; }
+
 static int fails;
 
 static void check(const char *what, int stage, int missing)
@@ -62,6 +66,10 @@ int main(void)
     check("six periods and two brackets", 6, 0);
     check("six periods and two brackets", 7, 0);
     check("past the array", 8, 1);
+    lost_leg = 1;
+    check("a second leg whose first leg was dropped", 6, 1);
+    check("the same answer within the count is not asked", 5, 0);
+    lost_leg = 0;
     comp(7, 6, 8);
     wr32(g_mem, ARRAY + 28u, STAGE(7));
     check("past the current stage", 7, 1);

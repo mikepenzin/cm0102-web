@@ -18,6 +18,11 @@
 #define MLS_MAX_MATCHES (MLS_MAX_CLUBS * 40 / 2)
 
 enum { MLS_EAST = 0, MLS_WEST = 1 };
+/* The season whose form an edition plays: the start year's with fixed rules or while the game is made, else the
+ * edition's; the sprint season always has its own. move: its state in the calendar move (SEASON_MOVE_*,
+ * season_calendar_move.h). */
+int season_mls_form_season(int changing_rules, int creating, int start_year, int edition, int move);
+
 #define MLS_MAX_GROUPS 5            /* the conferences (2) or the divisions (5, from 2027-28) of a season */
 #define MLS_DIVISION_CLUBS 6        /* the clubs of a division of 2027-28 */
 
