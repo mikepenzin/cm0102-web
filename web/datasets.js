@@ -393,9 +393,9 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
       return l && e.etag && e.size === l.size && e.mtime === l.mtime ? 'cloud' : 'waiting';   // no etag: a kept copy not sent yet
     },
     async remove(name) {
+      const l = local().get(name);                              // the version removed, as account.js remove
       const r = await fetch(at(name), { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw new Error(`${name}: HTTP ${r.status}`);
-      const l = local().get(name);
       if (l) state.sets[name] = { etag: null, ...l, removed: true }; else delete state.sets[name];
       full = false;
       keep();

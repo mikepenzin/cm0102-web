@@ -13,7 +13,7 @@
 // and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
 // fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
 import { openModal } from './modal.js';
-import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored } from './saves.js';
+import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
@@ -502,7 +502,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // iPhone kept the whole save in memory, and iOS closed the tab at each start (18 November 2026).
     const why = await storeSaveStream(FS, file, r.body.pipeThrough(new DecompressionStream('gzip')), { mtime: saved }).catch((err) => {
       if (err instanceof TypeError || err?.name === 'AbortError' || err?.name === 'TimeoutError') throw err;    // the connection, a stop
-      throw Object.assign(new Error(`${file} down: the browser's storage did not take it (${err?.name ?? 'Error'}: ${err?.message ?? err})`), { notStored: true });
+      throw Object.assign(new Error(`${file} down: the browser's storage did not take it (${err?.name ?? 'Error'}: ${err?.message ?? err})`), { notStored: true, cause: err });
     });
     if (why) { log(`page: ${name} from the cloud was not taken: ${why}`); return null; }
     log(`page: ${name} came from the cloud (${(stat(file).size / 1048576).toFixed(1)} MB, ${link?.response === r ? 'straight from the store' : 'through the server'}, ${inVault(file) ? 'into the browser\'s storage in parts' : 'unpacked whole'})`);
@@ -515,10 +515,11 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // Changed on both sides: the cloud's version comes in under another name and goes up under it, then this device's
   // version goes up under the name.
   // The cloud's save in place of the version before it (planSync, instead). Where there is no room for both, the one here
-  // goes first: the cloud has the later one. A disk that was full gives the room back only a while after (Chromium: up to
+  // goes first: the cloud has the later one. On any other failure of the storage it stays, for the next try may fail as well,
+  // and the next sync gets the cloud's. A disk that was full gives the room back only a while after (Chromium: up to
   // 13 s), so it is asked for again; if it still does not fit, or the tab closes, the next sync gets it.
   async function downInstead(name, signal) {
-    try { return await down(name, name, signal); } catch (err) { if (!err.notStored) throw err; }
+    try { return await down(name, name, signal); } catch (err) { if (!err.notStored || !(await outOfRoom(err.cause))) throw err; }
     log(`page: cloud saves: no room for ${name} from the cloud beside the version before it: that one goes`);
     await dropSave(FS, `${SAVE_DIR}/${name}`);
     onWrote();
@@ -804,9 +805,10 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       changed();
     },
     async remove(name, { deleted = false } = {}) {
+      const f = listSaves(FS).saves.find((s) => s.name === name);   // the version removed: one saved while the cloud answers is another, and goes up
       const r = await call(`${at(name)}${deleted ? '?deleted=1' : ''}`, { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
-      const f = listSaves(FS).saves.find((s) => s.name === name), had = Boolean(state.saves[name]?.etag);
+      const had = Boolean(state.saves[name]?.etag);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;
       if (!f) delete state.saves[name];
       if (deleted) replacedOnes = replacedOnes.filter((x) => x.name !== name);   // its replaced versions went with it; Remove leaves them
