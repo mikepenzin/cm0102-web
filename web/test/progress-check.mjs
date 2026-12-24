@@ -8,12 +8,10 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FEATURES } from '../features.js';
-import { writeDate } from '../savedit.js';
 import { appIn } from '../server.mjs';
-import { SquadReader } from '../squadread.js';
 import { startDemoSite } from './demo-site.mjs';
-import { fakeSaveGame } from './fakes.mjs';
 import { pagePlurals, pageStrings } from './i18n-strings.mjs';
+import { ALONE, files, NOW, OTHER, THEN } from './progress-fake.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
@@ -26,20 +24,6 @@ const user = { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'le
 const me = (u, legend, day) => ({ auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, user: u, early: { legend, features: day ? { 'squad-progress': day } : {} } });
 const free = { ...user, level: 'free', cloud: false };
 const ME = { legend: me(user, true, LATER), free: me(free, false, LATER), out: me(null, false, LATER), open: me(free, false, null) };
-
-// ---- The saves: a season apart, another game, and a club of thirty players ----
-const P = (first, second, fill, more = {}) => ({ first, second, ca: 100, pa: 150, gk: 1, born: [1980, 3, 4], club: 0, fill, ...more });
-const boss = [{ first: 'Test', second: 'Boss', club: 0, shortlist: [3], removed: [] }];
-const CREW = Array.from({ length: 30 }, (_, i) => P(`Crew${i}`, `Member${i}`, 10, { pa: 100 + i }));
-async function saveOf(players, year, day) {
-  const how = { managers: boss, contracts: true };
-  const general = Buffer.from(await (await SquadReader.open(new Blob([await fakeSaveGame(players, how)]))).whole('general.dat'));
-  writeDate(general, 0xf85, { year, month: 7, day });
-  return [...await fakeSaveGame(players, { ...how, replace: { 'general.dat': general } })];
-}
-const squad = (a, b, c, d, more = {}) => [P('Up', 'Lad', a, more), P('Old', 'Man', b, more), P('In', 'Coming', 9, { club: c, ...more }), P('Gone', 'Now', 9, { club: d, ...more }), ...CREW.map((p) => ({ ...p, ...(more.pa ? { pa: p.pa + 40 } : {}) }))];
-const THEN = 'Career 2001.sav', NOW = 'Career 2002.sav', OTHER = 'Another game.sav', ALONE = 'Alone.sav';
-const files = { [THEN]: await saveOf(squad(10, 12, 1, 0), 2001, 14), [NOW]: await saveOf(squad(13, 11, 0, 1), 2002, 10), [OTHER]: await saveOf(squad(9, 9, 0, 0, { pa: 171 }), 2003, 9) };
 
 const site = await startDemoSite({ appDir, features: FEATURES.filter((f) => f.key === 'squad-progress') }), browser = await chromium.launch();
 // Several pages run at once: no snow over the picture, and a phone's layout without its three times as many pixels.
