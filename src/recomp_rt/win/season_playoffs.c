@@ -2850,13 +2850,18 @@ static int entry_unfinished(int e, int year, const char **file)
     return seen;
 }
 
-/* 1 when an entry holds a league that stalled in an earlier season (season_sizes_cro_behind). */
-static int entry_behind(int e, int year)
+/* 1 when an entry holds a league that stalled in an earlier season (season_sizes_cro_behind, season_ned_playoff_late).
+ * On the update day itself the Dutch leagues that are further behind rejoin. */
+static int entry_behind(int e, int year, int upd, int today, int classic)
 {
     uint32_t buf[COMPS_MAX];
     int n = season_change_entry_comps(e, buf, COMPS_MAX);
-    for (int i = 0; i < n && !rt_unwinding; i++)
-        if (season_sizes_cro_behind(buf[i], year)) return 1;
+    for (int i = 0; i < n && !rt_unwinding; i++) {
+        if (today == upd) season_ned_playoff_rejoin(buf[i], year);
+        else if ((!classic && today > upd && season_sizes_cro_behind(buf[i], year)) ||
+                 season_ned_playoff_late(buf[i], today, year, upd))
+            return 1;
+    }
     return 0;
 }
 
@@ -2866,6 +2871,7 @@ int season_playoffs_hold(void)
 {
     int classic = !season_game_changes();
     if (classic && !season_code_on()) return 0;
+    season_ned_playoff_again();
     int today = (int16_t)rd16(g_mem, GAME_DATE), year = (int16_t)rd16(g_mem, GAME_DATE + 2), any = 0;
     for (int e = 0; e < ENTRY_COUNT && !rt_unwinding; e++) {
         uint32_t at = ENTRIES + (uint32_t)e * ENTRY_SIZE;
@@ -2874,7 +2880,7 @@ int season_playoffs_hold(void)
         /* A save of a game whose Croatian leagues stalled (0.7.2 and 0.7.3 before the fix in season_sizes_cro_loaded:
          * the HNL holds last season's edition after its update day). The entry changes its season today, as on its own
          * day, once the South has its table back. */
-        if (!classic && upd >= 0 && upd < LATE_DAY && today > upd && entry_behind(e, year)) {
+        if (upd >= 0 && upd < LATE_DAY && entry_behind(e, year, upd, today, classic)) {
             held_day[e] = (int16_t)upd;
             held[e] = 1;
             wr16(g_mem, at + ENTRY_UPDATE_DAY, (uint16_t)today);

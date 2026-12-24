@@ -1,5 +1,6 @@
 /* The Argentine second division at its real size (season_sizes_arg_second.h). */
 #include "win.h"
+#include "season_english.h"
 #include "season_sizes_arg_second.h"
 #include "season_arg_po.h"
 #include "season_shape.h"
@@ -472,7 +473,7 @@ static int averages_down(uint32_t obj, int mode, int *want_out)
             id[j] = id[j - 1], pos[j] = pos[j - 1], av[j] = av[j - 1], direct[j] = direct[j - 1], skip[j] = skip[j - 1];
         }
         id[j] = c, pos[j] = p, av[j] = v;
-        direct[j] = season_arg_direct(readable(zone) ? win_str(zone + 4) : "", win_str(club + 4));
+        direct[j] = season_arg_direct(readable(zone) ? season_english(zone + 4) : "", season_english(club + 4));
         /* 0 and 5 go up (0x40683c, 0x406840) */
         skip[j] = status == 0 || status == 5 || p < up || club == promo[0] || club == promo[1];
     }
@@ -480,7 +481,7 @@ static int averages_down(uint32_t obj, int mode, int *want_out)
     for (int i = 0; i < nd; i++) {
         uint32_t club = clubs + (uint32_t)id[out[i]] * CLUB_SIZE;
         fprintf(stderr, "recomp: league sizes: arg_second %d: %.50s goes down by the averages (%.4f, %s, place %d of %d)\n",
-                (int16_t)rd16(g_mem, obj + COMP_YEAR), win_str(club + 4), (double)av[out[i]],
+                (int16_t)rd16(g_mem, obj + COMP_YEAR), season_english(club + 4), (double)av[out[i]],
                 direct[out[i]] ? "direct" : "indirect", pos[out[i]] + 1, n);
         season_arg_second_go_down(obj, club);
         if (rt_unwinding) return 0;

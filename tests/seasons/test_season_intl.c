@@ -81,8 +81,44 @@ static int rename_row(const char *old)
 static int no_colombia(const char *file, const char *name) { (void)file; return strcmp(name, "Colombia"); }
 static int none_alive(const char *file, const char *name) { (void)file; (void)name; return 0; }
 
+/* C466: a game in another language finds a nation by its row in eng.lng, which keeps the name of the data. So the first name
+ * of a nation in the table is never one that a rename of the season code gives: "Yugoslavia/Serbia", not "Serbia". */
+/* The order of a group's rows decides its fixtures: Serbia keeps the place that it had by its own name, before it got the
+ * name of the data too. */
+static void check_serbia_place(void)
+{
+    int rows = 0;
+    for (int i = 1; i + 1 < season_nl_tier_count; i++) {
+        const SeasonNlTier *t = &season_nl_tiers[i];
+        if (strcmp(t->nation, "Yugoslavia/Serbia")) continue;
+        rows++;
+        for (int d = -1; d <= 1; d += 2) {
+            const SeasonNlTier *o = t + d;
+            if (strcmp(o->confed, t->confed) || strcmp(o->edition, t->edition) || o->league != t->league || o->group != t->group)
+                continue;
+            CHECK(d * strcmp(o->nation, "Serbia") > 0, "%s: Serbia out of its place beside %s", t->edition, o->nation);
+        }
+    }
+    CHECK(rows == 5, "%d rows of Serbia", rows);
+}
+
+static void check_first_names(void)
+{
+    for (int i = 0; i < season_nl_tier_count; i++) {
+        const SeasonNlTier *t = &season_nl_tiers[i];
+        size_t n = strcspn(t->nation, "/");
+        for (int k = 0; k < season_intl_rename_count; k++) {
+            const SeasonIntlRename *r = &season_intl_renames[k];
+            CHECK(strlen(r->name) != n || strncmp(r->name, t->nation, n), "%s %s: %s without its name in the data (%s)",
+                  t->confed, t->edition, t->nation, r->old);
+        }
+    }
+}
+
 int main(void)
 {
+    check_first_names();
+    check_serbia_place();
     /* The base game and the season code off: the original's values. */
     game(1, 2001, 0);
     CHECK(!season_intl_on(), "the base game is not a season game");
