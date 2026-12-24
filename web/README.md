@@ -372,7 +372,7 @@ storage, or a cut one, until the next write (measured with the real engine, 24 D
 saves the game has in hand as they are stored: the ones it opened to write, and the stored ones that no file has, while
 `rt_web_saving` is up. Everything else is written as always and nothing waits, so an engine that stops in a save, whose
 flag stays up, holds back only that save: the version before stays, and the page names the cut one before it loads again.
-What the page itself writes or removes (an upload, a cloud download, Delete) goes at once (`pageWrote`, `pageRemoved`).
+What the page itself writes or removes (an upload, a cloud download, Delete) goes at once (`pageWrites`, `pageRemoved`).
 Tests: `test/midsave.test.js`, `test/notkept-check.mjs`.
 
 **A connection the browser closes.** The browser can close a site's IndexedDB connection by itself (Android's Chrome
