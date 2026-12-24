@@ -32,6 +32,7 @@
  *   (0x68464b..0x684663); for the call they are the winner, the finalist and the row 2 club of the table.
  * The base game and RECOMP_LEAGUE_SIZES=off: no stage is added and every wrap passes to the original. */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_change.h"
 #include "season_arg_cal.h"
@@ -576,7 +577,7 @@ static void log_ko(uint32_t self, const char *what, int index, const uint32_t *c
         fprintf(stderr, " %u:%d-%u:%d", rd32(g_mem, club[i]), seed[i], rd32(g_mem, club[i + 1]), seed[i + 1]);
     fprintf(stderr, ";");
     for (int i = 0; i + 1 < n; i += 2)
-        fprintf(stderr, " %.30s v %.30s,", win_str(club[i] + CLUB_NAME), win_str(club[i + 1] + CLUB_NAME));
+        fprintf(stderr, " %.30s v %.30s,", season_english(club[i] + CLUB_NAME), season_english(club[i + 1] + CLUB_NAME));
     fprintf(stderr, "\n");
 }
 
@@ -603,7 +604,7 @@ static int bar_relegated(uint32_t self, uint32_t *club, int n, const char *what)
             if (logging())
                 fprintf(stderr, "recomp: league sizes: arg_prm %d: %u %.30s of the %s goes down; not in the Clausura "
                         "knockout\n", (int16_t)rd16(g_mem, self + COMP_YEAR), rd32(g_mem, club[i]),
-                        win_str(club[i] + CLUB_NAME), what);
+                        season_english(club[i] + CLUB_NAME), what);
             continue;
         }
         club[k++] = club[i];
@@ -821,7 +822,7 @@ static int promo_advance(uint32_t self, int left)
                             "(the %d of the second division v the %d of the averages); %.30s v %.30s\n", year,
                     first + k, (int16_t)rd16(g_mem, GAME_DATE), (int16_t)rd16(g_mem, GAME_DATE + 2),
                     rd32(g_mem, lower[k]), at + 1, rd32(g_mem, prm2[k]), 17 + k, at + 1, 17 + k,
-                    win_str(lower[k] + CLUB_NAME), win_str(prm2[k] + CLUB_NAME));
+                    season_english(lower[k] + CLUB_NAME), season_english(prm2[k] + CLUB_NAME));
         }
     }
     wr32(g_mem, self + STAGE_COUNT, (uint32_t)(first + 2));     /* no tie-break slot is left over */
@@ -978,7 +979,7 @@ static int zone_entry(uint32_t club, int row)
 {
     for (int k = 0; k < season_arg_second_zone_count; k++) {
         const SeasonArgSecondZone *z = &season_arg_second_zone_table[k];
-        if (z->season == row && !strncmp(win_str(club + CLUB_NAME), z->club, 52)) return k;
+        if (z->season == row && !strncmp(season_english(club + CLUB_NAME), z->club, 52)) return k;
     }
     for (int k = 0; k < season_arg_second_zone_count; k++)
         if (season_arg_second_zone_table[k].season == row && season_arg_second_zone_table[k].id == (int)rd32(g_mem, club))
@@ -1057,7 +1058,7 @@ static void zone_pairs(uint32_t obj, const uint32_t *club, const int *zone, int 
         fprintf(stderr, "recomp: league sizes: arg_second derbies %d: list %d, %d pairs of the list;",
                 (int16_t)rd16(g_mem, obj + COMP_YEAR), row, real);
         for (int i = 0; i < a && i < n - a; i++)
-            fprintf(stderr, " %.30s~%.30s,", win_str(club[at[i]] + CLUB_NAME), win_str(club[at[a + i]] + CLUB_NAME));
+            fprintf(stderr, " %.30s~%.30s,", season_english(club[at[i]] + CLUB_NAME), season_english(club[at[a + i]] + CLUB_NAME));
         fprintf(stderr, "\n");
     }
 }
@@ -1570,11 +1571,11 @@ int season_arg_honours_swap(uint32_t league, uint32_t *saved)
     }
     if (logging() && zones)
         fprintf(stderr, "recomp: league sizes: arg_second champion %d: %.30s, runner-up %.30s (the final)\n",
-                (int16_t)rd16(g_mem, league + COMP_YEAR), win_str(win + CLUB_NAME), win_str(second + CLUB_NAME));
+                (int16_t)rd16(g_mem, league + COMP_YEAR), season_english(win + CLUB_NAME), season_english(second + CLUB_NAME));
     else if (logging())
         fprintf(stderr, "recomp: league sizes: arg_prm champion %d %s: %.30s, runner-up %.30s (the %s)\n",
-                (int16_t)rd16(g_mem, league + COMP_YEAR), half ? "clausura" : "apertura", win_str(win + CLUB_NAME),
-                win_str(second + CLUB_NAME), p.kind == SEASON_ARG_KO_FINAL ? "final" : "knockout");
+                (int16_t)rd16(g_mem, league + COMP_YEAR), half ? "clausura" : "apertura", season_english(win + CLUB_NAME),
+                season_english(second + CLUB_NAME), p.kind == SEASON_ARG_KO_FINAL ? "final" : "knockout");
     return 1;
 }
 
