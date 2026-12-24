@@ -21,6 +21,7 @@ const args = process.argv.slice(2), [window_, file] = args.filter((a) => !a.star
 
 const button = (p, box, name, n = 0) => p.locator(box).getByRole('button', { name, exact: true }).nth(n).click();
 const tab = (p, box, name) => p.locator(box).getByRole('tab', { name, exact: true }).click();
+const choice = (p, box, name) => p.locator(box).getByLabel(name, { exact: true }).locator('visible=true').first();
 const typed = async (box, value) => { await box.fill(value); await box.press('Enter'); };
 const fromSaves = async (p, name, which) => {
   await p.click('#saves-open');
@@ -43,7 +44,8 @@ const WINDOWS = {
     ],
   },
   hub: {
-    box: '#editor', keys: ['shortlist', 'scout-request', 'nationality', 'league-club', 'manager-attributes', 'club-finances', 'own-club', 'player-details', 'attribute-colours', 'season-review'],
+    box: '#editor', keys: ['shortlist', 'scout-request', 'nationality', 'league-club', 'manager-attributes', 'club-finances', 'own-club', 'player-details', 'attribute-colours', 'season-review',
+      'value-for-money', 'scout-export', 'squad-planner', 'injuries-bans'],
     saves: async () => ({ 'Hub 2001-07-29.sav': await fakeSaveGame(['Alessandro', 'Gianluigi', 'Pavel', 'Filippo'].map((first, i) =>
       ({ first, second: ['Del Piero', 'Buffon', 'Nedved', 'Inzaghi'][i], ca: 150 + i, pa: 190 - i, gk: i === 1 ? 20 : 1, born: [1975 + i, 1, 1], club: 0, fill: 10 + i })),
     { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Anna', second: 'Testa' }], contracts: true, prefs: true,
@@ -55,6 +57,28 @@ const WINDOWS = {
       ['back to the list', async (p, box, phone) => { if (phone) await button(p, box, '← Players'); }],
       ['Scout', (p, box) => tab(p, box, 'Scout')],
       ['Scout, Wonderkids', (p, box) => button(p, box, 'Wonderkids')],
+      ['its filters emptied', async (p, box) => { await choice(p, box, 'Age to').fill(''); await choice(p, box, 'Lowest potential ability').fill(''); }],
+      ['an attribute of at least 12', async (p, box) => { await choice(p, box, 'An attribute').selectOption('Finishing'); await choice(p, box, 'Lowest value').fill('12'); }],
+      ['no attribute, goalkeepers', async (p, box) => { await choice(p, box, 'An attribute').selectOption(''); await choice(p, box, 'Lowest value').fill(''); await choice(p, box, 'Position').selectOption('Goalkeeper'); }],
+      ['any position', (p, box) => choice(p, box, 'Position').selectOption('')],
+      ['a nationality', (p, box) => choice(p, box, 'Nationality').selectOption({ index: 1 })],
+      ['any nationality', (p, box) => choice(p, box, 'Nationality').selectOption('')],
+      ['by value for money', (p, box) => choice(p, box, 'Sort by').selectOption({ label: 'Value for money' })],
+      ['a value up to', (p, box) => typed(choice(p, box, 'Value up to'), '4000001')],
+      ['by potential', (p, box) => choice(p, box, 'Sort by').selectOption({ label: 'Potential' })],
+      ['a star', (p, box) => button(p, box, 'Add to the shortlist')],
+      ['the scouts asked', (p, box) => button(p, box, 'Ask the scouts to watch him')],
+      ['the other manager', (p, box) => choice(p, box, 'Manager').selectOption({ label: 'Anna Testa' })],
+      ['a player found', (p, box) => p.locator(box).getByRole('button', { name: /^Alessandro Del Piero/ }).first().click()],
+      ['on the shortlist from his form', (p, box) => button(p, box, '+ Shortlist')],
+      ['for the first manager', (p, box) => p.locator(box).getByRole('combobox', { name: 'For', exact: true }).selectOption({ label: 'Klaus Kastelmann' })],
+      ['his ability changed', async (p, box) => { await typed(p.locator(box).getByRole('spinbutton', { name: 'Current ability', exact: true }), '171'); }],
+      ['the player open, in German', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('de', { keep: false }))],
+      ['the player open, in English', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('en', { keep: false }))],
+      ['back to the Scout', async (p, box, phone) => { if (phone) await button(p, box, '← Players'); }],
+      ['the Scout in German', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('de', { keep: false }))],
+      ['the Scout in English', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('en', { keep: false }))],
+      ['Players, and the Scout again', async (p, box) => { await tab(p, box, 'Players'); await tab(p, box, 'Scout'); }],
       ['Staff', (p, box) => tab(p, box, 'Staff')],
       ['a manager', (p, box) => p.locator(box).getByRole('button', { name: /^Klaus Kastelmann/ }).first().click()],
       ['back to the staff', async (p, box, phone) => { if (phone) await button(p, box, '← Staff'); }],

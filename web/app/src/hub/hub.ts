@@ -7,7 +7,7 @@ import type { HubManager, HubPart, OpenFile, SaveGame, Told } from './types';
 @Injectable({ providedIn: 'root' })
 export class Hub {
   readonly part: HubPart = inject(PAGE).hub;
-  private readonly told = { file: signal(0), changes: signal(0), managers: signal(0), said: signal(0) };
+  private readonly told = { file: signal(0), changes: signal(0), managers: signal(0), players: signal(0), player: signal(0), said: signal(0) };
 
   constructor() {
     this.part.on((what: Told) => this.told[what].update((n) => n + 1));
@@ -26,4 +26,9 @@ export class Hub {
   isChanged(key: string | number): boolean { this.told.changes(); return this.part.isChanged(key); }
   manager(): number | null { this.told.managers(); return this.part.manager(); }
   managers(): Promise<HubManager[]> { return this.part.managers(); }
+  listed(row: number): boolean { this.told.managers(); return this.part.listed(row); }
+  asked(row: number): boolean { this.told.managers(); return this.part.asked(row); }
+  canAsk(row: number): boolean { this.told.managers(); return this.part.canAsk(row); }
+  player(): number | null { this.told.player(); return this.part.player(); }
+  playersWritten(): number { return this.told.players(); }                 // another number: a player was written
 }

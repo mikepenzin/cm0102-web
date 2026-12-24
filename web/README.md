@@ -1477,11 +1477,12 @@ Squad is a part of Membership. It reads and changes nothing.
 
 ## The Scout
 
-A saved game open in Squad Hub (the Editor) has two tabs over its list: Players (the search, as before) and Scout (`scout.js`,
-`editor.js`). The Scout finds the save's players as of its last save by age (from–to), a position (a rating of 15 or
+A saved game open in Squad Hub (the Editor) has two tabs over its list: Players (the search, as before) and Scout (`scout.js`;
+`app/src/hub/hub-scout.ts` the tab, `scout-filters.ts`, and `scout-search.ts`, when it searches). The Scout finds the save's players as of its last save by age (from–to), a position (a rating of 15 or
 more there), the lowest potential (PA) and ability (CA), and up to three attributes with the lowest value each, on
 the 1–20 scale the game shows (savedit.js's `read`: the game's own ratings, 0x543540). The matches come best first
-(PA, then CA, then name), at most 100; one opens the player's form, and Back on a phone returns to them with the
+(PA, then CA, then name), at most 100; one opens the player's form beside them, which
+`editor.js` draws (`page.hub.showPlayer(row, { beside: true })`), and Back on a phone returns to them with the
 filters kept. The players are read once when the tab opens (60,000 in about 200 ms in Node) and a search takes a few
 milliseconds; it runs 250 ms after the last change of a filter. A change of a player reads only him again
 (`scoutUpdate`). The two tabs are tabs to the keys too: the arrow keys, Home and End move between them (through
@@ -1495,7 +1496,7 @@ save. The row shows the value, the wage and how far below or above the usual he 
 higher. A player who has retired is not in this order (under Potential he is, as before). The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
 early for a player, the locked line shows in the place of the choice, and the order stays by potential.
 
-**Export to a spreadsheet** (`exportShown` in `editor.js`, `sheetFile` in `scout.js`; features.js `scout-export`, Club Legends first).
+**Export to a spreadsheet** (`save` in `app/src/hub/hub-scout.ts`, `sheetFile` in `scout.js`; features.js `scout-export`, Club Legends first).
 The button over the rows saves them as an `.xlsx` file: the rows on the screen and what each shows, so a free player's file has the three rows
 that player sees. It was a CSV file at first: Excel splits a CSV at the sign of the computer's region, which a page cannot read, so it could
 open in one column (review C438), and a name in a save could be read as a formula. In an `.xlsx` a number is a number and a text a text.
@@ -1999,6 +2000,10 @@ What tabs with a list and a form share:
 - `hub/fields.ts`: the boxes of a form, in the page's one field system (index.html, "The fields"): `<hub-number>`, `<hub-money>`,
   `<hub-tick>`, `<hub-choice>`, `<hub-names>`. A box shows the model's value and tells what the player gave (`(given)`); the form
   writes it and calls `Form.drawn()`, so a text that was cut or refused does not stay in a box. `Form` goes in the form's `providers`.
+- `showPlayer(row, { beside: true })`: the player's form beside the tab's own list, which stays; `page.hub.player` is the row whose form shows
+  (null for none), and `'player'` tells of a change of it. The form is `editor.js`'s until it is a screen too.
+- The two buttons of a list, for the chosen manager: `listed(row)`, `toggleListed(row)` (the Short List), `asked(row)`, `canAsk()`,
+  `toggleAsked(row)` (the scouts). `players()` has every player to search through, read once; `'players'` tells of one written anew.
 - `page.membership`: whether this player has what is a part of Membership, and the invitation.
 
 ### The budget

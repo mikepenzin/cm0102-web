@@ -9,6 +9,7 @@ export const SCREENS: Screens = {
   careers: () => import('./careers/careers').then((m) => m.Careers),
   'hub-clubs': () => import('./hub/hub-clubs').then((m) => m.HubClubs),
   'hub-planner-tab': () => import('./hub/hub-planner-tab').then((m) => m.HubPlannerTab),
+  'hub-scout': () => import('./hub/hub-scout').then((m) => m.HubScout),
   install: () => import('./install/install').then((m) => m.Install),
   review: () => import('./review/review').then((m) => m.Review),
   ...EXTRA,

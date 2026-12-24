@@ -2599,16 +2599,14 @@ function runEngine(files, info) {
       account.onAccountChange(diaryFollows);
       // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
-        onSetChange: () => setSync?.run(), onShowPlayer: (row) => editor.showPlayer(row) });
+        onSetChange: () => setSync?.run(), onShowPlayer: (row, how) => editor.showPlayer(row, how) });
       const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
-        access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
+        access: () => scoutAccess(account.me, keptMember()), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
-        exportAccess: () => featureAccess('scout-export'),     // the Scout's rows as a spreadsheet
-        worthAccess: () => featureAccess('value-for-money'),   // the Scout's order Value for money
         leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
         managerAccess: () => featureAccess('manager-attributes'),
         playerAccess: () => featureAccess('player-details'),

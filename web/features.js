@@ -25,7 +25,7 @@ export const FEATURES = [
     line: 'The Scout puts first the players who cost least for their ability.' },     // Squad Hub, Scout: Sort by, Value for money, and Value up to (scout.js scoutPrices)
   { key: 'scout-export', name: 'Scout: export to a spreadsheet',
     title: 'Export to a spreadsheet', where: 'squad-hub',
-    line: "The Scout's list as a file for Excel and other spreadsheets." },     // Squad Hub, Scout: the button over the rows (editor.js exportShown, scout.js sheetFile)
+    line: "The Scout's list as a file for Excel and other spreadsheets." },     // Squad Hub, Scout: the button over the rows (app/src/hub/hub-scout.ts, scout.js sheetFile)
   { key: 'manager-attributes', name: 'Manager attributes',
     title: 'Manager attributes', where: 'squad-hub',
     line: "Change any manager's or coach's attributes, on the Staff tab." }, // Squad Hub, Managers tab: any manager's or coach's attributes, changed

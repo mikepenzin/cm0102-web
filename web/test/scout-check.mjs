@@ -1,5 +1,5 @@
 // The browser check of the Scout (scout.js, editor.js; web/README.md, "The Scout"): a saved game of ten players in
-// the Editor, its Scout tab for a free player (3 rows, the rest held back and not in the page, the invitation), a
+// the Editor, its Scout tab (web/app/src/hub/hub-scout.ts) for a free player (3 rows, the rest held back and not in the page, the invitation), a
 // filter, a result opened (and Back on a phone), a member (every row, offline too), signed out (Sign in), and no
 // Scout tab on a data set. /api/me is played by Playwright routes.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/scout-check.mjs [screenshot folder]
@@ -97,6 +97,8 @@ async function scoutWhileOpening(ctx, me) {
   return p;
 }
 const scoutTab = async (p) => { await p.click('#editor-tabs [data-pane="scout"]'); await p.waitForSelector('#scout-results .ed-row'); };
+// Pressed, and drawn so: an Angular tab draws a moment after the press.
+const press = async (b, on) => { await b.click(); await b.and(b.page().locator(`[aria-pressed="${on}"]`)).waitFor({ timeout: 5000 }).catch(() => {}); };
 const rowNames = (p) => p.$$eval('#scout-results .ed-row b', (b) => b.map((x) => x.textContent));
 const pageHtml = (p) => p.evaluate(() => document.documentElement.outerHTML);
 
@@ -261,14 +263,14 @@ try {
     const options = await p.$$eval('#scout-filters [data-sl-manager] option', (o) => o.map((x) => x.textContent));
     check('two managers: "Shortlist for" names them both', options.join() === 'Klaus Kastelmann,Mike Penzin', options.join());
     const star = (i) => p.locator('#scout-results .scout-item').nth(i).locator('.sl-star');
-    await star(0).click();
+    await press(star(0), true);
     check('a star puts the player on Klaus\'s shortlist, a change to save', await star(0).getAttribute('aria-pressed') === 'true'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')), `${await star(0).getAttribute('aria-pressed')} ${await p.textContent('#editor-save')}`);
     await p.selectOption('#scout-filters [data-sl-manager]', { label: 'Mike Penzin' });
     await p.waitForTimeout(300);
     check('Mike\'s shortlist is his own: the star is off', await star(0).getAttribute('aria-pressed') === 'false');
-    await star(1).click();
-    await star(1).click();
+    await press(star(1), true);
+    await press(star(1), false);
     check('a second click takes him off again: no change left for Mike', await star(1).getAttribute('aria-pressed') === 'false'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     // The player's panel says it too.
@@ -659,6 +661,7 @@ try {
     await scoutTab(p);
     check('value for money, a Club Legend: the choice with the badge, potential first as before', await p.inputValue(ORDER) === '' && await p.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 1
       && (await rowNames(p)).join() === NAMES.join() && await p.locator('#scout-worth-note').count() === 0);
+    await p.focus(ORDER);                               // as a player who chooses in it
     await p.selectOption(ORDER, 'worth');
     check('value for money: the cheapest for their ability first', await firstIs(p, 'Gaspard Scoutson') && (await rowNames(p))[1] === 'Dorotheus Scoutson', (await rowNames(p)).join());
     check('value for money: a retired player is not among them', (await rowNames(p)).length === 9 && !(await rowNames(p)).includes('Jovanni Scoutson'), (await rowNames(p)).join());
@@ -823,20 +826,21 @@ try {
     const eye = (i) => p.locator('#scout-results .scout-item').nth(i).locator('.sr-eye');
     check('each row has a Scout button after the star', await p.locator('#scout-results .sr-eye').count() === await p.locator('#scout-results .sl-star').count()
       && await p.locator('#scout-results .sr-eye').count() > 0);
-    await eye(0).click();
+    await press(eye(0), true);
     check('Scout asks Klaus\'s club, a change to save', await eye(0).getAttribute('aria-pressed') === 'true'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')) && /scouts? of|scouting/i.test(await p.textContent('#editor-note')), await p.textContent('#editor-note'));
     await p.selectOption('#scout-filters [data-sl-manager]', { label: 'Mike Penzin' });
     await p.waitForTimeout(300);
     check('Mike\'s club has not asked: the button is off', await eye(0).getAttribute('aria-pressed') === 'false');
-    await eye(1).click();
-    await eye(1).click();
+    await press(eye(1), true);
+    await press(eye(1), false);
     check('a second tap takes the request back: no change left for Mike', await eye(1).getAttribute('aria-pressed') === 'false'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     await p.locator('#scout-results .scout-item').nth(0).locator('.ed-row').click();
     await p.waitForSelector('#editor-scoutreq:not([hidden])');
     check('the panel, for Mike: + Scout', (await p.textContent('#editor-scoutreq')).trim() === '+ Scout', await p.textContent('#editor-scoutreq'));
     await p.click('#editor-scoutreq');
+    await p.waitForSelector('#scout-results .scout-item:first-child .sr-eye[aria-pressed="true"]', { timeout: 5000 }).catch(() => {});
     check('the panel\'s button asks, and says so', (await p.textContent('#editor-scoutreq')).trim() === 'Scouting ✓' && await eye(0).getAttribute('aria-pressed') === 'true');
     await p.click('#editor-scoutreq');
     await p.click('#editor-save');

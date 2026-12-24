@@ -36,7 +36,7 @@ async function screen({ member = true, locked = false, finance = true } = {}) {
 }
 
 describe('Clubs', () => {
-  afterEach(() => setLanguage('en'));
+  beforeEach(() => setLanguage('en', { keep: false }));
 
   it('finds clubs by every word typed, and says when there is none', async () => {
     const s = await screen();

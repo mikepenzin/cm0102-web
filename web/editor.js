@@ -9,12 +9,11 @@
 import { openModal } from './modal.js';
 import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, managerAttributes, managerName as ownManagerName, nonPlayers, writeManagerAttributes, writeManagerName } from './savedit.js';
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES } from './dataset.js';
-import { listSaves, readBytes, saveLink } from './saves.js';
+import { listSaves, readBytes } from './saves.js';
 import { fold, playerName, reason } from './hub.js';
-import { GROUPS, attributeNames, band, groupNames, moneyText, positionNames } from './playerwords.js';
+import { GROUPS, attributeNames, band, groupNames, positionNames } from './playerwords.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
-import { freeCut, presetFilters, scout, scoutPrices, sheetFile } from './scout.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
 
@@ -40,18 +39,17 @@ export function dataSetNameProblem(name, taken) {
 
 // hub: what is open (hub.js, createHub). screens: { open, close }, the Angular screens (appscreens.js).
 // onSetChange(name, 'made' | 'deleted'): a data set came or went (the cloud sync of datasets.js follows; hub.js tells of a saved one).
-// access: 'full' or 'free' for the Scout (scout.js, scoutAccess); inviteKind: its invitation's button ('signin',
-// 'member', 'free', 'none'); invite: opens the Account dialog. onPageKey: keyboard.js's, for the tabs' arrow keys (its
-// guard keeps the page's keys from the elements' own listeners).
+// access: 'full' or 'free' for what is a part of Membership (scout.js, scoutAccess); invite: opens the Account dialog.
+// onPageKey: keyboard.js's, for the tabs' arrow keys (its guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
 // opensAlone({ name, players }): resolves true when the page takes a data set's opening over (bigset.js: a large one on
 // an iPhone or iPad while the game runs: the player chose the editor on its own, or Cancel), false to open it here; backToGame(): the editor runs on its own (no game), and
 // its head's Back to the game loads the game again; or null.
 export function mountEditor({ openDatabases = null, opensAlone = () => false, backToGame = null, hub, screens = null, FS, sync, log, dir, onActivity = () => {}, gameData = '/game/Data', onSetChange = () => {}, review = null,
-  access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
+  access = () => 'full', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }), worthAccess = () => ({ state: 'open', locked: '', badge: '' }), exportAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
@@ -75,40 +73,29 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   paintColours();
   const search = $('editor-search'), saveButton = $('editor-save'), body = dialog.querySelector('.ed-body');
   const home = $('editor-home'), title = $('editor-title'), fileLabel = $('editor-file');
-  const tabs = $('editor-tabs'), scoutBox = $('editor-scout'), filtersBox = $('scout-filters'), found = $('scout-results');
+  const tabs = $('editor-tabs');
   const DB_DIR = `${dir}/Databases`;
-  let current = null;                                 // the player whose form shows
-  // The pane shown ('players', 'scout' and so on: the tabs' data-pane) and the Scout's filters as typed (kept from one save
-  // to the next).
+  let current = null;                                 // the player whose form shows; hub.js knows him too (the Scout marks his row)
+  const setCurrent = (row) => { current = row; hub.playerShown(row); };
+  // The pane shown ('players', 'scout' and so on: the tabs' data-pane).
   let pane = 'players';
   // A saved game's Short Lists are hub.js's (hub.lists, null until they are read and for a save that has none).
   // shortlistAccess(): early access (early.js) of the feature 'shortlist': { state 'open' | 'early' | 'locked', locked: its
   // line, badge }; requestAccess() the same for 'scout-request' (the manager's club asks its scouts to watch a player).
-  // The star of a row, or the panel's button: adds the player to the manager's Short List, or takes him off.
-  const starHtml = (row) => (!hub.lists || shortlistAccess().state === 'locked' ? '' : `<button type="button" class="sl-star" data-sl="${row}"
-    aria-pressed="${hub.listed(row)}" title="${esc(hub.listed(row) ? t('On the shortlist: take him off') : t('Add to the shortlist'))}"
-    aria-label="${esc(hub.listed(row) ? t('On the shortlist: take him off') : t('Add to the shortlist'))}">${hub.listed(row) ? '★' : '☆'}</button>`);
+  // The panel's button: adds the player to the manager's Short List, or takes him off. The Scout's rows have stars for it
+  // (web/app/src/hub/hub-scout.ts); the buttons follow what hub.js tells.
   function toggleListed(row) {
     if (!hub.lists || shortlistAccess().state === 'locked') return;
     if (access() !== 'full') { invite(); return; }    // the Short List is a part of Membership, as the full Scout
     hub.toggleListed(row);
-    if (pane === 'scout') runScout();
-    if (current === row) drawListedButton(row);
   }
   // Scout a player: the manager's club asks its scouts to watch him (shortlist.js, the scout requests). No button for a
   // player at that club, or a manager without one: the game would drop the request.
   const canAsk = (row) => requestAccess().state !== 'locked' && hub.canAsk(row);
-  const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
-  const eyeHtml = (row) => (!hub.lists || requestAccess().state === 'locked' ? '' : !canAsk(row) ? '<span class="sr-gap" aria-hidden="true"></span>'
-    : `<button type="button" class="sr-eye" data-sr="${row}" aria-pressed="${hub.asked(row)}"
-    title="${esc(hub.asked(row) ? t('Scouting him: take the request back') : t('Ask the scouts to watch him'))}"
-    aria-label="${esc(hub.asked(row) ? t('Scouting him: take the request back') : t('Ask the scouts to watch him'))}">${EYE}</button>`);
   function toggleAsked(row) {
     if (!canAsk(row)) return;
     if (access() !== 'full') { invite(); return; }    // a part of Membership, as the shortlist
     hub.toggleAsked(row);
-    if (pane === 'scout') runScout();
-    if (current === row) drawAskedButton(row);
   }
   // Under a player's two buttons: whose shortlist and scouts they are; with two or more human managers, a choice of
   // them (the Scout's Manager list, the same choice, kept for the save). Hidden with both buttons.
@@ -123,11 +110,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       ? `<label>${esc(t('For'))} <select id="editor-for-manager">${managers.map((x) => `<option value="${x.id}"${x.id === chosen ? ' selected' : ''} data-raw>${esc(x.name)}</option>`).join('')}</select></label>`
       : esc(t('For {manager}', { manager: hub.managerName() }));
     const pick = $('editor-for-manager');
-    if (pick) pick.onchange = () => {
-      hub.setManager(Number(pick.value));
-      drawListedButton(row); drawAskedButton(row);
-      if (pane === 'scout') { drawFilters(); runScout(); }
-    };
+    if (pick) pick.onchange = () => hub.setManager(Number(pick.value));
   }
   function drawAskedButton(row) {
     const b = $('editor-scoutreq');
@@ -145,7 +128,14 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     b.setAttribute('aria-pressed', String(hub.listed(row)));
     b.title = hub.lists ? t('The shortlist of {manager}', { manager: hub.managerName() }) : '';
   }
-  const filters = { ageMin: '', ageMax: '', position: '', nation: '', paMin: '', caMin: '', order: '', valueMax: '', attrs: [0, 1, 2].map(() => ({ name: '', min: '' })) };
+  // The manager chosen, his Short List or his scouts' requests changed, here or in the Scout: the form's two buttons and its
+  // choice of the manager follow (the choice is not drawn anew: it may have the focus).
+  function drawLists() {
+    if (current === null || hub.kind !== 'save') return;
+    drawListedButton(current); drawAskedButton(current);
+    const pick = $('editor-for-manager');
+    if (pick) pick.value = String(hub.manager());
+  }
   const say = hub.say;
   const drawSaid = () => {
     const said = hub.said();
@@ -167,7 +157,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // The phone layout of the head (index.html, max-width 760px): its Save label follows the width.
   const narrow = window.matchMedia('(max-width: 760px)');
   narrow.addEventListener?.('change', () => dirty());
-  hub.on((what) => { if (what === 'said') drawSaid(); else if (what !== 'managers') dirty(); });
+  hub.on((what) => { if (what === 'said') drawSaid(); else if (what === 'managers') drawLists(); else if (what === 'file' || what === 'changes') dirty(); });
   // The clubs for the club field of a data set (13,000 names), once it is open.
   const fillClubs = () => { $('editor-club-names').innerHTML = hub.clubs ? hub.clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
   const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
@@ -202,14 +192,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     form.onchange = form.oninput = form.onclick = null;
     form.innerHTML = '';
     managersBox.onclick = null; managersBox.innerHTML = '';
-    current = null; staffShown = null;
+    setCurrent(null); staffShown = null;
   }
   function showHome() {
     onActivity(null);
     closeScreen();
     hub.close();
     letGo();
-    current = null;
     title.textContent = t('Squad Hub');
     fileLabel.textContent = '';
     body.hidden = true;
@@ -271,7 +260,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // A save or a data set open: its own name is the title.
   function showEditing(label) {
     const { kind } = hub;
-    current = null; picks = new Map();                // the names offered were another file's
+    setCurrent(null); picks = new Map();                // the names offered were another file's
     home.hidden = true;
     $('editor-review').hidden = !(review && kind === 'save');
     $('editor-home-button').hidden = false;
@@ -318,7 +307,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // The list of the tab shown.
   const redrawList = () => {
     if (!hub.model || screenOf(pane)) return;
-    ({ players: results, scout: runScout, managers: drawManagers, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
+    ({ players: results, managers: drawManagers, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
   };
   // The list, and the panel of a tab that has its own.
   const drawPane = () => (pane === 'ownclub' ? ownClub.draw() : pane === 'ownplayer' ? ownPlayer.draw() : redrawList());
@@ -423,7 +412,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     needMore(() => { if (managersBox.querySelector(`[data-mgr="${id}"].on`)) showManager(id, name); });
     const nm = mgrNames(), a = managerAttributes(model, id);
     if (!a) return;
-    current = null; staffShown = { id, name };
+    setCurrent(null); staffShown = { id, name };
     for (const b of managersBox.querySelectorAll('[data-mgr]')) b.classList.toggle('on', Number(b.dataset.mgr) === id);
     const box = (key, value, min, max, label, attr = '') => `<label><span>${esc(label)}</span><input type="number" inputmode="numeric" min="${min}" max="${max}" ${attr} value="${value}"${max === 20 ? ` data-band="${band(value)}"` : ''}></label>`;
     const more = moreHtml(model.readMore(id), ['Adaptability']);
@@ -533,7 +522,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       : `<p class="small">${esc(t('No player of that name.'))}</p>`;
   }
 
-  // ---- The Scout (scout.js): a saved game's players by age, position, potential, ability and attributes ----
+  // ---- The tabs ----
 
   // show: draw the pane now (false while a save is still opening).
   const buttonOf = (which) => tabs.querySelector(`[data-pane="${which}"]`);
@@ -550,7 +539,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     if (which !== pane) {
       form.onchange = null; form.oninput = null;
       form.innerHTML = '';
-      current = null; staffShown = null; typedStaff = ''; staffJob = '';
+      setCurrent(null); staffShown = null; typedStaff = ''; staffJob = '';
       body.classList.remove('detail');
     }
     pane = which;
@@ -562,105 +551,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     dialog.querySelector('.ed-search').hidden = !players;
     dialog.querySelector('.ed-filters').hidden = !players;
     if (!players) { leagueLocked.hidden = true; list.innerHTML = ''; }     // no list of players in the page behind another tab
-    if (pane !== 'scout') found.innerHTML = '';
     for (const b of tabs.querySelectorAll('[data-pane]')) panelOf(b.dataset.pane).hidden = b.dataset.pane !== pane;
     body.classList.toggle('wide', Boolean(screen) && buttonOf(pane).dataset.beside === undefined);   // an Angular tab has the whole width, or a panel beside its list
-    if (pane === 'scout') drawFilters();
     if (!show || !hub.model) return;
     if (screen) { screenOn = panelOf(pane); screens.open(screen, { host: screenOn }); return; }
     drawPane();
-  }
-
-  const box = (key, value, max, label) => `<input type="number" inputmode="numeric" min="0" max="${max}" data-k="${key}" value="${esc(value)}" aria-label="${esc(label)}">`;
-  function drawFilters() {
-    const posName = positionNames(), attrName = attributeNames();
-    const attrOptions = (chosen) => `<option value="">${esc(t('An attribute'))}</option>${ATTRIBUTES.map((a) => `<option value="${esc(a.name)}"${a.name === chosen ? ' selected' : ''}>${esc(attrName[a.name] ?? a.name)}</option>`).join('')}`;
-    // The manager whose Short List the stars change, when the save has two or more (shortlist.js).
-    // The same manager for the Scout buttons (his club asks).
-    const listOpen = shortlistAccess().state !== 'locked', askOpen = requestAccess().state !== 'locked';
-    const many = hub.lists && hub.lists.managers.length > 1 && (listOpen || askOpen);
-    const badge = (listOpen ? shortlistAccess().badge : '') || (askOpen ? requestAccess().badge : '');
-    const pick = many ? `<span>${esc(t('Manager'))}</span><span class="pair"><select data-sl-manager aria-label="${esc(t('Manager'))}">
-        ${hub.lists.managers.map((m) => `<option value="${m.id}"${m.id === hub.manager() ? ' selected' : ''} data-raw>${esc(m.name)}</option>`).join('')}</select>${badge}</span>` : '';
-    // The Wonderkids preset (scout.js): John Locke's School search, 19 or younger with potential 180 or more.
-    filtersBox.innerHTML = `${pick}<span>${esc(t('Presets'))}</span><span class="pair"><button type="button" class="small" data-preset="wonderkids">${esc(t('Wonderkids'))}</button></span>
-      <span></span><span class="small">${esc(t('19 or younger, potential 180 or more'))}</span>
-      <span>${esc(t('Age'))}</span><span class="pair">${box('ageMin', filters.ageMin, 60, t('Age from'))} – ${box('ageMax', filters.ageMax, 60, t('Age to'))}</span>
-      ${nationOpen() ? `<span>${esc(t('Nationality'))}</span><span class="pair"><select data-k="nation" aria-label="${esc(t('Nationality'))}"><option value="">${esc(t('Any nationality'))}</option>
-        ${(hub.model ? hub.model.nationNames() : []).map((n) => `<option value="${esc(n)}"${n === filters.nation ? ' selected' : ''} data-raw>${esc(n)}</option>`).join('')}</select></span>` : ''}
-      <span>${esc(t('Position'))}</span><span class="pair"><select data-k="position" aria-label="${esc(t('Position'))}"><option value="">${esc(t('Any position'))}</option>
-        ${POSITIONS.map((p, i) => `<option value="${i}"${String(i) === String(filters.position) ? ' selected' : ''}>${esc(posName[p] ?? p)}</option>`).join('')}</select></span>
-      <span>${esc(t('Potential ≥'))}</span><span class="pair">${box('paMin', filters.paMin, 200, t('Lowest potential ability'))}</span>
-      <span>${esc(t('Ability ≥'))}</span><span class="pair">${box('caMin', filters.caMin, 200, t('Lowest current ability'))}</span>
-      ${filters.attrs.map((a, i) => `<span>${i === 0 ? esc(t('Attributes')) : ''}</span><span class="pair"><select data-attr="${i}" aria-label="${esc(t('An attribute'))}">${attrOptions(a.name)}</select>
-        ≥ <input type="number" inputmode="numeric" min="1" max="20" data-min="${i}" value="${esc(a.min)}" aria-label="${esc(t('Lowest value'))}"></span>`).join('')}${worthHtml()}`;
-  }
-
-  // Value for money (features.js 'value-for-money', scout.js scoutPrices): the order, how it is reckoned, and the most he may cost.
-  const worthOpen = () => worthAccess().state !== 'locked', worthOn = () => worthOpen() && filters.order === 'worth';
-  function worthHtml() {
-    const a = worthAccess();
-    if (a.state === 'locked') return `<span>${esc(t('Value for money'))}</span><span id="scout-worth-locked">${a.locked}</span>`;
-    return `<span>${esc(t('Sort by'))}</span><span class="pair"><select data-k="order" aria-label="${esc(t('Sort by'))}"><option value="">${esc(t('Potential'))}</option>
-        <option value="worth"${worthOn() ? ' selected' : ''}>${esc(t('Value for money'))}</option></select>${a.badge}</span>
-      ${worthOn() ? `<span></span><span class="small" id="scout-worth-note">${esc(t("His value and a year's wages, against what players of his ability usually cost in this save."))}</span>
-      <span>${esc(t('Value up to'))}</span><span class="pair"><span data-raw>£</span> <input type="text" inputmode="numeric" autocomplete="off" class="scout-money" data-k="valueMax" value="${filters.valueMax === '' ? '' : esc(amountText(Number(filters.valueMax)))}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
-  }
-  const worthText = (x) => ` · ${esc(x.wage === null ? t('value {value}, wage not known', { value: moneyText(x.value) })
-    : t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
-    ? t('{amount} below the usual', { amount: moneyText(x.saves) }) : t('{amount} above the usual', { amount: moneyText(-x.saves) }))}</strong>`;
-
-  // Export to a spreadsheet (features.js 'scout-export', scout.js sheetFile): the rows on the screen, with what each shows.
-  let onScreen = { rows: [], worth: false };
-  function exportHtml() {
-    const a = exportAccess();
-    if (a.state === 'locked') return `<div class="scout-export" id="scout-export-locked"><span>${esc(t('Export to a spreadsheet'))}</span>${a.locked}</div>`;
-    return `<div class="scout-export"><button id="scout-export" type="button">${esc(t('Export to a spreadsheet'))}</button>${a.badge}</div>`;
-  }
-  async function exportShown() {
-    if (exportAccess().state === 'locked' || !onScreen.rows.length) return;
-    const { rows, worth } = onScreen, attrs = Object.keys(rows[0].values), attrName = attributeNames();
-    const heads = [t('Name'), t('Age'), t('Club'), t('Position'), ...attrs.map((k) => attrName[k] ?? k),
-      ...(worth ? [t('Value (£)'), t('Wage a week (£)'), t('Below the usual (£)')] : []), t('Ability'), t('Potential')];
-    const name = `${hub.name.replace(/\.sav$/i, '')} Scout.xlsx`;
-    const file = await sheetFile([heads, ...rows.map((x) => [playerName(x), x.age, x.club, x.pos, ...attrs.map((k) => x.values[k]),
-      ...(worth ? [x.value, x.wage, Math.round(x.saves)] : []), x.ca, x.pa])]);
-    saveLink(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
-  }
-
-  let scoutTimer = 0;
-  async function runScout() {
-    if (!hub.model || hub.kind !== 'save') return;
-    if (!hub.index) {
-      found.innerHTML = `<p class="small">${esc(t('Reading the players of this save…'))}</p>`;
-      await hub.players();
-      if (!hub.index || pane !== 'scout') return;
-    }
-    if (!hub.listsRead) { await hub.readLists(); if (pane !== 'scout' || !hub.index) return; drawFilters(); }
-    if (worthOn() && !hub.index.value) {              // the values and wages are read when this order is first chosen
-      await hub.more();
-      if (pane !== 'scout' || !hub.index) return;
-      scoutPrices(hub.index, hub.model);
-    }
-    const worth = worthOn();
-    const r = scout(hub.index, { ...filters, order: worth ? 'worth' : '', valueMax: worth ? filters.valueMax : '', nation: nationOpen() ? filters.nation : '', attrs: filters.attrs.filter((a) => a.name) });
-    dispatchEvent(new Event('cm-scout'));             // a winner's use of the Scout (drawui.js counts it)
-    const level = access(), cut = freeCut(r, level), attrName = attributeNames();
-    // The player's name, club and position codes are the save's own (data-raw: the language check leaves them).
-    // One locked line (early.js) when a feature is early and the player is no Club Legend: the shortlist's, else Scout's.
-    const lockedLine = !hub.lists ? '' : shortlistAccess().state === 'locked' ? shortlistAccess().locked : requestAccess().state === 'locked' ? requestAccess().locked : '';
-    onScreen = { rows: cut.rows, worth };
-    const rows = (cut.rows.length ? exportHtml() : '') + lockedLine + cut.rows.map((x) => `<div class="scout-item"><button class="ed-row${current === x.row ? ' on' : ''}" data-row="${x.row}"><b data-raw>${esc(playerName(x))}</b>
-      <span>${esc(t('{age} years', { age: x.age }))} · ${x.club ? `<bdi data-raw>${esc(x.club)}</bdi>` : esc(t('No club'))} · <bdi data-raw>${esc(x.pos)}</bdi>${Object.entries(x.values).map(([k, v]) => ` · ${esc(attrName[k] ?? k)} ${v}`).join('')}${worth ? worthText(x) : ''}</span><i>${x.ca}/${x.pa}</i></button>${starHtml(x.row)}${eyeHtml(x.row)}</div>`).join('');
-    let after = '';
-    if (!r.total) after = `<p class="small">${esc(t('No player matches these filters.'))}</p>`;
-    else if (level === 'free' && cut.held) {
-      const button = { signin: t('Sign in'), member: t('Become a member'), free: t('Sign in with Google, free') }[inviteKind()];
-      after = `${'<div class="scout-ghost" aria-hidden="true"></div>'.repeat(Math.min(cut.held, 5))}<div class="scout-held"><p>${esc(tn(cut.held, {
-        one: 'The Scout is part of Membership: {n} more player matches.', other: 'The Scout is part of Membership: {n} more players match.' }))}</p>
-        ${button ? `<button class="primary" id="scout-invite" type="button">${esc(button)}</button>` : ''}</div>`;
-    } else if (cut.held) after = `<p class="small">${esc(tn(cut.held, { one: 'And {n} more: narrow the filters to see them.', other: 'And {n} more: narrow the filters to see them.' }))}</p>`;
-    found.innerHTML = rows + after;
   }
 
   const num = (key, value, min, max, label = key) => `<label><span>${esc(label)}</span>
@@ -842,7 +737,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // row: a player's row, or null for a new player.
   function show(row) {
     const { model } = hub;
-    current = row;
+    setCurrent(row);
     if (row !== null && needMore(() => { if (current === row) show(row); })) { /* drawn now without them, again when read */ }
     const set = hub.kind === 'set';
     // A new player in a data set: only in a layout the page knows (dataset.js layoutProblem: one line, nothing
@@ -903,7 +798,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       })()}`;
     body.classList.add('detail');
     form.scrollTop = 0;
-    form.querySelector('.ed-back').onclick = () => { body.classList.remove('detail'); current = null; if (pane === 'scout') runScout(); else results(); };
+    form.querySelector('.ed-back').onclick = () => { body.classList.remove('detail'); setCurrent(null); if (pane !== 'scout') results(); };
     if (row !== null && cameFrom?.row === row) {
       const back = form.querySelector('.ed-back'), to = cameFrom.pane;
       back.classList.add('to-tab');
@@ -1086,51 +981,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const dialogKey = (e) => { tabKey(e); typeKey(e); };
   dialog.addEventListener('keydown', dialogKey);
   if (onPageKey) onPageKey((e) => { if (!tabs.contains(e.target) && e.target !== dialog) return; tabKey(e); typeKey(e); }); else tabs.addEventListener('keydown', tabKey);
-  found.onclick = (e) => {
-    if (e.target.closest('#scout-invite')) { invite(); return; }
-    if (e.target.closest('#scout-export')) { exportShown(); return; }
-    if (e.target.closest('[data-early-signin]')) { invite(); return; }        // the locked line (early.js)
-    if (e.target.closest('.early-join')) { joining(); return; }               // its link opens the membership page
-    const star = e.target.closest('[data-sl]');
-    if (star) { toggleListed(Number(star.dataset.sl)); return; }
-    const eye = e.target.closest('[data-sr]');
-    if (eye) { toggleAsked(Number(eye.dataset.sr)); return; }
-    const b = e.target.closest('[data-row]');
-    if (b) show(Number(b.dataset.row));
-  };
-  // A preset: its filters in place of the ones set, and the Scout searches at once.
-  filtersBox.onclick = (e) => {
-    if (e.target.closest('[data-early-signin]')) { invite(); return; }        // the locked line (early.js)
-    if (e.target.closest('.early-join')) { joining(); return; }
-    const b = e.target.closest('[data-preset]'), f = b && presetFilters(b.dataset.preset);
-    if (!f) return;
-    Object.assign(filters, { valueMax: '' }, f);
-    clearTimeout(scoutTimer);
-    drawFilters();
-    runScout();
-  };
-  // A filter changed: the Scout searches again after a pause in the typing.
-  filtersBox.oninput = (e) => {
-    const el = e.target;
-    if ('slManager' in el.dataset) {
-      hub.setManager(Number(el.value));
-      runScout();
-      if (current !== null) { drawListedButton(current); drawAskedButton(current); drawFor(current); }
-      return;
-    }
-    // An amount with the thousands as any language writes them (parseAmount, as the forms' money boxes).
-    if (el.dataset.k === 'valueMax') { const n = parseAmount(el.value); filters.valueMax = Number.isNaN(n) ? '' : String(n); }
-    else if (el.dataset.k) filters[el.dataset.k] = el.value;
-    else if (el.dataset.attr) filters.attrs[Number(el.dataset.attr)].name = el.value;
-    else if (el.dataset.min) filters.attrs[Number(el.dataset.min)].min = el.value;
-    if (el.dataset.k === 'order') { drawFilters(); filtersBox.querySelector('[data-k="order"]').focus(); }   // its line and its box come or go
-    clearTimeout(scoutTimer);
-    scoutTimer = setTimeout(() => runScout(), 250);
-  };
-  // Left or entered, the money box shows the amount as it was understood.
-  filtersBox.onchange = (e) => {
-    if (e.target.dataset.k === 'valueMax') e.target.value = filters.valueMax === '' ? '' : amountText(Number(filters.valueMax));
-  };
   home.onclick = (e) => {
     const s = e.target.closest('[data-open-save]'), d = e.target.closest('[data-open-set]'), x = e.target.closest('[data-delete-set]');
     if (s) openSave(s.dataset.openSave);
@@ -1172,8 +1022,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       $('editor-new-name').value = typed;
     } else {
       dirty();
-      if (pane === 'scout') drawFilters();
-      if (hub.model && !screenOf(pane)) formInWords();
+      if (hub.model && (!screenOf(pane) || current !== null)) formInWords();    // the Scout is a screen, the form beside it is drawn here
     }
     drawSaid();
   });
@@ -1193,10 +1042,10 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   return {
     openSave,
     openSet,
-    // The account changed (account.js): the Scout's matches for the account as it is now.
+    // The account changed (account.js): the tab for the account as it is now.
     redraw() { if (dialog.open && hub.model && !screenOf(pane)) drawPane(); },
-    // A player's form, in the tab Players: for a tab that names him (hub.showPlayer).
-    showPlayer(row) { if (!hub.model) return; const from = screenOf(pane) ? pane : null; if (pane !== 'players') setPane('players'); cameFrom = from && { pane: from, row }; show(row); },
+    // A player's form, in the tab Players or beside the list of the tab shown: for a tab that names him (hub.showPlayer).
+    showPlayer(row, { beside = false } = {}) { if (!hub.model) return; if (beside) { show(row); return; } const from = screenOf(pane) ? pane : null; if (pane !== 'players') setPane('players'); cameFrom = from && { pane: from, row }; show(row); },
     open() { openModal(dialog); say(''); showHome(); },
   };
 }

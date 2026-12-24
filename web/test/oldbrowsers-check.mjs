@@ -55,6 +55,21 @@ const CASES = {
     await o.p.waitForSelector('#editor-save:not([hidden])');
     return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '59,516,431' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
   },
+  // The players found by an attribute, a star, and one of them beside the list.
+  async 'hub-scout'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] }) } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.click('#editor-tab-scout');
+    await o.p.waitForSelector('#scout-results [data-row="1"]');
+    await o.p.selectOption('#scout-filters [data-k="position"]', '0');
+    await o.p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 1);
+    await o.p.click('#scout-results .sl-star');
+    await o.p.waitForSelector('#scout-results .sl-star[aria-pressed="true"]');
+    await o.p.click('#scout-results .ed-row');
+    await o.p.waitForSelector('#scout-results .ed-row.on');
+    return { ...o, seen: (await o.p.textContent('#editor-player')) === 'Gianluigi Buffon' && await o.p.isVisible('#editor-save') };
+  },
   // The squad, and a gap pressed.
   async 'hub-planner-tab'(b) {
     const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Turin.sav': await squadSave() } });
