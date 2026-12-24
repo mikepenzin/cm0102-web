@@ -107,7 +107,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
       await load();
     };
   }
-  // The Scout searched (editor.js): counted for a winner in the prize month only, at most once a minute.
+  // The Scout searched (app/src/hub/scout-search.ts): counted for a winner in the prize month only, at most once a minute.
   let scoutAt = 0;
   addEventListener('cm-scout', () => {
     if (!account.me?.user?.prize || Date.now() - scoutAt < 60000) return;

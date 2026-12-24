@@ -981,7 +981,7 @@
   .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
   #editor-progress:not([hidden]) { flex: 1; overscroll-behavior: contain; }
-  .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab: no panel beside it */
+  .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab with no panel beside it */
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
   .ed-form .ed-title h3 { margin: 0; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 650; }
   .ed-form h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted);
@@ -1063,7 +1063,8 @@
   #settings-tabs::-webkit-scrollbar { display: none; }
   #settings-tabs button { flex: none; white-space: nowrap; }
   @media (max-width: 480px) { #settings-tabs { gap: 0; } #settings-tabs button { padding: 0 9px; } }
-  #editor-scout:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+  #editor-scout:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; overflow: visible; }
+  #editor-scout > .cm-app { display: contents; }     /* the filters and the results are the column's own */
   .scout-filters { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; color: var(--muted); font-size: 13px; }
   .scout-filters .pair { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .scout-filters input, .scout-filters select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
@@ -1121,7 +1122,6 @@
   .ed-grid input[data-band="good"] { color: var(--band-good); }
   .ed-grid input[data-band="high"] { color: var(--band-high); font-weight: 650; }
   .ed-grid input[data-band="none"] { color: var(--muted); }
-  #editor-clubs { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   #clubs-search, #managers-search { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }
   #clubs-results, #managers-results { display: flex; flex-direction: column; gap: 4px; }
   .fin table { width: 100%; border-collapse: collapse; } .fin td, .fin th { padding: 3px 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -1458,10 +1458,10 @@
     <div class="ed-body" hidden>
       <div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
         <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
-        <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
+        <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" data-screen="hub-scout" data-beside aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
         <button type="button" role="tab" id="editor-tab-planner" data-pane="planner" data-screen="hub-planner-tab" aria-selected="false" aria-controls="editor-planner" tabindex="-1" data-t>Planner</button>
-        <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
-        <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
+        <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" data-screen="hub-staff" data-beside aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
+        <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" data-screen="hub-clubs" data-beside aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
         <button type="button" role="tab" id="editor-tab-progress" data-pane="progress" data-screen="hub-progress" aria-selected="false" aria-controls="editor-progress" tabindex="-1" data-t>Progress</button>
         <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
         <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
@@ -1474,10 +1474,10 @@
           <select id="editor-club" hidden aria-label="Club" data-t-attr="aria-label"></select><span id="editor-league-badge"></span></div>
         <div id="editor-league-locked" class="small" hidden></div>
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
-        <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
+        <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" data-app hidden></div>
         <div id="editor-planner" role="tabpanel" aria-labelledby="editor-tab-planner" data-app hidden></div>
-        <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>
-        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div>
+        <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" data-app hidden></div>
+        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" data-app hidden></div>
         <div id="editor-progress" role="tabpanel" aria-labelledby="editor-tab-progress" data-app hidden></div>
         <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div>
         <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>

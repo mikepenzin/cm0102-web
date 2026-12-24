@@ -143,6 +143,12 @@ Checks: scout-check.mjs, test/scout.test.js.
 | Everyone sees all where there are no accounts or nothing to buy; offline member keeps last answer | | scout.js:83-91 |
 | Click row opens the player's form; phone "← Players" returns to results, filters kept | | editor.js:1346-1347, 1100 |
 | Account change while open redraws the matches | | editor.js:1433 |
+| "Sort by": "Potential" / "Value for money" (badge) | value-for-money not locked (added 23 December 2026) | main d06e969a: editor.js worthHtml |
+| "Value for money" with the locked line in the choice's place | locked | same |
+| Under it "His value and a year's wages, against what players of his ability usually cost in this save.", and "Value up to" £ (any language's thousands, shown as understood when left) | Value for money chosen | same, filtersBox.oninput, onchange |
+| On each row " · value £4m, £20k a week · **£104k below the usual**" (or above; "wage not known" without a contract); retired players left out | Value for money chosen | worthText; scout.js scoutPrices |
+| Button "Export to a spreadsheet" over the rows (badge): "<save> Scout.xlsx", the rows on the screen with what each shows | scout-export not locked, a match there (added 23 December 2026) | exportHtml, exportShown; scout.js sheetFile |
+| "Export to a spreadsheet" with the locked line | locked, a match there | exportHtml |
 
 ### Shortlist (Scout to shortlist; Scout a player)
 Code: draws: editor.js starHtml/eyeHtml 132-158, drawFor 174-192, drawAsked/ListedButton 193-208. Logic: editor.js readLists 115-129, toggleListed 136-149, toggleAsked 160-172; shortlist.js (parseSearches, writeSearches, scoutManager; no DOM). shortlist.js←editor.js:14.
@@ -164,6 +170,9 @@ Checks: scout-check.mjs, test/shortlist.test.js.
 | Nothing at all (no line) | save without scout_manager.dat or human manager, or unreadable (logged only) | editor.js:119-122; shortlist.js scoutManager |
 | Manager choice remembered per save | | editor.js:123-127, 186-188, 1361-1363 |
 | Request not made silently if the save has no usable game date | | shortlist.js request(); editor.js:164 |
+
+**Moved (step 5, `claude/angular-scout`):** the Scout with its stars and eyes is `web/app/src/hub/hub-scout.ts`, `scout-filters.ts` and `scout-search.ts`
+now; the Code column names the plain page before it. The two buttons in the player's form and "For {manager}" stay in editor.js until step 8.
 
 ### Staff (managers)
 Code: draws: editor.js names 596-611, drawManagers 612-652, showManager 655-727, detailPanel 454-460. Logic: savedit.js managerAttributes 225, managerName/writeManagerName 267-315, nonPlayers 324, writeManagerAttributes 348, readMore/writeMore.
@@ -195,11 +204,24 @@ Checks: scout-check.mjs ("Managers:"/"Staff:" checks), savedit.test.js.
 | Written at once; "{name} changed. Save the game file to keep the changes." / "{name} was not changed: {why}" | change | editor.js:680-726 |
 | Search and job kept when the list is redrawn; cleared on tab switch | | editor.js:647-650, 779 |
 
+**Moved (step 6, `claude/angular-staff`):** the tab is `web/app/src/hub/hub-staff.ts`, `member.ts` and `more.ts` now; the Code column names the plain
+page before it. Every row is there: `test/screen-dump.mjs hub`, with some 35 steps in this tab, gave the same in 2494 of 2656 steps; the other 162 have one cause:
+a name typed in Preferences that is none of those offered stopped every later change of the form too ("pick a name from the list"), and
+now only that box is refused. Small differences: Sign in on the locked line works here too; the row
+chosen stays marked and gets its dot at once; the cursor stays in the form after a change; a number over the most the save holds shows as
+it was cut (before, in Details and Contract, the text typed stayed); a nationality or squad status the lists do not have is no longer
+written as the first of the list when something else is changed.
+
 ### Clubs
 Code: draws: editor.js drawClubs 461-483, listClubs 484-491, labels 494-496, showClub 523-592; num/cash helpers. Logic: savedit.js clubFinances 386, clubInfo 432, writeClub 464-515, clubNationName; editor.js people/offer 498-521.
 Shares: right form, `clubShown`/`typedClubs`, offer()/picks, datalist #club-picks; features `club-finances`; Membership.
 Browser questions: none.
 Checks: scout-check.mjs ("Clubs…", including Swedish negative money), savedit.test.js.
+
+**Moved (step 3, `claude/angular-clubs`):** the tab is `web/app/src/hub/hub-clubs.ts` and `club.ts` now; the Code column names the plain
+page before it. Every row is there: `test/screen-dump.mjs hub`, with twelve steps in this tab, gave the same in all 864 steps. Two small
+differences: after a change the cursor stays in the form (before, the form was drawn anew and the Tab key began at its top); on a phone,
+a change of language after "← Clubs" no longer opens the club again.
 
 | See or do | When (state) | Code |
 |---|---|---|

@@ -9,7 +9,7 @@ import { startDemoSite } from './demo-site.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appIn } from '../server.mjs';
-import { fakeSaveGame } from './fakes.mjs';
+import { fakeSaveGame, withPlayerManager } from './fakes.mjs';
 import { unavailableSave } from './unavailable-fake.mjs';
 
 const require = createRequire(import.meta.url);
@@ -213,15 +213,46 @@ try {
     await p.locator('#planner-view-unavailable').click();
     await p.waitForSelector('#editor-planner cm-hub-unavailable tbody tr', { timeout: 15000 }).catch(() => {});
     const hurt = await english(), hurtRows = await p.locator('#editor-planner cm-hub-unavailable tbody tr').count();
+    // Its tab Clubs, an Angular screen: the invitation of Membership, then a Squad Player's: a club with its finances.
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/Turin 2001-07-29.sav', new Uint8Array(b)),
+      [...await withPlayerManager(await fakeSaveGame(undefined, { prefs: true, contracts: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }], finance: { balance: 59516431, wageBill: 889495, topWage: 65497 } }), 1)]);
+    await p.locator('#editor-home-button').click();
+    await p.locator('#editor-home [data-open-save="Turin 2001-07-29.sav"]').click();
+    await p.locator('#editor-tab-clubs').click();
+    await p.waitForSelector('#editor-clubs .cm-app button', { timeout: 15000 }).catch(() => {});
+    const clubs = await english();
+    await p.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, early: { legend: false, features: {} },
+      user: { id: 'acc-1', name: '10', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } }) }));   // a name with no letters: not a text of the page
+    await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+    await p.waitForSelector('#clubs-search', { timeout: 15000 }).catch(() => {});
+    await p.locator('#clubs-search').fill('juv');
+    await p.locator('#clubs-results [data-club]').click();
+    await p.waitForSelector('#editor-form [data-fin]');
+    clubs.push(...await english());
+    const clubBoxes = await p.locator('#editor-form [data-fin]').count();
+    // Its tab Staff, an Angular screen: a player/manager with each tab of his form.
+    await p.locator('#editor-tab-managers').click();
+    await p.locator('#managers-job').selectOption('12');
+    const staff = await english();
+    await p.locator('#managers-results [data-mgr="1"]').click();
+    await p.waitForSelector('#editor-form [data-form-tab]');
+    const staffTabs = await p.locator('#editor-form [data-form-tab]').count();
+    for (let i = 0; i < staffTabs; i++) {
+      await p.locator('#editor-form [data-form-tab]').nth(i).click();
+      await p.waitForSelector(`#editor-form [data-form-tab]:nth-of-type(${i + 1})[aria-selected="true"]`);
+      staff.push(...await english());
+    }
     const log = await p.evaluate(() => document.getElementById('log').textContent);
-    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, review, scout, hurt };
+    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, review, scout, hurt, clubs, staff };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
-    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, Season review, the Scout and Injuries and bans', n === 0,
+    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, Season review, the Scout, Injuries and bans, Clubs and Staff', n === 0,
       Object.entries(left).filter(([, x]) => x.length).map(([k, x]) => `${k}: ${x.slice(0, 12).join(' | ')}`).join(' || '));
     check('the toasts and the refusal were seen: saved, the cloud hint, and junk.sav refused in Saved games', toastsSeen >= 2 && /junk\.sav/.test(refusal),
       `${await p.evaluate(() => window.__toasts.join(' | '))} || ${refusal}`);
     check('Settings was swept with the game\'s options showing', optionRows > 10, String(optionRows));
     check('Injuries and bans was swept with its players', hurtRows === 6, String(hurtRows));
+    check('Staff was swept with each tab of a player/manager\'s form', staffTabs === 5, String(staffTabs));
+    check('Clubs was swept with a club\'s finances', clubBoxes === 21, String(clubBoxes));
     check('the Scout was swept as a free player (its invitation showed)', invited);
     check('Season review was swept with its facts', facts >= 6, String(facts));
     check('an early database was swept locked (its day and links)', lockedSeen === 1, String(lockedSeen));
