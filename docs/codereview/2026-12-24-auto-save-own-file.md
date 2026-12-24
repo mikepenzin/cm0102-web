@@ -1,0 +1,84 @@
+# Review: claude/auto-save-own-file (option auto_save_own_file)
+
+- Commit: `a2800009` (the head on 24 December 2026; it holds f1e327b8 and the later change about hand-named saves), against
+  main at `d06e969a`
+- Reviewer: the third code reviewer, 24 December 2026
+- Verdict: **not ready**. C447 loses a save of the player's own, so it comes before the merge. C448 and C449 are in the
+  option's own promise and should be fixed too. C450 is small.
+
+The core is good. A kill in the middle of an auto save and a full disk both leave the last auto file and the player's save whole.
+
+## C447 (fix before the merge): Auto Save destroys a save that the player named "... (auto)"
+
+`src/recomp_rt/win/auto_save.c`, `auto_save_begin` and `auto_save_loaded`. The page now treats such a save as "a save like any
+other" (a2800009). The engine does not: it goes by the name alone.
+
+Both runs: the option on, `save_backups` on, Auto Save every week, nine days of holiday, two different saves in the folder.
+
+| Loaded | Also in the folder | After the first auto save |
+|---|---|---|
+| Career.sav | "Career (auto).sav", the player's own, of another career | the player's "Career (auto).sav" is gone, replaced |
+| "Mine (auto).sav", the player's own | Mine.sav, another career | "Mine (auto).sav" is replaced, though the option says "your own save stays as you saved it" |
+
+There is no question before it and no copy in `backups/`, so the save cannot be got back. In the second case Save Game also offers
+"Mine", the name of the other career. There the game does ask "already exists. Replace this file ?".
+
+How sure: certain, both seen (hashes of the files before and after).
+
+Possible fix: the engine knows its own files too (a small list with size and time, as the page's marks). When the target is
+there and is not one of them, keep it first: move it to `backups/` whatever `save_backups` says, or take another name. A loaded
+"(auto)" file that is not the engine's keeps its name in Save Game.
+
+The same can happen from the option being off when an auto file is loaded and on later: the game's file name then stays
+"X (auto)", so a manual save and the auto save write one file. Read in the code, not run.
+
+## C448 (medium): the page does not know the auto file of a career whose typed name has an accent
+
+`auto_save.c`, the log line in `auto_save_end`, and `noteAutoSave` in `web/saves.js`. A name typed in Save Game is in code page
+1252. The file's name on disk is converted to UTF-8, but the log line has the raw bytes. A run with "CareerKöln" typed: the file is
+"CareerKöln (auto).sav", the line has `K 366 l n` (one byte). The page's decoder makes "K�ln" of it, so `noteAutoSave` finds no file
+and writes no mark (tried with the branch's `saves.js`: "Köln" and "Málaga" in 1252 are not noted; in UTF-8 they are).
+
+What the player gets: no note under the file in Saved games, and with Cloud Saves the auto file goes up as a save at every auto
+save and takes one of the places in the cloud. That lasts until the save is loaded again in a later visit, when its name is in UTF-8.
+
+How sure: certain for the bytes and for `noteAutoSave`; the upload was not run in a browser.
+
+Fix: print the name through `cp1252_to_utf8` (cp1252.h passes valid UTF-8 as it is). The test needs an accented name.
+
+## C449 (medium): an online host who resumes gets the older save
+
+`src/recomp_rt/win/play.c`, `pick_file`: it takes the newer of "<career> (online).sav" and "<career>.sav". Before, the Auto Save
+kept `<career>.sav` up to date. With the option on it writes "<career> (auto).sav", which `pick_file` does not look at. When the
+host's tab dies with no time for the online save, Resume and Host again open the last manual save, perhaps weeks of the game back,
+while the newer auto file lies beside it. The texts say "The game opens the newest of {online} and {career}".
+
+How sure: from the code, not run. Fix: a third name in `pick_file`, the career's name put back as for the online save, and the two
+texts in `onlineui.js`.
+
+## C450 (low): Play does not open the auto file of a long name
+
+The game's File entry has a width. "Manchester United away days of 2007" fits and Play opens it; with " (auto)" it does not fit:
+"the File entry does not take the name (too wide for it)". The career's own save opens, its auto file does not, and a player needs
+that file most after a crash. A click on it in the game's own Restore Saved Game list fills the entry. A message that says so is
+enough.
+
+## What can a player no longer see or do?
+
+Nothing with the option off: that is the default, and the file written is the same. With it on: C447.
+
+## Run
+
+- The author's `auto_save_run.py` on my own save (`--away`): all ok (off, on, killed, full, loaded).
+- The same game: a manual save under a new name, then 20 days, on and off. The auto file with the option on is byte for byte
+  the file that the original's Auto Save writes with it off, and the save after 20 days is the same.
+- In those 20 days, after the manual save, the Auto Save came twice, as every week asks.
+- My own cases: C447 (two), C448, C450, and an accented name that comes from the list (right).
+- `web/`: the unit tests 1732 pass, 0 fail, 7 skipped; `settings-check.mjs` all ok.
+- On screen: the box of a full disk, Save Game Before Exit after it, Save Game after a load.
+
+## Not tested
+
+- The browser build with a real career, the cloud, and an online game.
+- The path of 256 characters where the auto save falls back to the player's own save: the File entry's width stops a player
+  long before it.
