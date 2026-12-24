@@ -1,8 +1,7 @@
-"""check_people.py <save.sav>...: do the numbers that a person's row holds in discipline.dat and injury.dat point to rows
+"""check_people.py [--career <career.sav>] <save.sav>...: do the numbers that a person's row holds in discipline.dat and injury.dat point to rows
 that are there, and to rows of that person? A number brought from another game does not, and the match engine stops on it
-(box at 0x7e8651, is_player_banned). And does each player with a club stand in that club's list? And has each club of a played nation that is in a European cup enough registered players
-(+0x6d = 2) once the clubs of its entry round are registered (box at 0x6b8973, "Only 10 home players")? Prints each fault; the exit code is 1 when there is one."""
-import collections
+(box at 0x7e8651, is_player_banned). And does each player with a club stand in that club's list? With the career that a new save was made from: has each
+club of an added nation that is in a European cup enough registered players (+0x6d = 2; savio.short_squads)? Prints each fault; the exit code is 1 when there is one."""
 import struct
 import sys
 
@@ -11,7 +10,7 @@ import savio
 I = lambda b, o: struct.unpack_from("<i", b, o)[0]
 
 
-def faults(path):
+def faults(path, career=None):
     s = savio.Save(path)
     ban, hurt, people = bytes(s.get("discipline.dat")), bytes(s.get("injury.dat")), len(s.get("staff.dat")) // 110
     size = {n: len(s.get(n)) if any(m.name == n for m in s.members) else 0 for n in ("ban_history.tmp", "injury_history.tmp")}
@@ -47,19 +46,14 @@ def faults(path):
     for i in range(people):
         if I(staff, 110 * i + 0x39) >= 0 and I(staff, 110 * i + 0x61) >= 0 and i not in listed:
             out.append(f"person {i}: a player of club {I(staff, 110 * i + 0x39)}, not in its list")
-    nation = bytes(s.get("nation.dat"))
-    registered = collections.Counter(I(staff, 110 * i + 0x39) for i in range(people) if staff[110 * i + 0x6D] == 2)
-    rounds = savio.rounds_with_squads(s)
-    for c in range(len(club) // 581):
-        home = I(club, 581 * c + 0x53)
-        if (I(club, 581 * c + 0x1DB), club[581 * c + 0x1DF]) in rounds and home >= 0 and nation[290 * home + 0x11C] and registered[c] < 14:
-            out.append(f"club {c}: in a European cup with {registered[c]} registered players")
+    if career: out += [f"club {c}: in a European cup with {n} registered players" for c, n in savio.short_squads(career, s)]
     return out
 
 
-bad = 0
-for path in sys.argv[1:]:
-    f = faults(path)
+bad, paths, career = 0, sys.argv[1:], None
+if paths[:1] == ["--career"]: career, paths = savio.Save(paths[1]), paths[2:]
+for path in paths:
+    f = faults(path, career)
     bad += len(f)
     print(path.split("/")[-1], "ok" if not f else f"{len(f)} faults", f[:6])
 sys.exit(bad > 0)
