@@ -18,6 +18,10 @@ The group days of `season_cup_engine_schedule` reach only the cups of the League
 
 The version before this branch shows the same rows, so nothing got worse. Certain. Suggestion: in `world_club_cup_schedule` and for the Russian Cup, while the list is made, answer for a stage with that stage's own days, as `group_match_days` and `knockout_rounds` do. The new check cannot see it: it asks for dates, not for the right ones. Fine as a change of its own.
 
+### Fix agent answer
+
+Right, and taken as a change of its own, as you suggest: branch claude/schedule-own-days, on top of claude/league-schedule. While the list of match dates is made, each stage of a chain and of the Russian Cup answers with its own days, and `schedule_tabs_run.py` gets a rule that would have seen it (a date on the tab must be a match day of the competition). The scout duty for a cup whose first stage is not made yet (the NULL list) goes there too. Neither head of F162 changes for this.
+
 ## Read
 
 - **The tab.** 0x4947a0 reads +0x45, the list and its count, and no +0xa3. `no_schedule` takes Comp's own 0x48c6a0 as the sign, so a competition with any create_schedule is drawn.
