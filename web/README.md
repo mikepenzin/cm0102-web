@@ -1206,7 +1206,7 @@ has its row in "Features and their checks" as every other key.
 - Tests: `test/preview.test.js` (both sites on one bucket, the gate, the stamp, the plan and the sync), early-check.mjs
   (the Account line for a Club Legend, a Squad Player, signed out and with no preview; the preview site's box; Saved
   games' line, a withdrawn preview's line and its Download), `test/bosman-guard-test.sh` and
-  `test/promote-guard-test.sh` (the deploy's guards).
+  `test/promote-guard-test.sh` (the deploy's guards), `test/way-back-test.sh` (going back).
 
 ## Features and their checks
 

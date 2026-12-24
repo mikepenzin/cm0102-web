@@ -5,6 +5,7 @@
 #   web/deploy/cloud-deploy.sh --preview [--legends|--admins|--players] [--build-engine] [--dry-run]
 #                                                         the preview: Club Legends' (an update) or the owner's beta
 #   web/deploy/cloud-deploy.sh --promote [--now] [--dry-run]              the preview's image to everyone, no rebuild
+#   web/deploy/cloud-deploy.sh --back [<commit>] [--dry-run]              the main site back to what ran before, no build
 #   web/deploy/cloud-deploy.sh --stop-preview                             withdraw the preview without a promote
 #
 # It takes the game files and both engines from the live site (files.json), so it deploys page and server changes
@@ -32,6 +33,9 @@
 # admins only when it runs the main site's own release (the owner's beta); --legends, --admins or --players
 # (every signed-in player, on the main site's own release) says otherwise
 # (CM_PREVIEW_FOR). --promote waits 24 hours for a Bosman update only (promote-wait.sh).
+# --back puts the image that the main site ran before the last deploy there again (way-back.sh: each main deploy notes it on the
+# branch deploy/back first), checks the site, and moves deploy/main and deploy/engine back. Nothing is built, so the engine
+# guard has no say. <commit>: an earlier one that ran. With --dry-run it says what it would do and looks that the image is there.
 # --stop-preview withdraws a preview with no promote (review C29): CM_PREVIEW_STOPPED=1 on its app, whose server then
 # marks its release withdrawn in the bucket (the main site stops offering it; its saves stay held there, to download)
 # and sends every visitor to the main site; the branch deploy/preview goes, so nothing can promote it.
@@ -48,6 +52,8 @@ build_engine=0
 preview=0
 promote=0
 stop=0
+back=0
+back_to=""
 audience=""
 now_ok=0
 no_app=0
@@ -60,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     --promote) promote=1 ;;
     --now) now_ok=1 ;;
     --no-app) no_app=1 ;;
+    --back) back=1; if [[ -n "${2:-}" && "$2" != -* ]]; then back_to="$2"; shift; fi ;;
     --stop-preview) stop=1 ;;
     --legends) audience=legends ;;
     --admins) audience=admins ;;
@@ -67,7 +74,7 @@ while [[ $# -gt 0 ]]; do
     --from) from="${2:?}"; shift ;;
     --app) app="${2:?}"; shift ;;
     --site) site="${2:?}"; shift ;;
-    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "cloud-deploy: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -75,6 +82,7 @@ done
 
 [[ $preview -eq 1 && $promote -eq 1 ]] && { echo "cloud-deploy: --preview or --promote, not both" >&2; exit 2; }
 [[ $preview -eq 1 && -n "$from" ]] && { echo "cloud-deploy: the preview deploys origin/main" >&2; exit 2; }
+[[ $back -eq 1 && ( $((preview + promote + stop + build_engine + no_app)) -gt 0 || -n "$from$app$site" ) ]] && { echo "cloud-deploy: --back goes with --dry-run only: it is the main site's" >&2; exit 2; }
 [[ $promote -eq 1 && $no_app -eq 1 ]] && { echo "cloud-deploy: --promote deploys the preview's image and builds nothing: no --no-app" >&2; exit 2; }
 [[ -n "$audience" && $preview -eq 0 ]] && { echo "cloud-deploy: --legends, --admins and --players go with --preview" >&2; exit 2; }
 if [[ $preview -eq 1 ]]; then app="${app:-$preview_app}"; site="${site:-$preview_site}"; else app="${app:-$main_app}"; site="${site:-$main_site}"; fi
@@ -153,6 +161,55 @@ if [[ $stop -eq 1 ]]; then
   exit 0
 fi
 
+# What the main site runs, noted before a deploy of $1 to it. A note that fails does not stop a deploy that may be urgent; it is
+# said again at the end (how_back). noted: empty (not the main site), yes or no.
+noted=""
+note_back() {
+  if "$repo/web/deploy/way-back.sh" note "$fly" "$main_app" "$1"; then noted=yes; else noted=no; how_back; fi
+}
+how_back() {
+  case "$noted" in
+    yes) echo "== to go back: web/deploy/cloud-deploy.sh --back --dry-run, then without --dry-run" ;;
+    no) echo "== NO WAY BACK WAS NOTED: --back does not know what ran before this deploy" >&2 ;;
+  esac
+}
+
+if [[ $back -eq 1 ]]; then
+  echo "== the way back of the main site ($main_app)"
+  read -r digest bmain bengine < <(web/deploy/way-back.sh read ${back_to:+"$back_to"}) || exit 1
+  image="registry.fly.io/$main_app@$digest"
+  echo "to:   $(git log -1 --format='%h %ad %s' --date=iso "$bmain")"
+  echo "      $image"
+  docker manifest inspect "$image" >/dev/null || { echo "that image is not in the registry any more: build it with --from $bmain --build-engine" >&2; exit 1; }
+  echo "      the image is in the registry"
+  running="$(web/deploy/preview-image.sh running "$fly" "$main_app" 2>/dev/null | cut -d' ' -f1 || true)"
+  echo "now:  ${running:-not one image, or not known}"
+  # The image can be back while the branches still name the newer version: the site check or the push failed the last time (review C511).
+  tips="$(git ls-remote origin refs/heads/deploy/main refs/heads/deploy/engine | cut -f1 | sort | tr '\n' ' ')"
+  moved=0; [[ "$tips" == "$(printf '%s\n' "$bmain" "$bengine" | sort | tr '\n' ' ')" ]] && moved=1
+  if [[ "$running" == "$digest" ]]; then
+    echo "== the main site runs that already"
+    if [[ $moved -eq 1 ]]; then echo "== deploy/main and deploy/engine name it too: nothing to do"; exit 0; fi
+  fi
+  if [[ $dry -eq 1 ]]; then
+    [[ "$running" == "$digest" ]] || echo "== dry run: would deploy it"
+    echo "== dry run: would move deploy/main to ${bmain:0:12} and deploy/engine to ${bengine:0:12}"
+    exit 0
+  fi
+  if [[ "$running" != "$digest" ]]; then
+    mkdir -p "$work/back" && cd "$work/back"
+    "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
+    "$fly" deploy --wg=false -a "$main_app" --image "$image"
+  fi
+  echo "== check the main site"
+  again="deploy/main and deploy/engine are not moved: run --back again before any other deploy"
+  check_site "$main_site" main || { echo "== the site check failed; $again" >&2; exit 1; }
+  git -C "$repo" push -q -f origin "$bmain:refs/heads/deploy/main" "$bengine:refs/heads/deploy/engine" \
+    || { echo "== the push failed; $again" >&2; exit 1; }      # these two go back, so not a fast-forward
+  echo "== the main site runs ${bmain:0:12} again"
+  exit 0
+fi
+
 if [[ $promote -eq 1 ]]; then
   echo "== promote the preview to everyone ($main_app)"
   git fetch -q origin deploy/preview || { echo "no branch deploy/preview: no preview was deployed" >&2; exit 1; }
@@ -192,14 +249,16 @@ PY
   if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy $digest ($tag) to $main_app"; exit 0; fi
   # That digest under the main app (pulled by digest, checked after the push), and the main app deployed by digest.
   image="$("$repo/web/deploy/preview-image.sh" copy "$preview_app" "$main_app" "$digest" "$tag" | tail -1)"
+  note_back "$psha"
   mkdir -p "$work/promote" && cd "$work/promote"
   "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
   "$fly" deploy --wg=false -a "$main_app" --image "$image"
   echo "== check the main site"
-  check_site "$main_site" main || { echo "== the site check failed" >&2; exit 1; }
+  check_site "$main_site" main || { echo "== the site check failed" >&2; how_back; exit 1; }
   # The main site runs the preview's commit now: its engines, and its page.
   git -C "$repo" push -q origin "$psha:refs/heads/deploy/engine" "$psha:refs/heads/deploy/main"
   echo "== promoted $short to everyone"
+  how_back
   node "$repo/web/deploy/indexnow.mjs" || true     # tell Bing the pages changed; never fails the deploy
   exit 0
 fi
@@ -314,6 +373,7 @@ if [[ $preview -eq 1 ]]; then
   # 7 December 2026). The copy to the main app's registry comes last, after the check and deploy/preview.
   "$repo/web/deploy/preview-image.sh" deploy "$fly" "$app" "preview-$short-$(date -u +%Y%m%dT%H%M%S)"
 else
+  if [[ "$app" == "$main_app" ]]; then note_back "$head"; fi
   "$fly" deploy --local-only --wg=false -a "$app"
 fi
 
@@ -321,7 +381,7 @@ echo "== check the live site"
 fail=0
 check_site "$site" "$([[ $preview -eq 1 ]] && echo preview || echo main)" || fail=1
 "$fly" status -a "$app" | grep -E '^\s*app ' || true
-[[ $fail -eq 0 ]] || { echo "== the site check failed" >&2; exit 1; }
+[[ $fail -eq 0 ]] || { echo "== the site check failed" >&2; how_back; exit 1; }
 if [[ $preview -eq 1 ]]; then
   # The preview runs $head; --promote takes its image to everyone.
   git -C "$repo" push -q origin "$head:refs/heads/deploy/preview"
@@ -333,4 +393,5 @@ fi
 # The engines and season tables now live are those of $head (unchanged by it, or built from it with --build-engine).
 git -C "$repo" push -q origin "$head:refs/heads/deploy/engine" "$head:refs/heads/deploy/main"
 echo "== deployed $short"
+how_back
 node "$repo/web/deploy/indexnow.mjs" || true     # tell Bing the pages changed; never fails the deploy
