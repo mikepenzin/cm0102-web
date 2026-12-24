@@ -576,6 +576,27 @@ try {
     check('Staff: a job lists its staff best first, with club and job', (await p.$$eval('#managers-results [data-mgr] b', (b) => b.length)) === 2
       && /Manager$/.test((await p.textContent('#managers-results [data-mgr] span')).trim()), await p.textContent('#managers-results'));
     await p.selectOption('#managers-job', '');
+    // Another one chosen while a box has the focus (Safari and a screen reader can leave it there): the number typed is never his (C346).
+    {
+      await p.selectOption('#managers-job', '');
+      await p.waitForFunction(() => document.querySelectorAll('#managers-results [data-mgr]').length > 1);
+      const box = '#editor-form [data-cf="Motivating"]', [one, two] = await p.$$eval('#managers-results [data-mgr]', (b) => b.map((x) => x.dataset.mgr));
+      const choose = async (id, by = (b) => b.click()) => { await p.$eval(`#managers-results [data-mgr="${id}"]`, by); await p.waitForTimeout(200); };
+      await choose(two);
+      const his = await p.inputValue(box), typed = his === '11' ? '12' : '11';
+      await choose(one);
+      const was = await p.inputValue(box);
+      await p.click(box);
+      await p.keyboard.press('ControlOrMeta+a');
+      await p.keyboard.type(typed);
+      await choose(two);
+      const shows = await p.inputValue(box);
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(200);
+      check('Staff: another one chosen with the focus still in a box: his own number, not the one typed', shows === his && await p.inputValue(box) === his, `${his}: ${shows}, ${await p.inputValue(box)}`);
+      await choose(one);
+      if (await p.inputValue(box) !== was) { await p.fill(box, was); await p.press(box, 'Tab'); await p.waitForTimeout(200); }
+    }
     await p.fill('#managers-search', 'penzin');
     await p.waitForTimeout(300);
     check('Managers: a search finds any manager', (await p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent))).join() === 'Mike Penzin');
