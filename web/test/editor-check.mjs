@@ -61,6 +61,16 @@ async function dataSets(p, label) {
   await p.fill('#editor-new-name', 'May 2026');
   await p.click('#editor-new');
   check(`${label}: a name with a month and year is refused`, /season/.test(await p.textContent('#editor-note')));
+  {                                                   // a file opened while the new data set is copied stays open: its changes went unasked
+    await p.fill('#editor-new-name', 'Late set');
+    const save = await p.evaluate(() => { const b = document.querySelector('[data-open-save]'); document.getElementById('editor-new').click(); b.click(); return b.dataset.openSave; });
+    await p.waitForFunction(() => /Late set is ready/.test(document.getElementById('editor-note').textContent), null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    check(`${label}: a save opened while a new data set is made stays open, and the set is there`, (await p.textContent('#editor-title')) === save
+      && await p.evaluate(() => window.Module.FS.readdir('/user/Databases').includes('Late set')) && /Late set is ready: open it from the start of Squad Hub/.test(await p.textContent('#editor-note')), `${await p.textContent('#editor-title')}: ${await p.textContent('#editor-note')}`);
+    await p.click('#editor-home-button');
+    await p.evaluate(() => { const { FS } = window.Module, at = '/user/Databases/Late set'; for (const f of FS.readdir(at)) if (!/^\.+$/.test(f)) FS.unlink(`${at}/${f}`); FS.rmdir(at); });
+  }
   await p.fill('#editor-new-name', 'Test set');
   await p.click('#editor-new');
   await p.waitForSelector('#editor .ed-row', { timeout: 30000 });
@@ -407,9 +417,9 @@ async function whileWritten(p, label) {
     await p.fill('#editor-search', 'del pie');
     await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
     await p.click('.ed-row');
-    await p.click('#editor-form [data-ftab="details"]');
-    await p.fill('[data-f="ca"]', String(ca));
-    await p.press('[data-f="ca"]', 'Tab');
+    await p.click('#editor-form [data-form-tab="details"]');
+    await p.fill('[data-cf="ca"]', String(ca));
+    await p.press('[data-cf="ca"]', 'Tab');
     await p.evaluate(() => {
       const { arrayBuffer } = Blob.prototype;
       window.__held = new Promise((begun) => {
@@ -441,8 +451,8 @@ async function whileWritten(p, label) {
   await p.fill('#editor-search', 'del pie');
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
-  await p.click('#editor-form [data-ftab="details"]');
-  check(`${label}: and it has the change`, await p.inputValue('[data-f="ca"]') === '150', await p.inputValue('[data-f="ca"]'));
+  await p.click('#editor-form [data-form-tab="details"]');
+  check(`${label}: and it has the change`, await p.inputValue('[data-cf="ca"]') === '150', await p.inputValue('[data-cf="ca"]'));
 
   await heldAt(151);
   const before = await played();

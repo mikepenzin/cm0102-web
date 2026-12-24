@@ -245,6 +245,13 @@ test('the data sets of the user folder: a new one is a copy of the game\'s data,
   assert.deepEqual(did, [['Yours', 'made'], ['set', 'Yours']]);
   assert.equal(more.said().text, 'Yours is ready. Change players or add new ones, then save it.');
   assert.deepEqual(Buffer.from(FS.readFile('/user/Databases/Yours/club.dat')), Buffer.from((files.files ?? files)['club.dat']));
+  // Another file opened while it is copied stays open; the set is there.
+  const late = more.makeSet('Late');
+  await more.openSet('Yours');
+  await late;
+  assert.deepEqual([did.at(-1), more.name], [['Late', 'made'], 'Yours']);
+  assert.equal(more.said().text, 'Late is ready: open it from the start of Squad Hub.');
+  more.close();
   more.removeSet('Yours');
   assert.deepEqual(did.at(-1), ['Yours', 'deleted']);
   assert.throws(() => FS.readFile('/user/Databases/Yours/club.dat'));

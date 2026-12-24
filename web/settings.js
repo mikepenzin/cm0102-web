@@ -17,6 +17,7 @@
 // game's own Options box, Rules tab. The engine offers it only when the page opens it (rt_web_rules_this_game, sent at
 // each applyLocks: a restarted engine starts locked); Options shows its row with the badge, or the locked line.
 import { openModal } from './modal.js';
+import { infoRedrawn, infoTag } from './info.js';
 import { onLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,8 +25,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // [option, label, note, choices, feature, open, info]: choices null is On / Off; feature: the option's own key in features.js
 // (every new option has one: it is Club Legends' first, as any new feature); open: for an option that gained choices,
-// how many of them stay open while the feature is locked (the rest show the locked line under them); info: lines an
-// info tag (ⓘ after the choice) opens under the row, in plain words. The labels and
+// how many of them stay open while the feature is locked (the rest show the locked line under them); info: the lines
+// of an ⓘ after the choice (info.js), in plain words. The labels and
 // notes as the game's box has them.
 const RULES_THIS_GAME = 'rules-this-game';
 // Read by the engine at its start alone: after a choice their own note stays.
@@ -43,6 +44,12 @@ const GROUPS = () => [
     ['foreign_colours', t('Foreign colours'), ''],
     ['match_columns', t('Match columns'), t('When the tactics or match screen opens next')],
     ['attribute_groups', t('Attribute groups'), t('When a profile opens next')],
+    // These four, and the nine of Squads without a key, were in the game's box alone until 24 December 2026 (a player looked for Goal
+    // difference here). Everyone has them there, so no early access (the orchestrator, 24 December 2026).
+    ['side_bar_text', t('Side bar text'), t('In widescreen only; when a screen opens next'), [['normal', t('Normal')], ['large', t('Large')]]],
+    ['rating_colours', t('Rating colours'), t('The match ratings, from red to green; when the match screen opens next')],
+    ['card_icons', t('Card icons'), t('Yellow and red cards in Player Ratings; when the match screen opens next'), [['normal', t('Normal')], ['small', t('Small')]]],
+    ['assist_icons', t('Assist icons'), t('An A for each assist in Player Ratings; when the match screen opens next')],
   ]],
   [t('Game'), [
     ['space_to_continue', t('Space to continue'), ''],
@@ -70,14 +77,28 @@ const GROUPS = () => [
     ['quick_result_button', t('Quick Result button'), t('On the match screen before kick off; when it opens next'), null,
       'quick-result-button'],
     // The game's own Auto Save writes "<name> (auto).sav" (src/recomp_rt/win/auto_save.c); how often is set in the game.
-    ['auto_save_own_file', t('Auto Save keeps its own file'), t('Your own save stays as you saved it. The file needs the room of one more save and stays only in this browser. In the game, Game Options, Game Settings, Auto Save sets how often.'), null, 'auto-save-own-file'],
+    ['auto_save_own_file', t('Auto Save keeps its own file'), t('Auto Save writes a second file, and your own save stays as you saved it.'), null, 'auto-save-own-file', undefined,
+      // A player asked what it is, and whether on or off is best (24 December 2026).
+      [t("Auto Save is the game's own: it saves your career by itself, from every week to every year. It does nothing until you choose how often in the game: Game Options, Game Settings, Auto Save."),
+        t('Off: Auto Save saves over your own save.'),
+        t('On: Auto Save writes a second file, "<name> (auto)", and your own save stays as you saved it.'),
+        t('On is the safer choice: you can always go back to your own save. The second file needs the room of one more save. It stays in this browser and does not go to your account.')]],
     // The match screen and a past match's screen (src/recomp_rt/win/scoreboard.c).
     ['middle_scores', t('Scores in the middle'), t('When a match screen opens next'), null, 'middle-scores'],
     // The tactics screen's View menu: the positions in every entry (src/recomp_rt/win/columns.c).
     ['tactics_positions', t('Positions in tactics'), t('In every view of the tactics screen; when it opens next'), null, 'tactics-positions'],
   ]],
   [t('Squads'), [
+    ['goal_difference', t('Goal difference'), t('A GD column in the league tables; when a table opens next')],
+    ['star_players', t('Star players'), t('A star beside the best three of a squad list')],
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
+    ['position_colours', t('Position colours'), t('In your squad list and on the names of Best XI')],
+    ['key_attributes', t('Key attributes'), t("The attributes that matter most for the player's position, on his profile")],
+    ['clean_sheets', t('Clean sheets'), t('In the statistics of goalkeepers; counts from now on')],
+    ['scout_rating', t('Last scout rating'), t("The stars of the last scout report, on the player's profile; kept from now on")],
+    ['plan_injured', t('Plan with injured'), t('Best XI counts injured players as fit')],
+    ['hide_grey', t('Hide unavailable'), t('Best XI leaves out players who cannot play')],
+    ['squad_columns', t('Squad columns'), t('In widescreen only; when a squad opens next'), [['two', t('Two')], ['three', t('Three')]]],
     ['uncapped_attributes', t('Attributes above 20'), t('When a profile opens next'), null, 'uncapped-attributes'],
     ['school_wonderkids', t('School: wonderkids only'), t('Find, Player: type School'), null, 'school-wonderkids'],
     ['any_club_finances', t("Any club's finances"), t('When a club screen opens next'), null, 'any-club-finances'],
@@ -162,6 +183,11 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
   const tabs = [...document.querySelectorAll('#settings-tabs [role="tab"]')];
   const visibleTabs = () => tabs.filter((b) => b.dataset.tab !== 'account');
   const show = (name) => {
+    clearFind();
+    choose(name);
+    if (name === 'options' || name === 'patches') { held.clear(); drawGame(); } else { findRow.hidden = true; if (name === 'backgrounds') onBackgrounds(); else onAccount(); }
+  };
+  const choose = (name) => {
     dialog.dataset.view = name === 'account' ? 'account' : 'settings';
     dialog.setAttribute('aria-labelledby', name === 'account' ? 'account-title-account' : 'account-title');
     for (const b of tabs) {
@@ -171,8 +197,6 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       $(b.getAttribute('aria-controls')).hidden = !on;
       if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });   // a phone: the chosen tab in view
     }
-    if (name === 'options' || name === 'patches') { held.clear(); drawGame(); } else if (name === 'backgrounds') onBackgrounds();
-    else onAccount();
   };
   for (const b of tabs) b.onclick = () => show(b.dataset.tab);
   // Left and Right between the tabs: from a tab (it takes the focus) and from the dialog itself, which has the focus when it
@@ -228,15 +252,55 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       }
     }
   }
+  // Whether the game's Auto Save is off (Game Settings: Never): bit 0x2000 of the option word at 4 in game.cfg (read at 0x7616ae),
+  // which the game writes on Ok of Game Settings (tried with the game: Every Week sets it, Never clears it). null: not known.
+  function autoSaveOff() {
+    try {
+      const b = module().FS.readFile('/user/game.cfg');
+      return b.length < 8 ? null : (b[5] & 0x20) === 0;
+    } catch { return null; }
+  }
+  // The search over Options and Patches: every word in a row's label or note, or in the option's English name (the game's box
+  // is in English in every language). For everyone from the start, no early access: it only finds what is there (the orchestrator,
+  // 24 December 2026).
+  const find = $('settings-find'), findRow = $('settings-find-row');
+  const plain = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const asked = () => plain(find.value).split(/\s+/).filter(Boolean);
+  const has = (text) => { const p = plain(text); return asked().every((w) => p.includes(w)); };
+  let foundFrom = null;                            // the tab the search began on
+  // The page's own settings (Language, Colours, Statistics …) are found as well; what a search leaves out is hidden by its class.
+  const PAGE_ROWS = ['#settings-options > .lang-row', '#pinch-option', '#help-colours', '#snow-option', '#help-stats'].map((q) => document.querySelector(q)).filter(Boolean);
+  function markPageRows() {
+    const on = asked().length > 0;
+    $('settings-options').classList.toggle('finding', on);
+    for (const el of PAGE_ROWS) el.classList.toggle('found', on && has(el.querySelector('label, h3').textContent));
+  }
+  function clearFind() { find.value = ''; foundFrom = null; markPageRows(); }
+  find.addEventListener('input', () => {
+    gameBox.innerHTML = patchBox.innerHTML = '';
+    infoRedrawn();                                 // an open ⓘ closes: its row may move, or go
+    if (asked().length) {
+      if (foundFrom === null) foundFrom = tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.tab ?? 'options';
+      if ($('settings-options').hidden) choose('options');
+      markPageRows();
+      drawGame();
+    } else if (foundFrom !== null) { const back = foundFrom; clearFind(); choose(back); drawGame(); }
+  });
+  // Escape empties the search first; the next one closes Settings, as ever.
+  onPageKey?.((e) => {
+    if (e.key !== 'Escape' || e.target !== find || !find.value) return;
+    e.preventDefault();
+    find.value = '';
+    find.dispatchEvent(new Event('input'));
+  });
   // Options (the game's, in its groups) and Patches (the options this site added, one list), both from the engine.
-  const drawGame = () => { applyLocks(); drawRows(gameBox, false); drawRows(patchBox, true); };
-  // An info tag (the seventh field of GROUPS): a button after the choice that opens its lines under the row; open stays
-  // open over a redraw (a change, the language).
-  const infoOpen = new Set();
-  const infoTag = (id) => `<button type="button" class="info-tag" data-info="${id}" aria-controls="info-${id}" aria-expanded="${infoOpen.has(id)}"
-    aria-label="${esc(t('What each choice does'))}" title="${esc(t('What each choice does'))}">ⓘ</button>`;
-  const infoText = (id, lines) => `<div class="small info-text" id="info-${id}" data-info-text="${id}"${infoOpen.has(id) ? '' : ' hidden'}>${
-    lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`;
+  const drawGame = () => {
+    applyLocks();
+    findRow.hidden = !engine() || accessOf().state === 'locked';
+    if (asked().length) { patchBox.innerHTML = ''; drawRows(gameBox, null); } else { drawRows(gameBox, false); drawRows(patchBox, true); }
+    infoRedrawn();
+  };
+  // patches: the rows of Patches, those of Options, or null, the found ones of both.
   function drawRows(box, patches) {
     const a = accessOf();
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
@@ -249,8 +313,14 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     const v = values(M);
     // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
     const had = box.contains(document.activeElement) ? document.activeElement.dataset.option : null;
-    box.innerHTML = badge + GROUPS().map(([group, all]) => [group, all.filter((r) => Boolean(r[4]) === patches && r[0] in v)]).filter(([, rows]) => rows.length)
-      .map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature, open, info]) => {
+    const finding = patches === null;
+    const wanted = (r) => (finding ? has(`${r[1]} ${r[2]} ${r[0].replaceAll('_', ' ')}`) : Boolean(r[4]) === patches);
+    const groups = GROUPS().map(([group, all]) => [group, all.filter((r) => r[0] in v && wanted(r))]).filter(([, rows]) => rows.length);
+    if (finding && !groups.length && !PAGE_ROWS.some((el) => !el.hidden && el.classList.contains('found'))) {
+      box.innerHTML = `<p class="small" role="status">${esc(t('No option found. Try one word of its name.'))}</p>`;
+      return;
+    }
+    box.innerHTML = badge + groups.map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature, open, info]) => {
       const own = feature ? accessOf(feature) : OPEN;
       const part = own.state === 'locked' && open > 0;                  // the open choices, the locked line under them
       if (own.state === 'locked' && !part) return `<p class="row lang-row"><span>${esc(label)}</span></p>${own.locked}`;
@@ -260,10 +330,12 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       // A rule of a new game keeps its own note after a choice: it is the next new game that takes it.
       const rule = group === t('Rules of a new game') || id === 'squad_size_limit';
       const hint = held.has(id) && !rule && !AT_START.has(id) ? t('Applies when the game next waits for you') : note;
+      const off = id === 'auto_save_own_file' && now === 'on' && autoSaveOff() === true
+        ? `<p class="small" id="auto-save-off"><b>${esc(t("The game's Auto Save is off, so there is no second file yet. In the game: Game Options, Game Settings, Auto Save."))}</b></p>` : '';
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
-        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${info ? infoText(id, info) : ''}${part ? own.locked : ''}`;
+        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id, t('What each choice does'), info) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${off}${part ? own.locked : ''}`;
     }).join('')}`).join('');
-    if (!patches) box.insertAdjacentHTML('beforeend', rulesRow());
+    if (patches === false || (finding && has(`${t('Rules')} ${t('Rules of the game in play')} rules of the game in play`))) box.insertAdjacentHTML('beforeend', rulesRow());
     if (had) box.querySelector(`select[data-option="${had}"]`)?.focus();
   }
   // The rules of the game in play: where to change them, with the badge; the locked line in place of the words.
@@ -274,14 +346,6 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     return `<div data-feature="${RULES_THIS_GAME}">${head}<p class="small">${esc(t("Six rules can change for the game you play, in the game's Options box, Rules tab."))}</p></div>`;
   }
   for (const box of boxes) box.addEventListener('click', (e) => {                // the locked line (early.js)
-    const tag = e.target.closest('button.info-tag');
-    if (tag) {                                                                    // the info tag: open or shut its text
-      const id = tag.dataset.info, text = box.querySelector(`[data-info-text="${id}"]`);
-      if (infoOpen.has(id)) infoOpen.delete(id); else infoOpen.add(id);
-      if (text) text.hidden = !infoOpen.has(id);
-      tag.setAttribute('aria-expanded', String(infoOpen.has(id)));
-      return;
-    }
     if (e.target.closest('[data-early-signin]')) show('account');
     else if (e.target.closest('.early-join')) joining();
   });
@@ -295,7 +359,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     if (taken) { held.add(s.dataset.option); onOption(s.dataset.option, s.value); }   // kept for the player at once (gameoptions.js)
     drawGame();
   });
-  onLanguage(() => { if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); });
+  onLanguage(() => { markPageRows(); if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); });
 
   return {
     show,

@@ -11,6 +11,12 @@
     for (const part of p.split('/').filter(Boolean)) { cur += `/${part}`; dirs.add(cur); }
   };
   const enoent = (p) => Object.assign(new Error(`ENOENT ${p}`), { errno: 44 });
+  // This folder is stored nowhere, so each visit's saves are gone at the next one, and the page would say that the browser
+  // deleted them (gonesaves.js). Its list is left out, unless the check is about it (window.__noteSaves).
+  if (!window.__noteSaves) {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (k, v) { if (k !== 'cm0102-saves-here') setItem.call(this, k, v); };
+  }
   window.__syncs = { load: 0, store: 0, opened: 0 };
   M.FS = {
     mkdirTree,
@@ -80,8 +86,8 @@
             mkdirTree(path.slice(0, path.lastIndexOf('/')));
             files.set(path, { data: new Uint8Array(size), size, own: false, mtime: new Date() });
           }
-          // window.__seedSettings: a settings.txt where the player turned Save backups on again after the page's turn.
-          if (window.__seedSettings) files.set('/user/settings.txt', { data: '# The browser turned save_backups off once (older copies took the browser\'s storage).\nsave_backups = on\n', size: 120, own: false, mtime: new Date() });
+          // window.__seedSettings: a settings.txt where the player turned Save backups on again after the page's turn. A text: these lines with it.
+          if (window.__seedSettings) files.set('/user/settings.txt', { data: '# The browser turned save_backups off once (older copies took the browser\'s storage).\nsave_backups = on\n' + (typeof window.__seedSettings === 'string' ? window.__seedSettings : ''), size: 120, own: false, mtime: new Date() });
           window.__syncLog.push('read done'); cb(null);
         }, window.__slowRead ?? 5));
         return;
@@ -190,7 +196,9 @@
   window.__options = { display: 'widescreen', text_size: 'normal', sharp_picture: 'on', sound: 'on', attribute_colours: 'bosman', condition_colours: 'on',
     foreign_colours: 'on', match_columns: 'on', attribute_groups: 'on', space_to_continue: 'on', shortcuts: 'on', clickable_names: 'on',
     squad_views: 'on', full_player_search: 'off', faster_days: 'on', save_backups: 'on', changing_rules: 'on', online_play: 'on',
-    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', auto_save_own_file: 'off', marking_limit: 'off', manager_potential_200: 'off', restricted_tactics: 'off', loans_end_any_time: 'off', no_foreign_limits_in: 'off', basque_clubs_any_player: 'off', bigger_national_squads: 'off', european_squad_30: 'off', load_all_players: 'off', substitutes: 'off', remember_window: 'on', save_folder: '', compare_without_asking: 'off', attribute_display: 'numbers', clear_future_line: 'off', more_offer_amounts: 'off', tactics_positions: 'off', middle_scores: 'off', no_price_complaints: 'off', any_squad_status: 'off', facilities_number: 'off' };
+    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', auto_save_own_file: 'off', marking_limit: 'off', manager_potential_200: 'off', restricted_tactics: 'off', loans_end_any_time: 'off', no_foreign_limits_in: 'off', basque_clubs_any_player: 'off', bigger_national_squads: 'off', european_squad_30: 'off', load_all_players: 'off', substitutes: 'off', remember_window: 'on', save_folder: '', compare_without_asking: 'off', attribute_display: 'numbers', clear_future_line: 'off', more_offer_amounts: 'off', tactics_positions: 'off', middle_scores: 'off', no_price_complaints: 'off',
+    side_bar_text: 'normal', rating_colours: 'off', card_icons: 'normal', assist_icons: 'off', star_players: 'off', position_colours: 'off', key_attributes: 'off', clean_sheets: 'off',
+    scout_rating: 'off', plan_injured: 'off', hide_grey: 'off', squad_columns: 'two', goal_difference: 'off', any_squad_status: 'off', facilities_number: 'off' };
   M.ccall = (name, ret, types, args) => {
     if (name === 'rt_web_type') window.__typed.push(['type', args[0]]);
     else if (name === 'rt_web_key') window.__typed.push(['key', args[0]]);

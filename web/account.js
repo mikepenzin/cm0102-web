@@ -750,6 +750,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       if (e.removed) return 'here';
       return e.size === file.size && e.mtime === +file.mtime ? 'cloud' : 'waiting';
     },
+    stays: (file) => staysHere(file),              // a file of the game's Auto Save, never sent
     // The saves of the user folder whose last version is not in the cloud yet (on its way, waiting its time, or waiting
     // for the next sync): the bar says so (loader.js), so a player does not go on with an older copy elsewhere.
     // With the cloud full, a save never in it cannot go (the page said so): only new versions of saves it holds count.
@@ -1235,10 +1236,11 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
       await refresh();
       return true;
     },
-    // Changes of the game's options (gameoptions.js), merged into the account's (cloud.mjs setOptions): true when taken.
-    async setOptions(changes) {
+    // Changes of the game's options (gameoptions.js), merged into the account's (cloud.mjs setOptions): true when taken. fill: only where
+    // the account has nothing.
+    async setOptions(changes, fill = {}) {
       const r = await fetch('/api/account/options', { method: 'POST', credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ changes }) }).catch(() => null);
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ changes, fill }) }).catch(() => null);
       if (!r?.ok) return false;
       // The account's copy, in place: no account change for the rest of the page (Squad Hub would redraw).
       const kept = await r.json().catch(() => null);

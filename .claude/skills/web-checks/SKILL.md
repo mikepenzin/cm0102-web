@@ -7,7 +7,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -20,6 +20,9 @@ lines and the last line ("… check: all ok").
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
 | setsync-check.cjs | ~40 s | datasets.js createSetSync: a tab closed before a data set is stored, a set changed on two devices |
 | smalldisk-check.cjs | ~40 s | the cloud's save where a real, small disk is full (root or sudo; mounts its own): account.js downInstead, saves.js outOfRoom, vault.js canBeRoom. A stand-in that says QuotaExceededError hides what Chromium really says |
+| gonesaves-check.mjs | ~1 min | gonesaves.js, the card for saves the browser deleted, keepAsk in Saved games |
+| info-check.mjs `[folder] [code]` | ~1 min | info.js (the ⓘ), what Saved games explains behind it (saves.js savesInfo, savesRisk, markInfo); in a folder: its pictures, in a language |
+| lowdisk-check.cjs | ~7 min | notkept.js keepAsk and gonesaves.js against Chromium's own clean-up on a low disk (root or sudo; mounts its own; not in CI). Only the whole Chromium (`channel: 'chromium'`) keeps its promise; the headless shell does not |
 | vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
@@ -56,7 +59,7 @@ lines and the last line ("… check: all ok").
 | hub-look-check.mjs | ~3 min | how Squad Hub fits its words in every language (`.ed-head`, `.ed-grid`, what is beside a list), on two phones and a laptop; the same build first |
 | unavailable-check.mjs | ~25 s | Squad Hub's tab Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts); the same build first |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill); with the Angular tab of Squad Hub: build first, `node web/build-app.mjs --check` |
-| screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label |
+| screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label; build first: `node web/build-app.mjs --check` |
 
 The Angular screens' component tests: `npx ng test` in `web/app` (after a build, which installs). Tests of the build's output:
 `node web/test/app-build.mjs --again`; their size against the budget: `node web/test/app-size.mjs`. For a new or changed screen also

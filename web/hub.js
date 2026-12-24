@@ -211,6 +211,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     const set = typed.trim(), taken = new Set(sets().map((x) => x.toLowerCase()));
     if (dataSetNameProblem(set, taken)) { say(() => dataSetNameProblem(set, taken), true); return; }
     say(() => t('Copying the game\'s database…'));
+    const was = opening;
     await later();
     try {
       const have = new Map(FS.readdir(gameData).map((f) => [f.toLowerCase(), f]));
@@ -222,6 +223,8 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
       sync();
       log(`page: data set ${set} made from the game's data`);
       onSetChange(set, 'made');
+      // The player opened another file meanwhile: it stays, with what they changed in it.
+      if (opening !== was) { say(() => t('{name} is ready: open it from the start of Squad Hub.', { name: set })); return; }
       await onOpen('set', set);
       say(() => t('{name} is ready. Change players or add new ones, then save it.', { name: set }));
     } catch (e) {

@@ -334,9 +334,9 @@ the download is itself the try of the room the save needs. One that names room c
 blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
 `UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
 small record (the vault's `canBeRoom`). There is no try with a file of
-its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then started an empty
-storage, without any save. The download itself can meet that too, by chance, and with 0 bytes left it is certain
-(Chromium's own, on the page before this as well). A save
+its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then looked at once for storage
+to delete, this site's too ("Saves the browser deleted", below). The download itself can meet that too, by chance, and with 0
+bytes left it is certain, unless the browser gave its promise (Chromium's own, on the page before this as well). A save
 played on from the older one (no connection at the start) goes up with `over`, so the server keeps the cloud's 30
 days (C295). A save
 that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
@@ -373,6 +373,55 @@ account's texts (Sign out, Delete account, a save too large for the cloud), Clou
 write of the user folder is told of the settings and tactics (C410). At the start `storageOpens` opens a database of its own once: a
 refusal gives the warning in the start box, and nothing there says that the saves stay. Tests: `test/notkept.test.js`,
 `test/notkept-check.mjs`.
+
+**Saves the browser deleted (`gonesaves.js`).** A player wrote "why do I lose my saved game every time". Chromium deletes the
+whole storage of a site by itself when the disk is low. Its source (`storage/browser/quota`, read on 24 December 2026): it wants
+2 GB free, or a tenth of the disk where that is less; below that, and when all sites together hold at least half of what is
+missing, it deletes sites, the longest unused first, until it has enough. It looks 5 minutes after the browser starts, then every
+30 minutes, and at once after a write or an open that met a full disk. A site that it gave its promise to (`navigator.storage.persist`) is
+left out. Measured in the whole Chromium 159 on a disk of 1 GB with 40 MB free: the page open and nothing written, all of the
+site's IndexedDB, storage buckets, OPFS and Cache API gone after 301 seconds, localStorage and cookies left; with the promise, nothing gone.
+The page learns nothing before it: `estimate()` gives the same quota on an empty disk and a full one. Nor is there a second
+copy to make in the browser: it goes too.
+
+- *The promise* (`notkept.js` `keepAsk`). Chromium gives it without a question to a site that is installed, or among the player's
+  10 most important: used a lot, with notifications allowed, or bookmarked (with more than 5 bookmarks, only the 5 most used of
+  them count). It was asked once a visit, at the start, when a new player gets a no. Now it is asked again after a save (at most
+  every 10 minutes), a sign-in, an install and when the player is back on the tab. A no does no harm: after 60 of them a bookmark still
+  got the yes. Firefox asks the player, so it is still asked once a visit, at the first save.
+- *Saved games* says behind its ⓘ how to get the promise, in Chromium, while it is not given. While Saved games is open the
+  promise is asked every 3 seconds, so a bookmark or an install is seen at once.
+- *The list.* `createSavesNote` keeps the saves of this browser (name, size, time, whether the cloud has it) in localStorage
+  (`cm0102-saves-here`). It never leaves the browser: not in the log, a report, the statistics or a move to another address.
+  At the start, before the start box (the game's files go too, so the page took such a player for a new one), `storageNow`
+  asks the storage which saves it has. None, and the list has some: the card says that the browser deleted them, which
+  the cloud still has, which are gone, and how to keep the next ones, until the player closes it or the save is here again (C361). One
+  database that does not open is no answer, not an empty one (C362). In the open page the vault's round sees that its records are
+  gone (`onLost`): the card comes at once and says to save in the game now. A file still in memory is stored again; where that fails it is
+  only in this tab, so it gets the card with the download (C363).
+- *A full disk.* With no room at all Chromium does not open the storage, though the saves may well be there. The card and Saved games then
+  say so, instead of an empty list, and the list stays as it is.
+
+Other browsers, from their own pages only (not measured): Edge is Chromium, and nothing was found on rules of its own. Firefox
+deletes the least recently used sites when its limit for all sites is met, and keeps the ones the player allowed
+(developer.mozilla.org, Storage quotas and eviction criteria). Safari leaves out a site with an open page or in persistent mode, and deletes a site's
+storage after 7 days of use without a visit, not for a page on the home screen. The line on installing and bookmarks is not shown in Firefox and Safari.
+Tests: `test/gonesaves.test.js`, `test/notkept.test.js`, `test/gonesaves-check.mjs`, `test/vault-keep-check.cjs`, and what Chromium itself
+does, `test/lowdisk-check.cjs` (7 minutes, not in CI).
+
+**The info button (`info.js`; the owner, 24 December 2026).** One ⓘ for the whole page: only the icon, named for a screen reader, which has the
+lines as the button's description. A mouse over it, the keyboard's focus or a tap opens its lines in a bubble; a press keeps it open; a second press, a
+press outside, Escape (the window stays) or the window closing shuts it. The bubble is one element, moved into the open window and
+fixed over it, so no scroll box cuts it off; on a phone too small for it, it scrolls. `infoTag(id, label, lines)` gives the HTML;
+a list that is drawn again calls `infoRedrawn()`, and an open bubble goes on at the new button. Settings has it (GROUPS, the
+seventh field; its lines opened under the row before; a new search there closes an open bubble), and Saved games: beside the title, for the tab Saves, and at a mark of the Cloud column that does not
+say it all (`markInfo`: Only here, Not yet, Goes up soon).
+
+Above the list of Saved games one short sentence is left (`savesRisk`, `saves.js`): that the browser can delete the saves, and to
+download the ones to keep. The rest is behind the ⓘ (`savesInfo`), each line only while it is true for this player: where the saves are and
+what goes to the cloud, what deletes them (the disk while the browser gave no promise, Safari's 7 days in Safari), what helps, what
+the (auto) files and the older copies are, where there are some. Help keeps the whole text for everyone (`storageWarning`).
+Tests: `test/info.test.js`, `test/info-check.mjs`; in Settings `test/settings-check.mjs`.
 
 **Without the vault: the save being written (`midsave.js`).** Browsers without the vault (an engine that could not be
 hooked, Chromium before 137, `?vault=0`) keep the saves in the user folder, which the page writes whole to IndexedDB every
@@ -439,6 +488,9 @@ keeps the last version until the new one is stored, as of any save (`vault.js` p
 one step, so a crash or a full disk leaves the last auto save whole. Loaded, it is the career again: Save Game offers the
 career's own name. Delete of the career's save names its auto
 file and offers it with a tick, off by default (`askDelete`, `saves.js`); a save with no auto file has the browser's own question, as before.
+The option's row in Settings has an info tag (what Auto Save is, off, on). On while the game's own Auto Save is Never, it says so
+(`autoSaveOff`, `settings.js`): bit 0x2000 of the option word at offset 4 of `/user/game.cfg`, which the game reads at 0x7616ae and
+writes on Ok of Game Settings (tried with the game: Every Week sets it, Never clears it).
 
 Saved games says what the saves and older copies take and what the browser allows more (`spaceState` in `saves.js`,
 `navigator.storage.estimate`; a nearly full disk can still refuse what the browser allows). When that is less than two
@@ -1341,7 +1393,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
-| `install-app` | Help, As an app, and a phone's browser tip: Install the game (the browser's own question, or the steps of this browser, an Angular screen); the icon's shortcuts Continue, Online and Saved games; on a computer a double click on a .sav opens it with the app | CI | `test/install-check.mjs` ("on a phone the browser tip has Install the game with the badge, and its text as before", "Help has the button under As an app, with the badge", "one press opens the browser's own question, and no steps", "Continue asks first, with the last save's name, and loads nothing by itself", "Saved games: the link Install the game under the 7 days' warning, in Safari on an iPhone"). **Before the main-site deploy the owner decides:** the manifest is one for all, so the three shortcuts and the install window's pictures reach everyone with the app at once, not Club Legends first (before the day a shortcut opens Help at the locked line) |
+| `install-app` | Help, As an app, and a phone's browser tip: Install the game (the browser's own question, or the steps of this browser, an Angular screen); the icon's shortcuts Continue, Online and Saved games; on a computer a double click on a .sav opens it with the app | CI | `test/install-check.mjs` ("on a phone the browser tip has Install the game with the badge, and its text as before", "Help has the button under As an app, with the badge", "one press opens the browser's own question, and no steps", "Continue asks first, with the last save's name, and loads nothing by itself", "Saved games: the link Install the game under the warning, in Safari on an iPhone, whose 7 days the info button names"). **Before the main-site deploy the owner decides:** the manifest is one for all, so the three shortcuts and the install window's pictures reach everyone with the app at once, not Club Legends first (before the day a shortcut opens Help at the locked line) |
 | `online-plain-pc` | Online, Host a game: "Friends on the PC game may join", the same rules | CI | `test/online-check.mjs` ("a Club Legend: the option for friends on the PC game, no longer marked untested") |
 | `online-pc-address` | Online, Host a game, under "Friends on the PC game may join" (ticked): what the PC friend does with no download (open the link or type the code, Join from the PC game, then the relay's address in Join Network Game), with the badge while early; the locked line for a host below Club Legend; nothing where the relay names no address. A friend's invite card: Join from the PC game first (the game password, then the address to type; the button stays for another try, and once the arming's 10 minutes are over the card says so), CM01/02.app Link after it | CI | `test/online-check.mjs` ("PC by address, a Club Legend: what the friend types (the address, the code) with the Early access badge", "PC by address, a member while early: its locked line, no address", "PC by address, open: a member sees the line with no badge", "the friend's card: Join from the PC game, before Link", "the friend's card: armed, it says what to type in the game within 10 minutes (the relay's armSeconds)", "the friend's card: another try arms again with the same password, no new link", "the friend's card: once the arming's time is over, it says so and offers Join from the PC game again", "the friend's card: a relay set to 180 s, the card says 3 minutes"); `test/onlinepc.test.js`, `test/onlinepage.test.js`, `tests/online/pc_e2e.mjs` |
 | `online-reload-pause` | Online, Host a game while the game is open: "If this page reloads or closes, the game waits 5 minutes for you…" with the badge while early (below Club Legend: the locked line, and "closing it ends the game for them"); the "Resume your online game" box on the page after a reload | CI | `test/online-check.mjs` ("reload pause, a Club Legend hosting", "reload pause, a member hosting before the day", "reload pause, open to everyone", "reload pause, the page after a reload", "reload pause, a member before the day: no Resume box") |
@@ -2194,6 +2246,13 @@ Options has two groups:
   through `options_screen_apply`, the box's own apply: settings.txt is written by `options_set` exactly as a click in
   the box writes it. The row says "Applies when the game next waits for you" until Settings opens again.
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
+  Every option of that box a browser has a use for has a row here (`test/gameoptions.test.js` compares the two), also the thirteen that were in the box alone
+  until 24 December 2026 (Goal difference, Star players, Side bar text and the rest); everyone's, as in the box.
+
+**Find an option** (`#settings-find`): one field above Options and Patches while the game runs. Typing shows the rows of both tabs that have
+every word in the label, the note or the option's English name, under their groups, and the page's own settings by their label; accents
+and capitals do not count. Empty again, or Escape, the tab it began on is back. Everyone's from the
+start: it only finds what is there.
 
 **Rules of the game in play** (features.js `rules-this-game`, Club Legends first; the owner's decision of 14 December
 2026): Options ends with a Rules row that says where six rule options can change for the game in play (the game's own
@@ -2233,14 +2292,21 @@ of account, and the engine makes the change when the game next waits for the pla
 
 **The choices follow the player** (`gameoptions.js`): a change in Settings, or in the game's own Options box (the page
 sees settings.txt change, every 2 s), is kept in the account when signed in and in this browser's localStorage (`cm0102-game-options`) when not. Signed in,
-the page sends only the options that changed (`POST /api/account/options { changes }`); the server merges them into the
+the page sends only the options that changed (`POST /api/account/options { changes, fill }`); the server merges them into the
 account record's `options` (`/api/me` says `user.options`), one read-change-write at a time per account
 (`cloud.mjs changeRecord`, which the statistics answer uses too), so two quick changes both stay. A change the server
 did not take waits in that account's queue in this browser (`cm0102-game-options-pending:<email>`): the next start
 counts it (over the account's) and sends it again. (Two server machines writing one account at the same instant are not
 ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
-other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
+other lines stay), so a reload or another device of the account starts the game with them. The running game goes on as it started, and Settings
+shows what it does; what another device chose counts at the next start. **Only what the player changed here is sent**: the lines of
+settings.txt that differ from before, a line that was not there against the engine's default (`changed`; `DEFAULTS`), never the
+whole file, or this device's old values would go over a newer choice of another one. What a browser has from before (other than a default,
+and kept nowhere yet) is taken over at the start (`start`), and the browser's signed-out choices go to an account with none: both as
+`fill`, which the server uses only where the account has nothing. A start without an answer of the server takes nothing over: signed in or out is not known then. What a player changes while signed out goes to the account that signs in in the same tab,
+over an older value there (`changed`, `signedIn`). The main site and the preview share the accounts, so the server leaves options it does not
+know in the record (`storedOptions`); a server from before 24 December 2026 drops them at a write, and the next start in a browser that has them puts them back. Only the Settings rows go
 (`KEPT_OPTIONS`); Display mode, Text size and Load every player stay with the device. A signed-in account with none yet starts from the browser's.
 
 **Load every player** (`load_all_players`, group Rules of a new game; everyone's: the game's own Options box has it, Rules tab).
@@ -2261,7 +2327,8 @@ line on what Maximum gives and costs. A change of a value changes Help's Missing
 Maximum: `docs/research/2026-12-24-first-start-database.md`. Checks: `test/firstsize.test.js`, `test/settings-check.mjs`, and with the
 game `tests/smoke/first_database_run.py`.
 
-`test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
+`test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine, and on a computer and at a phone's
+width the search, a change in the game's box that shows here and is kept, and Auto Save's row.
 
 ## Backgrounds
 
@@ -3598,6 +3665,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
+- `NODE_PATH=$(npm root -g) node web/test/gonesaves-check.mjs [folder]`: the saves that the browser deleted: the card at the next visit
+  and in the open page, a full disk that keeps the storage shut, how to keep the saves behind the ⓘ of Saved games. In a folder: its pictures.
+- `NODE_PATH=$(npm root -g) node web/test/info-check.mjs [folder] [language]`: the ⓘ with a mouse, the keyboard and a finger, on a computer, a small
+  phone both ways up and with Cloud Saves, and what Saved games says behind it. In a folder: its pictures, in a language.
+- `NODE_PATH=$(npm root -g) node web/test/lowdisk-check.cjs`: what Chromium itself deletes on a disk that runs low, with and without a
+  bookmark, and what the next visit says. Linux, root or sudo; about 7 minutes; not in CI.
 - `NODE_PATH=$(npm root -g) node web/test/notkept-check.mjs [folder]`: a save the browser does not keep, with Chromium's own
   setting that blocks a site's data (the whole Chromium, `channel: 'chromium'`: the headless shell ignores the setting) and
   with a full storage: the start box, the card and its download, Saved games, Restart Game, Cloud Saves, and the start of
@@ -3648,7 +3721,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   and marked "Drawn for this film: not a screenshot of 3.9.68". `online-host`, `online-join` or `online-pc` as the last
   argument make one film (`online-pc` alone plays no game and shows the glossary's example code). Each run takes about
   15 minutes (the renders most of it).
-- `NODE_PATH=$(npm root -g) node web/test/screens.mjs <folder> [code]`: every screen of the page on a laptop
+- `NODE_PATH=$(npm root -g) node web/test/screens.mjs <folder> [code]` (after `node web/build-app.mjs --check`): every screen of the page on a laptop
   (1280x800), a phone (an iPhone 13) and a phone held sideways, for a review of the look: the start, the tour, the bar
   over the game, Saved games and its three tabs, Squad Hub (a save, its Scout, a player, its start), the account, Help,
   Send to the developer, the legal pages and the admin page. With a language code, the page in it. It fails when a

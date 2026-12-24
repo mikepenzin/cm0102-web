@@ -3,10 +3,13 @@
 // developer, the tour, the legal pages and the admin page. The stand-in site (demo-site.mjs). With a language
 // (web/README.md, "Languages"), the page in it; and on every screen of the page, a label, tab, dialog button or the
 // tour card whose text is cut or that leaves the window is listed, and the run fails.
+// Build the Angular screens first (Squad Hub's tabs): node web/build-app.mjs --check
 // NODE_PATH=$(npm root -g) node web/test/screens.mjs <folder> [de]  → <folder>/<laptop|phone|sideways>-NN-<screen>.png
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { appIn } from '../server.mjs';
 import { fakeSaveGame } from './fakes.mjs';
 import { startDemoSite } from './demo-site.mjs';
 
@@ -14,10 +17,12 @@ const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const OUT = resolve(process.argv[2] ?? 'screens');
 const LANG = process.argv[3] ?? '';
+const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
+if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
 const TOKEN = 's'.repeat(24);
 // A lobby (online play), so the bar has its Online button and the Online panel is shot; its answers are played below.
-const site = await startDemoSite({ adminToken: TOKEN, online: 'https://online.example.com' });
+const site = await startDemoSite({ appDir, adminToken: TOKEN, online: 'https://online.example.com' });
 const { BASE } = site;
 const browser = await chromium.launch();
 // Six players: the Scout of a free player shows 3 and the invitation.

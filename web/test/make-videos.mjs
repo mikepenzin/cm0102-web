@@ -883,7 +883,7 @@ async function settingsVideo(site) {
   await p.waitForSelector('#opt-hidden_attributes');
   await v.say('Patches: the options this site added', 'each new option is Club Legends\' first, then everyone\'s', 3600);
   await v.click('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
-  await v.point('#settings-patches [data-info-text="pause_minor_injury"]');
+  await v.point('#info-bubble');
   await v.say('Pause on injury: Off or the game\'s own warnings, for all', 'Bigger knocks and Every knock: Club Legends first, everyone from 22 December 2026', 5000);
   await v.click('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
   await v.point(locked('#settings-patches', 'Quick Result button'));
