@@ -29,6 +29,12 @@
 
 ### Fix agent answer
 
+Taken, in 98722924. No sync waits for `takeNotesBack()` any more. Its request and the X's (`hideNote`) give up after 15 seconds, and so does the wait for a note still on its way; what did not go stays in `state.unnote` for the next sync.
+
+With it, as it now runs beside a sync: one loop for each name (`takeNoteBack`), a second delete of the same name meanwhile is counted and taken back too, and after `stop()` it writes nothing, so it cannot put an old state over the next sync's file.
+
+Tests (cloudnote.test.js): `=gone` never answered: the start's sync and the one after a save end, the request gives up by itself, and the note goes with a later sync (failed before the fix). Deleted, made again and deleted again during the first request: no note is left (passed before too; it guards the new loop).
+
 ## Small points (no answer needed)
 
 - A hidden note counts among the account's `maxSaves * 4` notes for 90 days, where a note counted for 14. Only an account with very many deleted saves on several devices would come near it, and it then loses a warning, no save.
