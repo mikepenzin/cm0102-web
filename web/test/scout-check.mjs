@@ -384,6 +384,25 @@ try {
     check('a player: saved, the file has his new nation, ambition, wage and listing', m.nation === 1 && m.personality.Ambition === 20
       && m.contract.wage === 75000 && m.contract.listed === true && m.contract.goalBonus === 3000 && m.contract.fee === 5000000 && m.prefs.favClubs.join() === '0,1,-1'
       && (m.contract.grievances & 0x100) !== 0 && m.condition.percent === 100 && m.condition.state === 'exhausted', JSON.stringify([m.nation, m.personality.Ambition, m.contract]));
+    // Another one chosen while a box has the focus (Safari and a screen reader can leave it there): the number typed is never his (C346).
+    {
+      await p.fill('#editor-search', '');
+      await p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length > 1);
+      const box = '#editor-form [data-cf="caps"]', [one, two] = await p.$$eval('#editor-results .ed-row', (b) => b.map((x) => x.dataset.row));
+      const choose = async (row) => { await p.$eval(`#editor-results [data-row="${row}"]`, (b) => b.click()); await p.waitForTimeout(200); };
+      await choose(two);
+      await tab('details');
+      const his = await p.inputValue(box);
+      await choose(one);
+      await p.click(box);
+      await p.keyboard.press('ControlOrMeta+a');
+      await p.keyboard.type('91');
+      await choose(two);
+      const shows = await p.inputValue(box);
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(200);
+      check('a player: another one chosen with the focus still in a box: his own number, not the one typed', his !== '91' && shows === his && await p.inputValue(box) === his, `${his}: ${shows}, ${await p.inputValue(box)}`);
+    }
     // Another tab of Squad Hub empties the right-hand panel: his form does not stay under Clubs, nor come back.
     await p.click('#editor-tabs [data-pane="clubs"]');
     const emptyClubs = (await p.textContent('#editor-form')).trim() === '';

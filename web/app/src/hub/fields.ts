@@ -79,7 +79,7 @@ const valueOf = (e: Event): string => (e.target as HTMLInputElement | HTMLSelect
   selector: 'hub-number',
   imports: [Shows],
   styles: ':host { display: contents; }',
-  template: `<label [class.big]="max() > 255"><span [attr.title]="hint() || null">{{ label() }}</span><input type="number" inputmode="numeric" step="1" [min]="min()" [max]="max()"
+  template: `<label [class.big]="max() > 255"><span [attr.title]="hint() || null">@if (hint()) {<bdi data-raw>{{ label() }}</bdi>} @else {{{ label() }}}</span><input type="number" inputmode="numeric" step="1" [min]="min()" [max]="max()"
     [attr.data-cf]="field()" [attr.data-band]="max() === 20 ? band(value()) : null" [shows]="value()" (change)="given.emit(number($event))"></label>`,
 })
 export class HubNumber {

@@ -41,7 +41,7 @@ const kept = new WeakMap<OpenFile, WritableSignal<Asked>>();
     @if (!leagueOpen()) { <div id="editor-league-locked" class="small"><cm-locked feature="league-club" /></div> }
     <div id="editor-results">
       @for (x of found(); track x.row) {
-        <button type="button" class="ed-row" [class.edited]="hub.isChanged(x.row)" [class.on]="hub.player() === x.row" [attr.data-row]="x.row" (click)="hub.part.showPlayer(x.row, { beside: true })"><b data-raw>{{ name(x) }}</b><span>@if (x.club) {<bdi data-raw>{{ x.club }}</bdi>} @else {{{ t('No club') }}} · {{ x.pos }} · {{ x.born || '' }}</span><i>{{ x.ca }}/{{ x.pa }}</i></button>
+        <button type="button" class="ed-row" [class.edited]="hub.isChanged(x.row)" [class.on]="hub.player() === x.row" [attr.data-row]="x.row" (click)="hub.part.showPlayer(x.row, { beside: true })"><b data-raw>{{ name(x) }}</b><span>@if (x.club) {<bdi data-raw>{{ x.club }}</bdi>} @else {{{ t('No club') }}} · <bdi data-raw>{{ x.pos }}</bdi> · {{ x.born || '' }}</span><i>{{ x.ca }}/{{ x.pa }}</i></button>
       } @empty { <p class="small">{{ t('No player of that name.') }}</p> }
     </div>`,
 })
