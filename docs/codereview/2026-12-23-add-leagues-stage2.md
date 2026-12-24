@@ -217,7 +217,9 @@ September 2020 and 24 September 2016 a round held only clubs without players in 
 Now nothing is guessed. The builder registers the best newcomers of every added club in one of the three cups, whatever the day, and `check_people.py --career <career> <new>` wants 14
 at each of those clubs only; the career's own clubs are not judged. Too early does no harm by the code: the game's own day keeps and counts who is registered already
 (0x85abd9, 0x85ad86), and the first day of a season clears all (0x85a9d2). Tests, failed first: `savio_test.py` (Registered).
-Runs: 22 August 2001 with France, Australia and Argentina, 45 days, clean. September 2020 with eleven nations past 16 October: running, I add the result.
+Runs: 22 August 2001 with France, Australia and Argentina, 45 days, clean. September 2020 with eleven nations: 57 days, clean, past
+16 October. With the builder of ee2bd34d (the whole squad, not only the newcomers): September 2020 and September 2016 with 14 nations, first load on the engine with the new-game
+steps, then 330 days on main's engine, to August of the next season: no box, nothing wrong in the log, people and lists clean.
 
 **Fixed in ee2bd34d**, not yet in 975f9683. There my career of 19 August 2006 with six nations was refused again: the builder registered newcomers only, and
 Barcelona, Real Madrid, Internazionale, Milan and Paris Saint-Germain have most of their players in the career already (4 newcomers at Barcelona, the check wants
