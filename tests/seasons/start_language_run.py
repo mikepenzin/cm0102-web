@@ -102,6 +102,8 @@ def one(program, game, keep, start, language, rules, db, clean):
     log, fails = finalists_language_run.stops(work)
     if result[0] != 0 or " game days (result 1)" not in log:
         return None, fails + [f"code {result[0]}, not saved"]
+    if db:
+        soak_run.rrc.no_fallback(os.path.join(work, "stderr.txt"), db)          # stops when the game took its own Data
     found = state(work, start)
     if clean and not fails:
         shutil.rmtree(work)

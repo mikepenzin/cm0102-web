@@ -904,6 +904,14 @@ if(NOT WIN32)
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
     add_test(NAME season_english COMMAND season_english_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
+    # The .lng files fitted to a season database (F163). It writes its .lng files into its own folder.
+    add_executable(season_lng_fit_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_fit.c
+        src/recomp_rt/win/season_lng.c src/recomp_rt/win/season_closed.c)
+    target_include_directories(season_lng_fit_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_lng_fit_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_lng_fit)
+    add_test(NAME season_lng_fit COMMAND season_lng_fit_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_lng_fit)
     # A league's dates at the end of the heap (usa_mls..cpp 95 in a new game). Not position independent: with symbols
     # left unresolved some loaders refuse the other form ("unexpected PLT reloc type").
     add_executable(season_dates_at_top_test tests/recomp/season_english_stub.c
