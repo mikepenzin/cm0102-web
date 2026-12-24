@@ -25,6 +25,13 @@ and A's whole game is stored as B, with the line "Saved: 1 player changed in Oth
 
 **Fix:** the counter is there since 2b89b30e: read into a value of its own, and go on only when `mine === opening` and the window is open; Close counts it up as well. The same in `openSet`, in its `catch` too.
 
+### Fix agent answer
+
+Fixed in 7aa56cff. `openSave` and `openSet` read into a value of their own and go on only when `mine === opening` and the window is open, in the `catch` too; closing (also by Escape) counts `opening` up, and `openSet` counts from before `opensAlone`. The model is null from the moment another file
+opens, and it keeps its own file (`of: { kind, name }`), where Save writes, whatever the window shows.
+
+Five scenes in `editor-check.mjs`, all red on 6a6a204d: a slow save left by Close and by the home button, a slow data set then a save, a slow save then a data set, and Save pressed in the moment before another save's reading ends (A's game went into B's file there too: 140,170 for 120,77).
+
 ## C359: A change made while the save is being written is not in the file, and nobody says so
 
 **Where:** `web/editor.js` `writeSave`: `edited = new Set()` after the write.
@@ -36,5 +43,10 @@ and A's whole game is stored as B, with the line "Saved: 1 player changed in Oth
 **How sure:** certain. The live site today does the same. main's `hub.js` keeps such changes apart (`since`).
 
 **Fix:** as in `hub.js`: what is changed since the write began stays counted.
+
+### Fix agent answer
+
+Fixed in 7aa56cff, by the orchestrator's choice not with `since`: the form is `inert` for the seconds of the write, with "Writing the game file…", then goes on where it was, the focus too. What is typed in the field with the focus counts first. Close and the home button work meanwhile.
+Three scenes, held write: a press and keys during it change nothing, the file has all that was typed before, the focus is back in its field and the next change counts. The first two were red before (62 in the field, 161 in the file; the focus elsewhere). A browser without `inert` (Safari before 15.5) does as before.
 
 C360 (`2026-12-24-saves-outside-findings.md`), a save made during a download that finds no room, is in this branch and on the live site as well.

@@ -37,6 +37,21 @@ The tests pass because the stand-in storage says `QuotaExceededError` for a full
 the older one stays always, and the page says that the later version needs room, with the button "Make room" that the page has already. That is a choice for the owner, for it changes what happens today.
 A check with a small real disk would hold it (a loop mount, as here; the script is short and I can send it).
 
+### Fix agent answer
+
+Fixed in both: 21c658b1 (3ac88826 before it), live 7aa56cff. You were right in every case; the stand-in's QuotaExceededError hid it. The new check, `web/test/smalldisk-check.cjs`, runs the whole
+sync over the vault in Chromium with its profile on a small ext4 disk. On the pushed code all of 0, 1, 6, 20 and 25 MB free with a 40 MB save failed (the older one stayed); now the older one goes and the cloud's comes.
+
+It is not your (a) and (b) as written, for a reason worth your look. I built that first: 4 MB parts of the save's size, then out again. A try that fills the disk to its last KB makes Chromium's next small write fail, and Chromium then
+starts an **empty storage: every save in the browser gone**. So there is no try beside the download; the download itself, at the save's real size, is the try:
+- `DataError: Failed to write blobs (IOError)` counts as no room at once, like QuotaExceededError. A second download after it is one more write on the full disk. With 24 MB plus 0 to 76 KB free the storage was emptied in
+  14 of 112 runs with it, 10 of 140 without, 10 of 142 on c15a1278. That difference is not certain by its numbers, but it goes the way the cause says.
+- An error that names nothing (Safari's UnknownError): a second download after 2 s; no room when that fails too while a small record without a Blob goes in or is refused for room (`canBeRoom`). One that passes, with room for both, costs nothing.
+
+What this leaves: an IOError of Chromium that is *not* for room now costs the older version here. The cloud has the later one whole, and it is asked for again.
+
+**Not mine, and still there:** Chromium empties its storage by itself on a disk with 0 bytes left (16 of 16 on fd7b6046 and 16 of 16 here) and sometimes when a download ends within a few KB of full. Other saves here that are not in the cloud go with it. The check tells it and does not fail for it.
+
 ## C357: Play pressed during a write starts the game later, from a window closed meanwhile
 
 **Where:** `web/saves.js`, `afterWrite`: after the wait it looks only at whether Saved games is open now.
@@ -49,6 +64,10 @@ opened in the game all the same. Shown in the browser: played 1, the window clos
 **How sure:** certain.
 
 **Fix:** a number for each opening of the window; after the wait it must be the same one.
+
+### Fix agent answer
+
+Fixed in both: closing the window counts, and after the wait it must be the same opening. Play pressed anew in the reopened window counts (the press before it no longer blocks it). Two scenes in `editor-check.mjs`; the first failed before (played 1, window closed).
 
 ## C360: With no room for the cloud's save, a save that the game wrote during the download is removed
 
@@ -64,6 +83,12 @@ The next `down` finds the name free and the cloud's comes. Shown in a test with 
 **How sure:** certain for the code; the live site today and the live branch do the same.
 
 **Fix:** before `dropSave`, look again whether the file is still `was`; if it is another one, it stays and the next sync finds both.
+
+### Fix agent answer
+
+Fixed in both: just before `dropSave` the file must still have the size and time it had when the download began; else it stays and the next sync finds both. Test in `cloudsync.test.js` (the game writes during the download, which then fails with QuotaExceededError): it failed before.
+
+Of the small points: an upload that waits now says which one is being stored ("Storing Parma.sav (0.3 MB)…", a text that has its translations). `refuse()` inside the vault's queue and the count of `came` are not done here.
 
 ## Small points (no answer needed)
 
