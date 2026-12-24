@@ -87,11 +87,14 @@ export function storageOpens({ idb = globalThis.indexedDB, ms = 2000 } = {}) {
 // themselves and are asked at the start. asks: Firefox puts the question to the player, and says nothing until they answer:
 // so it comes with the first save of the visit, and not over a game in full screen (inFull; onLeave(f): f once, when the
 // player leaves it). The start never waits longer than ms. onAnswer(kept): an answer after start() gave its own.
+// Chromium deletes the storage of the sites without the promise once the disk is low (under 2 GB or 10 % free), 5 minutes after it
+// starts, with the page open too. It gives the promise to a site that is installed, or among the player's 10 most important ones: used a
+// lot, bookmarked, or with notifications allowed. So a no at the first visit is asked again (web/README.md, "The browser's promise").
 const PROMISED = 'kept', NOT_PROMISED = 'may be cleared when the disk is nearly full';
-export function keepAsk({ storage = globalThis.navigator?.storage, asks = false, ms = 2000, inFull = () => false, onLeave = () => {}, onAnswer = () => {} } = {}) {
-  let kept = 'unknown', asked = false, begun = false;
+export function keepAsk({ storage = globalThis.navigator?.storage, asks = false, ms = 2000, inFull = () => false, onLeave = () => {}, onAnswer = () => {}, now = Date.now } = {}) {
+  let kept = 'unknown', asked = false, begun = false, last = 0;
   const answer = (yes) => { kept = yes ? PROMISED : NOT_PROMISED; if (begun) onAnswer(kept); };
-  const ask = async () => { try { answer(await storage.persist()); } catch { /* as it was */ } };
+  const ask = async () => { last = now(); try { answer(await storage.persist()); } catch { /* as it was */ } };
   const read = async () => {
     try {
       if (!storage?.persist) return;
@@ -99,7 +102,16 @@ export function keepAsk({ storage = globalThis.navigator?.storage, asks = false,
       if (had || asks) answer(had); else await ask();
     } catch { /* unknown */ }
   };
+  // Once more, unless the browser asks the player or was asked in the last ms; true: it promises.
+  const again = async (since = 0) => {
+    if (begun && !asks && storage?.persist && kept !== PROMISED && now() - last >= since) {
+      last = now();
+      try { if (await storage.persist()) answer(true); } catch { /* as it was */ }
+    }
+    return kept === PROMISED;
+  };
   return {
+    again,
     // 'kept', 'may be cleared when the disk is nearly full' or 'unknown'.
     async start() {
       await Promise.race([read(), new Promise((r) => { setTimeout(r, ms); })]);
@@ -108,7 +120,8 @@ export function keepAsk({ storage = globalThis.navigator?.storage, asks = false,
     },
     // A save of the player's has reached the storage.
     saved() {
-      if (!asks || asked || !storage?.persist || kept === PROMISED) return;
+      if (!asks) { void again(10 * 60000); return; }
+      if (asked || !storage?.persist || kept === PROMISED) return;
       asked = true;
       if (inFull()) onLeave(ask); else void ask();
     },

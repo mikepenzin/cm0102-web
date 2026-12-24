@@ -1865,6 +1865,13 @@ const inFullScreen = () => Boolean(document.fullscreenElement ?? document.webkit
 const storagePromise = keepAsk({ asks: isFirefox(), inFull: inFullScreen,
   onLeave: (f) => { document.addEventListener('fullscreenchange', function left() { if (inFullScreen()) return; document.removeEventListener('fullscreenchange', left); f(); }); },
   onAnswer: (kept) => { log(`page: browser storage ${kept}, answered later`); setStorageKept(kept); drawStorageLine(); savesRedraw?.(); } });
+// A browser that said no may say yes later: asked again after each save (at most every 10 minutes), a sign-in and an install, and
+// when the player is back (the page bookmarked meanwhile). Never one that asks the player.
+const back = () => { if (!document.hidden) void storagePromise.again(60000); };
+document.addEventListener('visibilitychange', back);
+window.addEventListener('focus', back);
+window.addEventListener('appinstalled', () => { void storagePromise.again(); });
+account.onAccountChange((me) => { if (me?.user) void storagePromise.again(); });
 const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(false, t)}`; };
 
 // The saves this browser has kept, and the ones it has not (notkept.js; web/README.md, "Saves the browser does not
