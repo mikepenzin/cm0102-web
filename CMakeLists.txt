@@ -753,6 +753,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_round_names.c src/recomp_rt/win/season_round_names_table.c)
     target_include_directories(season_round_names_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_round_names COMMAND season_round_names_test)
+    # The rounds tab and the schedule tab of the competition screen: which competitions they show as not drawn (F162).
+    add_executable(competition_tabs_test tests/seasons/test_competition_tabs.c
+        src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
+    target_include_directories(competition_tabs_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME competition_tabs COMMAND competition_tabs_test)
     # The state of a Brazilian club (0.6.0 slice 20e, Q600): the committed table matches bra-city-states.tsv, and its
     # lookup.
     add_test(NAME season_bra_form_rows COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/check_bra_states.py")
