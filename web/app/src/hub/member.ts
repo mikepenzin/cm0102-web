@@ -9,7 +9,7 @@ import { Form, HubChoice, HubNumber, HubText, type Choices } from './fields';
 import { FormTabs, type FormTab } from './form-tabs';
 import { Hub } from './hub';
 import { MoreContract, MoreDetails, MorePersonality, MorePreferences, MoreUnhappiness } from './more';
-import type { More } from './more-types';
+import type { Edit, More } from './more-types';
 import { staffAttributes } from './staff-words';
 import { reason } from '/hub.js';
 import { FORMATIONS, managerAttributes, managerName, nonPlayers, writeManagerAttributes, writeManagerName } from '/savedit.js';
@@ -127,7 +127,7 @@ export class HubMember {
     const a = this.ability()!, values = { ...Object.fromEntries(a.attrs.map((y) => [y.name, y.value])), ...attrs };
     this.change(() => writeManagerAttributes(this.model, this.id(), { ca: a.ca, pa: a.pa, ...patch, values, hidden } as never), this.changed);
   }
-  protected writeMore(m: More): void { this.change(() => this.model.writeMore(this.id(), m as never), this.changed); }
+  protected writeMore(edit: Edit): void { this.change(() => this.model.writeMore(this.id(), edit(this.more()) as never), this.changed); }
   protected rename(patch: Partial<Name>): void {
     const was = this.name();
     this.change(() => {
