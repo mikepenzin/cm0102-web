@@ -73,6 +73,12 @@ try {
     await p.waitForTimeout(300);
     check('Text size: Large goes to the engine, and stays with this device', JSON.stringify(await p.evaluate(() => window.__optionCalls.splice(0))) === JSON.stringify([['text_size', 'large']])
       && !/text_size/.test(await p.evaluate(() => localStorage.getItem('cm0102-game-options') ?? '')));
+    // Read at the engine's start alone (C347): their own note stays after a choice, not "when the game next waits".
+    for (const [id, to] of [['display', 'classic'], ['sound', 'off']]) { await p.selectOption(`#settings-game select[data-option="${id}"]`, to); await p.waitForTimeout(100); }
+    const after = (await p.textContent('#settings-game')).replace(/\s+/g, ' ');
+    check('Display mode, Text size and All sound: after a choice each still says that it counts when the page loads again',
+      (after.match(/When the page loads again/g) ?? []).length === 3 && !/next waits for you/.test(after), after.slice(0, 300));
+    await p.evaluate(() => { Object.assign(window.__options, { display: 'widescreen', sound: 'on', text_size: 'normal' }); window.__optionCalls.length = 0; });
   }
   await p.click('#settings-tab-patches');
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
