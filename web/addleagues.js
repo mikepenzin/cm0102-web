@@ -374,7 +374,7 @@ export function careerAgainst(file, names) {
 export const PROVEN = {
   Argentina: [[2001, 2003]], Australia: [[2001, 2025]], Belgium: [[2001, 2014], [2016, 2023]], Croatia: [[2001, 2025]], Denmark: [[2001, 2025]],
   England: [[2001, 2025]], France: [[2001], [2003], [2005, 2009], [2011, 2012], [2014, 2021], [2023, 2025]], Germany: [[2001, 2025]],
-  Greece: [[2001, 2012], [2015, 2020]], Holland: [[2001, 2025]], Italy: [[2001, 2013]], 'Northern Ireland': [[2001, 2025]], Poland: [[2001, 2025]],
+  Greece: [[2001, 2012], [2015, 2020]], Holland: [[2001, 2025]], Italy: [[2001, 2013]], 'Northern Ireland': [[2001, 2025]], Poland: [[2002, 2025]],
   Portugal: [[2001, 2025]], Scotland: [[2001, 2025]], Spain: [[2001, 2009]], Turkey: [[2001, 2012], [2015, 2017], [2019, 2021], [2023, 2025]],
   Wales: [[2001, 2025]],
 };
@@ -501,6 +501,10 @@ function continentId(file, name) {
   for (let at = 0; at + CONTINENT <= b.length; at += CONTINENT) if (text(b, at + 4) === name) return dv.getInt32(at, true);
   return null;
 }
+
+// The rows of past winners of a game, as a copy: a game that was made new puts the last ones of the clubs' list into the
+// national teams' file (0x539ae0 leaves the count at 0xae2384 as it was). Both are one table in memory.
+export const pastWinners = (file) => joined(['club_comp_history.dat', 'nation_comp_history.dat'].map((n) => file.read(n)));
 
 // The saved game's history rows and the database's for these nations' competitions, up to the year that the career
 // started in, the

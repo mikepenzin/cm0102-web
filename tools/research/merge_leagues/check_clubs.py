@@ -1,6 +1,6 @@
 """check_clubs.py <career.sav> <new.sav> <nation id>...: is every club of the career still as it was? A club outside the
 added nations may differ only by the human manager's new number; a club of an added nation also in its people
-(0x9b-0xb2, 0xbf-0x1da) and its division. Prints the columns that changed; the exit code is 1 when there is a fault."""
+(0x9b-0xb2, 0xbf-0x1da) and its division. And does each player out on loan still stand in his own club's list? Prints the columns that changed; the exit code is 1 when there is a fault."""
 import collections
 import struct
 import sys
@@ -36,5 +36,7 @@ for k in range(clubs):
 for k in range(clubs, len(b) // 581):
     if I(b, 581 * k + 0x1DB) != -1:
         faults["a new club in a European cup"].append(k)
+for c, v in savio.lost_loans(old, new):
+    faults["a player out on loan, not in his own club's list"].append((c, v))
 print(sys.argv[2].split("/")[-1], clubs, "clubs;", dict(moved), "; faults", {o: (len(v), v[:4]) for o, v in faults.items()} or "none")
 sys.exit(bool(faults))
