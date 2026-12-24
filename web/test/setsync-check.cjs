@@ -1,6 +1,7 @@
 // The cloud sync of the data sets (datasets.js createSetSync) over the browser's storage (vault.js), in a real IndexedDB:
 // a tab that closes before a data set's files are stored must not cost the newer one in the cloud. The server is a
 // stand-in in the page; each visit has a folder of its own, filled from the storage as the page does it.
+// Chromium, or BROWSER=firefox, BROWSER=webkit (.github/workflows/vault-browsers.yml).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/setsync-check.cjs
 const { createServer } = require('node:http');
 const { mkdtemp, readFile, rm } = require('node:fs/promises');
@@ -9,6 +10,7 @@ const { join } = require('node:path');
 const playwright = require('playwright');
 
 const WEB = join(__dirname, '..');
+const WHICH = process.env.BROWSER || 'chromium';
 
 (async () => {
   const { fakeDataSet } = await import('./fakes.mjs');
@@ -30,7 +32,7 @@ const WEB = join(__dirname, '..');
   };
   const run = async (body) => {
     const dir = await mkdtemp(join(tmpdir(), 'cm-sets-'));
-    const ctx = await playwright.chromium.launchPersistentContext(dir), page = await ctx.newPage();
+    const ctx = await playwright[WHICH].launchPersistentContext(dir), page = await ctx.newPage();
     if (process.env.LOG) page.on('console', (m) => console.log('     ', m.text()));
     await page.goto(url);
     await page.evaluate((base64) => {
@@ -160,6 +162,6 @@ const WEB = join(__dirname, '..');
       return [start, (await v.has()).Mine, (await cloudHas()).Mine];
     }), [{ Mine: 2 }, 2, 2]);
   } finally { server.close(); }
-  console.log(ok ? 'set sync check: all ok' : 'set sync check: FAILED');
+  console.log(`${WHICH}: ${ok ? 'set sync check: all ok' : 'set sync check: FAILED'}`);
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
