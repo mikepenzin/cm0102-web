@@ -13,6 +13,7 @@ import { SAVE_DIR, allFiles, blobsOf, readBlob, storedBlob, whenCell, zipParts, 
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
+import { deviceKind, firstSize } from './firstsize.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
@@ -126,6 +127,10 @@ const tabStorage = (() => { try { return sessionStorage; } catch { return null; 
 const tabLoads = (() => { try { const n = (Number(tabStorage?.getItem('cm0102-loads')) || 0) + 1; tabStorage?.setItem('cm0102-loads', String(n)); return n; } catch { return 0; } })();
 // This load is the page's own reload after the engine's memory was refused (memreload.js): the note is taken off here.
 const memoryReload = takeReloadNote(tabStorage);
+// Whether this browser has ever refused the page the engine's memory: such a computer counts as a weak one (firstsize.js).
+const REFUSED_KEY = 'cm0102-memory-refused';
+const memoryWasRefused = () => { try { return localStorage.getItem(REFUSED_KEY) === '1'; } catch { return false; } };
+const noteMemoryRefused = () => { try { localStorage.setItem(REFUSED_KEY, '1'); } catch { /* not kept */ } };
 const editorAlone = takeEditorAlone(tabStorage);
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
@@ -2414,7 +2419,7 @@ function runEngine(files, info) {
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
   const engineFailed = (e) => {
     const error = e?.message ?? String(e);
-    if (OUT_OF_MEMORY.test(error)) { if (!hopOnce()) refusedAtStart(error); return; }
+    if (OUT_OF_MEMORY.test(error)) { noteMemoryRefused(); if (!hopOnce()) refusedAtStart(error); return; }
     // Its file did not come, twice (engineBytes): not a compile failure (report 1796917945312-eke1st).
     if (e?.notLoaded) {
       log(`page: the engine's file did not come: ${error}`);
@@ -2517,6 +2522,10 @@ function runEngine(files, info) {
       };
       M.ENV.RECOMP_USER_DIR = '/user';                  // main.c: every write of the game goes there
       M.ENV.HOME = '/user';
+      // The Database size that the engine takes when there is no game.cfg yet (firstsize.js).
+      const kind = { ua: navigator.userAgent, apple: appleMobile(), memory: navigator.deviceMemory, refused: memoryWasRefused() };
+      M.ENV.RECOMP_FIRST_DATABASE = firstSize(kind);
+      log(`page: a first start here has Database ${firstSize(kind)} (${deviceKind(kind)})`);
       M.addRunDependency('user-folder');
       dlNote({ phase: 'user folder' }, true);
       prepareVault(savesInVault(info.chosen, hooked)).then(noteStored).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
@@ -2926,6 +2935,7 @@ const memoryProblem = (error) => ({ key: MEMORY_KEY,
 // the error box with the title and words of a blocked browser (its report, and Send to the developer, as any stop).
 // A new game with Load every player (settings.js) needs up to 170 MB more than others: there the option is the cause, not the browser (review C350).
 function memoryRefused(error) {
+  noteMemoryRefused();
   const p = memoryProblem(error);
   log(`page: blocked late: ${english(p)}`);
   if (makingNew && everyPlayer.on()) {

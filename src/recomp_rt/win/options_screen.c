@@ -995,6 +995,17 @@ static int tab_scroll(int tab)
     return first;
 }
 
+/* One line of small light text on the screen that is being built (first_database.c). The text lies in runtime memory, not
+ * on the game's heap, so no later block of the game moves (Q152). */
+void options_screen_line(int x1, int y1, int x2, int y2, const char *s)
+{
+    static uint32_t at;
+    if (!at) at = win_static_alloc(TEXT_SIZE);
+    win_put_str(at, s, TEXT_SIZE);
+    uint32_t a[11] = {(uint32_t)x1, (uint32_t)y1, (uint32_t)x2, (uint32_t)y2, 1, 0, 1, 1, colour16(TEXT_LIGHT), at, 1};
+    call_this(BOX_TEXT, SCREENS, 11, a);
+}
+
 /* The build of the box: cdecl, no arguments. The frame follows 0x823950. */
 static void options_build(void)
 {
