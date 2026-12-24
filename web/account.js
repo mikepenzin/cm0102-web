@@ -13,7 +13,7 @@
 // and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
 // fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
 import { openModal } from './modal.js';
-import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored } from './saves.js';
+import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
@@ -288,6 +288,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
   let replacedOnes = [];                          // the versions that a later save went over, kept 30 days: { name, at, saved }
   let newerSaves = [];                            // the list's saves of a newer release, made on the preview (planSync)
+  // A file of the game's Auto Save that never was in the cloud: it stays in this browser (web/README.md, "Auto Save").
+  const staysHere = (f) => !state.saves[f.name] && madeByAuto(FS, f);
   const sentNow = new Set();                      // the names sent in this visit (planSync)
   const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
@@ -590,7 +592,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     }
     count = saves.length;
     max = maxSaves;
-    const local = new Map(listSaves(FS).saves.map((f) => {
+    // A file of the game's Auto Save stays here: it would go up at every auto save. One the cloud has already is a save.
+    const local = new Map(listSaves(FS).saves.filter((f) => !staysHere(f) || saves.some((c) => c.name === f.name)).map((f) => {
       const v = { size: f.size, mtime: +f.mtime }, sha = printOf(f.name, v);
       return [f.name, sha ? { ...v, sha } : v];
     }));
@@ -713,7 +716,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       if (busy.has(name)) return 'up';
       if (held.has(name)) return 'later';
       const e = state.saves[name];
-      if (!e) return 'waiting';
+      if (!e) return file && staysHere({ ...file, name }) ? 'here' : 'waiting';
       if (e.tooBig && e.size === file.size && e.mtime === +file.mtime) return 'big';
       if (e.removed) return 'here';
       return e.size === file.size && e.mtime === +file.mtime ? 'cloud' : 'waiting';

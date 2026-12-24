@@ -252,7 +252,7 @@ static int plan_on(uint32_t tmpl, int c, const Layout *L, int year, Plan *P)
 {
     const SeasonCupRow *row = L->row;
     int K = season_cup_engine_ko_rounds(row), span[SEASON_CUP_ENGINE_MAX], k = 0;
-    if (c < 1 || c > SEASON_CUP_ENGINE_MAX || !rd(tmpl) || !rd(tmpl + (uint32_t)c * ROUND_SIZE) || (K < 1 && !row->groups[0].title))
+    if (c < 1 || c > SEASON_CUP_ENGINE_MAX || !rd(tmpl) || !rd(tmpl + (uint32_t)c * ROUND_SIZE - 1) || (K < 1 && !row->groups[0].title))
         return 0;
     SeasonCupWhen tw[SEASON_CUP_ENGINE_MAX];
     for (int r = 0; r < c; r++) {

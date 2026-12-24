@@ -29,6 +29,7 @@ This release makes days pass faster with the same game, plays the new MLS format
 - The option `clear_future_line` draws the Future line that names a team mate like the other lines, without its darker band. Off by default. Squads tab of the Options box.
 - The option `tactics_positions` shows each player's positions in every view of the tactics screen, not only in Position(s) and Condition. Off by default. Squads tab of the Options box.
 - The option `middle_scores` puts the two scores at the top of the match screens side by side in the middle. Off by default. Squads tab of the Options box.
+- The option `auto_save_own_file` makes the game's Auto Save write a file of its own, `<name> (auto).sav`, so the save you made yourself stays as it is. Off by default. Game tab of the Options box.
 - The option `no_price_complaints` stops the players of your club getting upset about the asking price you set for them. Off by default. Squads tab of the Options box.
 - The option `any_squad_status` shows the squad status of a computer club's player on the Contract tab of his profile, as for your own players. Off by default. Squads tab of the Options box.
 - The option `facilities_number` shows a club's training facilities out of 20 on its General Info, after the words. Off by default. Squads tab of the Options box.

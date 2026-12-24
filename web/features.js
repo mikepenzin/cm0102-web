@@ -96,6 +96,9 @@ export const FEATURES = [
   { key: 'quick-result-button', name: 'Option: Quick Result button',
     title: 'Quick Result button', where: 'patches',
     line: 'Turn off the Quick Result button of the match screen, so it is not pressed by accident. On by default.' },
+  { key: 'auto-save-own-file', name: 'Option: Auto Save keeps its own file',
+    title: 'Auto Save keeps its own file', where: 'patches',
+    line: "The game's Auto Save writes a file of its own, so your own save stays as you saved it. Off by default." },
   { key: 'tactics-positions', name: 'Option: positions in every tactics view',
     title: 'Positions in tactics', where: 'patches',
     line: "Each player's position in every view of the tactics screen. Off by default." },
@@ -178,7 +181,7 @@ export const FEATURES = [
     line: 'What you sent to the developer, and how each report stands.' },                 // Help, under the answers: the reports this player sent, with their state (myreports.js)
   { key: 'install-app', name: 'Install the game as an app',
     title: 'Install the game', where: 'install',
-    line: 'Put the game on your home screen or among your apps. It opens without the browser\'s bars.' },   // Help, As an app, and the browser tip on a phone: Install the game; the steps; the icon's shortcuts (install.js)
+    line: 'Put the game on your home screen or among your apps. It opens without the browser\'s bars.' },   // Help, As an app, and the browser tip on a phone: Install the game; the steps; the icon's shortcuts; a .sav opened with the app (install.js)
   { key: 'injuries-bans', name: 'Injuries and bans',
     title: 'Injuries and bans', where: 'squad-hub',
     line: "Who can't play for your club and for your next opponent, and how long it still takes." },   // Squad Hub, a saved game: the Planner's view Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts)
