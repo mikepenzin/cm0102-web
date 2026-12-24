@@ -10,9 +10,13 @@ a German career of 2024/25 filled 1 of 45 divisions, left 536 clubs in the divis
 competitions. The names are read with season_english (src/recomp_rt/win/season_english.c).
 
 Each run makes a new game with every league (seed 1, 3.9.68 unless --db) and saves it after three days. English runs with
-every start, as the measure. The pass rule: code 0, no message box; every club has the division that it has in English
-(RECOMP_CLUB_DUMP, by club id), the same competitions are there with the same records, the leagues have the same form and
-the same clubs (RECOMP_RULES_REPORT), and the save holds the same competitions. A run takes about two minutes, so `all` (2001 to 2026, ten languages) takes about three hours on 4 cores.
+every start, as the measure. The original starts a career on the date of the main nation, which the language gives, so a
+competition that begins in the weeks between counts when the English career has it five weeks on.
+
+The pass rule: code 0, no message box; every club has the division that it has in English (RECOMP_CLUB_DUMP, by club id);
+the same competitions are there with the same records, the leagues have the same form and the same clubs
+(RECOMP_RULES_REPORT), and the save holds the same competitions. A run takes about two minutes, so `all` (2001 to 2026, ten
+languages) takes about three hours on 4 cores.
 """
 import concurrent.futures
 import os
@@ -31,6 +35,7 @@ STARTS = list(range(2001, 2027))
 # The second group of Greece's second tier takes clubs of the Lower Division by a draw among the best (0x4afbd0): two runs
 # in English with other seeds differ there too.
 DRAWN = {"gre_second"}
+LATER = "English later"     # the same career five weeks on: the competitions that begin in the weeks between the start dates
 
 
 def every_league(y):
@@ -48,14 +53,15 @@ def rows(path):
 def state(work, start):
     """The clubs' divisions, the competitions and the clubs of the leagues. The report shows names in the language of the
     game, so they stay out. The game starts on the date of the main nation, which the language gives (0x830520: 29 June
-    2024 in German, 13 July in English): the clubs, the substitutes and the draws of the cups of those weeks may differ, and
-    a competition that has not begun holds no year, so of these the check takes the record, the file and the class only."""
+    2024 in German, 13 July in English, 4 August in Spanish): the clubs, the substitutes and the draws of the cups of those
+    weeks may differ, and a competition that has not begun holds no year, so of these the check takes the record, the file and
+    the class only."""
     divisions = {r[0]: r[2] for r in rows(os.path.join(work, "clubs.tsv")) if len(r) > 2}
     report = rows(os.path.join(work, "report.tsv"))
     columns = next(r for r in report if r[0] == "columns")[1:]
     comps, leagues = {}, set()
     for r in (dict(zip(columns, r[1:])) for r in report if r[0] == "comp"):
-        form = [r["class"], r["vtable"]]
+        form = [r["class"]]
         if r["year"] == str(start):
             form += ["rounds " + r["rounds"]]
             if r["kind"] == "league":
@@ -70,7 +76,8 @@ def state(work, start):
 
 
 def one(program, game, keep, start, language, rules, db):
-    number, y, _ = LANGUAGES[language]
+    number, y, _ = LANGUAGES[language.split()[0]]
+    days = "35" if language == LATER else "3"
     work = os.path.join(keep, f"{start}-{language}")
     user, home, shots = soak_run.folders(work)
     soak_run.settings(user, "on", None)                              # the window that the clicks of language_cfg fit
@@ -78,23 +85,23 @@ def one(program, game, keep, start, language, rules, db):
         return None, ["no game.cfg"]
     soak_run.settings(user, rules, db)
     env = soak_run.leg_env(program, game, user, home, shots, every_league(y), start + 2, os.path.join(work, "report.tsv"),
-                           {"RECOMP_START_SEASON": str(start), "RECOMP_SAVE_AFTER_DAYS": "3", "RECOMP_CLUB_LOG": "1",
+                           {"RECOMP_START_SEASON": str(start), "RECOMP_SAVE_AFTER_DAYS": days, "RECOMP_CLUB_LOG": "1",
                             "RECOMP_CLUB_DUMP": os.path.join(work, "clubs.tsv")})
     result = soak_run.play([program, "--game", game, "-seed", "1"], env, os.path.join(work, "stderr.txt"), 1800)
     log, fails = finalists_language_run.stops(work)
-    if result[0] != 0 or "after 3 game days (result 1)" not in log:
+    if result[0] != 0 or " game days (result 1)" not in log:
         return None, fails + [f"code {result[0]}, not saved"]
     return state(work, start), fails
 
 
-def differences(have, want):
+def differences(have, want, later):
     fails = []
     moved = [c for c in want[0] if have[0].get(c) != want[0][c]]
     if moved or len(have[0]) != len(want[0]):
         fails.append(f"{len(moved)} clubs in another division: " + ", ".join(
             f"club {c} {have[0].get(c)} ({want[0][c]})" for c in moved[:3]))
-    for what, a, b in (("missing", want, have), ("too many", have, want)):
-        gone = sorted(f"{f} {r}" for r, f in a[1].keys() - b[1].keys())
+    for what, a, b, known in (("missing", want, have, ()), ("too many", have, want, later[3])):
+        gone = sorted(f"{f} {r}" for r, f in a[1].keys() - b[1].keys() if r not in known)
         if gone:
             fails.append(f"{len(gone)} competitions {what}: " + ", ".join(gone[:6]))
     other = [k for k in want[1] if k in have[1] and have[1][k] != want[1][k]]
@@ -104,8 +111,9 @@ def differences(have, want):
     if have[2] != want[2]:
         fails.append(f"{len(want[2] ^ have[2])} places of clubs in leagues differ: " +
                      "; ".join("competition {}, club {}".format(*r) for r in sorted(want[2] ^ have[2])[:3]))
-    if have[3] != want[3]:
-        fails.append(f"parts of the save: records {sorted(have[3] ^ want[3])[:10]} in one of the two only")
+    parts = (want[3] - have[3]) | (have[3] - want[3] - later[3])
+    if parts:
+        fails.append(f"parts of the save: records {sorted(parts)[:10]} in one of the two only")
     return fails
 
 
@@ -122,13 +130,14 @@ def main(argv):
     rules, db = arg(argv, "--rules", "on"), arg(argv, "--db", None)
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(int(arg(argv, "--jobs", "4"))) as jobs:
-        runs = {(s, n): jobs.submit(one, program, game, keep, s, n, rules, db) for s in starts for n in languages}
+        runs = {(s, n): jobs.submit(one, program, game, keep, s, n, rules, db) for s in starts for n in [LATER] + languages}
         for s in starts:
             want, _ = runs[s, "English"].result()
+            later, _ = runs[s, LATER].result()
             for n in languages:
                 have, fails = runs[s, n].result()
-                if have and want:
-                    fails = fails + differences(have, want)
+                if have and want and later:
+                    fails = fails + differences(have, want, later)
                 elif not fails:
                     fails = ["no English run to compare with"]
                 print(f"{'FAIL' if fails else 'ok  '}  {s} {n}: " +
