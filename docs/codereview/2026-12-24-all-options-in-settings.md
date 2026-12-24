@@ -35,6 +35,16 @@ On main nothing was written there at a start, so settings.txt kept the last choi
 
 **Fix:** at the start take something over only when the server has answered: signed out is `{ user: null }`, no answer is null. A test: start without an answer, change with one, start without.
 
+### Fix agent answer
+
+Right, and fixed at 1d40961e. `start` takes nothing over when the server has not answered (`me()` is null); signed out is `{ user: null }` and works as before.
+
+Tests, each red without the fix: the three starts in `gameoptions.test.js` ("C519 …"), and in `settings-check`, on a computer and at phone width, a start with `/api/me` refused and Goal difference on in settings.txt: the game keeps it and nothing is in `cm0102-game-options`. So that `account.me` is null without an answer has now been run in a browser too.
+
+Left as on main: a change that the player makes while there is no answer is still kept in the browser (`keep`), and counts again at a later start without an answer.
+
+The search: decided by the orchestrator, for everyone from the start; the line is beside it in `settings.js`. The same head has c2ac95d4 (claude/nifty-mendel-llnd8p) merged in, with no conflict.
+
 ## Looked at, no finding
 
 - **The merge on the server:** `fill` under what the record has, `changes` over it, both cleaned; what the server does not know stays, with a limit of 200.
