@@ -31,8 +31,8 @@ Nothing is searched for, and no file number of a competition is used (it differs
    the list below wrote it, in the columns named there. A call that is not in the list, rows of another size, or a part that the list does
    not name stop the tool, and the career is refused.
 3. **What is left.** `national_ids.py --left` counts, for every column of every call, the values that look like a national team
-   and that neither way moves, against the ranges beside them, in 11 careers of 2001 to 2026. It listed 23 columns; each was
-   looked at and none is a team (money, attendances, a match's own number; `COUNTED` in the tool).
+   and that neither way moves, against the ranges beside them, in 15 careers of 2001 to 2026. Each column it listed was
+   looked at and none is a team (money, attendances, a match's own number; `COUNTED` in the tool); now it lists none.
 4. **Memory.** A test build of the engine leaves a gap after each block of memory and reports a write into it
    (`heap_check.patch`). It found the season's figures and the fines table, in runs that had ended "ok".
 
