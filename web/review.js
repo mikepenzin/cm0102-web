@@ -9,7 +9,13 @@ import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictur
 
 // The drawings of the trophies, in Season review and in Careers (web/app/src/trophies.ts). artOnItsWay: at the press that opens
 // one of them for this player, together with the screen's own files; whether it fails is the screen's to see.
-export const trophyArt = () => import('./trophyart.js');
+// A try after a failure asks at another address: Safari never asks again for a script whose import failed, for as long as the
+// page lives (appscreens.js), and CI's Chromium did not either.
+/** @type {Promise<typeof import('./trophyart.js')> | null} */
+let art = null;
+let failures = 0;
+/** @returns {Promise<typeof import('./trophyart.js')>} */
+export const trophyArt = (load = (url) => import(url)) => (art ??= load(failures ? `./trophyart.js?try=${failures}` : './trophyart.js').catch((err) => { art = null; failures++; throw err; }));
 export const artOnItsWay = (access) => { if (access.state !== 'locked') trophyArt().catch(() => {}); };
 
 const $ = (id) => document.getElementById(id);

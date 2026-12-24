@@ -94,7 +94,8 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
   });
   // The file can't be had: the words. The next opening asks again.
   let gone = true;
-  await visit(`${kind}, without the pictures`, dev, (r) => (gone ? r.abort() : r.continue()), async (p, made) => {
+  await visit(`${kind}, without the pictures`, dev, (r) => (gone || r.request().url().endsWith('trophyart.js') ? r.abort() : r.continue()),      // the first address stays bad, as in Safari
+     async (p, made) => {
     await openTab(p); await openCareer(p, made.tom.rec.id);
     const words = await p.waitForFunction(() => /Champions · European Champions Cup/.test(document.querySelector('#cd-seasons')?.textContent), null, { timeout: 5000 }).then(() => true, () => false);
     check(`${kind}, without the pictures: a career has the words`, words && !await p.locator('#careers :is(.cup, .top, cm-loading)').count());

@@ -290,7 +290,7 @@ const tapped = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPh
   check('iPhone: a tap on the strip', (await said()) === '2001/02: English Premier Division, 5th', await said());
   const picture = async () => { await p.click('#cd-share'); await p.waitForSelector('cd-picture canvas'); await p.waitForTimeout(1200); return p.evaluate(() => document.querySelector('cd-picture canvas').toDataURL()); };
   const withThem = await picture();
-  await ctx.route('**/trophyart*.js', (r) => r.abort());
+  await ctx.route('**/trophyart*.js*', (r) => r.abort());
   await p.reload();
   await toGame(p);
   await openTab(p);

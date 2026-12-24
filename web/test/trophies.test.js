@@ -62,3 +62,14 @@ test('the cabinet\'s order: the European Cup, the league, the cup, the UEFA Cup,
   assert.deepEqual(first, [...first].sort((a, b) => a - b));
   assert.equal(new Set(first).size, first.length);
 });
+
+// Safari never asks again for a script whose import failed: another try is another address. Two that ask at once share one.
+test('the drawings: a try after a failure asks at another address, and what came is kept', async () => {
+  const { trophyArt } = await import('../review.js?art'), asked = [];
+  const load = (bad) => async (url) => { asked.push(url); if (bad) throw new Error('no connection'); return { url }; };
+  await Promise.all([assert.rejects(trophyArt(load(true))), assert.rejects(trophyArt(load(true)))]);
+  await assert.rejects(trophyArt(load(true)));
+  const came = await trophyArt(load(false));
+  assert.equal(await trophyArt(load(true)), came);
+  assert.deepEqual(asked, ['./trophyart.js', './trophyart.js?try=1', './trophyart.js?try=2']);
+});
