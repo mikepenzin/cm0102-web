@@ -376,7 +376,7 @@ export function addPeople(career, donor, ids) {
 
   // The players: a season row (39 bytes), languages, training. The row starts with six numbers of rows in the season's figures
   // (0x7c3920) and the places of the past seasons in their file: the donor's mean nothing here, so a new player starts with none.
-  const ps = change(A, 'player stats.dat'), dps = view(D, 'player stats.dat'), a = 8 + 32 * ps.i4(4), d = 8 + 32 * dps.i4(4), PD = Math.floor(dp.length / 70), players = sub['player.dat'];
+  const ps = change(A, 'player stats.dat'), dps = view(D, 'player stats.dat'), a = 8 + 32 * ps.i4(4), d = 8 + 32 * dps.i4(4), PD = Math.floor(D.get('player.dat').length / 70), players = sub['player.dat'];
   const end = a + 4 + 39 * PA, used = ps.i4(end + 40), dend = d + 4 + 39 * PD, isNew = new Set(fresh), languages = [];
   for (let k = 0; k < used; k++) { const q = bytesOf(ps.b.slice(end + 44 + 6 * k, end + 50 + 6 * k)); if (q.i4(0) >= SH) q.put4(0, q.i4(0) + K); languages.push(q); }
   const spoken = [];

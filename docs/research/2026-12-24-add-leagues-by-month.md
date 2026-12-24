@@ -98,11 +98,17 @@ four that the engine names, and the others were played.
 | A lowest tier has more clubs than places, and the engine takes the first ones: a career's own clubs of that division were "other clubs than the donor's" (France, Normal and Maximum careers) | `check_fixtures_test.py`, `web/test/leaguesmerge.test.js` |
 | **A player counted as listed wherever he stood in the club's row, also as its chairman or manager** | `savio_test.py`, `web/test/leaguesmerge.test.js` |
 
-**The last one hid a fault of the merge itself (review C460), until 24 December.** The merge took +0xbf for the first of the 50 places of a squad. They begin at +0xd7 (0x90d2f0); +0xbf to +0xd6 are
-the chairman, three directors, the manager and the assistant. So a career's own player who was not in the donor's list could get an empty chairman's or manager's place, and the check called
-that right. An England career on its first day, 14 nations added: 4 players without a place in their squad. With Maximum, 22 August 2005, Italy, France, Turkey and Holland: 161. Only where all the wrong
-places were taken too was the save refused, and that is what the review saw. Now each gets a place in the squad (`seat`), and the check asks for it (`unseated`). The months above were
-measured before this; the calendars that they are about do not depend on it, and the check runs on every new save.
+**The last one hid a fault of the merge itself (review C460, and the owner's own reading), until 24 December.** The merge took +0xbf for the first of the 50 places of a squad. They begin at
++0xd7 (0x90d2f0); +0xbf to +0xd6 are the chairman, three directors, the manager and the assistant. So a career's own player who was not in the donor's list could get an empty chairman's or
+manager's place, or none at all, and the check called that right. All 12 merged saves of the old merge that were still here have such players, from 1 to 467; 59 careers that were never merged have none.
+Now:
+
+- Each player gets a place in his own club's squad, one on loan in both clubs' (`seat`). Where a squad would be fuller than 50, the weakest newcomers stay out (`noRoom`). A man without a
+  place ends the merge.
+- The check asks each player's own club (`unseated`), in the merged save and in the one that the engine wrote, and that every lent player still stands in his own club's squad (`squads`).
+
+**So the months above were measured with the old merge.** What they show, the calendars and the divisions, does not depend on a player's place. The squads were measured again with today's merge, on the
+sample below, and the check runs on every new save.
 
 One fault was in the tool: a club missing from the career's names was guessed by its place between two others, so from January 2011 Iraklis Psachna got the name
 and ground of NK Dugopolje. Now the guess needs a club that the career holds, of the same country (`savio_test.py`).

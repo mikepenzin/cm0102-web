@@ -57,6 +57,8 @@ jobs:
           cache-dependency-path: web/app/package-lock.json
       - name: Build the screens of the site, and the checks' with the sample
         run: node web/build-app.mjs && node web/build-app.mjs --check
+      - name: The names in the modules of Add leagues
+        run: node --test web/test/leaguesnames.test.js
       - name: Component tests
         working-directory: web/app
         run: npx ng test
