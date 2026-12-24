@@ -1,0 +1,39 @@
+# Review: claude/angular-clubs @ abc81f6d
+
+24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Clubs as an Angular screen. The difference to claude/angular-review f3fdc9ef.
+
+**Verdict:** not yet: C341 (P2), a wrong amount is written into the save. The rest is right. CI is green and does not see it.
+
+**Read:** the whole difference: hub-clubs.ts, club.ts, beside.ts, fields.ts, the types; what leaves editor.js, side by side with what replaces it; loader.js, index.html, appfiles.mjs; writeClub in savedit.js, which did not change.
+
+**Run here,** on both versions one after the other, with a real career of 37 MB:
+
+- 170 clubs opened: every text, value, colour and place is the same, but for the small point below.
+- 26 edits, odd ones too (too large, empty, letters, a comma, a real minus sign, a name nobody has, the club as its own rival), then saved: the saved file is the same byte for byte.
+- A laptop, a phone and a 320 px phone: the pictures are the same to the pixel. Back to the list and the same club again, another club, another tab and back, German while a club is open: right. After Close nothing holds the save.
+- editor, scout, app, planner, i18n and app-size checks, oldbrowsers-check in the real Chrome 109 and Firefox 115, npm test (1730 pass, none fails): all ok.
+
+**Not run:** a real iPhone or Safari.
+
+## C341: after a change, an amount typed into the next money box is added to the old one
+
+- Where: web/app/src/hub/fields.ts, `Shows` together with `HubMoney`.
+- What goes wrong: after a change `Form.drawn()` has every box written again, but only once the focus has moved on. The next money box was just put into plain digits, all chosen, so that what is typed replaces them. The rewrite puts the formatted amount back, with the caret at its end.
+  - Arsenal: Bank balance 5000000, Tab, 80000 typed in Highest wage allowed. The box reads 111,97780000, and the save gets 10,000,000, the most it takes. The same with a click in place of Tab.
+  - Bank balance 7000000, Enter, then 8000000: the save gets 2,000,000,000.
+- On main the form was drawn again and the focus left it, so the digits went nowhere and the player clicked again.
+- Severity: P2. A wrong number goes into the save after quite ordinary typing. The box shows it afterwards, and the save as it was is in Older copies. Staff and Players are to use the same parts.
+- How sure: run, in English and German, in Chromium, typed by keys. `fill()` in a check replaces the whole text and hides it.
+- Fix: a money box that has the focus gets its plain digits, all chosen, after the rewrite. Tried, as the last line of the effect in `Shows`: `if (el === document.activeElement && el instanceof HTMLInputElement && el.dataset['money'] !== undefined) { el.value = String(amountOf(el.value)); el.select(); }`. All three cases are then right in both languages, and scout-check stays ok.
+
+## Small points (no answer needed)
+
+- The 426 national teams have the professional status 0, which the original calls "Unknown", and over half of them a value for Bankrupt that is none of the three. These boxes are empty now; main showed "Professional" and "No", the first of the list. The empty box is nearer the truth.
+
+## What can a player no longer see or do after it?
+
+Nothing found. The cursor stays in the form after a change, which is better once C341 is fixed.
+
+## The old code beside the new
+
+The save is written by the same writeClub, to the same bytes. An open tab of the old release has its own Clubs in editor.js.

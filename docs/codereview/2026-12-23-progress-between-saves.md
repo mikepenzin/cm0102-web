@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The difference to claude/hub-state bcc7d29f, on which it stands.
 
-**Verdict:** at 3c4b88b7 C337 and C338 are Fixed, no finding open. It is not the head to merge: claude/injuries-bans-board comes into it first, and that merge gets a look and CI. At fc30043d: not yet, C337 and C338 (both P3).
+**Verdict:** ready to merge at 36b90aee, no finding open (C337 and C338 are Fixed), CI green (all seven groups).
 
 **Read:** squadread.js, squadchange.js, squadbook.js, squadworker.js, the change of savepieces.js, hub-progress.ts, row.ts, words.ts, loader.js, the research note.
 
@@ -87,3 +87,11 @@ Nothing. It adds a tab after Clubs.
 ## The old code beside the new
 
 It writes nothing: no save, no setting, nothing on the server. The diary's worker asks for the same three calls as before.
+
+## The merges up to 36b90aee (24 December 2026)
+
+Since 3c4b88b7 no page code of Progress changed. Five merges (injuries-bans-board 9124deba, main ec1e5101, 8c852bce, 2701e127, main d06e969a), each against what git makes by itself and line by line in the files both sides changed: nothing of either side is lost. The author's own additions are checks only: a case for the oldest browsers, the made-up saves in a file of their own, six tabs in Squad Hub.
+
+Run here: progress, tabs, unavailable and i18n checks, and oldbrowsers-check in the real Chrome 109 and Firefox 115: all ok. Not looked at: the join with Season review (caae0085), which is not on GitHub yet.
+
+Small point, no answer needed: "On loan at {club}" is in both features and now has Progress's words, while the Planner's "to {date}" beside it keeps the others: in German "Ausgeliehen an" and "Verliehen an", in Spanish "Cedido en" and "Cedido a".

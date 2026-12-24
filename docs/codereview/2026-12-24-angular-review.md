@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Season review as an Angular screen. Read first at 4de70a52, then the merge of 8c852bce in bcab6cac; the files of the screen are the same in both.
 
-**Verdict:** ready to merge at bcab6cac, no finding open (C340 is Fixed). One group of CI is red there, by whatsnew-check alone, and not by this branch: from 24 December the Christmas note comes before the note the check looks for. main ec1e5101 fails it the same way today; claude/early-check-says-why cdb3ece8 has the fix.
+**Verdict:** ready to merge at f3fdc9ef, which is bcab6cac with main d06e969a, merged by git alone and green in CI. Before that: ready to merge at bcab6cac, no finding open (C340 is Fixed). One group of CI is red there, by whatsnew-check alone, and not by this branch: from 24 December the Christmas note comes before the note the check looks for. main ec1e5101 fails it the same way today; claude/early-check-says-why cdb3ece8 has the fix.
 
 **Read:** the difference to main and angular-saving together: the six files of web/app/src/review, trophies.ts, tips.ts, early.ts, review.js, loader.js, index.html, appfiles.mjs, server.mjs, the checks. Each merge against what git makes by itself.
 
