@@ -26,6 +26,7 @@
 #include "season_uefa.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define COMP_TABLE 0xadadfcu
@@ -62,7 +63,19 @@ void o_004b4850(void);
 void o_004b4590(void);
 
 /* The round name function. */
+static void name_round(void);
 RT_WRAP(004b4850, round_name)
+{
+    static int log = -1;
+    uint32_t buf = rt_arg(0);
+    int code = (int16_t)rt_arg(2);
+    name_round();
+    /* Test only (tests/seasons/play_off_round_names_run.py): each name as the caller gets it. */
+    if (log < 0) log = getenv("RECOMP_ROUND_NAME_LOG") != NULL;
+    if (log && !rt_unwinding && readable(buf)) fprintf(stderr, "recomp: round name: %d %.60s\n", code, win_str(buf));
+}
+
+static void name_round(void)
 {
     uint32_t buf = rt_arg(0), size = rt_arg(1);
     int code = (int16_t)rt_arg(2), flag = (int8_t)rt_arg(3);
@@ -140,6 +153,9 @@ void o_00495050(void);
 void o_007d8120(void);
 void o_0048cab0(void);
 void o_00586fa0(void);
+void o_004bffc0(void);
+void o_0049d380(void);
+void o_004b0b80(void);
 
 /* comp_util_format_comp_stage_round_label, cdecl (record, stage, round, style, out, size) */
 RT_WRAP(004bfa30, label_round_name) { with_comp(rt_arg(0), o_004bfa30); }
@@ -222,6 +238,30 @@ RT_WRAP(007d8120, printout_round_name) { with_comp(rt_arg(0), o_007d8120); }
 RT_WRAP(0048cab0, progress_round_name) { with_comp(cpu.ecx, o_0048cab0); }
 /* EuropeanCup::write_progress_text, thiscall (calls 0x4bffc0) */
 RT_WRAP(00586fa0, cl_progress_round_name) { with_comp(cpu.ecx, o_00586fa0); }
+/* F168: three screens name the round of a fixture through 0x4bffc0, cdecl (stage, round, out, size, style), which knows no
+ * competition: the results and fixtures of a competition (comp_screens_draw_comp_screen, the fixture in esi at 0x490e8e), of a
+ * day (build_day_fixtures_screen, esi at 0x718604) and the latest scores (refresh_latest_scores_rows, ebx at 0x724810). The
+ * fixture has its competition's record at +0x14. */
+#define FIX_COMP 0x14u
+#define COMP_SCREEN_RET 0x00490e93u
+#define DAY_FIXTURES_RET 0x00718609u
+#define LATEST_SCORES_RET 0x00724815u
+RT_WRAP(004bffc0, fixture_round_name)
+{
+    uint32_t ret = rd32(g_mem, cpu.esp);
+    uint32_t fixture = ret == COMP_SCREEN_RET || ret == DAY_FIXTURES_RET ? cpu.esi : ret == LATEST_SCORES_RET ? cpu.ebx : 0;
+    if (readable(fixture)) with_comp(rd32(g_mem, fixture + FIX_COMP), o_004bffc0);
+    else o_004bffc0();
+}
+/* comp_screens_add_stage_selector, cdecl (comp, stage, y): the menus of stages, groups and rounds (calls 0x4bffc0) */
+RT_WRAP(0049d380, stage_menu_round_name) { with_comp(rt_arg(0), o_0049d380); }
+/* comp_util_write_cup_tie_result_news, cdecl (club, fixture, flag, outcome, arg5): the round at 0x4b0e68 */
+RT_WRAP(004b0b80, tie_news_round_name)
+{
+    uint32_t fixture = rt_arg(1);
+    if (readable(fixture)) with_comp(rd32(g_mem, fixture + FIX_COMP), o_004b0b80);
+    else o_004b0b80();
+}
 /* The group text of a news item, cdecl (club, stage, comp record, fate, full, out): from Comp's own fate text
  * (news_text.c, F151) and the Champions League's (0x584550, at 0x584707 and 0x584837) */
 RT_WRAP(004b4590, group_news_round_name) { with_comp(rt_arg(2), o_004b4590); }
