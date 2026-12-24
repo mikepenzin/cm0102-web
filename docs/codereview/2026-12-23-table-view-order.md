@@ -143,6 +143,20 @@ cannot show the box; it goes on in both engines. Please run your save once more 
 
 The base game (no changing rules) stays as the original: there the look still sorts the rows (Q152).
 
+Later the same day, on the orchestrator's question: branch `claude/table-view-rules-off` does the same with changing rules off, the load of a
+save too. A look changes no game there either, and a game with no look is the same as before.
+
+Runs of that branch with changing rules off (Croatia, Russia, England, Scotland, Italy, Germany, Argentina; the starts 2001 and 2014, 110 days
+over the season's end, every league sorted for a view at each update):
+
+| Start | Look, no put-back | Look, with the put-back |
+|---|---|---|
+| 2001 | Home: cro_a2b..cpp 446; Away: league..cpp 1868 | both to the end, no box |
+| 2014 | Home and Away: league..cpp 1868 | both to the end, no box |
+
+With the put-back the players, staff, contracts, clubs, news and finances are those of the game with no look. What differs is memory
+addresses and bytes that the game never sets: in a fixture the date +0x24 of a friendly and the bits of +0x4e above the lowest three.
+
 ## Small points (no answer needed)
 
 - `docs/faults/faults.tsv` conflicts with main now. With claude/sco-pyramid 0d420669 there is no conflict.
