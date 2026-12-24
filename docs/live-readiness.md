@@ -1,6 +1,7 @@
 # The main site's next version: what changes, what is needed, the way back
 
-24 December 2026. Live: `ba81dd92` (the branch deploy/main; release 289 of the app). Read and tried: main at `da724388`. Nothing here is live, and
+24 December 2026. Live: `ba81dd92` (the branch deploy/main; release 289 of the app). Read and tried: main at `da724388`; part 1 also has what came with `86f0b39e`
+(club names in the season lists). Nothing here is live, and
 the owner decides. From the code and git; what was tried and what was only read is said in part 4.
 
 **Not in `da724388`, each on its way:** `claude/cloud-two-machines` 73b58e4a (data sets and tactics safe between the two machines) and
@@ -14,7 +15,7 @@ the owner decides. From the code and git; what was tried and what was only read 
 2. For everyone at once: saves are safer (a full disk, two devices, a browser that keeps nothing), and the game's own rules are nearer to real life.
 3. The privacy page needs the owner's yes (part 2).
 4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `83c8f3e8` loses nothing**
-   (part 4). So best is to put `83c8f3e8` on the main site first.
+   (part 4). So best is to put `83c8f3e8` on the main site first, and to merge it into main before the big version.
 
 ## 1. What changes for a player
 
@@ -54,6 +55,7 @@ All 18 options are off by default, and off is the original game. Players below C
 - New games that stopped at the start now start: some data sets with an earlier season (Italy, the MLS of 2001, October 2021).
 
 **The game with changing rules on**
+- A new game on the data of another year finds more clubs of a season's real league lists (Zenit, Dynamo Moscow and many more were left out).
 - Scotland: League Two's 10th plays off against a club from outside, from 2014/15 (new games only). The ground that promotion asks for follows the season.
 - England: Wembley stays closed until March 2007. No club comes into the FA Cup or the EFL Trophy twice.
 - The Polish Cup's rounds, and every nation in Euro qualifying, season by season. Fixes in Turkey, Ireland, Belgium, Portugal, Brazil and Russia.
@@ -197,6 +199,8 @@ then the older one again, then main again. The engine was a stand-in, and the st
 - **A Scottish game made on main:** goes on without the new play-off, for good. The session that built it played such a save in an older engine
   (`docs/research/2026-12-23-scottish-pyramid-play-off.md`).
 - **Delete account on the older version** leaves the diary in the browser. The copy in the account would stay too, but there is none while `CM_DIARY_SYNC` is unset.
+  One more thing stays: the note that this player stopped the emails with answers (`reports/nomail.json`, by the account's id). Main removes it, also at its
+  next look for deleted accounts once it is live again (`answermail.mjs` tidy).
 - **Restore of a kept 30-day version from the admin page:** the older server refuses it. Nothing is written wrongly.
 - **States of error reports:** the older server writes its own files; the causes and versions wait in files that it does not open.
 
@@ -227,7 +231,14 @@ web/deploy/cloud-deploy.sh --back
 1. `claude/deploy-way-back` into main, so that the next deploys are noted.
 2. `83c8f3e8` on the main site: `cloud-deploy.sh --from 83c8f3e8`. It is the live version with the two fixes, and the guard says that no engine is built for it. It closes
    the live faults now, and `--back` then returns to it from the big version. It has no fix for two machines (C424); that comes only with main.
-3. The big version on the owner's day, and `--back --dry-run` at once after it.
+3. **Merge `83c8f3e8` into main, and deploy the preview again,** before the day of the big version (review C507). Without it `--promote` refuses ("the main site
+   runs 83c8f3e8, which the preview's … lacks"), and a plain deploy of main goes live but cannot move its two branches. Tried with main at `86f0b39e`: 19 files
+   conflict, `saves.js`, `account.js`, `datasets.js` and `loader.js` among them, because main has the same fixes in its own form. So it is a branch with a review of its own.
+4. The big version on the owner's day, and `--back --dry-run` at once after it.
+
+**Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
+A yes in advance, for the days after the big version, saves the time when it matters. Without the two branches set back, a later small fix of main would go live on the old
+engine, unnoticed by the guard (review C508); `--back` sets them itself.
 
 ## 5. The What's new note: a draft, English only
 
