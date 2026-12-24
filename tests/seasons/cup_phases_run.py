@@ -17,10 +17,14 @@ that save and plays --play-days (default 300) into the next editions. The checks
     after   after the load the engine builds a later phase of an edition that was in its groups at the save (a
             knockout after the groups): the load gave the object back its stages, list and layout;
     next    the engine sets up the next editions, so the editions of the save ended;
+    through the league phases of the Turkish and the Greek Cup (docs/research/2026-12-24-cup-league-phases.md): each
+            table is in the order of points, goal difference and goals, with the points and goals that its matches can
+            give, and the clubs of the right places go through, best first;
     none    no line "cup engine: ... not applied", "was not built" or "do not fit" for these cups.
 Exit code 1 on a failure. A run takes about an hour.
 """
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -46,10 +50,10 @@ SETUP = {
     2017: [("ita_c_cup 2017/18", r"2 phases, 6 knockout rounds and 10 groups"),
            ("gre_cup 2017/18", r"3 phases, 5 knockout rounds and 8 groups"),
            ("jap_j_cup 2017/18", r"2 phases, 4 knockout rounds and 4 groups")],
-    2025: [("gre_cup 2025/26", r"3 phases, 5 knockout rounds and 4 groups"),
+    2025: [("gre_cup 2025/26", r"3 phases, 5 knockout rounds and 1 groups"),
            ("tur_cup 2025/26", r"3 phases, 7 knockout rounds and 3 groups"),
            ("rus_cup 2025/26", r"3 phases, 10 knockout rounds and 4 groups")],
-    2026: [("gre_cup 2026/27", r"3 phases, 6 knockout rounds and 4 groups"),
+    2026: [("gre_cup 2026/27", r"3 phases, 6 knockout rounds and 1 groups"),
            ("rus_cup 2026/27", r"3 phases, 10 knockout rounds and 4 groups")],
 }
 # After the load: the Greek Cup's knockout after the groups that were playing at the save (a League class), the J.League
@@ -62,12 +66,46 @@ AFTER = {
            ("rus_cup 2025/26", r"phase 3: a knockout of 4 rounds, 16 clubs"),
            ("tur_cup 2025/26", r"phase 3: a knockout of 3 rounds, 8 clubs")],
 }
+# The league phases: tables, clubs in each, matches of a club, places that go through, best of the next place.
+LEAGUE = {"tur_cup 2024/25": (4, 6, 3, 2, 0), "tur_cup 2025/26": (3, 8, 4, 2, 2),
+          "gre_cup 2025/26": (1, 20, 4, 12, 0), "gre_cup 2026/27": (1, 16, 4, 12, 0)}
 BAD = ("not applied", "was not built", "do not fit")
 
 
 def bad_lines(log, where):
     return [f"{where}: {x.strip()}" for x in log.split("\n")
             if "recomp: cup engine: " in x and any(b in x for b in BAD) and any(f in x for f in FILES)]
+
+
+def through_lines(log, wanted=()):
+    """The faults of the league phases that ended in this log; the editions in wanted must be there."""
+    faults = []
+    for cup, (groups, clubs, games, places, best) in LEAGUE.items():
+        at = f"recomp: cup engine: {cup}: "
+        rows = re.findall(re.escape(at) + r"table (\d+) place (\d+): (-?\d+) points, goals (\d+)-(\d+): (.*)", log)
+        went = re.findall(re.escape(at) + r"through \d+: (.*)", log)
+        if not rows:
+            if cup in wanted:
+                faults.append(f"through: {cup}: no table in the log")
+            continue
+        tables = {}
+        for t, place, pts, gf, ga, club in rows:
+            tables.setdefault(int(t), []).append((int(pts), int(gf) - int(ga), int(gf), club.strip()))
+        if len(tables) != groups or any(len(t) != clubs for t in tables.values()):
+            faults.append(f"through: {cup}: {len(tables)} tables of {[len(t) for t in tables.values()]} clubs")
+            continue
+        for t, r in tables.items():
+            key = [x[:3] for x in r]
+            if key != sorted(key, reverse=True):
+                faults.append(f"through: {cup}: table {t} is not in order: {r}")
+            total, matches = sum(x[0] for x in r), clubs * games // 2
+            if not 2 * matches <= total <= 3 * matches or sum(x[1] for x in r) or max(x[0] for x in r) > 3 * games:
+                faults.append(f"through: {cup}: table {t}: {total} points of {matches} matches")
+        want = [tables[t][p][3] for p in range(places) for t in sorted(tables)]
+        want += [x[3] for x in sorted((tables[t][places] for t in sorted(tables)), key=lambda x: x[:3], reverse=True)[:best]]
+        if want != [x.strip() for x in went]:
+            faults.append(f"through: {cup}: {went}, not {want}")
+    return faults
 
 
 def main(argv):
@@ -110,6 +148,7 @@ def main(argv):
             fails.append(f"load: the second run ended with code {code} ({again})")
         fails += cer.boxes(log, "load") + cer.engine_lines(log, AFTER[year], "after")
         fails += cer.engine_lines(log, SETUP[year + 1], "next") + bad_lines(log, "load")
+        fails += through_lines(log, ("gre_cup 2025/26", "tur_cup 2025/26") if year == 2025 else ())
     for f in fails:
         print("FAIL", f)
     print(("FAIL" if fails else "PASS") + f" cup engine group stages across a save of the {year} start ({work})")
