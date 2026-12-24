@@ -292,7 +292,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // A file of the game's Auto Save that never was in the cloud: it stays in this browser (web/README.md, "Auto Save").
   const staysHere = (f) => !state.saves[f.name] && madeByAuto(FS, f);
   const sentNow = new Set();                      // the names sent in this visit (planSync)
-  const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
+  const noted = new Set(), noting = new Map();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
   let paused = null;                               // { game: the server's release } once it asked for a reload
@@ -597,8 +597,35 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (u.up) toast(t('{name} in the cloud was made on the preview ({release}). The game you played here is kept as {other}.', { name, release: game, other: aside }), { ms: 9000 });
   }
 
-  // One sync with the cloud. replace: a save of the user folder may be replaced by a newer one of the cloud (not
-  // while the game runs). onStep(text) tells what it does.
+  // A change of a note of a save not in the cloud (leaveNotes, hideNote, deletedHere): no sync, so it goes while the sync is paused,
+  // and it outlives the page.
+  // limit: for the X and a note taken back; one left as the page closes has none.
+  const sendNote = (name, how, body, limit) => fetch(`${at(name)}?unsent${how}`, { method: 'POST', keepalive: true, headers: { ...CHANGE, 'content-type': 'application/json' }, body: JSON.stringify(body),
+    ...(limit ? { signal: AbortSignal.timeout(limit) } : {}) });
+  // This device's notes of the saves deleted here (state.unnote: the name, how many deletes) go. Each by itself, and no sync waits for
+  // one (review C365: a request with no answer held the start of the game). One that did not go is tried again with the next sync.
+  const NOTE_WAIT = 15000, taking = new Set();
+  async function takeNoteBack(name) {
+    if (taking.has(name)) return;                                 // its own loop sees a delete made meanwhile
+    taking.add(name);
+    try {
+      while (!stopped && state.unnote?.[name]) {
+        const deletes = state.unnote[name], sent = [...noting].filter(([id]) => id.startsWith(`${name} `)).map(([, p]) => p);
+        if (sent.length) await Promise.race([Promise.allSettled(sent), new Promise((ok) => setTimeout(ok, NOTE_WAIT))]);
+        if (!listSaves(FS).saves.some((f) => f.name === name)) {    // made again meanwhile: its upload ends the note
+          const r = await sendNote(name, '=gone', { device: device.id }, NOTE_WAIT).catch(() => null);
+          if (!r || (!r.ok && r.status !== 400)) return;           // 400: a server that does not know this yet
+        }
+        if (stopped) return;                                      // the file is the next sync's, which asks again
+        if (state.unnote?.[name] !== deletes) continue;           // deleted once more: that note goes too
+        delete state.unnote[name];
+        if (!Object.keys(state.unnote).length) delete state.unnote;
+        keep();
+      }
+    } finally { taking.delete(name); }
+  }
+  const takeNotesBack = () => Promise.all(Object.keys(state.unnote ?? {}).map(takeNoteBack));
+
   async function once({ replace, signal, force = false, onStep = () => {} }) {
     if (stopped || paused) return;
     const r = await call('/api/saves', { cache: 'no-store', signal });
@@ -607,6 +634,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [], deleted = [], replaced = [] } = await r.json();
     replacedOnes = Array.isArray(replaced) ? replaced : [];
     notes = Array.isArray(unsent) ? unsent : [];
+    takeNotesBack().catch((err) => log(`page: cloud saves: a note not taken back: ${err.message}`));      // not awaited
     newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game, ...(s.withdrawn ? { withdrawn: true } : {}) }));
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
@@ -770,20 +798,36 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       return Promise.all(this.behind().map((name) => {
         const saved = +files.get(name).mtime, id = `${name} ${saved}`;
         if (noted.has(id) || noting.has(id)) return null;
-        noting.add(id);
-        return fetch(`${at(name)}?unsent`, { method: 'POST', keepalive: true, headers: { ...CHANGE, 'content-type': 'application/json' },
-          body: JSON.stringify({ device: device.id, deviceName: device.name, saved }) })
+        const sent = sendNote(name, '', { device: device.id, deviceName: device.name, saved })
           .then((r) => {
             if (r.ok) noted.add(id);
             log(`page: cloud saves: ${name} is not in the cloud yet: ${r.ok ? 'a note of it left for the other devices' : `the note was not taken (HTTP ${r.status}); again at the next hide`}`);
           })
           .catch(() => {})
           .finally(() => noting.delete(id));
+        noting.set(id, sent);
+        return sent;
       }).filter(Boolean)).then(() => {});
     },
     // The notes of the account's other devices (the last list's): a save there that is not in the cloud yet,
-    // { name, deviceName, saved }. A warning only (loader.js); the note goes once the cloud has that version.
+    // { name, device, deviceName, saved }. A warning only (loader.js); the note goes once the cloud has that version.
     elsewhere() { return stopped ? [] : notes.filter((n) => n.device !== device.id && n.name && n.deviceName); },
+    // The player's X on one of them: it is told no more, on every device of the account, until that device leaves one for a newer
+    // version. No save is touched. Throws when the server did not take it.
+    async hideNote({ name, device: from, saved }) {
+      const r = await sendNote(name, '=hide', { device: from, saved }, NOTE_WAIT);
+      if (!r.ok) throw fail(`${name} note`, r);
+      notes = notes.filter((n) => !(n.name === name && n.device === from && n.saved <= saved));
+      changed();
+    },
+    // The player deleted this save here: this device's own note of it goes. Another device's stays: it may still have the save.
+    async deletedHere(name) {
+      if (stopped || !device.id) return;
+      for (const id of noted) if (id.startsWith(`${name} `)) noted.delete(id);
+      state.unnote = { ...state.unnote, [name]: (state.unnote?.[name] ?? 0) + 1 };
+      keep();
+      await takeNotesBack();
+    },
     // The cloud's saves of a newer release (made on the preview), { name, game }: they stay in the cloud (planSync).
     newer() { return stopped ? [] : newerSaves; },
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.

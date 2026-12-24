@@ -1099,6 +1099,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         FS.unlink(x.path);
         pageRemoved(x.path);
         vaultRef?.dropped?.(x.path);                           // it goes, whatever the game is doing (vault.js)
+        if (!backup) void cloud()?.deletedHere?.(x.name);      // the other devices are not told to open the game here for it
         for (const c of copies) { try { FS.unlink(c.path); pageRemoved(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
         log(`page: deleted the ${backup ? 'older copy' : 'save'} ${x.name}`);
       };

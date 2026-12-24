@@ -778,6 +778,43 @@ test('a note of a save not in the cloud yet (left by a closing tab): listed for 
   assert.equal((await fetch(`${base}/api/saves/Two.sav?unsent`, { method: 'POST', body: '{}', headers: { 'x-cm': '1' } })).status, 401);
 });
 
+test('a note hidden or taken away: only the account\'s own, only from this site, and nothing of it breaks a page or a server from before', async () => {
+  const signIn = async (sub) => { google.user = { sub, email: 'listed@example.com', email_verified: true, name: 'Listed' }; const b = browser(); await b.signIn(); return b; };
+  const json = { 'content-type': 'application/json' }, D = 'devA-1234567890';
+  const b = await signIn('2000093'), other = await signIn('2000092');
+  const ask = (who, how, body, headers = {}) => who.send('POST', `/api/saves/Gone.sav?unsent${how}`, JSON.stringify(body), { ...json, ...headers });
+  const list = async () => (await (await b.get('/api/saves')).json()).unsent;
+  const stored = () => [...s3fake.objects.entries()].filter(([k]) => k.startsWith('unsent/2000093/')).map(([, o]) => JSON.parse(o.body));
+  assert.equal((await ask(b, '', { device: D, deviceName: 'iPhone (Safari)', saved: 2000 })).status, 204);
+  // Another account, no session, another site: nothing changes.
+  for (const how of ['=hide', '=gone']) {
+    assert.equal((await ask(other, how, { device: D, saved: 2000 })).status, 204, 'their own note of that name: there is none');
+    assert.equal((await fetch(`${base}/api/saves/Gone.sav?unsent${how}`, { method: 'POST', body: JSON.stringify({ device: D, saved: 2000 }), headers: { ...json, 'x-cm': '1' } })).status, 401);
+    assert.equal((await ask(b, how, { device: D, saved: 2000 }, { origin: 'https://elsewhere.example' })).status, 403);
+    assert.equal((await ask(b, how, { device: '../x', saved: 2000 })).status, 400);
+  }
+  assert.equal((await ask(b, '=hide', { device: D })).status, 400, 'the version that the player saw');
+  assert.equal((await list()).length, 1);
+  assert.ok(![...s3fake.objects.keys()].some((k) => k.startsWith('unsent/2000092/')));
+  // Hidden: not listed. What stays in the store has no device name: a server from before lists it, and its page passes over it.
+  assert.equal((await ask(b, '=hide', { device: D, saved: 2000 })).status, 204);
+  assert.deepEqual(await list(), []);
+  assert.deepEqual(stored().map(({ at, ...n }) => n), [{ name: 'Gone.sav', device: D, saved: 2000, hidden: true }]);
+  // It is remembered longer than a note is told: the phone may lie in a drawer for a month.
+  const age = (days) => { const [, o] = [...s3fake.objects.entries()].find(([k]) => k.startsWith('unsent/2000093/')); o.body = Buffer.from(JSON.stringify({ ...JSON.parse(o.body), at: Date.now() - days * 86400e3 })); };
+  age(30);
+  await list();
+  assert.equal((await ask(b, '', { device: D, deviceName: 'iPhone (Safari)', saved: 2000 })).status, 204);
+  assert.deepEqual(await list(), []);
+  age(91);
+  assert.deepEqual(await list(), []);
+  assert.deepEqual(stored(), [], 'and then it goes');
+  // Taken away: nothing is left.
+  await ask(b, '', { device: D, deviceName: 'iPhone (Safari)', saved: 2000 });
+  assert.equal((await ask(b, '=gone', { device: D })).status, 204);
+  assert.deepEqual(stored(), []);
+});
+
 test('the notes of an account are bounded (code review C19): past maxSaves * 4 a new note is refused, and a list reads that many at most', async () => {
   google.user = { sub: '2000095', email: 'listed@example.com', email_verified: true, name: 'Listed' };
   const b = browser();

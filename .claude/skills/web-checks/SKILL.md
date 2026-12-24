@@ -7,7 +7,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, savesroom-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -32,6 +32,7 @@ lines and the last line ("… check: all ok").
 | early-check.mjs | ~1 min | levels (levels.mjs, cloud.mjs planOf), Give on the admin page, early access (early.mjs, early.js, library.mjs, setspanel.js), admin.html |
 | previewplayers-check.mjs | ~1 min | the preview's gate and audience (preview.mjs, server.mjs), its box and notice (preview.js, loader.js) |
 | userfiles-check.mjs | ~1 min | the tabs Training, Searches and Printouts of Saved games (userfiles.js), Download all's folders |
+| savesroom-check.mjs | ~3 min | Saved games on a phone (index.html, the messages over the list in loader.js drawNotices): a whole save in view, in ten languages |
 | review-check.mjs | ~1 min | Season review (review.js, career.js), the Saved games row and its ⋯ menu (saves.js, setspanel.js) |
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
