@@ -32,6 +32,11 @@ class Months(unittest.TestCase):
         got = faults("nation 19 today 2015-09-19; faults none\nnation 74 today 2015-09-19; faults none\n", ["check_round.py: club.dat: 16 bytes | nation 19: clubs changed"], {19: "Belgium", 74: "Germany"})
         self.assertEqual((got["Germany"], got["Belgium"][:14]), ("ok", "check_round.py"))
 
+    def test_a_club_with_too_few_players_is_its_nations(self):                    # Sedan in 2025: 7 players, no league, in the UEFA Cup of the career
+        got = faults("nation 70 today 2025-07-22; faults none\nnation 11 today 2025-07-22; faults none\n",
+                     ["check_people.py: new-HOLIDAY.sav 1 faults ['nation 70: club 1783 is in a European cup with 7 registered players']"], {70: "France", 11: "Australia"})
+        self.assertEqual((got["Australia"], got["France"][:15]), ("ok", "check_people.py"))
+
     def test_only_the_last_month_is_kept(self):
         with tempfile.TemporaryDirectory() as t:
             run = Run("p", "g", t, os.path.join(t, "r.tsv")); a, b = run.at("E-07-HOLIDAY.sav"), run.at("E-08-HOLIDAY.sav")
