@@ -2,6 +2,9 @@
 
 First look 23 December 2026 (7ba16908, e4de0d6a); second look 24 December 2026 at 6802c3ff, against origin/main 0f50c8fd.
 
+**Verdict of the third look, 24 December 2026, at ee2bd34d: ready to merge. C443, C444 and C445 are Fixed**; no finding is open. The runs are in
+"What was run at the third look".
+
 **Verdict of the second look: not ready. C429 to C434 are Fixed. C443, C444 and C445 are new and open**; each looks small to fix. Nothing of this is
 on the site and the career itself is only read, so no player can be hurt by them today.
 
@@ -187,6 +190,9 @@ other file out again, it names 58 Scottish cup winners. Tests, failed first: `ad
 Runs: Scotland added on 12 August 2001; Spain alone on 21 December 2005: both load, nothing missing, 60 days played. Not run: your case itself, I do not have the 2005 data; mine is
 on the original's data, started in 2005.
 
+**Fixed.** My case itself: Spain alone added to the England career of 13 December 2005 on the data of 2005. It loads, `check_winners.py` finds nothing
+missing, and 60 days are played without a box. Scotland in August 2001 has its past winners too.
+
 ### C444: in August every England career is refused, because a check takes a club that is not yet registered for a fault
 
 `check_people.py` wants 14 registered players at each club of a played nation that is in a European cup "once the season's registration
@@ -211,6 +217,11 @@ Now nothing is guessed. The builder registers the best newcomers of every added 
 at each of those clubs only; the career's own clubs are not judged. Too early does no harm by the code: the game's own day keeps and counts who is registered already
 (0x85abd9, 0x85ad86), and the first day of a season clears all (0x85a9d2). Tests, failed first: `savio_test.py` (Registered).
 Runs: 22 August 2001 with France, Australia and Argentina, 45 days, clean. September 2020 with eleven nations past 16 October: running, I add the result.
+
+**Fixed in ee2bd34d**, not yet in 975f9683. There my career of 19 August 2006 with six nations was refused again: the builder registered newcomers only, and
+Barcelona, Real Madrid, Internazionale, Milan and Paris Saint-Germain have most of their players in the career already (4 newcomers at Barcelona, the check wants
+14). The author's ee2bd34d takes the best of the whole squad, as my own trial did. On it the same career passes every check and plays 120 days, to
+December, and one of 30 July 2001 with five nations plays 100 days. The code at 0x85a9d2, 0x85abd9 and 0x85ad89 is as the answer says.
 
 ### C445: a player whom a club of an added nation has out on loan is in nobody's squad when he comes back
 
@@ -241,6 +252,9 @@ the loans over, no player is without a list.
 Also changed: the line of 0x7e7cba in `save_sites.txt`. And one thing I found myself: Poland in 2001/02 is refused now. My table had that column from a career on its first
 day; in September Poland gets three matches of a club in a week, an ordinary game one.
 
+**Fixed.** The career of 17 May 2020 with the same six nations, 110 days, past the end of the loans: 128 players were out on loan, none lost his place at
+the load, and at the end no player is without a list (it was seven).
+
 ## The questions asked (first look)
 
 - **Is a place missing from the table?** Yes, C429, and C430 for one that is in it.
@@ -254,6 +268,23 @@ day; in September Poland gets three matches of a club in a week, an ordinary gam
 - **18 nations:** not backed yet. After this review was written the author reported that the donors of these runs were made
   without the seasons' rules table, so they had the wrong divisions, and is running them all again. Apart from that, the runs named cover
   September 2003 for each nation, spring for six nations in March 2004 only, and October to December mostly by loads.
+
+## What was run at the third look
+
+The builder with all its checks, the native engine of claude/add-leagues-stage3 51c4f988, careers of mine. All checks clean and no error box, except where said.
+
+| Career | Data | Added | Builder | Played |
+| --- | --- | --- | --- | --- |
+| 13 December 2005 | 2005 | Spain | 975f9683 | 60 days |
+| 8 August 2001 | the original's | Scotland | 975f9683 | 60 days |
+| 19 August 2006 | 2026 | Spain, Italy, France, Belgium, Turkey, Australia | 975f9683: refused (C444); ee2bd34d: clean | 120 days on ee2bd34d |
+| 30 July 2001 | the original's | Holland, Spain, Italy, Scotland, Portugal | ee2bd34d | 100 days |
+| 17 May 2020 | 2012 | France, Germany, Greece, Turkey, Croatia, Wales | 975f9683 | 110 days |
+
+After each run `check_people.py` was clean on the save at its end. The Python test `savio_test.py` and the page's `addleagues.test.js` pass.
+
+Not tested: the refused case the author names (Italy with five others on 21 December 2005), which the last check stops before the player gets the save;
+the author's September 2020 run past 16 October; the browser; a person playing. What can a player no longer see or do: nothing, no page loads this.
 
 ## What was run at the second look
 
