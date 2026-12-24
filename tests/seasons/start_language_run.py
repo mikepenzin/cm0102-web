@@ -11,7 +11,9 @@ competitions. The names are read with season_english (src/recomp_rt/win/season_e
 
 Each run makes a new game with every league (seed 1, 3.9.68 unless --db) and saves it after three days. English runs with
 every start, as the measure. The original starts a career on the date of the main nation, which the language gives, so a
-competition that begins in the weeks between counts when the English career has it five weeks on.
+competition that begins in the weeks between counts when the English career has it five weeks on. A career in Norwegian begins in March of the next year (as the
+original's does: 17 March 2002), when the leagues of that spring have begun: of it the check takes the divisions of the clubs
+at the start and that no competition is missing.
 
 The pass rule: code 0, no message box; every club has the division that it has in English (RECOMP_CLUB_DUMP, by club id);
 the same competitions are there with the same records, the leagues have the same form and the same clubs
@@ -19,6 +21,7 @@ the same competitions are there with the same records, the leagues have the same
 languages) takes about three hours on 4 cores.
 """
 import concurrent.futures
+import datetime
 import os
 import re
 import sys
@@ -35,6 +38,7 @@ STARTS = list(range(2001, 2027))
 # The second group of Greece's second tier takes clubs of the Lower Division by a draw among the best (0x4afbd0): two runs
 # in English with other seeds differ there too.
 DRAWN = {"gre_second"}
+WEEKS = 5
 LATER = "English later"     # the same career five weeks on: the competitions that begin in the weeks between the start dates
 
 
@@ -72,12 +76,13 @@ def state(work, start):
     clubs = {tuple(r[3:5]) for r in report if r[0] == "club" and r[3] in leagues}
     assert divisions and comps and clubs
     parts = {m[1] for m in (re.search(r"_(\d+)\.tmp$", n) for n in os.listdir(os.path.join(work, "user"))) if m}
-    return divisions, comps, clubs, parts
+    began = datetime.date.fromisoformat(next(r[3] for r in report if r[0] == "season"))
+    return divisions, comps, clubs, parts, began
 
 
 def one(program, game, keep, start, language, rules, db):
     number, y, _ = LANGUAGES[language.split()[0]]
-    days = "35" if language == LATER else "3"
+    days = str(7 * WEEKS) if language == LATER else "3"
     work = os.path.join(keep, f"{start}-{language}")
     user, home, shots = soak_run.folders(work)
     soak_run.settings(user, "on", None)                              # the window that the clicks of language_cfg fit
@@ -96,14 +101,19 @@ def one(program, game, keep, start, language, rules, db):
 
 def differences(have, want, later):
     fails = []
+    far = have[4] > want[4] + datetime.timedelta(weeks=WEEKS)
     moved = [c for c in want[0] if have[0].get(c) != want[0][c]]
     if moved or len(have[0]) != len(want[0]):
         fails.append(f"{len(moved)} clubs in another division: " + ", ".join(
             f"club {c} {have[0].get(c)} ({want[0][c]})" for c in moved[:3]))
     for what, a, b, known in (("missing", want, have, ()), ("too many", have, want, later[3])):
+        if far and what == "too many":
+            continue
         gone = sorted(f"{f} {r}" for r, f in a[1].keys() - b[1].keys() if r not in known)
         if gone:
             fails.append(f"{len(gone)} competitions {what}: " + ", ".join(gone[:6]))
+    if far:                                                 # a new season of some leagues has begun: other forms and clubs
+        return fails
     other = [k for k in want[1] if k in have[1] and have[1][k] != want[1][k]]
     if other:
         fails.append(f"{len(other)} competitions differ: " + "; ".join(
@@ -141,7 +151,7 @@ def main(argv):
                 elif not fails:
                     fails = ["no English run to compare with"]
                 print(f"{'FAIL' if fails else 'ok  '}  {s} {n}: " +
-                      (f"{len(have[0])} clubs, {len(have[1])} competitions" if have else "-"), flush=True)
+                      (f"{have[4]}, {len(have[0])} clubs, {len(have[1])} competitions" if have else "-"), flush=True)
                 for f in fails:
                     print("      " + f[:600])
                 bad += bool(fails)
