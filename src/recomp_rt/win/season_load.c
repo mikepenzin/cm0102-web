@@ -58,7 +58,8 @@ void season_load_clear_stages(uint32_t obj)
  * play-off at stages 6 and 7 of an array of eight (season_sizes_periods.c, F124, F160). Such a stage counts up to the
  * current one (+0x30, the bound of League::update_for_date 0x6848ee and League::save 0x689912), inside the array's
  * block, and only as a stage of this competition: the same record (+4) and year (+0x40). RECOMP_TEST_NED_DROP=1 drops
- * those results as the builds before the fix did, for the test of the careers that they left (ned_playoff_run.py). */
+ * those results as the builds before the fix did, and turns the repair of season_ned_playoff.c off, for the test of the
+ * careers that they left (ned_playoff_run.py). */
 static uint32_t stage_at(uint32_t comp, int stage)
 {
     int32_t count = (int32_t)rd32(g_mem, comp + STAGE_COUNT), now = (int32_t)rd32(g_mem, comp + STAGE_NOW);
