@@ -135,6 +135,15 @@ and stays away. Better still, also wait for an upload that is on its way (`statu
 The rest of 0f64f338 holds: the tick is off, Escape and Cancel delete nothing, a save the player named "(auto)" is not offered, and a save with no auto file has the
 browser's own question as before (`settings-check.mjs`, all ok here).
 
+### Fix agent answer
+
+Fixed in b2c6337e, both cases. `remove` reads the save's state after the answer, and while its status is 'up' Delete waits and says so
+("... is on its way to the cloud: it is deleted as soon as it is there", ten languages); then the save goes from here and from the cloud. A second
+press meanwhile does nothing. cloud-check holds the upload and tries both: the answer while the row says "Saving…", and the box with an upload that
+ended behind it. The first failed before the fix; the box was not reached in that run.
+
+`accent` in auto_save_run.py now takes any number of auto saves: each line of the list names the file, the last one is the file on the disk.
+
 ## What can a player no longer see or do?
 
 Nothing with the option off: that is the default, and the file written is the same. With it on: C447.
