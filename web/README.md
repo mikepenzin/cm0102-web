@@ -327,7 +327,10 @@ card says that the version before it is still in this browser, with a Download, 
 memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
-the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). A save
+the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
+after any other failure of the storage the older one stays and the next sync tries again. The error decides (`whyNot`), or, as
+a full disk also comes as an `UnknownError` or a `DataError` (Chromium, measured; Safari gives its `QuotaExceededError` for the
+site's quota alone), whether the storage refuses one more part for room (`outOfRoom`, the vault's `noRoom`). A save
 played on from the older one (no connection at the start) goes up with `over`, so the server keeps the cloud's 30
 days (C295). A save
 that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
@@ -904,6 +907,8 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   is never kept twice, and other bytes with the same length and time are never taken for the same. A local version's
   fingerprint is worked out only when a decision needs it (the cloud's changed and has the same length) and kept in the
   sync's state (`prints`). Cloud saves sent before December 2026 have none: the length and time decide, as before.
+  A data set's zip has one too, which the server works out itself on both ways in (`cloud.mjs` `sha256Of`), so a write
+  that the store refused is never told as stored because the set there has the same length and time.
 - A download straight from the store is pinned to the version its link names: the GET carries `If-Match` with the
   link's ETag, so a version another device sent between the link and the GET is refused (412), and a new link is asked
   for (at most 3 times, `direct.js` `downDirect`); a store that ignores `If-Match` is caught by the ETag it answers
@@ -2062,6 +2067,9 @@ Angular is fetched before the game runs.
 human managers with their Short Lists, and the writing. `editor.js` draws the plain tabs from it; an Angular tab gets the same
 as `page.hub` (`web/app/src/hub/types.ts`), or as signals from `inject(Hub)` (`hub/hub.ts`). Neither owns it. A value is
 written into `file().model` at once and told by `change(key)`; Save is the page's button. Tests: `test/hub.test.js`.
+A save being written is held by its path too (`saves.js` `whileWritten`, `writtenNow`), also after Squad Hub is closed: opening
+it again, and Play and Delete in Saved games, wait for the write and say "Writing the game file…". The game's own Restore Saved
+Game does not wait: until the write ends it reads the version before, whole. A data set's files are written in one go.
 
 A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `screens.ts`, and in index.html
 
@@ -2518,7 +2526,8 @@ so where there is nothing to press (installed already, Firefox on a computer, an
   `/?open=saves`; the browser asks once whether the app may open the file. Once the game runs in that window the file goes
   into Saved games the way an upload does: refused with its reason when it is no save, under a free name (`Career (2).sav`)
   when the name is taken, never over a save, and none is loaded: the player presses Play. The very same file again (`sameSaveHere`:
-  its name or the free one it got, its size, its bytes) adds nothing, and the page says that it is there; Upload still adds a copy. Over a game in play no window
+  its name or the free one it got, its size, its bytes) adds nothing, and the page says that it is there; Upload still adds a copy. What comes at the same time (Upload too) is
+  stored one after the other, so two saves of one name get two names. Over a game in play no window
   opens, a word says what came. With the game open in another window the new one asks first, as always, and has the file after
   Play here. A file is taken once per window, also if the browser gives it again after a reload (`cm0102-opened`, sessionStorage).
   Before the feature's day: Help at the locked line, nothing comes in. An app installed before this gets it when the browser

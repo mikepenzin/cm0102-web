@@ -1052,7 +1052,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   });
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
   // app: opened with the installed app: the same file again adds nothing (a double click means "open this one", review C349).
-  const takeFiles = async (files, { app = false } = {}) => {
+  const takeNow = async (files, { app = false } = {}) => {
     const done = [], there = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
     for (const file of files) {
       let sorted;
@@ -1123,6 +1123,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     ...notes, ...refused],
     refused.length > 0 && there.length === 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
   };
+  // One after the other (Upload pressed twice, a save opened with the app meanwhile): a name is free until its save is stored,
+  // so two at once took the same one, and one save replaced the other.
+  let taking = Promise.resolve();
+  const takeFiles = (files, opts) => (taking = taking.catch(() => {}).then(() => takeNow(files, opts)));
   input.onchange = async () => { await takeFiles([...input.files]); input.value = ''; };
   // Another language: what is shown again in it.
   onLanguage(() => {

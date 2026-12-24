@@ -270,6 +270,42 @@ const scenes = [
     await p.evaluate(() => { window.__inGame = true; window.__launch(['Porto.sav']); });
     check('over a game in play no window opens: a word says it', await until(p, () => /Uploaded Porto\.sav\./.test(document.body.innerText)) && !(await p.evaluate(() => document.getElementById('saves').open)) && (await names()).includes('Porto.sav'));
   }),
+  // Two different saves of one name, the second before the first is stored (here its write is held): both stay.
+  scene('two saves of one name at the same time', { browser: 'chrome', launch: ['Betis 2012.sav'], path: '/?open=saves' }, async ({ p }) => {
+    await toGame(p);
+    await until(p, () => /^Uploaded Betis 2012\.sav\./.test(document.getElementById('saves-note').textContent));
+    // end: the save's last byte, which tells the two apart. One opened with the app has 0.
+    const ways = {
+      app: (name) => p.evaluate((n) => window.__launch([n]), name),
+      upload: async (name, end) => {
+        const buffer = Buffer.alloc(0x416ec + 32);
+        buffer.writeInt32LE(4, 0); buffer.writeInt32LE(1, 8); buffer[buffer.length - 1] = end;
+        await p.setInputFiles('#saves-file', { name, mimeType: 'application/octet-stream', buffer });
+      },
+    };
+    for (const [first, second, name] of [['app', 'upload', 'Genoa.sav'], ['upload', 'app', 'Parma.sav'], ['upload', 'upload', 'Lecce.sav']]) {
+      await p.evaluate(() => {
+        const { arrayBuffer } = Blob.prototype;
+        window.__held = new Promise((begun) => {
+          Blob.prototype.arrayBuffer = function () {         // the first whole save that is read: the one to store
+            if (this.size < 0x416ec + 32) return arrayBuffer.call(this);   // a header
+            Blob.prototype.arrayBuffer = arrayBuffer;
+            return new Promise((ok) => { window.__letWrite = () => ok(arrayBuffer.call(this)); begun(); });
+          };
+        });
+      });
+      const ends = [first === 'app' ? 0 : 1, second === 'app' ? 0 : 2];
+      await ways[first](name, ends[0]);
+      await p.evaluate(() => window.__held);
+      await ways[second](name, ends[1]);
+      await p.waitForTimeout(500);                           // time enough for the second to be stored, if nothing holds it
+      await p.evaluate(() => window.__letWrite());
+      const both = [name, name.replace('.sav', ' (2).sav')];
+      const there = () => p.evaluate((names) => names.map((n) => { try { return window.Module.FS.readFile(`/user/${n}`).at(-1); } catch { return null; } }), both);
+      for (let i = 0; i < 20 && (await there()).includes(null); i++) await p.waitForTimeout(100);
+      check(`two saves of one name, ${first} then ${second} before the first is stored: both are there`, (await there()).join() === ends.join(), `last bytes ${JSON.stringify(await there())}, expected ${ends}`);
+    }
+  }),
   scene('a save opened with the app, the page loaded again', { browser: 'chrome', who: 'openOut', launch: ['Ajax.sav'] }, async ({ p }) => {
     const count = () => p.evaluate(() => window.Module.FS.readdir('/user').filter((n) => /^Ajax/.test(n)).join());
     await toGame(p);
