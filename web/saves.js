@@ -1171,8 +1171,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const restored = {};
       const extra = { training: sorted.training ?? [], searches: sorted.searches ?? [] };
       if (!userFiles() && (extra.training.length || extra.searches.length)) {
-        notes.push({ key: userFiles.hidden?.() ? '{file} holds training schedules or searches, which cannot be uploaded here.'
-          : '{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.', vars: { file: file.name } });
+        notes.push(userFiles.hidden?.() ? { key: '{file} holds training schedules or searches, which cannot be uploaded here.', vars: { file: file.name } }
+          : { key: '{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.', vars: { file: file.name } });
       }
       for (const [tab, list, out] of [['training', extra.training, trainingDone], ['searches', extra.searches, searchesDone]]) {
         const kind = KINDS.find((k) => k.tab === tab);

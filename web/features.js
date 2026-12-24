@@ -9,6 +9,7 @@
 // What's new (whatsnew.js) shows a feature to the players it opens to: title (its name for the player), line (one line
 // of what it does) and where (where Show me takes the player: squad-hub, saves, options, patches, colours, backgrounds, online,
 // online-games, pinch). title and line are English texts of the page, translated in the tables (web-languages skill).
+// about: the one line of a feature that What's new does not list, for the admin page alone (English).
 // The day for everyone of a feature that has none yet: a day like any other in early/features.json, so a server from before
 // the two days reads it too and opens nothing by itself. The page shows it as no day.
 export const NO_DAY = '9999-12-31';
@@ -204,22 +205,30 @@ export const FEATURES = [
     title: 'Injuries and bans', where: 'squad-hub',
     line: "Who can't play for your club and for your next opponent, and how long it still takes." },   // Squad Hub, a saved game: the Planner's view Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts)
   // Everyone's from the first day (everyone: true): one day for everybody, never locked; the line records it and its check.
-  { key: 'year-story', name: 'Your 2026 in CM: the year story', everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
-  { key: 'year-invite', needs: ['year-story'], name: 'Your 2026 in CM: the invite before the game', everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)
-  { key: 'browser-tip', name: 'Online play: the browser tip', everyone: true },   // A phone in a browser: a dismissible line about the Home Screen app, with the code of a ?join= link and its Copy code (onlineui.js drawTip; the owner, 16 December 2026: for everyone at once, joining is free)
+  { key: 'year-story', name: 'Your 2026 in CM: the year story',
+    about: "The year in the player's own saves, slide by slide, with a card to share, 20 December to 6 January.", everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
+  { key: 'year-invite', needs: ['year-story'], name: 'Your 2026 in CM: the invite before the game',
+    about: "Offers the year story once before the game starts, to a player with a save.", everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)
+  { key: 'browser-tip', name: 'Online play: the browser tip',
+    about: "A line on a phone about the Home Screen app, with the code of an invite link.", everyone: true },   // A phone in a browser: a dismissible line about the Home Screen app, with the code of a ?join= link and its Copy code (onlineui.js drawTip; the owner, 16 December 2026: for everyone at once, joining is free)
   // The Club Legends' for good (legends: true): no day, never opens to everyone (the owner, 7 December 2026).
   { key: 'online-play', name: 'Online play: host a game',
     title: 'Online play', where: 'online',
     line: "Host a network game in your browser and invite friends: they join free." },   // the Online panel, Host and join: the invite link, and the game's Start Network Game (onlineui.js; hosting stays for members after the early days)
-  { key: 'online-plain-pc', needs: ['online-play'], name: 'Online play: friends on the PC game' },   // the Online panel, Host and join: "Friends on the PC game may join" (CM01/02.app Link)
-  { key: 'online-phone-host', needs: ['online-play'], name: 'Online play: host from a phone (experimental)' },   // Online, Host and join on an iPhone, iPad or Android: Host a game, marked Experimental; the screen kept on and the save on leaving the page (phonehost.js)
-  { key: 'online-reload-pause', needs: ['online-play'], name: 'Online play: a host\'s reload is a pause' },   // Online, Host and join: the line about a reload while the game is open; the online save every 5 minutes, the relay's 5-minute hold, the Resume your online game box, the friends' join again (reloadpause.js; docs/specs/2026-12-16-online-reload-pause.md)
+  { key: 'online-plain-pc', needs: ['online-play'], name: 'Online play: friends on the PC game',
+    about: "A host may let friends with the original PC game in, with CM01/02.app Link." },   // the Online panel, Host and join: "Friends on the PC game may join" (CM01/02.app Link)
+  { key: 'online-phone-host', needs: ['online-play'], name: 'Online play: host from a phone (experimental)',
+    about: "Host a game from an iPhone, iPad or Android phone, marked Experimental." },   // Online, Host and join on an iPhone, iPad or Android: Host a game, marked Experimental; the screen kept on and the save on leaving the page (phonehost.js)
+  { key: 'online-reload-pause', needs: ['online-play'], name: 'Online play: a host\'s reload is a pause',
+    about: "When a host's page reloads, the game waits five minutes for them." },   // Online, Host and join: the line about a reload while the game is open; the online save every 5 minutes, the relay's 5-minute hold, the Resume your online game box, the friends' join again (reloadpause.js; docs/specs/2026-12-16-online-reload-pause.md)
   { key: 'online-open-games', needs: ['online-play'], name: 'Online play: Open games',
     title: 'Open games', where: 'online-games',
     line: "Find a game other players have opened online, and join it." },   // the Online panel, Open games: the games hosts listed, each joins as a code does; "List my game in Open games" on Host and join (onlineui.js; the list pass, onlinepass.mjs)
   { key: 'online-my-games', needs: ['online-play'], name: 'Online play: My games',
     title: 'My games', where: 'online-mine',
     line: 'The online games you hosted and joined, to play them again with the same code.' },   // the Online panel, My games: this browser's hosted careers (code, link, Share, Host again) and joined games (Join again, whether the host is online), Remove (onlineui.js drawMine; online.js myGames)
-  { key: 'online-pc-address', needs: ['online-plain-pc'], name: 'Online play: PC friends join by address, no download' },   // Online, Host and join, under "Friends on the PC game may join": what the PC friend types (the address, the code); the friend's invite card: Join from the PC game, first, Link after it (onlineui.js pcHostHtml, pcCardHtml; onlinepc.mjs)
-  { key: 'preview', name: 'Preview of the next update', legends: true },   // Settings, Account: Open the preview (preview.js); the preview site itself (preview.mjs)
+  { key: 'online-pc-address', needs: ['online-plain-pc'], name: 'Online play: PC friends join by address, no download',
+    about: "Friends on the PC game type an address and a code, with no download." },   // Online, Host and join, under "Friends on the PC game may join": what the PC friend types (the address, the code); the friend's invite card: Join from the PC game, first, Link after it (onlineui.js pcHostHtml, pcCardHtml; onlinepc.mjs)
+  { key: 'preview', name: 'Preview of the next update',
+    about: "Settings, Account: the button that opens the preview while one runs.", legends: true },   // Settings, Account: Open the preview (preview.js); the preview site itself (preview.mjs)
 ];

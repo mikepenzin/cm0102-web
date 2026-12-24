@@ -1,0 +1,133 @@
+// The admin page's Early access tab in a browser (admin-early.js, early.mjs; web/README.md, "Levels and early access"), against
+// the real server and store of the stand-in site, on a laptop and on two phone sizes: what is not released, one feature
+// released now, one on a day, days that are refused, a wave of several, half a feature, one taken back, two admins at once, and
+// what a player's /api/me says after each. The preview's page only shows the days.
+// Needs Playwright: NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [folder for pictures]
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { addDays, dayText } from '../admin-early.js';
+import { todayUTC } from '../early.mjs';
+import { FEATURES, RELEASED_BEFORE } from '../features.js';
+import { startDemoSite } from './demo-site.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
+const TOKEN = 'an-admin-token-of-16-chars-x', auth = { authorization: `Bearer ${TOKEN}` };
+let ok = true;
+const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
+const NEW = FEATURES.filter((f) => !RELEASED_BEFORE.includes(f.key)), T = todayUTC();
+const need = (key) => { if (!NEW.some((f) => f.key === key)) throw new Error(`${key} is no new feature any more: choose another for this check`); return key; };
+// Two of Squad Hub with nothing they need, and an option, which needs game-options.
+const [ONE, TWO, THREE] = ['squad-progress', 'career-diary', 'squad-planner'].map(need);
+const nameOf = (key) => FEATURES.find((f) => f.key === key).name;
+
+const browser = await chromium.launch();
+async function run(label, viewport, phone) {
+  const site = await startDemoSite({ adminToken: TOKEN, features: FEATURES, hold: true });
+  const ctx = await browser.newContext({ viewport, extraHTTPHeaders: auth, ...(phone ? { isMobile: true, hasTouch: true } : {}), deviceScaleFactor: SHOTS ? 2 : 1 });
+  ctx.setDefaultTimeout(10000);
+  const a = await ctx.newPage(), errors = [], say = (what, cond, detail) => check(`${label}: ${what}`, cond, detail);
+  a.on('pageerror', (e) => errors.push(e.message));
+  const shot = async (name, fullPage = false) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await a.screenshot({ path: join(SHOTS, `adminearly-${label.replace(/\W+/g, '-')}-${name}.png`), fullPage }); } };
+  const row = (key) => a.locator(`[data-early-row="f:${key}"]`), said = () => a.locator('#early-said').innerText();
+  const press = (l) => (phone ? l.tap() : l.click());
+  const state = (key, is) => a.waitForSelector(`[data-early-row="f:${key}"][data-state="${is}"]`, { state: 'attached' }).then(() => true, () => false);
+  const file = async (name) => JSON.parse((await site.s3.getBuffer(`early/${name}.json`)).toString());
+  const player = async () => (await (await fetch(`${site.BASE}/api/me`)).json()).early;
+  const fits = () => a.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const talk = a.locator('#early-ask[open]'), words = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
+  try {
+    await a.goto(`${site.BASE}/admin#early`);
+    await a.waitForSelector('#view-early [data-early-row]');
+    const first = await a.locator('[data-group="hidden"] [data-early-row]').count();
+    say('every new feature is not released, and only those', first === NEW.length, `${first} of ${NEW.length}`);
+    say('each has a line of what it does', await a.locator('#view-early [data-early-row^="f:"]').evaluateAll((l) => l.every((r) => r.querySelector('.what .muted'))));
+    say('the plan: how many wait, how many are out', new RegExp(`${NEW.length} not released`).test(await words(a.locator('#early-plan'))), await words(a.locator('#early-plan')));
+    say('it fits the width', await fits());
+    await shot('first');
+
+    await press(row(ONE).locator('[data-release]'));
+    say('released now: with Club Legends', await state(ONE, 'legends'), await said());
+    say('released now: today for Club Legends, 14 days later for everyone', (await file('release'))[ONE] === T && (await file('features'))[ONE] === addDays(T, 14));
+    let e = await player();
+    say('released now: a player is told of it, and of no other new one', e.features[ONE] === addDays(T, 14) && !e.hidden.includes(ONE) && e.hidden.length === NEW.length - 1, e);
+
+    // A day of its own.
+    await row(TWO).locator('[data-day="legends"]').fill(addDays(T, 3));
+    await row(TWO).locator('[data-day="legends"]').blur();
+    say('a day for Club Legends fills in everyone\'s, 14 days later', await row(TWO).locator('[data-day="everyone"]').inputValue() === addDays(T, 17));
+    await row(TWO).locator('[data-day="everyone"]').fill(addDays(T, 1));
+    await row(TWO).locator('[data-day="everyone"]').blur();
+    await press(row(TWO).locator('[data-save]'));
+    say('everyone before Club Legends: refused, in words', /Everyone cannot have it before Club Legends/.test(await said()) && (await file('release'))[TWO] === null, await said());
+    await row(TWO).locator('[data-day="everyone"]').fill('');
+    await row(TWO).locator('[data-day="everyone"]').blur();
+    await press(row(TWO).locator('[data-save]'));
+    await a.waitForFunction(() => /^Saved/.test(document.getElementById('early-said').textContent));
+    say('on a day, with no day for everyone: it waits for its day', await state(TWO, 'hidden') && (await file('release'))[TWO] === addDays(T, 3) && (await player()).hidden.includes(TWO));
+    const plan = await words(a.locator('#early-plan'));
+    say('the plan says what comes when', plan.includes(dayText(addDays(T, 3))) && plan.includes(`Club Legends get: ${nameOf(TWO)}`) && plan.includes(dayText(addDays(T, 14))) && /No day for everyone yet/.test(plan), plan);
+
+    // Another admin meanwhile: this page's days are old ones.
+    await fetch(`${site.BASE}/api/admin/early`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ changes: [{ key: THREE, legends: addDays(T, 9), everyone: addDays(T, 30) }] }) });
+    await press(row(THREE).locator('[data-release]'));
+    await a.waitForFunction(() => /^Not saved/.test(document.getElementById('early-said').textContent));
+    say('two admins at once: not written over, and the other\'s days show', (await file('release'))[THREE] === addDays(T, 9) && await row(THREE).locator('[data-day="legends"]').inputValue() === addDays(T, 9), await said());
+
+    // A wave.
+    const wave = NEW.filter((f) => f.where === 'patches').slice(0, 3).map((f) => f.key);
+    for (const key of wave) await press(row(key).locator('label.pick'));
+    const bar = a.locator('#early-wave');
+    say('several selected: one bar for the wave, in view', /^3 selected/.test(await words(bar)) && await bar.evaluate((b) => { const r = b.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0; }), await words(bar));
+    await shot('wave');
+    await bar.locator('[data-wave="legends"]').fill(addDays(T, 5));
+    await bar.locator('[data-wave="legends"]').blur();
+    await press(a.locator('#early-wave [data-wave="save"]'));
+    await a.waitForFunction(() => /^Saved/.test(document.getElementById('early-said').textContent));
+    const rel = await file('release'), all = await file('features');
+    say('the wave: the same two days for each', wave.every((k) => rel[k] === addDays(T, 5) && all[k] === addDays(T, 19)), wave.map((k) => [k, rel[k], all[k]]));
+    say('the wave: the bar goes', await a.locator('#early-wave').isHidden());
+
+    // Taken back: a question first.
+    await press(row(ONE).locator('[data-back]'));
+    await talk.waitFor();
+    say('take back: it says that players lose it', /lose them/.test(await words(talk)) && (await words(talk)).includes(nameOf(ONE)), await words(talk));
+    say('take back: the question fits the window', await talk.evaluate((d) => { const r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }));
+    await shot('take-back');
+    await press(talk.locator('button', { hasText: 'Cancel' }));
+    say('take back: Cancel leaves it', (await file('release'))[ONE] === T);
+    await press(row(ONE).locator('[data-back]'));
+    await press(talk.locator('button', { hasText: 'Take it back' }));
+    say('take back: not released again, gone for players', await state(ONE, 'hidden') && (await player()).hidden.includes(ONE));
+
+    // Half a feature: the game's options taken back leave the options of Patches with no place.
+    await a.locator('[data-fold="open"]').evaluate((d) => { d.open = true; });
+    await a.locator('[data-group="legends"] [data-early-row="f:game-options"] [data-back], [data-group="open"] [data-early-row="f:game-options"] [data-back]').first().click();
+    await talk.waitFor();
+    say('half a feature: it names what needs what, and offers them together', /Half a feature/.test(await words(talk)) && /Change them together/.test(await words(talk)), (await words(talk)).slice(0, 200));
+    await press(talk.locator('button', { hasText: 'Cancel' }));
+    say('half a feature: Cancel changes nothing', (await file('release'))['game-options'] !== null);
+
+    if (phone) {
+      const small = await a.locator('#view-early button:visible, #view-early label.pick:visible, #view-early input[type="date"]:visible').evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => `${b.localName} ${b.textContent.trim().slice(0, 20)} ${b.getBoundingClientRect().height}`));
+      say('every control is large enough for a finger', !small.length, small.slice(0, 5));
+    }
+    say('it still fits the width', await fits());
+    await shot('end', true);
+
+    // The preview: the days show, nothing changes them, and the page names the site that does.
+    await a.route('**/api/admin/early', async (r) => { const res = await r.fetch(), j = await res.json(); await r.fulfill({ json: { ...j, readOnly: true, main: 'https://cm0102.app/admin#early' } }); });
+    await a.reload();
+    await a.waitForSelector('#early-readonly');
+    say('the preview: its page changes no day and leads to the main site\'s', /the days are changed on the main site/.test(await words(a.locator('#early-readonly'))) && await a.locator('#early-readonly a[href="https://cm0102.app/admin#early"]').count() === 1
+      && await a.locator('[data-early-row^="f:"] button, [data-early-row^="f:"] input').count() === 0);
+    await shot('preview');
+    say('no error on the page', !errors.length, errors.join(' | '));
+  } catch (e) { say('ran to its end', false, e.message.split('\n').slice(0, 5).join(' | ')); await shot('stopped'); } finally { await ctx.close(); await site.close(); }
+}
+try {
+  await Promise.all([run('a laptop', { width: 1280, height: 800 }, false), run('a phone upright', { width: 375, height: 667 }, true), run('a phone on its side', { width: 844, height: 390 }, true)]);
+} finally { await browser.close(); }
+console.log(ok ? 'adminearly check: all ok' : 'adminearly check: FAILED');
+process.exit(ok ? 0 : 1);

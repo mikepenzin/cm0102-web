@@ -70,7 +70,7 @@ export function schedule(features, today) {
 const STYLE = `
   #view-early .ef { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
   #view-early .ef:first-of-type { border-top: 0; }
-  #view-early .ef.picked { background: var(--accent-dim); box-shadow: 0 0 0 6px var(--accent-dim); border-radius: 4px; }
+  #view-early .ef.picked { background: var(--accent-dim); }
   #view-early .ef > label.pick { display: flex; justify-content: center; padding: 3px 0; min-height: 28px; cursor: pointer; }
   #view-early input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--accent); }
   #view-early .ef .what b { font-weight: 600; } #view-early .ef .what { min-width: 0; overflow-wrap: anywhere; }
@@ -91,9 +91,12 @@ const STYLE = `
   @media (max-width: 720px) {
     #view-early .ef { grid-template-columns: 28px minmax(0, 1fr); }
     #view-early .ef .days, #view-early .ef .acts { grid-column: 2; justify-content: flex-start; }
+    #early-wave .day { flex: 1 1 130px; } #early-wave input[type="date"] { width: 100%; }
+    #early-wave { margin: 0 -4px 12px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 720px), (pointer: coarse) {
     #view-early button, #early-wave button, #early-ask button { min-height: 44px; } #view-early input[type="date"] { min-height: 44px; font-size: 16px; }
     #view-early .ef > label.pick { min-height: 44px; padding: 10px 0; margin-top: -8px; }
-    #early-wave { margin: 0 -4px 12px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
   }`;
 
 // el: #view-early; count: the tab's number; send(url, method, body): { ok, status, body }; setDatabase(id, day): its one day.
@@ -237,7 +240,7 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
     const fs = [...picked].map(feature), fresh = fs.filter((f) => f.state === 'hidden');
     bar.innerHTML = `<b style="flex:1 1 100%">${fs.length} selected${fresh.length && fresh.length < fs.length ? `<span class="small muted"> · ${fs.length - fresh.length} released already: only the day for everyone changes</span>` : ''}</b>
       ${fresh.length ? `<label class="day">Club Legends<input type="date" data-wave="legends" value="${esc(wave.legends)}" min="${esc(today())}"></label>` : ''}
-      ${fs.some((f) => !f.only) ? `<label class="day">Everyone (empty: no day yet)<input type="date" data-wave="everyone" value="${esc(wave.everyone)}" min="${esc(wave.legends || today())}"></label>` : ''}
+      ${fs.some((f) => !f.only) ? `<label class="day">Everyone (or no day)<input type="date" data-wave="everyone" value="${esc(wave.everyone)}" min="${esc(wave.legends || today())}"></label>` : ''}
       <button type="button" class="primary" data-wave="save"${busy ? ' disabled' : ''}>Save for all ${fs.length}</button>
       ${fresh.length ? `<button type="button" data-wave="now"${busy ? ' disabled' : ''}>Release now</button>` : ''}
       <button type="button" data-wave="clear">Clear</button>`;

@@ -334,3 +334,30 @@ test('the page helper: open, early for a Club Legend, locked for everyone else',
   assert.ok(!lockedHtml('2026-12-07', { signedIn: true, offer: null }).includes('Become a Club Legend'), 'nothing to buy: no link');
   assert.match(badgeHtml(), /Early access/);
 });
+
+test('the page helper: a feature not released is locked with no line, an admin has it marked, no day yet has its own line', async () => {
+  const E = await import('../early.js'), { FEATURES, NO_DAY, RELEASED_BEFORE } = await import('../features.js');
+  const waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), key = waits[0], old = RELEASED_BEFORE[0];
+  const player = { early: { legend: true, features: {}, hidden: [key] } }, admin = { early: { legend: true, features: {}, hidden: [], unreleased: [key] } };
+  assert.deepEqual([earlyState(player, key), E.isHidden(player, key), earlyState(player, old)], ['locked', true, 'open']);
+  assert.equal(lockedHtml(undefined, { signedIn: false, offer: { url: 'https://b/m' } }), '', 'no day known: no line');
+  assert.deepEqual([earlyState(admin, key), E.isHidden(admin, key)], ['early', false]);
+  assert.match(badgeHtml(admin, key), /Not released/);
+  assert.match(badgeHtml(admin, old), /Early access/);
+  const line = lockedHtml(NO_DAY, { signedIn: true });
+  assert.ok(/no day for everyone yet/.test(line) && !/9999/.test(line), line);
+  assert.equal(earlyState({ early: { legend: false, features: { x: NO_DAY } } }, 'x'), 'locked');
+  // No answer of the server at all: what the live site had, and nothing newer.
+  assert.deepEqual([E.isHidden(null, key), E.isHidden(null, old), E.hiddenKeys(null).length], [true, false, waits.length]);
+});
+
+test('the page helper: the gates name what is hidden, and "a b" stays while one of them is there', async () => {
+  const { applyGates } = await import('../early.js'), { FEATURES } = await import('../features.js');
+  const made = [], doc = { getElementById: (id) => made.find((x) => x.id === id) ?? null, createElement: () => ({}), head: { append: (x) => made.push(x) } };
+  applyGates({ early: { features: {}, hidden: [] } }, doc);
+  assert.equal(made[0].textContent, '');
+  applyGates({ early: { features: {}, hidden: ['squad-planner'] } }, doc);
+  assert.equal(made.length, 1, 'one rule, written again');
+  assert.ok(made[0].textContent.startsWith('[data-gate]') && !made[0].textContent.includes('"squad-planner"') && made[0].textContent.includes(':not([data-gate~="injuries-bans"])'));
+  assert.equal(made[0].textContent.match(/:not/g).length, FEATURES.length - 1);
+});

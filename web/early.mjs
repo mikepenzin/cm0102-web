@@ -105,7 +105,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
   const openDays = (at) => map(all(at).filter(([f, s]) => !oneDay(f) && (s.everyone || s.state === 'hidden')), (s) => (s.state === 'hidden' ? NO_DAY : s.everyone));
 
   // What the admin page shows of a feature. everyone: null is no day yet.
-  const shown = ([f, s]) => ({ key: f.key, name: f.name, ...(f.line ? { line: f.line } : {}), ...(oneDay(f) ? { only: f.everyone ? 'everyone' : 'legends' } : {}),
+  const shown = ([f, s]) => ({ key: f.key, name: f.name, ...(f.line ?? f.about ? { line: f.line ?? f.about } : {}), ...(oneDay(f) ? { only: f.everyone ? 'everyone' : 'legends' } : {}),
     ...(needsOf(f).length ? { needs: needsOf(f) } : {}), state: s.state, legends: s.legends, everyone: s.everyone === NO_DAY ? null : s.everyone });
 
   let turn = Promise.resolve();            // this server's changes, one after another
