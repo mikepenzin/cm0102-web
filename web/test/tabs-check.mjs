@@ -59,6 +59,14 @@ const visit = async (label, dev, lang, has = true, rows = ROWS) => {
       if (row === '#editor-tabs' && dev.isMobile) {
         const { over, wrong } = await scrolled(p, row);
         check(`${label}, ${lang}: Squad Hub's row scrolls, the tab beside the chosen one shows, and the side with more fades`, over > 0 && !wrong.length, `${over} px more\n  ${wrong.join('\n  ')}`);
+        // The Scout's filters are as wide as the window, with the longest nation of the game in the list (the stand-in save has none so long).
+        await p.click('#editor-tabs [data-pane="scout"]');
+        await p.waitForSelector('#scout-filters [data-k="nation"]');
+        await p.$eval('#scout-filters [data-k="nation"]', (e) => e.add(new Option('Democratic Republic of Congo')));
+        const out = await p.$$eval('#scout-filters :is(select, input, button)', (all) => { const edge = document.getElementById('editor-scout').getBoundingClientRect().right; return all.filter((e) => e.getBoundingClientRect().right > edge + 0.5).map((e) => `${e.getAttribute('aria-label') ?? e.textContent}: ${Math.round(e.getBoundingClientRect().right - edge)} px out`); });
+        check(`${label}, ${lang}: the Scout's filters are whole`, out.length === 0, out.join(', '));
+        if (shots && ['en', 'de', 'pt'].includes(lang)) await p.screenshot({ path: join(shots, `tabs-${label}-${lang}-Scout.png`) });
+        await p.click('#editor-tabs [data-pane="players"]');
       }
       if (row !== '#editor-tabs') await p.evaluate((r) => document.querySelector(r).closest('dialog').close(), row);
     }
