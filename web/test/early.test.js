@@ -491,3 +491,18 @@ test('the page takes noday from the answer: its own line, never the day an older
   assert.deepEqual(me.early.features, { x: NO_DAY, y: '2027-01-08' });
   assert.deepEqual([withNoDays(null), withNoDays({ auth: false })], [null, { auth: false }]);
 });
+
+test('a way back while a tab is open: an answer that no longer says what is hidden shows nothing that waits', async () => {
+  const E = await import('../early.js?back'), { FEATURES, RELEASED_BEFORE } = await import('../features.js');
+  const waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), older = () => ({ user: { id: 'a' }, early: { legend: true, features: { shortlist: '2099-01-01' }, opened: {} } });
+  assert.deepEqual(E.hiddenKeys(E.withNoDays(older())), [], 'a server that never said it: as it was');
+  const [out, ...rest] = waits;
+  E.rememberFeatures(E.withNoDays({ early: { legend: true, features: {}, hidden: rest } }));
+  const me = E.withNoDays(older());
+  assert.deepEqual(E.hiddenKeys(me), rest, 'what the player had stays, the rest stays hidden');
+  assert.deepEqual([earlyState(me, 'shortlist'), E.earlyState(me, rest[0]), E.earlyState(me, out)], ['early', 'locked', 'open']);
+  assert.equal(me.user.id, 'a');
+  E.rememberFeatures(me);
+  assert.deepEqual(E.hiddenKeys(E.withNoDays(older())), rest, 'and at the next answer too');
+  assert.deepEqual(E.hiddenKeys(E.withNoDays({ early: { legend: true, features: {}, hidden: [] } })), [], 'the new server again');
+});

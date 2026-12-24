@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FEATURES } from '../features.js';
+import { FEATURES, RELEASED_BEFORE } from '../features.js';
 import { createOnline as createRelay } from '../online.mjs';
 import { signPass } from '../onlinepass.mjs';
 import { INVITE_KEY } from '../yearcard.js';
@@ -96,11 +96,13 @@ async function open(who, dev = { viewport: { width: 1280, height: 900 } }, { sta
   await p.goto(site.BASE);
   if (start) await toGame(p);
   // The page draws again from a new answer of /api/me, as after a sign-in; done when the rule of the hidden keys is the new one.
-  const as = async (next) => {
+  const as = async (next, hidden = next.early.hidden) => {
     at.me = next;
+    const asked = p.waitForResponse('**/api/me');
     await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+    await (await asked).finished();
     await p.waitForFunction((hidden) => { const rule = document.getElementById('feature-gates')?.textContent ?? '';
-      return hidden.length ? hidden.every((k) => rule && !rule.includes(`~="${k}"`)) : rule === ''; }, next.early.hidden);
+      return hidden.length ? hidden.every((k) => rule && !rule.includes(`~="${k}"`)) : rule === ''; }, hidden);
   };
   return { ctx, p, as, errors };
 }
@@ -252,6 +254,19 @@ async function admin() {
   } catch (e) { check('an admin: ran to its end', false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { await ctx.close(); }
 }
 
+// A way back to a build that knows no release, while this page is open: its answer has no hidden, and what waits stays off the page.
+async function wayBack() {
+  const waits = KEYS.filter((k) => !RELEASED_BEFORE.includes(k)), { ctx, p, as, errors } = await open(me({ hidden: waits }));
+  try {
+    const older = me();
+    delete older.early.hidden; delete older.early.released;
+    await as({ ...older, user: { ...older.user, name: 'Tim' } }, waits);
+    await p.click('#saves-open');
+    check('a way back while the page is open: Careers does not come out', await p.locator('#tab-saves').isVisible() && !await p.locator('#tab-careers').isVisible());
+    check('a way back: no error on the page', errors.length === 0, errors.join(' | '));
+  } catch (e) { check('a way back: ran to its end', false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { await ctx.close(); }
+}
+
 const PHONE = { ...devices['iPhone 15'], ...(SHOTS ? {} : { deviceScaleFactor: 1 }) };
 const ONE_PAGE = ['players', 'player', 'scout', 'planner', 'set', 'saves', 'menu', 'options', 'patches', 'account', 'help'];
 try {
@@ -262,7 +277,7 @@ try {
     each('Online', ['host'], undefined, hostOnline),
     each('a phone', ['phone', 'phone-options', 'phone-online'], PHONE),
   ]);
-  await Promise.all([nothing('a laptop', [...ONE_PAGE, 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin()]);
+  await Promise.all([nothing('a laptop', [...ONE_PAGE, 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin(), wayBack()]);
 } finally {
   await browser.close();
   await site.close();

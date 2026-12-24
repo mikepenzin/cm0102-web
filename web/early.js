@@ -31,7 +31,12 @@ export function rememberFeatures(me) {
 }
 // An answer of /api/me as the page reads it: a feature with no day for everyone yet (early.noday) has NO_DAY. The day beside it in
 // the answer is for a page of before, which does not know noday (early.mjs).
+// And after a way back to a build that knows no release (early.hidden is gone from the answer, in a tab that had it): what waits stays
+// hidden, but for what this browser's player had, as when the store does not answer. A reload brings that build's own page.
+let toldHidden = false;
 export function withNoDays(me) {
+  if (me?.early?.hidden) toldHidden = true;
+  else if (me?.early && toldHidden) return { ...me, early: { ...me.early, hidden: WAITS, unknown: true } };
   if (!me?.early?.noday) return me;
   return { ...me, early: { ...me.early, features: { ...me.early.features, ...Object.fromEntries(me.early.noday.map((k) => [k, NO_DAY])) } } };
 }
