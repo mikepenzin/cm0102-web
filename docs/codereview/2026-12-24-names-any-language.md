@@ -63,6 +63,10 @@ Not in this change. Taken on the same small branch as C464.
 Taken, with C463: the row is "Yugoslavia/Serbia" (`tools/seasons/make_nl.py`, `season_nl_table.c`). The test
 `check_first_names` in `tests/seasons/test_season_intl.c` asks for the first name of every renamed nation in the table; it
 fails on the old table.
+The first form of this change was wrong: the table was sorted by the new text, so Serbia went to the end of its group, and the
+order of the rows decides the fixtures. An English career had other Nations League fixtures from October 2024. Three days of
+play did not show it; 100 days did. Serbia keeps its place now (`PLACE` in `make_nl.py`), `check_serbia_place` asks for it and
+failed on the wrong table, and an English save played 420 days, past a season change, is the same to the byte as on main.
 
 ## Run (native engine, own careers, changing rules on, stops at a wrong read)
 
