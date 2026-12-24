@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """python3 savio_test.py: the clubs and grounds that the season rules add after the database's rows."""
-import unittest
+import os
+import re
 import struct
-from savio import Names, add_names, club_numbers, cups_with_squads, renumber, same_people
+import unittest
+from savio import RENAMED, Names, add_names, club_numbers, countries, cups_with_squads, renumber, same_people
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
 
 class Renumber(unittest.TestCase):
@@ -44,6 +47,18 @@ class AddNames(unittest.TestCase):
     def test_the_count_of_national_teams_is_the_data_sets_own(self):              # C433: 231 nations in the data of 2021 and 2026
         career = save(DB + ["Adelaide"], ["club 4", "Adelaide"], 462); names = Names(career).clubs
         self.assertEqual(names[60:], [b"Adelaide"], "no row of a nation is taken for a club")
+
+class Countries(unittest.TestCase):                                                # the data sets are told apart by their countries
+    rows = lambda *names: {"nation.dat": b"".join((bytes(4) + n.encode("latin1")).ljust(290, b"\0") for n in names)}
+    def test_a_country_that_the_game_renamed_is_the_same(self):                    # a career without changing rules keeps Yugoslavia
+        rows = Countries.rows
+        self.assertEqual(countries(rows("Yugoslavia", "Turkey")), countries(rows("Serbia and Montenegro", "T\xfcrkiye")))
+        self.assertNotEqual(countries(rows("Montenegro", "Turkey")), countries(rows("Mongolia", "Turkey")))
+    def test_the_names_are_the_engines(self):
+        src = open(os.path.join(HERE, "../../../src/recomp_rt/win/season_intl_rules.c")).read()
+        table = re.findall(r'^    \{(\d+), "([^"]*)", ((?:"[^"]*" ?)+),', src[src.index("season_intl_renames[] = {"):src.index("season_intl_rename_count =")], re.M)
+        name = lambda c: re.sub(r'\\x([0-9a-f]{2})', lambda m: chr(int(m[1], 16)), c.replace('" "', "").strip('" '))
+        self.assertEqual([(old, name(new)) for _, old, new in table], RENAMED); self.assertEqual(len(table), 7)
 
 def person(names, date, nation, club, plays=True, mark=0):
     r = bytearray(110); r[4:16] = struct.pack("<3i", *names); r[16:20] = struct.pack("<hh", *date); r[26:30] = struct.pack("<i", nation)

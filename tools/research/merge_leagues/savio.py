@@ -155,6 +155,22 @@ def same_people(donor, career, club=lambda v: v):
     return out
 
 
+# The countries that the game itself renames when their season comes (season_intl_renames, season_intl_rules.c), only with changing
+# rules on or at a new game: a career without them from 2001 keeps Yugoslavia for good.
+RENAMED = [("Yugoslavia", "Serbia and Montenegro"), ("Serbia and Montenegro", "Serbia"), ("Netherlands Antilles", "Cura\xe7ao"),
+           ("Czech Republic", "Czechia"), ("Swaziland", "Eswatini"), ("FYR of Macedonia", "North Macedonia"), ("Turkey", "T\xfcrkiye")]
+
+
+def countries(s):
+    """The names of a save's countries, each under its last name: two saves of one data set have the same list."""
+    b, last, out = bytes(s.get("nation.dat")), dict(RENAMED), []
+    for o in range(0, len(b), 290):
+        n = b[o + 4:o + 55].split(b"\0")[0].decode("latin1")
+        while n in last: n = last[n]
+        out.append(n)
+    return out
+
+
 def cups_with_squads(s):
     """The competitions whose clubs have registered players now (staff +0x6d = 2): the game registers squads for its first three
     European cups only (0x85a9b0: the numbers at 0x9cf6e8, 0x9cf6f0 and 0x9cf6f8), not for the Conference League."""
