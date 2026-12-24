@@ -50,11 +50,15 @@
 #define NATION_SIZE 0x122u
 #define NATION_NAME 0x4u
 #define NATION_CONTINENT 0x71u          /* continent record; its +0 is the continent id */
+#define NATION_GENDER 0x37u             /* the article of the long name in the game's language (0x5339a0) */
+#define NATION_SHORT_GENDER 0x52u
 #define NATION_SHORT 0x38u              /* short name, 26 bytes */
 #define CLUBS 0xae23b4u                 /* club records, 0x245 bytes (0x53b4c2..0x53b4e0) */
 #define CLUB_COUNT 0xae235cu
 #define CLUB_SIZE 0x245u
 #define CLUB_NAME_AT 0x4u               /* long name, 51 bytes */
+#define CLUB_GENDER 0x37u               /* as on a nation */
+#define CLUB_SHORT_GENDER 0x52u
 #define CLUB_SHORT_AT 0x38u             /* short name, 26 bytes */
 #define CONTINENT_ASIA 0x9cfa0cu        /* key continent ids (sweep section 8) */
 #define CONTINENT_OCEANIA 0x9cfa18u
@@ -1675,11 +1679,57 @@ static void put_field(uint32_t at, const char *text, uint32_t room)
     memcpy(g_mem + at, text, n);
 }
 
+/* The last rename up to the season of the nation with this English name of the data, through its chain (Serbia for
+ * Yugoslavia), or -1. */
+static int last_rename(const char *english, int season)
+{
+    int last = -1;
+    for (int i = 0; i < NATION_RENAMES; i++)            /* a chain is in the order of its seasons */
+        if (nation_renames[i].season <= season && !strcasecmp(nation_renames[i].old, last < 0 ? english : nation_renames[last].name))
+            last = i;
+    return last;
+}
+
+/* The renames in a game in another language. eng.lng keeps the first English name of a row for the whole career, so the
+ * chain starts there and ends at the season's name, in the game's language (season_intl_local_name). By the names in
+ * memory only the nations with the same name in both languages were renamed, and to the English name (F159). */
+static int nations_rename_local(int season, int news, int language)
+{
+    int done = 0;
+    for (int id = 0; id < nation_count(); id++) {
+        const char *english = season_lng_nation_english(id);
+        int i = last_rename(english, season), first = 0;
+        if (i < 0) continue;
+        while (strcasecmp(nation_renames[first].old, english)) first++;
+        if (season_intl_later_held(first, held_by_another, &id)) continue;
+        const SeasonIntlLocalName *local = season_intl_local_name(nation_renames[i].name, language);
+        uint32_t rec = nation_at(id);
+        char old[51];
+        snprintf(old, sizeof old, "%s", win_str(rec + NATION_NAME));
+        if (!local || (!strcmp(old, local->name) && (!local->adjective || !strcmp(win_str(rec + 0x57u), local->adjective)))) continue;
+        put_field(rec + NATION_NAME, local->name, 51);
+        put_field(rec + NATION_SHORT, local->short_name ? local->short_name : local->name, 26);
+        g_mem[rec + NATION_GENDER] = g_mem[rec + NATION_SHORT_GENDER] = (uint8_t)local->gender;
+        if (local->adjective) {                         /* another country: its code is new too */
+            put_field(rec + 0x53u, nation_renames[i].code, 4);
+            put_field(rec + 0x57u, local->adjective, 26);
+        }
+        if (logging())
+            fprintf(stderr, "recomp: season intl: nation %s is now %s (%s)\n", old, local->name, nation_renames[i].row);
+        /* A career of a build before F159 holds the English name: no news, the nation is the same. */
+        if (news && strcmp(old, nation_renames[i].name) && strcmp(old, local->name))
+            season_change_news("%s is now called %s.", old, local->name);
+        done++;
+    }
+    return done;
+}
+
 /* Applies every rename up to the season. Returns the count. news: 1 to add a sentence for each. */
 static int nations_rename(int season, int news)
 {
     int done = 0;
     if (!readable(rd32(g_mem, NATIONS))) return 0;
+    if (season_lng_language()) return nations_rename_local(season, news, season_lng_language());
     for (int i = 0; i < NATION_RENAMES; i++) {
         if (nation_renames[i].season > season) continue;
         int id = nation_named(nation_renames[i].old);
@@ -1712,6 +1762,32 @@ static int earlier_name(const char *old, const char *now)
     return 0;
 }
 
+/* 1 when now is a name in the game's language that the renames give the nation with this English name of the data. */
+static int renamed_local(const char *english, const char *now)
+{
+    for (int i = 0; i < NATION_RENAMES; i++) {
+        const SeasonIntlLocalName *local = season_intl_local_name(nation_renames[i].name, season_lng_language());
+        if (local && !strcmp(local->name, now) && earlier_name(english, nation_renames[i].name)) return 1;
+    }
+    return 0;
+}
+
+void o_006181d0(void);
+
+/* nation_get_nationality_adjective(nation, out, size, form), cdecl: a Serb is no "jugoslavo" after the rename. */
+RT_WRAP(006181d0, nationality_word)
+{
+    uint32_t nation = rt_arg(0), out = rt_arg(1);
+    int room = (int16_t)rt_arg(2);
+    o_006181d0();
+    if (rt_unwinding || !season_lng_language() || !season_intl_on() || !readable(nation) || !readable(out)) return;
+    const char *word = season_intl_local_word(win_str(out), season_lng_language());
+    if (!word || room <= (int)strlen(word)) return;
+    int id = (int)((nation - rd32(g_mem, NATIONS)) / NATION_SIZE);
+    if (id >= 0 && id < nation_count() && renamed_local(season_lng_nation_english(id), win_str(nation + NATION_NAME)))
+        win_put_str(out, word, (uint32_t)room);
+}
+
 int season_intl_renamed_from(const char *old, const char *now)
 {
     return old && now && earlier_name(old, now) && !held_any_case(old, NULL);
@@ -1736,13 +1812,22 @@ static int sides_rename(void)
         uint32_t club = base + (uint32_t)i * CLUB_SIZE, n = team_nation(club);
         if (!n) continue;
         const char *side = win_str(club + CLUB_NAME_AT), *name = win_str(n + NATION_NAME);
-        if (!strcmp(side, name) || !earlier_name(side, name)) continue;
+        if (!strcmp(side, name)) continue;
+        if (season_lng_language()) {
+            /* The names of the data: the side has its nation's, and the nation has a name of the renames now. */
+            const char *english = season_lng_nation_english((int)((n - rd32(g_mem, NATIONS)) / NATION_SIZE));
+            if (strcasecmp(season_lng_club_english(club), english) || !renamed_local(english, name)) continue;
+        } else if (!earlier_name(side, name)) continue;
         if (logging()) fprintf(stderr, "recomp: season intl: national side %s is now %s\n", side, name);
         char now[51], shown[26];
         snprintf(now, sizeof now, "%s", name);
         snprintf(shown, sizeof shown, "%s", win_str(n + NATION_SHORT));
         put_field(club + CLUB_NAME_AT, now, 51);
         put_field(club + CLUB_SHORT_AT, shown, 26);
+        if (season_lng_language()) {                    /* the articles, as on a nation (0x533fec, 0x53403d) */
+            g_mem[club + CLUB_GENDER] = g_mem[n + NATION_GENDER];
+            g_mem[club + CLUB_SHORT_GENDER] = g_mem[n + NATION_SHORT_GENDER];
+        }
         done++;
     }
     return done;
@@ -1882,6 +1967,19 @@ static int dead_name(const char *name)
     for (int i = 0; i < NATION_RENAMES; i++)
         if (!strcmp(nation_renames[i].old, name)) return season_intl_later_held(i, held_beside, (void *)name);
     return 0;
+}
+
+const char *season_intl_first_name(const char *now)
+{
+    const char *first = NULL;
+    for (int step = 0; step < NATION_RENAMES; step++) {
+        const char *older = NULL;
+        for (int i = 0; i < NATION_RENAMES; i++)
+            if (!strcasecmp(nation_renames[i].name, first ? first : now)) older = nation_renames[i].old;
+        if (!older) break;
+        first = older;
+    }
+    return first && !held_any_case(first, NULL) ? first : NULL;
 }
 
 RT_WRAP(0060d810, match_nation_key)
