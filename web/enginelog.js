@@ -29,6 +29,9 @@ export const KNOWN = [
   [/uefa: (?:Champions|Europa|Conference) League \S+: \d+ free places \(entry code \d+\) stay empty$/, 'places of countries whose league is not in the game'],
 ];
 
+/** A box of the engine that nobody answers in a run without a player: the run would wait in its menu until the script's end. */
+export const stopsTheRun = (line) => /^recomp: message box from /.test(line) && !KNOWN.some(([known]) => known.test(line));
+
 /** The lines of a log (an array or one text) that say something is wrong, and are not known. */
 export function wrongLines(log) {
   const lines = (Array.isArray(log) ? log : log.split('\n')).map((l) => l.trimEnd());
