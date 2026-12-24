@@ -2168,7 +2168,6 @@ export default {
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Webbläsarens lagring svarade inte: sparfiler som bara finns där kanske saknas i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer skapades, var och en med sitt nummer i namnet: kontrollera att alla har kommit.",
   "More leagues in a career": "Fler ligor i en karriär",
-  "Add the leagues of more countries to a career. You get a new save; the old one stays as it is.": "Lägg till fler länders ligor i en karriär. Du får en ny sparfil; den gamla blir kvar som den är.",
   "Add leagues…": "Lägg till ligor…",
   "Add leagues to a career": "Lägg till ligor i en karriär",
   "More countries in a career you already have: a new save beside the old one.": "Fler länder i en karriär du redan har: en ny sparfil bredvid den gamla.",

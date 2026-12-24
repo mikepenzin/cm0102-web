@@ -2168,7 +2168,6 @@ export default {
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "Browserens lager svarede ikke: gemte spil, der kun er dér, mangler måske i zip-filen.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "{n} zip-filer blev lavet, hver med sit nummer i navnet: tjek, at de alle er kommet.",
   "More leagues in a career": "Flere ligaer i en karriere",
-  "Add the leagues of more countries to a career. You get a new save; the old one stays as it is.": "Føj ligaerne fra flere lande til en karriere. Du får et nyt gemt spil; det gamle forbliver, som det er.",
   "Add leagues…": "Tilføj ligaer…",
   "Add leagues to a career": "Føj ligaer til en karriere",
   "More countries in a career you already have: a new save beside the old one.": "Flere lande i en karriere, du allerede har: et nyt gemt spil ved siden af det gamle.",

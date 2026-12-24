@@ -259,8 +259,8 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // Add leagues to a career (features.js 'add-leagues'): its screen is a window of its own (web/app/src/leagues).
   function leaguesHtml(any) {
     const { state, badge, locked } = leaguesAccess();
-    return `<section id="editor-leagues-part"><h4>${esc(t('More leagues in a career'))} ${badge}</h4><p class="small">${esc(t('Add the leagues of more countries to a career. You get a new save; the old one stays as it is.'))}</p>
-      ${state === 'locked' ? locked : `<div class="row"><button id="editor-leagues"${any ? '' : ' disabled'}>${esc(t('Add leagues…'))}</button></div>`}</section>`;
+    return `<div id="editor-leagues-part" class="row"><span class="small">${esc(t('More leagues in a career'))} ${badge}</span>
+      ${state === 'locked' ? locked : `<button id="editor-leagues"${any ? '' : ' disabled'}>${esc(t('Add leagues…'))}</button>`}</div>`;
   }
 
   function showHome() {
@@ -277,8 +277,8 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     const edit = esc(t('Edit'));
     home.innerHTML = `<section><h4>${esc(t('A saved game'))}</h4><p class="small">${esc(t('Change the players of a career: ability, attributes, positions, age. Load the save in the game afterwards.'))}</p>
       ${saves.length ? `<div class="ed-files">${saves.map((f) => `<div class="ed-file"><span>${esc(f.name)}</span>
-        <button data-open-save="${esc(f.name)}">${edit}</button></div>`).join('')}</div>` : `<p class="small">${esc(t('No saved games yet.'))}</p>`}</section>
-      ${addLeagues ? leaguesHtml(saves.length) : ''}
+        <button data-open-save="${esc(f.name)}">${edit}</button></div>`).join('')}</div>` : `<p class="small">${esc(t('No saved games yet.'))}</p>`}
+      ${addLeagues ? leaguesHtml(saves.length) : ''}</section>
       <section><h4>${esc(t('A data set, for new games'))}</h4><p class="small">${esc(t('Your own copy of the game\'s database: change players or add new ones. To play with one: Saved games, Databases, Use, then start a new game (or choose it under Database on the game\'s new-game screen). Each data set takes about 60 MB of this browser\'s storage.'))}</p>
       ${sets.length ? `<div class="ed-files">${sets.map((n) => `<div class="ed-file"><span>${esc(n)}</span>
         <button data-open-set="${esc(n)}">${edit}</button>${openDatabases ? '' : `<button class="link danger" data-delete-set="${esc(n)}">${esc(t('Delete'))}</button>`}</div>`).join('')}</div>` : ''}

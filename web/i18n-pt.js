@@ -2168,7 +2168,6 @@ export default {
   "The browser's storage did not answer: saves that are only there may be missing from the zip.": "O armazenamento do navegador não respondeu: podem faltar no zip saves que só estão lá.",
   "{n} zips were made, each with its number in the name: check that all of them arrived.": "Foram criados {n} zips, cada um com o seu número no nome: confira se todos chegaram.",
   "More leagues in a career": "Mais ligas em uma carreira",
-  "Add the leagues of more countries to a career. You get a new save; the old one stays as it is.": "Adicione as ligas de mais países a uma carreira. Você recebe um novo jogo salvo; o antigo fica como está.",
   "Add leagues…": "Adicionar ligas…",
   "Add leagues to a career": "Adicionar ligas a uma carreira",
   "More countries in a career you already have: a new save beside the old one.": "Mais países em uma carreira que você já tem: um novo jogo salvo ao lado do antigo.",
