@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { createSharer } from '../sharing.js';
 
 // A computer whose clipboard takes nothing, takes the plain text only, or takes all; without a link.
-async function shareWith({ write, writeText, active = true, none = false }) {
+async function shareWith({ write, writeText, none = false, phone = false, answer = null }) {
   const refuse = async () => { throw new DOMException('refused', 'NotAllowedError'); }, take = async () => {}, told = [], saved = [], before = {};
   const a = { remove() {}, click() { saved.push(a.download); } };
-  const stand = { navigator: { userActivation: { isActive: active }, clipboard: none ? undefined : { write: write ? take : refuse, writeText: writeText ? take : refuse } }, ClipboardItem: class {},
-    document: { createElement: () => a, body: { append() {} } }, fetch: async () => { throw new Error('no connection'); } };
+  const stand = { navigator: { ...(phone ? { share: refuse, canShare: () => true } : {}), clipboard: none ? undefined : { write: write ? take : refuse, writeText: writeText ? take : refuse } }, ClipboardItem: class {},
+    document: { createElement: () => a, body: { append() {} } }, matchMedia: () => ({ matches: phone }),
+    fetch: async () => { if (answer) return answer; throw new Error('no connection'); } };
   for (const [k, value] of Object.entries(stand)) { before[k] = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { configurable: true, writable: true, value }); }
   try {
     const canvas = { toBlob: (done) => done(new Blob(['x'])) };
@@ -26,7 +27,8 @@ test('without a link a computer saves the picture, and says that the text was co
   assert.match((await shareWith({ none: true })).told[0], /the text was not copied/);
 });
 
-test('a press that no longer counts: refused by the clipboard, it asks for another one; taken, it is done', async () => {
-  assert.deepEqual(await shareWith({ write: false, writeText: false, active: false }), { told: ['Your picture is ready: press Share again.'], saved: [] });
-  assert.deepEqual((await shareWith({ write: true, writeText: true, active: false })).saved, ['a.png']);
+// The upload took so long that the phone no longer counts the press: both sheets ask for another one, each for what is ready.
+test('a share sheet that is refused asks for another press', async () => {
+  for (const [answer, says] of [[{ ok: true, json: async () => ({ url: 'https://cm0102.app/s/abc' }) }, 'Your link is ready: press Share again.'], [null, 'Your picture is ready: press Share again.']])
+    assert.deepEqual(await shareWith({ phone: true, answer }), { told: [says], saved: [] });
 });

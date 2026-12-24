@@ -36,9 +36,11 @@ export class Picture implements OnDestroy {
   protected readonly t = t;
   protected readonly busy = signal(false);
   // The trophies' pictures: drawn once, with them. A press on Share or Save picture before that is kept (the last one), its button
-  // says so, and it is done with them; or with the words, when they can't be had.
+  // says so, and it is done with them; or with the words, when they can't be had. Not a Share the browser no longer counts as a press by
+  // then, for it would refuse the share sheet and the clipboard: the player is asked for another one (C473).
   protected readonly coming = computed(() => awaited() && this.career().won.length > 0);
   protected readonly kept = signal<'send' | 'save' | null>(null);
+  private pressedAt = 0;
   private readonly linked = signal(0);
   private readonly page = inject(PAGE);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -55,7 +57,8 @@ export class Picture implements OnDestroy {
       const press = this.kept();
       if (!press || this.coming()) return;
       this.kept.set(null);
-      void this[press]();
+      if (press === 'send' && !this.counts()) this.page.toast(t('Your picture is ready: press Share again.'));
+      else void this[press]();
     });
     afterNextRender(() => {
       el.closest('.dlg-body')?.scrollTo?.(0, 0);
@@ -64,10 +67,13 @@ export class Picture implements OnDestroy {
   }
   ngOnDestroy(): void { this.here = false; }
 
+  // A browser that does not say it (Safari before 16.4, Firefox before 120): one second.
+  private counts(): boolean { return navigator.userActivation?.isActive ?? performance.now() - this.pressedAt < 1000; }
+
   // Its own link is for this picture alone: another version, a cup put right, another language or a closed screen does not take it.
   protected async send(): Promise<void> {
     if (this.busy()) return;
-    if (this.coming()) { this.kept.set('send'); return; }
+    if (this.coming()) { this.kept.set('send'); this.pressedAt = performance.now(); return; }
     const career = this.career(), art = this.art(), key = this.share().key(career, art);
     this.busy.set(true);
     try {

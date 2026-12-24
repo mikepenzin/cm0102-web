@@ -192,26 +192,28 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
     await toReview(p);
     check(`${kind}, an answer that never ends: the next opening has it`, await p.waitForSelector('#review .rv-cup img', { timeout: 5000 }).then(() => true, () => false));
   });
-  // Share pressed at once, the pictures never there: carried out after the limit, when the browser no longer counts the press (C473). The
-  // share sheet and the clipboard stand in for the strict ones, which refuse then; the browser says itself whether the press counts.
-  // The player is told, truly, and a second press does it. (evaluate() counts as a press here: the page keeps the notes itself.)
-  for (const link of [true, false]) await visit(`${kind}, Share kept until the browser no longer counts the press, ${link ? 'with' : 'without'} a link`, dev, () => {}, async (p, made) => {
+  // Share pressed at once, the pictures never there: after the limit the browser no longer counts the press (C473), and nothing is done for
+  // it: the player is asked to press again, and that press does it. Also in a browser that does not say whether a press counts. The share
+  // sheet and the clipboard stand in for the strict ones, which refuse a press that is too old. (evaluate() counts as a press here: the page keeps the notes itself.)
+  for (const [link, tells] of [[true, true], [false, true], [true, false]]) await visit(`${kind}, Share kept until the browser no longer counts the press, ${link ? 'with' : 'without'} a link${tells ? '' : ', in a browser that does not say so'}`, dev, () => {}, async (p, made) => {
     await p.context().route('**/api/shares*', (r) => (link ? r.fulfill({ json: { url: 'https://cm0102.app/s/abc' } }) : r.abort()));
-    await p.evaluate(() => {
-      const notes = window.shared_ = [], strict = (what) => async () => { if (!navigator.userActivation.isActive) { notes.push(`${what} refused`); throw new DOMException('no press', 'NotAllowedError'); } notes.push(what); };
+    await p.evaluate((tells) => {
+      const counts = navigator.userActivation, notes = window.shared_ = [], strict = (what) => async () => { if (!counts.isActive) { notes.push(`${what} refused`); throw new DOMException('no press', 'NotAllowedError'); } notes.push(what); };
       const put = (on, name, value) => Object.defineProperty(on, name, { configurable: true, value });
+      if (!tells) put(navigator, 'userActivation', undefined);
       if (matchMedia('(pointer: coarse)').matches) { put(navigator, 'canShare', () => true); put(navigator, 'share', async (d) => strict(d.files ? 'picture' : 'link')()); }
       else { put(navigator, 'share', undefined); put(navigator.clipboard, 'write', strict('clipboard')); put(navigator.clipboard, 'writeText', strict('text')); }
       new MutationObserver(() => { const text = document.querySelector('#toasts').textContent.trim(); if (text && notes.at(-1) !== text) notes.push(text); }).observe(document.querySelector('#toasts'), { childList: true, subtree: true, characterData: true });
-    });
+    }, tells);
     let saved = 0;
     p.on('download', () => { saved++; });
     await openTab(p); await openCareer(p, made.tom.rec.id); await p.click('#cd-share');
     const share = p.locator('cd-picture .share button').first();
     await share.click();
     await p.waitForTimeout(9500);
-    const first = await p.evaluate(() => window.shared_.splice(0)), says = link ? 'Your link is ready: press Share again.' : 'Your picture is ready: press Share again.';
-    check(`${kind}, a kept Share that comes too late, ${link ? 'with' : 'without'} a link: the player is asked to press again, and nothing else is done`, first.at(-1) === says && !saved, { first, saved });
+    const first = await p.evaluate(() => window.shared_.splice(0));
+    check(`${kind}, a kept Share that comes too late, ${link ? 'with' : 'without'} a link${tells ? '' : ', the browser not saying so'}: the player is asked to press again, and nothing else is done`,
+      first.at(-1) === 'Your picture is ready: press Share again.' && !first.some((x) => /refused|^(link|picture|clipboard|text)$/.test(x)) && !saved, { first, saved });
     await share.click();
     await p.waitForTimeout(1500);
     const second = await p.evaluate(() => window.shared_.filter((x) => !x.startsWith('Your ')));
