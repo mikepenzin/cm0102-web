@@ -115,6 +115,8 @@ export function mainSiteName(name, taken) {
 export function otherDeviceName(name, taken) {
   return saveName(`${name.slice(0, -4)} (other device).sav`, taken);
 }
+// Whether other may be such a copy of name, by its name alone.
+export const isOtherDeviceName = (other, name) => other.toLowerCase().startsWith(`${name.slice(0, -4).toLowerCase()} (other device)`);
 
 // A large save goes up at most every BIG_EVERY_MS, and when the tab is left (force): a player who saves a game of
 // 690 MB every few game days would otherwise send it again at each save (about 300 MB packed, minutes on a home
@@ -202,7 +204,7 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
       // length and time agree.
       const same = l.sha && c.sha ? l.sha === c.sha : c.rawSize === l.size && Math.abs((c.saved ?? 0) - l.mtime) < 2000;
       if (same) settle[name] = record(c.etag, l, l.sha ?? c.sha);
-      else if (l.mtime > (c.saved ?? 0)) jobs.push({ do: 'up', name, base: c.etag, why: 'here and in the cloud, never synced on this device; the save here is the newer' });
+      else if (l.mtime > (c.saved ?? 0)) jobs.push({ do: 'up', name, base: c.etag, over: true, why: 'here and in the cloud, never synced on this device; the save here is the newer' });
       else if (keptAs()) jobs.push({ do: 'up', name, base: c.etag, why: `here and in the cloud, never synced on this device; the cloud's is kept here already as ${keptAs()}` });
       else jobs.push({ do: 'both', name, cloud: c, why: 'here and in the cloud, never synced on this device; the cloud\'s is the newer' });
       continue;
@@ -237,8 +239,8 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
     }
     // Changed on both sides: the newer save wins when it is the one here (it goes up over the cloud's; the store keeps
     // the cloud's earlier versions). When the cloud's is the newer, both are kept, so the game played here is not lost;
-    // unless the cloud's is here already as a kept copy.
-    if (l.mtime > (c.saved ?? 0)) { jobs.push({ do: 'up', name, base: c.etag, why: 'changed here and in the cloud; the save here is the newer' }); continue; }
+    // unless the cloud's is here already as a kept copy. over: of a data set both are kept in this case too (datasets.js).
+    if (l.mtime > (c.saved ?? 0)) { jobs.push({ do: 'up', name, base: c.etag, over: true, why: 'changed here and in the cloud; the save here is the newer' }); continue; }
     const kept = keptAs();
     if (kept) { jobs.push({ do: 'up', name, base: c.etag, why: `changed here and in the cloud; the cloud's is kept here already as ${kept}` }); continue; }
     jobs.push({ do: 'both', name, cloud: c, why: 'changed here and in the cloud; the cloud\'s is the newer' });
