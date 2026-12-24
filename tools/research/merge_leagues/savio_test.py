@@ -4,7 +4,7 @@ import os
 import re
 import struct
 import unittest
-from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, seat, short_squads, to_register, unseated
+from savio import RENAMED, Names, founded_elsewhere, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, seat, short_squads, to_register, unseated
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
@@ -13,6 +13,11 @@ class Renumber(unittest.TestCase):
     def test_same_tables(self): self.assertEqual(renumber(DB, DB), list(range(60)))
     def test_added_clubs_by_name(self):
         self.assertEqual(renumber(DB + ["Toronto", "Adelaide", "Sydney"], DB + ["Adelaide", "Sydney", "New"])[60:], [None, 60, 61])
+    def test_the_name_of_another_start_season(self):                           # a game of 2005 founds Queensland Roar, all others Brisbane Roar
+        a, b = [x.encode() for x in DB + ["Adelaide United", "Brisbane Roar", "Sydney FC"]], [x.encode() for x in DB + ["Queensland Roar", "Drweca", "Adelaide United", "Sydney FC"]]
+        self.assertEqual(renumber(a, b)[60:], [62, 60, 63])
+        rows = b"".join(struct.pack("<83xii490x", nation, division) for nation, division in ((149, 134), (11, 151), (149, 134), (48, 134)))
+        self.assertEqual(founded_elsewhere([4, 60, 61, 61], rows, b, a, {11, 149}), [2], "founded for one season alone: in no division of the next")
     def test_an_older_career_has_none(self): self.assertEqual(renumber(DB + ["Adelaide"], DB)[60:], [None])
     def test_a_name_changed_in_the_database_rows(self):                       # two clubs called Fenix, accents swapped
         a, b = list(DB), list(DB); b[20], b[21] = b[21], b[20]; b[30] = "a new name"

@@ -3,7 +3,7 @@
 // tried on every measured month (docs/research/2026-12-24-add-leagues-by-month.md). Each check answers a list of faults, in English: they
 // go into the page's log, not on the screen.
 import { CLUB, Parts, STAFF, nationalTeams, range, saveMap, teamNumbers, text } from './leaguesparts.js';
-import { SQUAD_CUPS, TODAY, clubNumbers, fogMaps, lent, managersOf, namesOf, transferTables, unseated, view, yearAt } from './leaguesmerge.js';
+import { SQUAD_CUPS, TODAY, clubName, clubNumbers, fogMaps, lent, managersOf, namesOf, transferTables, unseated, view, yearAt } from './leaguesmerge.js';
 
 const PLAYER = 0x61, OWN = 0x39, NATION = 0x53, DIVISION = 0x57, CUP = 0x1db, NATION_ROW = 290, SELECTED = 0x11c;
 const rowsIn = (save, name, size) => Math.floor(save.get(name).length / size);
@@ -228,7 +228,7 @@ export function teams(career, map, save, saveMapOf) {
 export function divisions(save, donor, ids) {
   const of = (s, n) => {
     const c = view(s, 'club.dat'), out = new Map();
-    if (s.get('nation.dat')[NATION_ROW * n + SELECTED]) for (let o = 0; o < c.length; o += CLUB) { const d = c.i4(o + DIVISION); if (c.i4(o + NATION) === n && d >= 0) out.set(d, [...out.get(d) ?? [], text(c.b, o + 4)]); }
+    if (s.get('nation.dat')[NATION_ROW * n + SELECTED]) for (let o = 0; o < c.length; o += CLUB) { const d = c.i4(o + DIVISION); if (c.i4(o + NATION) === n && d >= 0) out.set(d, [...out.get(d) ?? [], clubName(text(c.b, o + 4))]); }
     return out;
   };
   return ids.flatMap((n) => {

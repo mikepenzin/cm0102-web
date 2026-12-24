@@ -24,6 +24,10 @@ export function namesOf(save) {
   return { clubs, grounds: range(0, Math.floor(ground.length / 78)).map((i) => text(ground.b, 78 * i + 4)) };
 }
 
+// A club that the season rules found under one name in a game of one start season, and under another in all others: Australia's in Brisbane, in 2005.
+const SAME_CLUB = { 'Queensland Roar': 'Brisbane Roar' };
+export const clubName = (n) => SAME_CLUB[n] ?? n;
+
 // [the place in `here` of each name of `there`], null for a name that is not in it. The database's rows keep their place, a few under a
 // changed name; they end where the last long run of equal names ends. The rows after them are looked up: by name, or a club under
 // its name of another season, alone between the same two, when same(place there, place here) agrees.
@@ -31,8 +35,8 @@ export function renumber(there, here, { run = 20, same = () => false } = {}) {
   let equal = 0, own = 0;
   for (let i = 0; i < Math.min(there.length, here.length); i++) { equal = there[i] === here[i] ? equal + 1 : 0; if (equal >= run) own = i + 1; }
   const late = new Map();
-  for (let i = own; i < here.length; i++) late.set(here[i], late.has(here[i]) ? null : i);        // a name that stands there twice says nothing
-  const out = [...range(0, own), ...there.slice(own).map((n) => late.get(n) ?? null)];
+  for (let i = own; i < here.length; i++) { const n = clubName(here[i]); late.set(n, late.has(n) ? null : i); }        // a name that stands there twice says nothing
+  const out = [...range(0, own), ...there.slice(own).map((n) => late.get(clubName(n)) ?? null)];
   for (let i = Math.max(own, 1); i < out.length - 1; i++) {
     const a = out[i - 1], b = out[i + 1];
     if (out[i] === null && a !== null && b === a + 2 && !out.includes(a + 1) && same(i, a + 1)) out[i] = a + 1;
@@ -198,6 +202,13 @@ export const yearAt = (save, o) => view(save, 'general.dat').i2(o);
 // Appends the donor's clubs of these nations (ids) that the career lacks, with their rows in every table that has one a club, and no people.
 // Places in tables come from the donor; references to people are cleared. career: the save as the engine writes it (Parts), changed
 // here; map: its map; raised: the same with the national teams' ids 1000 higher.
+// The rows (of clubs, the career's club.dat, with their numbers) of the clubs of these nations that the season rules founded for the career's season, and that the names of
+// the donor's season do not have, in a division: Drweca plays in 2005/06 only. A career with Database Normal or Maximum holds them, and the league would have a club too many.
+export const foundedElsewhere = (numbers, clubs, names, donors, nations) => {
+  const known = new Set(donors.map(clubName));
+  return range(0, numbers.length).filter((i) => nations.has(clubs.i4(i * CLUB + NATION)) && clubs.i4(i * CLUB + DIVISION) >= 0 && names[numbers[i]] !== undefined && !known.has(clubName(names[numbers[i]])));
+};
+
 export function addClubs(career, map, raised, donor, ids) {
   const A = career, D = donor, nations = new Set(ids), { first: CA, count: NT } = nationalTeams(A), CD = nationalTeams(D).first, TA = CA + NT, TD = CD + NT;
   if (D.has('bosman_season.dat') && D.get('bosman_season.dat').length === 16 && seasonOf(D).rules) fail("the donor was made without the seasons' rules table");
@@ -218,7 +229,7 @@ export function addClubs(career, map, raised, donor, ids) {
     if (twice.length) fail(`two clubs of one name: ${twice.map((i) => text(dc.b, i * CLUB + 4)).join(', ')}`);
   }
   const there = new Map(own.map((x, i) => [x, i])), fresh = range(0, CD).filter((i) => theirs[i] >= 0 && !there.has(theirs[i]) && nations.has(dc.i4(i * CLUB + NATION))), K = fresh.length;
-  const grounds = renumber(namesOf(D).grounds, namesOf(A).grounds), clubOf = new Map();
+  const mine = namesOf(A), grounds = renumber(namesOf(D).grounds, mine.grounds), clubOf = new Map();
   theirs.forEach((x, i) => { if (there.has(x)) clubOf.set(i, there.get(x)); });
   fresh.forEach((i, k) => clubOf.set(i, CA + k));
   for (let k = 0; k < NT; k++) clubOf.set(CD + k, CA + K + k);
@@ -250,6 +261,9 @@ export function addClubs(career, map, raised, donor, ids) {
   if (year > 2001) {
     const b = A.copy('club.dat'), now = new Map([...own, ...fresh.map((i) => theirs[i])].map((x, i) => [x, i]));
     theirs.forEach((x, i) => { if (now.has(x) && nations.has(dc.i4(i * CLUB + NATION))) b.set(dc.b.subarray(i * CLUB + DIVISION, i * CLUB + 0x65), now.get(x) * CLUB + DIVISION); });
+    // One that this season does not have plays in no division now, as a new game keeps such a club (-1; last season's stays).
+    const rows = bytesOf(b);
+    for (const i of foundedElsewhere(own, rows, mine.clubs, namesOf(D).clubs, nations)) rows.put4(i * CLUB + DIVISION, -1);
     A.put('club.dat', b);
   }
   const index = change(A, 'index.dat'), ends = INDEX + 4 * CA, numbers = bytesOf(new Uint8Array(4 * K));

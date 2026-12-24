@@ -92,6 +92,19 @@ class Names:
         self.grounds = [text(st, 78 * i + 4) for i in range(len(st) // 78)]
 
 
+# A club that the season rules found under one name in a game of one start season, and under another in all others: Australia's in Brisbane, in 2005.
+SAME_CLUB = {b"Queensland Roar": b"Brisbane Roar"}
+club_name = lambda n: SAME_CLUB.get(n, n)
+
+
+def founded_elsewhere(numbers, clubs, names, donors, nations):
+    """The rows (of clubs, the career's club.dat, with their numbers) of the clubs of these nations that the season rules founded for the career's season, and that the
+    names of the donor's season do not have, in a division: Drweca plays in 2005/06 only. A career with Database Normal or Maximum holds them, and the league would
+    have a club too many."""
+    known = {club_name(n) for n in donors}
+    return [i for i, x in enumerate(numbers) if _i4(clubs, 581 * i + 0x53) in nations and _i4(clubs, 581 * i + 0x57) >= 0 and club_name(names[x]) not in known]
+
+
 def renumber(there, here, run=20, same=lambda a, b: False):
     """[the place in `here` of each name of `there`], None for a name that is not in it. The database's rows keep their place, a
     few under a changed name; they end where the last long run of equal names ends. The rows after them are looked up: by name, or
@@ -102,8 +115,8 @@ def renumber(there, here, run=20, same=lambda a, b: False):
         if equal >= run: own = i + 1
     late = {}
     for i in range(own, len(here)):
-        late[here[i]] = None if here[i] in late else i          # a name that stands there twice says nothing
-    out = list(range(own)) + [late.get(n) for n in there[own:]]
+        late[club_name(here[i])] = None if club_name(here[i]) in late else i          # a name that stands there twice says nothing
+    out = list(range(own)) + [late.get(club_name(n)) for n in there[own:]]
     for i in range(max(own, 1), len(out) - 1):
         a, b = out[i - 1], out[i + 1]
         if out[i] is None and None not in (a, b) and b == a + 2 and a + 1 not in out and same(i, a + 1): out[i] = a + 1

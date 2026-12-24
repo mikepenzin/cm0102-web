@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { fogMaps, lent, noRoom, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
+import { foundedElsewhere, fogMaps, lent, noRoom, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
 import { added, compareLeagues, divisions, squads } from '../leagueschecks.js';
 import { clubRow } from './addleagues-career.mjs';
 import { bytesOf, joined } from '../leaguesparts.js';
@@ -30,6 +30,17 @@ test('the rows of the database keep their place, the clubs after them are found 
   const changed = [...base]; changed[5] = 'Club 5 under a new name';
   assert.equal(renumber(changed, base)[5], 5);
   assert.equal(renumber([...base, 'Gone', 'Twice'], [...base, 'Twice', 'Other', 'Twice'])[31], null, 'a name that stands there twice says nothing');
+});
+
+test('a club that another start season knows by another name is one club, wherever it stands', () => {      // a game of 2005 founds Queensland Roar, all others Brisbane Roar
+  const base = names(30);
+  assert.deepEqual(renumber([...base, 'Adelaide United', 'Brisbane Roar', 'Sydney FC'], [...base, 'Queensland Roar', 'Drweca', 'Adelaide United', 'Sydney FC']).slice(30), [32, 30, 33]);
+});
+
+test('a club that the season rules founded and the new season does not have plays in no division; one of the database keeps its own', () => {
+  const table = [...names(30), 'Queensland Roar', 'Drweca Nowe Miasto Lubawskie'], club = (n, name, nation, division) => [n, clubRow(n, name, nation, division, division, 5)];
+  const rows = [club(4, 'Club 4', 149, 134), club(30, 'Queensland Roar', 11, 151), club(31, 'Drweca Nowe Miasto Lubawskie', 149, 134), club(31, 'Drweca Nowe Miasto Lubawskie', 48, 134)];
+  assert.deepEqual(foundedElsewhere(rows.map(([n]) => n), bytesOf(Buffer.concat(rows.map(([, r]) => r))), table, [...names(30), 'Brisbane Roar'], new Set([11, 149])), [2]);
 });
 
 test('a club under another name between the same two is found when it agrees', () => {
