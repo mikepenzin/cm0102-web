@@ -303,15 +303,19 @@ The week before also has the few visits of admins on the preview. It has no numb
 themselves to be compared with. From the deploy after it, the version before has its own line.
 
 **The signs of a lost save.** One that is confirmed, and is the new version's doing, is enough to go back:
-1. A player writes that a save is gone or old. Ask which save and when; look at the report's log for the lines `cloud saves:` and `NOT saved`. The person's page in Admin shows their cloud saves, and
+1. A player writes that a save is gone or old. Ask which save and when; look at the report's log for the lines `page: cloud saves:`,
+   `saves are not in the browser's storage (…)` and `page: the user folder was not saved:`. The person's page in Admin shows their cloud saves, and
    the versions kept for 30 days: **give the save back first**, then look for the cause.
 2. Overview, the card Saves: the total falls. It normally only grows slowly; it also falls when Cloud Saves end (from 29 December), so look at Members too.
-3. The line "NOT saved in this browser" in the logs of several people whose browser is not a private window and whose disk is not full.
+3. One of these two log lines from several people whose browser is not a private window and whose disk is not full (the reason stands in the line). The words the player sees,
+   "NOT saved in this browser", are never in a log: do not search for them.
 
 **What cannot be seen in Admin:** how many players were shown "NOT saved in this browser" (only who sends a report tells it; a count would need new data from the page, and a sentence in the
-privacy page); players who did not allow statistics; a page that does not open at all, for it sends nothing: then the visits of the hour fall.
+privacy page); players who did not allow statistics; a page that does not open at all, for it sends nothing: then the newest line's visits hardly grow between two looks
+an hour apart (Admin has no visits by hour).
 
 **Know when reading the numbers:**
+- With the site's two machines a visit can be counted by both, so visits are somewhat too many and "Reached the game" somewhat too low, on every line alike.
 - A sudden stop is told at the player's next visit. In the first hours most of them happened on the version before, but the panel counts them with the new one.
 - The new version reports fewer false stops, and has more kinds of reports. So the number of all reports can move either way without the game being better or worse.
 - A small fix that changes only the page brings no new engine, so its visits count with the line of the version before it.

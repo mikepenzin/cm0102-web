@@ -673,6 +673,14 @@ test('the counts of a version (the first hours after a deploy): its visits, thos
   t += 600e3; await visit(s, 2, 'jspi mnew1'); await s.flush();
   await s.beat({ anon: id(2), session: `s2-${t}`, seconds: 60, engine: 'jspi mnew1', game: true }, null);
   assert.deepEqual([(await s.summary()).byVersion.versions[0]].map((v) => [v.visits, v.games]), [[4, 3]]);
+  // A report that a player sent counts too, as it does in the days before (review C514).
+  const had = (await s.summary()).byVersion.versions[0].reports;
+  await s.send({ anon: id(2), message: 'The game stopped: y', engine: 'jspi mnew1', where: 'the error box', log: [] }, null, '');
+  assert.equal((await s.summary()).byVersion.versions[0].reports, had + 1, 'a sent report is counted with its version');
+  // Many versions on the preview in between: the live one before keeps its line (review C516).
+  for (let n = 0; n < 25; n++) { t += 60e3; await createStats({ store, log, now: () => t, version: { release: `c${String(n).padStart(11, '0')}`, engines: { jspi: `mpre${n}` } }, tag: { channel: 'preview' } }).noteVersion(); }
+  t += 3600e3;
+  assert.deepEqual((await createStats({ store, log, now: () => t, version: NEW }).summary()).byVersion.versions.map((v) => v.release), [NEW.release, OLD.release]);
   // The preview's players are not the main site's.
   const p = createStats({ store: memoryStore(), log, now: () => t, version: NEW, tag: { channel: 'preview' } });
   await visit(p, 5, 'jspi mnew1', { game: true });

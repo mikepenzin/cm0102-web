@@ -595,9 +595,10 @@ answer only, never the minute's memory that sign-in and the players' levels read
 of each record. Before: some seven reads an account at each request, 55 s for 2,000 accounts, each minute. Tests:
 `test/adminlists.test.js`, early-check.mjs ("The admin page: its tabs, its refresh, and a slow server").
 **Versions on Overview** (`#by-version`; `summary()` `byVersion`, for the first hours after a deploy): the main site's last four versions of 14 days,
-each with its visits, how many reached the game, its error reports and sudden stops (also per 100 visits) and the people on it
-now, beside the seven days before the newest one. The server counts them a day at a time by the engine that a beat or a
-report names (`days[day].by`, at most 20 engines a day), so the page sends nothing new and only players who allowed statistics count.
+each with its visits, how many reached the game, its error reports and sudden stops (also per 100 visits) and the people last
+seen on it, beside the seven days before the newest one. The server counts them a day at a time by the engine that a beat or a
+report names (`days[day].by`, at most 20 engines a day), so the page sends nothing new. The visits are
+of players who allowed statistics only; the reports count the sent ones too, as the days before do.
 A change of the page alone brings no new engine: its counts stay with the version before. A sudden stop is told at the next visit, so
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
 The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request

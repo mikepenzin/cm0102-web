@@ -511,6 +511,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     data.reports = lastReports([entry, ...data.reports]);
     countCause(entry.cause, day(t));
     dayOf(day(t)).reports++;
+    countBy(r.engine, 'reports', t);
     if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;
     dirty = true;
     noticeLater(key, r);
@@ -1317,7 +1318,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       reports: listed.filter((r, i) => i < 100 || r.sent),
       causes: await causes(listed),
       versions,
-      byVersion: byVersion(versions, persons),
+      byVersion: byVersion((await versionsFile.read()).list ?? [], persons),         // all of them, not versionList's newest 20 (review C516)
       crashes: crashCounts(),
     };
   }
