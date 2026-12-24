@@ -370,6 +370,7 @@ try {
     await p.click('#editor-form [data-cf="fee"]');
     await p.keyboard.type('5000000');
     await p.keyboard.press('Tab');
+    await p.waitForTimeout(200);
     check('a player: money typed in a box replaces it, and shows with separators', await p.inputValue('#editor-form [data-cf="fee"]') === '5,000,000',
       await p.inputValue('#editor-form [data-cf="fee"]'));
     await p.check('#editor-form [data-cf="listed"]');
