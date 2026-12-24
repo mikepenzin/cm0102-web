@@ -6,7 +6,7 @@ diff against claude/angular-player-form (ad890a7a).
 **Verdict:** the page is right, and I found nothing for a player in it. Not yet to merge: one group of CI is red, by two faults in the checks (C354, C355).
 
 **Read:** `hub-home.ts`, `hub-ownclub.ts`, `own-*.ts`, `hub-ownplayer.ts`, `beside.ts`, `place.ts`; the diffs of `hub.js`, `editor.js`, `loader.js`, `index.html`; the old and the new `ownclub.js`
-beside each other. It merges into main without a conflict.
+beside each other. Against main fb98d46b it has one conflict: `.github/workflows/web.yml`; the author merges main in.
 
 **Run here,** old (ad890a7a) beside new, on the same stand-in game data, on a computer and a phone, with the same random numbers while a squad is made:
 - A club made and changed in 60 steps: a style, the squad's size, 25 values of the details (a cash of "abc", empty and -5; a capacity of 0, 999,999 and 1,234.6; a reputation of 0 and 20,000;
