@@ -54,7 +54,7 @@ lines and the last line ("… check: all ok").
 | tabs-check.mjs | ~1 min | the rows of tabs (index.html `.tabs`, `.ed-tabs`), a tab's name in any language; the same build first |
 | unavailable-check.mjs | ~25 s | Squad Hub's tab Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts); the same build first |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill); with the Angular tab of Squad Hub: build first, `node web/build-app.mjs --check` |
-| screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label |
+| screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label; build first: `node web/build-app.mjs --check` |
 
 The Angular screens' component tests: `npx ng test` in `web/app` (after a build, which installs). Tests of the build's output:
 `node web/test/app-build.mjs --again`; their size against the budget: `node web/test/app-size.mjs`. For a new or changed screen also
