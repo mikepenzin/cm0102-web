@@ -114,14 +114,16 @@ def undrawn(form):
     return [x for x in form if not x.startswith(("clubs ", "matches "))]
 
 
-def differences(have, want, later):
+def differences(have, want, later, after=None):
+    """after: the English career of the next season. A career that begins in March 2016 is one of 2015, and the last Swedish
+    Super Cup was in November 2015: a competition that this career does not have either is not missing."""
     fails = []
     far = have[4] > want[4] + datetime.timedelta(weeks=WEEKS)
     moved = [c for c in want[0] if have[0].get(c) != want[0][c]]
     if moved or len(have[0]) != len(want[0]):
         fails.append(f"{len(moved)} clubs in another division: " + ", ".join(
             f"club {c} {have[0].get(c)} ({want[0][c]})" for c in moved[:3]))
-    for what, a, b, known in (("missing", want, have, ()), ("too many", have, want, later[3])):
+    for what, a, b, known in (("missing", want, have, {r for r, f in want[1].keys() - after[1].keys()} if far and after else ()), ("too many", have, want, later[3])):
         if far and what == "too many":
             continue
         gone = sorted(f"{f} {r}" for r, f in a[1].keys() - b[1].keys() if r not in known)
@@ -167,7 +169,12 @@ def main(argv):
             for n in languages:
                 have, fails = runs[s, n].result()
                 if have and want and later:
-                    fails = fails + differences(have, want, later)
+                    after = None
+                    if have[4] > want[4] + datetime.timedelta(weeks=WEEKS) and s + 1 in STARTS:
+                        if (s + 1, "English") not in runs:
+                            runs[s + 1, "English"] = jobs.submit(one, program, game, keep, s + 1, "English", rules, db, not kept)
+                        after, _ = runs[s + 1, "English"].result()
+                    fails = fails + differences(have, want, later, after)
                 elif not fails:
                     fails = ["no English run to compare with"]
                 print(f"{'FAIL' if fails else 'ok  '}  {s} {n}: " +
