@@ -14,8 +14,9 @@ import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictur
 /** @type {Promise<typeof import('./trophyart.js')> | null} */
 let art = null;
 let failures = 0;
+const fetchArt = (n) => (n ? import(/* @vite-ignore */ `./trophyart.js?try=${n}`) : import('./trophyart.js'));
 /** @returns {Promise<typeof import('./trophyart.js')>} */
-export const trophyArt = (load = (url) => import(url)) => (art ??= load(failures ? `./trophyart.js?try=${failures}` : './trophyart.js').catch((err) => { art = null; failures++; throw err; }));
+export const trophyArt = (load = fetchArt) => (art ??= load(failures).catch((err) => { art = null; failures++; throw err; }));
 export const artOnItsWay = (access) => { if (access.state !== 'locked') trophyArt().catch(() => {}); };
 
 const $ = (id) => document.getElementById(id);
