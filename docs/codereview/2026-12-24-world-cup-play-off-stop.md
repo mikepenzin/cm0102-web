@@ -40,7 +40,12 @@ takes the real finalists. Their names in the table are English; they are compare
   only if their reputation is high enough.
 
 What a player sees: a finals tournament with the wrong nations, and a nation that qualified, perhaps the one they manage, may be missing. No stop. Certain for Portuguese; by reading the same in the other
-eight languages, more or less by how many names are alike. The hosts are found in each language ("host world_cup 2006: Alemanha"), so the code has a way that works. For its own branch.
+eight languages, more or less by how many names are alike. The hosts are found in each language, because
+`nation_by_names` in the same file looks at the English names of the game folder (`english_names`) after the names in memory.
+
+Fix that was tried: the same second pass in `nation_by_alts` (first the names in memory, then `english_names`). Portuguese, 2005 start: 32 of 32, Bahrain v Trinidad & Tobago, 420 days, past the World Cup;
+2003 start: 16 of 16. English, 2005 start, 330 days: the same save as without it, byte for byte. Not tried: the other eight languages, and a database whose nations have other ids than the game's own
+(then the English pass would name the wrong nation; `nation_by_names` has the same limit). For its own branch, with a test in another language.
 
 ## What can a player no longer see or do?
 
