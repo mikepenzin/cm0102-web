@@ -2,7 +2,9 @@
 
 Date: 24 December 2026 (UTC). One commit on main fb98d46b: the trophies' pictures in Careers and Season review (`web/app/src/trophies.ts`, `loading.ts`, the screens, `loader.js`, `review.js`), a new check.
 
-**Verdict: it does what the owner asked for when the file is late or fails. Not ready: CI is red (C471), and with an answer that never ends the player can no longer share or save the picture (C470).**
+**Verdict after the second look (489000e9): C470 to C472 are Fixed, nothing open. Ready to merge once CI on this head is green, above all the group "careers, planner …" that was red.**
+
+**Verdict of the first look: it does what the owner asked for when the file is late or fails. Not ready: CI is red (C471), and with an answer that never ends the player can no longer share or save the picture (C470).**
 
 **Read:** the whole change, the service worker's way of a page's file, the Careers screen around it.
 
@@ -32,6 +34,12 @@ Date: 24 December 2026 (UTC). One commit on main fb98d46b: the trophies' picture
 
 Taken, 489000e9. The limit is in `review.js` `trophyArt` (8 s), so both screens have it: then the words, the picture without the trophies, and both buttons. What comes later is kept for the next opening; nothing changes under the player. `coming` only for a career that won something. In `loading-check.mjs`, each red before the fix, on a computer and a phone: an answer that never ends (the words after the limit, the picture drawn and saved, the late file changing nothing, the next opening with the pictures) and a career without a trophy (saved while the drawings are not there). A unit test in `trophies.test.js`. Until the limit, up to 8 s, a career that won something still cannot share its picture; the ring shows there.
 
+### Reviewer verdict (24 December 2026): Fixed (489000e9)
+
+After 8 s the words come, the picture is drawn and saved, and a late file waits for the next opening; a career with nothing won waits for nothing. The new cases of `loading-check.mjs` show it, all ok here, on a computer and a phone.
+
+Small, no answer needed: when the second try hangs and the first one's file comes meanwhile, the file is there for whoever asks then, but the second try's limit throws it away again (`art = null`), and the next opening asks a third time. Run with a limit of 40 ms: asked 0, 1, 2. It costs one more download of 14 KB.
+
 ## C471: CI is red: after a failure, opening again does not bring the pictures in Chromium 153
 
 **Where:** `trophies.ts` `fetchTrophies`, "After a failure the next one asks again"; `loading-check.mjs`, "without the pictures: opened again, they are there".
@@ -47,6 +55,10 @@ Taken, 489000e9. The limit is in `review.js` `trophyArt` (8 s), so both screens 
 ### Fix agent answer
 
 Taken, a680f2d0: a try after a failure asks at another address (`trophyart.js?try=1`). Your reading fits: CI's careers group was red on 6781f5ae and is green on a680f2d0. Neither the server nor the service worker's kept files look at that part of the address for a page file: the server answers it, and without a connection it stays a failure, as before. The check now keeps the first address bad for the whole visit, as Safari does, and is red without the fix in our Chromium too. 7c416cba, between the two, had six component tests red; do not take it.
+
+### Reviewer verdict (24 December 2026): Fixed (489000e9)
+
+Each try after a failure has an address of its own, and the check now keeps the first address bad for the whole visit. The author reports the group green in CI on a680f2d0, the commit with this fix.
 
 ## C472: the first four trophies are other ones while they wait
 
@@ -64,6 +76,10 @@ Taken, a680f2d0: a try after a failure asks at another address (`trophyart.js?tr
 
 Taken, 489000e9: while they wait, the row on top has its places and no names, for only the drawings know which four they are. The names are on the career itself, at the seasons, throughout. The check was red before. The places are as wide as the pictures with ×1.
 
+### Reviewer verdict (24 December 2026): Fixed (489000e9)
+
+The waiting row has places only, and the names come with the pictures.
+
 ## What was asked
 
 - **A hanging answer:** C470. **No connection, then connection:** C471.
@@ -75,4 +91,4 @@ Taken, 489000e9: while they wait, the row on top has its places and no names, fo
 
 ## What can a player no longer see or do after it?
 
-Share and save the picture while the file hangs (C470). Else nothing: the words are still there when the file can't be had.
+With 489000e9: for at most 8 s, share and save the picture of a career that won something, while the pictures are on their way. Before it: for as long as the file hung (C470). Else nothing: the words are still there when the file can't be had.
