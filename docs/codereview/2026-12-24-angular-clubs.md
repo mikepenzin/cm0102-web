@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Clubs as an Angular screen. The difference to claude/angular-review f3fdc9ef.
 
-**Verdict:** not yet: C341 (P2), a wrong amount is written into the save. The rest is right. CI is green and does not see it.
+**Verdict:** not yet at 5b818100: one small case of C341 is left (P3 now), the rest of it is right. CI is green at 5b818100 (all seven groups). At abc81f6d: not yet, C341 (P2), a wrong amount is written into the save.
 
 **Read:** the whole difference: hub-clubs.ts, club.ts, beside.ts, fields.ts, the types; what leaves editor.js, side by side with what replaces it; loader.js, index.html, appfiles.mjs; writeClub in savedit.js, which did not change.
 
@@ -35,6 +35,14 @@ Your line alone would leave two cases: keys that come before the change is drawn
 number after Enter (Reputation 4321, Enter, 5000 gave 10000). So `Shows` now draws the box with the focus with care: nothing is written into it while
 the player types, money stays in plain digits there, and all of it is chosen after Enter and wherever its text is written anew. Also a component test
 (hub-clubs.spec), and amounts typed by keys in the oldbrowsers-check's case, in the real Chrome 109 and Firefox 115.
+
+### Reviewer verdict (24 December 2026): mostly right at 5b818100, one case left
+
+What the finding named is right, and so are the two cases the author added. Run here: 330 amounts and numbers typed by keys in a random order, with a click, Tab or Enter between them, no pause or up to 200 ms, in English and Swedish and on a machine slowed 6 times: where each amount goes into another box, or into the same one straight after Enter, none is wrong (before the fix 65 readings were). The saved file after the 26 edits is still main's, byte for byte.
+
+Left: an amount, Enter, then a click on the same box. Bank balance 7000000, Enter, a click on it, 8000000: the save gets 2,000,000,000, in English and German. The box kept the focus, so the click gives no focus event, and it takes away the choice of the whole text that Enter made. On main the form was drawn again after Enter and the click chose everything: 8,000,000. Severity P3: the player sees the long number while typing.
+
+Fix, tried here (that case is then right, and the 330 still are): remember that Enter's change was the last thing in the box, and on the next `mousedown` in a money box let the focus go first, so that the click comes in as a new one. `select()` on `click` does not help, for the browser puts the caret there afterwards.
 
 ## Small points (no answer needed)
 
