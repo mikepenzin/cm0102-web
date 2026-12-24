@@ -30,7 +30,7 @@
     },
     readFile(path) {
       if (!files.has(path)) throw enoent(path);
-      return files.get(path).data;
+      return files.get(path).data.slice();             // a copy, as the engine's
     },
     readdir(dir) {
       if (!dirs.has(dir)) throw enoent(dir);

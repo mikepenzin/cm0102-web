@@ -1,7 +1,7 @@
 // Players, the first tab of Squad Hub: the players of the open save or data set by name or club, by nationality (features.js
 // 'nationality'), and by league and club ('league-club'). A player chosen shows his form beside the list, which the page still
 // draws (web/editor.js); so does Add a player, in a data set.
-import { Component, DestroyRef, WritableSignal, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, WritableSignal, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { Badge, Locked } from '../early';
 import { Account } from '../page';
 import { t } from '../texts';
@@ -12,6 +12,7 @@ import { playerName } from '/hub.js';
 
 const PAUSE = 120;                                       // ms after the last letter
 const BEST = 80, ALL = 5000;                             // the rows: the best of a search, or everyone of a league or club
+const PART = 200, ROW = 40;                             // rows drawn in one go, so that the page never stands still; a row's least height
 
 interface Asked { text: string; nation: string; league: string; club: string }
 // What was asked of the open file, for the way back from another tab; it goes with the file.
@@ -40,7 +41,7 @@ const kept = new WeakMap<OpenFile, WritableSignal<Asked>>();
     }
     @if (!leagueOpen()) { <div id="editor-league-locked" class="small"><cm-locked feature="league-club" /></div> }
     <div id="editor-results">
-      @for (x of found(); track x.row) {
+      @for (x of drawn(); track x.row) {
         <button type="button" class="ed-row" [class.edited]="hub.isChanged(x.row)" [class.on]="hub.player() === x.row" [attr.data-row]="x.row" (click)="hub.part.showPlayer(x.row, { beside: true })"><b data-raw>{{ name(x) }}</b><span>@if (x.club) {<bdi data-raw>{{ x.club }}</bdi>} @else {{{ t('No club') }}} · <bdi data-raw>{{ x.pos }}</bdi> · {{ x.born || '' }}</span><i>{{ x.ca }}/{{ x.pa }}</i></button>
       } @empty { <p class="small">{{ t('No player of that name.') }}</p> }
     </div>`,
@@ -66,12 +67,22 @@ export class HubPlayers {
     const more = this.leagueOpen() ? { league, club } : {};
     return this.file.model.search(text, more.league || more.club ? ALL : BEST, this.nationOpen() ? nation : '', more);
   });
+  // The first rows at once, the rest part by part; back from another tab, as many at once as the way to where the player was.
+  private readonly place = inject(Place);
+  private back = Math.ceil(this.place.furthest() / ROW);
+  private readonly count = linkedSignal({ source: this.asked, computation: () => { const n = this.back + PART; this.back = 0; return n; } });
+  protected readonly drawn = computed(() => { const all = this.found(), n = this.count(); return n < all.length ? all.slice(0, n) : all; });
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     kept.set(this.file, this.asked);
-    inject(Place).rows();
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    this.place.rows();
+    let next: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      clearTimeout(next);
+      if (this.count() < this.found().length) next = setTimeout(() => this.count.update((n) => n + PART));
+    });
+    inject(DestroyRef).onDestroy(() => { clearTimeout(this.timer); clearTimeout(next); });
   }
 
   protected value(e: Event): string { return (e.target as HTMLSelectElement).value; }

@@ -25,6 +25,20 @@ export const fold = (x) => x.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').t
 export const playerName = (x) => (x.name === '(no name)' ? t('(no name)') : x.name);
 const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
 
+// A press leaves the box typed in before it is a click: the value counts then, the message changes, Undo changes comes. What
+// moves the page under the finger waits until the press has ended, or the click finds another place, and the tick or button that
+// was pressed does nothing. (Tested by test/typed-check.mjs.)
+let pressed = false;
+const held = new Set();
+if (typeof document !== 'undefined') {
+  const end = () => { pressed = false; const all = [...held]; held.clear(); for (const f of all) f(); };
+  document.addEventListener('mousedown', () => { pressed = true; }, true);
+  addEventListener('click', end);                            // after the button's own work
+  for (const e of ['mouseup', 'dragend']) document.addEventListener(e, () => setTimeout(end), true);     // no click came of it
+  addEventListener('blur', end);
+}
+export function afterPress(f) { if (pressed) held.add(f); else f(); }
+
 // FS, dir, sync, log, gameData: the user folder and the game's own data. onActivity(state): what Squad Hub is at, for the
 // page's log of a visit. onSetChange(name, 'saved'): a data set was written. onShowPlayer(row, { beside }).
 export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActivity = () => {}, isRunning = () => false, onSetChange = () => {},

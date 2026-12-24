@@ -2069,8 +2069,12 @@ What tabs with a list and a form share:
   (null for none), and `'player'` tells of a change of it. The form is a screen of its own, `hub/hub-player.ts`, in the right-hand panel:
   `editor.js` opens it with the first player, keeps it from one to the next, and says whose it is and where Back leads (`page.hub.form()`,
   `hub/player-types.ts`). Create club and Create player open the same form.
-- A form is made anew for each person, club or opening (`@for (… of [one]; track …)`): a number typed for one is never the next one's. A
-  group tells its change only (`Edit`, `more-types.ts`; `Picked`, `fields.ts`), and the form makes it in what the file holds at that moment.
+- A form is made anew for each person, club or opening (`@for (… of [one]; track …)`): a number typed for one is never the next one's.
+- A press leaves the box typed in, and so changes it, before it is a click: what moves the page then waits until it has ended (`afterPress`, hub.js), or the
+  click finds another place. A press that leaves the focus in the box (a screen reader's) leaves it in `editor.js` first.
+- A group tells its change only (`Edit`, `more-types.ts`; `Picked`, `fields.ts`), and the form makes it in what the file holds at that moment.
+- A list that can have thousands of rows is drawn in parts, the first 200 at once (`hub-players.ts`), and the browser lays out only the
+  rows in sight (`content-visibility`, index.html).
 - `Place` (`hub/place.ts`), in a tab's `providers`: its list is where the player had scrolled it after another tab; the tab calls `rows()`
   once its rows are drawn.
 - The two buttons of a list, for the chosen manager: `listed(row)`, `toggleListed(row)` (the Short List), `asked(row)`, `canAsk()`,
@@ -3657,6 +3661,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   page, the invitation that opens the Account dialog), a filter, a match opened (and Back on a phone), a member (every
   match, and offline the kept answer), signed out (Sign in), and no Scout on a data set. `test/scout.test.js` has the
   filters, the access and the free cut, and a save of 60,000 players.
+- `NODE_PATH=$(npm root -g) node web/test/typed-check.mjs [part of a form's name]`: what is typed in a form of Squad Hub is in the
+  file, whatever is pressed next. A club's form, the staff's and a player's (of a saved game, on loan, of a data set, a new one),
+  in each tab: a value typed into each kind of box, then at once each kind of other control, and what is around the form (another
+  tab, another row, Enter, Undo changes, Save, Close); by click, by tap on a phone, and with the focus staying in the box. The
+  tables of the written file are compared with what `savedit.js` or `dataset.js` makes of the same two changes. After
+  `node web/build-app.mjs --check`; about seven minutes.
 - `NODE_PATH=$(npm root -g) node web/test/sdl-check.mjs <probe folder>`: the page against the real SDL browser
   backend. The probe (`test/sdlprobe.c`) opens its window and renderer as the runtime does and prints what SDL tells
   it. The check covers the layout (no bars, the screen's own pixels, a resized window, classic mode, full screen), the

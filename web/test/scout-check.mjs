@@ -620,6 +620,7 @@ try {
       await p.waitForTimeout(200);
       check('Staff: another one chosen with the focus still in a box: his own number, not the one typed', shows === his && await p.inputValue(box) === his, `${his}: ${shows}, ${await p.inputValue(box)}`);
       await choose(one);
+      check('Staff: the number typed is his for whom it was typed', await p.inputValue(box) === typed, await p.inputValue(box));
       if (await p.inputValue(box) !== was) { await p.fill(box, was); await p.press(box, 'Tab'); await p.waitForTimeout(200); }
     }
     await p.fill('#managers-search', 'penzin');
@@ -663,7 +664,7 @@ try {
     await p.fill('#managers-search', '');
     await p.locator('#managers-search').dispatchEvent('input');
     await p.selectOption('#managers-job', '');
-    check('Managers: a change counts as a change of the save', /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
+    check('Managers: a change counts as a change of the save (his, and the one above)', /\(2 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     await p.click('#editor-save');
     await p.waitForFunction(() => /Saved/.test(document.getElementById('editor-note').textContent), null, { timeout: 15000 });
     const bytes = await p.evaluate(() => Array.from(window.Module.FS.readFile('/user/Scouting 2001-07-29.sav')));

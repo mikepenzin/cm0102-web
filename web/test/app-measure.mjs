@@ -10,7 +10,7 @@
 //   --review: Season review of a small save, from its row in Saved games
 //   --clubs: the tab Clubs of Squad Hub for a Squad Player, with a small save open
 //   --staff: the tab Staff, with twelve human managers
-//   --players: the list of players, of a league with 2,000 of them, all shown
+//   --players: the list of players, of a league with 2,000 of them (--players=5000): its first rows; the longest stop until all are drawn
 //   --player: one player's form, from the list
 //   --scout: the Scout, with the hundred rows it shows at most, of a save of 2,000 players
 //   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
@@ -29,11 +29,11 @@ const VISITS = arg('visits', 5), SLOW = arg('slow', 4), MOBILE = process.argv.in
 const LIMITS = { first: 600, again: 200, stop: 400 };
 // The screen measured: its button, its dialog, and what is there once it is drawn.
 // before: what the player has open when they press it. back: what takes the screen away, for one that is a tab.
-const REVIEW = process.argv.includes('--review'), CLUBS = process.argv.includes('--clubs'), SCOUT = process.argv.includes('--scout'), STAFF = process.argv.includes('--staff'), PLAYERS = process.argv.includes('--players'), PLAYER = process.argv.includes('--player'), ROW = '#saves-list button[data-review]:not(.dim)';
+const REVIEW = process.argv.includes('--review'), CLUBS = process.argv.includes('--clubs'), SCOUT = process.argv.includes('--scout'), STAFF = process.argv.includes('--staff'), PLAYERS = process.argv.some((a) => a.startsWith('--players')), MANY = Number(process.argv.find((a) => a.startsWith('--players='))?.slice(10) ?? 2000), PLAYER = process.argv.includes('--player'), ROW = '#saves-list button[data-review]:not(.dim)';
 const SCREEN = REVIEW ? { open: ROW, dialog: '#review', ready: '#review .rv-seasons li' }
   : CLUBS ? { open: '#editor-tab-clubs', back: '#editor-tab-players', ready: '#clubs-search' }
   : PLAYER ? { open: '#editor-results .ed-row', back: '#editor-form .ed-back', ready: '#editor-form .cm-app [data-form-tab]' }
-  : PLAYERS ? { open: '#editor-tab-players', back: '#editor-tab-clubs', ready: '#editor-results .ed-row:nth-of-type(2000)' }
+  : PLAYERS ? { open: '#editor-tab-players', back: '#editor-tab-clubs', ready: '#editor-results .ed-row', all: `#editor-results .ed-row:nth-of-type(${MANY})` }
   : STAFF ? { open: '#editor-tab-managers', back: '#editor-tab-players', ready: '#managers-results [data-mgr]' }
   : SCOUT ? { open: '#editor-tab-scout', back: '#editor-tab-players', ready: '#scout-results .scout-item:nth-of-type(100)' }
   : process.argv.includes('--install') ? { open: '#help-install .install-go', dialog: '#install', ready: '#install .cm-app #install-steps' }
@@ -41,7 +41,7 @@ const SCREEN = REVIEW ? { open: ROW, dialog: '#review', ready: '#review .rv-seas
 const SETTINGS = { open: '#settings-open', dialog: '#account', ready: '#account[open] #settings-tabs' };
 
 // In the page: opens it, waits for the frame that shows it, closes it. { ms, stop }.
-const openOnce = ({ open, dialog, back, ready }) => new Promise((done) => {
+const openOnce = ({ open, dialog, back, ready, all }) => new Promise((done) => {
   let stop = 0, last = performance.now();
   const beat = new MessageChannel();                   // a message comes round as soon as the thread is free
   let going = true;
@@ -54,8 +54,9 @@ const openOnce = ({ open, dialog, back, ready }) => new Promise((done) => {
     // The next frame's start, and then the thread free again: the frame with the screen has been drawn.
     requestAnimationFrame(() => setTimeout(() => {
       const ms = performance.now() - from;
-      going = false;
-      setTimeout(() => { if (back) document.querySelector(back).click(); else document.querySelector(dialog).close(); setTimeout(() => done({ ms, stop }), 300); }, 50);
+      const last = () => { if (all && !document.querySelector(all)) { setTimeout(last, 50); return; } setTimeout(end, 50); };
+      const end = () => { going = false; if (back) document.querySelector(back).click(); else document.querySelector(dialog).close(); setTimeout(() => done({ ms, stop }), 300); };
+      last();
     }));
   };
   look();
@@ -66,7 +67,7 @@ const before = async (p) => {
     await p.evaluate(() => document.getElementById('editor-open').click());
     await p.click('#editor-home [data-open-save]');
     await p.waitForSelector('#editor-results [data-row]');
-    if (PLAYERS) { await p.selectOption('#editor-league', { index: 1 }); await p.waitForSelector(SCREEN.ready); await p.click(SCREEN.back); }
+    if (PLAYERS) { await p.selectOption('#editor-league', { index: 1 }); await p.waitForSelector(SCREEN.all); await p.click(SCREEN.back); }
     await p.waitForTimeout(500);
   }
   if (!REVIEW) return;
@@ -77,7 +78,7 @@ const before = async (p) => {
 const career = REVIEW ? [...await careerSave()] : CLUBS ? [...await fakeSaveGame(undefined, { finance: { balance: 1, wageBill: 1, topWage: 1 } })]
   : STAFF ? [...await fakeSaveGame(undefined, { managers: Array.from({ length: 12 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) })]
   : PLAYER ? [...await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] })]
-  : SCOUT || PLAYERS ? [...await fakeSaveGame(Array.from({ length: 2000 }, (_, i) => ({ first: `Player${i}`, second: 'Scoutson', ca: 1 + (i % 200), pa: 200 - (i % 150), gk: 1, born: [1970 + (i % 15), 1, 1], club: 0, fill: 1 + (i % 20) })),
+  : SCOUT || PLAYERS ? [...await fakeSaveGame(Array.from({ length: PLAYERS ? MANY : 2000 }, (_, i) => ({ first: `Player${i}`, second: 'Scoutson', ca: 1 + (i % 200), pa: 200 - (i % 150), gk: 1, born: [1970 + (i % 15), 1, 1], club: 0, fill: 1 + (i % 20) })),
     { managers: [{ first: 'Klaus', second: 'Kastelmann' }] })] : null;
 const MEMBER = { auth: true, early: { legend: false, features: {} }, user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
 const packed = new Map(appIn(appDir).files.map((f) => [`/app/${f}`, brotliCompressSync(readFileSync(join(appDir, f)))]));     // quality 11, as the site's

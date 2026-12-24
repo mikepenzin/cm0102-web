@@ -88,6 +88,9 @@ jobs:
           - name: vault, editor, create club, scout, early
             timeout: 20
             checks: vault-check.cjs vault-keep-check.cjs setsync-check.cjs editor-check.mjs ownclub-check.mjs scout-check.mjs early-check.mjs previewplayers-check.mjs focus-check.mjs
+          - name: what is typed in Squad Hub is in the file
+            timeout: 25
+            checks: typed-check.mjs
           - name: review, end, memory, move, tour, news, settings, backgrounds, language
             timeout: 20
             checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
@@ -116,7 +119,7 @@ jobs:
             npx --yes playwright@1.63.0 install --with-deps chromium
           fi
       - name: The Angular screens, with the checks' sample
-        if: contains(matrix.checks, 'app-check') || contains(matrix.checks, 'i18n-check') || contains(matrix.checks, 'scout-check')
+        if: contains(matrix.checks, 'app-check') || contains(matrix.checks, 'i18n-check') || contains(matrix.checks, 'scout-check') || contains(matrix.checks, 'typed-check')
         run: node web/build-app.mjs --check
       - name: Cache the old browsers
         id: old-cache

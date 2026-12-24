@@ -17,7 +17,7 @@ import type { Edit, More } from './more-types';
 import type { PlayerForm, PlayerModel, PlayerValues, SetClub, SetModel } from './player-types';
 import type { HubManager } from './types';
 import { ATTRIBUTES as SET_ATTRIBUTES } from '/dataset.js';
-import { playerName, reason } from '/hub.js';
+import { afterPress, playerName, reason } from '/hub.js';
 import { GROUPS, attributeNames, groupNames, positionNames } from '/playerwords.js';
 import { ATTRIBUTES, POSITIONS } from '/savedit.js';
 
@@ -269,7 +269,8 @@ export class PlayerFormBeside {
     this.form.drawn();
     if (!this.set) this.hub.part.playerWritten(row);
     this.hub.part.change(row);
-    this.changed.set(true);
+    const time = this.times();                             // Undo changes comes, and the form moves down; not when it was that press
+    afterPress(() => { if (time === this.times()) this.changed.set(true); });
     if (this.set) { this.hub.part.say(() => t('Applied. Save the data set to keep the changes.')); return; }
     this.hub.part.say(missed.length ? () => {
       const names: Record<string, string> = attributeNames();

@@ -84,7 +84,7 @@ Checks: editor-check.mjs, scout-check.mjs (#editor-nation/league/club), savedit.
 **Moved (step 8, first merge, `claude/angular-players`):** the list with its search and filters is `web/app/src/hub/hub-players.ts` now; the Code
 column names the plain page before it. Small differences: the choices "Any
 nationality", "Any league" and "Any club" follow a change of language (before, they stayed as they were when the file was opened); the row
-pressed keeps the focus.
+pressed keeps the focus. A long list (a league) comes in parts, 200 rows at a time.
 
 ### A player's form (all tabs)
 Code: draws: editor.js templates 860-878, label lists 871-901, moreHtml 909-965, tabsHtml 967-982, show 1038-1137, refresh 1159-1193, colours 89-100, money focus 447-450. Logic: editor.js moreOf 984-1027, apply 1195-1241, newPlayer/clubByLabel/band 1138-1157; savedit.js read/readMore/write/writeMore/loadMore; dataset.js read/write/add/addMade, layoutProblem 156-160.
@@ -122,13 +122,17 @@ Checks: editor-check.mjs, scout-check.mjs (GK tabs, preferences, money, Red for 
 | Form first drawn without sub-tabs, redrawn once details are read | save, first form | editor.js:1029-1035, 1040 |
 
 **Moved (step 8, second merge, `claude/angular-player-form`):** the form is `web/app/src/hub/hub-player.ts` now, with the groups of `more.ts`; the
-Code column names the plain page before it. DUMP Small differences:
+Code column names the plain page before it. `test/screen-dump.mjs` found 556 of 2240 steps (`players`) and 254 of 1472
+(`set`) not the same, all for the reasons below; no saved file differs. Small differences:
 
 - A number over or under what the file holds shows as it was cut (999 becomes 200); before, the text typed stayed in the box. A date of birth
   taken out of a saved game's player comes back at once: the save keeps it, before too.
 - A name in Preferences that is none of those offered, or an unknown club of a data set's player, no longer stops the later changes of the form.
 - A change of the language leaves the form as it is, so Undo changes stays; before, it was gone.
 - Undo changes names him as he was, not as he was called when changed. A made player's form keeps "← Squad" and Make him again after it.
+- On a phone, a tap on a tick or button right after typing works at the first try: the line above the form got shorter under the finger
+  before, and the tap missed. Staff and Clubs too.
+- With a screen reader's press, which leaves the focus in the box, what was typed is kept too (before, it was lost with the form).
 - "Clear" in Create player keeps that tab's title and button.
 
 ### Scout

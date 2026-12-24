@@ -62,6 +62,20 @@ describe('Players', () => {
     if (other) { await s.choose('#editor-league', other); expect(s.el.querySelector<HTMLSelectElement>('#editor-club')!.value).toBe(''); }
   });
 
+  it('draws a long list in parts, all of it in the end, and begins again with another question', async () => {
+    const all = Array.from({ length: 450 }, (_, i) => ({ first: `Player${i}`, second: 'Long', ca: 100, pa: 190, gk: 1, born: [1978, 1, 28], club: 0, fill: 10 }));
+    const s = await screen({ file: { kind: 'save', name: 'Long.sav', model: new SaveGame(await fakeSaveGame(all)) } as unknown as OpenFile });
+    expect(s.rows().length).toBe(80);
+    const seen: number[] = [], watch = new MutationObserver(() => seen.push(s.rows().length));
+    watch.observe(s.el, { childList: true, subtree: true });
+    await s.choose('#editor-league', s.choices('#editor-league')[1]!);
+    for (let i = 0; i < 40 && s.rows().length < 450; i++) await s.settle(10);
+    watch.disconnect();
+    expect([seen[0], s.rows().length]).toEqual([200, 450]);
+    await s.search('player44');
+    expect(s.rows().length).toBe(11);
+  });
+
   it('shows a player beside the list, marks him, and his change', async () => {
     const s = await screen();
     s.row(1).click();

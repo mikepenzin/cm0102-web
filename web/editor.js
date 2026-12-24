@@ -9,7 +9,7 @@
 import { openModal } from './modal.js';
 import { DATA_SET_FILES } from './dataset.js';
 import { listSaves, readBytes } from './saves.js';
-import { reason } from './hub.js';
+import { afterPress, reason } from './hub.js';
 import { noteSeason } from './datasets.js';
 import { onLanguage, t, tn } from './i18n.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
@@ -86,10 +86,14 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     saveButton.title = full;
     saveButton.setAttribute('aria-label', full);
   };
+  // A press by hand leaves the box typed in, and its value counts, before the button does its work. A screen reader's press leaves
+  // the focus where it is: the box is left here then, or what is typed would be lost with the form.
+  dialog.addEventListener('click', (e) => { const box = document.activeElement; if (box !== e.target && form.contains(box) && box.matches('input')) box.blur(); }, true);
   // The phone layout of the head (index.html, max-width 760px): its Save label follows the width.
   const narrow = window.matchMedia('(max-width: 760px)');
   narrow.addEventListener?.('change', () => dirty());
-  hub.on((what) => { if (what === 'said') drawSaid(); else if (what === 'file' || what === 'changes') dirty(); if (what === 'changes' && hub.form()) redrawList(); });
+  const drawChanges = () => { dirty(); if (hub.form()) redrawList(); };
+  hub.on((what) => { if (what === 'said') afterPress(drawSaid); else if (what === 'file') dirty(); else if (what === 'changes') afterPress(drawChanges); });
   // The clubs for the club field of a data set (13,000 names), once it is open.
   const clubLabel = (c) => { const nation = c.nation >= 0 ? hub.model.nationName(c.nation) : ''; return nation ? `${c.name} (${nation})` : c.name; };
   const fillClubs = () => { $('editor-club-names').innerHTML = hub.clubs ? hub.clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
