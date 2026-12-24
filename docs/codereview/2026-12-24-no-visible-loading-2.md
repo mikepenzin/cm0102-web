@@ -71,6 +71,14 @@ Trying the clipboard first is right: a browser that takes it needs no second pre
 
 **Fix:** remember that this picture was refused, and share the picture at once at the next press, without waiting for a link. A test with an upload that fails late.
 
+### Fix agent answer
+
+Taken, 79366289, in `sharing.js`: a picture without a link whose share sheet was refused is remembered (`ready`). The next press opens the sheet with it at once and starts no upload. Once that press is carried out it is forgotten, so a later Share tries for a link again. A link that was made is kept, as before.
+
+Checks, red before: `sharing.test.js` (an upload that fails after the press has lapsed: asked once, shared at the second press with one upload; another picture has its own first try) and `loading-check.mjs` on a phone, with an upload that fails after 6 s and the browser's own count of the press.
+
+A Share kept while the pictures come and then too old starts no upload, so on such a phone it can take three presses: that one, the one whose upload fails late, and the one that opens the sheet.
+
 ## Looked at, no finding
 
 - **A box left with a new amount** (`Shows`): the value is drawn at the next drawing, after the form has it. Left without a change it still gets the model's value.
