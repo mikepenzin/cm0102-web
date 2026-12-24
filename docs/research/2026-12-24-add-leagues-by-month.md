@@ -134,6 +134,10 @@ a place in his club's squad.
 | Normal | 14 | 22 August 2005 | 5 September 2006 |
 | Maximum | 14 | 22 August 2005 | 5 September 2006 |
 
+After the season change the regional groups of a lower tier are no longer equal: Belgium's four hold 17, 17, 15 and 15 clubs on 6 October 2002. That is the game's own: an ordinary new game of 2001 with
+every league and no merge has 18, 17, 16 and 13 there on the same day. In all 15 countries every other division has as many clubs in both games, but for such groups in Croatia, Italy, Portugal and Spain
+(one or two clubs more or less) and the clubs outside the divisions in England and Spain.
+
 
 **Clubs of one start season, a second fault of the merge.** The season rules found three clubs in a game that starts in 2005 and in no other: Queensland Roar (Brisbane Roar in the other years), Drweca Nowe
 Miasto Lubawskie and NK Naftas Ivanic-Grad. With Minimum the career has not got them; with Normal or Maximum it has. From January 2006 the second game is one of 2006, so Australia had nine clubs for
