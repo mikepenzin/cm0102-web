@@ -1,6 +1,8 @@
-# Review: claude/release-days @ f14bb982, then 6acc2881
+# Review: claude/release-days @ f14bb982, then 6acc2881, then 81935864
 
 24 December 2026 (UTC). A feature is released in two steps, to Club Legends and then to everyone, on Admin, Early access; a new one is not released until the owner says so. Against origin/main 643f9743.
+
+**Verdict after the third look (81935864): ready to merge.** The first small point is taken: after a way back, a tab that was open on this build keeps hidden what waits (`withNoDays`, five lines). What this browser's player had stays there until a reload, also after a sign-out in that tab; its server routes are not there any more, so that is only the page. Run here on this head: `release-check` with its new case and `careers-account-check`, all ok; the unit tests of early access, What's new and the preview, all pass. No CI on this head yet; `locks-check` still to run with the game files, as below.
 
 **Verdict after the second look (6acc2881): ready to merge.** Only two checks and the README changed since f14bb982, no code of the page or the server, so what is below holds; no CI has run on this head. `careers-account-check` taps on a phone now, and passes here. `locks-check` has a new case, for options not released with the real engine: read, and its log line is the engine's own; **not run, by the author or by me, for it needs the game files.** The orchestrator is asked to run it before the deploy.
 
@@ -24,7 +26,7 @@
 
 ## Small points (no answer needed)
 
-- **After a way back, a tab that was open.** The live site's older server sends no `hidden`, and `isHidden` then says no for every key. Run: a page of this build that gets such an answer shows Careers, and `earlyState` is open for `substitutes` too, for any player. A page asks again only at a sign-in, a sign-out or a change of the statistics choice, so it is rare, and a reload ends it. The README says "nothing that waits comes out". One line in early.js would hold it: an answer whose `early` has no `hidden` counts as no answer (`WAITS`, `hadBefore`).
+- **After a way back, a tab that was open** (taken, 81935864)**.** The live site's older server sends no `hidden`, and `isHidden` then says no for every key. Run: a page of this build that gets such an answer shows Careers, and `earlyState` is open for `substitutes` too, for any player. A page asks again only at a sign-in, a sign-out or a change of the statistics choice, so it is rare, and a reload ends it. The README says "nothing that waits comes out". One line in early.js would hold it: an answer whose `early` has no `hidden` counts as no answer (`WAITS`, `hadBefore`).
 - **Taken back while its tab is open:** Saved games or Squad Hub stays on the tab that went, empty or with its one line, until the player chooses another. The same rare moments.
 
 ## What can a player no longer see or do after it?
