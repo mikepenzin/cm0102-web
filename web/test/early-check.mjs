@@ -22,6 +22,9 @@ const site = await startDemoSite({ adminToken: TOKEN, admins: ['boss@example.com
 const { BASE, google } = site;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
+// Closes a context whose route fetches and then reads the answer: the page asks for files.json once more, late, for its kept
+// copy (loader.js), and a close between the two stopped the whole check ("Response has been disposed").
+const closeQuietly = async (c) => { await c.unrouteAll({ behavior: 'ignoreErrors' }); await c.close(); };
 const auth = { authorization: `Bearer ${TOKEN}` };
 const hook = async (e) => { const raw = JSON.stringify(e); return (await fetch(`${BASE}/api/coffee/webhook`, { method: 'POST', body: raw, headers: { 'x-signature-sha256': signCoffee(raw, 'video') } })).status; };
 
@@ -913,21 +916,21 @@ try {
       /^Bosman Edition 0\.8\.1$/.test(mainText.replace(/^.*?(Bosman Edition)/, '$1')) && /Bosman Edition 0\.8\.1/.test(mainText), mainText);
     check('the main site: no Beta in the bar', !(await v.beta()) && await v.pg.locator('#beta').count() <= 1);
     await shot(v.pg, 'release-help');
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page((j) => ({ ...j, game: '0.9.0' }));
     check('Help follows files.json: another release, its number', /Bosman Edition 0\.9\.0/.test(await v.help()));
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page((j) => ({ ...j, game: null }));
     check('no release known: Help says nothing of it', (await v.help()) === '' && await v.pg.locator('#help-version').isHidden());
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page((j) => ({ ...j, channel: 'preview', game: '0.9.0' }));
     check('the preview site: Beta in the bar', await v.beta(), await v.pg.textContent('#bar'));
     check('the preview site: Help names its release', /Bosman Edition 0\.9\.0/.test(await v.help()));
     await shot(v.pg, 'release-beta');
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page(() => ({ error: 'the preview is for Club Legends', preview: true, for: 'legends', signedIn: false, main: 'https://cm0102.app' }), { status: 403 });
     check('the preview site\'s box for a player it is not for: Beta in the bar too', await v.beta());
-    await v.c.close();
+    await closeQuietly(v.c);
   }
 
   // ---- Replay the start (the owner's beta): on the preview, for an admin only, Help replays the first start as a
@@ -966,7 +969,7 @@ try {
     for (const [what, opts] of [['the main site, an admin', { admin: true, preview: false }], ['the preview, not an admin', { admin: false, preview: true }]]) {
       const r = await replayPage(opts);
       check(`replay the start: none on ${what}`, !(await r.control()) && await r.pg.locator('#replay-returning').isHidden());
-      await r.c.close();
+      await closeQuietly(r.c);
     }
     const r = await replayPage({ admin: true, preview: true });
     check('replay the start: the preview, an admin: in Help, with both ways', await r.control()
@@ -1004,7 +1007,7 @@ try {
     await r.pg.waitForTimeout(1500);
     check('replay the start: one visit only; the next is as usual (no panel: the account saw the latest)',
       !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
-    await r.c.close();
+    await closeQuietly(r.c);
   }
 
   // ---- Answers by email, at the end: its reports stay in the list. ----
