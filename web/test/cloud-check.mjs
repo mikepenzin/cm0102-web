@@ -246,8 +246,8 @@ try {
   await shot(a, 'unsent-notes');
   await a.route(/unsent=hide/, (r) => r.fulfill({ status: 503, body: '{}' }));
   await a.click(X);
-  await a.waitForFunction(() => /The message was not hidden\. Try again\./.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
-  check('the server did not take it: a message says so, and the warning stays', /The message was not hidden\. Try again\./.test(await a.evaluate(() => document.body.innerText)) && (await lines()).length === 3 && await a.isEnabled(X));
+  const refused = await waitFor('the message', () => a.evaluate(() => window.__toasts.includes('The message was not hidden. Try again.')), 20000);     // after those before it
+  check('the server did not take it: a message says so, and the warning stays', refused && (await lines()).length === 3 && await a.isEnabled(X), await a.evaluate(() => window.__toasts.slice(-5)));
   await a.unroute(/unsent=hide/);
   await a.click(X);
   await waitFor('the warning hidden', async () => (await lines()).length === 2, 5000);
