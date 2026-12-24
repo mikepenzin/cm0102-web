@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { SaveFile } from '../../../web/savedit.js';
-import { DATABASE_PARTS, MIN_SQUAD, addLeagues, nationsOf } from '../../../web/addleagues.js';
+import { DATABASE_PARTS, MIN_SQUAD, addLeagues, nationsOf, pastWinners } from '../../../web/addleagues.js';
 
 const [from, to, data, ...nations] = process.argv.slice(2);
 const file = new SaveFile(new Uint8Array(readFileSync(from)));
@@ -34,7 +34,7 @@ if (process.env.DONOR) {
     if (at.has(id)) clubs[0].set(row, at.get(id)); else clubs.push(row);
   });
   database['club.dat'] = new Uint8Array(Buffer.concat(clubs));
-  const history = donor.read('club_comp_history.dat').slice(), h = view(history), used = [];
+  const history = pastWinners(donor), h = view(history), used = [];
   for (let o = 0; o < history.length; o += 26) {
     if (h.getInt32(o + 4, true) < 0) continue;
     for (let k = 10; k < 26; k += 4) { const c = h.getInt32(o + k, true); h.setInt32(o + k, c >= 0 ? ids[c] ?? -1 : -1, true); }

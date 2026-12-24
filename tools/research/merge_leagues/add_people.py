@@ -22,11 +22,12 @@ keeper = lambda i: dp[70 * I(ds, 110 * i + 0x61) + 15] >= 15
 own_at = collections.Counter(I(as_, 110 * v + 0x39) for v in range(SH) if I(as_, 110 * v + 0x61) >= 0); comers = collections.defaultdict(list)
 for i in range(SD):
     if I(ds, 110 * i + 0x39) in theirs and I(ds, 110 * i + 0x61) >= 0 and i not in same: comers[I(ds, 110 * i + 0x39)].append(i)
+away = savio.lent(A)                                      # they come back one day, and have to stand in their own club's list then (C445)
 left_out = set()
 for i, men in comers.items():
     # others: its coaches, and the players it has on loan from another club
     others = sum(0 <= v < SD and (I(ds, 110 * v + 0x61) < 0 or I(ds, 110 * v + 0x39) != i) for v in (I(dc, 581 * i + o) for o in range(0xbf, 0x187, 4)))
-    left_out |= set(sorted(men, key=lambda m: -ability(m))[max(0, 50 - others - own_at[club(i)]):])
+    left_out |= set(sorted(men, key=lambda m: -ability(m))[max(0, 50 - others - own_at[club(i)] - len(away.get(club(i), []))):])
 for i in range(SD):
     if i in left_out or i in same: continue
     if i < SD - 16 and I(ds, i * 110 + 0x39) in theirs: staff_of[i] = SH + len(new); new.append(i)
@@ -122,20 +123,20 @@ for i in theirs:
     if n < 0: continue
     for o in list(range(0x9b, 0xb3, 4)) + list(range(0xbf, 0x1db, 4)):
         v = staff(I(dc, i * 581 + o))
-        if 0 <= v < SH and o >= 0xbf and at_club(v) != n: v = -1; gone += 1
+        if 0 <= v < SH and o >= 0xbf and at_club(v) != n and v not in away.get(n, []): v = -1; gone += 1
         P(ac, c + o, v)
     listed = {I(ac, c + o) for o in range(0xbf, 0x1db, 4)}
-    for v in own_men[n]:
+    for v in own_men[n] + away.get(n, []):
         if v in listed or not plays(v): continue
         free = next((o for o in range(0xbf, 0x187, 4) if I(ac, c + o) < 0), None)
         if free is None: print('  no free place at club', n, 'for person', v); continue
         P(ac, c + free, v); placed += 1
-# A club that is in a European cup of the career, after the season's registration: its best newcomers are registered too
+# A club that is in a European cup of the career, once the clubs of its entry round are registered: its best newcomers are registered too
 # (+0x6d = 2, at most 25 with three keepers), or it has fewer than 11 for its match (box at 0x6b8973).
-registered = collections.Counter(at_club(v) for v in range(SH) if st[110 * v + 0x6d] == 2); entered = 0; cups = savio.cups_with_squads(A)
+registered = collections.Counter(at_club(v) for v in range(SH) if st[110 * v + 0x6d] == 2); entered = 0; rounds = savio.rounds_with_squads(A)
 for i, men in comers.items():
     n = club(i)
-    if I(ac, 581 * n + 0x1db) not in cups: continue
+    if (I(ac, 581 * n + 0x1db), ac[581 * n + 0x1df]) not in rounds: continue
     men = sorted((m for m in men if m in staff_of), key=lambda m: -ability(m)); goal = [m for m in men if keeper(m)][:3]
     for m in (goal + [m for m in men if m not in goal])[:max(0, 25 - registered[n])]: st[110 * staff(m) + 0x6d] = 2; entered += 1
 A.put('staff.dat', st)
