@@ -168,6 +168,12 @@ describe('The Scout', () => {
     expect(s.page.calls).toEqual(['signIn']);
   });
 
+  it('while a feature is not released: no star, no eye and no line of it', async () => {
+    const gone = { state: 'locked' as const, badge: '', locked: '', hidden: true };
+    const { el } = await screen({ features: { shortlist: gone, 'scout-request': gone } });
+    expect([el.querySelector('.sl-star'), el.querySelector('.sr-eye'), el.querySelector('cm-locked[feature]'), el.querySelector('.early-locked'), el.querySelector('[data-sl-manager]')]).toEqual([null, null, null, null, null]);
+  });
+
   it("opens a player's form beside the list, marks his row, and follows a change of his", async () => {
     const s = await screen();
     await s.press('[data-row="4"]');

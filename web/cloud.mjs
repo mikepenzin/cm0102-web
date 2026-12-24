@@ -819,10 +819,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { pretend: day });
   }
 
-  // What is in early access now (early.mjs), and whether this account has it: a Club Legend.
-  // features: still early (a Club Legend's); opened: open to everyone in the last days (What's new, whatsnew.js).
-  const earlyFor = async (level) => ({ legend: level === 'legend', features: await early?.early().catch(() => ({})) ?? {},
-    opened: await early?.opened?.().catch(() => ({})) ?? {} });
+  // What this player has of the features (early.mjs page): early ones, those opened of late, those not released.
+  const earlyFor = async (level, admin = false) => await early?.page({ level, admin }) ?? { legend: level === 'legend', features: {}, opened: {}, hidden: [] };
   async function me(req, res) {
     const user = await liveSession(req);
     if (!user && sessionOf(req)) setCookie(res, SESSION, null, { secure: secure(req) });   // its account is gone
@@ -838,7 +836,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // A preview of the next release runs (preview.mjs): the page offers it to a Club Legend, and shows everyone else
     // that Club Legends have it.
     const runs = await preview?.current().catch(() => null) ?? null;
-    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
+    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level, !pretend && isAdmin(String(user.email ?? '').toLowerCase())), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
       id: accountId(user.sub),                                  // the page keeps an account's own records under it (yearbook.js)
       since: p.record?.created ?? null,                         // when it was made: one made anew is another account (diarybook.js)
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
@@ -1914,7 +1912,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // The Career diary's careers in the account (careers.mjs).
   const sinceOf = async (sub) => (await account(sub, true))?.created ?? null;
   const careers = createCareers({ s3, on: diarySync, idOf: accountId, sinceOf, hasAccount: async (sub) => Boolean(await account(sub, true)),
-    levelOf: async (user) => (await planOf(user)).level, early, now: clock, log });
+    levelOf: async (user) => (await planOf(user)).level, isAdmin: (user) => isAdmin(String(user.email ?? '').toLowerCase()), early, now: clock, log });
 
   async function handle(req, res, url) {
     const path = url.pathname, method = req.method;

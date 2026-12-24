@@ -84,6 +84,9 @@ jobs:
           - name: Angular screens, install, christmas, phone host, invite card
             timeout: 20
             checks: app-check.mjs oldbrowsers-check.mjs install-check.mjs addleagues-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+          - name: every feature released and not, the admin page's days
+            timeout: 20
+            checks: release-check.mjs adminearly-check.mjs
           - name: careers, planner with injuries and bans, progress
             timeout: 20
             checks: careers-check.mjs loading-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs

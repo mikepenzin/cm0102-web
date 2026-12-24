@@ -9,7 +9,7 @@
 // - The preview while every signed-in player may play there (cloud-deploy.sh --players): what this site is, once before the
 //   game; Help keeps it.
 import { t } from './i18n.js';
-import { badgeHtml, legendState } from './early.js';
+import { badgeHtml, isHidden, legendState } from './early.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeUrl = (u) => (/^https:\/\/[^\s"'<>]+$/.test(String(u ?? '')) ? u : null);
@@ -17,9 +17,9 @@ const safeUrl = (u) => (/^https:\/\/[^\s"'<>]+$/.test(String(u ?? '')) ? u : nul
 // The Account tab's part (#account-preview): '' while no preview runs.
 export function previewOfferHtml(me) {
   const p = me?.preview, url = safeUrl(p?.url);
-  if (!url || !p.game) return '';
+  if (!url || !p.game || isHidden(me, 'preview')) return '';
   if (legendState(me) === 'early') {
-    return `<div class="preview-offer" data-preview="early"><p class="small">${esc(t('Club Legends play the next update first: {release}, on the preview. Your saves made there come back here when everyone gets it.', { release: p.game }))} ${badgeHtml()}</p>
+    return `<div class="preview-offer" data-preview="early"><p class="small">${esc(t('Club Legends play the next update first: {release}, on the preview. Your saves made there come back here when everyone gets it.', { release: p.game }))} ${badgeHtml(me, 'preview')}</p>
       <div class="row"><a class="button primary" id="preview-open" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('Open the preview'))}</a></div></div>`;
   }
   const links = [me?.user ? '' : `<button class="small" data-early-signin>${esc(t('Sign in'))}</button>`,

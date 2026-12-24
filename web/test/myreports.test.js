@@ -8,6 +8,7 @@ import { createStats } from '../stats.mjs';
 import { createApp } from '../server.mjs';
 import { fixLive, reportState } from '../causestate.mjs';
 import { rowsOf } from '../myreports.js';
+import { fakeEarly } from './fakes.mjs';
 import { versionedStore } from './memstore.mjs';
 
 const A = '12345678-1234-4234-8234-123456789abc', B = '22345678-1234-4234-8234-123456789abc';
@@ -68,7 +69,7 @@ test('by route: from this site\'s page, the session\'s account or that browser\'
   const users = { legend: { sub: '11' }, free: { sub: '12' } };
   const cloud = { userOf: (r) => users[r.headers.cookie] ?? null, liveUserOf: async (r) => users[r.headers.cookie] ?? null, planOf: async (u) => ({ level: u.sub === '11' ? 'legend' : 'free' }), statsOf: async () => 'on' };
   let day = '2999-01-01';
-  const early = { features: [], dates: async () => ({ 'my-reports': day }) };
+  const early = fakeEarly(() => ({ 'my-reports': day }));
   const server = createApp({ gameDir, buildDir, manifestPath, stats, cloud, early });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const ask = async (cookie, anon, headers = { 'x-cm': '1' }) => {

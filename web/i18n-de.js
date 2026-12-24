@@ -2615,4 +2615,10 @@ export default {
   "Some of their cups have begun without them and are played from next season.": "Einige ihrer Pokale haben ohne sie begonnen und werden ab nächster Saison gespielt.",
   "Begun already, so played from next season: {cups}": "Schon begonnen, darum erst ab nächster Saison: {cups}",
   "This career was started with Load every player on, and that cannot be changed later. For now, leagues can be added only to one with it off: choose another save.": "Diese Karriere wurde mit „Alle Spieler laden“ begonnen, und das lässt sich später nicht ändern. Vorerst lassen sich Ligen nur zu einer ohne diese Option hinzufügen: Wähle einen anderen Spielstand.",
+  "Not released": "Nicht veröffentlicht",
+  "Club Legends have it now · no day for everyone yet": "Club Legends haben es schon · noch kein Datum für alle",
+  "To host a game, open this page on a computer.": "Um ein Spiel zu erstellen, öffne diese Seite auf einem Computer.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account.": "Spiele mit Freunden. Tritt dem Spiel eines Freundes mit einem Code oder Link bei, kostenlos und ohne Konto.",
+  "No day yet": "Noch kein Datum",
+  "{file} holds training schedules or searches, which cannot be uploaded here.": "{file} enthält Trainingspläne oder Suchen, die hier nicht hochgeladen werden können.",
 };

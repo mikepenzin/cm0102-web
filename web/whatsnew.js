@@ -8,8 +8,8 @@
 // decision, 7 December 2026).
 import { openModal } from './modal.js';
 import { onLanguage, t } from './i18n.js';
-import { badgeHtml, earlyDate } from './early.js';
-import { FEATURES } from './features.js';
+import { badgeHtml, earlyDate, isHidden } from './early.js';
+import { FEATURES, NO_DAY } from './features.js';
 import { NEWS } from './news.js';
 import { createSha256 } from './sha256.js';
 import { cardOn, pageDay } from './christmas.js';
@@ -35,17 +35,19 @@ export function unseen(news, seen) {
 export const listed = (f) => !f.legends && Boolean(f.title && f.line && f.where);
 
 export function panelContent(me, { news = NEWS, features = FEATURES, seen = null, day = today() } = {}) {
-  features = features.filter(listed);
+  features = features.filter((f) => listed(f) && !isHidden(me, f.key));
   const shown = seen && news.length && seen >= news[0].id ? [news[0]] : unseen(news, seen);
   if (!shown.length) return null;
   const oldest = shown.at(-1), before = news[news.indexOf(oldest) + 1];
   const seenRelease = seen && seen < news[0].id ? news.find((r) => r.id === seen) : null;
   const since = seenRelease?.date ?? (seen && seen < news[0].id ? seen.slice(0, 10) : before?.date ?? '');
+  // released: the day each came to Club Legends (early.mjs page), which is not the day of the site's release.
+  const released = me?.early?.released ?? null;
   const early = me?.early?.features ?? {}, opened = me?.early?.opened ?? {}, legend = Boolean(me?.early?.legend);
   const fresh = features.filter((f) => {
     const open = opened[f.key];
     if (open && open <= day && open > since) return true;              // opened to everyone since
-    return legend && early[f.key] && early[f.key] > day;               // a Club Legend's early access
+    return legend && early[f.key] > day && (!released || released[f.key] > since);   // a Club Legend's early access
   }).map((f) => ({ ...f, early: Boolean(early[f.key] && early[f.key] > day) }));
   const soon = legend ? [] : features.filter((f) => early[f.key] && early[f.key] > day).map((f) => ({ ...f, day: early[f.key] }))
     .sort((a, b) => a.day.localeCompare(b.day));
@@ -133,7 +135,7 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
     const c = content;
     const section = (cls, title, html) => (html ? `<section class="wn-part-${cls}"><h3>${esc(title)}</h3>${html}</section>` : '');
     const soonDays = [...new Set(c.soon.map((f) => f.day))];
-    const BUTTON = { yearcard: () => (cardOn() ? t('Your 2026 in CM') : ''), online: () => t('Open Online') };
+    const BUTTON = { yearcard: () => (cardOn() && !isHidden(account.me, 'year-story') ? t('Your 2026 in CM') : ''), online: () => t('Open Online') };
     const notes = c.notes.map((n) => {
       const label = n.show && BUTTON[n.show]?.();
       const button = label ? `<div class="row"><button type="button" class="wn-show primary" data-where="${esc(n.show)}">${esc(label)}</button></div>` : '';
@@ -144,10 +146,10 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
       ${section('game', t('Game update'), c.game.map((g) => `<p class="wn-box">${esc(t(g))}</p>`).join(''))}
       ${section('fresh', t('New for you'), c.fresh.length ? `<ul class="wn-list">${c.fresh.map((f) => `<li>
         <span class="wn-icon">${icon(f.where)}</span>
-        <span class="wn-what"><b>${esc(t(f.title))}</b>${f.early ? badgeHtml() : ''}<span class="small">${esc(t(f.line))}</span></span>
+        <span class="wn-what"><b>${esc(t(f.title))}</b>${f.early ? badgeHtml(account.me, f.key) : ''}<span class="small">${esc(t(f.line))}</span></span>
         <button type="button" class="wn-show" data-where="${esc(f.where)}">${esc(t('Show me'))}</button></li>`).join('')}</ul>` : '')}
       ${section('fixed', t('Fixed'), c.fixed.length ? `<ul class="small wn-fixed">${c.fixed.map((l) => `<li>${esc(t(l))}</li>`).join('')}</ul>` : '')}
-      ${section('soon', t('Coming soon'), soonDays.length ? `<ul class="small wn-soon">${soonDays.map((d) => `<li><span class="wn-day">${esc(earlyDate(d))}</span> ${
+      ${section('soon', t('Coming soon'), soonDays.length ? `<ul class="small wn-soon">${soonDays.map((d) => `<li><span class="wn-day">${esc(d === NO_DAY ? t('No day yet') : earlyDate(d))}</span> ${
         esc(c.soon.filter((f) => f.day === d).map((f) => t(f.title)).join(' · '))}</li>`).join('')}</ul>${
         c.join ? `<p class="small">${esc(t('Club Legends have them now.'))} <a class="early-join" id="wn-join" href="${esc(c.join)}" target="_blank" rel="noopener">${esc(t('Become a Club Legend'))}</a></p>` : ''}` : '')}`;
     for (const b of body.querySelectorAll('.wn-show')) b.onclick = () => { pending = b.dataset.where; dialog.close(); };
