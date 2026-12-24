@@ -52,10 +52,11 @@ function scriptsBefore(get) {
 // has another release, so the page shows its New version button. get(url): a file of the screens; loader.js also keeps it.
 export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = document, get = (url) => fetch(url), load = (url) => import(url), savesData = () => Boolean(globalThis.navigator?.connection?.saveData), serverRelease = releaseNow, tooOld = olderBrowser }) {
   let app = null;                                      // the loading of the app: once, and again after a failure
-  const there = new Map();                             // host -> the opening in it: { dialog, host, came, off, ended, fail, again }
+  const there = new Map();                             // host -> the opening in it: { dialog, host, came, off, ended, fail, again, over }; over: kept once it is drawn, failed or taken away
   // Each opening takes away only its own: a dialog's close event comes late, when it may be open again.
   const end = (it) => {
     it.ended = true;
+    it.settle();
     if (there.get(it.host) === it) there.delete(it.host);
     try { it.off?.(); } catch (err) { page.log(`page: an Angular screen broke as it closed: ${err?.message ?? err}`); }
   };
@@ -111,12 +112,13 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
   async function open(name, { host = doc.querySelector(`#${name} [data-app]`), data } = {}) {
     if (!host) throw new Error(`no dialog of the page has a place for the screen ${name}`);
     const dialog = host.closest('dialog'), before = there.get(host), it = { dialog, host, came: false, off: null, ended: false, fail: null, again: () => open(name, { host, data }) };
+    it.over = new Promise((r) => { it.settle = r; });
     if (before) end(before);
     if (!dialog.open) endAllIn(dialog);                // closed just now: its close event is still to come
     there.set(host, it);
     openModal(dialog);
     host.replaceChildren();
-    host.setAttribute('aria-busy', 'true');
+    host.setAttribute('aria-busy', 'true');            // its sign that something is coming, after 300 ms: index.html
     try {
       const { openScreen } = await ready(name, it);
       const off = await openScreen(name, host, page, data, () => it.ended);
@@ -126,18 +128,19 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
       if (!it.ended) await failed(it, err);
     }
     if (!there.has(host) || there.get(host) === it) host.removeAttribute('aria-busy');
+    it.settle();
   }
 
   // Gets these screens ready before they are asked for: their files, the application, their code. Nothing is drawn. One after
   // another, at the page's quiet moments, and not while a screen that was asked for is on its way. What does not come is not
   // told: the opening tries again and tells it. With data saving on, only what is opened is fetched.
   const calm = () => new Promise((r) => (globalThis.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 100)));
-  const opening = () => [...there.values()].some((it) => !it.off && !it.fail);
+  const opening = () => [...there.values()].find((it) => !it.off && !it.fail);
   async function ahead(...names) {
     if (savesData()) return;
     try {
       for (const name of names) {
-        while (opening()) await calm();
+        for (let it; (it = opening());) await it.over;
         const { getReady } = await ready(name, {});
         await calm();
         await getReady(name, page);

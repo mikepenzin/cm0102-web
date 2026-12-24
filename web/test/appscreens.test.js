@@ -377,3 +377,24 @@ test('ahead: waits while a screen is on its way, and goes on once it is drawn', 
   await before;
   assert.deepEqual([shown(a), p.app.readied], [['a'], ['b']]);
 });
+
+test('ahead: waits for each opening on its way without asking for quiet moments meanwhile, also when that one is closed', async () => {
+  const a = dialogOf('a', 2), p = pageWith(a), real = globalThis.requestIdleCallback;
+  let asked = 0;
+  globalThis.requestIdleCallback = (fn) => { asked++; setTimeout(fn); };
+  try {
+    p.app.slow = true;
+    const one = p.open('a', { host: a.hosts[0] }), two = p.open('a', { host: a.hosts[1] });
+    await tick();
+    const before = p.ahead('b');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual([asked, p.app.readied], [0, []]);
+    p.close(a.hosts[0]);                                // it never comes
+    p.waits[1]();
+    await two;
+    await before;
+    assert.deepEqual(p.app.readied, ['b']);
+    p.waits[0]();
+    await one;
+  } finally { globalThis.requestIdleCallback = real; p.waits.forEach((go) => go()); a.close(); }
+});

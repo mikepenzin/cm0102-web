@@ -249,6 +249,15 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   #busy.rest .spin { animation-play-state: paused; }   /* nothing happens: the sign rests (ui.js mountBusy) */
 
+  /* A screen on its way (appscreens.js): the page's ring in the middle of its place, after 300 ms only, as <cm-loading> in the
+     screens. Where a line says what is on its way (data-opening), the line is the sign, and stays until the screen is there. */
+  [data-app][aria-busy] { position: relative; }
+  [data-app][aria-busy]:empty { min-height: 72px; }
+  [data-app][aria-busy]:not([data-opening])::after { content: ''; position: absolute; top: calc(50% - 7px); left: calc(50% - 7px); width: 14px; height: 14px;
+    border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); pointer-events: none; animation: spin .8s linear infinite, late .15s .3s backwards; }
+  [data-app][data-opening]::before { content: attr(data-opening); font-size: 13px; color: var(--muted); animation: late .15s .3s backwards; }
+  @keyframes late { from { opacity: 0; } }
+
   #toasts { position: absolute; left: 0; right: 0; bottom: calc(14px + var(--covered, 0px)); z-index: 4; display: flex; flex-direction: column;
     align-items: center; gap: 6px; pointer-events: none; padding: 0 12px; }
   .toast { background: rgba(21, 26, 32, .94); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px;
@@ -954,6 +963,7 @@
   dialog#editor[open] { display: flex; }
   .ed-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ed-head h2 { margin: 0; }
+  dialog#editor.opening, dialog#editor.opening::backdrop { animation: late 1ms .1s backwards; }     /* editor.js, open */
   #editor-note { margin: 0; min-height: 1.2em; white-space: pre-line; }
   .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 0 14px; }
   .ed-list, .ed-form { grid-row: 2; }                 /* under the tabs, which go over both columns */
@@ -1264,6 +1274,7 @@
     .ping:not(.hold) { opacity: 0; }
     button:active:not(:disabled) { transform: none; }
     .spin { animation-duration: 1.6s; }
+    [data-app][aria-busy]:not([data-opening])::after { animation-duration: 1.6s, .15s; }
   }
 </style>
 </head>
