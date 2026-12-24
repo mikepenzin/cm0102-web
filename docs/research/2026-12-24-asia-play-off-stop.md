@@ -33,6 +33,11 @@ the ten languages: leftover bytes in all ten.
 | 2017, rules on | stops | 130 days |
 | 2021, rules on | 460 days, no stop | not run: the 2020 campaign never asks Europe (`moved`, season_nl_wc.c) |
 | 2025, rules on | 460 days, no stop | not run: 0x91def0 is not asked (season_wcq26.c) |
+| 2002 and 2003, rules on | not run | 130 days, no stop |
+| 2001, rules off and rules on | to January 2006 | to January 2006, the same save as main, byte for byte |
+
+The start of 2005 with rules on was played again after the merge of main 8f6a8e6: main stops, the branch goes on.
+Not tested: another database than the game's own, more than one league, and the browser build.
 
 **A save made before the stop goes on, with and without the fix.** A load clears the slots past +0x30 in a season game
 (`season_load.c`). Two saves by main's program, of 2005 (rules on) and 2009 (rules off), were loaded and played past the
