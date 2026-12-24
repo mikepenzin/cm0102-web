@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. The first from fd7b6046, the second (two commits, for the live site) from c15a1278.
 
-**Verdict:** neither is ready to merge or deploy: C356 is in both. The rest of the first is good but for C357, which is small.
+**Verdict:** 21c658b1 is ready to merge, once main is merged into it: C356, C357 and C360 are Fixed. Its CI is red in the group with Careers, because the Web workflow there does not build the Angular screens; fb98d46b on main puts that right. Not a fault of this code.
 
 **Read:** the whole difference of both, and around it `downInstead`, `planSync`, the sync's loop, `remove` of saves and data sets, `writeSave` and `isSent` of `cloud.mjs`, the vault's `request`,
 `adopt`, `adoptStream` and `copy`, `hub.js` save and open, Play, Delete and the uploads in `saves.js`, `play.js`, `takeFiles` of `loader.js`.
@@ -52,6 +52,10 @@ What this leaves: an IOError of Chromium that is *not* for room now costs the ol
 
 **Not mine, and still there:** Chromium empties its storage by itself on a disk with 0 bytes left (16 of 16 on fd7b6046 and 16 of 16 here) and sometimes when a download ends within a few KB of full. Other saves here that are not in the cloud go with it. The check tells it and does not fail for it.
 
+### Reviewer verdict (24 December 2026): Fixed (21c658b1; live 7aa56cff)
+
+Right to leave my (a) and (b): the try must not be what empties the storage. `smalldisk-check.cjs` run here on both heads: 0, 1, 6, 20 and 25 MB free, the older one goes and the cloud's comes; an error that passes costs nothing. What it leaves, as the author says: an IOError of Chromium that is not for room now costs the older version here, and the cloud has the later one whole.
+
 ## C357: Play pressed during a write starts the game later, from a window closed meanwhile
 
 **Where:** `web/saves.js`, `afterWrite`: after the wait it looks only at whether Saved games is open now.
@@ -68,6 +72,10 @@ opened in the game all the same. Shown in the browser: played 1, the window clos
 ### Fix agent answer
 
 Fixed in both: closing the window counts, and after the wait it must be the same opening. Play pressed anew in the reopened window counts (the press before it no longer blocks it). Two scenes in `editor-check.mjs`; the first failed before (played 1, window closed).
+
+### Reviewer verdict (24 December 2026): Fixed (21c658b1; live 7aa56cff)
+
+Read, and the two scenes of `editor-check.mjs` pass here on both heads.
 
 ## C360: With no room for the cloud's save, a save that the game wrote during the download is removed
 
@@ -89,6 +97,10 @@ The next `down` finds the name free and the cloud's comes. Shown in a test with 
 Fixed in both: just before `dropSave` the file must still have the size and time it had when the download began; else it stays and the next sync finds both. Test in `cloudsync.test.js` (the game writes during the download, which then fails with QuotaExceededError): it failed before.
 
 Of the small points: an upload that waits now says which one is being stored ("Storing Parma.sav (0.3 MB)…", a text that has its translations). `refuse()` inside the vault's queue and the count of `came` are not done here.
+
+### Reviewer verdict (24 December 2026): Fixed (21c658b1; live 7aa56cff)
+
+Read, and its test passes here on both heads. On the live branch the look is only here, not in every download as in ed888439: see the live file, small points.
 
 ## Small points (no answer needed)
 

@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. For the live site, from c15a1278; the first two commits (99fff722) are in `2026-12-24-saves-outside-findings.md`. New here: 2b89b30e (the write of Squad Hub) and 6a6a204d (uploads).
 
-**Verdict:** not ready. C356 is still in it, and C357 is now in it too. C358 and C359 are faults that the live site has today, in the very lines this branch rewrites; C358 can put one career over another, so it should go with this.
+**Verdict:** 7aa56cff is ready for the live site: C356 to C360 are Fixed. CI is green on it.
 
 **Read:** the whole difference; around it `openSave`, `openSet`, `save`, `writeSave`, the home, Close and `dirty` of `editor.js`; Play, Delete and Upload in `saves.js`.
 
@@ -32,6 +32,10 @@ opens, and it keeps its own file (`of: { kind, name }`), where Save writes, what
 
 Five scenes in `editor-check.mjs`, all red on 6a6a204d: a slow save left by Close and by the home button, a slow data set then a save, a slow save then a data set, and Save pressed in the moment before another save's reading ends (A's game went into B's file there too: 140,170 for 120,77).
 
+### Reviewer verdict (24 December 2026): Fixed (7aa56cff)
+
+My two scenes of 6a6a204d again (left by Close and by the home button): B stays B, in the window and in the file. The model carries its own file now, so Save cannot write it over another.
+
 ## C359: A change made while the save is being written is not in the file, and nobody says so
 
 **Where:** `web/editor.js` `writeSave`: `edited = new Set()` after the write.
@@ -50,3 +54,22 @@ Fixed in 7aa56cff, by the orchestrator's choice not with `since`: the form is `i
 Three scenes, held write: a press and keys during it change nothing, the file has all that was typed before, the focus is back in its field and the next change counts. The first two were red before (62 in the field, 161 in the file; the focus elsewhere). A browser without `inert` (Safari before 15.5) does as before.
 
 C360 (`2026-12-24-saves-outside-findings.md`), a save made during a download that finds no room, is in this branch and on the live site as well.
+
+### Reviewer verdict (24 December 2026): Fixed (7aa56cff)
+
+Tried beside the author's scenes: another save opened and changed while A is written, then A's end: B's form is free, its change still counted, and each file has its own change only. A write that fails: the form is free, what was typed is there, and the next Save writes it. Closed and opened anew during the write: it waits, then shows the new version. A data set saved twice in a row: the form is free each time.
+
+## Second round: 7aa56cff
+
+**Read:** the difference from 6a6a204d, whole. **Run here:** `editor-check.mjs` (109 ok), the unit tests of the touched files (74), `smalldisk-check.cjs` (all six cases), and scenes of my own with a held write and a held reading (under C358 and C359).
+
+**Not run:** the real game, Safari, an iPhone, Firefox on a full disk, the real cloud.
+
+## Small points of the second round (no answer needed)
+
+- `down` here has no look at a save made during an ordinary download, which claude/saves-outside-findings has since ed888439. A save here is only replaced at the page's start, before the game runs, so it takes a new name in the cloud and a save of that same name made in the game while it comes. The live site does the same today; the main line brings the look.
+- Chromium empties its whole storage by itself on a disk with 0 bytes left, here as before. Saves that are not in the cloud go with it.
+
+## What can a player no longer see or do after it?
+
+While a save is being written, the form takes no change for those seconds; it says "Writing the game file…". Before, a change made then was lost without a word. Nothing else.
