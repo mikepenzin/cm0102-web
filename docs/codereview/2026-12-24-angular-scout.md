@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Scout as an Angular screen. The difference to claude/angular-clubs 5a2bd474, which is in it, less main's.
 
-**Verdict:** not yet, for one small finding: C345 (P3), the list loses its place after another tab. Everything else is as on main.
+**Verdict:** ready to merge at 22160a53: C345 is fixed (below). At 5cbf0eb8 it was not yet.
 
 **Read:** the whole difference: hub-scout.ts, scout-filters.ts, scout-search.ts, hub.ts, types.ts, early.ts; what leaves editor.js, side by side with what replaces it; hub.js, loader.js, index.html; scout.js, which did not change. The three merges: git's own, nothing by hand.
 
@@ -29,6 +29,12 @@ Fixed in 22160a53. `Place` (web/app/src/hub/place.ts) keeps where the player scr
 is set once the first rows are drawn. scout-check "the Scout, another tab and back": on a computer and on a phone, both red before (60, then 0).
 Staff and the list of players keep their place on main too (run on f11bf857). Staff had lost it as well: fixed the same way in claude/angular-staff
 29ea4c03, with its own check, red before. The players' list gets it in step 8.
+
+### Reviewer verdict (24 December 2026): Fixed (22160a53)
+
+Run on main's Squad Hub and on claude/angular-staff 29ea4c03, which holds the fix, with the real career of 37 MB, on a laptop and a phone: the Scout, Staff and Clubs scrolled down, then the Planner and back, the Players and back twice at once, the language changed, another save opened. Every line is the same as on main; the Scout is at 500 px again, and another save starts at the top. Without the two calls that set the place, the new check fails three times (60, then 0).
+
+The next main came in with it (3b6ce581, 882d3b5e): read with what was changed by hand, no line of either side is lost. CI on 22160a53: 9 of 9 green.
 
 ## Small points (no answer needed)
 

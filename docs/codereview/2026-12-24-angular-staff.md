@@ -27,6 +27,12 @@
 - How sure: run, with a choice made by script (`element.click()`), which leaves the focus where it is. Not seen with a real mouse, a tap in Chromium or the keyboard. A screen reader's press or Safari on an iPad may do it; I cannot try either.
 - Fix: a form of its own for each one: `@for (id of [shown()]; track id) { … }` around it. Tried in hub-staff.ts: every line of my run is then main's, and scout-check stays ok. The same line belongs in hub-clubs.ts, and step 8's player form should start so.
 
+### Reviewer note (24 December 2026): still open at 29ea4c03
+
+That head brings the kept place (C345) and the next main, both right; it does not touch this one. In Clubs the 777 still goes to the second club. On 29ea4c03 also run: the 109 edits again (the saved file still main's, byte for byte), scout-check 155, progress-check 49, oldbrowsers-check 35, app-size 40, npm test 1763: all ok.
+
+43ee4c77 failed one CI group, in lastclose-check: "the page is not hidden". That is the check's own wait of 5 s for a tab in the background, not this branch's code. The check passed three times out of three here on 29ea4c03, and its CI group is judged there again.
+
 ## What can a player no longer see or do after it?
 
 Nothing found. A nationality the list does not have is no longer written as the first of the list when something else is changed, and a name not picked no longer stops every other change: both are better than main.
