@@ -405,6 +405,42 @@ async function whileWritten(p, label) {
   await p.click('#saves-close');
 }
 
+// Upload in Saved games: two different saves of one name, chosen together or one after the other before the first is stored,
+// both stay, and a second choice takes nothing from the first.
+async function uploads(p, label) {
+  const file = (name, end) => { const buffer = Buffer.from(save); buffer[buffer.length - 1] = end; return { name, mimeType: 'application/octet-stream', buffer }; };
+  const ends = (names) => p.evaluate((l) => l.map((n) => { try { return window.Module.FS.readFile(`/user/${n}`).at(-1); } catch { return null; } }), names);
+  const settled = async (names) => { for (let i = 0; i < 20 && (await ends(names)).includes(null); i++) await p.waitForTimeout(100); return (await ends(names)).join(); };
+  await p.click('#saves-open');
+  await p.setInputFiles('#saves-file', [file('Genoa.sav', 1), file('Genoa.sav', 2)]);
+  const one = await settled(['Genoa.sav', 'Genoa (2).sav']);
+  check(`${label}: two saves of one name in one choice are both there`, one === '1,2', one);
+  for (const [what, first, second, names] of [
+    ['of one name, Upload pressed twice, are both there', [['Parma.sav', 1]], [['Parma.sav', 2]], ['Parma.sav', 'Parma (2).sav']],
+    ['chosen while the first ones are stored: all are there', [['Lecce.sav', 1], ['Bari.sav', 2]], [['Pisa.sav', 3]], ['Lecce.sav', 'Bari.sav', 'Pisa.sav']],
+  ]) {
+    await p.evaluate((size) => {
+      const { arrayBuffer } = Blob.prototype;
+      window.__held = new Promise((begun) => {
+        Blob.prototype.arrayBuffer = function () {           // the first whole save that is read: the one to store
+          if (this.size < size) return arrayBuffer.call(this);
+          Blob.prototype.arrayBuffer = arrayBuffer;
+          return new Promise((ok) => { window.__letWrite = () => ok(arrayBuffer.call(this)); begun(); });
+        };
+      });
+    }, save.length);
+    await p.setInputFiles('#saves-file', first.map((x) => file(...x)));
+    await p.evaluate(() => window.__held);
+    await p.setInputFiles('#saves-file', second.map((x) => file(...x)));
+    await p.waitForTimeout(500);                             // time enough for the second to be stored, if nothing holds it
+    await p.evaluate(() => window.__letWrite());
+    const got = await settled(names), want = [...first, ...second].map((x) => x[1]).join();
+    check(`${label}: saves ${what}`, got === want, `last bytes ${got}, expected ${want}`);
+  }
+  await p.evaluate(() => { for (const n of window.Module.FS.readdir('/user')) if (/^(Genoa|Parma|Lecce|Bari|Pisa)/.test(n)) window.Module.FS.unlink(`/user/${n}`); });
+  await p.click('#saves-close');
+}
+
 try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
@@ -497,7 +533,7 @@ try {
     check(`${label}: a file that is not a full saved game is refused`, /cannot be edited/.test(await p.textContent('#editor-note')));
     await p.click('#editor-close');
     check(`${label}: the Close button too leaves no editor phase`, !/^editor/.test((await crumbPhase(p)) ?? ''), await crumbPhase(p));
-    if (!touch) { await whileWritten(p, label); }
+    if (!touch) { await whileWritten(p, label); await uploads(p, label); }
     if (!touch) { await dataSets(p, label); await setsPanel(p, label); }
     check(`${label}: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();

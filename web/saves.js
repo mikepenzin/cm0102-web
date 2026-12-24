@@ -844,9 +844,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     catch (err) { say({ key: '{name} could not be read: {why}', vars: { name: f.name, why: errText(err) } }, true); }
   });
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
-  input.onchange = async () => {
+  const takeNow = async (files) => {
     const done = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
-    for (const file of input.files) {
+    for (const file of files) {
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
       notes.push(...sorted.notes.map((n, i) => sorted.noteKeys?.[i] ?? { key: n }));
@@ -898,7 +898,6 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const parts = KINDS.filter((k) => restored[k.tab]).map((k) => `${restored[k.tab]} ${k.noun[restored[k.tab] === 1 ? 0 : 1]}`);
       if (parts.length) log(`zip import: ${parts.join(', ')} restored`);
     }
-    input.value = '';
     if (done.length || tacticsDone.length || trainingDone.length || searchesDone.length) sync();
     render();
     if (tacticsDone.length) document.dispatchEvent(new CustomEvent('cm-tactics-changed'));   // tactics.js: the list, the cloud
@@ -913,6 +912,14 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       other: '{names} are searches: they are under Searches now.', n: searchesDone.length, vars: { names: searchesDone.join(', ') } } : null,
     ...notes, ...refused],
     refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
+  };
+  // One after the other (Upload pressed twice): a name is free until its save is stored, so two at once took the same one,
+  // and one save replaced the other.
+  let taking = Promise.resolve();
+  input.onchange = async () => {
+    const files = [...input.files];
+    await (taking = taking.catch(() => {}).then(() => takeNow(files)));
+    input.value = '';
   };
   // Another language: what is shown again in it.
   onLanguage(() => {
