@@ -17,7 +17,7 @@ Every feature that a player may not want is an option. The settings file (`setti
 6. `tests/smoke/smoke_run.py`: add the switch to the `off` run of `SAME_SAVE_RUNS`, and add `<name>-on` and `<name>-off` to `SAME_SAVE_RUNS` and `MATCH_RUNS`. If the feature acts on a screen that the holiday steps never open, add a check that opens that screen in both runs. Use the same-save skill to read the results.
 7. The browser page (this fork): a new option is a feature in early access, Club Legends first. Add its row to
    `web/settings.js` GROUPS, with its labels in the ten languages (skill web-languages), and its own key as the fifth
-   field; add that key to `web/features.js`. The row then shows the Early access badge to a Club Legend and the locked
+   field; add that key to `web/features.js`. Until the owner releases it (skill early-access) no player sees the row; then it shows the Early access badge to a Club Legend and the locked
    line to everyone else until its day.
 8. Site and changelog, in the release: one line in the site FAQ list with the default, and the option name in backticks in the changelog item.
 

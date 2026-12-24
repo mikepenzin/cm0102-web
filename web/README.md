@@ -1241,28 +1241,56 @@ is Squad Player and up. The account dialog names the level. The admin page's Peo
 (paid, gift, admin, server list), with Give Squad Player, Give Club Legend and Take back; Members shows the level each
 membership counts as; Overview splits the members by level.
 
-**Early access** (`early.mjs`, `early.js`): a new feature or a new Library database is for Club Legends only until its
-day, then for everyone under its usual rules. A day is a calendar day and opens at its 00:00 UTC. Until then everyone
-else sees the thing dimmed where it would be, with "Club Legends have it now · everyone from {date}", Sign in (signed
-out) and Become a Club Legend (the membership page); a Club Legend sees an **Early access** badge. `/api/me` says
-`early: { legend, features: { key: day } }` (only what is still early) to everyone, a server with no accounts too.
+**Early access** (`early.mjs`, `early.js`): the owner releases each feature of the page in two steps, to Club Legends and then
+to everyone, on the admin page (the owner's wish, 25 December 2026). A day is a calendar day and opens at its 00:00 UTC. On the
+main site a feature is in one of three states:
 
-- **A Library database**: the admin page's library form has "Club Legends only until", 14 days ahead by default, empty
+| State | Players | Club Legends | Admins |
+|---|---|---|---|
+| **Not released** (every new key, until the owner says otherwise) | Nothing of it at all | Nothing of it at all | The feature, with a **Not released** badge |
+| **Club Legends** (from their day) | Dimmed where it would be: "Club Legends have it now · everyone from {date}" (or "no day for everyone yet"), Sign in, Become a Club Legend | The feature, with an **Early access** badge | As a Club Legend |
+| **Everyone** (from its day) | The feature, under its usual rules | The same | The same |
+
+- **Nothing of it** means: no locked line, badge, row, tab or empty group, nothing in What's new, Help, the tour or the installed
+  app's shortcuts, no answer of its server routes (as for an unknown one, or 403), and an option of the game locked with its row left out of the
+  game's own options box (`rt_web_option_lock`). What a player set before (on the preview, or before it was taken back) is
+  kept and not used until it is released.
+- **The files** in the store: `early/release.json` (`{ key: day for Club Legends, or null: not released }`) and `early/features.json`
+  (`{ key: day for everyone }`; `9999-12-31` is "no day yet"). The second is the older one and keeps its form, because a build from
+  before reads it. The first run of the main site writes `release.json` once: a key with a day in the store, or of `RELEASED_BEFORE`
+  (`features.js`: the 41 the live site had), is released, its day for everyone as it stands; every other key is null.
+  A day that someone saved for a new key on the preview's admin page before then counts too: look at the list after the first run.
+- **`everyone: true`** (`features.js`; the owner's choice, e.g. `year-story`): one day, for every player at once. **`legends: true`** (`preview`):
+  one day, for Club Legends, and never for everyone. A new key of either kind waits for its release as any other.
+- **`needs`** (`features.js`; an option of Settings, Patches needs `game-options` by itself): the features without which one is half a
+  feature. Admin asks before it is released without them, or before they are taken back from under it.
+- **The page** asks `earlyState(account.me, key)` (`early.js`): `open`, `early` (draw `badgeHtml(account.me, key)` beside it) or
+  `locked` (draw `lockedHtml(day, { signedIn, offer })` in its place, which is empty for a feature not released). What stands around
+  the gate (a tab, a heading, a line of Help) has `data-gate="<key>"` (more keys: there while one of them is); `applyGates` takes those off the page with
+  one rule, in the Angular screens too. `/api/me` says `early: { legend, features: { key: day }, opened, hidden: [key] }`, and for
+  a Club Legend `released: { key: day }`; an admin gets `unreleased` in place of `hidden`. `features.js` itself is a public file of the page, so somebody who
+  reads the code can see the names of what is to come.
+- **A route of the server** asks `early.allows(key, { level, admin })`.
+- **When the store cannot be read**, the last answer holds. A server that never had one counts the 41 as open and hides every other
+  key, with `unknown: true`; the page then keeps what this browser had at the last good answer (localStorage `cm0102-features-had`).
+- **What's new** follows the release to the player's level: a Club Legend sees a feature as new from the day it was released to
+  them, everyone else from the day it opened to them. The panel opens by itself for a new entry of `news.js` only; a wave
+  between two entries shows in Help, What's new, and in the next panel.
+- **The admin page's Early access tab** (`admin-early.js`): what comes when, in days; the lists Not released, Club Legends now and Open to
+  everyone, each feature with its line and its two days; Release to Club Legends now, Open to everyone now, Take back (it says that
+  players lose it, and asks); several selected and changed as one wave. A day for Club Legends fills in the one for everyone 14 days later, to change or to empty.
+  Another admin's change of the same feature meanwhile is refused (409) and the list is read again; of another feature, it stays.
+  The routes: `GET /api/admin/early`, `PUT /api/admin/early { changes: [{ key, legends, everyone, was }] }`. A change reaches the players within
+  about a minute (each server reads the store every 60 seconds), and an open page at its next `/api/me`.
+- **The preview** shares the store, hides nothing (a feature not released is there as early access, for the preview's own audience) and
+  changes nothing: its Early access tab only shows the days, says so, and links to the main site's.
+- **A Library database** has its own single day: the library form's "Club Legends only until", 14 days ahead by default, empty
   for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
-- **A feature of the page**: building one adds its line to `web/features.js` (`{ key, name }`), and its entry point asks
-  `earlyState(account.me, key)` (`early.js`): `open`, `early` (draw `badgeHtml()` beside it) or `locked` (draw
-  `lockedHtml(day, { signedIn, offer })` in its place). A feature with a route of its own checks the level there too
-  (`cloud.planOf(user).level === 'legend'` while `isEarly(day)`); one that lives only in the page is gated in the page
-  only: early access is a perk, not a secret. The server gives a key it sees for the first time 14 days
-  (`early/features.json`), so no feature waits for someone to remember it; a key whose day cannot be read counts as open.
-  Only the main site does (review C232): the preview shares the store, so there a new key shows as early, with the day it
-  would have from today, and nothing is written (`createEarly({ starts: false })`); its 14 days start when the main site
-  first runs a build with it. The preview's admin page says so beside it (`waiting`); a day set there is written, for both
-  sites. Days already in the store are the same on both.
-- The admin page's **Early access** tab lists the features and the databases still early with their day: change it
-  (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
-  /api/admin/early { key, day | null }`.
+- **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
+  does not have, so nothing that waits comes out. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
+- Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
+  not released, all there once released), `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
 
 ## The preview of an update
 
@@ -1270,10 +1298,6 @@ A Bosman Edition update goes to Club Legends first, on a second site (`https://p
 `cm0102-web-preview`, `CM_CHANNEL=preview`), for at least a day; the deploy, the promote and the owner's setup are in
 `web/deploy/README.md`, "Preview". The server's part is `preview.mjs` (the release of a site, `preview/state.json`), the
 page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.js` `legendState`).
-
-A feature the owner gives every player at once (the year story, `year-story`) keeps its line in `features.js` with
-`everyone: true`: no day is written for it (`early.mjs` leaves it out, and refuses to set one), it has no gate, and it
-has its row in "Features and their checks" as every other key.
 
 - It is also the owner's beta: a preview of the main site's own release is for admins only (preview.mjs `audience`;
   `cloud-deploy.sh --preview --legends / --admins` overrides), and a Club Legend there gets "This is a test version of
@@ -1329,7 +1353,8 @@ has its row in "Features and their checks" as every other key.
 
 Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
 there (skill `early-access`, step 6). A change that takes a feature off the player's screen (a Bosman Edition update, a
-refactor) fails its check, **where that check runs**:
+refactor) fails its check, **where that check runs**. `test/release-check.mjs` goes through the whole list by itself: a new key needs its
+place in `PLACES` there, or it fails. Where each check runs:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
@@ -3832,6 +3857,11 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's
   button; both halves of a league with two tables a season; the locked line for a player who has it not yet, and a Club
   Legend's badge.
+- `NODE_PATH=$(npm root -g) node web/test/release-check.mjs [screenshot folder]`: every key of `features.js` in Chromium: with it not released and
+  everything else open, nothing of it shows; released, it is there with no reload. Then all of them at once on a laptop and an iPhone, and an
+  admin's Not released badges. After a build (`node web/build-app.mjs --check`).
+- `NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [screenshot folder]`: the admin page's Early access tab against the server, on a laptop
+  and a phone upright and on its side: release, days, a wave, half a feature, take back, two admins at once, the preview's page.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on
   the demo site: People's levels (paid, a gift and both), Give Club Legend and Take back, the level chips, Members'
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free

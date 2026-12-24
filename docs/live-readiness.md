@@ -6,9 +6,9 @@ the owner decides. From the code and git; what was tried and what was only read 
 
 ## In short
 
-1. 26 new features, all Club Legends first. Until 1 January every signed-in player is a Club Legend (the Christmas week), so a deploy
-   before 2 January shows them to every signed-in player at once, and on 2 January the free ones lose them again until the day
-   they open. **The owner's choice** (part 3, A).
+1. 27 new features, and **none of them shows to any player by itself**: since `claude/release-days` a new feature is not released until the owner
+   releases it, to Club Legends and then to everyone, on the admin page's Early access tab (part 3, A). So the version can go live on any day,
+   and the features come out in waves.
 2. For everyone at once: saves are safer (a full disk, two devices, a browser that keeps nothing), and the game's own rules are nearer to real life.
 3. The privacy page needs the owner's yes (part 2).
 4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `claude/live-small-fixes`
@@ -17,7 +17,7 @@ the owner decides. From the code and git; what was tried and what was only read 
 
 ## 1. What changes for a player
 
-"Early" is the key in `web/features.js`: Club Legends first, everyone 14 days after the deploy (`EARLY_DAYS`, early.mjs), under the usual
+"Early" is the key in `web/features.js`: hidden from players until the owner releases it, then Club Legends first, then everyone, under the usual
 levels. "Everyone": from the first minute.
 
 ### New, early
@@ -136,13 +136,15 @@ The terms, refunds, pricing and draw rules pages do not change.
 
 ### Before the deploy
 
-**A. The day of the deploy.** The 14 days of the 26 new features start when the main site first runs this version, and they open at 00:00 UTC
-14 days later: deployed on 24 December, on 7 January; on 28 December, on 11 January; on 2 January, on 16 January.
-- Before 2 January: every signed-in player has them all as a Club Legend (`christmas.js`, until 2 January 00:00 UTC), then those
-  below Club Legend lose them until the day. Careers then shows its locked line; the diary in the browser is not deleted. A game started
-  with one of the new rules keeps it: the lock is on the option, not on the game's own rules (read in `rules.c`, not played).
-- From 2 January on: Club Legends first, as usual, and nobody loses anything.
-- Or: open some of them earlier on the admin page, Early access, after the deploy.
+**A. Which features come when.** After the deploy the 27 new features stand under Not released on Admin, Early access: only admins see them, with a
+"Not released" badge, so the owner can try each on the main site. The 41 the site has now keep their days exactly.
+- Release one, or several as a wave, to Club Legends: now or on a day (00:00 UTC). The day for everyone is filled in 14 days later; change it or
+  leave it empty.
+- A wave before 2 January goes to every signed-in player, for the Christmas week makes each a Club Legend (`christmas.js`, until 2 January 00:00
+  UTC); those below Club Legend then lose it until its day for everyone. From 2 January on nobody loses anything.
+- An option on Settings, Patches needs Game options, and some parts of online play need Online play: the page asks before releasing half a feature.
+- **Right after the deploy**, look that the list Not released holds what it should: a day that somebody saved on the preview's admin page for a new
+  feature before then counts as released.
 
 **B. The privacy text** of part 2: a yes.
 
@@ -192,7 +194,7 @@ results. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.m
 | The diary in the browser | stays, not shown; there again on main | the same | the same |
 | Versions kept for 30 days | stay in the store, not offered; offered again on main | the same | the same |
 | Statistics | load | the same | the same |
-| Early access days | stay; main does not start the 14 days again | the same | the same |
+| Early access days | stay, and so does what the owner released (`early/release.json`, which the older version does not read) | the same | the same |
 | **A save made on main with a full disk, the tab then closed** | **the older save goes up over the newer one in the cloud** | the cloud's newer one comes down | the same |
 | **The same with a data set** | **the older one goes over the newer one** | **the same loss** | the cloud's newer one stays |
 
@@ -278,8 +280,11 @@ engine, unnoticed by the guard (review C508); `--back` sets them itself.
 
 ## 5. The What's new note
 
-Written in ten languages on `claude/live-next-texts`, "Your careers now have a home"; not to be merged before the owner agrees to the text. Its day comes from the server's early access
-days, so no day is written in it.
+Written in ten languages on `claude/live-next-texts`, "Your careers now have a home"; not to be merged before the owner agrees to the text.
+**As written it no longer fits, and must change before it is merged:** it names Careers, Planner, Progress and the 18 game options, which no player sees
+until the owner releases them, and it takes its date and its last line from "14 days after the deploy", which is no longer so (a feature with
+no day yet has 9999-12-31). Two ways: the note comes with the wave that releases those features, or it says only what is for everyone at once (safer saving). The
+new features list themselves in What's new when they are released, without a note.
 
 ## 6. The first hours after the deploy
 
@@ -306,7 +311,7 @@ The levels are a proposal; **the owner confirms or changes them before the day.*
 | | Admin, Error reports, Causes: the ones with no state, newest first | Causes known from before | A new one from three or more people: read its log |
 | **After 1 hour**, then 3, 6 and 24 | Overview, Versions: the newest line | See the levels | See the levels |
 | | The three signs of a lost save (below) | None | One: stop and look |
-| **The next morning** | The same, and Early access: the days of the 26 new features stand 14 days after the deploy | They do | Correct them on that page |
+| **The next morning** | The same, and Early access: the 27 new features stand under Not released, or on the days the owner gave; the older ones have their days as before | They do | Correct them on that page |
 
 **Levels, by the Versions panel** (at least 50 visits; below that the panel says so itself, and only single reports count):
 
@@ -341,5 +346,5 @@ an hour apart (Admin has no visits by hour).
 ### If you go back
 
 1. The word of the owner, or their yes given before the day (above). 2. A picture of Overview, and the logs of the cause. 3. `cloud-deploy.sh --back`, then the checks of "At once" again.
-4. Tell the players only if they saw something break. 5. When it goes live again: the early access days do not start anew (tried, part 4), so set them on the admin page if
-the time away was long. Who saw the What's new note already does not get it again.
+4. Tell the players only if they saw something break. 5. The older version does not have the features that wait, so none comes out. When it goes live again the releases stand as
+they were (`early/release.json`): change the days on the admin page if the time away was long. Who saw the What's new note already does not get it again.
