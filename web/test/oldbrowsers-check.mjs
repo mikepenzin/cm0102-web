@@ -28,6 +28,7 @@ const SHOTS = args[1] ? resolve(args[1]) : null;
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
+const { career } = await import('./addleagues-career.mjs');
 const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs'), { fakeSaveGame, withPlayerManager } = await import('./fakes.mjs'), progress = await import('./progress-fake.mjs');
 const sites = { careers: await careers.startSite(), install: await installs.startSite() };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
@@ -116,6 +117,18 @@ const CASES = {
     await o.p.click('#editor-tab-progress');
     await o.p.click('#editor-progress pg-row .line');
     return { ...o, seen: await o.p.locator('#editor-progress pg-row').count() > 5 && await o.p.locator('#editor-progress .details li').count() > 0 };
+  },
+  // A small invented career read and a country ticked; the worker of the merge, a module, answers (here that it was given nothing).
+  // Chrome without a window calls itself HeadlessChrome, which the page does not offer this to.
+  async leagues(b) {
+    const { bytes, database } = career({ season: [2001, 1] }), chrome = b.browserType().name() === 'chromium';
+    const o = await careers.openPage(sites.careers, await context(b, chrome ? { userAgent: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${b.version()} Safari/537.36` } : {}), { saves: { 'Leeds.sav': bytes } });
+    await o.p.evaluate((files) => { for (const [n, d] of Object.entries(files)) window.Module.FS.writeFile(`/game/Data/${n}`, new Uint8Array(d)); }, Object.fromEntries(Object.entries(database).map(([n, d]) => [n, [...d]])));
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-leagues');
+    await o.p.check('#leagues-open input[value="Holland"]');
+    const answers = await o.p.evaluate(() => new Promise((done) => { const w = new Worker('/leaguesmaker.js', { type: 'module' }); w.onmessage = (e) => done(typeof e.data.error); w.onerror = (e) => done(e.message); w.postMessage({ merge: {} }); }));
+    return { ...o, seen: await o.p.isEnabled('#leagues-go') && answers === 'string' };
   },
   // Firefox on a computer has no steps to show, so it says that it is a Mac's Safari; what draws them is the browser's own.
   async install(b) {
