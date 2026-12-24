@@ -53,8 +53,11 @@
 #define CUP_LIST 0xa7u                  /* 6 bytes a slot, the club at +0 */
 #define CUP_TIES 0xadu
 #define TIE_SIZE 0x35u
+#define TIE_PLAYED 0x32u                /* the legs with a result, and those of a replay (0x51a3ce..0x51a3e5) */
+#define TIE_REPLAYED 0x33u
 #define TIE_BUILT 0x34u
 #define ROUND_SIZE 0x68u
+#define ROUND_LEGS 0x21u                /* 0x51a48c */
 #define STATUS_PLAYOFF_UP 1             /* 0x5f676a */
 #define STATUS_PLAYOFF_DOWN 2           /* 0x5f68ad */
 #define STATUS_OUT 0xfeu                /* 0x5f709d */
@@ -498,6 +501,80 @@ static void settle(uint32_t self, uint32_t cup, int bracket, uint32_t winner)
             club_name(winner), lower_won ? "goes up" : "stays up", club_name(upper), lower_won ? "goes down" : "stays up");
 }
 
+/* The matches of the league's stage `stage` on day `day` of `year` in the fixture store go to fn, until it gives 1. */
+#define FIXTURES 0x00ae2a58u            /* the fixture store: year blocks (checks_core.c) */
+#define FIXTURE_TYPES 0x00b64738u
+#define FX_ROUND 0x34u
+#define FX_STAGE 0x42u
+#define FX_GOALS 0x43u                  /* -1: not played */
+typedef int (*MatchFn)(uint32_t f, uint32_t *arg);
+static int each_match(uint32_t self, int stage, int year, int day, MatchFn fn, uint32_t *arg)
+{
+    uint32_t block = rd32(g_mem, FIXTURES);
+    for (int n = 0; st_readable(block) && (int16_t)rd16(g_mem, block + 0x1130u) != year; n++) {
+        if (n > 100) return 0;
+        block = rd32(g_mem, block + 0x112cu);
+    }
+    int types = (int8_t)g_mem[FIXTURE_TYPES];
+    if (!st_readable(block) || types < 1 || types > 40 || day < 0 || day > 365) return 0;
+    for (uint32_t slice = 0; slice < 3; slice++) {
+        uint32_t lists = rd32(g_mem, block + ((uint32_t)day * 3u + slice) * 4u);
+        for (int t = 0; st_readable(lists) && t < types; t++) {
+            uint32_t list = rd32(g_mem, lists + 4u * (uint32_t)t), node = st_readable(list) ? rd32(g_mem, list + 2u) : 0;
+            for (int k = 0; st_readable(node) && k < 4000; node = rd32(g_mem, node + 6u), k++) {
+                uint32_t f = rd32(g_mem, node);
+                if (st_readable(f) && rd32(g_mem, f + 0x14u) == rd32(g_mem, self + COMP_RECORD) &&
+                    (int8_t)g_mem[f + FX_STAGE] == stage && fn(f, arg))
+                    return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* The other leg of the tie of match *arg. */
+static int other_leg(uint32_t f, uint32_t *arg)
+{
+    return rd16(g_mem, f + FX_ROUND) == rd16(g_mem, *arg + FX_ROUND) &&
+           rd32(g_mem, f + 0xcu) == rd32(g_mem, *arg + 0x10u) && rd32(g_mem, f + 0x10u) == rd32(g_mem, *arg + 0xcu);
+}
+
+int season_ned_playoff_lost_leg(uint32_t comp, uint32_t fx)
+{
+    if (!st_readable(comp) || comp != st_league_of(KEY_FIRST)) return 0;
+    uint32_t stages = rd32(g_mem, comp + COMP_STAGES);
+    int stage = (int8_t)g_mem[fx + 0x42u], round = (int16_t)rd16(g_mem, fx + 0x34u);
+    uint32_t cup = stage >= 0 && st_readable(stages) ? rd32(g_mem, stages + 4u * (uint32_t)stage) : 0;
+    NedPoRound o;
+    if (bracket_of(comp, cup) < 0 || round < 0 || !ned_po_round(form_now(comp), round, &o)) return 0;
+    uint32_t ties = rd32(g_mem, cup + CUP_TIES), table = rd32(g_mem, cup + CUP_ROUNDS), list = rd32(g_mem, cup + CUP_LIST);
+    uint32_t base = st_readable(ties) ? rd32(g_mem, ties + 4u * (uint32_t)round) : 0;
+    if (!st_readable(base) || !st_readable(table) || !st_readable(list) ||
+        g_mem[table + (uint32_t)round * ROUND_SIZE + ROUND_LEGS] != 2)
+        return 0;
+    for (int t = 0; t < o.ties; t++) {
+        uint32_t tie = base + (uint32_t)t * TIE_SIZE;
+        int in = 0;
+        for (int k = 0; k < 2; k++) {
+            Side s;
+            side_get(tie, k, &s);
+            /* the tie's clubs against +0x1c and +0x20 of the fixture, as 0x51a4d5..0x51a4e2 */
+            uint32_t club = s.slot >= 0 ? rd32(g_mem, list + 6u * (uint32_t)s.slot) : 0;
+            in += club && (club == rd32(g_mem, fx + 0x1cu) || club == rd32(g_mem, fx + 0x20u));
+        }
+        if (in != 2) continue;
+        if (g_mem[tie + TIE_PLAYED] || g_mem[tie + TIE_REPLAYED]) return 0;
+        int year = (int16_t)rd16(g_mem, fx + 0x28u), day = (int16_t)rd16(g_mem, fx + 0x2au);
+        /* A later leg: this is a first leg, also of a tie that is played again (below). The original's own test. */
+        for (int d = 1; d <= 60; d++)
+            if (each_match(comp, stage, day + d > 365 ? year + 1 : year, (day + d) % 366, other_leg, &fx)) return 0;
+        for (int d = day - 1; d >= 0 && d >= day - 60; d--)
+            if (each_match(comp, stage, year, d, other_leg, &fx)) return 1;
+        return 0;
+    }
+    return 0;
+}
+
 /* HolFirst +0x44 (club, code, stage, &status, fixture, arg), thiscall, ret 0x18. */
 void o_005f6ee0(void);
 RT_WRAP(005f6ee0, ned_playoff_result)
@@ -570,6 +647,205 @@ static void ned_playoff_before_chain(uint32_t league)
 
 static const SecondTeamHooks ned_playoff_hooks = {NULL, ned_playoff_before_chain, NULL, NULL};
 SEASON_SECOND_HOOKS(ned_playoff_hooks)
+
+/* ---- A play-off whose results were dropped (F160) ----
+ *
+ * Builds from 10 to 24 December 2026 dropped the play-off's results after six periods (season_load.c), so a career that
+ * reached the end of 2005/06 to 2008/09 holds both Dutch leagues in that season for good.
+ *
+ * The groups (changing rules off): the matches are in the store with their goals, so the results go into the empty
+ * tables as they were (season_ned_playoff_count), by the game's own League::add_result. If the store has none of them
+ * any more, the groups are made again (below).
+ *
+ * A bracket (changing rules on): its lost ties cannot go on, as the rounds after them were never drawn. Its state: it is
+ * not complete, its first round is past and no match of it lies in the last LOST_DAYS days or in the LOST_AHEAD days to
+ * come. A play-off that is only late has its matches in the store. The game makes that bracket again from today, with
+ * the clubs it has. A bracket that is decided or still plays is left as it is.
+ *
+ * When the play-off is complete:
+ * - from the update day to SQUEEZE_LAST of the next year the season change comes at once: the missed season starts late
+ *   and the game puts its matches on the days that are left;
+ * - later, or more than a season behind, the leagues wait for the next update day and go on in the season that starts
+ *   then. The seasons between are not played. */
+#define TODAY 0x00ae2c90u               /* Date: s16 day of the year, s16 year */
+#define F_CREATE_PLAYOFF 0x005f6720u    /* HolFirst::create_play_off_groups, thiscall (), wrapped in season_ned_second.c */
+#define F_ADD_RESULT 0x00685d30u        /* League::add_result, thiscall (match, stats); stats 0: no statistics (0x685f38) */
+#define ROW_PLAYED 0x11u
+#define GROUPS_FROM 100                 /* the first day of the year on which a group match can lie */
+#define LOST_DAYS 10                    /* more than the days between two rounds of the play-off (round_table) */
+#define LOST_AHEAD 200
+#define SQUEEZE_LAST 75                 /* the last day of the year (16 March) on which a missed season still starts */
+
+static int days_of(int year) { return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 ? 366 : 365; }
+
+/* The Eerste Divisie with its play-off built after six periods, or 0; *first gets the play-off's first stage. */
+static uint32_t six_period_playoff(int *first)
+{
+    /* A build that drops the results (test switch, season_load.c stage_at) has none of this either. */
+    static int drop = -1;
+    if (drop < 0) drop = getenv("RECOMP_TEST_NED_DROP") && !strcmp(getenv("RECOMP_TEST_NED_DROP"), "1");
+    uint32_t self = drop ? 0 : st_league_of(KEY_FIRST);
+    if (!st_readable(self)) return 0;
+    *first = (int)rt_hol_playoff_stage(self, 4u);
+    return *first == 6 && (int32_t)rd32(g_mem, self + COMP_STAGE_NOW) >= *first &&
+           st_readable(rd32(g_mem, self + COMP_STAGES)) ? self : 0;
+}
+
+static uint32_t stage_of(uint32_t self, int stage) { return rd32(g_mem, rd32(g_mem, self + COMP_STAGES) + 4u * (uint32_t)stage); }
+
+/* 1 when stage is a group of this edition with no result in its table. */
+static int empty_group(uint32_t self, uint32_t stage)
+{
+    if (!st_readable(stage) || g_mem[stage + 0x43u] != 2 || rd16(g_mem, stage + COMP_YEAR) != rd16(g_mem, self + COMP_YEAR) ||
+        rd32(g_mem, stage + COMP_RECORD) != rd32(g_mem, self + COMP_RECORD))
+        return 0;
+    int n;
+    uint32_t table = st_table_of(stage, &n);
+    for (int i = 0; i < n; i++)
+        if (g_mem[table + (uint32_t)i * ST_ROW_SIZE + ROW_PLAYED]) return 0;
+    return n > 0;
+}
+
+/* arg: the match that is not counted here, the league, the count. */
+static int count_result(uint32_t f, uint32_t *arg)
+{
+    if (f == arg[0] || (int8_t)g_mem[f + FX_GOALS] < 0) return 0;
+    uint32_t a[2] = {f, 0};
+    st_call_this(F_ADD_RESULT, arg[1], 2, a);
+    arg[2]++;
+    return rt_unwinding;
+}
+
+void season_ned_playoff_count(uint32_t fx)
+{
+    static int busy;                    /* add_result comes here again */
+    int first, day = (int16_t)rd16(g_mem, TODAY), year = (int16_t)rd16(g_mem, TODAY + 2u);
+    uint32_t self = busy ? 0 : six_period_playoff(&first);
+    if (!self) return;
+    int play = (int16_t)rd16(g_mem, self + COMP_YEAR) + 1, last = year > play ? days_of(play) - 1 : year == play ? day : -1;
+    busy = 1;
+    for (int s = first; s < first + 2; s++) {
+        if (s > (int32_t)rd32(g_mem, self + COMP_STAGE_NOW) || !empty_group(self, stage_of(self, s))) continue;
+        uint32_t arg[3] = {fx, self, 0};
+        for (int d = GROUPS_FROM; d <= last && !rt_unwinding; d++) each_match(self, s, play, d, count_result, arg);
+        if (arg[2])
+            fprintf(stderr, "recomp: ned playoff\tcounted\t%d\tstage %d: %u results that a build dropped (F160)\n", play - 1, s,
+                    arg[2]);
+    }
+    busy = 0;
+}
+
+/* The date of the first round of a bracket (its round table, +3 day, +5 year from the edition), as year * 366 + day. */
+static int first_round(uint32_t self, uint32_t cup)
+{
+    uint32_t table = bracket_of(self, cup) >= 0 ? rd32(g_mem, cup + CUP_ROUNDS) : 0;
+    if (!st_readable(table)) return 0;
+    return ((int16_t)rd16(g_mem, self + COMP_YEAR) + (int8_t)g_mem[table + 5u]) * 366 + (int16_t)rd16(g_mem, table + 3u);
+}
+
+static int complete(uint32_t comp, uint32_t slot, int nargs)
+{
+    uint32_t args[2] = {1, 1};
+    return st_readable(comp) && (st_call_this(rd32(g_mem, rd32(g_mem, comp) + slot), comp, nargs, args) & 0xffu) != 0;
+}
+
+static int any_match(uint32_t f, uint32_t *arg) { (void)f, (void)arg; return 1; }
+
+/* 1 when no match of the stage lies in the last LOST_DAYS days or in the LOST_AHEAD days to come. */
+static int no_match(uint32_t self, int stage, int year, int day)
+{
+    int d = day - LOST_DAYS;
+    if (d < 0) d += days_of(--year);
+    for (int k = 0; k <= LOST_DAYS + LOST_AHEAD; k++) {
+        if (each_match(self, stage, year, d, any_match, NULL)) return 0;
+        if (++d >= days_of(year)) year++, d = 0;
+    }
+    return 1;
+}
+
+static void log_again(uint32_t self, int stage, int year, int day)
+{
+    fprintf(stderr, "recomp: ned playoff\tagain\t%d\tstage %d: its results were dropped (F160): it is played again from day "
+                    "%d of %d\n", (int16_t)rd16(g_mem, self + COMP_YEAR), stage, day, year);
+}
+
+/* A bracket once more, with the clubs of the one that is there. */
+static void bracket_again(uint32_t self, NedPoForm form, int bracket, int slot, uint32_t cup)
+{
+    int codes[NED_PO_MAX_LIST], n = ned_po_entrants(form, bracket, codes), found = 0;
+    uint32_t lower[8] = {0}, upper[2] = {0}, list = rd32(g_mem, cup + CUP_LIST);
+    if (!st_readable(list) || (int16_t)rd16(g_mem, cup + COMP_CLUBS) != n) return;
+    for (int s = 0; s < n; s++) {
+        uint32_t club = rd32(g_mem, list + 6u * (uint32_t)s);
+        int i = list_index(self, form, bracket, cup, club);
+        if (i < 0 || i >= n) return;
+        uint32_t *to = codes[i] >= NED_PO_UPPER ? &upper[codes[i] - NED_PO_UPPER] : &lower[codes[i]];
+        found += !*to && club;
+        *to = club;
+    }
+    if (found != n) return;
+    build_bracket(self, form, ned_po_legs(season_of(self)), bracket, (uint32_t)slot, lower, upper);
+}
+
+void season_ned_playoff_again(void)
+{
+    int first, day = (int16_t)rd16(g_mem, TODAY), year = (int16_t)rd16(g_mem, TODAY + 2u);
+    uint32_t self = six_period_playoff(&first);
+    if (!self || (int16_t)rd16(g_mem, self + COMP_YEAR) >= year || complete(self, 0x10u, 2) || rt_unwinding) return;
+    NedPoForm form = form_now(self);
+    int brackets = ned_po_brackets(form);
+    for (int b = 0; b < brackets && !rt_unwinding; b++) {
+        uint32_t cup = stage_of(self, first + b);
+        if (bracket_of(self, cup) != b || complete(cup, 0x10u, 2)) continue;
+        /* A bracket has no match in the store until its first draw. */
+        if (year * 366 + day <= first_round(self, cup) + LOST_DAYS || !no_match(self, first + b, year, day)) continue;
+        log_again(self, first + b, year, day);
+        bracket_again(self, form, b, first + b, cup);
+    }
+    if (brackets || rt_unwinding) return;
+    season_ned_playoff_count(0);
+    for (int s = first; s < first + 2; s++)
+        if (rt_unwinding || !empty_group(self, stage_of(self, s)) || !no_match(self, s, year, day)) return;
+    log_again(self, first, year, day);
+    wr32(g_mem, self + COMP_STAGE_NOW, (uint32_t)first - 1u);
+    st_call_this(F_CREATE_PLAYOFF, self, 0, NULL);
+}
+
+/* The Dutch leagues are behind and ready to change: every match of theirs is played (Comp::all_stages_complete 0x48ce10,
+ * vtable +0xc of the Eredivisie, the test of the season change at 0x5d5ccb). */
+static int behind_and_done(uint32_t obj, int season)
+{
+    int first;
+    uint32_t self = six_period_playoff(&first), upper = st_league_of(KEY_PREMIER);
+    return self && obj == upper && (int16_t)rd16(g_mem, upper + COMP_YEAR) < season && complete(upper, 0xcu, 0);
+}
+
+int season_ned_playoff_late(uint32_t obj, int day, int year, int update_day)
+{
+    int season = day > update_day ? year : year - 1;
+    if (day == update_day || (day < update_day && day > SQUEEZE_LAST)) return 0;
+    if (st_readable(obj) && (int16_t)rd16(g_mem, obj + COMP_YEAR) != season - 1) return 0;
+    int first;
+    uint32_t self = six_period_playoff(&first);
+    if (!self || !behind_and_done(obj, season)) return 0;
+    /* With changing rules on the change may wait for something else of the entry. Only a bracket drawn after the update
+     * day is one that was made again. */
+    int brackets = ned_po_brackets(form_now(self));
+    for (int b = 0; b < brackets; b++)
+        if (first_round(self, stage_of(self, first + b)) > season * 366 + update_day) return 1;
+    return !brackets;
+}
+
+void season_ned_playoff_rejoin(uint32_t obj, int year)
+{
+    int first;
+    if (!behind_and_done(obj, year - 1)) return;
+    fprintf(stderr, "recomp: ned playoff\trejoin\t%d\tthe leagues go on in %d/%02d (F160)\n",
+            (int16_t)rd16(g_mem, obj + COMP_YEAR), year, (year + 1) % 100);
+    uint32_t self = six_period_playoff(&first);
+    wr16(g_mem, obj + COMP_YEAR, (uint16_t)(year - 1));
+    wr16(g_mem, self + COMP_YEAR, (uint16_t)(year - 1));
+}
 
 int season_ned_playoff_pending(uint32_t obj)
 {
