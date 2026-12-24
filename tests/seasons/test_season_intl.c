@@ -83,6 +83,25 @@ static int none_alive(const char *file, const char *name) { (void)file; (void)na
 
 /* C466: a game in another language finds a nation by its row in eng.lng, which keeps the name of the data. So the first name
  * of a nation in the table is never one that a rename of the season code gives: "Yugoslavia/Serbia", not "Serbia". */
+/* The order of a group's rows decides its fixtures: Serbia keeps the place that it had by its own name, before it got the
+ * name of the data too. */
+static void check_serbia_place(void)
+{
+    int rows = 0;
+    for (int i = 1; i + 1 < season_nl_tier_count; i++) {
+        const SeasonNlTier *t = &season_nl_tiers[i];
+        if (strcmp(t->nation, "Yugoslavia/Serbia")) continue;
+        rows++;
+        for (int d = -1; d <= 1; d += 2) {
+            const SeasonNlTier *o = t + d;
+            if (strcmp(o->confed, t->confed) || strcmp(o->edition, t->edition) || o->league != t->league || o->group != t->group)
+                continue;
+            CHECK(d * strcmp(o->nation, "Serbia") > 0, "%s: Serbia out of its place beside %s", t->edition, o->nation);
+        }
+    }
+    CHECK(rows == 5, "%d rows of Serbia", rows);
+}
+
 static void check_first_names(void)
 {
     for (int i = 0; i < season_nl_tier_count; i++) {
@@ -99,6 +118,7 @@ static void check_first_names(void)
 int main(void)
 {
     check_first_names();
+    check_serbia_place();
     /* The base game and the season code off: the original's values. */
     game(1, 2001, 0);
     CHECK(!season_intl_on(), "the base game is not a season game");
