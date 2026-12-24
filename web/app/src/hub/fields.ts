@@ -21,16 +21,36 @@ export class Form {
   }
 }
 
+// The model's value in a box. The one with the focus is drawn with care (review C341: an amount typed was added to the old one):
+// - while the player types in it, nothing is written into it;
+// - money stays in plain digits there, as HubMoney's focus made it;
+// - after Enter, and wherever its text is written anew, all of it is chosen: what is typed next replaces it.
 @Directive({ selector: '[shows]' })
 export class Shows {
   readonly shows = input.required<string | number | boolean>();
 
   constructor() {
     const el = inject<ElementRef<HTMLInputElement | HTMLSelectElement>>(ElementRef).nativeElement, form = inject(Form);
+    let typing = false, waits = false;
+    const draw = (v: string | number | boolean): void => {
+      if (typeof v === 'boolean') { (el as HTMLInputElement).checked = v; return; }
+      waits = typing;
+      if (typing) return;
+      const has = el === document.activeElement, text = has && el.dataset['money'] !== undefined ? String(amountOf(String(v))) : String(v);
+      if (el.value === text) return;
+      el.value = text;
+      if (has && el instanceof HTMLInputElement) el.select();
+    };
+    if (el instanceof HTMLInputElement) {
+      el.addEventListener('input', () => { typing = true; });
+      // A change with the focus still here is Enter's (the box that is left has none by then; the page's keys do not come here).
+      el.addEventListener('change', () => { typing = false; if (el === document.activeElement && el.type !== 'checkbox') el.select(); });
+      el.addEventListener('blur', () => { typing = false; if (waits) draw(this.shows()); });
+    }
     afterRenderEffect(() => {                              // after the choices of a select are there
       const v = this.shows();
       form.again();
-      if (typeof v === 'boolean') (el as HTMLInputElement).checked = v; else el.value = String(v);
+      draw(v);
     });
   }
 }
