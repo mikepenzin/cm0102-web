@@ -51,12 +51,25 @@ All of them work in the ten languages now. "Before" says what they found in anot
 
 The nation and the club of a real new player (`real_players.c`) are the work of F158, with the names of the nations.
 
+## On the live version (`claude/competitions-any-language-live`)
+
+It needs nothing of the branch of the nations' names (F156, F158, F159). Without that branch the nations of a season keep their old names there (German "Jugoslawien", "FJR Mazedonien") and Kazakhstan does not join UEFA by the season code. The draw of the Nations League of 2024/25 is the same in English, German and Portuguese. The commit "A league's dates at the end of the heap are read" (main's 006800c2) is part of it: without it a new English career of 2005 with every league stops at the box "usa_mls..cpp 95", and one of 2024 has 20 clubs in Argentina's first division. A career with those 20 clubs is not changed by a load, and has its 30 clubs from its next season, in January 2026.
+
 Places that need nothing: the nations have functions of their own (`season_lng.c`, F156); `season_records.c`, `season_dates.c` and `season_careers.c` read the files of the data, which are English; the key records are the original's own look-up.
 
 ## The start date
 
-The original starts a career on the date of the main nation, which the language gives (0x830520): 29 June 2024 in German, 13 July in English. The cups of those two weeks are further on in one of the two games, so their clubs, draws and substitutes differ. That is no fault.
+The original starts a career on the date of the main nation, which the language gives (0x830520): 29 June 2024 in German, 13 July in English, 16 March 2025 in Norwegian. The cups of the weeks between are further on in one of the two games, so their clubs, draws and substitutes differ. That is no fault, and the live engine does the same. Two cases that the check met:
+
+- Copa America 2001: when the groups are over, `goldcup.cpp` gives a place more, to a best third (0x5e1b27). A career that starts on 30 June has 2, one that starts on 14 July 3.
+- Copa Merconorte 2001: the constructor sets no clubs (0x4c17c1), and a career that starts in August has them drawn.
+
+## Careers that run
+
+- **Begun with the wrong leagues.** Such a career keeps its leagues. Nothing repairs it. A German career of 2024 made by the live engine, played on 420 days by the new one: no box, saved. Italy changes its season 60 days late (day 230, "not complete") in the new engine and in the live one, for its Serie C has the clubs of the data and not those that its play-off is made for (inference from the log). Careers begun in English do not have that.
+- **The way round for a player on the live engine** (begin in English, save, load in German) gives the right leagues of the first season only. At the season change the engine looks for new competitions again: `new_bra_norte`, `new_bra_nordeste`, `new_bra_centro` and the UEFA Nations League were not made. With this fix they are.
+- **English.** A save played on 420 days, past a season change, is the same to the byte with and without the fix.
 
 ## The check
 
-`tests/seasons/start_language_run.py`: a new career with every league for each start season in the ten languages, against the English one.
+`tests/seasons/start_language_run.py`: a new career with every league for each start season in the ten languages, against the English one. It sees the start of a career only. An English career of 100 days or more, with the engines before and after, is the test for a change of a table: the order of the rows in `season_nl_table.c` decides the fixtures, and three days did not show it (C466).
