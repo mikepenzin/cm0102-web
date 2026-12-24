@@ -45,8 +45,7 @@ Everyone is in a career with Load every player already, so the clubs that the ga
 (`everyPlayer`, `addleagues.js`). Normal and Maximum first failed for France: of its fourth and fifth tier, which have more clubs than places, the engine takes the first ones, and the career's
 own clubs stand first. They are clubs of that division, so the check now says so (`divisions`, `check_fixtures.py`; its test failed first). Other rule options of a new game were not measured.
 
-**The first day.** A career's first days are before the 22nd, so they were measured on their own, all nations offered: the starts of 2001, 2002, 2003, 2005, 2010 and 2012 are all
-right (84 of 84). In 2004, 2006 and 2008 nothing is offered in July. The other start years are being measured.
+**The first day.** A career's first days are before the 22nd, so they were measured on their own; see the sample.
 
 ## Other days than the 22nd
 
@@ -110,7 +109,31 @@ Now:
 - The check asks each player's own club (`unseated`), in the merged save and in the one that the engine wrote, and that every lent player still stands in his own club's squad (`squads`).
 
 **So the months above were measured with the old merge.** What they show, the calendars and the divisions, does not depend on a player's place. The squads were measured again with today's merge, on the
-sample below, and the check runs on every new save.
+sample below, and the check runs on every new save. Every month has to be measured again before the main site gets this.
+
+## The sample with today's merge
+
+England careers, all countries that the page offers on that day (14 at most, 15 with England), added at once with the engine of this branch. Right: every check, and nobody without a place in his club's squad.
+
+| Careers | Days | Result |
+|---|---|---|
+| Minimum, the 22 start years that offer something in late September: 2001 to 2003, 2005, 2007, 2008, 2010 to 2025 | one day from 18 to 24 September | right, but for Belgium in 2018 and France in 2013 and 2017, each for its own fixtures; those months are closed now, and the others were right again without them |
+| Minimum, the first day of 2001 to 2003, 2005, 2007, 2009, 2010, 2012 to 2021, 2023 to 2025 | 8 to 15 July | right |
+| Normal and Maximum, started in 2001 | 14 July (Normal only), 22 August, 22 November 2001, 24 March 2002 | right |
+| Normal and Maximum, started in 2005 | 22 August, 22 November 2005, 21 February, 22 April 2006 | right (the last two after the repair of the clubs of one start season, below) |
+
+A day on which nothing is offered has no row: September of 2004, 2006, 2009; July of 2004, 2006, 2008, 2011, 2022.
+
+**Played on.** New saves of the sample, 190 days on holiday with the match engine, saved, loaded, and 190 days more, over a season change (`run.py`). No career stopped, the log has no bad line, and at each save nobody was without
+a place in his club's squad.
+
+| Career | Countries added | From | To |
+|---|---|---|---|
+| Minimum | 14 | 22 September 2001 | 6 October 2002 |
+| Minimum | 14 | 22 September 2012 | 7 October 2013 |
+| Normal | 14 | 22 August 2005 | 5 September 2006 |
+| Maximum | 14 | 22 August 2005 | 5 September 2006 |
+
 
 **Clubs of one start season, a second fault of the merge.** The season rules found three clubs in a game that starts in 2005 and in no other: Queensland Roar (Brisbane Roar in the other years), Drweca Nowe
 Miasto Lubawskie and NK Naftas Ivanic-Grad. With Minimum the career has not got them; with Normal or Maximum it has. From January 2006 the second game is one of 2006, so Australia had nine clubs for
