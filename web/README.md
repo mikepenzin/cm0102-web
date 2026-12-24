@@ -3637,7 +3637,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   and marked "Drawn for this film: not a screenshot of 3.9.68". `online-host`, `online-join` or `online-pc` as the last
   argument make one film (`online-pc` alone plays no game and shows the glossary's example code). Each run takes about
   15 minutes (the renders most of it).
-- `NODE_PATH=$(npm root -g) node web/test/screens.mjs <folder> [code]`: every screen of the page on a laptop
+- `NODE_PATH=$(npm root -g) node web/test/screens.mjs <folder> [code]` (after `node web/build-app.mjs --check`): every screen of the page on a laptop
   (1280x800), a phone (an iPhone 13) and a phone held sideways, for a review of the look: the start, the tour, the bar
   over the game, Saved games and its three tabs, Squad Hub (a save, its Scout, a player, its start), the account, Help,
   Send to the developer, the legal pages and the admin page. With a language code, the page in it. It fails when a
