@@ -203,6 +203,8 @@ then the older one again, then main again. The engine was a stand-in, and the st
   One more thing stays: the note that this player stopped the emails with answers (`reports/nomail.json`, by the account's id). Main removes it, also at its
   next look for deleted accounts once it is live again (`answermail.mjs` tidy).
 - **Restore of a kept 30-day version from the admin page:** the older server refuses it. Nothing is written wrongly.
+- **A tab that still has main's page open after the way back:** when its save goes over another device's, it asks the server to keep that one for 30 days. The older server
+  does not know this and keeps no copy, as on the live site today. It ends when the tab loads again.
 - **States of error reports:** the older server writes its own files; the causes and versions wait in files that it does not open.
 
 ### What could not be tried
@@ -242,7 +244,8 @@ web/deploy/cloud-deploy.sh --back
    With a yes for the save's fix alone, `2a32f9fb` goes in its place, and going back to it can still lose a data set.
 3. **Then it goes into main, and the preview is deployed again,** before the big version (review C507). Without it `--promote` refuses, and a plain deploy of main goes
    live but cannot move its two branches. Prepared: `claude/live-small-fixes-into-main` (`e6e9a1ae`, on main `26360725`), a merge that changes no file of main; its message has the
-   proof, file by file, and the two commands to repeat it on a newer main. It holds `2a32f9fb` and `83c8f3e8` too, so it serves whichever goes live.
+   proof, file by file. On a newer main an ordinary merge of `e6e9a1ae` is enough (`git merge e6e9a1ae`): tried by the reviewer, it leaves main's files as they are. Do not
+   repeat `-s ours`, which would drop a later commit of the live branch without a word. It holds `2a32f9fb` and `83c8f3e8` too, so it serves whichever goes live.
 4. The big version on the owner's day, and `--back --dry-run` at once after it.
 
 **Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
