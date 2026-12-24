@@ -100,6 +100,8 @@ async function measure(p, state) {
 try {
   {
     const p = await open({ signIn: false });
+    await write(p, SAVES.slice(0, 1));
+    await measure(p, 'signed out, one save');
     await write(p, SAVES);
     await measure(p, 'signed out');
     await p.context().close();

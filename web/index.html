@@ -758,7 +758,8 @@
     #saves-notices .msg button[data-reload] { height: 36px; } #saves-notices .unfolded p { margin: 6px 0; } }
   /* A phone: the list comes first, and what is only to read, the installing and the Membership line are under it. Sideways the window also
      has its title and Close on one line and its tabs on one. test/savesroom-check.mjs measures it. */
-  @media (max-width: 640px), (max-height: 480px) { #saves-intro, #saves-install, #saves-promo, #saves-space:not(.warn) { order: 1; } }
+  @media (max-width: 640px), (max-height: 480px) { #saves-intro, #saves-install, #saves-promo, #saves-space:not(.warn) { order: 1; } #saves-intro { margin-top: 10px; }
+    #saves-list:not(:has(tr + tr + tr + tr)) { flex: none; } }       /* one or two saves: whole, not squeezed by what is under them */
   @media (max-height: 480px) {
     #saves[open] { padding: 8px 16px 10px; }
     #saves .dlg-title { min-height: 40px; margin: 0; padding-right: 130px; }
