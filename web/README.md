@@ -1252,6 +1252,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `injuries-bans` | Squad Hub, a saved game: the tab Planner, its view Injuries and bans | CI | `test/unavailable-check.mjs` ("Club Legend: the view with the badge", "the injured, the soonest back first", "the banned: why, how many matches, from when", "the opponent's", "the next match") |
 | `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
 | `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "a season's trophies are pictures, each with its name", "the titles and cups open the trophy cabinet, the most important first", "the hall of fame: games, goals and ratings") |
+| `squad-progress` | Squad Hub of a saved game: the tab Progress (two saves of a career compared, a player's changes, who joined and left) | CI | `test/progress-check.mjs` ("Club Legend: the tab Progress with the badge", "it opens on the save before, a season earlier, and says what changed", "Enter opens a player in place", "who joined and who left") |
 | `plain-pc-download` | Saved games: a save's ⋯ menu, Download for the PC game (without the Bosman Edition) | CI | `test/review-check.mjs` ("open: a save's ⋯ has Download for the PC game, no badge", "open: the copy has a fixtures part a year and no merged part") |
 | `user-files` | Saved games: the tabs Training, Searches and Printouts | CI | `test/userfiles-check.mjs` ("Training: the list of the folder training, with the Early access badge (it is there)", "open: the tab and its list, no badge, no locked line") |
 | `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/uncap_run.py` ("on: values above 20, each in blue"; prematch.sav) |
@@ -1430,6 +1431,39 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 - **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`, `test/trophies.test.js`; the component tests `careers.spec.ts`; in
   the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
   `test/careers-site.mjs`.
+
+## Progress between saves
+
+Squad Hub's tab **Progress**, for a saved game: the players of a club or a Short List in two saves of one career, what they
+won and lost, and who joined, left and retired. features.js `squad-progress`, Club Legends first. It reads saves and writes
+nothing.
+
+- **Who does what:** `squadread.js` reads a save in pieces (`savepieces.js`), in `squadworker.js`; `squadchange.js` compares
+  (pure, no page in it); `squadbook.js` has the saves of the browser, the pair to start with and the reads, one save open at a
+  time. The screen is Angular: `web/app/src/hub/hub-progress.ts`, with `hub/progress/` (`row.ts` a player, `words.ts`, which
+  alone makes sentences). `loader.js` puts them together (`page.progress`).
+- **The same player** has the same number, the same names and the same birth date in both saves: the game gives about one number
+  in twenty a season to a youth player. An earlier birth date is an edit of Squad Hub; a later one another person.
+- **One career:** as many people in both saves, and the potential of nine in ten unchanged; two games of one data set
+  share two in three at the most. The potential is read for this only: neither it nor the ability is shown or sent on. How it was
+  measured: `docs/research/2026-12-23-progress-player-numbers.md`.
+- **Wage, contract and own club** are the main contract's, never the staff row's. A squad is the club's own players, the
+  lent ones too, and the ones it has on loan.
+- **The pair to start with:** the open save and the same manager's save nearest to a year before it, older copies too, then
+  those of another manager. A save with another number of people is of another game and is left out at once; one that turns out
+  to be of another career gives way to the next, three at the most. There is no second save of this career is said only when
+  every save that could be one was looked at; else how many of them were, and the player chooses.
+- **Two rows, one player record:** who retired keeps the number of his record, and the game gives it to a youth player on
+  another row. The reader takes a person's record from his own row, never the person from the record.
+- **Two saves that went on from one** (the same career loaded again and played another way) count as one career.
+- **Hidden attributes** are never counted. An opened player lists those of the game's own option Hidden attributes column when
+  it is on, without the two of the person (Adaptability and Loyalty).
+- **Show attributes as: Hidden** (`attribute_display`) hides them here too: no attribute, no sum, no better and worse, and no
+  sorting by them; value, wage, age, contract and who came and went stay. Stars are numbers here, as in the rest of Squad Hub.
+- **On a phone** the choices are one line with Choose others until they are opened, so that the players come first.
+- **On an iPhone or iPad** a save that is only in the game's memory is not copied for this: the tab says that it is not stored yet.
+- **Tests:** `test/squadchange.test.js`, `hub-progress.spec.ts`, in the browser `test/progress-check.mjs`; with
+  `--measure`, alone on the machine, it gives the tab's opening times against the budget.
 
 ## Squad planner (Planner)
 
@@ -3507,6 +3541,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   icon's shortcuts (signed out, without a connection, beside a game in this or another tab). `test/install-site.mjs` is
   its page; `test/install-shots.mjs` makes the picture of `docs/shots/install-app`; units: `test/install.test.js`,
   `app/src/install/install.spec.ts`.
+- `NODE_PATH=$(npm root -g) node web/test/progress-check.mjs` (after `node web/build-app.mjs --check`): the tab Progress on
+  saves made in the game's layout: the pair, a player opened by the keyboard and by a tap, who joined and left, another club, two
+  games told apart, one save only, the locked line, no save written, a phone in four languages and no English in another one.
 - `node web/test/oldbrowsers-check.mjs --install <folder>` once, then `NODE_PATH=$(npm root -g) node
   web/test/oldbrowsers-check.mjs <folder>`: each Angular screen in Chrome 109 and Firefox 115, the oldest we hold to. A new
   screen gets a case there, or the check fails.
