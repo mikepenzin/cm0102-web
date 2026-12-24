@@ -23,6 +23,11 @@ def check(what, ok, detail=""):
     bad += not ok
     print("ok  " if ok else "FAIL", what, detail)
 
+def other(name):
+    """The name with another number: a file of a merged part keeps the form of its part's name (save_parts.c)."""
+    a, _, b = name.rpartition("_")
+    return a + "_9" + b
+
 def without(path, nations, out):
     """The save with the files of these nations' competitions under names that the game does not look for."""
     s = savio.Save(path)
@@ -31,13 +36,14 @@ def without(path, nations, out):
     gone = [m for m in s.members if m.name.endswith(".tmp") and m.name[:-4].rpartition("_")[2].isdigit() and int(m.name[:-4].rpartition("_")[2]) in ids]
     names = {m.name for m in gone}
     for holder in {m.merged_in for m in gone if m.merged_in}:
-        s.put(holder, savfile.merge([(("~" if x.name in names else "") + x.name[x.name in names:], s.read_member(x.name)) for x in s.members if x.merged_in == holder]))
+        s.put(holder, savfile.merge([(other(x.name) if x.name in names else x.name, s.read_member(x.name)) for x in s.members if x.merged_in == holder]))
     s.save(out)
     blob = open(out, "rb").read()
     for m in gone:
         if not m.merged_in:
-            at = blob.index(m.name.encode("latin-1") + b"\0", 12 + m.index * savfile.ENTRY_SIZE, 12 + (m.index + 1) * savfile.ENTRY_SIZE)
-            blob = blob[:at] + b"~" + blob[at + 1:]
+            old, new = m.name.encode("latin-1") + b"\0", other(m.name).encode("latin-1") + b"\0"
+            at = blob.index(old, 12 + m.index * savfile.ENTRY_SIZE, 12 + (m.index + 1) * savfile.ENTRY_SIZE)
+            blob = blob[:at] + new + blob[at + len(new):]
     open(out, "wb").write(blob)
     return len(gone)
 
