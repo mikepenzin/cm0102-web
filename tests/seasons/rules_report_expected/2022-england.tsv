@@ -42,7 +42,6 @@
 2023	clubs	world_club_champ (FIFA Club World Cup), row club-world-420: game 0, table 7 (7)
 2023	name	new_concacaf_gold_cup (2023 CONCACAF Gold Cup), row int-continental-247: game '2023 CONCACAF Gold Cup', table 'CONCACAF Gold Cup'
 2023	name	new_concacaf_nations_league (2022-23 CONCACAF Nations League), row int-continental-248: game '2022-23 CONCACAF Nations League', table '2023-24 CONCACAF Nations League'
-2023	name	new_uefa_nations_league (2022-23 UEFA Nations League), row int-continental-245: game '2022-23 UEFA Nations League', table '2022-23 UEFA Nations League (play-out)'
 2023	name	oceania_nations (OFC Nations Cup), row int-continental-252: game 'OFC Nations Cup', table "2024 OFC Men's Nations Cup"
 2023	no_row	friendly (Friendly): no table row
 2023	no_row	record_utils ('B' International): no table row

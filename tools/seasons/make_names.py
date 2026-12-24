@@ -246,6 +246,45 @@ def names_by_key(rows):
     return out
 
 
+# Names with a bracket that a player may read: the name that a sponsor gave the cup, which is no note of the research.
+BRACKETS = {"Conference League Cup (Setanta Shield)", "Taça da Liga (Carlsberg Cup)", "Taça da Liga (Bwin Cup)",
+            "Taça da Liga (Taça CTT)", "Taça da Liga (Allianz Cup)"}
+LEFTOVER = re.compile(r";|\b(unofficial|start|none|unknown|tier|play-out)\b", re.I)
+
+
+def leftover(name):
+    """Why a name of the table is no name for a player's screen (F167), or None. An empty name and n/a give no name
+    in the game. The competitions that the runtime adds (comp_file new) show the name column as it stands
+    (season_comps.c table_name), so a note of the research in it reaches the player."""
+    if name.strip() in ("", "n/a"):
+        return None
+    if LEFTOVER.search(name):
+        return "a note of the research"
+    if "(" in name and name not in BRACKETS and name[name.index("(") + 1:].rstrip(")") not in CONFEDERATIONS:
+        return "a bracket"
+    if len(name) > LONG:
+        return f"longer than {LONG} characters: the game cuts it"
+    return None
+
+
+def bad_names(rows, shown):
+    """[(row, name, why)]: the added competitions' own names and the names of the names table."""
+    pairs = [(r["id"], r["name"]) for r in rows if r["comp_file"] == "new"]
+    pairs += [(f"{s} {f} {n}", text) for s, f, n, long, short, _ in shown for text in (long, short)]
+    return [(where, name, leftover(name)) for where, name in pairs if leftover(name)]
+
+
+def self_test():
+    """The names of F167 are refused, and the names beside them are not."""
+    bad = ["2020-21 Finals; 2022-23 UEFA Nations League (start)", "Supercup (unofficial)", "none",
+           "2024-25 UEFA Nations League (C/D play-offs)", "second group of the Greek second tier",
+           "Super League 2 (second group)", "Supercopa Rei (Supercopa do Brasil)",
+           "J.League YBC Levain Cup / CONMEBOL Sudamericana Championship Final"]
+    good = ["n/a", "2009 CONCACAF Gold Cup", "J.League Cup / Copa Sudamericana Championship", "Volkswagen Supercup",
+            "FIFA World Cup qualification (UEFA)", "Conference League Cup (Setanta Shield)"]
+    return [n for n in bad if not leftover(n)] + [n for n in good if leftover(n)]
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
@@ -279,6 +318,14 @@ def main(argv):
         for season, file, n, long, short, abbr in out:
             print(f"{season}\t{file}\t{n}\t{long}\t{short}\t{abbr or ''}")
     if a.check:
+        for name in self_test():
+            print(f"make_names.py: the check of names is wrong about {name!r}")
+            return 1
+        bad = bad_names(rows, out)
+        for where, name, why in bad:
+            print(f"make_names.py: {where}: {name!r} is {why}")
+        if bad:
+            return 1
         print(f"make_names.py: {len(out)} names from {len(rows)} rows")
     if a.out:
         lines = [f"#bosman-names\t{FORMAT}\t{len(out)}", "season\tfile\tn\tlong\tshort\tabbr"]
