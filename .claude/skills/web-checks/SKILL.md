@@ -6,8 +6,8 @@ description: Which checks to run for a change to the browser page and server (we
 # Checks of the page (web/)
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
-goes into one), these: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
+ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, storagequestion-check.mjs, whatsnew-check.mjs, settings-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -18,6 +18,8 @@ lines and the last line ("… check: all ok").
 |---|---|---|
 | `npm ci` then `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
+| setsync-check.cjs | ~40 s | datasets.js createSetSync: a tab closed before a data set is stored, a set changed on two devices |
+| vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
 | ownclub-check.mjs | ~1 min | Create club (ownclub.js, clubgen.js, dataset.js's take over), its early access |

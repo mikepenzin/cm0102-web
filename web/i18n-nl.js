@@ -1846,4 +1846,13 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Wacht op stap 2: je uitnodiging verstuurd (Kopiëren of Delen).",
   "Waits for step 1: your friend's code.": "Wacht op stap 1: de code van je vriend.",
   "Waits for step 2: Join from the PC game.": "Wacht op stap 2: Meedoen vanuit het pc-spel.",
+  "The version before it is still in this browser.": "De versie daarvoor staat nog in deze browser.",
+  "NOT saved in this browser": "NIET opgeslagen in deze browser",
+  "Download the save now: it is only in this tab, and is lost when the tab closes or loads again.": "Download de save nu: hij staat alleen in dit tabblad en gaat verloren als het tabblad sluit of opnieuw laadt.",
+  "The browser's storage did not take it.": "De opslag van de browser nam hem niet aan.",
+  "The disk, or the room the browser gives this site, is full.": "De schijf, of de ruimte die de browser deze site geeft, is vol.",
+  "The browser refuses to keep data for this site: a setting that blocks it, or a private window.": "De browser weigert gegevens van deze site te bewaren: een instelling die ze blokkeert, of een privévenster.",
+  "In Cloud Saves: it comes back at the next start.": "In Cloudsaves: hij komt terug bij de volgende start.",
+  "Not in Cloud Saves yet.": "Nog niet in Cloudsaves.",
+  "Make room": "Ruimte maken",
 };

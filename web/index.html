@@ -291,6 +291,12 @@
   #draw select { width: 100%; margin: 4px 0 8px; }
   /* The move card (loader.js, moveStep): at the top, in the middle. */
   .move-card { left: 50%; top: 16px; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); max-width: none; z-index: 7; }
+  /* A save this browser did not keep (notkept.js): over the other cards and the tour, never held back by them. */
+  .notkept-card { z-index: 9; border-color: var(--bad); }
+  .notkept #tour { display: none; }
+  .notkept-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: min(200px, 30vh); overflow-y: auto; }
+  .notkept-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 0; }
+  .notkept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; } .notkept-list button { flex: none; }
 
   /* The boxes over the game: start, progress, errors. */
   #overlay { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px;
@@ -1249,6 +1255,7 @@
     </div>
     <div id="draw-card" class="consent-card draw-card" role="dialog" aria-live="polite" hidden></div>
     <div id="move-card" class="consent-card move-card" role="dialog" aria-live="polite" hidden></div>
+    <div id="notkept-card" class="consent-card move-card notkept-card" role="alertdialog" aria-live="assertive" aria-labelledby="notkept-card" hidden></div>
     <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
       <p><b id="stats-notice-title" data-t>Usage statistics and your account</b> <span id="stats-notice-text"></span></p>
       <div class="row"><button id="stats-notice-ok" data-t>OK</button>

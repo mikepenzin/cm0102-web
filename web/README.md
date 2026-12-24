@@ -310,6 +310,33 @@ version a save replaces go in the same round, when no other record (an older cop
 the vault to store a save it finds in memory, then reads the stored copy from the browser's storage. The vault check
 counts the Blobs made from memory: none is larger than 4 MB, for the store or for the upload.
 
+**The version before stays until the new one is stored (`vault.js` persist; reviews C292, C293).** The game saves over a
+file by deleting it: first with Save Safely off, after the new file is written with it on. The vault's round once removed
+the old save's record as soon as no file had it, while it left the new file for a later round (not 1.5 s old, still open,
+changed while it was stored, no room): for about 2 seconds after most saves the browser held neither, and a tab that
+closed then lost the save (since the first vault, 11 November 2026). Now the record of a name goes only when no file has
+the name and the game is not in a save (`_rt_web_saving`); the new version's record takes its place in one write, once
+all its parts are in. The parts of a version that is not finished are named by no record, and go at the next round or the
+next start. A save the player deletes goes at the next round as before, also when the engine stopped in the middle of a
+save (`dropped`). With older copies on, the records of the renamed files move together in one transaction: one at a time,
+the first save after a start wrote the save's record over the newest older copy's. A page that closes or is hidden starts
+one more round; whether it ends or not, the storage has one whole version.
+Where the storage has no room for both versions, the old one stays, the new one is tried again at every round, and the
+page says so in a card (`notkept.js`, loader.js drawNotKept): the save is only in this tab, a Download, whether the version
+before it is still in this browser, and **Make room**, which opens Saved games (the sizes, and Delete). The browser asks
+before the tab is left; once it is stored the page says so. With Cloud Saves the new version goes up from the tab's
+memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
+planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
+changed here and went up over the newer game in the cloud. Where that start still has no room for both,
+the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). A save
+played on from the older one (no connection at the start) is kept beside the cloud's, as "… (other device)" (C295). A save
+that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
+after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab is hidden: at every round, a full disk was written about 45 GB an hour
+(C296). Taking the old one out first, held in memory, was tried: on
+a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
+they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
+and WebKit in `.github/workflows/vault-browsers.yml`.
+
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
 transaction commits, and the commit can still fail: a full disk, or the room the browser gives the site
 (QuotaExceededError). The vault once took the request's success as stored and dropped the save from memory; after a
@@ -357,7 +384,8 @@ own: every write of the storage (the vault's round, the user folder's sync, stor
 who holds the lock (`navigator.locks.query`, stillMine) and stops the tab when it is not this one.
 
 The browser may delete the saves by itself, without asking: when the disk runs low (unless it agreed to keep the
-site's storage, `navigator.storage.persist`), when browsing data is cleared, when a private window closes, and in
+site's storage, `navigator.storage.persist`, see `keepAsk` in `saves.js`: Firefox asks the player, so it is asked with the first save
+of a visit and not over the game in full screen, the others at the start, which never waits more than two seconds for an answer), when browsing data is cleared, when a private window closes, and in
 Safari after 7 days without a visit unless the page is on the home screen. Saved games and Help say so
 (`storageWarning`, `saves.js`), with the advice to download the saves to keep or to use Cloud Saves.
 
@@ -698,7 +726,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   device (the picture size, the window).
 - A save changed on two devices since they last synced: when the one in this browser is the newer (its time against
   the time the cloud's was saved), it goes up over the cloud's and nothing comes down; the store keeps the cloud's
-  earlier versions (the bucket's snapshots). When the cloud's is the newer, both are kept, nothing is lost: the other
+  earlier versions (the bucket's snapshots). Of a data set both are kept, whichever is the later (`datasets.js` keepBoth). When the cloud's is the newer, both are kept, nothing is lost: the other
   device's version as "<name> (other device).sav", in both places. A player asked for it (21 November 2026): "if the
   browser's version is newer than the cloud's, use it and update the cloud".
 - A cloud copy that this device sent itself is not a change made elsewhere. An upload can go through after its tab
@@ -1304,6 +1332,16 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 - **Delete**; with Cloud Saves, a Cloud column and Remove, as for the saves.
 - With Cloud Saves, the data sets go to the cloud too (zips in Tigris, `CM_CLOUD_MAX_SETS`, 5 by default, 48 MB each
   at most) and come to the other devices once their game is up; a data set changed on two devices is kept twice.
+  A set's files reach the browser's storage one by one, a little after they are written, and not at all with no room. A
+  tab closed before that left the version before, or a mix of both, while the sync's state named the new one: the next
+  start sent the old set over the newer one in the cloud, or took the mix for the cloud's own. Now the state marks a set
+  until all its files are stored (`unstored`, `datasets.js`), with the times of the files of the version
+  last stored whole and of those that were not, before a file of it is stored and before the cloud is asked. The next start looks at the files here against it (`lookOf`): the version before, or a mix, comes from
+  the cloud again; a set edited since is kept beside the cloud's; a version that never reached the cloud leaves an ordinary set.
+  No clock is compared, so another device's may be wrong. A set changed on two devices is kept twice whichever is the later,
+  unless the two are the same byte for byte: the cloud's version is first safe under "<name> (other device)", stored here or
+  up there, and only then the one here goes up, over that very version (a newer one is a conflict, for the next sync).
+  Check: `test/setsync-check.cjs`.
 
 Players are added to data sets in the game's own layout (format 1: the game's data and copies of it) and in the Update
 Team's (format 2: every Update Team data set of the Library, and its 3.9.60 and 3.9.65 originals): there a new person
@@ -2746,6 +2784,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at
   once, or after the first try's body broke: read into memory, no unhandled rejection), the Saved games panel, a second
   start from the browser's cache. Needs Playwright.
+- `NODE_PATH=$(npm root -g) node web/test/setsync-check.cjs`: the data sets' cloud sync over the browser's real storage: a tab
+  closed before the files are stored, no room, half of the files stored, no connection; the newer one is never lost.
+- `NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs`: the version before of a save stays in the storage until the
+  new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
+- `NODE_PATH=$(npm root -g) node web/test/vault-warn-check.mjs`: the card of a save that found no room: its text, Download,
+  Make room, Close, and the browser's question before the tab is left.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of

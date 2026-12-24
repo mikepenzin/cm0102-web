@@ -1846,4 +1846,13 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Venter på steg 2: invitasjonen din sendt (Kopier eller Del).",
   "Waits for step 1: your friend's code.": "Venter på steg 1: koden til vennen din.",
   "Waits for step 2: Join from the PC game.": "Venter på steg 2: Bli med fra PC-spillet.",
+  "The version before it is still in this browser.": "Versjonen før den er fortsatt i denne nettleseren.",
+  "NOT saved in this browser": "IKKE lagret i denne nettleseren",
+  "Download the save now: it is only in this tab, and is lost when the tab closes or loads again.": "Last ned lagringen nå: den er bare i denne fanen og går tapt når fanen lukkes eller lastes på nytt.",
+  "The browser's storage did not take it.": "Nettleserens lagringsplass tok ikke imot den.",
+  "The disk, or the room the browser gives this site, is full.": "Disken, eller plassen nettleseren gir dette nettstedet, er full.",
+  "The browser refuses to keep data for this site: a setting that blocks it, or a private window.": "Nettleseren nekter å lagre data for dette nettstedet: en innstilling som blokkerer dem, eller et privat vindu.",
+  "In Cloud Saves: it comes back at the next start.": "I Skylagring: den kommer tilbake ved neste start.",
+  "Not in Cloud Saves yet.": "Ikke i Skylagring ennå.",
+  "Make room": "Frigjør plass",
 };

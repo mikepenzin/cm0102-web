@@ -417,13 +417,24 @@ export async function readBlob(FS, path) { return vaultRef ? vaultRef.blob(path)
 // A save the game has just written (in memory, not yet in the vault): the vault stores it now, and the reader then
 // takes the stored copy. The cloud upload once read it at once, while the vault was storing it: a Blob of the whole
 // file made from memory, a third copy of the save in the tab beside the file and the vault's (an iPhone closed the tab
-// after a save, 21 November 2026). Without the vault, or when the store fails, the reader takes it from memory as before.
+// after a save, 21 November 2026). Without the vault, or when the store fails, the reader takes it from memory as before;
+// then gives { size, mtime } of the version before, when the storage still has that one (vault.js older), else null.
 export async function storedFirst(FS, path) {
-  if (!vaultRef?.active) return;
+  if (!vaultRef?.active) return null;
   let node = null;
-  try { node = FS.lookupPath(path).node; } catch { return; }
-  if (isAway(node)) return;
+  try { node = FS.lookupPath(path).node; } catch { return null; }
+  if (isAway(node)) return null;
   try { await vaultRef.persist({ force: true }); } catch { /* it stays in memory: read from there */ }
+  return (await vaultRef.older?.(path).catch(() => null)) ?? null;
+}
+
+// Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
+export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
+// A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
+export async function dropSave(FS, path) {
+  FS.unlink(path);
+  vaultRef?.dropped?.(path);
+  if (vaultRef?.active) await vaultRef.persist().catch(() => {});
 }
 
 export function readBlobNow(FS, path) {
@@ -469,7 +480,7 @@ const saveLink = (blob, name) => {
 
 // The first byte is read before the link is made: a save the browser can no longer read (vault.js, unreadable) says so
 // here, rather than giving the player an empty or broken file.
-async function download(FS, f) {
+export async function download(FS, f) {
   const blob = await readBlob(FS, f.path);
   await blob.slice(0, 1).arrayBuffer();
   saveLink(new Blob([blob], { type: 'application/octet-stream' }), f.name);
@@ -482,6 +493,38 @@ const unreadableSaves = () => (lostRef?.unreadable?.() ?? []).filter((x) => /^\/
 
 const CLOUD = { cloud: { key: 'In the cloud' }, up: { key: 'Saving…' }, later: { key: 'Goes up soon' }, here: { key: 'Only here' },
   waiting: { key: 'Not yet' }, big: { key: 'Too large for the cloud' } };
+
+// The browser's promise to keep the site's storage (saves and game files) when the disk runs low. Most browsers decide by
+// themselves and are asked at the start. asks: Firefox puts the question to the player, and says nothing until they answer:
+// so it comes with the first save of the visit, and not over a game in full screen (inFull; onLeave(f): f once, when the
+// player leaves it). The start never waits longer than ms. onAnswer(kept): an answer after start() gave its own.
+const PROMISED = 'kept', NOT_PROMISED = 'may be cleared when the disk is nearly full';
+export function keepAsk({ storage = globalThis.navigator?.storage, asks = false, ms = 2000, inFull = () => false, onLeave = () => {}, onAnswer = () => {} } = {}) {
+  let kept = 'unknown', asked = false, begun = false;
+  const answer = (yes) => { kept = yes ? PROMISED : NOT_PROMISED; if (begun) onAnswer(kept); };
+  const ask = async () => { try { answer(await storage.persist()); } catch { /* as it was */ } };
+  const read = async () => {
+    try {
+      if (!storage?.persist) return;
+      const had = await storage.persisted();
+      if (had || asks) answer(had); else await ask();
+    } catch { /* unknown */ }
+  };
+  return {
+    // 'kept', 'may be cleared when the disk is nearly full' or 'unknown'.
+    async start() {
+      await Promise.race([read(), new Promise((r) => { setTimeout(r, ms); })]);
+      begun = true;
+      return kept;
+    },
+    // A save of the player's has reached the storage.
+    saved() {
+      if (!asks || asked || !storage?.persist || kept === PROMISED) return;
+      asked = true;
+      if (inFull()) onLeave(ask); else void ask();
+    },
+  };
+}
 
 // What the browser may do to the saves on its own. kept: the answer of navigator.storage.persist (loader.js): 'kept'
 // when the browser agreed to keep the site's storage when the disk runs low. It still deletes it when the player
@@ -750,6 +793,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       try {
         if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         FS.unlink(f.path);
+        vaultRef?.dropped?.(f.path);                           // it goes, whatever the game is doing (vault.js)
         for (const c of copies) { try { FS.unlink(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
         sync();
         say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : { key: '{name} is deleted.', vars: { name: f.name } });

@@ -1846,4 +1846,13 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Venter på trin 2: din invitation sendt (Kopiér eller Del).",
   "Waits for step 1: your friend's code.": "Venter på trin 1: din vens kode.",
   "Waits for step 2: Join from the PC game.": "Venter på trin 2: Vær med fra pc-spillet.",
+  "The version before it is still in this browser.": "Versionen før den er stadig i denne browser.",
+  "NOT saved in this browser": "IKKE gemt i denne browser",
+  "Download the save now: it is only in this tab, and is lost when the tab closes or loads again.": "Hent det gemte spil nu: det er kun i denne fane og går tabt, når fanen lukkes eller genindlæses.",
+  "The browser's storage did not take it.": "Browserens lager tog ikke imod det.",
+  "The disk, or the room the browser gives this site, is full.": "Disken, eller den plads browseren giver dette websted, er fuld.",
+  "The browser refuses to keep data for this site: a setting that blocks it, or a private window.": "Browseren nægter at gemme data for dette websted: en indstilling, der blokerer dem, eller et privat vindue.",
+  "In Cloud Saves: it comes back at the next start.": "I Skylagring: det kommer tilbage ved næste start.",
+  "Not in Cloud Saves yet.": "Endnu ikke i Skylagring.",
+  "Make room": "Skab plads",
 };

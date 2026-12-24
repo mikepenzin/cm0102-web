@@ -1846,4 +1846,13 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "En attente de l’étape 2 : votre invitation envoyée (Copier ou Partager).",
   "Waits for step 1: your friend's code.": "En attente de l’étape 1 : le code de votre ami.",
   "Waits for step 2: Join from the PC game.": "En attente de l’étape 2 : Rejoindre depuis le jeu PC.",
+  "The version before it is still in this browser.": "La version précédente est toujours dans ce navigateur.",
+  "NOT saved in this browser": "PAS enregistré dans ce navigateur",
+  "Download the save now: it is only in this tab, and is lost when the tab closes or loads again.": "Téléchargez la sauvegarde maintenant : elle n'est que dans cet onglet et sera perdue s'il se ferme ou se recharge.",
+  "The browser's storage did not take it.": "Le stockage du navigateur ne l'a pas acceptée.",
+  "The disk, or the room the browser gives this site, is full.": "Le disque, ou la place que le navigateur donne à ce site, est plein.",
+  "The browser refuses to keep data for this site: a setting that blocks it, or a private window.": "Le navigateur refuse de garder des données pour ce site : un réglage qui les bloque, ou une fenêtre privée.",
+  "In Cloud Saves: it comes back at the next start.": "Dans Sauvegardes Cloud : elle revient au prochain démarrage.",
+  "Not in Cloud Saves yet.": "Pas encore dans Sauvegardes Cloud.",
+  "Make room": "Libérer de la place",
 };

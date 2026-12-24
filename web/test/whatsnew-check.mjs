@@ -137,8 +137,9 @@ try {
       /Game update/.test(before.text) && /Off means the original game\./.test(before.text) && /Fixed/.test(before.text) && /4th column/.test(before.text), before.text.slice(0, 200));
     // The online play note (news.js 2026-12-18): from its day, the note under its own heading and the Open Online button.
     if (new Date().toISOString().slice(0, 10) >= '2026-12-18') {
-      const on = await p.evaluate(() => ({ head: document.querySelector('.wn-part-note h3')?.textContent, btn: document.querySelector('.wn-part-note .wn-show')?.dataset.where,
-        label: document.querySelector('.wn-part-note .wn-show')?.textContent, fixed: document.querySelectorAll('.wn-fixed li').length }));
+      // Found by its heading: from 24 December the Christmas note stands above it.
+      const on = await p.evaluate(() => { const note = [...document.querySelectorAll('.wn-part-note')].find((s) => s.querySelector('h3')?.textContent === 'Online play'), btn = note?.querySelector('.wn-show');
+        return { head: note?.querySelector('h3').textContent, btn: btn?.dataset.where, label: btn?.textContent, fixed: document.querySelectorAll('.wn-fixed li').length }; });
       check('returning: the online play note, its Open Online button, and its fixed lines', on.head === 'Online play' && on.btn === 'online' && on.label === 'Open Online' && on.fixed >= 9, JSON.stringify(on));
     }
     check('returning: the coming features with their days, and Become a Club Legend', /Coming soon/.test(before.text) && /Become a Club Legend/.test(before.text));

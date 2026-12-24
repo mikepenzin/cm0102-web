@@ -7,11 +7,11 @@
 // has the messages and the small helpers.
 import { openModal } from './modal.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, download as downloadSave, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, keepAsk, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
+import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
@@ -33,6 +33,7 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
+import { keptHtml, whyNot } from './notkept.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
@@ -636,7 +637,7 @@ function savesTabKeys(e) {
 }
 addEventListener('keydown', savesTabKeys, true);
 guardKeys();
-guardLeave(() => (running || storing) && !leaving);
+guardLeave(() => (running || storing || notKept().length) && !leaving);
 const canvas = $('canvas');
 const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), canvas, chip: $('type-chip'), isTouch: TOUCH });
 // The Right click button (touch devices): the next tap on the game is a click of the right button. A long press does
@@ -836,13 +837,15 @@ async function startCloud(FS, { replace, onStep }) {
   const came = jobs?.filter((j) => j.do === 'down' && !jobs.failed.includes(j.name)).length ?? 0;
   ledgerAccount(me.user.id, true);                       // the year ledger syncs with the account's (yearbook.js)
   if (jobs === null && !onStep?.signal?.aborted) toast(t('The cloud was not reached: the saves here are used, and go up later'), { kind: 'bad', ms: 7000 });
-  else if (jobs?.failed.length) toast(notYet(jobs.failed), { kind: 'bad', ms: 7000 });
+  else if (jobs?.failed.length) toast(notYet(jobs), { kind: 'bad', ms: 7000 });
   else if (came) toast(tn(came, { one: '{n} saved game came from the cloud', other: '{n} saved games came from the cloud' }));
   return jobs;
 }
 
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
-const notYet = (names) => (names.length === 1
+// One that the browser's storage did not take from the cloud says that instead.
+const notYet = ({ failed: names, notStored = [] }) => (notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+  : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',
     other: '{n} saves are not in the cloud yet: the cloud did not take them this time. They go up in a minute.' }));
@@ -857,7 +860,7 @@ function cloudAfterSave(quiet = false, force = false) {
   cloud.run({ replace: false, force }).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
     if (jobs === null) { if (!quiet) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 }); }
-    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs.failed), { kind: 'bad', ms: 6000 }); }
+    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs), { kind: 'bad', ms: 6000 }); }
     else if (jobs.some((j) => j.do !== 'down')) toast(t('Saved to the cloud'));
     else if (jobs.held?.length && !quiet && !heldSaid) {
       heldSaid = true;
@@ -1199,16 +1202,12 @@ async function pruneCache(cache, files) {
   for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
 }
 
-// Asks the browser to keep this site's storage (saves and game files) when the disk runs low.
-async function keepStorage() {
-  try {
-    if (!navigator.storage?.persist) return 'unknown';
-    if (await navigator.storage.persisted() || await navigator.storage.persist()) return 'kept';
-    return 'may be cleared when the disk is nearly full';
-  } catch {
-    return 'unknown';
-  }
-}
+// The browser's promise to keep the storage (saves.js keepAsk), and what Help and Saved games say of it.
+const inFullScreen = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+const storagePromise = keepAsk({ asks: isFirefox(), inFull: inFullScreen,
+  onLeave: (f) => { document.addEventListener('fullscreenchange', function left() { if (inFullScreen()) return; document.removeEventListener('fullscreenchange', left); f(); }); },
+  onAnswer: (kept) => { log(`page: browser storage ${kept}, answered later`); setStorageKept(kept); drawStorageLine(); $('saves-risk').textContent = storageWarning(Boolean(cloud), t); } });
+const drawStorageLine = () => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; };
 
 // Every listed file, from the cache or the server, read as a stream so the bar moves inside the large ones
 // (language.ldb is 195 MB). counts.cached and counts.fetched get the bytes of each kind.
@@ -1564,21 +1563,62 @@ function checkSpace() {
   }).catch(() => {});
 }
 
+// The saves that the storage did not take: a card names them, each with its Download, until a round stores them. The
+// version before each stays in the storage (vault.js persist). Close hides the card until a newer version fails.
+let notKeptWhy = null, notKeptClosed = '';             // why the last round failed (notkept.js whyNot), or null
+const notKept = () => (notKeptWhy && vault?.active ? listSaves(window.Module.FS).saves.filter((f) => !vault.stores(f.path)).map((f) => ({ name: f.name,
+  path: f.path, at: +f.mtime, why: notKeptWhy, older: vault.hasOlder(f.path), cloud: cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null })) : []);
+const notKeptKey = (rows) => rows.map((r) => `${r.name}:${r.at}`).join('|');
+function drawNotKept() {
+  const rows = notKept(), card = $('notkept-card'), on = rows.length > 0 && notKeptClosed !== notKeptKey(rows);
+  const html = on ? `${keptHtml(rows, { t, esc })}<div class="row">${notKeptWhy !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
+  if (card.dataset.html !== html) { card.dataset.html = html; card.innerHTML = html; }      // a round every 2 s: only a change
+  card.hidden = !on;
+  document.body.classList.toggle('notkept', on);         // the tour waits (index.html .notkept)
+  return rows.length > 0;
+}
+onLanguage(drawNotKept);
+document.addEventListener('click', (e) => {
+  const el = e.target instanceof Element ? e.target : null;
+  if (el?.closest('[data-notkept-close]')) { notKeptClosed = notKeptKey(notKept()); drawNotKept(); return; }
+  if (el?.closest('[data-notkept-room]')) { $('saves-open').click(); return; }      // what the saves take, each with its Delete
+  const name = el?.closest('[data-notkept-download]')?.dataset.notkeptDownload;
+  if (name) downloadSave(window.Module.FS, { name, path: `${SAVE_DIR}/${name}` }).catch((err) => {
+    log(`page: the download of a save that was not stored failed: ${err?.message ?? err}`);
+    toast(t('Not downloaded: {why}', { why: err?.key ? t(err.key, err.vars) : err?.message ?? String(err) }), { kind: 'bad' });
+  });
+});
+
 // One round of the vault (vault.persist). A save it could not store stays in this tab's memory and is tried again at
-// the next round; the player is told once, until a round works again: the next visit would not have that save.
+// the next round; the player is told until a round works again: the next visit would not have that save.
 let vaultFailing = false;
+// "Saved in this browser", once every save is in the storage: with the vault a round after the watcher saw the save, and
+// not at all while the card names one (review C297).
+let saidSaved = true;
+function saySaved() {
+  if (saidSaved || (vault?.active && listSaves(window.Module.FS).saves.some((f) => !vault.stores(f.path)))) return;
+  saidSaved = true;
+  toast(t('Saved in this browser'));
+  if (!cloud) cloudHintOnce();
+  storagePromise.saved();
+}
 async function vaultRound(options) {
   if (!(await stillMine())) { stopHere(false); return undefined; }
   return vault.persist(options).then(() => {
-    if (!vaultFailing) return;
+    notKeptWhy = null;
+    drawNotKept();
+    if (!vaultFailing) { saySaved(); return; }
     vaultFailing = false;
+    saidSaved = true;                                  // the line below says it
     log('page: the vault stores again');
     toast(t('Your saves are in this browser\'s storage again'));
   }, (e) => {
     log(`page: the vault: ${e?.name ?? 'Error'}: ${e?.message ?? e}`);
+    notKeptWhy = whyNot(e);
+    const told = drawNotKept();                        // a save: the card says so, with its download
     if (vaultFailing) return;
     vaultFailing = true;
-    toast(/Quota/i.test(e?.name ?? '')
+    if (!told) toast(/Quota/i.test(e?.name ?? '')
       ? t('A save did not reach this browser\'s storage: the disk, or the room the browser gives this site, is full. It stays in this tab: keep the tab open and Download the save.')
       : t('A save did not reach this browser\'s storage. It stays in this tab: keep the tab open and Download the save.'), { kind: 'bad', ms: 15000 });
   });
@@ -2238,7 +2278,7 @@ function runEngine(files, info) {
         if (vault?.active) vaultRound();
         const now = savesSignature(FS);
         if (now !== lastSaves && now === seen) {
-          if (now.length >= lastSaves.length) { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); }
+          if (now.length >= lastSaves.length) { saidSaved = false; saySaved(); }
           checkSpace();
           lastSaves = now;
           sync();
@@ -2963,7 +3003,7 @@ async function start() {
   await moveStep(info);
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
-  const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);
+  const [have, kept] = await Promise.all([cachedBytes(cache, info.files), storagePromise.start()]);
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
   // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
@@ -2972,8 +3012,8 @@ async function start() {
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });
-  $('help-storage').textContent = ` ${storageWarning(false, t)}`;
-  onLanguage(() => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; });
+  drawStorageLine();
+  onLanguage(drawStorageLine);
   const toGet = info.totalBytes - have;
   const hintItem = () => (iphoneHint
     ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
