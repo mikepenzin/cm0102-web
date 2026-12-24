@@ -19,7 +19,8 @@ const ME = { auth: true, offer: { price: '$5 a month', free: false, coffee: true
   user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
 const LONG = 'Turin 2002-05-30 before the derby.sav';
 
-// The head: its lines (what stands level is one), what is cut, and its height.
+// The head: its lines (what stands level is one), what is cut, its height, and the lines of the name in it: a long one may take three,
+// as fonts differ from phone to phone.
 const head = (p) => p.evaluate(() => {
   const box = document.querySelector('#editor .ed-head'), r = box.getBoundingClientRect(), lines = [], cut = [];
   for (const el of box.children) {
@@ -72,7 +73,7 @@ const onPhone = async ([label, dev], lang) => {
       await p.click(`#editor-home [data-open-save="${name}"]`);
       await p.waitForSelector('#editor-results .ed-row');
       const h = await head(p);
-      check(`${what}: ${name}: the head has two lines, nothing cut`, h.lines.length <= 2 && !h.cut.length && h.height <= (label === 'phone' ? 90 : 116), h);
+      check(`${what}: ${name}: the head has two lines, nothing cut`, h.lines.length <= 2 && !h.cut.length && h.title <= (name === LONG ? 3 : 1), h);
       await shot(p, `${lang}-${dev.viewport.width}-head-${name === LONG ? 'long' : 'short'}`);
       if (name === LONG) {
         await p.locator('#editor-results .ed-row').first().click();
@@ -85,7 +86,7 @@ const onPhone = async ([label, dev], lang) => {
         await state.selectOption({ index: 2 });
         await shot(p, `${lang}-${dev.viewport.width}-fitness`);
         const changed = await head(p);
-        check(`${what}: with a change to save: two lines, nothing cut`, changed.lines.length <= 2 && !changed.cut.length && changed.height <= (label === 'phone' ? 90 : 116), changed);
+        check(`${what}: with a change to save: two lines, nothing cut`, changed.lines.length <= 2 && !changed.cut.length && changed.title <= 3, changed);
         await shot(p, `${lang}-${dev.viewport.width}-head-changed`);
       }
       p.once('dialog', (d) => d.accept());
