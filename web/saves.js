@@ -218,6 +218,21 @@ export function ownerOfAuto(name) {
   return m ? `${m[1]}.sav` : null;
 }
 
+// Which of them the game's Auto Save wrote: the page notes each as the game logs it (auto_save.c), with its size and time.
+// A player may have given a save of their own such a name, or saved over the game's: that one is a save like any other.
+const AUTO_MARKS = `${SAVE_DIR}/.auto-saves.json`;
+const AUTO_LINE = /^recomp: auto save: (?:.*[\\/])?([^\\/]+ \(auto\)\.sav) saved$/i;
+const autoMarks = (FS) => { try { return JSON.parse(FS.readFile(AUTO_MARKS, { encoding: 'utf8' })) ?? {}; } catch { return {}; } };
+export const isAutoLine = (line) => AUTO_LINE.test(line);
+export function noteAutoSave(FS, line) {
+  const name = AUTO_LINE.exec(line)?.[1]?.toLowerCase(), { saves } = listSaves(FS), f = saves.find((x) => x.name.toLowerCase() === name);
+  if (!f) return false;
+  const old = autoMarks(FS), marks = Object.fromEntries(saves.filter((x) => old[x.name]).map((x) => [x.name, old[x.name]]));
+  FS.writeFile(AUTO_MARKS, JSON.stringify({ ...marks, [f.name]: `${f.size}:${+f.mtime}` }));
+  return true;
+}
+export const madeByAuto = (FS, f) => ownerOfAuto(f.name) !== null && autoMarks(FS)[f.name] === `${f.size}:${+f.mtime}`;
+
 // What Saved games says under such a file: whether it is newer than the player's own save, which a player looks for
 // after a crash. own: that save of the folder, or undefined.
 export function autoNote(f, own) {
@@ -644,8 +659,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     };
     // A file of the game's Auto Save: what it is, and whether it is the newer one.
     const auto = (f) => {
+      if (!madeByAuto(FS, f)) return '';
       const owner = ownerOfAuto(f.name);
-      if (!owner) return '';
       const own = shown.saves.find((x) => x.name.toLowerCase() === owner.toLowerCase()), note = autoNote(f, own);
       return `<div class="small${note.newer ? ' auto-newer' : ''}">${esc(tx({ key: note.key, vars: { name: own?.name, when: own?.mtime.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) } }))}</div>`;
     };

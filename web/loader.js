@@ -9,7 +9,7 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, isAutoLine, listSaves, mountSavesPanel, noteAutoSave, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -224,6 +224,7 @@ let snowBusy = () => {};
 function log(text) {
   progress?.line(String(text));
   if (OPEN_FOLDER.test(String(text))) setTimeout(openFolderPressed);   // after the engine's own turn
+  if (isAutoLine(String(text))) setTimeout(() => { if (window.Module?.FS && noteAutoSave(window.Module.FS, String(text))) sync(); });
   const stage = /^recomp: progress: (.+)$/.exec(String(text));
   if (!stage) { keepLine(text); return; }
   // A progress line: the visit mark's step and its log tail in one write (lastvisit.js batch), so a sudden stop's report

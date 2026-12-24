@@ -384,22 +384,26 @@ try {
     await s.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake);
     if (await s.locator('#go').isVisible().catch(() => false)) await s.tap('#go');
     await s.waitForFunction(() => window.__fake, null, { timeout: 30000 });
-    const list = (own, auto) => s.evaluate(([own, auto]) => {
+    const list = (own, auto, wrote = true) => s.evaluate(async ([own, auto, wrote]) => {
       const { FS } = window.Module;
       for (const [name, at] of [['Leeds.sav', own], ['Leeds (auto).sav', auto]]) { FS.writeFile(`/user/${name}`, new Uint8Array(1 << 20)); FS.utime(`/user/${name}`, new Date(at), new Date(at)); }
+      if (wrote) window.Module.printErr('recomp: auto save: C:\\user\\Leeds (auto).sav saved');
+      await new Promise((r) => setTimeout(r, 50));
       document.getElementById('saves-close').click();
       document.getElementById('saves-open').click();
-      const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes('Leeds (auto).sav')), note = row?.querySelector('td .small');
+      const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes('Leeds (auto).sav')), note = row?.querySelector('td:first-child .small');
       return { note: note?.textContent, newer: note?.classList.contains('auto-newer'),
         names: [...document.querySelectorAll('#saves-list td:first-child')].map((c) => c.firstChild.textContent).filter((n) => n.startsWith('Leeds')).join(),
         wide: document.querySelector('#saves-list').scrollWidth > document.querySelector('#saves-list').clientWidth + 1 };
-    }, [own, auto]);
+    }, [own, auto, wrote]);
     const later = await list('2026-12-20T18:05:00', '2026-12-22T21:40:00');
     check('Saved games: the Auto Save\'s file says that it is the newer one, and when the own save was made', later.note?.replace(/\s/g, ' ') === "Made by the game's Auto Save, after your own save Leeds.sav (Dec 20, 2026, 6:05 PM): this one is the newer."
       && later.newer && later.names === 'Leeds (auto).sav,Leeds.sav' && !later.wide, JSON.stringify(later));
     if (SHOTS) await shot(s, 'auto-save-phone');
     const earlier = await list('2026-12-22T21:40:00', '2026-12-20T18:05:00');
     check('Saved games: an older one says that the own save is newer', /before your own save Leeds\.sav \(Dec 22, 2026, 9:40 PM\): that one is the newer\.$/.test(earlier.note.replace(/\s/g, ' ')) && !earlier.newer, JSON.stringify(earlier));
+    const named = await list('2026-12-22T21:40:00', '2026-12-21T10:00:00', false);
+    check('Saved games: a save that the player named so is not called the Auto Save\'s', named.names.includes('Leeds (auto).sav') && !named.note, JSON.stringify(named));
     await hand.close();
   }
   check('no page errors', errors.length === 0, errors.join('; '));
