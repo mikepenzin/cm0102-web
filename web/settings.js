@@ -114,7 +114,7 @@ const GROUPS = () => [
   [t('Rules of a new game'), [
     // Every person of the database, also of the countries not chosen (src/recomp_rt/win/load_all.c). Everyone has it in the
     // game's Options box, Rules tab, so no early access. It stays with the device: such a game asks more of it.
-    ['load_all_players', t('Load every player'), t("Also those of the countries you don't choose; larger saves; a new game takes it and keeps it")],
+    ['load_all_players', t('Load every player'), t("Also those of the countries you don't choose; larger saves, and a phone may not have the memory; a new game takes it and keeps it")],
     // The bench and the substitutes used, over the counts of the competition; it only adds (src/recomp_rt/win/substitutes_rule.c).
     ['substitutes', t('Substitutes'), t("Only adds to a competition's own numbers, 7 in every competition; a new game takes it and keeps it"),
       [['off', t('Off')], ['7', t('7 on the bench')], ['9_5', t('9 on the bench, 5 used')], ['9_5_not_england', t('9 and 5, not in England')], ['england', t('9 and 5 in England')], ['brazil', t('9 on the bench in Brazil')], ['italy', t('9 and 5 in Italy')], ['french_finals', t('9 and 5 in the French finals')], ['libertadores', t('9 in the Copa Libertadores')]], 'substitutes'],

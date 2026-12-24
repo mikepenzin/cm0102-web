@@ -83,7 +83,7 @@ try {
   // Load every player: the game's own rule, for everyone; a player who misses one finds it from Help.
   const everyone = '#settings-game select[data-option="load_all_players"]';
   check('Load every player: a rule of a new game, off, open to everyone', await p.locator(everyone).count() === 1 && await p.$eval(everyone, (s) => s.value) === 'off'
-    && /Rules of a new game ?Load every player OnOff ?Also those of the countries you don't choose/.test(game.replace(/\s+/g, ' ')), game.replace(/\s+/g, ' ').slice(-400));
+    && /Rules of a new game ?Load every player OnOff ?Also those of the countries you don't choose; larger saves, and a phone may not have the memory;/.test(game.replace(/\s+/g, ' ')), game.replace(/\s+/g, ' ').slice(-400));
   await p.click('#account-close');
   await p.click('#help-open');
   const missing = await p.textContent('#help');
