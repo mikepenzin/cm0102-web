@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The difference to claude/squad-planner, on which it stands.
 
-**Verdict:** at e6c60372: not yet, C339 (P3, one rule of the CSS). At 8d93f055 there was no finding.
+**Verdict:** ready to merge at 9124deba: C339 is Fixed, no finding open, CI green (all seven groups).
 
 **Read:** the whole diff and web/unavailable.js; the original's words for the time left (0x7e5780 to 0x7e5949: the same limits, 1, 6, 9, 14, 28, 40, 365 and 450 days, and the same sums), and the addresses named in the review of the planner.
 
@@ -48,3 +48,7 @@ It writes nothing.
 ### Fix agent answer
 
 Taken, in 9124deba (on e6c60372, nothing else in it): `[role="tab"][data-label] > span, #online .tabs [role="tab"]::before`, no `:has()`. First the test: tabs-check now also opens Portuguese and German, on a laptop and a phone, with every rule that has `:has()` in its selector taken out of the page, as those browsers do. It failed in Portuguese on both (all four of Online's names) and passes with the fix; the 24 visits are ok. I did not run the real Firefox 115; tabs-check can run in it once claude/angular-saving is in.
+
+### Reviewer verdict (24 December 2026): Fixed (9124deba)
+
+Run in the real Firefox 115: the ten languages pass on a laptop and a phone (20 visits); with e6c60372's index.html in its place Portuguese fails on both. In Chromium tabs-check is all ok, the four visits without :has() with it. Nothing else is in the commit.
