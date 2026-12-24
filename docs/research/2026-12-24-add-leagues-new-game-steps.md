@@ -28,8 +28,8 @@ are not a load's:
 
 ## What a player of an added league misses in the first season
 
-A cup whose first day is before the career's date is not played that season, for example the Portuguese league cup from 2010 to 2015 in September. The Portuguese league cup
-of 2020 is not played either, though it starts in December: its clubs come from the league table of the day (`T1.1` in its form), and at the load there is none yet.
+A cup whose first day is before the career's date is not played that season, in September for example the Portuguese league cup
+from 2007 on, the Australian cup from 2014 on and the super cups of August. The Portuguese league cup of 2020 is not played either, though it starts in December: its clubs come from the league table of the day (`T1.1` in its form), and at the load there is none yet.
 
 ## Not covered
 
