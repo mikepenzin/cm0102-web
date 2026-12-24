@@ -8,6 +8,8 @@ import collections, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "save"))
 import savfile  # noqa: E402
 
+_i4 = lambda b, o: struct.unpack_from("<i", b, o)[0]
+
 
 class Save(savfile.Sav):
     def __contains__(self, name):
@@ -171,9 +173,41 @@ def countries(s):
     return out
 
 
-def cups_with_squads(s):
-    """The competitions whose clubs have registered players now (staff +0x6d = 2): the game registers squads for its first three
-    European cups only (0x85a9b0: the numbers at 0x9cf6e8, 0x9cf6f0 and 0x9cf6f8), not for the Conference League."""
-    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); i4 = lambda b, o: struct.unpack_from("<i", b, o)[0]
-    marked = collections.Counter(i4(staff, o + 0x39) for o in range(0, len(staff), 110) if staff[o + 0x6d] == 2)
-    return {i4(club, 581 * c + 0x1db) for c, n in marked.items() if n >= 11 and 0 <= c < len(club) // 581} - {-1}
+def rounds_with_squads(s):
+    """The (competition, entry round) of clubs whose players are registered now (staff +0x6d = 2; club +0x1db and +0x1df): the game
+    registers squads for its first three European cups only (0x85a9b0: the numbers at 0x9cf6e8, 0x9cf6f0 and 0x9cf6f8), not for the
+    Conference League, and the clubs of the qualifying weeks before those that go straight to the groups (C444)."""
+    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat"))
+    marked = collections.Counter(_i4(staff, o + 0x39) for o in range(0, len(staff), 110) if staff[o + 0x6d] == 2)
+    return {(_i4(club, 581 * c + 0x1db), club[581 * c + 0x1df]) for c, n in marked.items() if n >= 11 and 0 <= c < len(club) // 581 and _i4(club, 581 * c + 0x1db) >= 0}
+
+
+def lent(s):
+    """{club: its players who play for another club now}: such a man stands in both clubs' lists, and his +0x39 is the other club."""
+    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); out = {}
+    for c in range(len(club) // 581):
+        men = [_i4(club, 581 * c + o) for o in range(0xbf, 0x187, 4)]
+        men = [v for v in men if 0 <= v < len(staff) // 110 and _i4(staff, 110 * v + 0x61) >= 0 and _i4(staff, 110 * v + 0x39) not in (-1, c)]
+        if men: out[c] = men
+    return out
+
+
+def lost_loans(career, new):
+    """[(club, person)]: out on loan in the career, and no longer in his own club's list (C445)."""
+    now = lent(new)
+    return [(c, v) for c, men in lent(career).items() for v in men if v not in now.get(c, [])]
+
+
+def winners(s):
+    """The rows of past winners (26 bytes): a new game's save, and a career's, puts the last ones into the other file (0x539ae0)."""
+    b = bytes(s.get("club_comp_history.dat")) + bytes(s.get("nation_comp_history.dat"))
+    return [b[o:o + 26] for o in range(0, len(b), 26) if _i4(b, o + 4) >= 0]
+
+
+def lost_winners(donor, new, nations, ids):
+    """[(competition, year)] of these nations that the donor has, with a winner that the new save has (ids: its number there), and the
+    new save has not (C443)."""
+    comps = bytes(donor.get("club_comp.dat")); ours = {_i4(comps, o) for o in range(0, len(comps), 0x6b) if _i4(comps, o + 0x5d) in nations}
+    key = lambda r: (_i4(r, 4), struct.unpack_from("<H", r, 8)[0]); there = {key(r) for r in winners(new)}
+    at = lambda c: ids.get(c, -1) if isinstance(ids, dict) else ids[c] if 0 <= c < len(ids) else -1
+    return sorted({key(r) for r in winners(donor) if _i4(r, 4) in ours and at(_i4(r, 10)) >= 0} - there)

@@ -4,7 +4,7 @@ import os
 import re
 import struct
 import unittest
-from savio import RENAMED, Names, add_names, club_numbers, countries, cups_with_squads, renumber, same_people
+from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, rounds_with_squads, same_people
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
@@ -86,6 +86,36 @@ class People(unittest.TestCase):                                                
         clubs = bytearray(581 * 3)
         for c, cup in enumerate((326, 456, -1)): clubs[581 * c + 0x1db:581 * c + 0x1df] = struct.pack("<i", cup)
         staff = [person((k, 0, 0), (1, 1980), 1, 0, mark=2) for k in range(25)] + [person((k, 1, 0), (1, 1980), 1, 1) for k in range(25)]
-        self.assertEqual(cups_with_squads({"club.dat": bytes(clubs), **crew(*staff)}), {326})
+        self.assertEqual(rounds_with_squads({"club.dat": bytes(clubs), **crew(*staff)}), {(326, 0)})
+    def test_in_august_only_the_qualifying_rounds_are_registered(self):           # C444: club 1 goes straight to the groups and registers weeks later
+        clubs = bytearray(581 * 2)
+        for c, entry in enumerate((2, 1)): clubs[581 * c + 0x1db:581 * c + 0x1e0] = struct.pack("<ib", 326, entry)
+        staff = [person((k, 0, 0), (1, 1980), 1, 0, mark=2) for k in range(20)] + [person((k, 1, 0), (1, 1980), 1, 1) for k in range(25)]
+        self.assertEqual(rounds_with_squads({"club.dat": bytes(clubs), **crew(*staff)}), {(326, 2)})
+
+def squads(*lists):                                                               # club rows with these people in their lists
+    b = bytearray(b"\xff" * 581 * len(lists))
+    for c, men in enumerate(lists):
+        for k, v in enumerate(men): struct.pack_into("<i", b, 581 * c + 0xbf + 4 * k, v)
+    return bytes(b)
+
+class Loans(unittest.TestCase):                                                   # C445
+    STAFF = crew(person((1, 0, 0), (1, 1980), 1, 0), person((2, 0, 0), (1, 1980), 1, 1), person((3, 0, 0), (1, 1980), 1, 1, plays=False))["staff.dat"]
+    OLD = {"club.dat": squads([0, 1, 2], [1, 2]), "staff.dat": STAFF}             # player 1 belongs to club 0 and plays for club 1; 2 is a coach
+    def test_who_is_out_on_loan(self): self.assertEqual(lent(self.OLD), {0: [1]})
+    def test_a_club_that_lost_its_man(self):
+        self.assertEqual(lost_loans(self.OLD, {"club.dat": squads([0], [1, 2]), "staff.dat": self.STAFF}), [(0, 1)])
+        self.assertEqual(lost_loans(self.OLD, {"club.dat": squads([0, 1], [1, 2]), "staff.dat": self.STAFF}), [])
+
+class Winners(unittest.TestCase):                                                 # C443
+    row = staticmethod(lambda comp, year, club: struct.pack("<iih4i", 0, comp, year, club, -1, -1, -1))
+    def test_a_winner_that_the_new_save_lacks(self):
+        comps = bytearray(0x6b * 2); struct.pack_into("<i", comps, 0x5d, 9); struct.pack_into("<i", comps, 0x6b, 1); struct.pack_into("<i", comps, 0x6b + 0x5d, 9)
+        donor = {"club_comp.dat": bytes(comps), "club_comp_history.dat": self.row(0, 2000, 5), "nation_comp_history.dat": self.row(1, 1999, 6) + self.row(1, 1998, 7) + self.row(400, 1998, 3)}
+        new = {"club_comp_history.dat": self.row(0, 2000, 15), "nation_comp_history.dat": b""}
+        ids = {5: 15, 6: 16, 7: -1, 3: 13}                                        # club 7 is not in the career: its row is left out on purpose
+        self.assertEqual(lost_winners(donor, new, {9}, ids), [(1, 1999)])
+        new["nation_comp_history.dat"] = self.row(1, 1999, 16)
+        self.assertEqual(lost_winners(donor, new, {9}, ids), [])
 
 if __name__ == "__main__": unittest.main()

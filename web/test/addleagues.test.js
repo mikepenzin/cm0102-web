@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveFile, encodeRuns, tablesOf } from '../savedit.js';
-import { dateAgainst, careerAgainst, seasonAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies, selection } from '../addleagues.js';
+import { dateAgainst, careerAgainst, seasonAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, pastWinners, readAwards, readBodies, selection } from '../addleagues.js';
 
 // The end of discipline.dat (0x555dd0): the last body, which no nation has, then three counted lists of 20, 8 and 10 bytes a row.
 const TAIL = Buffer.concat([Buffer.alloc(6), Buffer.from([1, 0]), Buffer.alloc(20, 7), Buffer.from([2, 0]), Buffer.alloc(16, 8), Buffer.from([0, 0])]);
@@ -137,6 +137,12 @@ test('its clubs get the division and place of last season back, the clubs of the
     assert.deepEqual(r, was[i], 'and nothing else of the club');
   });
   assert.equal(korean, 10);
+});
+
+test('the last past winners of a second game stand in its other file (C443)', () => {
+  const parts = { 'club_comp_history.dat': historyRow(7, 2000, 0, 1), 'nation_comp_history.dat': Buffer.concat([historyRow(8, 1999, 1, 0), historyRow(400, 1998, 3, 4)]) };
+  const list = pastWinners({ read: (n) => new Uint8Array(parts[n]) });
+  assert.deepEqual(rows(Buffer.from(list), 26).map((r) => [r.readInt32LE(4), r.readUInt16LE(8)]), [[7, 2000], [8, 1999], [400, 1998]]);
 });
 
 test('the history: rows up to the year, clubs in the ids of the career, the count in the index, the free rows at the end', () => {

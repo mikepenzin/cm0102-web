@@ -502,6 +502,10 @@ function continentId(file, name) {
   return null;
 }
 
+// The rows of past winners of a game, as a copy: a game that was made new puts the last ones of the clubs' list into the
+// national teams' file (0x539ae0 leaves the count at 0xae2384 as it was). Both are one table in memory.
+export const pastWinners = (file) => joined(['club_comp_history.dat', 'nation_comp_history.dat'].map((n) => file.read(n)));
+
 // The saved game's history rows and the database's for these nations' competitions, up to the year that the career
 // started in, the
 // clubs in the saved game's ids. A row whose winner is not in the saved game is left out. The free rows of the table

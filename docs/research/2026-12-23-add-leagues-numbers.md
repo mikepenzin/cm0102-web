@@ -645,7 +645,7 @@ No team:
 | 0x7e7ba3 | RulingBody::save | 93 rows seen |
 | 0x7e7bf7 | RulingBody::save | 5,467 rows seen |
 | 0x7e7c56 | RulingBody::save | 93 rows seen |
-| 0x7e7cba | RulingBody::save | booking points of a competition |
+| 0x7e7cba | RulingBody::save | bans that start later, a copy of the match with two clubs at +0x2c and +0x30 (0x7e7a9e, 0x7e7b0b): league clubs, no national team |
 | 0x7ec205 | RusPrm::save_extra_data | 17 rows seen |
 | 0x7f80fe | SCOUT_MANAGER::save | 11 rows seen |
 | 0x7f81a5 | SCOUT_MANAGER::save | 11 rows seen |
