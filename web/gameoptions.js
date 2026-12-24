@@ -110,6 +110,7 @@ export function createOptionStore({ me, save, log = () => {} }) {
     // nowhere yet, is taken over: from before these options were kept, or dropped from the account by an older server. In the account
     // only where it still has nothing. Not save_backups: the page itself turns it off once in every browser (saves.js backupsOffOnce).
     start(text) {
+      if (!me()) return chain;                     // no answer of the server: signed in or out is not known (signed out is { user: null })
       store.signedIn();
       const now = store.current();
       const mine = Object.fromEntries(Object.entries(optionsOfText(text)).filter(([k, v]) => now[k] === undefined && DEFAULTS[k] !== v && k !== 'save_backups'));

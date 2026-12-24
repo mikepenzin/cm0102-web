@@ -305,3 +305,20 @@ test('what a browser has from before goes only where the account has nothing, al
   await start;
   assert.deepEqual(srv.options, { goal_difference: 'on', sound: 'off', squad_columns: 'three' });
 });
+
+test('C519: a start without an answer of the server (no connection) copies nothing into the browser: what is turned off later stays off', async () => {
+  const { srv, device } = twoDevices({ goal_difference: 'on', squad_columns: 'three', substitutes: 'five' });
+  const laptop = device({ goal_difference: 'on', squad_columns: 'three', substitutes: 'five' });
+  const signedIn = laptop.me;
+  const offline = () => laptop.on(async (st) => { laptop.me = null; await st.start(laptop.text); laptop.text = withOptions(laptop.text, st.current()); laptop.me = signedIn; return optionsOfText(laptop.text); });
+  const three = ({ goal_difference, squad_columns, substitutes }) => [goal_difference, squad_columns, substitutes];
+  assert.deepEqual(three(await offline()), ['on', 'three', 'five']);
+  assert.equal(laptop.storage.get('cm0102-game-options'), undefined, 'not taken for a signed-out player');
+  await laptop.starts();
+  await laptop.box({ goal_difference: 'off', squad_columns: 'two', substitutes: 'off' });
+  assert.deepEqual(three(srv.options), ['off', 'two', 'off']);
+  assert.deepEqual(three(await offline()), ['off', 'two', 'off'], 'as chosen last');
+  // Signed out is an answer: there the browser takes them over.
+  await laptop.on(async (st) => { laptop.me = { user: null }; laptop.text = file({ goal_difference: 'on' }); await st.start(laptop.text); });
+  assert.deepEqual(JSON.parse(laptop.storage.get('cm0102-game-options')), { goal_difference: 'on' });
+});

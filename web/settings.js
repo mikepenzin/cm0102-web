@@ -260,7 +260,8 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     } catch { return null; }
   }
   // The search over Options and Patches: every word in a row's label or note, or in the option's English name (the game's box
-  // is in English in every language).
+  // is in English in every language). For everyone from the start, no early access: it only finds what is there (the orchestrator,
+  // 24 December 2026).
   const find = $('settings-find'), findRow = $('settings-find-row');
   const plain = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const asked = () => plain(find.value).split(/\s+/).filter(Boolean);

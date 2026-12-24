@@ -2173,7 +2173,8 @@ Options has two groups:
 
 **Find an option** (`#settings-find`): one field above Options and Patches while the game runs. Typing shows the rows of both tabs that have
 every word in the label, the note or the option's English name, under their groups, and the page's own settings by their label; accents
-and capitals do not count. Empty again, or Escape, the tab it began on is back.
+and capitals do not count. Empty again, or Escape, the tab it began on is back. Everyone's from the
+start: it only finds what is there.
 
 **Rules of the game in play** (features.js `rules-this-game`, Club Legends first; the owner's decision of 14 December
 2026): Options ends with a Rules row that says where six rule options can change for the game in play (the game's own
@@ -2225,7 +2226,7 @@ shows what it does; what another device chose counts at the next start. **Only w
 settings.txt that differ from before, a line that was not there against the engine's default (`changed`; `DEFAULTS`), never the
 whole file, or this device's old values would go over a newer choice of another one. What a browser has from before (other than a default,
 and kept nowhere yet) is taken over at the start (`start`), and the browser's signed-out choices go to an account with none: both as
-`fill`, which the server uses only where the account has nothing. What a player changes while signed out goes to the account that signs in in the same tab,
+`fill`, which the server uses only where the account has nothing. A start without an answer of the server takes nothing over: signed in or out is not known then. What a player changes while signed out goes to the account that signs in in the same tab,
 over an older value there (`changed`, `signedIn`). The main site and the preview share the accounts, so the server leaves options it does not
 know in the record (`storedOptions`); a server from before 24 December 2026 drops them at a write, and the next start in a browser that has them puts them back. Only the Settings rows go
 (`KEPT_OPTIONS`); Display mode, Text size and Load every player stay with the device. A signed-in account with none yet starts from the browser's.
