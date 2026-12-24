@@ -35,3 +35,27 @@ export const look = (p, row) => p.evaluate((row) => {
   tabs.forEach((b, i) => b.setAttribute('aria-selected', was[i]));
   return { tabs: tabs.length, moved: [...moved].slice(0, 4), cut: [...cut], uneven, bold: bold.size === 1 && bold.has(true) };
 }, row);
+
+// A row that is wider than its window and scrolls (Squad Hub's on a phone): each tab chosen in turn, there and back. What a player
+// would miss: a chosen tab not whole in the row, the tab beside it out of sight (24 px of it at least), a side with more that
+// does not fade, or one without more that does.
+export const scrolled = (p, row) => p.evaluate(async (row) => {
+  const box = document.querySelector(row), tabs = [...box.querySelectorAll('[role=tab]')].filter((b) => b.offsetParent), wrong = [];
+  const settled = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); };
+  const fades = () => { const m = getComputedStyle(box), css = m.maskImage || m.webkitMaskImage || ''; return ['--from', '--to'].map((v) => css.includes('gradient') && parseFloat(m.getPropertyValue(v)) > 0); };
+  const at = (what) => {
+    const r = box.getBoundingClientRect(), more = [box.scrollLeft > 1, box.scrollWidth - box.clientWidth - box.scrollLeft > 1];
+    if (fades().join() !== more.join()) wrong.push(`${what}: more ${more}, fades ${fades()}`);
+    return (b) => { const q = b.getBoundingClientRect(); return { px: Math.min(q.right, r.right) - Math.max(q.left, r.left), all: q.width }; };
+  };
+  await settled();
+  at('at first');
+  for (const i of [...tabs.keys(), ...[...tabs.keys()].reverse()]) {
+    tabs[i].click();
+    await settled();
+    const name = tabs[i].textContent.trim(), part = at(name), own = part(tabs[i]);
+    if (own.px < own.all - 1) wrong.push(`${name}: not whole`);
+    for (const b of [tabs[i - 1], tabs[i + 1]]) if (b && part(b).px < Math.min(24, part(b).all)) wrong.push(`${name}: ${b.textContent.trim()} is out of sight`);
+  }
+  return { over: box.scrollWidth - box.clientWidth, wrong };
+}, row);

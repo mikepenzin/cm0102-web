@@ -77,6 +77,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const search = $('editor-search'), saveButton = $('editor-save'), body = dialog.querySelector('.ed-body');
   const home = $('editor-home'), title = $('editor-title'), fileLabel = $('editor-file');
   const tabs = $('editor-tabs'), scoutBox = $('editor-scout'), filtersBox = $('scout-filters'), found = $('scout-results');
+  // On a phone the row of tabs is wider than the window: which side has more, for its fade (index.html). A tab that comes, goes or
+  // changes its width (a language, a font) counts too.
+  const moreTabs = () => { const from = tabs.scrollLeft, to = tabs.scrollWidth - tabs.clientWidth - from; tabs.dataset.more = [from > 1 && 'start', to > 1 && 'end'].filter(Boolean).join(' '); };
+  tabs.addEventListener('scroll', moreTabs, { passive: true });
+  if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(moreTabs); for (const el of [tabs, ...tabs.children]) sizes.observe(el); }
   const DB_DIR = `${dir}/Databases`;
   let current = null;                                 // the player whose form shows
   // The pane shown ('players', 'scout' and so on: the tabs' data-pane) and the Scout's filters as typed (kept from one save
