@@ -61,11 +61,22 @@ const marked = () => {
 
 // A page of a new context. browser: a key of BROWSERS; who: of ME; saves: names to put into the browser's storage (sets: data sets);
 // inApp: the installed app; table: this language's table is the English between DE: and :ED; noStorage: the browser refuses IndexedDB, or the one database of this name; prompt: the browser can ask (window.__asked counts, window.__answer is its answer).
-export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], gone = [], noStorage = false, path = '/', inApp = false, prompt = false, lang = 'en', table = null, scale, ctx = null } = {}) {
+export async function openPage(b, site, { browser = 'iphone', who = 'legend', saves = [], sets = [], gone = [], noStorage = false, path = '/', inApp = false, prompt = false, launch = null, lang = 'en', table = null, scale, ctx = null } = {}) {
   const made = ctx ?? await b.newContext({ ...BROWSERS[browser], ...(scale ? { deviceScaleFactor: scale } : {}) });
   made.setDefaultTimeout(10000);
   await made.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME[who]) }));
   if (table) await made.route(`**/i18n-${table}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body: marked() }));
+  // Saves opened with the installed app: the browser's launchQueue, which gives them to the page's consumer at every load.
+  // A name alone is a small saved game; [name, text] a file of that text; [name] one that cannot be read.
+  if (launch) await made.addInitScript((list) => {
+    const save = () => { const b = new Uint8Array(0x416ec + 32), d = new DataView(b.buffer); d.setInt32(0, 4, true); d.setInt32(8, 1, true); return b; };
+    const handle = (x) => ({ kind: 'file', name: [x].flat()[0], getFile: async () => {
+      if (Array.isArray(x) && x.length === 1) throw new DOMException('gone', 'NotFoundError');
+      return new File([Array.isArray(x) ? x[1] : save()], [x].flat()[0], { lastModified: 1700000000000 });
+    } });
+    window.__launch = (names) => window.__consumer({ files: names.map(handle), targetURL: location.href });
+    Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer(fn) { window.__consumer = fn; window.__launch(list); } } });
+  }, launch);
   await made.addInitScript(({ l, app, ask, refuse }) => {
     if (refuse) {
       const { open } = IDBFactory.prototype;

@@ -562,6 +562,7 @@ export default {
   "Storing {name} ({size})…": "{name} wird abgelegt ({size})…",
   "it was not stored: {why}": "die Datei wurde nicht abgelegt: {why}",
   "Uploaded {names}. Press Play to open it in the game.": "{names} hochgeladen. Drücke Spielen, um ihn im Spiel zu öffnen.",
+  "{name} is in Saved games already, so nothing was added.": "{name} ist schon unter Spielstände, es wurde nichts hinzugefügt.",
   "Uploaded {names}. Open Restore Saved Game in the game to play it.": "{names} hochgeladen. Öffne Restore Saved Game im Spiel, um ihn zu spielen.",
   "{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).": { "one": "{names} ist eine Taktik: Sie liegt jetzt unter Taktiken (auf dem Taktikbildschirm: Tactics, Load).", "other": "{names} sind Taktiken: Sie liegen jetzt unter Taktiken (auf dem Taktikbildschirm: Tactics, Load)." },
   "No data sets yet. Get one from the list below, upload one, or make one from the game's data (New data set).": "Noch keine Datenbanken. Hol dir eine aus der Liste unten, lade eine hoch oder erstelle eine aus den Daten des Spiels (Neue Datenbank).",

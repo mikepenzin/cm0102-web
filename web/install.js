@@ -107,6 +107,26 @@ export function shortcutOf(search = '') {
   const q = new URLSearchParams(search), to = q.get('open');
   return ['continue', 'online', 'saves'].includes(to) && !q.has('join') ? to : null;
 }
+// ---- A save opened with the installed app (file_handlers in the manifest; Chrome and Edge on a computer). ----
+// take(files): the files of one opening. The browser keeps them until this asks (launchQueue), and may give them again when
+// the page is loaded again: taken(files), once they are in Saved games, so that this window does not take them twice.
+const OPENED = 'cm0102-opened';
+export function takeOpened({ win = window, storage = null, take, failed = () => {} }) {
+  const signs = (files) => files.map((f) => `${f.name}/${f.size}/${f.lastModified}`).join('|');
+  if (typeof win.launchQueue?.setConsumer !== 'function') return { taken() {} };
+  win.launchQueue.setConsumer(async (launch) => {
+    const files = [];
+    for (const h of launch?.files ?? []) {
+      if (h.kind !== 'file') continue;
+      try { files.push(await h.getFile()); } catch (err) { failed(h.name, err); }
+    }
+    let had = null;
+    try { had = storage?.getItem(OPENED); } catch { /* storage off */ }
+    if (files.length && signs(files) !== had) take(files);
+  });
+  return { taken(files) { try { storage?.setItem(OPENED, signs(files)); } catch { /* storage off */ } } };
+}
+
 // The address without it (a reload does not open the window again).
 export function withoutShortcut(search = '') {
   const q = new URLSearchParams(search);

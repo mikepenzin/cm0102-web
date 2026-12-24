@@ -562,6 +562,7 @@ export default {
   "Storing {name} ({size})…": "Lagrar {name} ({size})…",
   "it was not stored: {why}": "den lagrades inte: {why}",
   "Uploaded {names}. Press Play to open it in the game.": "Laddade upp {names}. Tryck på Spela för att öppna den i spelet.",
+  "{name} is in Saved games already, so nothing was added.": "{name} finns redan i Sparade spel, så inget lades till.",
   "Uploaded {names}. Open Restore Saved Game in the game to play it.": "Laddade upp {names}. Öppna Restore Saved Game i spelet för att spela den.",
   "{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).": {"one":"{names} är en taktik: den finns under Taktiker nu (på taktikskärmen: Tactics, Load).","other":"{names} är taktiker: de finns under Taktiker nu (på taktikskärmen: Tactics, Load)."},
   "No data sets yet. Get one from the list below, upload one, or make one from the game's data (New data set).": "Inga dataset än. Hämta ett från listan nedan, ladda upp ett, eller skapa ett från spelets data (Nytt dataset).",

@@ -181,7 +181,7 @@ export const FEATURES = [
     line: 'What you sent to the developer, and how each report stands.' },                 // Help, under the answers: the reports this player sent, with their state (myreports.js)
   { key: 'install-app', name: 'Install the game as an app',
     title: 'Install the game', where: 'install',
-    line: 'Put the game on your home screen or among your apps. It opens without the browser\'s bars.' },   // Help, As an app, and the browser tip on a phone: Install the game; the steps; the icon's shortcuts (install.js)
+    line: 'Put the game on your home screen or among your apps. It opens without the browser\'s bars.' },   // Help, As an app, and the browser tip on a phone: Install the game; the steps; the icon's shortcuts; a .sav opened with the app (install.js)
   { key: 'injuries-bans', name: 'Injuries and bans',
     title: 'Injuries and bans', where: 'squad-hub',
     line: "Who can't play for your club and for your next opponent, and how long it still takes." },   // Squad Hub, a saved game: the Planner's view Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts)

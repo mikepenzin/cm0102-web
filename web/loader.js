@@ -7,7 +7,7 @@
 // has the messages and the small helpers.
 import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
-import { KEY as INSTALL_KEY, mountInstall, shortcutOf, withoutShortcut } from './install.js';
+import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, allFiles, blobsOf, readBlob, storedBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
@@ -825,18 +825,49 @@ $('help-install').addEventListener('click', (e) => {
   if (e.target.closest('[data-early-signin]')) { $('help').close(); account.open(); } else if (e.target.closest('.early-join')) account.waitForLegend();
 });
 const helpAt = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
+// Waits until no window is open. false: a game began meanwhile, or the game does not run here any more.
+async function nothingOpen() {
+  while (tour.open || document.querySelector('dialog[open]')) {
+    if (playing()) return false;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return running && !handedOver;
+}
+// Saves opened with the installed app (install.js takeOpened, the manifest's file_handlers): once the game runs here they go
+// into Saved games as an upload does, under a free name, and none is loaded. The window opens and says what came; over a
+// game in play there is no window, a toast says it.
+const filesToTake = [];
+let savesTake = null, takingFiles = false;
+const opened = takeOpened({ storage: (() => { try { return sessionStorage; } catch { return null; } })(),
+  take: (files) => { filesToTake.push(files); if (savesTake) takeFiles().catch((err) => log(`page: a save opened with the app: ${err?.message ?? err}`)); },
+  failed: (name, err) => { log(`page: ${name}, opened with the app, could not be read: ${err?.message ?? err}`); toast(t('{name} could not be read: {why}', { name, why: err?.message ?? String(err) }), { ms: 9000, kind: 'bad' }); } });
+async function takeFiles() {
+  if (takingFiles || !filesToTake.length) return;
+  takingFiles = true;
+  try {
+    await Promise.race([account.ready?.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+    const free = $('saves').open || (!playing() && await nothingOpen());   // the action's own address opens Saved games too
+    if (!running || handedOver) return;
+    if (featureAccess(INSTALL_KEY).state === 'locked') { filesToTake.length = 0; if (free) helpAt('help-install'); return; }
+    while (filesToTake.length) {
+      const files = filesToTake.shift();
+      log(`page: ${files.length} file${files.length === 1 ? '' : 's'} opened with the installed app`);
+      if (free && !$('saves').open) $('saves-open').click();
+      const said = await savesTake(files);
+      opened.taken(files);
+      if (!free) toast(said, { ms: 9000 });
+    }
+  } finally { takingFiles = false; }
+}
 // The icon's shortcuts (install.js shortcutOf, manifest.webmanifest): their window, once the game runs in this tab and
 // nothing else is open. Nobody pressed anything on this page yet and any site can link here, so it is a window, no more.
 async function openShortcut(player) {
   const to = shortcutOf(location.search);
-  if (!to) return;
+  if (!to) { await takeFiles(); return; }
   try { history.replaceState(history.state, '', `${location.pathname}${withoutShortcut(location.search)}${location.hash}`); } catch { /* the address keeps it */ }
   await Promise.race([account.ready?.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
-  while (tour.open || document.querySelector('dialog[open]')) {
-    if (playing()) return;                               // a game began behind it: no window over that
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  if (!running || handedOver) return;
+  if (filesToTake.length) { await takeFiles(); return; }
+  if (!await nothingOpen()) return;                      // a game began behind it: no window over that
   log(`page: opened with the icon's shortcut ${to}`);
   if (featureAccess(INSTALL_KEY).state === 'locked') { helpAt('help-install'); return; }
   if (to === 'online' && onlineUi) { $('online-open').click(); return; }
@@ -2685,6 +2716,7 @@ function runEngine(files, info) {
         userFiles: () => featureAccess('user-files').state !== 'locked',
         keepCareer: (name) => (diary && !diaryLocked() ? diary.keepWhole(name) : null) });
       savesRedraw = () => savesPanel.redraw();
+      savesTake = (files) => savesPanel.take(files);
       account.onAccountChange(() => savesPanel.redraw());
       mountTacticsPanel({ FS, sync, log, cloud: () => tacticSync });
       // Training, Searches and Printouts of Saved games (userfiles.js): early access 'user-files'.

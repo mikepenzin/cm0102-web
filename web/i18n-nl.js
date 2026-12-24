@@ -562,6 +562,7 @@ export default {
   "Storing {name} ({size})…": "{name} opslaan ({size})…",
   "it was not stored: {why}": "het is niet opgeslagen: {why}",
   "Uploaded {names}. Press Play to open it in the game.": "{names} geüpload. Druk op Spelen om het in het spel te openen.",
+  "{name} is in Saved games already, so nothing was added.": "{name} staat al in Savegames, er is niets toegevoegd.",
   "Uploaded {names}. Open Restore Saved Game in the game to play it.": "{names} geüpload. Open Restore Saved Game in het spel om het te spelen.",
   "{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).": { "one": "{names} is een tactiek: hij staat nu onder Tactieken (op het tactiekscherm: Tactics, Load).", "other": "{names} zijn tactieken: ze staan nu onder Tactieken (op het tactiekscherm: Tactics, Load)." },
   "No data sets yet. Get one from the list below, upload one, or make one from the game's data (New data set).": "Nog geen datasets. Haal er een op uit de lijst hieronder, upload er een, of maak er een van de gegevens van het spel (Nieuwe dataset).",

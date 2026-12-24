@@ -235,6 +235,57 @@ const scenes = [
     await openHelp(p);
     check('inside the app: no button and no tip', await p.locator('#help-install').isHidden() && await p.locator('#browser-tip').isHidden());
   }),
+  // A double click on a save with the installed app (manifest file_handlers, launchQueue): as an upload, never over another.
+  scene('a save opened with the app', { browser: 'chrome', launch: ['Harbour City 2001-07-14.sav'], path: '/?open=saves' }, async ({ p }) => {
+    const names = () => p.evaluate(() => window.Module.FS.readdir('/user').filter((n) => /\.sav$/.test(n)).sort());
+    await toGame(p);
+    check('a save opened with the app: Saved games opens and says what came', await isOpen(p, 'saves') && await until(p, () => /^Uploaded Harbour City 2001-07-14.+\. Press Play to open it in the game\.$/.test(document.getElementById('saves-note').textContent)), await text(p, '#saves-note'));
+    const after = await names();
+    check('the save that had its name is as it was, the new one has a free name', after.includes('Harbour City 2001-07-14.sav') && after.filter((n) => n.startsWith('Harbour City 2001-07-14')).length === 2
+      && await p.evaluate(() => { const f = window.Module.FS.readFile('/user/Harbour City 2001-07-14.sav'); return window.__fakeSave.every((c, i) => f[f.length - window.__fakeSave.length + i] === c); }), after);
+    check('no save is loaded by itself', (await p.evaluate(() => (window.__played ?? []).length)) === 0);
+    if (process.argv[2]) await p.screenshot({ path: `${process.argv[2]}/opened.png` });
+    // Another one while Saved games is open; then one that is no save, and one that can't be read.
+    await p.evaluate(() => window.__launch(['Betis 2012.sav', 'Ajax.sav']));
+    check('two at once, with Saved games open', await until(p, () => /^Uploaded Betis 2012\.sav, Ajax\.sav\./.test(document.getElementById('saves-note').textContent)), await text(p, '#saves-note'));
+    // Review C349: a double click on the same file again adds nothing; the same name with other bytes comes in beside it.
+    // (Another file between the two: a window takes the file it had last once, for a reload.)
+    const were = (await names()).length;
+    const between = async () => { await p.evaluate(() => window.__launch(['Betis 2012.sav'])); await until(p, () => /^Betis 2012\.sav is in Saved games already/.test(document.getElementById('saves-note').textContent)); };
+    await p.evaluate(() => window.__launch(['Ajax.sav']));
+    check('the same file again: nothing is added, and the page says that it is there', await until(p, () => document.getElementById('saves-note').textContent === 'Ajax.sav is in Saved games already, so nothing was added.') && (await names()).length === were
+      && await p.locator('#saves-note.bad').count() === 0, `${await text(p, '#saves-note')} ${await names()}`);
+    await between();
+    await p.evaluate(() => { const f = window.Module.FS.readFile('/user/Ajax.sav').slice(); f[f.length - 1] ^= 1; window.Module.FS.writeFile('/user/Ajax.sav', f); window.__launch(['Ajax.sav']); });
+    check('played on here since (as large, other bytes): the file comes in under a free name', await until(p, () => /^Uploaded Ajax \(2\)\.sav\./.test(document.getElementById('saves-note').textContent)), await text(p, '#saves-note'));
+    await between();
+    await p.evaluate(() => window.__launch(['Ajax.sav']));
+    check('and once more: it is there as Ajax (2).sav', await until(p, () => /^Ajax \(2\)\.sav is in Saved games already/.test(document.getElementById('saves-note').textContent)) && (await names()).length === were + 1, await text(p, '#saves-note'));
+    await p.evaluate(() => window.__launch([['survey.sav', 'a text of another program']]));
+    check('a .sav of another program is refused, with why', await until(p, () => /survey\.sav: it is /.test(document.getElementById('saves-note').textContent)), await text(p, '#saves-note'));
+    await p.evaluate(() => window.__launch([['Lost.sav']]));
+    check('a file that cannot be read is named', await until(p, () => /Lost\.sav could not be read: gone/.test(document.body.innerText)));
+    // In a game: no window over it, a word instead.
+    await p.locator('#saves-close').click();
+    await p.evaluate(() => { window.__inGame = true; window.__launch(['Porto.sav']); });
+    check('over a game in play no window opens: a word says it', await until(p, () => /Uploaded Porto\.sav\./.test(document.body.innerText)) && !(await p.evaluate(() => document.getElementById('saves').open)) && (await names()).includes('Porto.sav'));
+  }),
+  scene('a save opened with the app, the page loaded again', { browser: 'chrome', who: 'openOut', launch: ['Ajax.sav'] }, async ({ p }) => {
+    const count = () => p.evaluate(() => window.Module.FS.readdir('/user').filter((n) => /^Ajax/.test(n)).join());
+    await toGame(p);
+    check('open to everyone, signed out: it comes in', await until(p, () => /^Uploaded Ajax\.sav\./.test(document.getElementById('saves-note').textContent)));
+    await p.waitForTimeout(1500);
+    p.on('dialog', (d) => d.accept().catch(() => {}));
+    await p.reload();
+    await toGame(p);
+    await p.waitForTimeout(2500);
+    check('the browser gives the file again after a reload: it is not taken twice (the stand-in engine starts with an empty folder)', await count() === '', await count());
+  }),
+  scene('a save opened with the app before the day', { browser: 'chrome', who: 'free', launch: ['Ajax.sav'], path: '/?open=saves' }, async ({ p }) => {
+    await toGame(p);
+    check('a save opened with the app, below Club Legend: Help at the locked line, nothing comes in', await isOpen(p, 'help') && /Club Legends have it now/.test(await text(p, '#help-install'))
+      && !(await p.evaluate(() => window.Module.FS.readdir('/user').some((n) => /^Ajax/.test(n)))), await text(p, '#help-install'));
+  }),
   scene('the shortcut Online', { browser: 'chrome', path: '/?open=online' }, async ({ p }) => {
     await toGame(p);
     check('the shortcut Online opens the Online window', await until(p, () => document.querySelector('dialog[open]')?.id?.startsWith('online')), await p.evaluate(() => document.querySelector('dialog[open]')?.id));
