@@ -125,15 +125,22 @@ England careers, all countries that the page offers on that day (14 at most, 15 
 
 A day on which nothing is offered has no row: September of 2004, 2006, 2009; July of 2004, 2006, 2008, 2011, 2022.
 
-**Played on.** New saves of the sample, 190 days on holiday with the match engine, saved, loaded, and 190 days more, over a season change (`run.py`). No career stopped, the log has no bad line, and at each save nobody was without
-a place in his club's squad.
+**Played on.** New saves of the sample, 190 days on holiday with the match engine, saved, loaded, and 190 days more, over a season change (`run.py`). No career stopped, and at each save nobody was without
+a place in his club's squad. The log has no bad line, but for one of the game's own (below).
 
 | Career | Countries added | From | To |
 |---|---|---|---|
 | Minimum | 14 | 22 September 2001 | 6 October 2002 |
 | Minimum | 14 | 22 September 2012 | 7 October 2013 |
+| Minimum | 14 | 23 September 2023 | 6 October 2024 |
+| Maximum | 14 | 14 July 2001, the first day | 28 July 2002 |
 | Normal | 14 | 22 August 2005 | 5 September 2006 |
 | Maximum | 14 | 22 August 2005 | 5 September 2006 |
+
+The career of 2023 says "Asian Club Championship 2023: 32 empty places have no history row": places of clubs that are not in the database, which the engine drops before it writes the cup's history
+(0x442f44, `season_club_chain_game.c`). An ordinary new game of 2023 with every league says the same of 26 places. The page reads the log of the load only, where the line does not come.
+
+An ordinary career can have men without a place too: that game of 2023 has three on 26 October 2024, all of the American All-Star teams. So the check leaves out those whom the career had before (`withoutSquad`).
 
 After the season change the regional groups of a lower tier are no longer equal: Belgium's four hold 17, 17, 15 and 15 clubs on 6 October 2002. That is the game's own: an ordinary new game of 2001 with
 every league and no merge has 18, 17, 16 and 13 there on the same day. In all 15 countries every other division has as many clubs in both games, but for such groups in Croatia, Italy, Portugal and Spain
