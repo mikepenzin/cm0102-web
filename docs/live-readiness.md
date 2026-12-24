@@ -1,0 +1,269 @@
+# The main site's next version: what changes, what is needed, the way back
+
+24 December 2026. Live: `ba81dd92` (the branch deploy/main; release 289 of the app). Read and tried: main at `da724388`; part 1 also has what came with `86f0b39e`
+(club names in the season lists). Nothing here is live, and
+the owner decides. From the code and git; what was tried and what was only read is said in part 4.
+
+**Not in `da724388`, each on its way:** `claude/cloud-two-machines` 73b58e4a (data sets and tactics safe between the two machines) and
+`claude/reports-two-faults` 82a5dd06 (one more false "sudden stop" report). When main moves, look at parts 1 to 3 again.
+
+## In short
+
+1. 26 new features, all Club Legends first. Until 1 January every signed-in player is a Club Legend (the Christmas week), so a deploy
+   before 2 January shows them to every signed-in player at once, and on 2 January the free ones lose them again until the day
+   they open. **The owner's choice** (part 3, A).
+2. For everyone at once: saves are safer (a full disk, two devices, a browser that keeps nothing), and the game's own rules are nearer to real life.
+3. The privacy page needs the owner's yes (part 2).
+4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `claude/live-small-fixes`
+   (`c15a1278`) loses nothing** (part 4). So best is to put that on the main site first. Its way into main is prepared.
+
+## 1. What changes for a player
+
+"Early" is the key in `web/features.js`: Club Legends first, everyone 14 days after the deploy (`EARLY_DAYS`, early.mjs), under the usual
+levels. "Everyone": from the first minute.
+
+### New, early
+
+| What | Where | Key |
+|---|---|---|
+| **Careers**: a diary of every career, kept also when its save is gone; notes, trophies, a picture to share | Saved games, a new tab | `career-diary` |
+| **Squad planner**: your squad by position, contracts, loans and gaps | Squad Hub of a save, the new tab Planner | `squad-planner` |
+| **Injuries and bans**: who can't play for you and for your next opponent | The same tab | `injuries-bans` |
+| **Progress**: who grew and who faded between two saves | Squad Hub of a save, a new tab | `squad-progress` |
+| **Install the game** as an app | Help; the tip on a phone | `install-app` |
+| **Your reports**: what you sent, and how each report stands | Help | `my-reports` |
+| Scout: **value for money**, and **export to a spreadsheet** | Squad Hub, Scout | `value-for-money`, `scout-export` |
+| Nine game options: positions in every tactics view; scores in the middle; compare without asking; attributes as stars or hidden; clear Future line; bids up to 175m; no price complaints; squad status of every player; training facilities as a number | Settings, Patches | `tactics-positions`, `middle-scores`, `compare-without-asking`, `attribute-display`, `clear-future-line`, `more-offer-amounts`, `no-price-complaints`, `any-squad-status`, `facilities-number` |
+| Nine rules for a new game: more substitutes; 30 players for European cups; bigger national squads; Basque clubs sign any player; no foreign limits in a country; loans can be ended at any time; restricted tactics; your manager's potential is 200; a limit of marking and positioning | Settings, Patches, Rules of a new game | `substitutes`, `european-squad-30`, `national-squads`, `basque-any-player`, `foreign-limits-in`, `loans-end`, `restricted-tactics`, `manager-potential-200`, `marking-limit` |
+
+All 18 options are off by default, and off is the original game. Players below Club Legend see each feature locked, with its day.
+
+### For everyone, at once
+
+**Saves**
+- A save stays in the browser until its new version is stored whole. Before, a tab closed about 2 seconds after a save could lose it.
+- No room on the disk: the game says so, keeps the older version, and offers Download and Make room.
+- A browser that keeps nothing (some private windows): "NOT saved in this browser", with Download. Before it said "Saved".
+- Two devices: a save that a later one replaced is kept 30 days, and Saved games has a way to bring it back.
+- Two devices that send the same save at the same moment no longer lose one, also between the site's two machines.
+- Older copies of a save no longer all become the same copy.
+- Download all says what is missing from the zip.
+
+**The game**, whatever its options
+- A look at the Home or Away table no longer changes who plays a play-off or who goes up or down.
+- The Assistant's picks stay inside the next match's limits on foreign and older players.
+- New games that stopped at the start now start: some data sets with an earlier season (Italy, the MLS of 2001, October 2021).
+
+**The game with changing rules on**
+- A new game on the data of another year finds more clubs of a season's real league lists (Zenit, Dynamo Moscow and many more were left out).
+- Scotland: League Two's 10th plays off against a club from outside, from 2014/15 (new games only). The ground that promotion asks for follows the season.
+- England: Wembley stays closed until March 2007. No club comes into the FA Cup or the EFL Trophy twice.
+- The Polish Cup's rounds, and every nation in Euro qualifying, season by season. Fixes in Turkey, Ireland, Belgium, Portugal, Brazil and Russia.
+
+**The page**
+- Season review is right for leagues with two tables a year or a calendar year (Argentina, Brazil, Poland, Croatia, Japan), and shows trophies as pictures.
+- Squad Hub: one row of tabs over the whole window; its start scrolls when the list of saves is long.
+- Saved games on a phone: the tabs keep to two rows. Tabs no longer move when another is chosen.
+- Help: how the game's own Auto Save works. Answers to reports are marked as read also on Safari and iPhones before iOS 26.
+- A report can be answered by email too.
+
+### What goes away or moves
+
+Nothing that a player has today was found to be taken away. What is different:
+- **Season review** is drawn by the new screens. If they do not load, it says so, with Try again.
+- **Saved games**: Careers is the second tab, so Tactics and those after it move one place.
+- **Squad Hub**: Planner and Progress stand among the tabs, so Staff and Clubs move.
+- **A season's name**: "2002" for a league played in one calendar year, "2002/03" for the others. Before: always the second form.
+- **Sent reports**: at most 20 a day from one person. Before: no limit of one's own (200 a day for all).
+- **After 1 January**: see part 3, A. This is the one case where players see something and lose it again.
+
+## 2. The privacy page: every new sentence
+
+Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (compared on 24 December).
+
+**The preview**
+- "The test version of the site keeps its own data in your browser, apart from the main site's." and "A report also says whether it came from the
+  test version of the site." *Why:* players may be on the preview, whose storage is another one, and its reports say so.
+
+**Error reports**
+- "If the game stops on an error, its message, the last lines of the game's log **and the version of the site's page you had open** go to the server too."
+  and "… and the versions of the engine **and of the site's page**." *Why:* the page's version is sent now, to tell whether a fix was there.
+- "One person can send 20 reports a day: when a report comes with neither the random id nor an account, the server counts it by a scrambled form
+  of the IP address, in its memory only, until the day ends." *Why:* the new limit needs a count.
+- "What you wrote in a report that was not sent stays in your browser for up to a month, so that you can send it later." *Why:* the kept draft.
+
+**Answers by email**
+- "When you send a report from your account, or the game sends one after an error, the developer may send the answer to your email too. That email
+  repeats what you wrote in the report, or the error's message. Each of these emails has a link that stops them; we then keep a note of that with
+  your account's id, until you start them again or delete the account." *Why:* a new use of the address, and a new note.
+
+**Shared pictures**
+- "When you press Share on a picture of a season (Season review) **or a career** while signed in …" and "We keep your last 100 shared **seasons**".
+  Before: "shared pictures". *Why:* careers can be shared too, and have a hundred of their own.
+
+**Your careers** (a new part)
+- "The Careers page in Saved games keeps a diary of the careers in your saved games: the manager's name, clubs, seasons, results, trophies and players,
+  and the notes you write. If other people play in the same saved game, their careers are kept too, with the names they typed."
+- "The diary is kept in your browser. It stays there when you sign out, also on a shared computer. Clearing the site's data in the browser
+  removes it, and the saved games in that browser too. If you have Cloud Saves, a copy is kept in your account, in the same storage as your cloud
+  saves, so your devices show the same diary. The copy in your account starts only once we switch it on; until then the diary stays only in your
+  browser. The diary is not public. When you press Share, the picture and its text get a link, as with shared seasons. We keep your last 100
+  shared careers; they are deleted when you delete your account. Your notes are never in a picture or its text. A note you have not saved yet is
+  kept only in this browser."
+- "When you remove a career, its names, seasons and notes are deleted from this browser and from your account, and from your other devices when
+  they next connect. We keep only a code for the career and its seasons, without names, so that it doesn't come back by itself. Links you shared stay."
+- "When Cloud Saves end, the copy in your account is deleted with your cloud saves, after the same two weeks, and may stay in our backups for up
+  to 30 days. The diary in your browser stays."
+- *Why:* new personal data (names, notes), also of other people in the same save.
+
+**When Cloud Saves end, and deleting the account**
+- "… your cloud saves, data sets, tactics **and career diary** in the store are kept for two weeks, then deleted …" *Why:* the diary's copy goes too.
+- "Deleted cloud saves, **and versions of a save that a later one from another of your devices replaced,** may stay in our backups for up to 30 days,
+  then are removed." *Why:* these versions are kept now.
+- "… removes your account, all of your cloud saves, **your career diary in the account** and your account's usage statistics …", "The career diary is removed
+  from the browser you delete the account in. In other browsers it stays until you clear the site's data there." *Why:* what the deletion does to the diary.
+
+The terms, refunds, pricing and draw rules pages do not change.
+
+## 3. What the owner decides or does
+
+### Before the deploy
+
+**A. The day of the deploy.** The 14 days of the 26 new features start when the main site first runs this version, and they open at 00:00 UTC
+14 days later: deployed on 24 December, on 7 January; on 28 December, on 11 January; on 2 January, on 16 January.
+- Before 2 January: every signed-in player has them all as a Club Legend (`christmas.js`, until 2 January 00:00 UTC), then those
+  below Club Legend lose them until the day. Careers then shows its locked line; the diary in the browser is not deleted. A game started
+  with one of the new rules keeps it: the lock is on the option, not on the game's own rules (read in `rules.c`, not played).
+- From 2 January on: Club Legends first, as usual, and nobody loses anything.
+- Or: open some of them earlier on the admin page, Early access, after the deploy.
+
+**B. The privacy text** of part 2: a yes.
+
+**C. The mail service.** `RESEND_API_KEY`, `CM_PUBLIC_URL`, `CM_SESSION_SECRET` and `CM_CONTACT` are set on the main app (their names seen, no value). So answers by email
+work there from the first minute, each only when an admin presses Save answer with "Also send it by email" ticked. That box is ticked by itself for a
+report that the player sent and that has no answer yet.
+
+**D. The store's word on its conditions**, in the preview's log: "the store moves a file only to a free name" is good. "does not move files on a condition"
+means that two machines can still, rarely, write over each other's direct uploads.
+
+### Settings of the server
+
+| Name | What to do |
+|---|---|
+| `CM_DIARY_SYNC` | **Leave unset.** The diary's copy in the account stays off until the owner says so. It is the only setting of the server that is new. |
+| `CM_CLOUD_GRACE_FROM` | Nothing. Without it 29 December 2026, as the terms say, and the same on the live version: from that day Cloud Saves that ended are deleted after two weeks, with an email first. This starts with or without the deploy. |
+| `CM_CHRISTMAS` | Nothing. Unset is on; the week ends by itself on 2 January, 00:00 UTC. |
+| `CM_ADMIN_MCP_CLIENTS` | Leave as it is. The admin tools for Claude stay off on the main site while it is not set. |
+| `CM_CHANNEL` | Never on the main app: it would become a preview. |
+
+### At the deploy
+
+- The game's engine changes, so it is built again (`--build-engine`), or the preview's tried image goes over with `--promote`, which builds nothing.
+- The new screens are built with it (Node.js 22.22.3 or later in 22, 24.15 or later in 24). `--no-app` is only for an emergency, and not for this first deploy: the
+  main site has no such screens yet, so Careers, Planner, Progress and Season review would not open.
+- Early access days that others wait for, from the live site: online play and four more on 28 December, `online-phone-host` on the 29th, three on the 30th,
+  `online-pc-address` on the 31st, `user-files`, `contract-back` and `quick-result-button` on 1 January. The deploy does not move them.
+- **After it: `cloud-deploy.sh --back --dry-run` at once** (part 4), so that the way back is known.
+
+## 4. The way back
+
+### What was tried
+
+One browser profile (Chromium 158 on Linux; a second one for the whole page), one address and one store, with the real server and page of each version: today's version, then main,
+then the older one again, then main again. The engine was a stand-in, and the store and the sign-in too. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.mjs`).
+
+| What main left | Back on `ba81dd92` | Back on `2a32f9fb` | Back on `83c8f3e8`, and on `c15a1278` |
+|---|---|---|---|
+| Saves in the browser (the vault) | open, byte for byte | the same | the same |
+| Saves in the cloud, on another device too | come down, byte for byte | the same | the same |
+| Data sets, here and in the cloud | open, the same files | the same | the same |
+| Tactics | there, both | the same | the same |
+| The page, its settings and its kept offline copy | starts, no error; Careers is not shown | the same | the same |
+| The diary in the browser | stays, not shown; there again on main | the same | the same |
+| Versions kept for 30 days | stay in the store, not offered; offered again on main | the same | the same |
+| Statistics | load | the same | the same |
+| Early access days | stay; main does not start the 14 days again | the same | the same |
+| **A save made on main with a full disk, the tab then closed** | **the older save goes up over the newer one in the cloud** | the cloud's newer one comes down | the same |
+| **The same with a data set** | **the older one goes over the newer one** | **the same loss** | the cloud's newer one stays |
+
+- Both cases are the live version's own faults. `2a32f9fb` is the live version with the save's fix (reviews C292, C295); `83c8f3e8` is that with the data
+  set's fix too (claude/set-sync-keeps-live). `c15a1278` (claude/live-small-fixes) is that, with Firefox's start that no longer waits for the question about the
+  storage, and one line of a check that the Christmas note broke.
+- Both need Cloud Saves, a disk with no room, and a tab closed before room was made: rare, but then the newest version is gone from the cloud.
+
+### What was only read in the code
+
+- **The year story's ledger:** an older page keeps the seasons and drops the new marks, which main puts back (`yearledger.js`; its own tests run against a page of 22 December).
+- **settings.txt:** the older engine leaves the lines of options it does not know as they are (`options.c`).
+- **A game with one of the nine new rules:** the older engine plays it without the rule, keeps the rule in the save, and main plays it again with it (`rules.c`: "stay in the
+  game and go back into its saves").
+- **A Scottish game made on main:** goes on without the new play-off, for good. The session that built it played such a save in an older engine
+  (`docs/research/2026-12-23-scottish-pyramid-play-off.md`).
+- **Delete account on the older version** leaves the diary in the browser. The copy in the account would stay too, but there is none while `CM_DIARY_SYNC` is unset.
+  One more thing stays: the note that this player stopped the emails with answers (`reports/nomail.json`, by the account's id). Main removes it, also at its
+  next look for deleted accounts once it is live again (`answermail.mjs` tidy).
+- **Restore of a kept 30-day version from the admin page:** the older server refuses it. Nothing is written wrongly.
+- **A tab that still has main's page open after the way back:** when its save goes over another device's, it asks the server to keep that one for 30 days. The older server
+  does not know this and keeps no copy, as on the live site today. It ends when the tab loads again.
+- **States of error reports:** the older server writes its own files; the causes and versions wait in files that it does not open.
+
+### What could not be tried
+
+- **The real engine of main:** it needs the game's files and a build. So no real career was played on main and then opened in today's engine. Someone with the build should do it before
+  the deploy: a new game with changing rules and three of the new rules (30 players for European cups, bigger national squads, more substitutes), some months on main, then on today's engine.
+- Safari, iPhones, Android and Firefox.
+- The real store and its conditions, and a real mail.
+
+### How to go back
+
+Two commands, once `claude/deploy-way-back` is in main (`web/deploy/README.md`, Going back):
+
+```bash
+web/deploy/cloud-deploy.sh --back --dry-run
+web/deploy/cloud-deploy.sh --back
+```
+
+- Each main deploy first notes what the site runs, so nobody has to look for an image. Nothing is built.
+- **Tried:** the note and the dry run with the real app and the real registry, read only; the whole `--back` with a stand-in for `fly`, up to the site check and
+  the branches. **Not tried:** the real `fly deploy --image` on the main app (`--promote` has used the same command there).
+- `cloud-deploy.sh --from <an older commit>` is no way back: the engine guard refuses it once main's engine is live ("is not an ancestor").
+- **By hand, if `--back` does not work.** Both steps **need the owner's yes**: the first is a forced push, the second changes the main site. The branches go
+  first, so that no other deploy can come between (review C508). To today's version, release 289, whose image was in the registry on 24 December:
+
+  ```bash
+  git fetch origin && git push --force-with-lease origin ba81dd92^{commit}:refs/heads/deploy/main ba81dd92^{commit}:refs/heads/deploy/engine
+  fly deploy --wg=false -a cm0102-web --image registry.fly.io/cm0102-web@sha256:6778b8bf0ec53fa888ef292bf2d18e8a024894455a468f3df25cd11dca390900
+  ```
+
+  The second runs in a folder with the app's own `fly.toml` (`fly config save -a cm0102-web`). For another version: `web/deploy/way-back.sh read` prints its digest and the two commits.
+
+**Advice, in this order:**
+1. `claude/deploy-way-back` into main, so that the next deploys are noted.
+2. `claude/live-small-fixes` (`c15a1278`) on the main site, **with the owner's yes**: `cloud-deploy.sh --from c15a1278`. It is the live version with three fixes: the save, the data
+   sets, Firefox's start. No engine is built for it. `--back` then returns to it from the big version. It has no fix for two machines (C424); that comes only with main.
+   With a yes for the save's fix alone, `2a32f9fb` goes in its place, and going back to it can still lose a data set.
+3. **Then it goes into main, and the preview is deployed again,** before the big version (review C507). Without it `--promote` refuses, and a plain deploy of main goes
+   live but cannot move its two branches. Prepared: `claude/live-small-fixes-into-main` (`e6e9a1ae`, on main `26360725`), a merge that changes no file of main; its message has the
+   proof, file by file. On a newer main an ordinary merge of `e6e9a1ae` is enough (`git merge e6e9a1ae`): tried by the reviewer, it leaves main's files as they are. Do not
+   repeat `-s ours`, which would drop a later commit of the live branch without a word. It holds `2a32f9fb` and `83c8f3e8` too, so it serves whichever goes live.
+4. The big version on the owner's day, and `--back --dry-run` at once after it.
+
+**Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
+A yes in advance, for the days after the big version, saves the time when it matters. Without the two branches set back, a later small fix of main would go live on the old
+engine, unnoticed by the guard (review C508); `--back` sets them itself.
+
+## 5. The What's new note: a draft, English only
+
+Not in the code. If the features go to Club Legends first, the last line stays; its day follows from the day of the deploy.
+
+> **Your careers now have a home**
+>
+> Careers, a new tab in Saved games, remembers every career you play here: seasons, trophies, your own notes. It stays even when the save is gone.
+>
+> Squad Hub has two new tabs. The Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.
+>
+> There are 18 new options too, from more substitutes to attributes as stars. All are off until you turn them on.
+>
+> Saving is safer: your last save stays until the new one is stored, and the game tells you if your browser is full.
+>
+> Club Legends have the new features now. Everyone gets them on {day}.

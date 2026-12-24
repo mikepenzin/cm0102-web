@@ -1048,6 +1048,9 @@
   .ed-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
   #editor-tabs { grid-column: 1 / -1; margin-bottom: 8px; overflow-x: auto; scrollbar-width: thin; }     /* Squad Hub's own row; a player's form has tabs too */
   #editor-tabs button { flex: none; white-space: nowrap; }
+  /* Wider than its window, on a phone: the side with more fades (editor.js moreTabs), and the tab beside the chosen one stays in sight. */
+  #editor-tabs { --from: 0px; --to: 0px; scroll-padding: 0 56px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--from), #000 calc(100% - var(--to)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--from), #000 calc(100% - var(--to)), transparent); }
+  #editor-tabs[data-more~="start"] { --from: 28px; } #editor-tabs[data-more~="end"] { --to: 28px; }
   #editor-tabs button:focus-visible { outline-offset: -2px; }                     /* inside: the row cuts what stands out of it */
   .ed-list > [data-app] { overflow: auto; min-height: 0; }
   .ed-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 34px; padding: 0 12px; color: var(--muted); }
