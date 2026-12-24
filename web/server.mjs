@@ -33,11 +33,12 @@ import { createBackgrounds } from './backgrounds.mjs';
 import { createShares } from './shares.mjs';
 import { askRunning, createOnlinePass } from './onlinepass.mjs';
 import { createLinkDownload } from './linkdownload.mjs';
+import { MOVED, movedFiles } from './appfiles.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
-import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
+import { MAX_SENT_SAVE, REPORT_STATES, createStats, reportInLog, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
 import { createNotifier } from './notify.mjs';
-import { createPreview, gameIn } from './preview.mjs';
+import { createPreview, gameIn, shareSite, weekLive } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
 import { createDraw, entryKey } from './draw.mjs';
@@ -46,6 +47,7 @@ import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
 import { createMailer } from './mail.mjs';
 import { sealer } from './auth.mjs';
+import { createAnswerMail } from './answermail.mjs';
 import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
 import { welcomeMail, signupMail } from './drawmail.js';
 import { spool, unspool } from './spool.mjs';
@@ -57,14 +59,14 @@ const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'
 // are not in its kept copy.
 const INSTALL_PICTURES = ['shortcut-continue.png', 'shortcut-online.png', 'shortcut-saves.png', 'shot-career-wide.png', 'shot-saves-wide.png', 'shot-career-narrow.png', 'shot-saves-narrow.png'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'tips.js', 'sharing.js', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'midsave.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'squadread.js', 'squadworker.js', 'squadchange.js', 'squadbook.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...INSTALL_PICTURES, 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // What search engines and AI assistants read (web/test/seo.test.js): robots, sitemap, llms.txt and the link-preview picture.
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs'];
+export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -310,7 +312,7 @@ export function reportingEndpoints(origin) {
   return `default="${at}", crash-reporting="${at}"`;
 }
 
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t),
+export async function statsRoute(req, res, url, { answerMail = null, stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t),
   onlineRunning = null }) {
   const path = url.pathname;
   if (path === '/api/crash') { await crashRoute(req, res, { stats, release }); return; }
@@ -326,6 +328,18 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     json(res, 204, null);
     return;
   }
+  if (path === '/api/report/mail-off') {
+    // The stop link of an answer's email (answermail.mjs stopPage): a page of its own, in the email's language.
+    if (!answerMail || !['GET', 'HEAD', 'POST'].includes(req.method)) { req.resume(); json(res, answerMail ? 405 : 404, { error: answerMail ? 'GET or POST' : 'not found' }); return; }
+    const chunks = [];
+    let n = 0;
+    for await (const c of req) if ((n += c.length) <= 1024) chunks.push(c);
+    const { status, html } = await answerMail.stopPage(url, req.method === 'POST' ? new URLSearchParams(Buffer.concat(chunks).toString()) : null);
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
+    res.end(req.method === 'HEAD' ? undefined : html);
+    return;
+  }
   if (path === '/api/report/answers' || path === '/api/report/answers/seen' || path === '/api/report/mine') {
     // The developer's answers to this page's reports (stats.mjs answersOf): the signed-in account's by its session, and
     // the browser's by its id (?anon=, sent only when the statistics are allowed, as the reports). From this site's page.
@@ -335,7 +349,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const idsOf = (anon) => [...(user ? [`g:${user.sub}`] : []), ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(anon ?? '')) ? [`a:${anon}`] : [])];
     if (path === '/api/report/answers' && req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      json(res, 200, { answers: await stats.answersOf(idsOf(url.searchParams.get('anon'))) });
+      // mail: whether an answer can come by email too (to a signed-in player: unless stopped), for the words of the report box.
+      json(res, 200, { answers: await stats.answersOf(idsOf(url.searchParams.get('anon'))), mail: Boolean(answerMail?.on) && !(user && await answerMail.stopped(user.sub)) });
       return;
     }
     if (path === '/api/report/mine' && req.method === 'GET') {
@@ -478,6 +493,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     sum.causes = causesFor(sum.causes);
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
     sum.accountsOn = Boolean(cloud?.planOfSub);
+    if (forPage) sum.answerMail = Boolean(answerMail?.on);
     // Every signed-in account is listed, even one with no play record (not counted, or not played): what its account record holds
     // (email, name, created, last sign-in), no play. Its plan comes below, with the others'.
     if (cloud?.accounts) {
@@ -621,10 +637,23 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const limit = limitArg === null ? Infinity : Number(limitArg);
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
-    const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
+    // Of one state: with those that left the list (stats.mjs errorsOfState), so the support token finds a report set to Ask Claude.
+    const fresh = req.panelReadOnly === true, all = want === null ? await stats.errorsList({ fresh }) : await stats.errorsOfState(want, { fresh });
     // ?causes=1: also the causes of all listed reports and the versions a fix can name.
-    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(all)), versions: await stats.versionList() } : {};
+    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(want === null ? all : null)), versions: await stats.versionList() } : {};
     await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
+    return;
+  }
+  if (path === '/api/admin/person-reports') {
+    // POST { id, before }: one step of the search for a person's reports of the last 90 days (stats.mjs personReports), for the
+    // admin page of a signed-in admin only: not the tokens, not the MCP. A POST, so the id is in no address; it is in no log.
+    if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST' }); return; }
+    const from = req.headers.origin;
+    if (!forPage || req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'only from the admin page, signed in' }); return; }
+    const body = await readJson(req, 1024);
+    const r = await stats.personReports(body?.id, { before: String(body?.before ?? ''), gone: () => res.destroyed });
+    if (r.error) { json(res, r.status ?? 400, { error: r.error }); return; }
+    await bigJson(req, res, { ...r, reports: reportsFor(r.reports) });
     return;
   }
   if (path === '/api/admin/report-answer') {
@@ -637,7 +666,14 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     }
     const body = await readJson(req, 16 << 10);
     const r = await stats.setAnswer(body?.key, body?.text, user?.email ?? 'admin token');
-    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${r.key}`);
+    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${reportInLog(r.key)}`);
+    // { email: true }: the answer by email too (answermail.mjs): a signed-in admin's own press on the admin page, never a
+    // token or the MCP. mail: { at } or { error }; the answer is saved in any case.
+    if (!r.error && r.answer && body?.email === true) {
+      r.mail = forPage && answerMail ? await answerMail.send(r.key) : { error: forPage ? 'this server sends no emails' : 'only from the admin page, signed in' };
+      if (r.mail.at) r.answer.emailed = r.mail.at;
+      log(`admin: the answer to report ${reportInLog(r.key)} ${r.mail.at ? 'sent by email' : 'not sent by email'}`);
+    }
     json(res, r.error ? r.status ?? 400 : 200, r.error ? { error: r.error } : r);
     return;
   }
@@ -657,7 +693,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const found = sub && cloud?.reportSave ? await cloud.reportSave(sub, at, r.play ?? null) : null;
     if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account: none named, none from before it' : 'no such report' }); return; }
     const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
-    log(`admin: report-save ${key}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
+    log(`admin: report-save ${reportInLog(key)}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
     res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': found.r.headers['content-length'],
       'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved ?? ''), 'X-Save-Chosen': found.chosen, 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
       'Cache-Control': 'no-store' });
@@ -681,9 +717,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 // for them before a yes) or 'optout' (on unless the player turns them off). admins: the emails of the admin page; adminToken: a token for it instead.
 // library, backgrounds: the database library (library.mjs) and the background pictures (backgrounds.mjs), or null.
 // channel: 'preview' on the Club Legends preview (preview.mjs, CM_CHANNEL): the game's files only for a Club Legend or
-// an admin; mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
+// an admin (previewAudience: or admins only, or every signed-in player); mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
 // (CM_PREVIEW_STOPPED, cloud-deploy.sh --stop-preview): every visitor goes to the main site. previewAudience(): who the
-// preview is for now, 'legends' (Club Legends and admins) or 'admins' (the owner's beta; preview.mjs audience).
+// preview is for now, 'legends' (Club Legends and admins), 'admins' (the owner's beta) or 'players' (everyone signed in; preview.mjs audience).
 // CM_ASYNCIFY_READS: where the Asyncify engine's large game files are read from (loader.js, lazyEngine).
 export const ASYNCIFY_READS = ['webkit', 'all', 'memory'];
 // yearInvite: false for a site whose pages must not show the year story's invite (the checks' stand-in site, demo-site.mjs:
@@ -713,8 +749,8 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
   return { store, clients };
 }
 
-export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR }) {   // appDir: the built Angular screens
+export function createApp({ answerMail = null, adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR, movedScreens = MOVED }) {   // appDir: the built Angular screens; movedScreens: appfiles.mjs
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -737,6 +773,9 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
   }
   return http.createServer((req, res) => {
     try {
+      // The preview is no page to find: its address is given by hand. A header, not robots.txt: a crawler kept off a page
+      // never reads that it is not to be listed.
+      if (channel === 'preview') res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       const url = new URL(req.url, 'http://x');
       if (mcp && (url.pathname === '/mcp/admin' || url.pathname.startsWith('/mcp/admin/')
         || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-'))) {
@@ -770,7 +809,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
       if (stats && (url.pathname === '/api/crash' || url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || (url.pathname.startsWith('/api/admin/') && url.pathname !== '/api/admin/pretend'))) {
         // /api/admin/pretend is the cloud's (cloud.mjs setPretend: an admin's own signed-in session), review C79.
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log, onlineRunning,
+        statsRoute(req, res, url, { answerMail, stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log, onlineRunning,
           release: () => { try { return released.release ?? releaseOf(inv); } catch { return null; } } }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
@@ -860,13 +899,16 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
       const path = decodeURIComponent(url.pathname), v = url.searchParams.get('v');
-      // The preview: the game (its list, engines and files) for a Club Legend or an admin only; the page itself, the
-      // sign-in and the account are for everyone, so a Club Legend can sign in here.
+      // The preview: the game (its list, engines and files) for a Club Legend or an admin only, for admins only, or for
+      // every signed-in player; the page itself, the sign-in and the account are for everyone, so they can sign in here.
       if (channel === 'preview' && (path === '/files.json' || path.startsWith('/engine/') || path.startsWith('/game/'))) {
         Promise.all([previewLevel(req), previewAudience().catch(() => 'admins')]).then(([who, audience]) => {
-          if (audience === 'admins' ? who?.admin : who?.level === 'legend') { serveFiles(req, res, path, v); return; }
-          json(res, 403, { error: audience === 'admins' ? 'the preview is for admins now' : 'the preview is for Club Legends', preview: true,
-            for: audience, signedIn: who !== null, main: mainUrl });
+          if (audience === 'players' && who && !who.admin && !who.account && who.unread) throw new Error('the account was not read');
+          const players = audience === 'players' && Boolean(who?.account);
+          const mayPlay = { admins: who?.admin, players: who?.admin || players, legends: who?.level === 'legend' }[audience];
+          if (mayPlay) { serveFiles(req, res, path, v, players && !who.admin); return; }
+          json(res, 403, { error: { admins: 'the preview is for admins now', players: 'the preview is for signed-in players' }[audience] ?? 'the preview is for Club Legends', preview: true,
+            for: audience, signedIn: audience === 'players' ? false : who !== null, main: mainUrl });
         }).catch(() => json(res, 503, { error: 'the server could not tell your level: try again' }));
         return;
       }
@@ -876,13 +918,16 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
       res.end(err.message);
     }
   });
-  // The visitor: { level (levels.mjs; an admin is a Club Legend), admin (an email of CM_ADMIN_EMAILS) }, or null when
+  // The visitor: { level (levels.mjs; an admin is a Club Legend), admin (an email of CM_ADMIN_EMAILS), account (its
+  // record is there: a deleted account's old session has none), unread (the store did not answer) }, or null when
   // signed out.
   async function previewLevel(req) {
     const u = cloud?.userOf(req);
-    return u ? { level: (await cloud.planOf(u)).level, admin: adminSet.has(String(u.email ?? '').toLowerCase()) } : null;
+    if (!u) return null;
+    const p = await cloud.planOf(u);
+    return { level: p.level, account: Boolean(p.record), unread: p.readFailed === true, admin: adminSet.has(String(u.email ?? '').toLowerCase()) };
   }
-  function serveFiles(req, res, path, v) {
+  function serveFiles(req, res, path, v, testSite = false) {
     try {
       if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), site); return; }
       // The game's page names where the browser sends its crash reports (stats.mjs crash): the address the page came
@@ -918,6 +963,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
           shell: SHELL,
           app: inv.app.main ? `/app/${inv.app.main}` : null,               // the Angular screens' entry (null: not built)
           appFiles: inv.app.files.map((f) => `/app/${f}`),                 // all their files; not in shell, which is copied before the game runs
+          appMoved: movedFiles(inv.app, movedScreens).map((f) => `/app/${f}`),   // those of them that windows of the page need (appfiles.mjs)
           coffee: coffeeUrl(site.coffee),
           youtube: youtubeUrl(site.youtube),                                // the video guides (CM_YOUTUBE_URL)
           maker: site.seller ? String(site.seller).slice(0, 80) : null,
@@ -930,6 +976,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
           play: playVersionOf(inv),                                        // the version of online play (online.js)
           game: inv.game,                                                  // the release of the engines (preview.mjs)
           channel,                                                         // 'preview' on the Club Legends preview
+          ...(testSite ? { testSite: true } : {}),                         // a player on a preview for every signed-in player: its notice (preview.js)
           online: onlineUrl,                                               // online play's lobby and relay (CM_ONLINE_URL, online.js)
         });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -1099,6 +1146,13 @@ export function newsLinks(secret) {
   return { newsToken: (sub) => seal.seal('news', { sub }, 400 * 86400), newsSub: (t) => seal.open('news', t)?.sub ?? null };
 }
 
+// The stop link of an answer's email (answermail.mjs): the account sealed, for that only, good for 400 days.
+export function answerLinks(secret) {
+  if (!secret) return {};
+  const seal = sealer(secret);
+  return { token: (sub) => seal.seal('answers', { sub }, 400 * 86400), sub: (t) => seal.open('answers', t)?.sub ?? null };
+}
+
 export async function verify(inv, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv')) {
   const { createHash } = await import('node:crypto');
   const want = new Map(manifest(manifestPath).map((m) => [m.path, m.sha256]));
@@ -1180,8 +1234,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Early access (early.mjs): the features' days in the bucket. The main site starts a new feature's days, never the preview.
   const early = store ? createEarly({ s3: store, starts: !channel, log: (t) => console.log(t) }) : null;
   const preview = createPreview({ s3: store, channel, url: process.env.CM_PUBLIC_URL ?? null, game: inv.game, log: (t) => console.log(t),
-    audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins
-  console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, or admins only (a beta: preview.mjs audience; CM_CHANNEL=preview)`
+    audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins / --players
+  console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, admins only (a beta) or every signed-in player (preview.mjs audience; CM_CHANNEL=preview)`
     : `release ${inv.game ?? 'not known'}; the preview, when one runs, is offered to Club Legends`);
   // cloud-deploy.sh --stop-preview sets CM_PREVIEW_STOPPED=1: the preview is withdrawn without a promote (review C29).
   const stopped = Boolean(channel) && process.env.CM_PREVIEW_STOPPED === '1';
@@ -1207,7 +1261,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // CM_CHRISTMAS_PREVIEW=off on the preview's app: the week's level is not given there (the preview stays for whom it
     // is for), while an admin's pretend day still shows it.
     christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level, pretendOn: channel === 'preview',
-    christmasLive: !(channel === 'preview' && process.env.CM_CHRISTMAS_PREVIEW === 'off'),
+    christmasLive: weekLive(channel, process.env),
     // The Career diary in the account (careers.mjs): off unless the app sets it, as the preview shares the live site's store.
     diarySync: process.env.CM_DIARY_SYNC === 'on' });
   console.log(`the Career diary in the account: ${process.env.CM_DIARY_SYNC === 'on' ? 'on' : 'off (CM_DIARY_SYNC is not on)'}`);
@@ -1238,7 +1292,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       || adminEmails.has(String(cloud?.userOf(req)?.email ?? '').toLowerCase()) }) : null;
   // The Season review's share links (shares.mjs): in the same bucket; the links name CM_PUBLIC_URL, else the request's host.
   const shares = store && cloud ? createShares({ s3: store, userOf: (req) => cloud.liveUserOf(req), hasAccount: (sub) => cloud.hasAccount(sub), levelOf: async (user) => (await cloud.planOf(user)).level,
-    early, site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), log: (t) => console.log(t) }) : null;
+    early, site: () => shareSite(channel, process.env), log: (t) => console.log(t) }) : null;
   // Online play's host pass (onlinepass.mjs): with accounts and CM_ONLINE_SECRET, the secret the relay app holds too.
   const onlinePass = cloud && process.env.CM_ONLINE_SECRET ? createOnlinePass({ secret: process.env.CM_ONLINE_SECRET,
     userOf: (req) => cloud.liveUserOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early }) : null;
@@ -1283,7 +1337,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   christmas?.start();
   // A shared year card's link (yearlink.mjs): short links kept in the store 90 days; their sweep on the main site only
   // (the preview shares the bucket).
-  const yearLink = createYearLink({ site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), secret: yearLinkSecret(process.env),
+  const yearLink = createYearLink({ site: () => shareSite(channel, process.env), secret: yearLinkSecret(process.env),
     s3: store, log: (t) => console.log(t) });
   if (!channel && store) yearLink.start();
   const cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, christmas, log: (t) => console.log(t),
@@ -1297,8 +1351,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setTimeout(purge, 120000).unref?.();
     setInterval(purge, 3600000).unref?.();
   }
+  // The developer's answers by email (answermail.mjs), at an admin's own press. The stop link is this site's; the link to Help
+  // is where the player plays: a report of the preview, on the preview; any other, on the main site.
+  const ownSite = (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, '');
+  const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: mailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
+    playSite: (r) => (channel === 'preview' && r.channel !== 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
+    langOf: async (sub) => { const b = await store?.getBuffer(`draw/entries/${sub}.json`); return (b && JSON.parse(b.toString()).lang) || 'en'; } }) : null;
+  if (answerMail) {
+    const tidy = () => answerMail.tidy().catch((e) => console.log(`answers by email: the stops of deleted accounts not looked for: ${e.message}`));
+    setTimeout(tidy, 90000).unref?.();
+    setInterval(tidy, 86400000).unref?.();
+  }
+  console.log(answerMail?.on ? 'answers by email: on (an admin sends each)' : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
-  const server = createApp({ adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
     onlineRunning: process.env.CM_ONLINE_SECRET && /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '')
       ? () => askRunning({ secret: process.env.CM_ONLINE_SECRET, onlineUrl: process.env.CM_ONLINE_URL }) : null,

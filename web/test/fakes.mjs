@@ -30,6 +30,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // location: what GET ?location says (Tigris: 'global' for the usual kind of bucket).
   const faults = { loseAnswers: 0, loseMatch: /./, location: 'global', rename: 'yes', failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
   let cors = null;                            // the bucket's CORS rules: { origins }
+  const copies = [];                          // each copy made: { key, over, body: the ETag and bytes of what it went over, or null }
   const server = http.createServer(async (req, res) => {
     const data = await body(req);
     const url = new URL(req.url, 'http://x');
@@ -120,6 +121,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       const src = objects.get(decodeURIComponent(req.headers['x-amz-copy-source'].split('/').slice(2).join('/')));
       if (!src) return error(404, 'NoSuchKey');
       const replace = req.headers['x-amz-metadata-directive'] === 'REPLACE';
+      copies.push({ key, over: o?.etag ?? null, body: o?.body ?? null });
       objects.set(key, { ...src, modified: new Date().toISOString(),
         ...(replace ? { type: req.headers['content-type'], meta: Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-'))) } : {}) });
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
@@ -141,12 +143,20 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     }
     if (!o) return error(404, 'NoSuchKey');
     if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
+    const range = req.method === 'GET' && /^bytes=0-(\d+)$/.exec(req.headers.range ?? '');
+    if (range) {
+      if (!o.body.length) return error(416, 'InvalidRange');
+      const part = o.body.subarray(0, Number(range[1]) + 1);
+      res.writeHead(206, { 'Content-Length': part.length, 'Content-Range': `bytes 0-${part.length - 1}/${o.body.length}`, ETag: o.etag });
+      res.end(part);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': o.type ?? 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, ...o.meta, ...corsHeaders });
     res.end(req.method === 'HEAD' ? undefined : o.body);
   }
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
-  return { server, objects, requests, endpoint, bucket, faults, close: () => server.close(),
+  return { server, objects, requests, copies, endpoint, bucket, faults, close: () => server.close(),
     conflictDeletes: (n = 1) => { deleteConflicts = n; },
     env: { AWS_ENDPOINT_URL_S3: endpoint, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey, AWS_REGION: region,
       BUCKET_NAME: bucket, CM_S3_PATH_STYLE: '1' } };
@@ -297,7 +307,8 @@ export async function fakeSaveGame(players = [
     // In a save +0x18 is the age on the game's date (a game of 14 July 2001 here), not the year of birth.
     staff.writeUInt16LE(2001 - p.born[0] - (p.born[1] > 7 || (p.born[1] === 7 && p.born[2] > 14) ? 1 : 0), o + 0x18);
     staff.writeInt32LE(p.nation ?? 0, o + 0x1a); staff.writeInt32LE(p.club, o + 0x39); staff[o + 0x3d] = 11;
-    staff[o + 0x58] = 16; staff[o + 0x5f] = 2; staff.writeInt32LE(i, o + 0x61); staff.writeInt32LE(-1, o + 0x65); staff.writeInt32LE(-1, o + 0x69);
+    staff[o + 0x58] = 16; staff[o + 0x5f] = 2; staff.writeInt32LE(p.record ?? i, o + 0x61); staff.writeInt32LE(-1, o + 0x65);   // record: another's player record
+    staff.writeInt32LE(-1, o + 0x69);
     const q = i * 70;
     player.writeInt32LE(i, q); player.writeInt16LE(p.ca, q + 5); player.writeInt16LE(p.pa, q + 7);
     for (let k = 0; k < 12; k++) player[q + 0x0f + k] = 1;
@@ -437,6 +448,16 @@ export async function fakeSaveGame(players = [
     at += raw.length;
   });
   return new Uint8Array(Buffer.concat([header, ...body]));
+}
+
+// The save with its player of that row a player/manager too: a member of staff with a player's fields, a contract and preferences.
+export async function withPlayerManager(bytes, row, record = 0) {
+  const { SaveGame } = await import('../savedit.js');
+  const g = new SaveGame(bytes), o = row * 110;
+  g.staff.b[o + 0x3d] = 12;
+  g.staff.dv.setInt32(o + 0x69, record, true);
+  g.file.changed(g.staff.name);
+  return g.toBytes();
 }
 
 // A small data set in the format of the game's own data (dataset.js has the facts): the 20 files, index.dat with 22

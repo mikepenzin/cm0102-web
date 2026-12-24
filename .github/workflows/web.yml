@@ -79,18 +79,21 @@ jobs:
           - name: page check
             timeout: 30
             checks: page-check.cjs
-          - name: Angular screens, install, careers, christmas, phone host, invite card
+          - name: Angular screens, install, christmas, phone host, invite card
             timeout: 20
-            checks: app-check.mjs install-check.mjs addleagues-check.mjs careers-check.mjs careers-account-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs oldbrowsers-check.mjs install-check.mjs addleagues-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+          - name: careers, planner with injuries and bans, progress
+            timeout: 20
+            checks: careers-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs
           - name: cloud and draw
             timeout: 20
             checks: cloud-check.mjs draw-check.mjs
           - name: vault, editor, create club, scout, early
             timeout: 20
-            checks: vault-check.cjs editor-check.mjs ownclub-check.mjs scout-check.mjs early-check.mjs focus-check.mjs
+            checks: vault-check.cjs vault-keep-check.cjs setsync-check.cjs editor-check.mjs ownclub-check.mjs scout-check.mjs early-check.mjs previewplayers-check.mjs focus-check.mjs
           - name: review, end, memory, move, tour, news, settings, backgrounds, language
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
+            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -116,8 +119,22 @@ jobs:
             npx --yes playwright@1.63.0 install --with-deps chromium
           fi
       - name: The Angular screens, with the checks' sample
-        if: contains(matrix.checks, 'app-check')
+        if: contains(matrix.checks, 'app-check') || contains(matrix.checks, 'careers-check') || contains(matrix.checks, 'i18n-check') || contains(matrix.checks, 'scout-check')
         run: node web/build-app.mjs --check
+      - name: Cache the old browsers
+        id: old-cache
+        if: contains(matrix.checks, 'oldbrowsers-check')
+        uses: actions/cache@v4
+        with:
+          path: ~/old-browsers
+          key: old-browsers-${{ runner.os }}-${{ hashFiles('web/test/oldbrowsers-check.mjs') }}
+      - name: Chrome 109 and Firefox 115
+        if: contains(matrix.checks, 'oldbrowsers-check')
+        run: |
+          if [ "${{ steps.old-cache.outputs.cache-hit }}" != "true" ]; then node web/test/oldbrowsers-check.mjs --install ~/old-browsers; fi
+          echo "CM_OLD_BROWSERS=$HOME/old-browsers" >> "$GITHUB_ENV"
+          npx --yes playwright@1.63.0 install-deps firefox
+          sudo apt-get install -y libdbus-glib-1-2   # today's Firefox does without it
       # Each check as before: NODE_PATH="$(npm root -g)" node web/test/<check>; its time is in its group's log.
       - name: The checks
         run: |

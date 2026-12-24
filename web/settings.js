@@ -28,9 +28,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // info tag (ⓘ after the choice) opens under the row, in plain words. The labels and
 // notes as the game's box has them.
 const RULES_THIS_GAME = 'rules-this-game';
+// Read by the engine at its start alone: after a choice their own note stays.
+const AT_START = new Set(['display', 'text_size', 'sound']);
 const GROUPS = () => [
   [t('Screen'), [
     ['display', t('Display mode'), t('When the page loads again'), [['widescreen', t('Widescreen')], ['classic', t('Classic')]]],
+    // No key of its own: everyone has it in the game's box already (the orchestrator, 24 December 2026). Read at the
+    // engine's start; Classic mode keeps its size (src/recomp_rt/win/text_size.c).
+    ['text_size', t('Text size'), t('When the page loads again; in widescreen only'), [['normal', t('Normal')], ['large', t('Large')]]],
     ['sharp_picture', t('Sharp picture'), ''],
     ['sound', t('All sound'), t('When the page loads again')],
     ['attribute_colours', t('Attribute colours'), '', [['bosman', t('On')], ['classic', t('Classic')], ['off', t('Off')]]],
@@ -64,6 +69,8 @@ const GROUPS = () => [
     // The button of the match screen before kick off (0.8.0 slice 14, quick_result.c); off takes it away.
     ['quick_result_button', t('Quick Result button'), t('On the match screen before kick off; when it opens next'), null,
       'quick-result-button'],
+    // The game's own Auto Save writes "<name> (auto).sav" (src/recomp_rt/win/auto_save.c); how often is set in the game.
+    ['auto_save_own_file', t('Auto Save keeps its own file'), t('Your own save stays as you saved it. The file needs the room of one more save and stays only in this browser. In the game, Game Options, Game Settings, Auto Save sets how often.'), null, 'auto-save-own-file'],
     // The match screen and a past match's screen (src/recomp_rt/win/scoreboard.c).
     ['middle_scores', t('Scores in the middle'), t('When a match screen opens next'), null, 'middle-scores'],
     // The tactics screen's View menu: the positions in every entry (src/recomp_rt/win/columns.c).
@@ -78,6 +85,10 @@ const GROUPS = () => [
     ['hidden_attributes', t('Hidden attributes column'), t('When a profile opens next'), null, 'hidden-attributes'],
     ['all_jobs_together', t('All jobs together'), t('When Job Information opens next'), null, 'all-jobs-together'],
     ['chairman_attributes', t("Chairmen's attributes"), t('When a profile opens next'), null, 'chairman-attributes'],
+    // What the original keeps to your own club, and what it only says in words (src/recomp_rt/win/any_squad_status.c,
+    // facilities_number.c; docs/research/2026-12-23-squad-status-and-facilities.md).
+    ['any_squad_status', t('Squad status of every player'), t('Contract tab of a profile, at computer clubs too'), null, 'any-squad-status'],
+    ['facilities_number', t('Training facilities as a number'), t("After the words on a club's General Info, as in (15/20)"), null, 'facilities-number'],
     ['history_appearances', t('History appearances'), t('Player History: 10 (10), 20, or league only'),
       [['split', t('Starts (subs)')], ['total', t('Total')], ['league', t('League only')]], 'history-appearances'],
     // Patches of the CM0102 Patcher community, made in our own code (docs/research/2026-12-22-patch-screens-1.md):
@@ -103,6 +114,9 @@ const GROUPS = () => [
   ]],
   // Rule options (src/recomp_rt/win/rules_list.h): a new game takes them and keeps them.
   [t('Rules of a new game'), [
+    // Every person of the database, also of the countries not chosen (src/recomp_rt/win/load_all.c). Everyone has it in the
+    // game's Options box, Rules tab, so no early access. It stays with the device: such a game asks more of it.
+    ['load_all_players', t('Load every player'), t("Also those of the countries you don't choose; larger saves, and a phone may not have the memory; a new game takes it and keeps it")],
     // The bench and the substitutes used, over the counts of the competition; it only adds (src/recomp_rt/win/substitutes_rule.c).
     ['substitutes', t('Substitutes'), t("Only adds to a competition's own numbers, 7 in every competition; a new game takes it and keeps it"),
       [['off', t('Off')], ['7', t('7 on the bench')], ['9_5', t('9 on the bench, 5 used')], ['9_5_not_england', t('9 and 5, not in England')], ['england', t('9 and 5 in England')], ['brazil', t('9 on the bench in Brazil')], ['italy', t('9 and 5 in Italy')], ['french_finals', t('9 and 5 in the French finals')], ['libertadores', t('9 in the Copa Libertadores')]], 'substitutes'],
@@ -243,7 +257,9 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       const opts = (choices ?? [['on', t('On')], ['off', t('Off')]]).slice(0, part ? open : undefined);
       // A value that waits (the player chose it as a Club Legend) runs as the last open one (options_enum).
       const now = part && !opts.some(([w]) => w === v[id]) ? opts[opts.length - 1][0] : v[id];
-      const hint = held.has(id) ? t('Applies when the game next waits for you') : note;
+      // A rule of a new game keeps its own note after a choice: it is the next new game that takes it.
+      const rule = group === t('Rules of a new game') || id === 'squad_size_limit';
+      const hint = held.has(id) && !rule && !AT_START.has(id) ? t('Applies when the game next waits for you') : note;
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
         `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${info ? infoText(id, info) : ''}${part ? own.locked : ''}`;
     }).join('')}`).join('');
@@ -283,11 +299,20 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
 
   return {
     show,
+    // An option's value in the running game ('hidden'); undefined while none runs.
+    value(id) { const M = engine(); return M ? values(M)[id] : undefined; },
     // The game has started, or the account changed (signed in, a Club Legend now): the engine's locks and the open
     // tab of options follow.
     refresh() { applyLocks(); if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },
     // Settings on a tab: 'options' (the gear), 'patches', 'backgrounds' or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); openModal(dialog); },
+    // Settings, Options at one option's row (Help, Missing a player), with the focus; before the game runs it has no row.
+    openOption(id) {
+      this.open('options');
+      const pick = document.getElementById(`opt-${id}`);
+      pick?.scrollIntoView({ block: 'center' });
+      pick?.focus({ preventScroll: true });
+    },
     // Settings, Options at the Colours row (Help, Colours): the choice in view with the focus, or, while the colours
     // are someone else's early access, the access line (its first link, else the line itself).
     openColours() {

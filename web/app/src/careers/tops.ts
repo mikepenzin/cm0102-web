@@ -1,6 +1,6 @@
 // A career's most important trophies, each once with how often it was won: "[picture] ×10". On the career itself each is a
 // button; in the list (`plain`) they are one sentence for a screen reader and no stops for the keyboard. A tap or the mouse
-// shows the name and the number (web/tips.js). All the others are in the trophy cabinet.
+// shows the name and the number (tips.ts). All the others are in the trophy cabinet.
 import { Component, afterNextRender, booleanAttribute, computed, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { awaited, cabinetOf, fetchTrophies } from './trophies';

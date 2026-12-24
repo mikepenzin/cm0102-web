@@ -11,7 +11,7 @@ import { sealer } from '../auth.mjs';
 import { createCloud } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
-import { createStats } from '../stats.mjs';
+import { createStats, reportInLog } from '../stats.mjs';
 import { fakeGoogle, fakeS3 } from './fakes.mjs';
 
 const memoryStore = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } }; };
@@ -55,7 +55,7 @@ test('the support token gets the save of a report, and nothing of any other acco
     assert.equal(decodeURIComponent(r.headers.get('x-save-name')), 'Leeds 2002-11-01.sav', 'the save saved last before the report');
     assert.equal(Number(r.headers.get('x-saved')), Date.parse('2026-12-07T00:00:00Z'), 'with its time');
     assert.equal(gunzipSync(Buffer.from(await r.arrayBuffer())).toString(), 'the game in play');
-    assert.ok(logs.some((l) => l.includes(key) && l.includes('Leeds 2002-11-01.sav')), 'each use is logged: the report and the file');
+    assert.ok(logs.some((l) => l.includes(reportInLog(key)) && l.includes('Leeds 2002-11-01.sav')), 'each use is logged: the report and the file');
     assert.ok(!logs.some((l) => l.includes('@')), 'with no email');
 
     assert.equal((await get(key, { authorization: `Bearer ${ADMIN}` })).status, 200, 'the admin token too');

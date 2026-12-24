@@ -5,12 +5,13 @@
 // and what ten openings leave; a file that does not come, another release on the server, and the files in the background
 // for a start without a connection.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
-// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache>]
+// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub>]
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
-import { openingsOf } from './app-size.mjs';
+import { openingsOf } from '../appfiles.mjs';
+import { fakeSaveGame } from './fakes.mjs';
 import { appIn } from '../server.mjs';
 
 const require = createRequire(import.meta.url);
@@ -172,13 +173,27 @@ async function theScreen() {
   check('closed and opened again at once: one screen', await p.locator('#sample .cm-app').count() === 1 && await isOpen(p));
   await p.evaluate(() => document.getElementById('sample2-open').click());
   await drawn(p, 'sample2');
-  await closed(p);
   await p.locator('#sample2-more').click();
   await p.locator('.cm-app #sample2-ask').click();
-  check('another screen over it: the first one goes, and the second has its menus and questions', await p.waitForSelector('#sample2 .cm-app #cm-ask-title').then(() => true, () => false));
+  check('another screen over it: it has its menus and questions, and the first one is still there under it',
+    await p.waitForSelector('#sample2 .cm-app #cm-ask-title').then(() => true, () => false) && await isOpen(p) && await rowsIn(p) > 0);
   await p.locator('#cm-ask-no').click();
-  await p.evaluate(() => document.getElementById('sample-open').click());
+  await p.keyboard.press('Escape');
+  await closed(p, 'sample2');
+  await p.locator('.sample-more').first().click();
+  await p.waitForSelector('#sample .cm-app .sample-ask');
+  check('closed, the one under it goes on, with its menus', await isOpen(p));
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('.sample-ask'));
+  // The lower one drawn again under the upper one (a tab of it, once its file is read): the menus stay in the one on top.
+  await p.evaluate(() => { document.getElementById('sample2-open').click(); document.getElementById('sample-open').click(); });
+  await drawn(p, 'sample2');
   await drawn(p);
+  await p.locator('#sample2-more').click();
+  check('the lower one drawn last: the menus are still in the one on top', await p.waitForSelector('#sample2 .cm-app #sample2-ask', { timeout: 3000 }).then(() => true, () => false));
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('#sample2-ask'));
+  await p.keyboard.press('Escape');
   await closed(p, 'sample2');
   await p.locator('.sample-more').first().click();
   await p.waitForSelector('.cm-app .sample-ask');
@@ -393,19 +408,62 @@ async function newRelease() {
     check('and the new screens open without a connection', now, why);
     await ctx.close();
   };
+  // Data saving on. sample stands for a window the page had before (app-site.mjs movedScreens), sample2 for a new screen: the
+  // first one's files come in the background all the same, as a plain window is in the copy from the first start.
   const saving = async () => {
     const { at, ctx, p } = await firstRelease(() => { Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) }); });
-    await p.waitForFunction(() => /data saving is on/.test(document.getElementById('log').textContent) && /kept for a start without a connection: release/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
-    check('with data saving on nothing is fetched in the background', at.asked.length === 0 && /data saving is on/.test(await logOf(p)), at.asked.length);
-    check('a screen still opens', await opens(p));
+    const its = filesFor('sample'), logged = (q, what) => q.waitForFunction((w) => /data saving is on/.test(document.getElementById('log').textContent) && document.getElementById('log').textContent.includes(w), what, { timeout: 30000 }).then(() => true, () => false);
+    await logged(p, 'kept for a start without a connection: release');
+    check('with data saving on only the files of a window the page had before are fetched in the background', await keptLog(p) && eachOnce(at.asked, its), namesOf(at.asked));
     const [there, what] = await offline(at, ctx, p);
-    check('and one that was opened opens without a connection too', there, what);
+    check('so that window, never opened, opens without a connection', there, what);
+    const second = async (q) => { await q.evaluate(() => document.getElementById('sample2-open').click()); return drawn(q, 'sample2').then(() => true, () => false); };
+    const secondOffline = async (q) => {
+      await emptyBrowserCache(ctx, q);
+      await q.close();
+      at.down = true;
+      const { p: r } = await visit(at, { ctx });
+      await toGame(r);
+      const came = await second(r);
+      await r.close();
+      at.down = false;
+      return came;
+    };
+    let { p: q } = await visit(at, { ctx });
+    await toGame(q);
+    check('a new screen does not, before it was opened once', !(await secondOffline(q)));
+    ({ p: q } = await visit(at, { ctx }));
+    await toGame(q);
+    check('and does afterwards', await second(q) && await secondOffline(q));
+    // An update that changed the screens. sample2 was opened, so the older copy has all of its files: it waits as without data saving.
+    const one = await (async () => { const { p: r } = await visit(at, { ctx }); await toGame(r); const { copy } = await copies(r); await r.close(); return copy; })();
     at.release = 'r2'; at.changed = true; at.asked.length = 0;
-    const q = await onlyMenu(at, ctx);
+    q = await onlyMenu(at, ctx);
+    let c = await copies(q);
+    check('after an update the copy stays at the older release until that window\'s files are there', c.copy === one && at.asked.length === 0, JSON.stringify([c, at.asked.length]));
+    const [older, why] = await offline(at, ctx, q);
+    check('whose window opens without a connection', older, why);
+    ({ p: q } = await visit(at, { ctx }));
+    await toGame(q);
     await loadGame(q);
     await q.waitForFunction(() => /without a connection: release r2/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
-    const c = await copies(q);
-    check('a new release is not held up by the files it may not fetch', c.copy === 'r2' && c.r2 === 0 && at.asked.length === 0, JSON.stringify([c, at.asked.length]));
+    c = await copies(q);
+    check('a while into the game they are fetched, no others, and the copy moves', c.copy === 'r2' && c.r2 === its.size && at.asked.length === its.size, JSON.stringify([c, at.asked.length]));
+    const [now, because] = await offline(at, ctx, q);
+    check('and the window opens without a connection', now, because);
+    await ctx.close();
+  };
+  // The same without the new screen ever opened: the older copy has only the window's files, and still waits for the new ones.
+  const savingNeverOpened = async () => {
+    const { at, ctx, p } = await firstRelease(() => { Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) }); });
+    await keptLog(p);
+    const one = (await copies(p)).copy;
+    await p.close();
+    at.release = 'r2'; at.changed = true; at.asked.length = 0;
+    const q = await onlyMenu(at, ctx), c = await copies(q);
+    check('data saving, the new screen never opened: the copy waits for the window\'s files too', c.copy === one && at.asked.length === 0, JSON.stringify([c, one]));
+    const [there, what] = await offline(at, ctx, q);
+    check('and the window opens without a connection meanwhile', there, what);
     await ctx.close();
   };
   // Another game file: the start fetches it and removes the older release's, whose copy then no longer starts the game
@@ -437,7 +495,7 @@ async function newRelease() {
     check('and its screens open', await opens(q));
     await ctx.close();
   };
-  await Promise.all([same(), changed(), saving(), gameToo()]);
+  await Promise.all([same(), changed(), saving(), savingNeverOpened(), gameToo()]);
 }
 
 // A browser that refuses its cache (review C308).
@@ -488,9 +546,65 @@ async function kept() {
   await ctx.close();
 }
 
+// ---- A tab of Squad Hub that is an Angular screen (hub.js, web/app/src/hub/), with the sample tab. ----
+async function squadHub() {
+  const at = await front(), { p, ctx } = await visit(at), errors = [];
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await toGame(p);
+  const text = (s) => p.locator(s).innerText(), tab = (name) => p.locator(`#editor-tabs [data-pane="${name}"]`).click();
+  const says = (re) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('hub-sample-of')?.textContent), re, { timeout: 8000 }).then(() => true, () => false);
+  const gone = () => p.waitForFunction(() => !document.querySelector('#editor .cm-app'), null, { timeout: 5000 }).then(() => true, () => false);
+  await p.waitForSelector('#editor-open:not([hidden])', { timeout: 30000 });
+  const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
+  await p.evaluate((b) => window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(b)), Array.from(bytes));
+  await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.querySelector('#editor-tabs [data-pane="sample"]').click(); });
+  check('Squad Hub: a tab chosen while the save is read comes when it is there, with the save', await says('^Career\\.sav: 2 players, 0 changed, manager 3$'), await text('#editor-sample'));
+  check('Squad Hub: the tab has the whole width, and no form beside it', !(await p.isVisible('#editor-form')) && !(await p.isVisible('#editor-search'))
+    && await p.evaluate(() => document.getElementById('editor-sample').clientWidth > document.querySelector('#editor .ed-body').clientWidth * 0.95));
+  await p.click('#hub-sample-change');
+  check('Squad Hub: a change of the tab counts, in the tab and on the Save button, and its line shows', await says(' 1 changed') && /\(1\b/.test(await text('#editor-save')) && await text('#editor-note') === 'Sample changed');
+  await p.click('#hub-sample-other');
+  check('Squad Hub: another save read beside the open one', await p.waitForFunction(() => /\.sav: \d+$/.test(document.getElementById('hub-sample-read').textContent), null, { timeout: 8000 }).then(() => true, () => false), await text('#hub-sample-read'));
+  await p.click('#hub-sample-player');
+  check('Squad Hub: showPlayer goes to Players with his form, and the tab\'s screen is gone', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false)
+    && await gone() && await p.isVisible('#editor-results') && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
+  await p.click('#editor-form .ed-back');
+  check('Squad Hub: Back in his form, on a wide window too, leads to the tab he was opened from: made again, the change still counted',
+    await says(' 1 changed') && await p.getAttribute('#editor-tab-sample', 'aria-selected') === 'true' && !(await p.isVisible('#editor-form')));
+  await tab('players');
+  await p.locator('#editor-results [data-row="1"]').click();
+  check('Squad Hub: chosen from the list himself, no way back to it', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-form .ed-back')));
+  await tab('sample');
+  await says(' 1 changed');
+  await p.keyboard.press('ArrowRight');
+  check('Squad Hub: the arrows go on from it, past the tabs of a data set', await gone() && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
+  await tab('sample');
+  await says('changed');
+  p.once('dialog', (d) => d.accept());
+  await p.click('#editor-home-button');
+  check('Squad Hub: back at its start the screen is gone', await gone() && await p.isVisible('#editor-home'));
+  await p.click('#editor-home [data-open-save="Career.sav"]');
+  await tab('sample');
+  check('Squad Hub: opened again, nothing changed', await says(' 0 changed'));
+  await p.click('#editor-close');
+  check('Squad Hub: closed, the screen is gone', await gone() && !(await isOpen(p, 'editor')));
+  check('Squad Hub: no error on the page', errors.length === 0, errors.join(' | '));
+  // A phone, and more tabs than its width holds: the row scrolls, the page does not, and the chosen tab is in view.
+  await p.setViewportSize({ width: 390, height: 780 });
+  await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.getElementById('editor-tab-sample').textContent = 'A tab with quite a long name'; });
+  await tab('sample');
+  await says('changed');
+  const seen = await p.evaluate(() => { const row = document.getElementById('editor-tabs'), r = row.getBoundingClientRect(), b = document.getElementById('editor-tab-sample').getBoundingClientRect();
+    return { scrolls: row.scrollWidth > row.clientWidth, seen: b.left >= r.left - 1 && b.right <= r.right + 1, page: document.getElementById('editor').scrollWidth <= document.getElementById('editor').clientWidth }; });
+  check('Squad Hub: on a phone the row of tabs scrolls to the chosen one', seen.scrolls && seen.seen && seen.page, JSON.stringify(seen));
+  await p.click('#hub-sample-player');
+  check('Squad Hub: on a phone the form is alone, with the way back to the tab', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-tabs')) && await p.innerText('#editor-form .ed-back') === '← A tab with quite a long name');
+  await ctx.close();
+}
+
 try {
   // The parts side by side, each on an address and in a browser context of its own.
-  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
+  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
 } finally {
   await browser.close();
   await closeSite();

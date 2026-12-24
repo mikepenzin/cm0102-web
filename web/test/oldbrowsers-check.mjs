@@ -1,0 +1,163 @@
+// Every Angular screen of the site in the oldest browsers we hold to (docs/features/angular/moving-the-screens.md, section 5):
+// Chrome 109, the last for Windows 7 and 8, and Firefox 115, the last for older Windows and macOS. Angular promises neither, so
+// this check does: the page starts, each screen of screens.ts opens, is used, and leaves no error. A screen without a case
+// here fails the check.
+// Needs the checks' build, node web/build-app.mjs --check, and the two browsers, each with the Playwright of its time, in a
+// folder of their own (about 400 MB):
+//   node web/test/oldbrowsers-check.mjs --install <folder>
+//   NODE_PATH=$(npm root -g) node web/test/oldbrowsers-check.mjs <folder> [screenshot folder]
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { screensIn } from './app-size.mjs';
+
+const OLD = [{ name: 'Chrome 109', pack: 'playwright-1.29.2', kind: 'chromium', version: /^109\./ }, { name: 'Firefox 115', pack: 'playwright-1.36.2', kind: 'firefox', version: /^115\./ }];
+const args = process.argv.slice(2), install = args[0] === '--install', dir = resolve(args[install ? 1 : 0] ?? process.env.CM_OLD_BROWSERS ?? 'old-browsers');
+process.env.PLAYWRIGHT_BROWSERS_PATH = join(dir, 'browsers');
+const packed = createRequire(join(dir, 'package.json'));
+if (install) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'package.json'), '{"private":true}');
+  execFileSync('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', ...OLD.map(({ pack }) => `${pack}@npm:${pack.replace(/-(?=\d)/, '@')}`)], { cwd: dir, stdio: 'inherit' });
+  for (const { pack, kind } of OLD) execFileSync(process.execPath, [join(dirname(packed.resolve(`${pack}/package.json`)), 'cli.js'), 'install', kind], { cwd: dir, stdio: 'inherit' });
+  process.exit(0);
+}
+const SHOTS = args[1] ? resolve(args[1]) : null;
+
+let ok = true;
+const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
+const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs'), { fakeSaveGame, withPlayerManager } = await import('./fakes.mjs'), progress = await import('./progress-fake.mjs');
+const sites = { careers: await careers.startSite(), install: await installs.startSite() };
+const LAPTOP = { viewport: { width: 1280, height: 800 } };
+const context = (b, says = {}) => b.newContext({ ...LAPTOP, ...says });
+
+// Per screen of screens.ts: opens it on a page of its own and uses it. → { p, errors, seen: what must be true }.
+const CASES = {
+  async careers(b) {
+    const made = madeUp(), ctx = await context(b), o = await careers.openPage(sites.careers, ctx, { made });
+    await careers.openTab(o.p);
+    const listed = await o.p.locator('#careers .who').count();
+    await careers.openCareer(o.p, made.tom.rec.id);
+    return { ...o, seen: listed === 3 && await o.p.locator('#careers .sea').count() > 0 };
+  },
+  // A club found, beside its list, and amounts typed into it.
+  async 'hub-clubs'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame(undefined, { finance: { balance: 59516431, wageBill: 1, topWage: 1 } }) } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.click('#editor-tab-clubs');
+    await o.p.fill('#clubs-search', 'juv');
+    await o.p.click('#clubs-results [data-club]');
+    // By keys, one after another: each replaces what is there (review C341).
+    await o.p.click('#editor-form [data-cf="balance"]');
+    for (const typed of ['7000000', '8000000']) { await o.p.keyboard.type(typed); await o.p.keyboard.press('Enter'); }
+    await o.p.click('#editor-form [data-cf="wageLimit"]');
+    await o.p.keyboard.type('80000');
+    await o.p.keyboard.press('Tab');
+    await o.p.waitForSelector('#editor-save:not([hidden])');
+    await o.p.waitForTimeout(300);
+    return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '8,000,000' && await o.p.inputValue('#editor-form [data-cf="wageLimit"]') === '80,000' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
+  },
+  // A player/manager found by his job, a value and a contract's end typed in, date part by part.
+  async 'hub-staff'(b) {
+    const save = await withPlayerManager(await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] }), 1);
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': save } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.click('#editor-tab-managers');
+    await o.p.selectOption('#managers-job', '12');
+    await o.p.click('#managers-results [data-mgr="1"]');
+    await o.p.fill('#editor-form [data-cf="Motivating"]', '7');
+    await o.p.press('#editor-form [data-cf="Motivating"]', 'Tab');
+    await o.p.click('#editor-form [data-form-tab="contract"]');
+    const end = o.p.locator('#editor-form [data-cf="end"]');
+    await end.click({ position: { x: 14, y: 12 } });             // its first part, the month
+    for (const part of ['06', '30', '2007']) await o.p.keyboard.type(part, { delay: 60 });
+    await o.p.keyboard.press('Tab');
+    await o.p.waitForSelector('#editor-save:not([hidden])');
+    const day = await end.inputValue();
+    await o.p.click('#editor-form [data-form-tab="attributes"]');
+    const seven = await o.p.inputValue('#editor-form [data-cf="Motivating"]');
+    if (day !== '2007-06-30' || seven !== '7') console.log(`     hub-staff: ${day} ${seven}`);
+    return { ...o, seen: day === '2007-06-30' && seven === '7' };
+  },
+  // The players found by an attribute, a star, and one of them beside the list.
+  async 'hub-scout'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] }) } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.click('#editor-tab-scout');
+    await o.p.waitForSelector('#scout-results [data-row="1"]');
+    await o.p.selectOption('#scout-filters [data-k="position"]', '0');
+    await o.p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 1);
+    await o.p.click('#scout-results .sl-star');
+    await o.p.waitForSelector('#scout-results .sl-star[aria-pressed="true"]');
+    await o.p.click('#scout-results .ed-row');
+    await o.p.waitForSelector('#scout-results .ed-row.on');
+    return { ...o, seen: (await o.p.textContent('#editor-player')) === 'Gianluigi Buffon' && await o.p.isVisible('#editor-save') };
+  },
+  // The squad, and a gap pressed.
+  async 'hub-planner-tab'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Turin.sav': await squadSave() } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Turin.sav"]');
+    await o.p.click('#editor-tab-planner');
+    await o.p.waitForSelector('#editor-planner .player');
+    await o.p.click('#editor-planner [data-gap="lm"]');
+    return { ...o, seen: await o.p.locator('#editor-planner .player').count() > 5 && await o.p.evaluate(() => document.activeElement?.id) === 'planner-lm' };
+  },
+  // Two saves compared, each read in a worker, and a player opened.
+  async 'hub-progress'(b) {
+    const { files, NOW, THEN } = progress, o = await careers.openPage(sites.careers, await context(b), { saves: { [THEN]: files[THEN], [NOW]: files[NOW] } });
+    await o.p.click('#editor-open');
+    await o.p.click(`#editor-home [data-open-save="${NOW}"]`);
+    await o.p.click('#editor-tab-progress');
+    await o.p.click('#editor-progress pg-row .line');
+    return { ...o, seen: await o.p.locator('#editor-progress pg-row').count() > 5 && await o.p.locator('#editor-progress .details li').count() > 0 };
+  },
+  // Firefox on a computer has no steps to show, so it says that it is a Mac's Safari; what draws them is the browser's own.
+  async install(b) {
+    const o = await installs.openPage(b, sites.install, { saves: ['Leeds 2004.sav'], ctx: await context(b, { userAgent: installs.BROWSERS.mac.userAgent }) });
+    await installs.toGame(o.p);
+    await installs.openSteps(o.p);
+    return { ...o, seen: await o.p.locator('#install li').count() > 0 };
+  },
+  // A season with its table and facts, and the picture drawn.
+  async review(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await careerSave() } });
+    await o.p.click('#saves-open');
+    await o.p.click('#saves-list tr:has-text("Leeds.sav") button[data-review]');
+    await o.p.click('#review [data-review-year="2001"]');
+    await o.p.waitForSelector('#review .rv-facts');
+    const said = await o.p.locator('#review .rv-table tr.me').count() === 1 && await o.p.locator('#review .rv-fact').count() > 5;
+    await o.p.click('#review [data-review-picture]');
+    await o.p.waitForSelector('#review-text');
+    return { ...o, seen: said && await o.p.evaluate(() => { const c = document.querySelector('#review canvas'); return c.width === 1200 && c.getContext('2d').getImageData(600, 300, 1, 1).data[3] === 255; }) };
+  },
+};
+
+try {
+  const names = screensIn(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../app/src/screens.ts'), 'utf8'));
+  check('each screen of screens.ts has a case here', names.every((n) => n in CASES), names.filter((n) => !(n in CASES)));
+  for (const { name, pack, kind, version } of OLD) {
+    // Firefox's own walls around a page need what CI's Ubuntu no longer gives a program without its profile (user namespaces),
+    // and one of 2023 then ends each page as it opens. Not what is checked here.
+    const b = await packed(pack)[kind].launch({ env: { ...process.env, MOZ_DISABLE_CONTENT_SANDBOX: '1' } });
+    check(`${name} is the one`, version.test(b.version()), b.version());
+    for (const [screen, open] of Object.entries(CASES)) {
+      try {
+        const { p, errors, seen } = await open(b);
+        const wrong = [...errors, ...(await p.evaluate(() => document.getElementById('log')?.textContent ?? '')).split('\n').filter((l) => /a screen's error|did not load/.test(l))];
+        check(`${name}: ${screen} opens and can be used`, seen);
+        check(`${name}: ${screen}: no error on the page`, !wrong.length, wrong.join('\n'));
+        if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: join(SHOTS, `${screen}-${kind}.png`) }); }
+        await p.context().close();
+      } catch (e) { check(`${name}: ${screen} ran to its end`, false, e.message.split('\n').slice(0, 8).join(' | ')); }
+    }
+    await b.close();
+  }
+} finally { for (const s of Object.values(sites)) await s.close(); }
+console.log(ok ? 'old browsers check: all ok' : 'old browsers check: FAILED');
+process.exit(ok ? 0 : 1);

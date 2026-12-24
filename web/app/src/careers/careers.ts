@@ -7,7 +7,7 @@ import { Account, PAGE } from '../page';
 import { t } from '../texts';
 import { Career } from './career';
 import { List } from './list';
-import { tips } from '/tips.js';
+import { tips } from '../tips';
 import { whyOf } from './types';
 import * as w from './words';
 

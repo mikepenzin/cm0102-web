@@ -149,6 +149,29 @@ only the layers that changed.
 
 The orchestrator session deploys `main` this way after each reviewed merge (CLAUDE.md).
 
+## Going back
+
+The version on the main site is bad and the one before it must return. Two commands, in a checkout of main:
+
+```bash
+web/deploy/cloud-deploy.sh --back --dry-run     # to what, whether its image is there, what runs now; changes nothing
+web/deploy/cloud-deploy.sh --back               # does it: that image, the site check, deploy/main and deploy/engine back
+```
+
+- Nothing is built, so it does not meet the engine guard, which refuses `--from <an older commit>` once a newer engine is live.
+- **What it goes back to:** each main deploy (`--promote` too) first notes on the branch `deploy/back` what the site runs: the image's digest, `deploy/main`
+  and `deploy/engine` (`way-back.sh`). It goes back also when the deploy ended badly and moved no branch.
+- **Further back:** `--back <commit>`, one that the main site ran and that has a note. An unknown one lists those there are.
+- **It refuses** when nothing was noted, or when the Mac deployed since (`release.sh` makes no note): name the commit then. A deploy that could not
+  note says NO WAY BACK WAS NOTED and goes on.
+- **It runs on the owner's word:** it changes the main site, and moves deploy/main and deploy/engine backwards (a forced push of these two). They must go back
+  with the image: with deploy/engine still on the newer commit, a later small fix of main would go live on the old engine, and the guard would not see it.
+- When the site check or the push fails, it says that the two branches are not moved: run it again before any other deploy. It then deploys nothing twice, only
+  checks the site and moves them. Run once more it has nothing to do: it never goes forward to the bad version.
+- After a deploy whose site check failed, the next one is noted with the way back of before both.
+- What players stored under the newer version: `docs/live-readiness.md`, part 4, for the version of the end of December 2026.
+- Test: `bash web/test/way-back-test.sh`.
+
 ## Preview
 
 A Bosman Edition update goes to Club Legends first, on the preview, for at least a day, then to everyone (skill
@@ -156,7 +179,7 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
 `cm0102-web-preview` at `https://preview.cm0102.app`, with the same image as the main site would get and
 `CM_CHANNEL=preview`. It shares the bucket with the main app: accounts, levels, cloud saves, the library, reports.
 
-**Two uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
+**Three uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
 - **A Bosman update** (the preview runs a newer release than the main site, from `preview/main.json`, which the main
   site writes at its start): for Club Legends and admins. The main site offers it to Club Legends. 24 hours before the
   promote.
@@ -166,6 +189,20 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
   same release, so nothing is held, nothing set aside as "(main site)", and a withdraw is refused (C29). The release
   stamp tells Bosman releases apart, not two builds of one: a beta whose engine changes the save (the fork's own
   parts) shares its saves with the main site, so test such a change on a copy of a save.
+- **Every signed-in player** (`cloud-deploy.sh --preview --players`), on the main site's own release: a beta that anyone
+  with the address may try. Only by that flag; a deploy without it, or with `--admins`, is for admins again, from the
+  moment the new server answers (a game already running goes on until its page loads again; a start with no connection,
+  or while the server is slow, runs the browser's kept copy). The rules are the main site's: levels, early access, limits.
+  The owner (23 December 2026), told that the preview and the main site share cloud saves: "Same restrictions as in main site, just not admin only".
+  **What it means:** players share their cloud saves between two builds of one release, which review d refuses for
+  `--legends`; a fault in the beta's engine can reach a save the main site then loads. The page
+  tells each player before the first game to play a test career. So a change of the engine or of the save goes there only
+  after `same-save-check`; the deploy prints a reminder when `src` differs from the main site's
+  (`same-save-reminder.sh`; it stops nothing). Refused for a newer release (`preview-audience.sh`, and the server): a Bosman update goes to
+  Club Legends first. **Before the test ends**, tell its players: a player without Cloud Saves has the saves made there
+  only in their browser, under the preview's address (the note before the game says so; review C326). Back on
+  `--admins` the box still gives them (Download all); `--stop-preview` sends everyone to the main site, and then nobody
+  can get at them: leave it on `--admins` for a while first. The main site does not link to it, and no search engine lists it (`X-Robots-Tag: noindex`).
 - Not knowing the main site's release (`preview/main.json` not written yet): admins only, the safe side.
 - `cloud-deploy.sh --preview --admins` keeps a Bosman update to admins (the secret `CM_PREVIEW_FOR`; a deploy without
   a flag clears it). `--legends` is only for a newer release: on the main site's own release it is refused, by the
@@ -180,7 +217,7 @@ Small fixes and server-only changes go straight to main, as before. The orchestr
 unsure.
 
 - **Who plays there.** Its server gives the game (`files.json`, `/engine/`, `/game/`) to a signed-in Club Legend or
-  admin only; everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
+  admin only (or to every signed-in player, `--players`); everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
   and the account answer everyone. On the main site, while a preview of a newer release runs, Settings, Account shows a
   Club Legend **Open the preview** with the Early access badge, and everyone else the locked line (features.js
   `preview`: the Club Legends' for good, it never opens to everyone; the admin page's Early access tab lists it under
@@ -204,7 +241,7 @@ unsure.
 1. A Bosman update (or a change for the owner's beta) is reviewed and merged into main. For a Bosman update the main
    app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
    preview first"); for a beta the orchestrator deploys the preview instead of the main site.
-2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds
+2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` / `--players` to choose who it is for): builds
    the engines of `origin/main` and stages. `web/deploy/preview-image.sh deploy` builds the image here under a tag of
    its own build, `registry.fly.io/cm0102-web-preview:preview-<commit>-<UTC time>`, pushes it and deploys the preview's
    app with `--image`. The script then checks the preview (`/healthz`, the page, `files.json` 403 to a signed-out

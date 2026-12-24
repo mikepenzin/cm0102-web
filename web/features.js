@@ -20,6 +20,12 @@ export const FEATURES = [
   { key: 'league-club', name: 'League and club filter',
     title: 'League and club filter', where: 'squad-hub',
     line: "The Players list by a club's league and by club." },     // Squad Hub: the Players list by a club's league and by club (editor.js)
+  { key: 'value-for-money', name: 'Scout: value for money',
+    title: 'Value for money', where: 'squad-hub',
+    line: 'The Scout puts first the players who cost least for their ability.' },     // Squad Hub, Scout: Sort by, Value for money, and Value up to (scout.js scoutPrices)
+  { key: 'scout-export', name: 'Scout: export to a spreadsheet',
+    title: 'Export to a spreadsheet', where: 'squad-hub',
+    line: "The Scout's list as a file for Excel and other spreadsheets." },     // Squad Hub, Scout: the button over the rows (app/src/hub/hub-scout.ts, scout.js sheetFile)
   { key: 'manager-attributes', name: 'Manager attributes',
     title: 'Manager attributes', where: 'squad-hub',
     line: "Change any manager's or coach's attributes, on the Staff tab." }, // Squad Hub, Managers tab: any manager's or coach's attributes, changed
@@ -29,6 +35,9 @@ export const FEATURES = [
   { key: 'own-club', name: 'Create your own club',
     title: 'Create your own club', where: 'squad-hub',
     line: 'Replace a club of any league with your own: its name, kits and ground, and a squad of new players in a style you choose.' }, // Squad Hub, a data set: the Create club tab (ownclub.js) and Create player
+  { key: 'squad-planner', name: 'Squad planner',
+    title: 'Squad planner', where: 'squad-hub',
+    line: "Your club's squad by position: contracts, loans, injuries and the gaps, on the Planner tab." }, // Squad Hub, a saved game: the Planner tab (planner.js, web/app/src/hub/hub-planner.ts)
   { key: 'player-details', name: 'Player details',
     title: 'Player details', where: 'squad-hub',
     line: "Change a player's details, reputation, personality and contract." },        // Squad Hub, a player: details, reputation, personality, contract (GK editor's)
@@ -50,6 +59,9 @@ export const FEATURES = [
   { key: 'career-diary', name: 'Career diary',
     title: 'Careers', where: 'careers',
     line: 'Every career you play here, kept also when its save is gone.' },   // Saved games, the tab Careers (web/app/src/careers/, diarybook.js)
+  { key: 'squad-progress', name: 'Progress between saves',
+    title: 'Progress', where: 'squad-hub',
+    line: 'Who grew and who faded between two saves of your career, and who came and went.' },   // Squad Hub of a saved game, the tab Progress (web/app/src/hub/hub-progress.ts, squadbook.js)
   { key: 'plain-pc-download', name: 'Download for the PC game (without the Bosman Edition)',
     title: 'Download for the PC game', where: 'saves',
     line: 'A copy of a save that the PC game without the Bosman Edition loads with its fixtures and results.' },   // Saved games, a save's ⋯ menu: the copy for CM 01/02 3.9.68 (pcsave.js)
@@ -87,6 +99,9 @@ export const FEATURES = [
   { key: 'quick-result-button', name: 'Option: Quick Result button',
     title: 'Quick Result button', where: 'patches',
     line: 'Turn off the Quick Result button of the match screen, so it is not pressed by accident. On by default.' },
+  { key: 'auto-save-own-file', name: 'Option: Auto Save keeps its own file',
+    title: 'Auto Save keeps its own file', where: 'patches',
+    line: "The game's Auto Save writes a file of its own, so your own save stays as you saved it. Off by default." },
   { key: 'tactics-positions', name: 'Option: positions in every tactics view',
     title: 'Positions in tactics', where: 'patches',
     line: "Each player's position in every view of the tactics screen. Off by default." },
@@ -111,6 +126,12 @@ export const FEATURES = [
   { key: 'no-price-complaints', name: 'Option: no price complaints',
     title: 'No price complaints', where: 'patches',
     line: "Your players no longer get upset about the asking price you set. Off by default. In an online game the host's setting holds for everyone." },
+  { key: 'any-squad-status', name: 'Option: squad status of every player',
+    title: 'Squad status of every player', where: 'patches',
+    line: "See what a computer club thinks of its player: his squad status, on the Contract tab of his profile. Off by default. In an online game, on the host's own screens only." },
+  { key: 'facilities-number', name: 'Option: training facilities as a number',
+    title: 'Training facilities as a number', where: 'patches',
+    line: "A club's General Info shows its training facilities out of 20, after the words. Off by default. In an online game, on the host's own screens only." },
   { key: 'squad-size-limit', name: 'Option: squad size limit',
     title: 'Squad size limit', where: 'patches',
     line: 'Up to 60 or 75 players in your club\'s squad, chosen for each new game. 50 by default.' },
@@ -163,7 +184,10 @@ export const FEATURES = [
     line: 'What you sent to the developer, and how each report stands.' },                 // Help, under the answers: the reports this player sent, with their state (myreports.js)
   { key: 'install-app', name: 'Install the game as an app',
     title: 'Install the game', where: 'install',
-    line: 'Put the game on your home screen or among your apps. It opens without the browser\'s bars.' },   // Help, As an app, and the browser tip on a phone: Install the game; the steps; the icon's shortcuts (install.js)
+    line: 'Put the game on your home screen or among your apps. It opens without the browser\'s bars.' },   // Help, As an app, and the browser tip on a phone: Install the game; the steps; the icon's shortcuts; a .sav opened with the app (install.js)
+  { key: 'injuries-bans', name: 'Injuries and bans',
+    title: 'Injuries and bans', where: 'squad-hub',
+    line: "Who can't play for your club and for your next opponent, and how long it still takes." },   // Squad Hub, a saved game: the Planner's view Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts)
   // Everyone's from the first day (everyone: true): no day, no gate, never locked; the line records it and its check.
   { key: 'year-story', name: 'Your 2026 in CM: the year story', everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
   { key: 'year-invite', name: 'Your 2026 in CM: the invite before the game', everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)

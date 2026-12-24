@@ -31,8 +31,10 @@ const EXAMPLE_JPEGS = [
 // backgroundSet: true: a published set of the backgrounds, "Example grounds", of two pictures (EXAMPLE_JPEGS) with their
 // thumbnails; its id is 00000000000000b0, the pictures' 00000000000000c0 and 00000000000000c1.
 // appDir: a build of the Angular screens (web/build-app.mjs); the server's own folder, web/app/dist, without it.
+// movedScreens: the screens that stand for windows of the page (appfiles.mjs MOVED).
+// preview: { admin, audience() }: the site as the preview (CM_CHANNEL=preview), for whom audience() says; admin: an email.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
-export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
+export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -56,7 +58,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
   const coffee = process.env.CM_COFFEE_URL || 'https://buymeacoffee.com';
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const early = createEarly({ s3, features });
-  const cloud = createCloud({ s3, early,
+  const cloud = createCloud({ s3, early, ...(preview ? { isAdmin: (e) => e === preview.admin, pretendOn: true } : {}),
     clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'v'.repeat(40), google: google.google, price: '$5 a month',
     coffee: { secret: 'video', url: `${coffee.replace(/\/+$/, '')}/membership`, levels: levelsFromEnv({}) }, log: () => {} });
   // The database library, with three databases as the admin page would add them (library.mjs: the index and the zips).
@@ -85,7 +87,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
   }
   const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early });
   // The version this server runs, for the fixes of the error reports' causes: made-up names.
-  const stats = createStats({ store: statsStore(null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
+  const stats = createStats({ store: statsStore(keepStats ? s3 : null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
   await stats.noteVersion();
   const mails = [];
   const news = (await import('../server.mjs')).newsLinks('v'.repeat(40));          // the draw's news stop links, as the server makes them
@@ -98,8 +100,13 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     port = probe.address().port;
     await new Promise((r) => probe.close(r));
   }
-  const server = createApp({ yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
-    stats, statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online, appDir,
+  // The developer's answers by email (answermail.mjs), kept in mails as the draw's; mailFails.why: refused, with that word.
+  const mailFails = { why: null };
+  const { createAnswerMail } = await import('../answermail.mjs'), { answerLinks } = await import('../server.mjs');
+  const answerMail = createAnswerMail({ stats, cloud, links: answerLinks('v'.repeat(40)), site: `http://127.0.0.1:${port ?? 0}`,
+    mail: { on: true, send: async (m) => { if (mailFails.why) { m.onFail(mailFails.why); return false; } mails.push(m); return true; } } });
+  const server = createApp({ answerMail, ...(preview ? { channel: 'preview', previewAudience: async () => preview.audience(), admins: [preview.admin] } : { admins }), yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
+    stats, statsMode: statsMode ?? 'optout', adminToken, early, onlineUrl: online, appDir, ...(movedScreens ? { movedScreens } : {}),
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
@@ -110,5 +117,5 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     google.close();
     rmSync(tmp, { recursive: true, force: true });
   };
-  return { BASE, NEW, tmp, s3, google, close, draw, mails, newsToken: news.newsToken };
+  return { BASE, NEW, tmp, s3, google, close, draw, mails, mailFails, newsToken: news.newsToken };
 }

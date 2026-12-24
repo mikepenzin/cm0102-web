@@ -59,6 +59,7 @@ static int rules_season(uint32_t obj)
 }
 
 void o_004b4850(void);
+void o_004b4590(void);
 
 /* The round name function. */
 RT_WRAP(004b4850, round_name)
@@ -142,7 +143,9 @@ void o_00586fa0(void);
 RT_WRAP(004bfa30, label_round_name) { with_comp(rt_arg(0), o_004bfa30); }
 /* comp_screens_draw_league_table_tab, cdecl (comp, top, bottom) */
 void table_gd_end(void);
-RT_WRAP(00491380, table_tab_round_name) { with_comp(rt_arg(0), o_00491380); table_gd_end(); }   /* the GD column's area ends with the build (table_gd.c) */
+void season_table_view_before(uint32_t league);     /* season_table_view.c: the build sorts the league's rows for a view */
+void season_table_view_after(void);
+RT_WRAP(00491380, table_tab_round_name) { season_table_view_before(rt_arg(0)); with_comp(rt_arg(0), o_00491380); table_gd_end(); season_table_view_after(); }   /* the GD column's area ends with the build (table_gd.c) */
 /* The cup views read a cup's round table through +0x45 (not 0 once the draw is made) and +0xa3 (the table: a Cup,
  * docs/research/2026-10-17-cup-round-record.md). The Friendly competition (Friendly::Friendly 0x5c1f80 sets vtable
  * 0x96ae7c at 0x5c1fee) is no cup, but a click on "Friendly" in a fixture list opens its screen, and its first view is
@@ -183,6 +186,9 @@ RT_WRAP(007d8120, printout_round_name) { with_comp(rt_arg(0), o_007d8120); }
 RT_WRAP(0048cab0, progress_round_name) { with_comp(cpu.ecx, o_0048cab0); }
 /* EuropeanCup::write_progress_text, thiscall (calls 0x4bffc0) */
 RT_WRAP(00586fa0, cl_progress_round_name) { with_comp(cpu.ecx, o_00586fa0); }
+/* The group text of a news item, cdecl (club, stage, comp record, fate, full, out): from Comp's own fate text
+ * (news_text.c, F151) and the Champions League's (0x584550, at 0x584707 and 0x584837) */
+RT_WRAP(004b4590, group_news_round_name) { with_comp(rt_arg(2), o_004b4590); }
 
 /* The rules report (season_uefa.c): the label of a round of a competition through the label function 0x4bfa30
  * (a wrap above sets the competition), style 1 (long names) or 3 (abbreviated names, 0x4bfc14). Test runs

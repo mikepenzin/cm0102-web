@@ -141,7 +141,7 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       const headers = { 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])),
         ...(ifAbsent ? { 'if-none-match': '*' } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}) };
       const r = await request('PUT', key, { headers, body });
-      if ((ifAbsent || ifMatch) && (r.status === 412 || r.status === 409)) return null;
+      if (((ifAbsent || ifMatch) && (r.status === 412 || r.status === 409)) || (ifMatch && r.status === 404)) return null;
       if (r.status !== 200) throw fail(r, `put ${key}`);
       return r.headers.etag;
     },
@@ -165,6 +165,14 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       if (r.status === 404) return null;
       if (r.status !== 200) throw fail(r, `get ${key}`);
       return { body: r.body, etag: r.headers.etag };
+    },
+    // The first bytes of an object (n at most), without the rest; null when there is no such object.
+    async getStart(key, n) {
+      const r = await request('GET', key, { headers: { range: `bytes=0-${n - 1}` } });
+      if (r.status === 404) return null;
+      if (r.status === 416) return Buffer.alloc(0);              // an empty object has no first byte
+      if (r.status !== 206 && r.status !== 200) throw fail(r, `get the start of ${key}`);
+      return r.body.subarray(0, n);
     },
     async getBuffer(key) {
       const r = await request('GET', key);

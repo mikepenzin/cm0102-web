@@ -92,6 +92,21 @@ const TurBForm *season_tur_b_form(int season)
     return NULL;
 }
 
+int season_tur_b_short(const TurBForm *f, const int *in)
+{
+    for (int g = 0; g < f->groups; g++)
+        if (2 * in[g] < f->size[g]) return 1;
+    return 0;
+}
+
+int season_tur_b_open_group(const TurBForm *f, const int *in)
+{
+    int best = -1;
+    for (int g = 0; g < f->groups; g++)
+        if (in[g] < f->size[g] && (best < 0 || f->size[g] - in[g] > f->size[best] - in[best])) best = g;
+    return best;
+}
+
 int season_tur_b_total(int season)
 {
     const TurBForm *f = season_tur_b_form(season);

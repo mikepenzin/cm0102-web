@@ -5,7 +5,7 @@
 import { DATA_SET_FILES, DataSet } from './dataset.js';
 import { planSync } from './account.js';
 import { writeZip, zipBlobEntries, zipBlobEntry, zipEntries, zipRead } from './zip.js';
-import { otherDeviceName, readView } from './saves.js';
+import { isOtherDeviceName, isStored, otherDeviceName, readView, storedFirst } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { t } from './i18n.js';
 
@@ -172,6 +172,28 @@ export async function chooseForNextGame(M, FS, root, name, season) {
 const at = (name) => `/api/datasets/${encodeURIComponent(name)}`;
 const STATE = '.cloud-sets.json';
 
+// unstored (a set's state): the sync brought a version here, or sent one, while the browser's storage did not have all of
+// its files yet (vault.js stores file by file, a little later, and not at all with no room). If the tab closes then, the
+// next start has the version before, or some files of each, with nothing to tell them by: such a set once went up over the
+// newer one in the cloud. The mark is written first and goes once every file is stored. It holds the times of the files:
+//   was: { file: time } of the last version that was stored whole (state.whole; {}: none, or not known); last: { file: time } of the version that was not stored;
+//   parts: { file: [times] } of all such versions, one after another with no room between;
+//   at: the time the last one has in the cloud; sent: the cloud has had one of them for certain.
+// At the next start the files here are looked at against it (lookOf), by their times alone: no clock is asked, so another
+// device's may be wrong (review C501).
+export function lookOf(now, mark) {
+  let was = true, whole = true, mixed = false, edited = false;
+  for (const f of new Set([...Object.keys(now), ...Object.keys(mark.was), ...Object.keys(mark.last)])) {
+    if (now[f] !== mark.last[f]) whole = false;
+    if (now[f] === mark.was[f]) continue;
+    was = false;
+    if (mark.parts[f]?.includes(now[f])) mixed = true; else edited = true;
+  }
+  if (whole) return 'whole';                                    // it was stored after all
+  if (was) return 'was';                                        // the version before
+  return edited ? (mixed ? 'mix, edited' : 'edited') : 'mix';   // edited: the player changed it since
+}
+
 export function createSetSync({ FS, root, sync, log, toast, account }) {
   let state = { account, sets: {} };
   try {
@@ -182,9 +204,44 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
   const keep = () => { FS.writeFile(`${root}/${STATE}`, JSON.stringify(state)); sync(); };
+  const touched = new Set();                                    // the sets brought or sent in this visit
+  const pathsOf = (name) => (filesOf(FS, dirOf(root, name)) ?? []).filter((f) => !f.startsWith('.')).map((f) => `${dirOf(root, name)}/${f}`);
+  const fileOf = (path) => path.slice(path.lastIndexOf('/') + 1).toLowerCase();
+  const timesOf = (name) => Object.fromEntries(pathsOf(name).map((p) => [fileOf(p), +new Date(FS.stat(p).mtime)]));
+  // Stores the set's files now; whether all of them are in the browser's storage.
+  async function setStored(name) {
+    const files = pathsOf(name), waits = files.find((p) => !isStored(p));
+    if (waits) await storedFirst(FS, waits);                    // a round of the vault: every file, not only this one
+    if (!files.every((p) => isStored(p))) return false;
+    state.whole = { ...state.whole, [name]: timesOf(name) };
+    return true;
+  }
+  // The set as it is now: marked before anything of it is stored, for a tab closed in between leaves a mix (review C503);
+  // then stored, and the mark goes. False: it is not all stored, and the mark stays.
+  async function settled(name) {
+    if (!pathsOf(name).every((p) => isStored(p))) markSet(name, timesOf(name), local().get(name).mtime, false);
+    if (!(await setStored(name))) return false;
+    dropMark(name);
+    return true;
+  }
+  function dropMark(name) {
+    if (!state.sets[name]?.unstored) return;
+    delete state.sets[name].unstored;
+    if (!Object.keys(state.sets[name]).length) delete state.sets[name];      // a set that the cloud never had
+    keep();
+  }
+  // The mark for the version whose files have the times `last`. was and the versions before it stay from an earlier mark.
+  function markSet(name, last, at, sent) {
+    const before = state.sets[name]?.unstored, was = before?.was ?? state.whole?.[name] ?? {}, parts = structuredClone(before?.parts ?? {});
+    for (const [f, time] of Object.entries(last)) if (!parts[f]?.includes(time)) (parts[f] ??= []).push(time);
+    state.sets[name] = { ...state.sets[name], unstored: { at, sent: sent || Boolean(before?.sent), was, last, parts } };
+    touched.add(name);
+    keep();
+  }
   const local = () => new Map(listDataSets(FS, root).filter((s) => !fromLibrary(s)).map((s) => [s.name, { size: s.size, mtime: s.mtime }]));
 
   async function up(name, base) {
+    await settled(name);
     const l = local().get(name);
     const body = await dataSetZip(FS, root, name);
     // Straight to the store (direct.js), or through the server when that is off.
@@ -195,34 +252,87 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }
     if (!r.ok) throw new Error(`${name} up: HTTP ${r.status}`);
     const j = await r.json();
-    state.sets[name] = { etag: j.etag, size: l.size, mtime: l.mtime };
+    const mark = state.sets[name]?.unstored;
+    state.sets[name] = { etag: j.etag, size: l.size, mtime: l.mtime, ...(mark ? { unstored: { ...mark, sent: true } } : {}) };
+    touched.add(name);
+    keep();                                                     // at once: the next job may take minutes
     log(`page: data set ${name} is in the cloud`);
     return { up: true };
   }
 
-  async function down(name, as) {
+  // The cloud's version: { etag, saved, files }.
+  async function fetched(name) {
     const link = await downDirect({ url: at(name), log });
     const r = link?.response ?? await fetch(at(name), { cache: 'no-store' });
     if (!r.ok) throw new Error(`${name} down: HTTP ${r.status}`);
     const etag = link?.etag ?? r.headers.get('etag'), saved = Number(link?.saved ?? r.headers.get('x-saved')) || Date.now();
-    const [set] = await dataSetsInZip(new Uint8Array(await r.arrayBuffer()), as);
-    writeDataSet(FS, root, as, set.files, { time: saved });
-    const l = local().get(as);
+    const [set] = await dataSetsInZip(new Uint8Array(await r.arrayBuffer()), name);
+    return { etag, saved, files: set.files };
+  }
+  // Into the folder, as the set `as`.
+  async function write(name, as, got) {
+    markSet(as, Object.fromEntries(Object.keys(got.files).map((f) => [f.toLowerCase(), got.saved])), got.saved, true);
+    writeDataSet(FS, root, as, got.files, { time: got.saved });
     log(`page: data set ${name} came from the cloud${as !== name ? ` as ${as}` : ''}`);
-    return { etag, ...l };
+    state.sets[as] = { ...state.sets[as], ...local().get(as) };
+  }
+  async function down(name) {
+    const got = await fetched(name);
+    await write(name, name, got);
+    const { size, mtime, unstored } = state.sets[name];
+    state.sets[name] = { etag: got.etag, size, mtime, unstored };
+  }
+  // Whether the set here has these files, byte for byte.
+  async function isSame(name, files) {
+    const here = pathsOf(name).filter((p) => DATA_SET_FILES.includes(fileOf(p)) || EXTRA.test(p));
+    const theirs = new Map(Object.entries(files).map(([f, b]) => [f.toLowerCase(), b]));
+    if (here.length !== theirs.size) return false;
+    for (const p of here) {
+      const b = theirs.get(fileOf(p));
+      if (!b || b.length !== FS.stat(p).size) return false;
+      const a = await readView(FS, p);
+      for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) return false;
+    }
+    return true;
   }
 
-  async function keepBoth(name, cloudNames) {
-    const other = otherDeviceName(`${name}.sav`, lower([...local().keys(), ...cloudNames].map((n) => `${n}.sav`))).slice(0, -4);
-    await down(name, other);
-    state.sets[other] = { etag: null, ...local().get(other) };
-    if ((await up(other, 'none')).conflict) return;
-    const mine = await up(name, (await (await fetch('/api/datasets', { cache: 'no-store' })).json()).sets.find((s) => s.name === name)?.etag ?? 'none');
+  // Changed here and in the cloud: the cloud's version is kept beside this one, which then goes up in its place. Nothing
+  // in the cloud keeps a data set that is written over, whichever of the two is the later (review C502). A run that was
+  // cut short (a tab closed) has nothing lost and is done again at the next one, with no second copy.
+  async function keepBoth(name, cloud) {
+    const got = await fetched(name);
+    if (await isSame(name, got.files)) {                        // the same set on both sides: nothing to keep twice
+      const whole = await setStored(name), l = local().get(name);
+      state.sets[name] = { etag: got.etag, size: l.size, mtime: l.mtime };
+      if (!whole) markSet(name, timesOf(name), l.mtime, true);
+      log(`page: data set ${name}: the same here and in the cloud`);
+      return;
+    }
+    let other = null;
+    // Up there already, by this browser, which had no room for it: its state has the ETag and time (review C504).
+    for (const [n, c] of cloud) if (isOtherDeviceName(`${n}.sav`, `${name}.sav`) && c.etag && state.sets[n]?.etag === c.etag && c.saved === got.saved && c.rawSize === cloud.get(name)?.rawSize) other = n;
+    if (!other) for (const n of local().keys()) if (isOtherDeviceName(`${n}.sav`, `${name}.sav`) && await isSame(n, got.files)) { other = n; break; }
+    if (!other) {
+      other = otherDeviceName(`${name}.sav`, lower([...local().keys(), ...cloud.keys()].map((n) => `${n}.sav`))).slice(0, -4);
+      await write(name, other, got);
+      state.sets[other].etag = null;
+    }
+    got.files = null;                                           // up to a whole data set of memory, not needed for the uploads
+    keep();
+    // The cloud's version must be safe under its other name, stored here or up there, before anything goes over it (C500).
+    const e = state.sets[other];
+    let safe = Boolean(e?.etag) || await setStored(other);
+    if (!e?.etag && !e?.removed && !full && (await up(other, 'none')).up) safe = true;
+    if (!safe) { log(`page: data set ${name}: the cloud's version has no place yet as ${other}: the one here waits`); return; }
+    dropMark(name);
+    const mine = await up(name, got.etag);                      // over the version kept above only: a newer one is a conflict
     if (mine.up) toast(t('{name} was also changed on another device. That version is kept as {other}.', { name, other }), { ms: 9000 });
   }
 
   async function once() {
     if (stopped) return [];
+    // Before the cloud is asked, for there may be no connection: an edit that is not stored yet gets its mark now.
+    for (const n of local().keys()) if (!state.sets[n]?.unstored || touched.has(n)) await settled(n);
     const r = await fetch('/api/datasets', { cache: 'no-store' });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return []; }
     if (!r.ok) throw new Error(`the cloud's data sets: HTTP ${r.status}`);
@@ -234,21 +344,34 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
       state.store = store;
     }
     const cloud = new Map(sets.map((s) => [s.name, { etag: s.etag, rawSize: s.rawSize, saved: s.saved }]));
-    const plan = planSync(local(), cloud, state.sets, { replace: true });
+    const here = local(), plan = planSync(here, cloud, state.sets, { replace: true });
+    // The sets an earlier visit left with a mark: what is here, against what was not stored then.
+    for (const [n, e] of Object.entries(state.sets)) {
+      if (!e.unstored || touched.has(n) || !here.has(n) || !cloud.has(n)) continue;
+      const look = lookOf(timesOf(n), e.unstored), sent = e.unstored.sent || cloud.get(n).saved === e.unstored.at;
+      // Whole after all, or the version that was not stored never got to the cloud and none of its files are here: an
+      // ordinary set again (review C299).
+      if (look === 'whole' || (!sent && (look === 'was' || look === 'edited'))) { delete e.unstored; if (plan.settle[n]) delete plan.settle[n].unstored; continue; }
+      const both = look.endsWith('edited') || !sent;
+      plan.jobs = [...plan.jobs.filter((j) => j.name !== n), { do: both ? 'both' : 'down', name: n }];
+      delete plan.settle[n];
+      log(`page: data set ${n}: its last version did not reach the browser's storage (here: ${look}): ${both ? 'the one here and the cloud\'s are both kept' : 'it comes from the cloud again'}`);
+    }
     Object.assign(state.sets, plan.settle);
-    for (const n of plan.forget) delete state.sets[n];
+    for (const n of plan.forget) { delete state.sets[n]; delete state.whole?.[n]; }
     for (const job of plan.jobs) {
       busy.add(job.name);
       changed();
       try {
-        if (job.do === 'down') { const got = await down(job.name, job.name); state.sets[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime }; }
-        else if (job.do === 'up') { if (!(full && job.base === 'none') && (await up(job.name, job.base)).conflict) await keepBoth(job.name, cloud.keys()); }
-        else await keepBoth(job.name, cloud.keys());
+        if (job.do === 'down') await down(job.name);
+        else if (job.do === 'up' && !job.over) { if (!(full && job.base === 'none') && (await up(job.name, job.base)).conflict) await keepBoth(job.name, cloud); }
+        else await keepBoth(job.name, cloud);
       } finally { busy.delete(job.name); keep(); changed(); }
       if (stopped) break;
     }
     keep();
     changed();
+    for (const n of Object.keys(state.sets)) if (touched.has(n) && state.sets[n].unstored && await setStored(n)) dropMark(n);
     return plan.jobs;
   }
 
@@ -267,7 +390,7 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
       const e = state.sets[name], l = local().get(name);
       if (!e) return 'waiting';
       if (e.removed) return 'here';
-      return l && e.size === l.size && e.mtime === l.mtime ? 'cloud' : 'waiting';
+      return l && e.etag && e.size === l.size && e.mtime === l.mtime ? 'cloud' : 'waiting';   // no etag: a kept copy not sent yet
     },
     async remove(name) {
       const r = await fetch(at(name), { method: 'DELETE', headers: CHANGE });
@@ -282,6 +405,7 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
     async deleted(name) {
       if (state.sets[name] && !state.sets[name].removed) await fetch(at(name), { method: 'DELETE', headers: CHANGE }).catch(() => {});
       delete state.sets[name];
+      delete state.whole?.[name];
       keep();
     },
   };

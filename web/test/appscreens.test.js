@@ -9,7 +9,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 // A dialog with one host (or a tab's), whose close event comes late, as the browser's does.
 function dialogOf(id, hosts = 1) {
   const on = [];
-  const d = { id, open: false, tabIndex: 0, focus() {}, dispatchEvent() {}, showModal() { this.open = true; },
+  const d = { id, open: false, tabIndex: 0, dataset: {}, focus() {}, dispatchEvent() {}, showModal() { this.open = true; },
     addEventListener: (type, fn) => { if (type === 'close') on.push(fn); },
     close() { if (this.open) { this.open = false; setTimeout(() => on.forEach((f) => f())); } } };
   d.hosts = Array.from({ length: hosts }, () => ({ children: [], attrs: new Set(), closest: (q) => (q === 'dialog' ? d : null), dataset: {},
@@ -40,7 +40,7 @@ function pageWith(...dialogs) {
   // The files: the entry imports a shared one, which imports it back (as a build may).
   const code = { '/app/main-X.js': 'import{a as b}from"./chunk-Z.js";const s=()=>import("./a-YYYYYYYY.js")', '/app/chunk-Z.js': 'import"./main-X.js";"from \'./not-a-file.js\'"' };
   const get = async (url) => { got.push(url); if (app.gone?.test(url)) return { ok: false, status: 404 }; return { ok: true, text: async () => code[url] ?? '' }; };
-  const screens = mountAppScreens({ info: async () => ({ app: '/app/main-X.js', appFiles: ['/app/a-YYYYYYYY.js', '/app/a-part-ZZZZZZZZ.js', '/app/b-YYYYYYYY.js', '/app/careers-YYYYYYYY.js', '/app/chunk-Z.js', '/app/main-X.js'], release: 'r1' }), page: { log: (t) => logged.push(t) }, doc, onFail: (err) => failed.push([err.message]), onNewer: () => failed.push(['newer']), serverRelease: async () => app.server,
+  const screens = mountAppScreens({ info: async () => ({ app: '/app/main-X.js', appFiles: ['/app/a-YYYYYYYY.js', '/app/a-part-ZZZZZZZZ.js', '/app/b-YYYYYYYY.js', '/app/careers-YYYYYYYY.js', '/app/chunk-Z.js', '/app/main-X.js'], release: 'r1' }), page: { log: (t) => logged.push(t) }, doc, onFail: (err) => failed.push([err.message]), onNewer: () => failed.push(['newer']), serverRelease: async () => app.server, tooOld: () => app.old ?? false,
     get, load: async (url) => { loads.push(url); if (app.noLoad-- > 0) throw new TypeError('404'); return app; } });
   app.noLoad = 0;
   app.server = 'r1';
@@ -111,19 +111,66 @@ test('a screen whose end throws does not stop the next one', async () => {
   await p.open('a');
   await p.open('b');
   await tick();
-  assert.deepEqual([a.open, b.open, shown(b)], [false, true, ['b']]);
+  a.close();
+  await tick();
+  assert.deepEqual([shown(a), b.open, shown(b)], [[''], true, ['b']]);
   assert.match(p.logged.join(), /the end broke/);
   p.close(b.hosts[0]);
   assert.deepEqual(shown(b), ['']);
 });
 
-test('another screen: the first one\'s dialog closes, and its late close event leaves the second alone', async () => {
+// Season review over Careers: closing it leads back to what was under it.
+test('another screen over the first: the first one stays under it, as it was, and each closes with its own dialog', async () => {
   const a = dialogOf('a'), b = dialogOf('b'), p = pageWith(a, b);
-  await p.open('a');
+  await p.open('a', { data: 1 });
+  const under = a.hosts[0].children[0];
   await p.open('b');
   await tick();
-  assert.equal(a.open, false);
-  assert.deepEqual([shown(a), shown(b)], [[''], ['b']]);
+  assert.deepEqual([a.open, b.open, shown(a), shown(b)], [true, true, ['a'], ['b']]);
+  b.close();
+  await tick();
+  assert.deepEqual([a.open, shown(b)], [true, ['']]);
+  assert.equal(a.hosts[0].children[0], under, 'not made again');
+  await p.open('b');
+  a.close();                                          // the lower one first
+  await tick();
+  assert.deepEqual([shown(a), shown(b), b.open], [[''], ['b'], true]);
+});
+
+test('two screens in one dialog: each in its place, and both go with the dialog', async () => {
+  const d = dialogOf('d', 2), p = pageWith(d);
+  await p.open('a', { host: d.hosts[0] });
+  await p.open('b', { host: d.hosts[1] });
+  assert.deepEqual(shown(d), ['a', 'b']);
+  await p.open('b', { host: d.hosts[1], data: 2 });
+  assert.deepEqual([shown(d), d.hosts[1].children[0].data], [['a', 'b'], 2], 'the same place again: another screen in it');
+  p.close(d.hosts[0]);
+  assert.deepEqual(shown(d), ['', 'b']);
+  await p.open('a', { host: d.hosts[0] });
+  d.close();
+  await tick();
+  assert.deepEqual(shown(d), ['', '']);
+});
+
+test('a dialog closed and opened again on another tab: the late close event finds nothing of the first left', async () => {
+  const d = dialogOf('d', 2), p = pageWith(d);
+  await p.open('a', { host: d.hosts[0] });
+  d.close();
+  await p.open('b', { host: d.hosts[1] });             // before the close event
+  await tick();
+  assert.deepEqual([d.open, shown(d)], [true, ['', 'b']]);
+});
+
+test('a line in place of a screen, under another screen: a new language draws it again too', async () => {
+  const a = dialogOf('a'), b = dialogOf('b'), p = pageWith(a, b);
+  p.app.noLoad = 1;
+  await p.open('a');
+  await p.open('b');
+  const { setLanguage } = await import('../i18n.js');
+  await setLanguage('de', { keep: false }).catch(() => {});
+  assert.doesNotMatch(lineIn(a), /^This page/);
+  await setLanguage('en', { keep: false }).catch(() => {});
+  assert.match(lineIn(a), /^This page/);
 });
 
 // Saved games' Careers: a screen in one tab of a dialog that is otherwise plain.
@@ -200,6 +247,22 @@ test('why a screen did not come: another release on the server, the connection, 
   assert.match(failText(cannot, { release: 'r1', server: null }).text, /^This page could not be loaded/, 'no answer');
   assert.match(failText(cannot, { release: undefined, server: 'r2' }).text, /^This page could not be loaded/, 'a tab that knows no release of its own');
   assert.match(failText(new SyntaxError('Unexpected token'), { release: 'r1', server: 'r2' }).text, /^This screen needs a newer browser/);
+});
+
+// An older browser reads the code and stops in it: some call of it is not there.
+test('all files came and the screen broke: in a browser too old for it the line says so, else it can be tried again', async () => {
+  for (const [old, line, again] of [[true, /^This screen needs a newer browser/, false], [false, /^This page could not be loaded/, true]]) {
+    const a = dialogOf('a'), p = pageWith(a);
+    p.app.old = old;
+    p.app.fails = 1;
+    await p.open('a');
+    assert.match(lineIn(a), line);
+    assert.equal(Boolean(a.hosts[0].querySelector('.app-again')), again);
+    const b = dialogOf('a'), q = pageWith(b);
+    q.app.old = old; q.app.gone = /a-YYYYYYYY/;
+    await q.open('a');
+    assert.match(lineIn(b), /^This page could not be loaded/, 'a file that did not come has nothing to do with the browser');
+  }
 });
 
 test('the line stands in the screen\'s place, New version is offered only when there is one, and the next opening clears it', async () => {

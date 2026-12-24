@@ -145,6 +145,8 @@ Shares: opened from Saves rows (saves.js:723-729), Squad Hub head "Season review
 Browser questions: none.
 Checks: review-check.mjs, careers-check.mjs, early-check.mjs.
 
+**Moved (step 1, `claude/angular-review`):** the window is `web/app/src/review` now; the Code column names the plain page before it. `review.js` keeps the reading, the picture, the texts that others share and Saves' dimmed button. Every row is there: `test/screen-dump.mjs review` gave the same in all 224 steps on main and on the branch. Held by review-check, early-check (the locked line), careers-check (from Careers) and `review.spec.ts` (a save or a season that cannot be read, the default manager, the language, the text selected when copying is refused).
+
 | See or do | When (state) | Code |
 |---|---|---|
 | Title "Season review", "Early access" badge | badge: early | review.js:146 |

@@ -16,6 +16,7 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
   // gen: the account the page asks for now; an answer to a request of an earlier one (signed out, another account
   // since) is dropped, so one account's answers never show for another.
   let answers = [], told = false, asking = null, gen = 0;
+  let mail = false;                                          // the site says that an answer can come by email too
 
   async function ask(mine) {
     const { anon } = who() ?? {};
@@ -23,8 +24,9 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
     try {
       const res = await fetch(`/api/report/answers${anon ? `?anon=${encodeURIComponent(anon)}` : ''}`, { credentials: 'same-origin', headers: { 'x-cm': '1' } });
       if (mine !== gen || !res.ok) return;                   // another account since; no statistics here (404), or not now
-      const got = (await res.json())?.answers;
+      const body = await res.json(), got = body?.answers;
       if (mine !== gen) return;
+      mail = body.mail === true;
       answers = Array.isArray(got) ? got.filter((a) => typeof a?.text === 'string' && typeof a?.key === 'string') : [];
     } catch { return; }
     draw();
@@ -81,10 +83,11 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
     refresh,
     accountChanged() {
       gen++;
-      answers = []; told = false; asking = null;
+      answers = []; told = false; asking = null; mail = false;
       draw();
       return refresh();
     },
     get answers() { return answers; },
+    get mail() { return mail; },
   };
 }

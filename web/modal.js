@@ -2,9 +2,11 @@
 // or field inside, which is outlined (and, on a phone, a field opens the keyboard) before the player has done anything.
 // The dialog itself takes the focus instead: the keys still reach it (Escape closes it, Tab goes to its first control), and
 // nothing shows. No imports: saves.js, which the server also loads, uses it.
+let count = 0;
 export function openModal(dialog) {
   if (dialog.open) return;
   dialog.showModal();
+  dialog.dataset.over = ++count;                       // the one with the greatest is on top (web/app/src/in-screen.ts)
   dialog.tabIndex = -1;
   dialog.focus({ preventScroll: true });
   dialog.dispatchEvent(new Event(OPENED));

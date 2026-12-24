@@ -42,7 +42,7 @@ p:empty { margin: 0; }
   i { margin-left: -18px; color: var(--muted); font-style: normal; transition: transform .15s var(--ease); }
   &[aria-expanded=true] i { transform: rotate(180deg); }
 }
-// A trophy: a picture with its name in a bubble (web/tips.js).
+// A trophy: a picture with its name in a bubble (tips.ts).
 .cup { height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center;
   img { display: block; width: 32px; height: 32px; }
 }

@@ -32,7 +32,7 @@
  *     a club takes one in its turn. Inside each group the order is that of the club table.
  * A club of a list must have the record id and the name of the row and the nation of the division. Else it is
  * the club of that name in the nation, else the club of the nation with the same plain name (season_clubs.c),
- * else the place is that of a missing club.
+ * else the club under its name of another season (season_club_names), else the place is that of a missing club.
  *
  * The test switch RECOMP_SEASON_CODE=off and the base game (2001/02 with changing rules off) move no club.
  * RECOMP_CLUB_LOG=1 writes a line for each list to stderr. The test switch RECOMP_CLUB_MOVES=off moves no club
@@ -47,6 +47,12 @@
  * or damaged (no club moves). */
 int season_clubs_init(const char *game_dir);
 int season_clubs_load(const char *path);
+
+/* The names of a club of the lists, by the first word of its division and its real name: those of the lists of the
+ * other seasons and of the reviewed name tables, with tabs between them (tools/seasons/make_club_names.py). */
+typedef struct { const char *word, *real, *names; } SeasonClubNames;
+extern const SeasonClubNames season_club_names[];
+extern const int season_club_names_count;
 
 /* 1 for the name of a reserve or B side (a last word B, II, 2 or Reserves, a word such as U21, Jong at the start,
  * or "(reserve team)"). Also used for the Norwegian second teams (season_nor_second.c, open item 111). */

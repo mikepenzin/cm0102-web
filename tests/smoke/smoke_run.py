@@ -64,7 +64,8 @@ rules-tab-on: on again must be equal, off may differ in LAYOUT_PARTS only (the t
 Changing rules off and on (0.6.0 slice 13: the open game keeps its own value), options-backups switches
 Save backups off and on, and options-network clicks the tabs Network, Game and Network (0.7.0 slice 6: the
 game password field and the list of human managers online), so the box is built as often. Each save
-must be the same as the save of options. The runs give the box the same save folder path end
+must be the same as the save of options, that of options-tabs but for the list addresses of
+national_teams.dat (OPTIONS_ROWS). The runs give the box the same save folder path end
 (OPTIONS_USER_SUB).
 
 Match check (--match): the same as the same-save check, but each run loads the saved test game
@@ -254,7 +255,9 @@ PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manage
                  "squad_size_limit,contract_back,quick_result_button,substitutes,european_squad_30,"
                  "bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,loans_end_any_time,"
                  "restricted_tactics,manager_potential_200,marking_limit,compare_without_asking,attribute_display,"
-                 "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints")
+                 "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints,"
+                 "auto_save_own_file,"
+                 "any_squad_status,facilities_number")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -271,7 +274,8 @@ SAME_SAVE_RUNS = [
              "history_appearances": "split", "contract_back": "off",
              "compare_without_asking": "off", "attribute_display": "numbers", "clear_future_line": "off",
              "more_offer_amounts": "off", "quick_result_button": "off",
-             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off"}),
+             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off", "auto_save_own_file": "off",
+             "any_squad_status": "off", "facilities_number": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -352,6 +356,15 @@ SAME_SAVE_RUNS = [
     # an asking price far above his value, which these runs never meet (price_complaints_run.py).
     ("price-complaints-on", {"faster_days": "off", "no_price_complaints": "on"}),
     ("price-complaints-off", {"faster_days": "off", "no_price_complaints": "off"}),
+    # The Auto Save's own file (auto_save.c): these runs have Auto Save off, as a new game.cfg; auto_save_run.py has it on.
+    ("auto-save-file-on", {"faster_days": "off", "auto_save_own_file": "on"}),
+    ("auto-save-file-off", {"faster_days": "off", "auto_save_own_file": "off"}),
+    # The squad status of every player (any_squad_status.c) and the training facilities as a number (facilities_number.c):
+    # a profile's Contract tab and a club's General Info, screens these runs never open (squad_facilities_run.py does).
+    ("squad-status-on", {"faster_days": "off", "any_squad_status": "on"}),
+    ("squad-status-off", {"faster_days": "off", "any_squad_status": "off"}),
+    ("facilities-on", {"faster_days": "off", "facilities_number": "on"}),
+    ("facilities-off", {"faster_days": "off", "facilities_number": "off"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -578,6 +591,12 @@ MATCH_RUNS = [
     ("middle-scores-off", {"middle_scores": "off"}),
     ("price-complaints-on", {"no_price_complaints": "on"}),
     ("price-complaints-off", {"no_price_complaints": "off"}),
+    ("auto-save-file-on", {"auto_save_own_file": "on"}),
+    ("auto-save-file-off", {"auto_save_own_file": "off"}),
+    ("squad-status-on", {"any_squad_status": "on"}),
+    ("squad-status-off", {"any_squad_status": "off"}),
+    ("facilities-on", {"facilities_number": "on"}),
+    ("facilities-off", {"facilities_number": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),
@@ -879,7 +898,8 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
     only those runs may differ, each in its own parts. required: {run name: part}: that run's save must hold
     the part (0.6.0 slice 11: rules-on of a new game has the season part). rows: {run name: keys}: that run's
     accepted difference must also be exactly those nation history rows (q48_rows_ok), or with keys HOST_ROWS only
-    the host fields of its nation history rows (host_rows_ok)."""
+    the host fields of its nation history rows (host_rows_ok), or with SQUAD_LISTS only the list addresses of
+    national_teams.dat (squad_lists_ok)."""
     if ONLY_RUNS:
         unknown = [n for n in ONLY_RUNS if n not in [r[0] for r in runs]]
         if unknown:
@@ -1114,6 +1134,13 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
                 not host_rows_ok(saves[base], saves[name]):
             failed += 1
             print(f"FAIL  {name}: the save differs from {base} in more than the hosts of its history rows")
+            continue
+        if differ and set(differ) <= set(ok_parts) and rows and rows.get(name) == SQUAD_LISTS:
+            if squad_lists_ok(saves[base], saves[name]):
+                print(f"ok    {name}: the save differs from {base} only in the list addresses of {', '.join(differ)}")
+            else:
+                failed += 1
+                print(f"FAIL  {name}: the save differs from {base} in more than the list addresses of {', '.join(differ)}")
             continue
         if differ and set(differ) <= set(ok_parts) and rows and name in rows and rows[name] != HOST_ROWS and \
                 not q48_rows_ok(saves[base], saves[name], rows[name]):
@@ -1359,6 +1386,46 @@ def host_rows_ok(base, path):
     return 1
 
 
+# --options: the run options-tabs builds the box's tabs in another order than options, so the heap blocks made later lie
+# elsewhere, and national_teams.dat holds heap addresses. NationalTeams::save_dat 0x776a20 writes its table of the clubs'
+# duty lists as it lies in memory (0x776d80..0x776d88): 6-byte rows of the list's address (+0) and two counts (+4, +5).
+# NationalTeams::load_dat 0x7763b0 puts a new block in each row with a count (0x77689d) and skips the others (0x776880),
+# so no game reads an address of the file. From start.sav one address differs, after 14 days and after 60. So the addresses alone may differ there, and only in that run: the counts, the lists, whether a row has an
+# address and every other byte must be equal. docs/research/2026-12-23-options-tabs-addresses.md.
+SQUAD_LISTS = "squad lists"
+OPTIONS_ALLOWED = {"options-tabs": ("national_teams.dat",)}
+OPTIONS_ROWS = {"options-tabs": SQUAD_LISTS}
+
+
+def squad_lists_blanked(path):
+    """national_teams.dat of a save with ff ff ff ff for each address of its list table, or None when the file is not laid
+    out as save_dat 0x776a20 writes it, to the last byte."""
+    files = save_files(path)
+    data = bytearray(files["national_teams.dat"][0])
+    nations, clubs = files["nation.dat"][1] // 290, files["club.dat"][1] // 581
+    try:
+        at = nations * 0x6e                                                     # the nations' records
+        for _ in range(2):
+            at += 4 + 4 * struct.unpack_from("<I", data, at)[0]                 # two lists of staff ids
+        at += 2 + 0x12 * struct.unpack_from("<H", data, at)[0]                  # the international duty list
+        end = at + 6 * clubs
+        lists = sum(data[at + 5:end:6])
+    except struct.error:
+        return None
+    if len(data) != end + 9 * lists + 5 * nations:                              # the lists, then 4 + 1 bytes a nation
+        return None
+    for row in range(at, end, 6):
+        if data[row:row + 4] != bytes(4):
+            data[row:row + 4] = b"\xff" * 4
+    return bytes(data)
+
+
+def squad_lists_ok(base, path):
+    """1 when national_teams.dat of the two saves differs only in the addresses of its list table."""
+    a, b = squad_lists_blanked(base), squad_lists_blanked(path)
+    return int(a is not None and a == b)
+
+
 # A saved test game that opens on another screen than the news ends its load at another wait (0.6.0 slice 11).
 # yeovil.sav (a copy of Max's save, 20.8.02) opens on the squad screen: the load ends when Continue Game shows.
 LOAD_END = {"yeovil.sav": "wait continue"}
@@ -1436,8 +1503,10 @@ def same_save(program, game, mode, days, save_name=None, search=False, options=F
     if options:
         groups = options_runs(without_intro_click(load_steps(fixtures)), holiday + ["400000 quit"])
         # The Rules tab group: on again equals on; off (other widgets and text on the tab) may differ in LAYOUT_PARTS.
+        # The first group: options-tabs may differ in the list addresses of national_teams.dat (OPTIONS_ROWS).
         codes = [compare_runs(program, game, mode, runs, runs[0][1]["_steps"], days, save,
-                              allowed={"rules-tab-off": LAYOUT_PARTS} if runs[0][0] == "rules-tab-on" else ())
+                              allowed={"rules-tab-off": LAYOUT_PARTS} if runs[0][0] == "rules-tab-on" else OPTIONS_ALLOWED,
+                              rows=OPTIONS_ROWS)
                  for runs in groups]
         return max(codes)
     load = load_steps(fixtures)

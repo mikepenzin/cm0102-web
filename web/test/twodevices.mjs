@@ -20,33 +20,34 @@ mkdirSync(join(tmp, 'game'));
 writeFileSync(join(tmp, 'manifest.tsv'), '');
 after(() => { globalThis.fetch = realFetch; rmSync(tmp, { recursive: true, force: true }); });
 
-// way: 'direct' (straight to the store), 'server' (through it), or 'machines': direct, device B on a second server of the
-// same store. seen(op, key) is told of each request once the store has answered.
+// way: 'direct' (straight to the store), 'server' (through it); 'machines' and 'servers': the same two, device B on a second
+// server of the same store. seen(op, key, arg, { server, r }) is told of each request once the store has answered: which server made it ('A',
+// 'B'), and the answer.
 export async function site(t, way) {
   const store = await fakeS3(), google = await fakeGoogle();
   const s3 = createS3({ endpoint: store.endpoint, bucket: store.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const watch = { seen: async () => {}, before: async () => {} };
   // before(op, key): each request before it goes; it may throw, as a store that fails.
-  const watched = Object.fromEntries(Object.entries(s3).map(([op, f]) => [op, typeof f !== 'function' || op === 'presign' ? f : async (...args) => {
-    await watch.before(op, String(args[0]), args[1]);
+  const watched = (server) => Object.fromEntries(Object.entries(s3).map(([op, f]) => [op, typeof f !== 'function' || op === 'presign' ? f : async (...args) => {
+    await watch.before(op, String(args[0]), args[1], server);
     const r = await f(...args);
-    await watch.seen(op, String(args[0]), args[1]);
+    await watch.seen(op, String(args[0]), args[1], { server, r });
     return r;
   }]));
   let cloud;
   const clouds = [];
-  const serve = async () => {
-    cloud = createCloud({ s3: watched, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
-      cloudFor: 'everyone', google: google.google, log: () => {}, direct: way === 'server' ? false : 'given' });
+  const serve = async (server) => {
+    cloud = createCloud({ s3: watched(server), clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
+      cloudFor: 'everyone', google: google.google, log: () => {}, direct: way.startsWith('server') ? false : 'given' });
     clouds.push(cloud);
-    assert.equal(await cloud.directReady, way !== 'server');
-    const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    t.after(() => server.close());
-    return `http://127.0.0.1:${server.address().port}`;
+    assert.equal(await cloud.directReady, !way.startsWith('server'));
+    const app = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
+    await new Promise((r) => app.listen(0, '127.0.0.1', r));
+    t.after(() => app.close());
+    return `http://127.0.0.1:${app.address().port}`;
   };
   t.after(() => { store.close(); google.close(); });
-  const base = await serve(), at = { A: base, B: way === 'machines' ? await serve() : base };
+  const base = await serve('A'), at = { A: base, B: ['machines', 'servers'].includes(way) ? await serve('B') : base };
   google.user = { sub: USER, email: 'two@example.com', email_verified: true, name: 'Two' };
   let cookie = '';
   const step = (url) => realFetch(url, { redirect: 'manual', headers: { cookie } }).then((r) => {

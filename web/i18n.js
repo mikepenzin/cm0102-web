@@ -83,6 +83,8 @@ export function apply(root) {
   for (const el of root.querySelectorAll('[data-t]')) {
     if (!el.dataset.t) el.dataset.t = el.textContent.trim().replace(/\s+/g, ' ');
     el.textContent = t(el.dataset.t);
+    const tab = el.closest('[role="tab"]');
+    if (tab) tab.dataset.label = el.textContent;   // for the width of its bold text (index.html)
   }
   for (const el of root.querySelectorAll('[data-t-html]')) {
     if (!el.dataset.tHtml) el.dataset.tHtml = el.innerHTML.trim().replace(/\s+/g, ' ');

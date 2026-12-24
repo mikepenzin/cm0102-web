@@ -1,0 +1,52 @@
+// Season review (review.ts, and its three views). One sheet for all of them (no encapsulation), so each rule starts at the
+// window. The buttons, .row, .small and .link are the page's own (web/index.html).
+// Its parts one under another with their margins whole, as in the page's own .dlg-body.
+rv-review, rv-seasons, rv-season, rv-picture { display: flex; flex-direction: column; }
+#review .rv-manager { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+#review .rv-seasons { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
+#review .rv-seasons li { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; min-height: 48px; }
+#review .rv-year { font-weight: 650; font-variant-numeric: tabular-nums; }
+#review .rv-what { color: var(--muted); font-size: 13px; min-width: 0; }
+#review .rv-what.gold { color: var(--warn); }
+#review .rv-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+#review .rv-big { font-size: 24px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+#review .rv-trophies { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+#review .rv-trophies:has(.rv-cup) { gap: 4px; margin: 6px 0 0 -6px; }
+#review .rv-trophies:has(.rv-cup) .lost { margin-left: 6px; }
+/* A trophy won, as a season's in Careers (.cup, careers/careers.scss): a picture, its name in a bubble (tips.ts). */
+#review .rv-cup { height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center; }
+#review .rv-cup img { display: block; width: 32px; height: 32px; }
+@media (pointer: coarse) { #review .rv-cup { height: 44px; min-width: 44px; } }
+#review .rv-trophy { font-size: 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 3px 10px; }
+#review .rv-trophy.lost { border-color: var(--line); color: var(--muted); }
+#review .rv-table { overflow-x: auto; margin-top: 12px; font-size: 13px; container-type: inline-size; }
+#review .rv-table table { width: 100%; border-collapse: collapse; font-size: inherit; font-variant-numeric: tabular-nums; }
+#review .rv-table th, #review .rv-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+/* The club's name gives way to the numbers: a second line, then cut. On a small phone, or with large letters, it has a line of its
+   own over them. */
+#review .rv-table :is(th, td):nth-child(2) { text-align: left; width: 100%; min-width: 48px; max-width: 48px; }
+#review .rv-table td span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (max-width: 560px) { #review .rv-table th, #review .rv-table td { padding: 4px 2px; } }
+@media (min-width: 561px) { #review .rv-table :is(th, td):nth-child(n + 3) { min-width: 42px; } }   // a computer has the room
+#review .rv-table th { color: var(--muted); font-weight: 500; }
+#review .rv-table tr.me td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
+#review .rv-table tr.gap td { color: var(--muted); text-align: center; }
+@container (max-width: 20em) {
+  #review .rv-table :is(table, thead, tbody) { display: block; }
+  #review .rv-table tr { display: grid; grid-template-columns: 1fr 1fr .6fr 1fr 1.3fr 1.3fr 1.3fr; padding: 3px 0; border-bottom: 1px solid var(--line); }
+  #review .rv-table :is(th, td) { border: 0; padding: 1px 2px; }
+  #review .rv-table :is(th, td):first-child { text-align: left; }
+  #review .rv-table :is(th, td):nth-child(2) { grid-column: 2 / -1; width: auto; max-width: none; }
+  #review .rv-table tr.gap td { grid-column: 1 / -1; }
+}
+#review .rv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+@media (max-width: 560px) { #review .rv-facts { grid-template-columns: minmax(0, 1fr); } }
+#review [data-unsure-players], #review [data-halves] { margin: 10px 0 0; }
+#review .rv-fact { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 12px; min-width: 0; }
+#review .rv-fact .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+#review .rv-fact .v { font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; }
+#review .rv-fact .s { font-size: 12px; color: var(--muted); }
+#review .rv-text { white-space: pre-line; margin-top: 8px; }
+#review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
+#review .rv-big { outline: none; }                   // it takes the focus when a view opens

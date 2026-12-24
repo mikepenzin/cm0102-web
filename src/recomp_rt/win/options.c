@@ -177,6 +177,15 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read each time the game looks at an unsettled player's asking price (price_complaints.c, price_complaints.py). */
     [OPT_NO_PRICE_COMPLAINTS] = {"no_price_complaints", KIND_SWITCH, "off", NULL,
         "no_price_complaints = on stops the players of your club getting upset about the asking price you set for them (Thinks the club's valuation of him is unrealistic): in the original an unsettled player does when the price is far above his value. One who complains about it already stops within days. Every other complaint stays, and so does a transfer request already made. off is the original's. This changes the game. In an online game the host's setting holds for every manager."},
+    /* Read at each build of a profile's Contract tab (any_squad_status.c, any_squad_status.py). */
+    [OPT_ANY_SQUAD_STATUS] = {"any_squad_status", KIND_SWITCH, "off", NULL,
+        "any_squad_status = on shows the squad status of a computer club's player on the Contract tab of his profile, as for your own players: what his club thinks of him. Nothing shows where his club has not judged him yet (small clubs of leagues that are not loaded), nor at the club of another human manager. off shows it for your own players only, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
+    /* Read at each Auto Save and at the end of a load (auto_save.c). */
+    [OPT_AUTO_SAVE_OWN_FILE] = {"auto_save_own_file", KIND_SWITCH, "off", NULL,
+        "auto_save_own_file = on makes the game's Auto Save (Game Options, Game Settings) write a file of its own, <name> (auto).sav, in place of the one before it (<name> (auto 2).sav when a save of your own has that name); the save you made yourself stays as you saved it, and Exit Game asks to save as long as it is behind. The auto file takes the room of one more save, and save_backups keeps no copies of it. off saves over the save you play, as the original. Auto Save itself is off until you choose how often. The game itself plays the same."},
+    /* Read at each build of a club's General Info view (facilities_number.c, facilities_number.py). */
+    [OPT_FACILITIES_NUMBER] = {"facilities_number", KIND_SWITCH, "off", NULL,
+        "facilities_number = on shows a club's training facilities also as a number out of 20 on its General Info, after the words, as in Good facilities (15/20). The words go by the size of the club, the number does not. off shows the words only, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

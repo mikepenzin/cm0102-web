@@ -57,12 +57,12 @@ function askLink(f, log) {
   signed = null;
   const mine = asking = fetch('/api/yearcard/link', { method: 'POST', headers: { 'x-cm': '1' }, body: JSON.stringify(f) })
     .then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.url === 'string' ? j.url : null)).catch(() => null)
-    // The short link (/y/<id>) on the address of the site that made it, this page's (review C90: a link made on the
-    // preview names the preview, which serves it; after the promote the main site names itself).
+    // The short link (/y/<id>) on this page's own address (review C90), or on the main site's when the server names it:
+    // the preview's does, as the main site reads the same store and stays (review C328). No other address.
     .then((url) => {
-      let path = null;
-      try { const u = new URL(url); if (/^\/y\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) path = u.pathname; } catch { /* none */ }
-      if (mine === asking) { signed = path ? `${location.origin}${path}` : null; if (!path) log('page: year card: no short link, the bare address'); }
+      let path = null, site = location.origin;
+      try { const u = new URL(url); if (/^\/y\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) path = u.pathname; if (u.origin === SITE_URL) site = SITE_URL; } catch { /* none */ }
+      if (mine === asking) { signed = path ? `${site}${path}` : null; if (!path) log('page: year card: no short link, the bare address'); }
       return signed;
     });
   return mine;

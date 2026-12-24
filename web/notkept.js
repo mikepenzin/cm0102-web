@@ -14,14 +14,14 @@ export function whyNot(e) {
 const version = (f) => `${f.size}:${+f.mtime}`;
 
 // saves(): the saves of the user folder now ({ name, path, size, mtime } each). stored(f): this version of it is in the
-// browser's storage. inCloud(f): this version of it is in the account's Cloud Saves; null without them. onSaved(names):
+// browser's storage. older(f): the storage has the version before it. inCloud(f): this version of it is in the account's Cloud Saves; null without them. onSaved(names):
 // versions that have just reached the storage and stay as they are (settled), when none is left out of it. onChange(): what list() says has changed.
-export function createKeeper({ saves, stored, inCloud = () => null, onSaved = () => {}, onChange = () => {} }) {
+export function createKeeper({ saves, stored, older = () => false, inCloud = () => null, onSaved = () => {}, onChange = () => {} }) {
   const kept = new Map(), failed = new Map(), taken = new Map(), still = new Map();   // name: version (failed: { v, why })
   let fresh = [];                                      // kept since the last onSaved
   let on = false, shown = '';
   const unkept = () => (on ? saves().filter((f) => kept.get(f.name) !== version(f)) : []);
-  const row = (f) => ({ name: f.name, path: f.path, why: failed.get(f.name)?.why ?? 'other', cloud: inCloud(f) });
+  const row = (f) => ({ name: f.name, path: f.path, why: failed.get(f.name)?.why ?? 'other', cloud: inCloud(f), older: older(f) });
   const list = () => unkept().filter((f) => failed.has(f.name)).map(row);
   const tell = () => {
     if (!fresh.length || failed.size) return;
@@ -30,7 +30,7 @@ export function createKeeper({ saves, stored, inCloud = () => null, onSaved = ()
     if (now.length) onSaved(now);
   };
   const drawn = () => {
-    const now = JSON.stringify(unkept().filter((f) => failed.has(f.name)).map((f) => [f.name, version(f), failed.get(f.name).why, inCloud(f)]));
+    const now = JSON.stringify(unkept().filter((f) => failed.has(f.name)).map((f) => [f.name, version(f), failed.get(f.name).why, inCloud(f), older(f)]));
     if (now !== shown) { shown = now; onChange(); }
   };
   return {
@@ -79,6 +79,38 @@ export function storageOpens({ idb = globalThis.indexedDB, ms = 2000 } = {}) {
   });
 }
 
+// The browser's promise to keep the site's storage (saves and game files) when the disk runs low. Most browsers decide by
+// themselves and are asked at the start. asks: Firefox puts the question to the player, and says nothing until they answer:
+// so it comes with the first save of the visit, and not over a game in full screen (inFull; onLeave(f): f once, when the
+// player leaves it). The start never waits longer than ms. onAnswer(kept): an answer after start() gave its own.
+const PROMISED = 'kept', NOT_PROMISED = 'may be cleared when the disk is nearly full';
+export function keepAsk({ storage = globalThis.navigator?.storage, asks = false, ms = 2000, inFull = () => false, onLeave = () => {}, onAnswer = () => {} } = {}) {
+  let kept = 'unknown', asked = false, begun = false;
+  const answer = (yes) => { kept = yes ? PROMISED : NOT_PROMISED; if (begun) onAnswer(kept); };
+  const ask = async () => { try { answer(await storage.persist()); } catch { /* as it was */ } };
+  const read = async () => {
+    try {
+      if (!storage?.persist) return;
+      const had = await storage.persisted();
+      if (had || asks) answer(had); else await ask();
+    } catch { /* unknown */ }
+  };
+  return {
+    // 'kept', 'may be cleared when the disk is nearly full' or 'unknown'.
+    async start() {
+      await Promise.race([read(), new Promise((r) => { setTimeout(r, ms); })]);
+      begun = true;
+      return kept;
+    },
+    // A save of the player's has reached the storage.
+    saved() {
+      if (!asks || asked || !storage?.persist || kept === PROMISED) return;
+      asked = true;
+      if (inFull()) onLeave(ask); else void ask();
+    },
+  };
+}
+
 // The reason and a line with Download for each save. t: the page's translation; esc: escapes HTML.
 const WHY = {
   full: { key: 'The disk, or the room the browser gives this site, is full.' },
@@ -91,6 +123,7 @@ export function keptHtml(rows, { t, esc }) {
   return `<p><b>${esc(t('NOT saved in this browser'))}</b> ${esc(t(WHY[why].key))}${
     lost ? ` ${esc(t('Download the save now: it is only in this tab, and is lost when the tab closes or loads again.'))}` : ''}</p>
     <ul class="notkept-list">${rows.map((r) => `<li><span class="notkept-name"><span data-raw>${esc(r.name)}</span>${r.cloud === null ? ''
-    : ` <span class="small">${esc(r.cloud ? t('In Cloud Saves: it comes back at the next start.') : t('Not in Cloud Saves yet.'))}</span>`}</span>
+    : ` <span class="small">${esc(r.cloud ? t('In Cloud Saves: it comes back at the next start.') : t('Not in Cloud Saves yet.'))}</span>`}${
+      r.older ? ` <span class="small">${esc(t('The version before it is still in this browser.'))}</span>` : ''}</span>
       <button${r.cloud ? '' : ' class="primary"'} data-notkept-download="${esc(r.name)}">${esc(t('Download'))}</button></li>`).join('')}</ul>`;
 }

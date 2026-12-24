@@ -4,7 +4,11 @@ import { Injectable, type Provider } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MATERIAL_ANIMATIONS, MAT_RIPPLE_GLOBAL_OPTIONS } from '@angular/material/core';
 
-const mounted: HTMLElement[] = [];                     // the last one is the open screen
+// The screens that are there. One can lie over another, each in a dialog of its own: the overlays go into the one on top, the
+// only one that reacts. Which dialog that is, web/modal.js writes on it at its opening; of two in one dialog, the later.
+const mounted: HTMLElement[] = [];
+const over = (el: HTMLElement): number => Number(el.closest('dialog')?.dataset['over'] ?? 0);
+const onTop = (): HTMLElement | undefined => mounted.reduce<HTMLElement | undefined>((top, el) => (top && over(top) > over(el) ? top : el), undefined);
 export const mount = (el: HTMLElement): void => { mounted.push(el); };
 export const unmount = (el: HTMLElement): void => {
   const at = mounted.indexOf(el);
@@ -14,7 +18,7 @@ export const unmount = (el: HTMLElement): void => {
 @Injectable()
 export class InScreen extends OverlayContainer {
   override getContainerElement(): HTMLElement {
-    const at = mounted.at(-1);
+    const at = onTop();
     if (at && this._containerElement?.parentElement !== at) {
       this._containerElement?.remove();
       this._containerElement = undefined;
@@ -24,7 +28,7 @@ export class InScreen extends OverlayContainer {
 
   protected override _createContainer(): void {
     super._createContainer();
-    if (this._containerElement) mounted.at(-1)?.append(this._containerElement);
+    if (this._containerElement) onTop()?.append(this._containerElement);
   }
 }
 

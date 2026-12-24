@@ -1,0 +1,43 @@
+# The browser's storage of the saves (web/vault.js) in Firefox's and Safari's engines: their IndexedDB is not Chromium's.
+# Only when the vault, the data sets' sync or their checks change, or by hand. WebKit on Linux is not an iPhone.
+name: Vault in Firefox and WebKit
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["web/vault.js", "web/datasets.js", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", ".github/workflows/vault-browsers.yml"]
+  pull_request:
+    paths: ["web/vault.js", "web/datasets.js", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", ".github/workflows/vault-browsers.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vault-browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vault:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Playwright as in web.yml.
+      - name: Playwright and the browser
+        run: |
+          npm install -g playwright@1.63.0
+          npx --yes playwright@1.63.0 install --with-deps ${{ matrix.browser }}
+      - name: The vault's check
+        run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/vault-keep-check.cjs
+      - name: The data sets' cloud sync over it
+        if: ${{ !cancelled() }}
+        run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/setsync-check.cjs

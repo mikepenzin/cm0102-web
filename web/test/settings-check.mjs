@@ -64,11 +64,47 @@ try {
   const game = await p.textContent('#settings-game');
   check('the game\'s options, in the game box\'s groups and words', /Screen/.test(game) && /Squads/.test(game) && /Squad numbers 1 to 99/.test(game)
     && /Faster holidays/.test(game) && !/Attributes above 20/.test(game) && !/School: wonderkids only/.test(game), game.slice(0, 300));
+  // Text size: the engine's own option, which the game's Options box has for everyone; no early access, not kept in the account.
+  const size = '#settings-game select[data-option="text_size"]';
+  check('Text size: the engine\'s value, Normal or Large, and when it counts', await p.locator(size).count() === 1 && await p.$eval(size, (s) => `${s.value}: ${[...s.options].map((o) => o.textContent)}`) === 'normal: Normal,Large'
+    && /Text size NormalLarge ?When the page loads again; in widescreen only/.test(game.replace(/\s+/g, ' ')), game.replace(/\s+/g, ' ').slice(0, 300));
+  if (await p.locator(size).count()) {
+    await p.selectOption(size, 'large');
+    await p.waitForTimeout(300);
+    check('Text size: Large goes to the engine, and stays with this device', JSON.stringify(await p.evaluate(() => window.__optionCalls.splice(0))) === JSON.stringify([['text_size', 'large']])
+      && !/text_size/.test(await p.evaluate(() => localStorage.getItem('cm0102-game-options') ?? '')));
+    // Read at the engine's start alone (C347): their own note stays after a choice, not "when the game next waits".
+    for (const [id, to] of [['display', 'classic'], ['sound', 'off']]) { await p.selectOption(`#settings-game select[data-option="${id}"]`, to); await p.waitForTimeout(100); }
+    const after = (await p.textContent('#settings-game')).replace(/\s+/g, ' ');
+    check('Display mode, Text size and All sound: after a choice each still says that it counts when the page loads again',
+      (after.match(/When the page loads again/g) ?? []).length === 3 && !/next waits for you/.test(after), after.slice(0, 300));
+    await p.evaluate(() => { Object.assign(window.__options, { display: 'widescreen', sound: 'on', text_size: 'normal' }); window.__optionCalls.length = 0; });
+  }
+  // Load every player: the game's own rule, for everyone; a player who misses one finds it from Help.
+  const everyone = '#settings-game select[data-option="load_all_players"]';
+  check('Load every player: a rule of a new game, off, open to everyone', await p.locator(everyone).count() === 1 && await p.$eval(everyone, (s) => s.value) === 'off'
+    && /Rules of a new game ?Load every player OnOff ?Also those of the countries you don't choose; larger saves, and a phone may not have the memory;/.test(game.replace(/\s+/g, ' ')), game.replace(/\s+/g, ' ').slice(-400));
+  await p.click('#account-close');
+  await p.click('#help-open');
+  const missing = await p.textContent('#help');
+  check('Help: Missing a player? says why and where', /Missing a player\?/.test(missing) && /set Database to Maximum before you start a new game\. For every player of the database, turn on Load every player in Settings/.test(missing.replace(/\s+/g, ' ')));
+  if (await p.locator('#help-everyone').count()) {
+    await shot(p, 'missing-help', '#help-everyone');
+    await p.click('#help-everyone');
+    check('Help: its Open Settings goes to the row, with the focus', await p.evaluate(() => document.activeElement?.dataset?.option) === 'load_all_players' && await p.locator('#help[open]').count() === 0);
+    await p.selectOption(everyone, 'on');
+    await p.waitForTimeout(300);
+    const now = (await p.textContent('#settings-game')).replace(/\s+/g, ' ');
+    check('Load every player: On goes to the engine, the note still says that a new game takes it, and it stays with this device',
+      JSON.stringify(await p.evaluate(() => window.__optionCalls.splice(0))) === JSON.stringify([['load_all_players', 'on']]) && !/next waits for you/.test(now) && /a new game takes it and keeps it/.test(now)
+      && !/load_all/.test(await p.evaluate(() => localStorage.getItem('cm0102-game-options') ?? '')), now.slice(-300));
+    await p.evaluate(() => { window.__options.load_all_players = 'off'; });
+  } else await p.click('#settings-open');
   await p.click('#settings-tab-patches');
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
   const patches = await p.textContent('#settings-patches');
   check('Patches: the options this site added to the game', ['Attributes above 20', 'School: wonderkids only', "Any club's finances",
-    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'History appearances', 'Compare without asking', 'Show attributes as', 'Clear Future line', 'More offer amounts', 'No price complaints', 'Board allows any fee', 'Contract back', 'Squad size limit', 'Quick Result button', 'Substitutes', '30 players for European cups', 'Bigger national squads', 'Basque clubs sign any player', 'No foreign limits in', 'Loans can be ended at any time', 'Restricted tactics', "Your manager's potential is 200", 'Limit of marking and positioning', 'Scores in the middle', 'Positions in tactics'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
+    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'Squad status of every player', 'Training facilities as a number', 'History appearances', 'Compare without asking', 'Show attributes as', 'Clear Future line', 'More offer amounts', 'No price complaints', 'Board allows any fee', 'Contract back', 'Squad size limit', 'Quick Result button', 'Auto Save keeps its own file', 'Substitutes', '30 players for European cups', 'Bigger national squads', 'Basque clubs sign any player', 'No foreign limits in', 'Loans can be ended at any time', 'Restricted tactics', "Your manager's potential is 200", 'Limit of marking and positioning', 'Scores in the middle', 'Positions in tactics'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
   await shot(p, 'patches');
   check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
   check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
@@ -373,6 +409,60 @@ try {
     check('and sends it to the account again, which takes it now', posted.length > sentBefore && kept.faster_days === 'off'
       && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
     await inside.close();
+  }
+  // The Auto Save's own file (option auto_save_own_file) in Saved games: which of the two is newer, and when, on a phone.
+  {
+    const hand = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+    const s = await hand.newPage();
+    s.on('pageerror', (e) => errors.push(e.message));
+    await s.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await s.goto(site.BASE);
+    await s.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake);
+    if (await s.locator('#go').isVisible().catch(() => false)) await s.tap('#go');
+    await s.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const list = (own, auto, wrote = true) => s.evaluate(async ([own, auto, wrote]) => {
+      const { FS } = window.Module;
+      for (const [name, at] of [['Leeds.sav', own], ['Leeds (auto).sav', auto]]) { FS.writeFile(`/user/${name}`, new Uint8Array(1 << 20)); FS.utime(`/user/${name}`, new Date(at), new Date(at)); }
+      FS.writeFile('/user/auto_saves.txt', wrote ? `${1 << 20} ${Math.floor(+new Date(auto) / 1000)} Leeds (auto).sav\n` : '');
+      document.getElementById('saves-close').click();
+      document.getElementById('saves-open').click();
+      const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes('Leeds (auto).sav')), note = row?.querySelector('td:first-child .small');
+      return { note: note?.textContent, newer: note?.classList.contains('auto-newer'),
+        names: [...document.querySelectorAll('#saves-list td:first-child')].map((c) => c.firstChild.textContent).filter((n) => n.startsWith('Leeds')).join(),
+        wide: document.querySelector('#saves-list').scrollWidth > document.querySelector('#saves-list').clientWidth + 1 };
+    }, [own, auto, wrote]);
+    const later = await list('2026-12-20T18:05:00', '2026-12-22T21:40:00');
+    check('Saved games: the Auto Save\'s file says that it is the newer one, and when the own save was made', later.note?.replace(/\s/g, ' ') === "Made by the game's Auto Save, after your own save Leeds.sav (Dec 20, 2026, 6:05 PM): this one is the newer."
+      && later.newer && later.names === 'Leeds (auto).sav,Leeds.sav' && !later.wide, JSON.stringify(later));
+    if (SHOTS) await shot(s, 'auto-save-phone');
+    const earlier = await list('2026-12-22T21:40:00', '2026-12-20T18:05:00');
+    check('Saved games: an older one says that the own save is newer', /before your own save Leeds\.sav \(Dec 22, 2026, 9:40 PM\): that one is the newer\.$/.test(earlier.note.replace(/\s/g, ' ')) && !earlier.newer, JSON.stringify(earlier));
+    const named = await list('2026-12-22T21:40:00', '2026-12-21T10:00:00', false);
+    check('Saved games: a save that the player named so is not called the Auto Save\'s', named.names.includes('Leeds (auto).sav') && !named.note, JSON.stringify(named));
+    // Delete of the career's save names the file of the game's Auto Save and offers it: a tick, off by default.
+    const said = [];
+    s.on('dialog', (d) => { said.push(d.message()); d.dismiss(); });
+    const del = async () => { await s.locator('#saves-list tr', { hasText: 'Leeds.sav' }).filter({ hasNotText: '(auto).sav' }).locator('button[data-more]').click();
+      await s.locator('#saves-list tr', { hasText: 'Leeds.sav' }).filter({ hasNotText: '(auto).sav' }).locator('button[data-delete]').click(); await s.waitForTimeout(400); };
+    const left = () => s.evaluate(() => window.Module.FS.readdir('/user').filter((n) => /^Leeds.*sav$/.test(n)).sort().join());
+    await del();
+    check('Delete: a save the player named so is not offered with it (the browser\'s own question)', said.length === 1 && !/auto/.test(said[0]) && !(await s.locator('#delete-save[open]').count()) && await left() === 'Leeds (auto).sav,Leeds.sav', said.join(' | '));
+    await list('2026-12-20T18:05:00', '2026-12-22T21:40:00');
+    await del();
+    const q = (await s.locator('#delete-save[open]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    check('Delete: the question names the Auto Save\'s file, with a tick that is off', /Delete Leeds\.sav\? This cannot be undone/.test(q) && /Delete Leeds \(auto\)\.sav too/.test(q) && /this one is the newer/.test(q)
+      && !(await s.locator('#delete-save input').isChecked().catch(() => true)) && said.length === 1, q);
+    if (await s.locator('#delete-save[open]').count()) {
+      if (SHOTS) await shot(s, 'delete-auto-phone');
+      await s.keyboard.press('Escape'); await s.waitForTimeout(200);
+      check('Delete: Escape deletes nothing', await left() === 'Leeds (auto).sav,Leeds.sav' && await s.locator('#saves[open]').count() === 1, await left());
+      await del(); await s.click('#delete-save-go'); await s.waitForTimeout(400);
+      check('Delete without the tick: the Auto Save\'s file stays', await left() === 'Leeds (auto).sav', await left());
+      await list('2026-12-20T18:05:00', '2026-12-22T21:40:00');
+      await del(); await s.locator('#delete-save input').check(); await s.click('#delete-save-go'); await s.waitForTimeout(400);
+      check('Delete with the tick: both go, and the panel says so', await left() === '' && /Deleted: Leeds\.sav, Leeds \(auto\)\.sav\./.test(await s.locator('#saves').innerText()), await left());
+    }
+    await hand.close();
   }
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

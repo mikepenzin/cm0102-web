@@ -13,6 +13,7 @@ import { sortUpload } from './upload.js';
 import { TACTICS_DIR, listTactics, tacticName } from './tactics.js';
 import { KINDS, listUserFiles, userFileName } from './userfiles.js';
 import { isAway } from './vault.js';
+import { pageRemoved, pageWrites } from './midsave.js';
 import { plainName, plainSave } from './pcsave.js';
 
 export const SAVE_DIR = '/user';
@@ -211,6 +212,37 @@ export function ownerOfCopy(name) {
   return m ? `${m[1]}.sav` : null;
 }
 
+// The save that a file of the game's Auto Save belongs to: with the option auto_save_own_file it is "<save> (auto).sav",
+// or "<save> (auto 2).sav" when a save of the player's has that name (src/recomp_rt/win/leave_save.c, auto_save_path). null for any other name.
+export function ownerOfAuto(name) {
+  const m = /^(.+) \(auto(?: \d+)?\)\.sav$/i.exec(name);
+  return m ? `${m[1]}.sav` : null;
+}
+
+// Which of them the game's Auto Save wrote: the engine lists them, a line each, "<size> <time in seconds> <name>"
+// (auto_save.c, leave_save.h). A player may have given a save of their own such a name, or saved over the game's: that one
+// is a save like any other, here and for the Auto Save.
+export const AUTO_LIST = `${SAVE_DIR}/auto_saves.txt`;
+export function madeByAuto(FS, f) {
+  if (!ownerOfAuto(f.name)) return false;
+  try { return String(FS.readFile(AUTO_LIST, { encoding: 'utf8' })).split('\n').includes(`${f.size} ${Math.floor(+f.mtime / 1000)} ${f.name}`); } catch { return false; }
+}
+
+// The newest of them for a career's save, or null: Resume your online game names it (play.c opens the newest of all).
+export function newestAuto(FS, save) {
+  if (!FS) return null;
+  return listSaves(FS).saves.filter((f) => ownerOfAuto(f.name)?.toLowerCase() === save.toLowerCase() && madeByAuto(FS, f)).sort((a, b) => b.mtime - a.mtime)[0]?.name ?? null;
+}
+
+// What Saved games says under such a file: whether it is newer than the player's own save, which a player looks for
+// after a crash. own: that save of the folder, or undefined.
+export function autoNote(f, own) {
+  if (!own) return { key: 'Made by the game\'s Auto Save.' };
+  return +f.mtime > +own.mtime
+    ? { key: 'Made by the game\'s Auto Save, after your own save {name} ({when}): this one is the newer.', newer: true }
+    : { key: 'Made by the game\'s Auto Save, before your own save {name} ({when}): that one is the newer.' };
+}
+
 // The older copies of one save (names compared without case, as the engine finds files).
 export function copiesOf(FS, save) {
   const want = save.toLowerCase();
@@ -234,7 +266,7 @@ export function removeOrphanCopies(FS, { inCloud = () => false, log = () => {}, 
   for (const f of backups) {
     const owner = ownerOfCopy(f.name);
     if (!owner || (!all && (here.has(owner.toLowerCase()) || inCloud(owner, f)))) continue;
-    try { FS.unlink(f.path); n++; bytes += f.size; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); }
+    try { FS.unlink(f.path); pageRemoved(f.path); n++; bytes += f.size; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); }
   }
   return { n, bytes };
 }
@@ -249,16 +281,23 @@ export const isWorkFile = (path) => /\.tmp$/i.test(path);
 // them and removes the ones an earlier page stored; a read from IndexedDB does not bring them back. The rest is
 // IDBFS.syncfs as Emscripten has it (getLocalSet, getRemoteSet, reconcile). An IDBFS without those parts is left as it
 // is. Returns true when the sync was changed.
-// skip(path): more paths to leave out (the vault's files, vault.js); called at each sync.
-export function skipWorkFiles(IDBFS, skip = () => false) {
+// skip(path): more paths to leave out (the vault's files, vault.js); called at each sync. holds(path, here): a sync to
+// IndexedDB keeps what is stored of this path (midsave.js); here: the folder has the file.
+export function skipWorkFiles(IDBFS, skip = () => false, holds = () => false) {
   if (!IDBFS || typeof IDBFS.getLocalSet !== 'function' || typeof IDBFS.getRemoteSet !== 'function'
     || typeof IDBFS.reconcile !== 'function') return false;
   const drop = (set) => { for (const path of Object.keys(set.entries)) if (isWorkFile(path) || skip(path)) delete set.entries[path]; };
   IDBFS.syncfs = (mount, populate, callback) => {
-    IDBFS.getLocalSet(mount, (err, local) => {
+    // The stored files first, for that takes time: the folder is then listed, compared and read in one go, so no save of
+    // the game begins or ends between its list and the write.
+    IDBFS.getRemoteSet(mount, (err, remote) => {
       if (err) return callback(err);
-      IDBFS.getRemoteSet(mount, (err2, remote) => {
+      IDBFS.getLocalSet(mount, (err2, local) => {
         if (err2) return callback(err2);
+        if (!populate) {
+          const both = new Set([...Object.keys(local.entries), ...Object.keys(remote.entries)]);
+          for (const path of both) if (holds(path, path in local.entries)) { delete local.entries[path]; delete remote.entries[path]; }
+        }
         drop(local);                    // never stored, never removed here
         if (populate) drop(remote);     // not read back; a sync to IndexedDB removes them there (not in the local set)
         IDBFS.reconcile(populate ? remote : local, populate ? local : remote, callback);
@@ -325,7 +364,8 @@ export async function storeSaveProblem(FS, name, blob, { mtime = Date.now(), own
     }
   } else {
     onWay('into the user folder, in memory (no vault)');
-    FS.writeFile(path, new Uint8Array(await blob.arrayBuffer()), { canOwn: true });   // the file system takes the array, no copy
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    pageWrites(path, () => FS.writeFile(path, bytes, { canOwn: true }));              // the file system takes the array, no copy
     try { FS.utime(path, mtime, mtime); } catch { /* an older file system: the time of the copy */ }
   }
   return null;
@@ -373,7 +413,8 @@ export async function storeSaveStream(FS, name, stream, { mtime = Date.now() } =
 // name all the while.
 export async function copyFile(FS, from, to) {
   if (vaultRef?.active && await vaultRef.copy(from, to)) return;
-  FS.writeFile(to, await readBytes(FS, from));
+  const bytes = await readBytes(FS, from);
+  pageWrites(to, () => FS.writeFile(to, bytes));
 }
 
 // The name an uploaded file gets in the save folder, or null when it is not a .sav file.
@@ -384,6 +425,25 @@ export function saveName(fileName, taken) {
   if (!taken.has(base.toLowerCase())) return base;
   const stem = base.slice(0, -4);
   for (let i = 2; ; i++) if (!taken.has(`${stem} (${i}).sav`.toLowerCase())) return `${stem} (${i}).sav`;
+}
+
+// The save of the folder that is this very file: under its name, or the free one it once got ("Career (2).sav"), the same size
+// and the same bytes, read in parts. Its name, or null.
+export async function sameSaveHere(FS, fileName, blob, saves = listSaves(FS).saves) {
+  const own = saveName(fileName, new Set());
+  if (!own) return null;
+  const stem = own.slice(0, -4).toLowerCase(), PART = 4 << 20;
+  const mine = (n) => n === `${stem}.sav` || (n.startsWith(`${stem} (`) && /^\d+\)\.sav$/.test(n.slice(stem.length + 2)));
+  for (const f of saves.filter((s) => s.size === blob.size && mine(s.name.toLowerCase()))) {
+    const here = await readBlobNow(FS, f.path);             // the save of this moment, not the copy stored before it
+    let same = here.size === blob.size;
+    for (let at = 0; same && at < blob.size; at += PART) {
+      const [a, b] = (await Promise.all([here, blob].map((x) => x.slice(at, at + PART).arrayBuffer()))).map((x) => new Uint8Array(x));
+      same = a.length === b.length && a.every((v, i) => v === b[i]);
+    }
+    if (same) return f.name;
+  }
+  return null;
 }
 
 // A name for the other device's version of name, free among the names taken (lower case): "Career (other device).sav"; of a
@@ -434,13 +494,25 @@ export async function readBlob(FS, path) { return vaultRef ? vaultRef.blob(path)
 // A save the game has just written (in memory, not yet in the vault): the vault stores it now, and the reader then
 // takes the stored copy. The cloud upload once read it at once, while the vault was storing it: a Blob of the whole
 // file made from memory, a third copy of the save in the tab beside the file and the vault's (an iPhone closed the tab
-// after a save, 21 November 2026). Without the vault, or when the store fails, the reader takes it from memory as before.
+// after a save, 21 November 2026). Without the vault, or when the store fails, the reader takes it from memory as before;
+// then gives { size, mtime } of the version before, when the storage still has that one (vault.js older), else null.
 export async function storedFirst(FS, path) {
-  if (!vaultRef?.active) return;
+  if (!vaultRef?.active) return null;
   let node = null;
-  try { node = FS.lookupPath(path).node; } catch { return; }
-  if (isAway(node)) return;
+  try { node = FS.lookupPath(path).node; } catch { return null; }
+  if (isAway(node)) return null;
   try { await vaultRef.persist({ force: true }); } catch { /* it stays in memory: read from there */ }
+  return (await vaultRef.older?.(path).catch(() => null)) ?? null;
+}
+
+// Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
+export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
+// A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
+export async function dropSave(FS, path) {
+  FS.unlink(path);
+  pageRemoved(path);
+  vaultRef?.dropped?.(path);
+  if (vaultRef?.active) await vaultRef.persist().catch(() => {});
 }
 
 // The save's stored copy, a Blob read from the browser's disk (one still in the engine's memory is stored first), or null:
@@ -496,7 +568,7 @@ export async function blobsOf(FS, files, log = () => {}) {
   return { entries, lost };
 }
 
-const saveLink = (blob, name) => {
+export const saveLink = (blob, name) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -579,6 +651,21 @@ export function careerGoes({ state, n, seasons } = {}) {
 // The seasons that go with it, as the game has not written their final table yet (Argentina from December to May).
 export const careerWaits = ({ waits = [] } = {}) => (waits.length ? { key: 'The game has not written the final table of {season} yet, so that season is not in Careers and goes with the save.', vars: { season: waits.join(', ') } } : null);
 
+// Delete's question for a save that has files of the game's Auto Save: the browser's own box has no tick. texts: its
+// sentences; offers: [{ text, note }], each a tick, off. The ticked ones, or null when the player does not delete.
+function askDelete(texts, offers) {
+  const box = document.getElementById('delete-save'), body = document.getElementById('delete-save-body');
+  body.innerHTML = texts.filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('') + offers.map((o, i) =>
+    `<label class="check"><input type="checkbox" data-i="${i}"> <span>${esc(o.text)}<span class="small auto-note">${esc(o.note)}</span></span></label>`).join('');
+  return new Promise((done) => {
+    let answer = null;
+    document.getElementById('delete-save-no').onclick = () => box.close();
+    document.getElementById('delete-save-go').onclick = () => { answer = offers.filter((_, i) => body.querySelector(`[data-i="${i}"]`).checked); box.close(); };
+    box.addEventListener('close', () => done(answer), { once: true });
+    openModal(box);
+  });
+}
+
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
   review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, keepCareer = () => null,
   where = () => null, whole = () => true }) {
@@ -602,6 +689,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     note.append(' ', b);
   };
   let shown = { saves: [], backups: [] }, lost = [], watched = null;
+  const going = new Set();                                 // the saves whose Delete was answered and is not done yet
 
   function render() {
     shown = listSaves(FS);
@@ -615,7 +703,14 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const st = c.status(f.name, f);
       return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }) + (c.replaced?.(f.name)?.length ? `. ${tx(STILL_KEPT)}` : ''))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
     };
-    const row = (f, i, kind) => `<tr><td>${esc(f.name)}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
+    // A file of the game's Auto Save: what it is, and whether it is the newer one.
+    const auto = (f) => {
+      if (!madeByAuto(FS, f)) return '';
+      const owner = ownerOfAuto(f.name);
+      const own = shown.saves.find((x) => x.name.toLowerCase() === owner.toLowerCase()), note = autoNote(f, own);
+      return `<div class="small${note.newer ? ' auto-newer' : ''}">${esc(tx({ key: note.key, vars: { name: own?.name, when: own?.mtime.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) } }))}</div>`;
+    };
+    const row = (f, i, kind) => `<tr><td>${esc(f.name)}${kind === 'save' ? auto(f) : ''}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
       ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
         `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}${pc && kind === 'save' ? pcItem(i) : ''}${kind === 'save' ? backItems(f, i) : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
     // The versions of another device that a later save went over, while the cloud keeps them (account.js replaced).
@@ -748,7 +843,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const old = shown.backups, bytes = old.reduce((a, f) => a + f.size, 0);
       if (!confirm(tx({ key: 'Remove all {n} older copies ({size})? The saves themselves stay. This cannot be undone.', vars: { n: old.length, size: size(bytes) } }))) return;
       let gone = 0;
-      for (const f of old) { try { FS.unlink(f.path); gone++; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); } }
+      for (const f of old) { try { FS.unlink(f.path); pageRemoved(f.path); gone++; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); } }
       sync();
       say({ key: 'Removed {n} older copies: {size} free again.', vars: { n: gone, size: size(bytes) } });
       log(`page: removed ${gone} older copies (${size(bytes)})`);
@@ -826,7 +921,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     const d = e.target.closest('button[data-delete]');
     if (d) {
       const backup = d.dataset.delete === 'backup', f = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
-      const inCloud = !backup && cloud()?.status(f.name, f) === 'cloud';
+      if (going.has(f.path)) return;                             // its delete waits for the cloud
+      // In the cloud: any version of it, also when the last one has not gone up (it would come back, review C456).
+      const inCloud = !backup && Boolean(cloud()?.holds(f.name));
       // The versions of it from another device that the cloud keeps (30 days) go with it, also when the save itself is only here.
       const others = !backup && Boolean(cloud()?.replaced?.(f.name)?.length);
       if ((inCloud || others) && cloud().paused) { pausedSay(f.name, true); return; }
@@ -837,34 +934,80 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
           : inCloud ? { key: 'Delete {name} here and in the cloud? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } }
             : n ? { key: 'Delete {name} with its older copies ({n})? This cannot be undone; Download keeps a copy first.', vars: { name: f.name, n } }
               : { key: 'Delete {name}? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } };
+      // The files of the game's Auto Save of this career: offered with it, never gone unasked.
+      const autos = backup ? [] : shown.saves.filter((x) => x !== f && ownerOfAuto(x.name)?.toLowerCase() === f.name.toLowerCase() && madeByAuto(FS, x));
+      const about = (x) => ({ x, inCloud: Boolean(cloud()?.holds(x.name)), others: Boolean(cloud()?.replaced?.(x.name)?.length) });
       // keepCareer(name): the Career diary reads the save's career whole first, and says what would still go (diarybook.js
-      // keepWhole); null without a diary.
-      const kept = backup ? null : keepCareer(f.name);
-      let career = null;
-      if (kept) {
+      // keepWhole); null without a diary. false: closed meanwhile, so no question out of nowhere.
+      const careerOf = async (x) => {
+        const kept = keepCareer(x.name);
+        if (!kept) return [];
+        let career = [];
         d.disabled = true;
-        const slow = setTimeout(() => say({ key: 'Reading the career of {name} into Careers first…', vars: { name: f.name } }), 300);
-        try { const c = await kept; career = [careerGoes(c), careerWaits(c)].filter(Boolean); } catch (err) { log(`page: the career of ${f.name} before its delete: ${err.message}`); }
+        const slow = setTimeout(() => say({ key: 'Reading the career of {name} into Careers first…', vars: { name: x.name } }), 300);
+        try { const c = await kept; career = [careerGoes(c), careerWaits(c)].filter(Boolean); } catch (err) { log(`page: the career of ${x.name} before its delete: ${err.message}`); }
         clearTimeout(slow);
         d.disabled = false;
         if (said?.m?.key === 'Reading the career of {name} into Careers first…') say('');
         if (document.activeElement === document.body) d.focus();
-        if (!dialog.open) return;                              // closed meanwhile: no question out of nowhere
-      }
-      const more = [others ? { key: 'What is kept from another device goes too.' } : null, ...(career ?? [])].filter(Boolean);
-      if (!confirm(tx(ask) + (more.length ? `\n\n${more.map(tx).join(' ')}` : ''))) return;
+        return dialog.open ? career : false;
+      };
+      // The save as it is at the click: one that the game writes under its name after it is a newer one, and stays (review C455).
+      const nowOf = (x) => listSaves(FS).saves.find((s) => s.path === x.path);
+      const seen = new Map(backup ? [] : [f, ...autos].map((x) => [x, nowOf(x)]));
+      const still = (x) => {
+        const was = seen.get(x), cur = was && nowOf(x);
+        if (cur && (cur.size !== was.size || +cur.mtime !== +was.mtime)) throw Object.assign(new Error('it was saved again meanwhile'), { key: 'it was saved again meanwhile', newer: true });
+      };
+      const linesOf = (kept, career) => [kept ? { key: 'What is kept from another device goes too.' } : null, ...career].filter(Boolean).map(tx).join(' ');
+      const career = backup ? [] : await careerOf(f);
+      if (!career) return;
+      const more = linesOf(others, career);
+      let also = [];
+      if (autos.length) {
+        const offers = [];
+        for (const x of autos) {
+          const one = about(x), its = await careerOf(x);
+          if (!its) return;
+          const note = autoNote(x, f), lines = linesOf(one.others, its);
+          offers.push({ ...one, text: tx(one.inCloud ? { key: 'Delete {name} too, here and in the cloud', vars: { name: x.name } } : { key: 'Delete {name} too', vars: { name: x.name } }),
+            note: `${tx({ key: note.key, vars: { name: f.name, when: f.mtime.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) } })}${lines ? ` ${lines}` : ''}` });
+        }
+        also = await askDelete([tx(ask), more], offers);
+        if (!also) return;
+      } else if (!confirm(tx(ask) + (more ? `\n\n${more}` : ''))) return;
+      const remove = async (x, copies) => {
+        // On its way to the cloud (also begun behind the question): once it is there it goes from both. Deleted only here it
+        // would come back with the next sync (review C451).
+        const upNow = () => !backup && cloud()?.status(x.name, x) === 'up';
+        if (upNow()) {
+          say({ key: '{name} is on its way to the cloud: it is deleted as soon as it is there.', vars: { name: x.name } });
+          while (upNow()) await new Promise((r) => setTimeout(r, 200));
+        }
+        still(x);
+        const { inCloud, others } = backup ? {} : about(x);
+        if (inCloud) await cloud().remove(x.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
+        else if (others) await cloud().forgetReplaced(x.name);            // only here: another device's save under that name stays in the cloud (review C428)
+        still(x);                                              // the cloud's answer took its time
+        FS.unlink(x.path);
+        pageRemoved(x.path);
+        vaultRef?.dropped?.(x.path);                           // it goes, whatever the game is doing (vault.js)
+        for (const c of copies) { try { FS.unlink(c.path); pageRemoved(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
+        log(`page: deleted the ${backup ? 'older copy' : 'save'} ${x.name}`);
+      };
+      let now = f;
+      going.add(f.path);
       try {
-        if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
-        else if (others) await cloud().forgetReplaced(f.name);            // only here: another device's save under that name stays in the cloud (review C428)
-        FS.unlink(f.path);
-        for (const c of copies) { try { FS.unlink(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
+        await remove(f, copies);
+        for (const one of also) { now = one.x; await remove(one.x, copiesOf(FS, one.x.name)); }
         sync();
-        say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : { key: '{name} is deleted.', vars: { name: f.name } });
-        log(`page: deleted the ${backup ? 'older copy' : 'save'} ${f.name}`);
+        say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : also.length ? { key: 'Deleted: {names}.', vars: { names: [f, ...also.map((o) => o.x)].map((x) => x.name).join(', ') } }
+          : { key: '{name} is deleted.', vars: { name: f.name } });
       } catch (err) {
-        if (err?.paused) pausedSay(f.name, true);
-        else say({ key: '{name} was not deleted: {why}', vars: { name: f.name, why: errText(err) } }, true);
-      }
+        if (now !== f) sync();                                 // the save itself went
+        if (err?.paused) pausedSay(now.name, true);
+        else say({ key: '{name} was not deleted: {why}', vars: { name: now.name, why: errText(err) } }, !err?.newer);
+      } finally { going.delete(f.path); }
       render();
       return;
     }
@@ -875,9 +1018,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     catch (err) { say({ key: '{name} could not be read: {why}', vars: { name: f.name, why: errText(err) } }, true); }
   });
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
-  input.onchange = async () => {
-    const done = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
-    for (const file of input.files) {
+  // app: opened with the installed app: the same file again adds nothing (a double click means "open this one", review C349).
+  const takeFiles = async (files, { app = false } = {}) => {
+    const done = [], there = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
+    for (const file of files) {
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
       notes.push(...sorted.notes.map((n, i) => sorted.noteKeys?.[i] ?? { key: n }));
@@ -887,6 +1031,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         continue;
       }
       for (const one of sorted.saves) {
+        const here = app && one.blob ? await sameSaveHere(FS, one.name, await one.blob()).catch(() => null) : null;
+        if (here) { there.push(here); log(`page: ${one.name}, opened with the app, is here already as ${here}`); continue; }
         const taken = new Set(listSaves(FS).saves.map((f) => f.name.toLowerCase()));
         const name = saveName(one.name, taken);
         const label = one.name === file.name ? file.name : { key: '{name} (in {zip})', vars: { name: one.name, zip: file.name } };
@@ -929,12 +1075,11 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const parts = KINDS.filter((k) => restored[k.tab]).map((k) => `${restored[k.tab]} ${k.noun[restored[k.tab] === 1 ? 0 : 1]}`);
       if (parts.length) log(`zip import: ${parts.join(', ')} restored`);
     }
-    input.value = '';
     if (done.length || tacticsDone.length || trainingDone.length || searchesDone.length) sync();
     render();
     if (tacticsDone.length) document.dispatchEvent(new CustomEvent('cm-tactics-changed'));   // tactics.js: the list, the cloud
     if (trainingDone.length || searchesDone.length) document.dispatchEvent(new CustomEvent('cm-user-files-changed'));   // userfiles.js: the lists
-    say([done.length ? (play?.can() ? { key: 'Uploaded {names}. Press Play to open it in the game.', vars: { names: done.join(', ') } }
+    say([...there.map((name) => ({ key: '{name} is in Saved games already, so nothing was added.', vars: { name } })), done.length ? (play?.can() ? { key: 'Uploaded {names}. Press Play to open it in the game.', vars: { names: done.join(', ') } }
       : { key: 'Uploaded {names}. Open Restore Saved Game in the game to play it.', vars: { names: done.join(', ') } }) : null,
     tacticsDone.length ? { key: '{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).',
       other: '{names} are tactics: they are under Tactics now (on the tactics screen: Tactics, Load).', n: tacticsDone.length, vars: { names: tacticsDone.join(', ') } } : null,
@@ -943,8 +1088,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     searchesDone.length ? { key: '{names} is a search: it is under Searches now.',
       other: '{names} are searches: they are under Searches now.', n: searchesDone.length, vars: { names: searchesDone.join(', ') } } : null,
     ...notes, ...refused],
-    refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
+    refused.length > 0 && there.length === 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
   };
+  input.onchange = async () => { await takeFiles([...input.files]); input.value = ''; };
   // Another language: what is shown again in it.
   onLanguage(() => {
     allLabel();
@@ -952,5 +1098,6 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (dialog.open) render();
   });
   document.getElementById('saves-open').hidden = false;
-  return { redraw: () => { if (dialog.open) render(); } };
+  // take(files): files that came another way than Upload (loader.js, a save opened with the installed app); what it said.
+  return { redraw: () => { if (dialog.open) render(); }, take: async (files) => { await takeFiles(files, { app: true }); return note.textContent; } };
 }

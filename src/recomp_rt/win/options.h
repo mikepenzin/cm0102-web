@@ -76,6 +76,9 @@ typedef enum {
     OPT_TACTICS_POSITIONS,     /* switch, off: the players' positions in every view of the tactics screen (columns.c) */
     OPT_MIDDLE_SCORES,         /* switch, off: the two scores of the match screens side by side in the middle (scoreboard.c) */
     OPT_NO_PRICE_COMPLAINTS,   /* switch, off: a human's players do not complain about their asking price (price_complaints.c) */
+    OPT_ANY_SQUAD_STATUS,      /* switch, off: the squad status of a computer club's player on his profile (any_squad_status.c) */
+    OPT_FACILITIES_NUMBER,     /* switch, off: a club's training facilities also as a number, 1 to 20 (facilities_number.c) */
+    OPT_AUTO_SAVE_OWN_FILE,    /* switch, off: the game's Auto Save writes "<name> (auto).sav" (auto_save.c) */
     /* 0.8.0 slice 5: the rule options, enums, off: the default of a new game (rules.c). Add no option after them. */
 #define X(NAME, id, heading, key, values, first, label) OPT_RULE_##NAME,
     RULE_LIST(X)

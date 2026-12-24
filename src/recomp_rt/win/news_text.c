@@ -14,7 +14,9 @@
  * In a season game such an item takes the shared match text of Comp::build_fate_news_text 0x48c6d0, which writes the
  * result of any fixture (0x48c6d9: argument 5 set, 0x4b0b80 for the full text and 0x4b4420 for the headline). The
  * item in the save does not change, so the items of an older save read correctly too. The base game keeps the
- * original (season_intl_on, Q152). */
+ * original (season_intl_on, Q152).
+ *
+ * F151: the item of a group without a tie (fates 6 and 7 through, -2 out) in a class that takes Comp's own text. */
 #include "win.h"
 #include "news_text.h"
 #include "season_intl.h"
@@ -41,6 +43,9 @@
 #define SLOT(item, k) ((item) + 5u + 4u * (uint32_t)(k))   /* NewsItem::get_slot 0x785845 */
 
 static int readable(uint32_t p) { return rt_readable(p); }
+
+/* The fates of a club in a group that comp_util_write_group_qualify_news 0x4b4590 writes (0x4b4597 to 0x4b45ad). */
+static int group_fate(int fate) { return fate == 6 || fate == 7 || fate == -2; }
 
 /* The arguments of the call at 0x77e370, in the order of the callee. */
 static void write_match_text(uint32_t item, uint32_t comp, uint32_t text, uint32_t full)
@@ -72,6 +77,33 @@ static void write_match_text(uint32_t item, uint32_t comp, uint32_t text, uint32
     if (!rt_unwinding) cpu = saved;
 }
 
+/* Comp::build_fate_news_text, thiscall (team, fate, stage, group code, fixture, .., .., .., full, text), ret 0x28: slot
+ * 18 of 102 classes. With no fixture (0x48c6d7) it knows the fates 0, 1, 2, 3 and 5 and writes "ERROR: No league fate
+ * yet for ..." for any other (0x48ca7d). In the original only the cups with groups of their own meet the fates of a
+ * group, and those have their own slot 18. A season gives groups to other cups too (the UEFA Cup from 2004/05, vtable
+ * 0x970790; the EFL Trophy; the cups of season_club_cups.c), whose item (type 12, 0x77defe) came here with fate 6.
+ * These fates take the shared group text, as the Nations League's do in season_nl.c. */
+void o_0048c6d0(void);
+
+RT_WRAP(0048c6d0, comp_fate_text)
+{
+    int fate = (int8_t)rt_arg(1);
+    if (!season_intl_on() || rt_arg(4) || !group_fate(fate)) {
+        o_0048c6d0();
+        return;
+    }
+    uint32_t args[6] = {rt_arg(0), rt_arg(3) & 0xffffu, rd32(g_mem, cpu.ecx + 4u), (uint32_t)fate, rt_arg(8), rt_arg(9)};
+    static int logged;
+    if (logged++ < LOG_LIMIT)
+        fprintf(stderr, "recomp: news: group text of fate %d, code %u, %.40s\n", fate, args[1],
+                readable(args[2]) ? (const char *)g_mem + args[2] + 4u : "?");
+    Cpu saved = cpu;
+    rt_callback(GROUP_NEWS, 6, args);
+    if (rt_unwinding) return;
+    cpu = saved;
+    rt_ret_stdcall(0, 10);
+}
+
 /* The item of a group (type 12, the arguments of the call at 0x77defe). A class writes only the group codes and fates
  * that the original gives it: WcEuropeLeague 0x918b00 stops at code 0x3f1 (0x918b12), and the 2026 shape has twelve
  * groups up to code 0x3f3 (season_wcq26.c). The fates of a group go to the shared group text, the others to Comp's. */
@@ -80,7 +112,7 @@ static void write_group_text(uint32_t item, uint32_t comp, uint32_t text, uint32
     Cpu saved = cpu;
     int fate = (int8_t)rd8(g_mem, SLOT(item, 3));
     uint32_t team = rd32(g_mem, SLOT(item, 0)), code = rd16(g_mem, SLOT(item, 4));
-    if (fate == 6 || fate == 7 || fate == -2) {
+    if (group_fate(fate)) {
         uint32_t args[6] = {team, code, rd32(g_mem, comp + 4u), (uint32_t)fate, full, text};
         rt_callback(GROUP_NEWS, 6, args);
     } else if (fate == 0 || fate == 1 || fate == 2 || fate == 3 || fate == 5) {

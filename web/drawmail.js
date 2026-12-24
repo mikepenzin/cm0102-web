@@ -26,7 +26,7 @@ export function card({ emblem, title, lead, paras = [], box = null, after = [], 
       ${paras.map((s) => p(s)).join('')}
       ${box ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;"><tr><td style="background:#1b2a22;border:1px solid ${C.accent};border-radius:12px;padding:14px 16px;">
         <div style="${FONT}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.accent};margin:0 0 4px;">${esc(box.title)}</div>
-        <div style="${FONT}font-size:16px;line-height:1.5;font-weight:600;color:${C.text};">${esc(box.text)}</div>
+        <div style="${FONT}font-size:16px;line-height:1.5;font-weight:600;color:${C.text};white-space:pre-line;">${esc(box.text)}</div>
         ${box.sub ? `<div style="${FONT}font-size:13px;line-height:1.5;color:${C.muted};margin-top:4px;">${esc(box.sub)}</div>` : ''}</td></tr></table>` : ''}
       ${after.map((s) => p(s)).join('')}
       ${perks.length ? `${perksTitle ? `<div style="${FONT}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 8px;">${esc(perksTitle)}</div>` : ''}
@@ -228,4 +228,32 @@ export function christmasMail(t, { until, email, careers = 0, onlyCareers = fals
     html: card({ emblem: '🎄', title, paras: [body, ...how], cta: keep, button: { label: t('Open CM 01/02'), href: site },
       button2: joinUrl && joinUrl !== site ? { label: t('Become a member'), href: joinUrl } : null, sign, footer, preheader: body }),
   };
+}
+
+// The developer's answer to a report (answermail.mjs), sent by an admin's own click. sent: the player sent the report (else the
+// page did, after an error); said: the player's words, or the error's; helpUrl: the site, with ?help=answers where that opens Help; on: the report's day. The answer is as written.
+export function answerMail(t, { on, sent, said, answer, helpUrl, stopUrl, site, contact }) {
+  const title = t('An answer to your report'), lead = sent ? t('On {date} you sent this report:', { date: on }) : t('On {date} the game stopped, and this report came:', { date: on });
+  const says = t('The developer answers:'), again = t('The answer is also in Help on the site, when you are signed in.');
+  const ask = contact ? t('Questions or ideas? Just reply to this email.') : '', sign = t('The CM 01/02 Web team');
+  const footer = t('You get this email because of a report from your account on {site}.', { site }), stop = t('Stop emails with answers');
+  return {
+    subject: title,
+    text: [title, `${lead}${said ? `\n${said}` : ''}`, `${says}\n${answer}`, `${again}\n${helpUrl}`, ask, sign, footer, `${stop}: ${stopUrl}`].filter(Boolean).join('\n\n'),
+    html: card({ emblem: '💬', title, lead, paras: said ? [`“${said}”`] : [], box: { title: says, text: answer }, button: { label: /\?help=/.test(helpUrl) ? t('Open Help') : t('Open CM 01/02'), href: helpUrl },
+      note: [again, ask].filter(Boolean).join(' '), sign, footer, preheader: answer.split('\n')[0], stop: { label: stop, href: stopUrl } }),
+  };
+}
+// The page of that email's stop link: asks, stops at a press (a mail scanner opens links), and can start them again.
+// state: 'ask', 'stopped', 'started' or 'old' (the link is not good).
+export function answerStopPage(t, { state, action, lang = 'en' }) {
+  const button = (on, label) => `<form method="post" action="${esc(action)}"><input type="hidden" name="on" value="${on}"><button>${esc(label)}</button></form>`;
+  const [title, text, press] = { ask: [t('Stop emails with answers?'), t('Answers to your reports stay in Help, when you are signed in.'), button(0, t('Stop these emails'))],
+    stopped: [t('Stopped: no more emails with answers.'), t('Answers to your reports stay in Help, when you are signed in.'), button(1, t('Send them again'))],
+    started: [t('Answers to your reports come by email again.'), '', button(0, t('Stop these emails'))],
+    old: [t('This link is not good any more.'), t('Answers to your reports stay in Help, when you are signed in.'), ''] }[state];
+  return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CM 01/02 Web</title><style>
+body{margin:0;background:${C.page};color:${C.text};font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}main{max-width:480px;margin:12vh auto;padding:0 20px}
+p{color:${C.muted}}button{font:inherit;font-weight:600;padding:10px 20px;border-radius:10px;border:0;background:${C.accent};color:#06140c;cursor:pointer}a{color:${C.accent}}</style></head>
+<body><main><h1>${esc(title)}</h1>${text ? `<p>${esc(text)}</p>` : ''}${press}<p><a href="/">CM 01/02 Web</a></p></main></body></html>`;
 }

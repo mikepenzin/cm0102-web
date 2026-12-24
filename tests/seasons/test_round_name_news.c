@@ -1,0 +1,92 @@
+/* ctest round_name_news (C446): the group text of a news item, 0x4b4590, names the league phase as the competition's own
+ * screens do. The name of a stage (0x4b4850) knows no competition, so 0x4b4590 sets the one of its argument 2. */
+#include "win.h"
+#include "../rt.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static uint8_t memory[0xb00000];
+uint8_t *g_mem = memory;
+Cpu cpu;
+int rt_unwinding;
+
+#define RECORD 0xa02000u
+#define OBJECT 0xa03000u
+#define OTHER 0xa03800u
+#define SLOTS 0xa04000u
+#define TEXT 0xa05000u
+
+static uint32_t asked;
+static int original, fails;
+
+void f_004b4590(void);
+void f_004b4850(void);
+/* The group text asks for the name of stage 0x41f. */
+void o_004b4590(void)
+{
+    Cpu saved = cpu;
+    uint32_t a[5] = {0, TEXT, 0x100, 0x41f, 0};
+    cpu.esp -= 0x40;
+    for (int i = 0; i < 5; i++) wr32(g_mem, cpu.esp + 4u * (uint32_t)i, a[i]);
+    f_004b4850();
+    cpu = saved;
+    cpu.esp += 4;
+}
+void o_004b4850(void) { original++, strcpy((char *)g_mem + TEXT, "Group A"); }
+const char *season_uefa_stage_name(uint32_t obj, int season, int code)
+{
+    asked = obj;
+    return obj == OBJECT && season == 2024 && code == 0x41f ? "League Phase" : NULL;
+}
+int season_code_on(void) { return 1; }
+int season_changing_rules(void) { return 1; }
+int season_start_year(void) { return 2024; }
+
+/* What the other names and wraps of the file need. */
+void o_0048cab0(void) {}
+void o_00491380(void) {}
+void o_00492980(void) {}
+void o_00493ee0(void) {}
+void o_004947a0(void) {}
+void o_00495050(void) {}
+void o_004bfa30(void) {}
+void o_00586fa0(void) {}
+void o_007d8120(void) {}
+uint32_t rt_callback(uint32_t a, int n, const uint32_t *v) { (void)a, (void)n, (void)v; return 0; }
+void season_arg_second_averages_draw(uint32_t c) { (void)c; }
+const char *season_arg_stage_name(uint32_t c, int code) { (void)c, (void)code; return NULL; }
+const char *season_bel_third_name(int code) { (void)code; return NULL; }
+const char *season_bra_third_name(int code) { (void)code; return NULL; }
+const char *season_change_file(uint32_t c) { (void)c; return ""; }
+const char *season_cup_phases_name(int code) { (void)code; return NULL; }
+const char *season_mls_stage_name(uint32_t c, int code) { (void)c, (void)code; return NULL; }
+const char *season_round_name(const char *f, int code, int s, int set) { (void)f, (void)code, (void)s, (void)set; return NULL; }
+const char *season_sizes_period_name(int code, int a) { (void)code, (void)a; return NULL; }
+const char *season_swe_groups_name(int code) { (void)code; return NULL; }
+void season_table_view_before(uint32_t l) { (void)l; }
+void season_table_view_after(void) {}
+void table_gd_end(void) {}
+
+static void item(uint32_t record, const char *want)
+{
+    uint32_t a[6] = {77, 0x41f, record, 6, 1, 0x900};
+    cpu.esp = 0x8000u, g_mem[TEXT] = 0;
+    for (int i = 0; i < 6; i++) wr32(g_mem, cpu.esp + 4u + 4u * (uint32_t)i, a[i]);
+    f_004b4590();
+    if (strcmp((char *)g_mem + TEXT, want)) fails++, printf("FAIL \"%s\", not \"%s\"\n", (char *)g_mem + TEXT, want);
+}
+
+int main(void)
+{
+    wr32(g_mem, 0xadadfcu, SLOTS), wr32(g_mem, 0xadadf8u, 2);
+    wr32(g_mem, SLOTS, OBJECT), wr32(g_mem, SLOTS + 4u, OTHER);
+    wr32(g_mem, RECORD, 0), wr32(g_mem, RECORD + 0x100u, 1);
+    wr32(g_mem, OBJECT, 0x96ae7cu), wr32(g_mem, OBJECT + 4u, RECORD), wr16(g_mem, OBJECT + 0x40u, 2024);
+    wr32(g_mem, OTHER, 0x96ae7cu), wr32(g_mem, OTHER + 4u, RECORD + 0x100u), wr16(g_mem, OTHER + 0x40u, 2024);
+    item(RECORD, "League Phase");
+    item(RECORD + 0x100u, "Group A");
+    if (original != 1 || asked != OTHER) fails++, printf("FAIL the original's name for a cup with groups\n");
+    printf(fails ? "round_name_news: %d failed\n" : "round_name_news: ok\n", fails);
+    return fails != 0;
+}

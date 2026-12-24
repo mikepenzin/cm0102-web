@@ -21,7 +21,7 @@ CALLBACK_FILES = ("picker.c", "assistant.c", "commentary.c", "holiday_next.c", "
                   "season_national_fill.c", "news_text.c", "manager_options.c",
                   "rule_loans.c", "real_players.c", "season_acl_groups.c",
                   "season_club_chain_game.c", "season_con_champ.c", "season_ofc_champ.c", "season_nat_qual.c",
-                  "language_sort.c")
+                  "language_sort.c", "any_squad_status.c")
                                 # in src/recomp_rt/win
 
 # address: (bytes of the first eight, name)
@@ -166,6 +166,8 @@ CALLBACKS = {
     0x543440: ("81ec000200005355", "shown value of an attribute, masked (viewer, staff, attribute)"),
     0x543540: ("8b54240481ec0402", "shown value of an attribute (staff, data, attribute)"),
     0x5442F0: ("8b4424040fbe5424", "a relative attribute as a rating with a tenth of the ability (player data, byte)"),
+    0x8CCA10: ("6aff68983e960064", "TRANSFER_MANAGER::get_future_transfer (staff, 0), ret 8: any_squad_status.c"),
+    0x600A50: ("81ec000200005355", "human_manager_is_human_club (club, ignore_holiday, quick, manager, any), cdecl: any_squad_status.c"),
     0x5E5AD0: ("b804200000e836fb", "width of a text in screen pixels (font, text)"),
     0x7F7920: ("0fbf057a7cb70081", "player of the comparison (scout manager, 1 or 2)"),
     0x8B1750: ("81ec340400005355", "training manager: train a player"),

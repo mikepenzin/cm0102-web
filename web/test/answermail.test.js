@@ -1,0 +1,188 @@
+// The developer's answer to a report by email (answermail.mjs, web/README.md "Answers to reports"): sent only by an admin's own press on
+// the admin page, once, with a stand-in for the mail service. No real email. Run: cd web && npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createStats } from '../stats.mjs';
+import { answerLinks, createApp, statsRoute } from '../server.mjs';
+import { createAnswerMail } from '../answermail.mjs';
+import { createMailer } from '../mail.mjs';
+
+const A = '11111111-2222-4333-8444-555555555555', ADMIN = 'a'.repeat(32), SUPPORT = 's'.repeat(32), SITE = 'https://example.test';
+const memoryStore = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); },
+  list: async (p) => [...m.keys()].filter((k) => k.startsWith(p)).map((key) => ({ key })), delete: async (k) => { m.delete(k); } }; };
+
+async function fixture(t, { lang = 'en', on = true, playSite, contact = 'dev@example.test' } = {}) {
+  const clock = { t: Date.parse('2026-12-23T10:00:00Z') }, store = memoryStore(), mails = [], logs = [], say = (l) => logs.push(l), mode = { fail: null, wait: null };
+  const stats = createStats({ store, now: () => clock.t, log: say });
+  const mail = { on, send: async (m) => { await mode.wait; if (mode.fail) { m.onFail(mode.fail); return false; } mails.push(m); return true; } };
+  let address = 'player@example.com';
+  const cloud = { userOf: (r) => ({ admin: { sub: '1', email: 'boss@example.com' }, player: { sub: '42', email: 'player@example.com' } })[r.headers.cookie] ?? null,
+    hasAccount: async (sub) => { if (mode.unread) throw new Error('the store has a bad moment'); return sub === '42' && Boolean(address); },
+    adminIdentity: async (sub) => (sub === '42' && address ? { sub, email: address } : null), directReady: Promise.resolve(false), planOf: async () => null };
+  cloud.liveUserOf = async (r) => cloud.userOf(r);
+  const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, ...(playSite ? { playSite } : {}), contact, log: say });
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-answermail-'));
+  mkdirSync(join(tmp, 'game')); writeFileSync(join(tmp, 'manifest.tsv'), '');
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), stats, cloud, answerMail,
+    admins: ['boss@example.com'], adminToken: ADMIN, supportToken: SUPPORT, log: say });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.close(); rmSync(tmp, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const answer = async (body, headers = { cookie: 'admin', 'x-cm': '1' }) => {
+    const r = await fetch(`${base}/api/admin/report-answer`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    return { status: r.status, ...await r.json() };
+  };
+  const report = (body = {}, sub = '42') => stats.send({ anon: A, note: 'It stops after six seasons', log: ['the secret log'], ...body }, sub && { sub, email: 'player@example.com' });
+  return { clock, store, stats, mails, logs, mode, base, answer, report, answerMail, gone: () => { address = null; } };
+}
+
+test('an answer by email: once, at the admin\'s press; the player\'s words, the answer, a link to Help, a way to stop', async (t) => {
+  const f = await fixture(t), { key } = await f.report({ note: 'It stops <b>after</b> six seasons' });
+  const plain = await f.answer({ key, text: 'Which save?' });
+  assert.equal(plain.status, 200); assert.equal(plain.mail, undefined); assert.equal(f.mails.length, 0, 'not ticked: no email');
+  f.clock.t += 60000;
+  const r = await f.answer({ key, text: 'Fixed.\n\nStart it <again>.', email: true });
+  assert.equal(r.status, 200); assert.ok(r.mail.at); assert.equal(r.answer.emailed, r.mail.at);
+  assert.equal(f.mails.length, 1);
+  const [m] = f.mails;
+  assert.equal(m.to, 'player@example.com'); assert.equal(m.replyTo, 'dev@example.test'); assert.equal(m.subject, 'An answer to your report');
+  for (const s of ['On 23 December 2026 you sent this report:', 'It stops <b>after</b> six seasons', 'Start it <again>.', `${SITE}/?help=answers`, `${SITE}/api/report/mail-off?t=`]) assert.ok(m.text.includes(s), s);
+  assert.ok(m.html.includes('six seasons') && !/<b>after|<again>/.test(m.html) && m.html.includes('&lt;again&gt;'), 'escaped');
+  assert.ok(!/<img|secret log/.test(m.html + m.text), 'no tracking picture, no log');
+  assert.match(m.headers['List-Unsubscribe'], /^<https:\/\/example\.test\/api\/report\/mail-off\?t=[^>]+>$/);
+  // An edit sends nothing again unless ticked; the admin sees when it went, the player sees nothing of it.
+  f.clock.t += 60000;
+  const edit = await f.answer({ key, text: 'Fixed in the next version.' });
+  assert.equal(edit.answer.emailed, r.mail.at); assert.ok(edit.answer.at > edit.answer.emailed); assert.equal(f.mails.length, 1);
+  assert.equal((await f.stats.errorsList()).find((x) => x.key === key).answer.emailed, r.mail.at);
+  assert.ok(!('emailed' in (await f.stats.answersOf(['g:42']))[0]));
+  assert.ok((await f.answer({ key, text: 'Fixed in the next version.', email: true })).mail.at);
+  assert.equal(f.mails.length, 2);
+  assert.ok(!f.logs.some((l) => /@example\.com|six seasons|Fixed|g:42/.test(l)), f.logs.join('\n'));
+});
+
+test('no log and no save\'s name; an automatic report says what it is; the player\'s language; a report of Help with no words', async (t) => {
+  const f = await fixture(t, { lang: 'de', contact: '' });
+  const auto = await f.stats.report({ message: 'Could not read /user/Private Save.sav', log: ['x'] }, { sub: '42' }, '', { account: true });
+  assert.ok((await f.answer({ key: auto.key, text: 'Yes', email: true })).mail.at);
+  const [m] = f.mails;
+  assert.ok(!/Private Save/.test(m.text + m.html)); assert.match(m.subject, /Meldung/); assert.match(m.text, /23\. Dezember 2026/);
+  assert.equal(m.replyTo, undefined);
+  const empty = await f.report({ note: '' });
+  assert.ok((await f.answer({ key: empty.key, text: 'Yes', email: true })).mail.at);
+  assert.ok(!/No error box/.test(f.mails[1].text));
+  const long = await f.report({ note: 'x'.repeat(2000) });
+  await f.answer({ key: long.key, text: 'Yes', email: true });
+  assert.ok(!f.mails[2].text.includes('x'.repeat(501)));
+});
+
+test('from the preview to a player of the main site: the plain site, and where the answer is there', async (t) => {
+  const f = await fixture(t, { playSite: () => 'https://main.example' }), { key } = await f.report();
+  await f.answer({ key, text: 'Yes', email: true });
+  const [m] = f.mails;
+  assert.ok(m.html.includes('href="https://main.example/"') && m.html.includes('>Open CM 01/02<') && !/help=answers|Open Help/.test(m.html + m.text));
+  assert.ok(m.text.includes('The answer is also in Help on the site, when you are signed in.'));
+  assert.ok(m.text.includes(`${SITE}/api/report/mail-off?t=`), 'the stop link stays this site\'s, which made it');
+});
+
+test('never by a token or the MCP, and never to a report without an account', async (t) => {
+  const f = await fixture(t), { key } = await f.report();
+  const byToken = await f.answer({ key, text: 'a', email: true }, { authorization: `Bearer ${ADMIN}` });
+  assert.equal(byToken.status, 200); assert.match(byToken.mail.error, /only from the admin page/);
+  assert.equal((await f.answer({ key, text: 'a', email: true }, { authorization: `Bearer ${SUPPORT}` })).status, 403);
+  assert.equal((await f.answer({ key, text: 'a', email: true }, { cookie: 'player', 'x-cm': '1' })).status, 403);
+  const { panelApi } = await import('../admin-tools.mjs');
+  const byMcp = await panelApi(statsRoute, { stats: f.stats, answerMail: f.answerMail, cloud: {}, admins: new Set(['boss@example.com']) })({ sub: '1', email: 'boss@example.com' })('report-answer', 'PUT', { key, text: 'a', email: true });
+  assert.match(byMcp.mail.error, /only from the admin page/);
+  assert.equal(f.mails.length, 0);
+  const guest = await f.report({}, null);
+  const g = await f.answer({ key: guest.key, text: 'a', email: true });
+  assert.ok(g.answer); assert.match(g.mail.error, /no account/); assert.equal(f.mails.length, 0);
+});
+
+test('it does not go: the answer stays, the page hears why, and the next press sends it; two presses at once send one', async (t) => {
+  const f = await fixture(t), { key } = await f.report();
+  f.mode.fail = 'the mail service refused it (422)';
+  const r = await f.answer({ key, text: 'Yes', email: true });
+  assert.equal(r.status, 200); assert.equal(r.answer.text, 'Yes'); assert.equal(r.answer.emailed, undefined); assert.equal(r.mail.error, f.mode.fail);
+  f.mode.fail = null;
+  let go;
+  f.mode.wait = new Promise((ok) => { go = ok; });
+  const both = [f.answer({ key, text: 'Yes', email: true }), f.answer({ key, text: 'Yes', email: true })];
+  setTimeout(go, 200);
+  const got = await Promise.all(both);
+  assert.equal(got.filter((x) => x.mail.at).length, 1); assert.equal(f.mails.length, 1);
+  f.gone();
+  assert.match((await f.answer({ key, text: 'Yes!', email: true })).mail.error, /no address/);
+  const off = await fixture(t, { on: false }), other = await off.report();
+  assert.match((await off.answer({ key: other.key, text: 'Yes', email: true })).mail.error, /sends no emails/);
+});
+
+test('the stop link: a GET only asks; a press or a mail app\'s one click stops; again; a bad link; gone with the account', async (t) => {
+  const f = await fixture(t), { key } = await f.report();
+  await f.answer({ key, text: 'Yes', email: true });
+  const link = f.base + /mail-off\S+/.exec(f.mails[0].text)[0].replace(/^/, '/api/report/');
+  const says = async (r) => (await r).text();
+  const mine = async () => (await (await fetch(`${f.base}/api/report/answers`, { headers: { cookie: 'player', 'x-cm': '1' } })).json()).mail;
+  assert.equal(await mine(), true);
+  assert.match(await says(fetch(link)), /Stop emails with answers\?/);
+  assert.equal(await mine(), true, 'a mail scanner\'s GET stops nothing');
+  assert.match(await says(fetch(link, { method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }) })), /Stopped/);
+  assert.equal(await mine(), false, 'the report box no longer promises an email');
+  assert.match((await f.answer({ key, text: 'Yes, again', email: true })).mail.error, /stopped emails/);
+  assert.equal(f.mails.length, 1);
+  assert.match(await says(fetch(link, { method: 'POST', body: new URLSearchParams({ on: '1' }) })), /come by email again/);
+  assert.equal(await mine(), true);
+  const bad = await fetch(link.replace(/t=[^&]+/, 't=x"><script>'));
+  assert.equal(bad.status, 400); assert.ok(!/<script/.test(await bad.text()));
+  // The draw's stop link is another right: its token does not open this one.
+  const { newsLinks } = await import('../server.mjs');
+  assert.equal((await fetch(`${f.base}/api/report/mail-off?t=${encodeURIComponent(newsLinks('k'.repeat(40)).newsToken('42'))}`)).status, 400);
+  await fetch(link, { method: 'POST', body: new URLSearchParams({ on: '0' }) });
+  await f.stats.forget('42');
+  assert.ok(!/42/.test(f.store.m.get('reports/nomail.json').toString()), 'nothing of a deleted account stays');
+});
+
+const stops = (f) => Object.keys(JSON.parse(f.store.m.get('reports/nomail.json')?.toString() ?? '{}'));
+test('Stop in an old email of an account that was deleted: the same page, and nothing is written (review C298)', async (t) => {
+  const f = await fixture(t), { key } = await f.report();
+  await f.answer({ key, text: 'Yes', email: true });
+  const link = f.base + /mail-off\S+/.exec(f.mails[0].text)[0].replace(/^/, '/api/report/');
+  const press = async (on = '0') => { const r = await fetch(link, { method: 'POST', body: new URLSearchParams({ on }) }); return [r.status, await r.text()]; };
+  // Whether the account is there cannot be read: the stop is written, so no email goes on a guess.
+  f.mode.unread = true;
+  assert.match((await press())[1], /Stopped/); assert.deepEqual(stops(f), ['g:42']);
+  f.mode.unread = false;
+  await f.stats.forget('42'); f.gone();
+  const [status, page] = await press();
+  assert.equal(status, 200); assert.match(page, /Stopped: no more emails with answers\./);
+  assert.deepEqual(stops(f), []);
+  assert.equal((await press('1'))[0], 200); assert.deepEqual(stops(f), []);
+});
+test('an account deleted by a server that does not know the list: its id goes at the next tidy-up, the others stay (review C298)', async (t) => {
+  const f = await fixture(t);
+  await f.stats.mailStop('42', true); await f.stats.mailStop('43', true);           // 43 is gone
+  f.mode.unread = true;
+  assert.equal(await f.answerMail.tidy(), 0); assert.deepEqual(stops(f), ['g:42', 'g:43'], 'not read: kept');
+  f.mode.unread = false;
+  assert.equal(await f.answerMail.tidy(), 1); assert.deepEqual(stops(f), ['g:42']);
+  assert.equal(await f.answerMail.tidy(), 0);
+  assert.ok(!f.logs.some((l) => /4[23]/.test(l)));
+});
+
+test('the mailer: a service that does not answer in time is given up, and the admin hears that it may have gone', async () => {
+  let why = '';
+  const fetch = (url, { signal }) => new Promise((ok, no) => { const hold = setTimeout(ok, 5000); signal.addEventListener('abort', () => { clearTimeout(hold); no(signal.reason); }); });
+  assert.equal(await createMailer({ apiKey: 'k', fetch }).send({ to: 'a@example.com', subject: 's', text: 't', timeoutMs: 50, onFail: (w) => { why = w; } }), false);
+  assert.match(why, /it may have gone all the same/);
+});
+test('the mailer: the log names no address when told so, also when the service says it back', async () => {
+  const logs = [], fetch = async () => new Response('bad address someone@example.com', { status: 422 });
+  let why = '';
+  assert.equal(await createMailer({ apiKey: 'k', fetch, log: (l) => logs.push(l) }).send({ to: 'someone@example.com', subject: 's', text: 't', as: 'a player', onFail: (w) => { why = w; } }), false);
+  assert.ok(logs.length === 1 && !logs[0].includes('@'), logs[0]);
+  assert.equal(why, 'the mail service refused it (422)');
+});

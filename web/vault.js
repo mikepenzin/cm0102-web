@@ -15,7 +15,8 @@
 // - a file that the game or the page writes stays in memory until it is closed and has not changed for STABLE ms,
 //   then it goes into the vault and becomes a placeholder;
 // - a renamed file keeps its record (the record moves to the new name before anything new is stored under the old
-//   one), a deleted file loses it;
+//   one), a deleted file loses it. The record of a save that the game saves over stays until the new version is whole
+//   in the storage (persist; review C292);
 // - the page removes only the records it knows (mounted or stored by it): another tab's are not its own. Two tabs of
 //   the game removed each other's new saves every 2 seconds that way, and a Download of such a save then gave an empty
 //   file (loader.js now lets one tab play at a time; this is the second guard).
@@ -31,6 +32,7 @@
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
+import { engineSaves } from './midsave.js';
 import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
 
 export const VAULT_DB = 'cm0102-vault';
@@ -78,6 +80,7 @@ export function vaultNames(list, mb) {
   const all = [...saves, ...[...sets].map(([d, s]) => `${d}: ${s.n} files (${mb(s.size)})`), ...older];
   return all.length > 20 ? [...all.slice(0, 20), `and ${all.length - 20} more`] : all;
 }
+const isSave = (path) => /^\/user\/[^/]+\.sav$/i.test(path);
 const isTemp = (path) => /^\/user\/temp_save_file\.sav$/i.test(path);
 
 const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
@@ -169,13 +172,14 @@ export function asyncifyImport(A, fn, failed) {
   };
 }
 
-// log(text): the engine log. idb: indexedDB (a test can pass another).
-export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, waitLimitMs = WAIT_LIMIT }) {
+// log(text): the engine log. idb: indexedDB (a test can pass another). saving(): engineSaves.
+export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
   const FS = new Proxy({}, { get: (_, k) => getFS()[k], set: (_, k, v) => { getFS()[k] = v; return true; } });
   let db = null, active = false, filtering = false, memory = null, exportsOf = null;
   const managed = new Set();                    // the nodes with a record in the vault (placeholders and loaded files)
   const mine = new Set();                       // the records this page mounted or stored: the only ones it removes
+  const deleted = new Set();                    // saves the player deleted in the page (dropped)
   const loading = new Map();
   // The records the browser can no longer read (key -> { key, size, mtime, why }): Chromium kept some by reference to a
   // file on the disk (an upload before 18 November 2026, disk.js), and once that file changed or went every read fails
@@ -274,6 +278,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     } finally { writing.delete(id); }
   }
 
+  // The parts that no record names go: of a version replaced, of a file removed, of one that did not fit.
+  const sweep = async () => dropUnnamedParts(new Set((await records()).map((r) => r.partsId).filter(Boolean)));
   const lookup = (path) => { try { return FS.lookupPath(path).node; } catch { return null; } };
   const pathOf = (node) => { try { return FS.getPath(node); } catch { return null; } };
   const alive = (node) => { const p = pathOf(node); return p && lookup(p) === node ? p : null; };
@@ -499,7 +505,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       // A file renamed away from this name whose record the round has not moved yet (the save editor keeps the save as
       // it was under backups/, then stores the edited one here): its record moves first, or the round would later give
       // it this new file's bytes.
-      for (const other of [...managed]) if (other.vaultKey === path) { const q = alive(other); if (q && q !== path) await rekey(other, q); }
+      await moveRenamed();
       await put(path, { size: blob.size, mtime, blob });
       mine.add(path);
       unreadable.delete(path);
@@ -552,7 +558,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     }
     try {
       await serial(async () => {
-        for (const other of [...managed]) if (other.vaultKey === path) { const q = alive(other); if (q && q !== path) await rekey(other, q); }
+        await moveRenamed();
         await put(path, { size, mtime, partsId: id, parts: n });
         mine.add(path);
         unreadable.delete(path);
@@ -573,10 +579,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       const node = lookup(from);
       if (!node || !managed.has(node)) return false;
       if (node.vault === 'in' && (node.mtime !== node.vaultMtime || node.usedBytes !== node.vaultSize)) return false;
-      if (node.vaultKey !== from) await rekey(node, from);
+      await moveRenamed();
       const rec = await get(from);
       if (!rec) return false;
-      for (const other of [...managed]) if (other.vaultKey === to) { const q = alive(other); if (q && q !== to) await rekey(other, q); }
       await put(to, { ...rec });
       mine.add(to);
       unreadable.delete(to);
@@ -733,34 +738,82 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     return out;
   }
 
-  // A managed node whose record is under another name (a rename) gets its record moved first.
-  async function rekey(node, path) {
-    const old = node.vaultKey;
-    if (old === path) return;
-    const rec = await get(old);
-    if (rec) { await put(path, rec); mine.add(path); }
-    node.vaultKey = path;
-    if (![...managed].some((m) => m !== node && m.vaultKey === old)) { await del(old); mine.delete(old); }
+  // The records of the renamed files under their new names, all in one transaction, each read before any is written: a
+  // game with older copies moves copy 2 to 3, copy 1 to 2 and the save to copy 1, and one at a time, in the order of the
+  // folder, a record was written over one that had not moved yet (review C293: older copies lost). The records of the
+  // old names stay: a round removes them (persist).
+  async function moveRenamed() {
+    const moves = [];
+    for (const node of managed) { const p = alive(node); if (p && p !== node.vaultKey) moves.push({ node, from: node.vaultKey, to: p }); }
+    if (!moves.length) return;
+    await request('readwrite', (s) => {
+      let left = moves.length;
+      for (const m of moves) {
+        const r = s.get(m.from);
+        r.onsuccess = () => { m.rec = r.result; if (!--left) for (const x of moves) if (x.rec) s.put(x.rec, x.to); };
+      }
+      return committed(s, {});
+    });
+    for (const m of moves) { m.node.vaultKey = m.to; if (m.rec) mine.add(m.to); }
   }
 
-  // One pass: renamed files keep their records; written files go into the vault (and out of memory when closed);
-  // records that no file points at go. force: also files that changed less than `stable` ms ago (the tab is closing).
+  // The page deletes a save of the player's (Saved games): it goes also when the engine stopped in the middle of a save.
+  const dropped = (path) => { deleted.add(path); };
+  // Whether the record under key, which no stored file has, goes: no file has the name. While a file has it that is not
+  // stored yet, the record is the last version there is. So it is while the game saves and no file has the name: with
+  // Save Safely off the game deletes the old save first, and with it on between the delete and the rename.
+  const unwanted = (key) => !lookup(key) && (deleted.has(key) || !(isSave(key) && saving()));
+
+  // The versions the storage did not take: file node -> { mtime, size, wait, at, error }. Such a version is written again
+  // at the next round (a failure can pass), then only after a wait that grows (2 s to a minute): each try of a large save
+  // writes all that fits, and with a try every round a full disk was written about 45 GB an hour (review C296). At once
+  // when something was removed, or in a forced round.
+  const refused = new Map();
+  const REFUSED_WAIT = [2000, 60000];
+
+  // One pass: renamed files keep their records; records that no file needs go (first: a save the player deletes makes
+  // room); written files go into the vault (and out of memory when closed), each in place of its version before.
+  // force: also files that changed less than `stable` ms ago (the tab is closing).
+  // A file that the storage does not take leaves the others to be stored; the round fails with its error at the end, also
+  // while that file waits for its next try.
   function persist({ force = false } = {}) {
     if (!active) return Promise.resolve({ stored: 0, removed: 0 });
     return serial(async () => {
-      let stored = 0, removed = 0;
-      for (const node of [...managed]) {
-        const p = alive(node);
-        if (!p) { managed.delete(node); continue; }
-        if (node.vaultKey !== p) await rekey(node, p);
+      let stored = 0, removed = 0, error = null;
+      for (const node of [...managed]) if (!alive(node)) managed.delete(node);
+      await moveRenamed();
+      const wanted = new Set([...managed].map((n) => n.vaultKey));
+      const there = new Set(await keys());
+      for (const k of [...mine]) {
+        if (wanted.has(k) || !unwanted(k)) continue;
+        if (there.has(k)) { await del(k); removed++; }
+        mine.delete(k);
       }
-      for (const [p, node] of written()) {
+      for (const p of [...deleted]) if (!mine.has(p) || lookup(p)) deleted.delete(p);
+      if (removed) { await sweep(); refused.clear(); }
+      const files = written(), now = new Set(files.map(([, node]) => node));
+      for (const node of [...refused.keys()]) if (!now.has(node)) refused.delete(node);
+      for (const [p, node] of files) {
         if (inUse(node) || (!force && Date.now() - node.mtime < stable)) continue;
-        for (const other of [...managed]) if (other !== node && other.vaultKey === p) { const q = alive(other); if (q && q !== p) await rekey(other, q); }
+        const no = refused.get(node);
+        if (no && no.mtime === node.mtime && no.size === node.usedBytes && !force && Date.now() < no.at) { error ??= no.error; continue; }
+        await moveRenamed();
         const size = node.usedBytes, mtime = node.mtime, bytes = node.contents ?? new Uint8Array(0);
-        const parts = await putParts(bytes, size, () => lookup(p) === node && node.mtime === mtime && node.usedBytes === size && node.contents === bytes);
-        if (!parts) continue;                                       // changed while it was stored: the next round
-        await put(p, { size, mtime, ...parts });
+        // The new version beside the old one, which goes once the record names the new one's parts. Where there is no room
+        // for both the old one stays, and the page tells the player (hasOlder): taken away first, its room is free only a
+        // while later (Chromium on a full disk: 13 s, 23 December 2026), with neither version in the storage.
+        try {
+          const parts = await putParts(bytes, size, () => lookup(p) === node && node.mtime === mtime && node.usedBytes === size && node.contents === bytes);
+          if (!parts) continue;                                     // changed while it was stored: the next round
+          await put(p, { size, mtime, ...parts });
+        } catch (e) {
+          await sweep().catch(() => {});
+          const wait = Math.min(REFUSED_WAIT[1], no && no.mtime === mtime && no.size === size ? Math.max(REFUSED_WAIT[0], no.wait * 2) : 0);
+          refused.set(node, { mtime, size, wait, at: Date.now() + wait, error: e });
+          error ??= e;
+          continue;
+        }
+        refused.delete(node);
         mine.add(p);
         stored++;
         if (lookup(p) !== node || node.mtime !== mtime || node.usedBytes !== size || node.vault) continue;   // changed meanwhile
@@ -768,15 +821,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         managed.add(node);
         if (!inUse(node) && !node.vaultPin) evict(node); else node.vault = 'in';
       }
-      const wanted = new Set([...managed].map((n) => n.vaultKey));
-      const there = new Set(await keys());
-      for (const k of [...mine]) {
-        if (wanted.has(k)) continue;
-        mine.delete(k);
-        if (there.has(k)) { await del(k); removed++; }
-      }
-      // The parts of the versions just replaced, and of the files just removed, when no other record names them.
-      if (stored || removed) await dropUnnamedParts(new Set((await records()).map((r) => r.partsId).filter(Boolean)));
+      // The parts of the versions just replaced, when no other record names them.
+      if (stored) await sweep();
+      if (error) throw error;
       return { stored, removed };
     });
   }
@@ -850,6 +897,12 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     return Boolean(node?.vault) && node.vaultKey === path && (isAway(node) || (node.mtime === node.vaultMtime && node.usedBytes === node.vaultSize));
   };
 
+  // Whether the storage has a version of the file that is not the file as it is now: the one before (the page says so
+  // when the new one did not get there).
+  const hasOlder = (path) => { const node = lookup(path); return Boolean(node) && !stores(path) && mine.has(path) && !unreadable.has(path); };
+  // Its size and time ({ size, mtime }), or null: the cloud sync must know it from the file as it is now (account.js planSync).
+  const older = async (path) => { const r = hasOlder(path) ? await get(path) : null; return r ? { size: r.size, mtime: +new Date(r.mtime) } : null; };
+
   // The records the browser can no longer read: { key, size, mtime, why } each.
   const unreadableList = () => [...unreadable.values()];
   // Such a record read again (Saved games, Remove, before it asks; review C46: a failure can pass, a busy disk). True when
@@ -884,7 +937,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     get exports() { return exportsOf; },
     stop,
     set active(on) { active = Boolean(on); },
-    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, bytes, view, blob, owns, stores, records,
+    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
     openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },

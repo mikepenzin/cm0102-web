@@ -36,6 +36,8 @@ The preview already has what else it needs: `CM_PUBLIC_URL=https://preview.cm010
 
 Press Add, then Connect. A page of the preview opens: "CM Admin access" with your email, your client id, the callback and **admin:read**, a warning, and what the connector will be able to see. Press Allow only if you pressed Connect yourself just now. If a page like this ever opens from a link someone sent you, press Deny. claude.ai then says the connector is connected.
 
+After Allow or Deny a small page of the site goes on to Claude by itself; if it stays, press Continue to Claude. "This page was already used or is too old" means that its one press was spent or five minutes went by: press Connect again in Claude.
+
 **4. Check it.** In a new chat with the connector on, ask "Use the CM Admin overview tool for the last 7 days." The answer has the dashboard figures. With admin:read the connector lists only reading tools (overview, insights, people, members, backups, investigate, report, attachment, databases, backgrounds, early, draw, panel_image, online); it has no tool that changes anything. The server log has one line per call with the tool's name and hashes, no email.
 
 **5. Live, later.** The same with the live app and its own client entry:

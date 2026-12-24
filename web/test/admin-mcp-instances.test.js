@@ -13,6 +13,15 @@ import { createS3 } from '../s3.mjs';
 import { createDraw, drawMonthOf } from '../draw.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { memberKey } from '../billing.mjs';
+// Where the page after Allow or Deny goes on to: a page of ours, no redirect (admin-mcp.mjs goOn).
+const onward = async (res) => {
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('location'), null);
+  const html = (await res.text()).replace(/&#(\d+);/g, (x, n) => String.fromCharCode(n));
+  const [, link] = /<a href="([^"]+)">Continue to Claude<\/a>/.exec(html);
+  assert.ok(html.includes('<meta http-equiv="refresh" content="0;url=' + link + '">'));
+  return link;
+};
 
 const write = 'admin:read admin:write';
 async function cluster(t) {
@@ -63,7 +72,7 @@ async function cluster(t) {
     const html = await (await fetch(origin + '/oauth/authorize?' + query, { headers: { cookie: 'admin=1', 'x-to': 'a' } })).text();
     const ticket = html.match(/name="ticket" value="([^"]+)"/)?.[1];
     assert.ok(ticket, html);
-    const code = new URL((await post('/oauth/authorize', { ticket, decision: 'allow' }, 'b')).headers.get('location')).searchParams.get('code');
+    const code = new URL(await onward(await post('/oauth/authorize', { ticket, decision: 'allow' }, 'b'))).searchParams.get('code');
     return (await post('/oauth/token', { ...fields, code_verifier, code, grant_type: 'authorization_code' }, 'a', '')).json();
   }
   async function connect(token, to) {

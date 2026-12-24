@@ -37,7 +37,7 @@ function foldTail(lines, n, scrub) {
 // for hours) keeps its first at; only seenAt moves.
 const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
-// The last note: where the visit was last ("here", "away" in the background, "closed"), kept in IndexedDB beside the mark.
+// The last note: where the visit was last ("here", "away" in the background, "closed"; "told": its stop was told), kept in IndexedDB beside the mark.
 // Chrome keeps localStorage in the browser's own process and writes it to disk 5 s after a change, and at most 60 times an
 // hour, so with a mark that changes every 5 s the last one waits up to a minute. A player who swipes Chrome away on a phone
 // kills that process: the mark on disk was then one of a visit on screen, and a close was told as a sudden stop
@@ -100,17 +100,23 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
-    // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (but one
-    // with a cloud save coming is told as before, so that the save stays in the cloud), and one that had gone to the
+    // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (one
+    // with a cloud save coming is still given, with closed: true, so that the save stays in the cloud), and one that had gone to the
     // background is away (byNote: the mark itself did not know). A mark that was alive after the note knows better: the
     // later notes were not kept (review C324). One that itself says away is told as such, whatever the note says.
     takeLastStop(last = null) {
       const found = read();
       if (!found || found.id === id) return null;
       try { storage?.removeItem(KEY); } catch { /* told once anyway */ }
+      // The removal reaches the disk as late as any write there: the browser killed before that, and the mark is back at the
+      // next start. The note says that it was told.
+      note?.say(found.id, 'told');
+      // A later visit's note: the mark is an old one that the disk still had, as that visit's own had not reached it (a reload, then the
+      // browser swiped away). That visit judged this mark when it began. It counts only when that visit itself was on screen.
+      const judged = last?.id === found.id ? last.how === 'told' && !(lastSeen(found) > last.at) : last?.at > lastSeen(found) && last.how !== 'here';
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
-      if (how === 'closed' && !stop.cloudFile) return null;
+      if (judged || how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
       return how === 'away' ? { ...stop, away: true, byNote: true } : stop;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
@@ -159,6 +165,11 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     get currentStep() { return mark?.step ?? null; },
   };
 }
+
+// Whether a stop (takeLastStop) goes to the developer as a sudden stop: not a page that had closed, nor one in the
+// background. With a cloud save coming, a tab that the system closed in the background does: the save may be why (an
+// iPhone, 18 November 2026). Not where the whole browser went after it (byNote): most often the player closed it.
+export const isSuddenStop = (stop) => Boolean(stop) && !stop.closed && (!stop.away || Boolean(stop.cloudFile && !stop.byNote));
 
 // The sudden stops in a row while a new game was being made (the start box's iPhone line). An iPhone's tab has
 // less memory than making a new game can need: players tried again and again, each time stopping at the same step

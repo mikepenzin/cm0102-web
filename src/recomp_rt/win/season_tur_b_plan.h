@@ -52,6 +52,12 @@ const TurBForm *season_tur_b_form(int season);
 /* The clubs of the division in a season: the form's, or the class's 50. */
 int season_tur_b_total(int season);
 
+/* A new game: in[] is the clubs of the season's list that the data has, by group. 1 when a group has less than half of its
+ * real clubs (data of another season): then other clubs fill the groups. */
+int season_tur_b_short(const TurBForm *f, const int *in);
+/* The group with the most places left (the first of equal ones), or -1. */
+int season_tur_b_open_group(const TurBForm *f, const int *in);
+
 /* The phases of the later stages (0 for ZONES), and the first and last stage slot of each: the groups after the own
  * table fill slots 0 to groups - 2. At most TUR_B_PHASES phases. */
 #define TUR_B_PHASES 4

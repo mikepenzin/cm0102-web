@@ -1,0 +1,64 @@
+// The developer's answer to a report, by email (web/README.md, "Answers to reports"). Only an admin's own click on the admin page
+// sends one (server.mjs /api/admin/report-answer); nothing here goes out by itself.
+import { withoutNames } from './redact.js';
+import { answerMail, answerStopPage } from './drawmail.js';
+import { dayIn, loaded, tOf } from './cloudend.mjs';
+
+const MAX_SAID = 500;                  // of the player's words in the email
+const SEND_MS = 30000;                 // less than the mark "on its way" is good for (stats.mjs MAIL_CLAIM_MS)
+const NO_WORDS = 'No error box: sent from Help';
+
+// stats: reportFile, mailClaim, mailDone, mailStop, mailStopped (stats.mjs). cloud: adminIdentity (the account's address, read
+// fresh), hasAccount. mail: mail.mjs. langOf(sub): the language of the site's emails to the account. links: { token(sub), sub(token) }, the stop link's.
+// site: this site's address, where the stop link goes. playSite(report): where its player plays, for the link to Help: on another
+// site than this one the plain address, as that site may run a version whose page does not know /?help=answers.
+export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', log = () => {} }) {
+  const on = Boolean(mail?.on && links?.token && site);
+  const subOf = (id) => /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(id ?? ''))?.[1] ?? null;
+  // { at } or { error }. The answer is saved before, and stays whatever comes of this.
+  async function send(key) {
+    if (!on) return { error: 'this server sends no emails' };
+    const r = await stats.reportFile(key), sub = subOf(r?.id);
+    if (!sub) return { error: 'the report has no account: the answer is in Help, in that browser' };
+    if (await stats.mailStopped(sub)) return { error: 'this player stopped emails with answers: the answer is in Help' };
+    const who = await cloud.adminIdentity(sub).catch(() => null);
+    if (!who?.email) return { error: 'the account has no address, or it could not be read' };
+    const answer = await stats.mailClaim(key);
+    if (!answer) return { error: 'it is being sent already, or the answer is gone' };
+    let why = 'it was not sent', sent = false;
+    try {
+      await loaded;
+      const lang = await langOf(sub).catch(() => 'en'), t = tOf(lang), stopUrl = `${site}/api/report/mail-off?t=${encodeURIComponent(links.token(sub))}&l=${lang}`;
+      // No log and no save's name: the player's own words, or the error's with the names taken out (redact.js).
+      const words = r.sent && r.note?.trim() ? r.note.trim() : r.message === NO_WORDS ? '' : withoutNames([r.message ?? ''])[0];
+      const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text,
+        helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
+      sent = await mail.send({ to: who.email, as: 'the player of a report', timeoutMs: SEND_MS, ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w) => { why = w; },
+        headers: { 'List-Unsubscribe': `<${stopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
+    } catch (e) { log(`answer mail: ${e.message}`); }
+    const at = await stats.mailDone(key, sent);
+    return sent ? { at } : { error: why };
+  }
+  // The stop link: GET asks, POST does it (the token in the address is the right to it; a mail app's one-click posts too).
+  async function stopPage(url, post = null) {
+    await loaded;
+    const lang = /^[a-z]{2}$/.test(url.searchParams.get('l') ?? '') ? url.searchParams.get('l') : 'en', token = url.searchParams.get('t') ?? '';
+    const sub = links?.sub?.(token) ?? null, page = (status, state) => ({ status, html: answerStopPage(tOf(lang), { state, lang, action: `/api/report/mail-off?t=${encodeURIComponent(token)}&l=${lang}` }) });
+    if (!sub) return page(400, 'old');
+    if (!post) return page(200, await stats.mailStopped(sub) ? 'stopped' : 'ask');
+    const again = post.get('on') === '1';
+    // An account that was deleted (the link outlives it): done, and nothing of it is written again (review C298). Not read: written.
+    if (!await cloud.hasAccount(sub).catch(() => true)) return page(200, again ? 'started' : 'stopped');
+    if (!await stats.mailStop(sub, !again)) return page(503, 'ask');
+    return page(200, again ? 'started' : 'stopped');
+  }
+  // The stops of accounts that are gone: a server of before this list deletes an account without its line here. How many went.
+  async function tidy() {
+    const gone = [];
+    for (const sub of await stats.mailStops()) if (!await cloud.hasAccount(sub).catch(() => true)) gone.push(sub);
+    for (const sub of gone) await stats.mailStop(sub, false);
+    if (gone.length) log(`answers by email: ${gone.length} stop${gone.length > 1 ? 's' : ''} of deleted accounts cleared`);
+    return gone.length;
+  }
+  return { on, send, tidy, stopPage, stopped: (sub) => stats.mailStopped(sub) };
+}

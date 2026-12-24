@@ -175,6 +175,81 @@ try {
     await ctx.close();
     await moved.close?.();
   }
+  // No vault, the game in the middle of a save (midsave.js): the folder's write keeps the stored save until the new one is
+  // whole, and writes everything else. The stand-in gets the parts of Emscripten's IDBFS, over a map (window.__disk).
+  {
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    await ctx.route(/cm0102_recomp\.js/, async (r) => {
+      const res = await r.fetch(), body = await res.text(), at = "M.IDBFS = { name: 'IDBFS', dbs: {} };";
+      if (!body.includes(at)) throw new Error('the stand-in engine has changed');
+      await r.fulfill({ response: res, body: body.replace(at, `${at}
+  const disk = window.__disk = new Map(), set = (type, names) => ({ type, entries: Object.fromEntries(names.map((n) => [n, {}])) });
+  Object.assign(M.IDBFS, {
+    getLocalSet: (_, cb) => cb(null, set('local', [...files.keys()].filter((f) => f.startsWith('/user/')))),
+    // As IndexedDB: a list waits for the write before it. window.__slow: how long a write takes.
+    getRemoteSet: (_, cb) => { const go = () => (disk.busy ? setTimeout(go, 20) : cb(null, set('remote', [...disk.keys()]))); setTimeout(go, 5); },
+    reconcile: (src, dst, cb) => {
+      if (src.type === 'local') { for (const n of Object.keys(src.entries)) disk.set(n, files.get(n).data); for (const n of Object.keys(dst.entries)) if (!(n in src.entries)) disk.delete(n); }
+      disk.busy = (disk.busy ?? 0) + 1;
+      setTimeout(() => { disk.busy--; cb(null); }, window.__slow ?? 5);
+    },
+  });
+  M.FS.syncfs = (populate, cb) => M.IDBFS.syncfs({}, populate, cb);
+  M.FS.open = (path) => ({ path });
+  M._rt_web_saving = () => (window.__saving ? 1 : 0);`) });
+    });
+    const p = await open(ctx);
+    await start(p);
+    await save(p, 'Career.sav', 1);
+    await p.waitForFunction(() => window.__disk.has('/user/Career.sav'), null, { timeout: 25000 }).catch(() => {});
+    await p.waitForTimeout(6000);                                            // its message has shown
+    // The game's own steps with Save Safely off: the old save goes, the new one is opened under its name and written.
+    const begin = (size) => p.evaluate((n) => {
+      const { FS } = window.Module;
+      window.__toasts.length = 0; window.__saving = true;
+      FS.unlink('/user/Career.sav'); FS.open('/user/Career.sav', 577); FS.writeFile('/user/Career.sav', new Uint8Array(n).fill(2));
+      FS.writeFile('/user/settings.txt', `a = ${n}`);
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });      // the player goes to another app
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+    }, size);
+    const disk = () => p.evaluate(() => { const d = window.__disk, c = d.get('/user/Career.sav'); return { save: c ? `${c.length} of ${c[0]}` : 'none', settings: String(d.get('/user/settings.txt')) }; });
+    await begin(30000);
+    await p.waitForTimeout(5000);
+    const mid = await disk();
+    check('no vault, in the middle of a save: the storage keeps the old save whole, and the settings are written', mid.save === '70000 of 1' && mid.settings === 'a = 30000', JSON.stringify(mid));
+    check('no vault, in the middle of a save: nothing says that it is saved', !(await toasts(p)).includes(SAID));
+    await p.evaluate(() => { window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(80000).fill(2)); window.__saving = false; });
+    await p.waitForFunction((s) => window.__toasts.includes(s), SAID, { timeout: 25000 }).catch(() => {});
+    check('no vault, the save has ended: the new one is stored, and the page says so', (await disk()).save === '80000 of 2' && (await toasts(p)).includes(SAID), JSON.stringify(await disk()));
+    // The engine stops in the middle of a save: its flag stays up for good.
+    const COPIES = ['/user/backups/Career.1.sav', '/user/backups/Career.2.sav'];
+    await p.evaluate((all) => { window.Module.FS.mkdirTree('/user/backups'); for (const c of all) window.Module.FS.writeFile(c, new Uint8Array(70000)); }, COPIES);
+    await p.waitForFunction((all) => all.every((c) => window.__disk.has(c)), COPIES, { timeout: 20000 }).catch(() => {});
+    const copies = () => p.evaluate((all) => all.filter((c) => window.__disk.has(c)).length, COPIES), stored = await copies();
+    await begin(20000);
+    await p.evaluate(() => window.Module.onAbort('a test'));
+    await p.waitForTimeout(5000);
+    await p.evaluate(() => { window.Module.FS.writeFile('/user/settings.txt', 'a = after'); });
+    await p.waitForFunction(() => String(window.__disk.get('/user/settings.txt')) === 'a = after', null, { timeout: 20000 }).catch(() => {});
+    const stopped = await disk();
+    check('no vault, the engine stopped in a save: the old save is still stored, and other files still go', stopped.save === '80000 of 2' && stopped.settings === 'a = after', JSON.stringify(stopped));
+    p.once('dialog', (d) => d.accept());
+    await p.evaluate(() => { document.getElementById('saves-open').click(); });
+    await p.waitForSelector('#backups-remove', { state: 'attached', timeout: 5000 }).catch(() => {});
+    await p.evaluate(() => { document.getElementById('backups-remove')?.click(); });
+    await p.waitForTimeout(1500);
+    check('no vault, the engine stopped in a save: Remove all older copies removes the stored ones too (C344)', stored === 2 && await copies() === 0, `${stored}, then ${await copies()}`);
+    // Start again while a write of the folder is on its way (C343).
+    await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); window.__slow = 3000; });
+    await p.waitForFunction(() => window.__disk.busy, null, { timeout: 25000, polling: 20 }).catch(() => {});
+    check('no vault: a write is on its way when the player starts again', await p.evaluate(() => window.__disk.busy > 0));
+    await p.evaluate(() => document.getElementById('fail-again')?.click());
+    await p.waitForSelector('#loss-go', { timeout: 20000 }).catch(() => {});
+    const asked = await p.textContent('#overlay');
+    check('no vault, the engine stopped in a save: Start again names the cut save, and says that the version before is here', /Career\.sav/.test(asked) && /The version before it is still in this browser/.test(asked), asked);
+    await ctx.close();
+  }
   // The vault on (C410): the folder then has no saves, so its write that fails is told of the settings, not of a save. The
   // stand-in engine has no reads to hook, so the page's own vault is only marked active, its rounds with nothing to do.
   {
@@ -194,6 +269,25 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     await p.waitForFunction(() => window.__toasts.some((x) => /did not reach/.test(x)), null, { timeout: 15000 }).catch(() => {});
     const said = (await toasts(p)).join(' | ');
     check('the vault on: a failed write of the folder names the settings, never a save', /Your settings and tactics did not reach/.test(said) && !/The save did not reach/.test(said), said);
+    // A save the vault could not store over an older version (C292): the card says that the version before is still here,
+    // and of a save it never had it does not.
+    await p.evaluate(() => {
+      const v = window.__vault;
+      v.stores = () => false; v.hasOlder = (path) => path === '/user/Known.sav';
+      v.persist = async () => { throw new DOMException('no room', 'QuotaExceededError'); };
+    });
+    await save(p, 'Known.sav', 3); await save(p, 'First.sav', 4);
+    await card(p);
+    await p.waitForFunction(() => /Known/.test(document.getElementById('notkept-card').textContent) && /First/.test(document.getElementById('notkept-card').textContent), null, { timeout: 10000 }).catch(() => {});
+    const rows = await p.$$eval(`${CARD} .notkept-name`, (l) => Object.fromEntries(l.map((x) => [x.firstElementChild.textContent, /The version before it is still in this browser/.test(x.textContent)])));
+    check('the vault on, no room: the card says which save still has the version before', rows['Known.sav'] === true && rows['First.sav'] === false, JSON.stringify(rows));
+    if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.screenshot({ path: join(SHOTS, 'notkept-older-phone.png') }); await p.setViewportSize({ width: 1280, height: 720 }); }
+    await p.click(`${CARD} [data-notkept-room]`);
+    check('the vault on, no room: Make room opens Saved games', await p.locator('#saves[open]').count() === 1);
+    // There is room again: the save is stored after all, and the page says so.
+    await p.evaluate(() => { const v = window.__vault; v.stores = () => true; v.persist = async () => ({ stored: 2, removed: 0 }); window.__toasts.length = 0; });
+    await p.waitForFunction(() => window.__toasts.includes('Saved in this browser'), null, { timeout: 40000 }).catch(() => {});   // after the toasts that wait
+    check('the vault on, room again: the card goes, and the page says that they are saved', await p.locator(CARD).isHidden() && (await toasts(p)).includes(SAID), (await toasts(p)).join(' | '));
     await ctx.close();
   }
   // 5. A member: whether Cloud Saves has it, and no question once it does.
@@ -262,6 +356,35 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     await ctx.addInitScript(() => { window.__fsNodes = true; });
     const back = await open(ctx, `${BASE}/?vault=0`), whole = await all(back);
     check('an engine without the vault got them back: Download all has them, and says nothing of the kind', whole.zip && whole.list && !MISSING.test(whole.note), JSON.stringify(whole));
+    await ctx.close();
+  }
+  // Firefox asks the player whether the site may keep its storage. Nobody answers: the game starts all the same, and the
+  // question comes with the first save. The answer is in the texts about the saves.
+  {
+    const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0' });
+    await ctx.addInitScript(() => {
+      window.__asked = 0;
+      navigator.storage.persisted = async () => false;
+      navigator.storage.persist = () => { window.__asked++; return new Promise((r) => { window.__answer = r; }); };
+    });
+    const p = await open(ctx);
+    const came = await start(p).then(() => true, () => false), asked = () => p.evaluate(() => window.__asked);
+    check('Firefox: the game starts with the question about the storage not answered', came, (await bodyText(p)).slice(0, 200));
+    if (came) {
+      const before = await p.evaluate(() => (window.__toasts.includes('Saved in this browser') ? 'a save already' : window.__asked));
+      check('Firefox: nothing is asked before a save', before === 0 || before === 'a save already', String(before));
+      await save(p, 'First.sav');
+      await p.waitForFunction(() => window.__asked > 0, null, { timeout: 20000 }).catch(() => {});
+      check('Firefox: the first save asks, once the save is stored', await asked() === 1 && (await toasts(p)).includes(SAID), `${await asked()}`);
+      const risk = async () => { await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.getElementById('saves-open').click(); }); return p.textContent('#saves-risk'); };
+      const was = await risk();
+      await p.evaluate(() => window.__answer(true));
+      await p.waitForFunction(() => /agreed to keep/.test(document.getElementById('saves-risk').textContent), null, { timeout: 5000 }).catch(() => {});
+      check('Firefox: the answer is in Saved games at once, and in Help', /^The browser can delete/.test(was) && /agreed to keep/.test(await p.textContent('#saves-risk')) && /agreed to keep/.test(await p.textContent('#help-storage')), was);
+      await save(p, 'Second.sav', 8);
+      await p.waitForTimeout(6000);
+      check('Firefox: a later save does not ask again', await asked() === 1, `${await asked()}`);
+    }
     await ctx.close();
   }
 } catch (e) { check('the check ran to its end', false, e.stack); }
