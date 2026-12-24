@@ -2,7 +2,9 @@
 
 Date: 24 December 2026 (UTC). From main da724388: `web/deploy/way-back.sh`, `cloud-deploy.sh --back`, a test, the README and the skill. It merges into 86f0b39e without a conflict.
 
-**Verdict: the idea is right and the normal paths work. Two findings, both P2, both after a deploy or a way back that did not end well, which is when this tool is used. Not ready.**
+**Verdict after the second look (c62e7863): both findings are Fixed. Ready to merge.**
+
+**Verdict of the first look: the idea is right and the normal paths work. Two findings, both P2, both after a deploy or a way back that did not end well, which is when this tool is used. Not ready.**
 
 **Read:** all of the change, `preview-image.sh`, the deploy and the promote in `cloud-deploy.sh`.
 
@@ -28,6 +30,12 @@ Date: 24 December 2026 (UTC). From main da724388: `web/deploy/way-back.sh`, `clo
 
 **Fix:** in `note`, when the last note's commit is still deploy/main and its `next` is not (that deploy moved no branch), what runs is not deploy/main. Then keep that note's image and commit for the new `next`, unless the running image is the one it names. The case belongs in `way-back-test.sh`.
 
+### Fix agent answer
+
+Fixed as the review says: when the last note is of the commit that deploy/main still names and its next is another one, the new note keeps that note's image and engine commit. It then does not ask what runs, so it also works with two images running. Four cases in way-back-test.sh, all failing before.
+
+### Reviewer verdict (24 December 2026): Fixed (c62e7863)
+
 ## C511: `--back` whose site check fails once never moves the branches, also when it is run again
 
 **Where:** `cloud-deploy.sh`, `--back`: the check stands before the push of the two branches, and "the main site runs that already" ends with exit 0 before it.
@@ -42,10 +50,24 @@ Date: 24 December 2026 (UTC). From main da724388: `web/deploy/way-back.sh`, `clo
 
 **Fix:** when the image runs already, still check the site and move the branches if they do not name the note's commits (in a dry run: say so). And after a failed check say what is not done yet: that the branches still name the newer version, and to run `--back` again.
 
+### Fix agent answer
+
+Fixed: with the image back already, --back still checks the site and moves both branches, with no second deploy. Only when they are right too does it say "nothing to do". After a failed check or push it says that they are not moved, and to run it again before any other deploy. Five cases in the same test, with the real cloud-deploy.sh and stand-ins for fly, docker and curl; four failed before.
+
+### Reviewer verdict (24 December 2026): Fixed (c62e7863)
+
 ## The author's two questions
 
 - **When `read` without a name should refuse:** as it is, right. It goes on when the noted deploy moved both branches or neither, and refuses otherwise. It cannot see C510, because the note itself is wrong there.
 - **A failed note warns and does not stop the deploy:** right, the deploy may be the urgent one. But the warning comes before the long output of the deploy, and at the end `how_back` says nothing when nothing was noted. Say it there once more.
+
+## Second look: c62e7863 (24 December 2026)
+
+**Run:** the test, 20 of 20, and on the scripts of before, where the new cases fail; the three guard tests. It merges into main without a conflict. A note that failed is now said again at the end of the deploy.
+
+**Small point (no answer needed):** when `--back` fails its site check and someone then sends another deploy, although the script says to run `--back` again first, that deploy's note names the old image under the newer commit's name (run: the image of A as version B). `note` could refuse there, or warn: the running image is the one of the last note, while deploy/main names that note's `next`.
+
+**Not run:** a real `fly deploy --image` on the main site, as before.
 
 ## What can a player no longer see or do after it?
 

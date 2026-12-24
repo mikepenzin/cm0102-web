@@ -60,6 +60,8 @@ Taken, by a tool in place of a step to remember: cloud-deploy.sh --back (claude/
 
 The text is right about the owner's word and the reason. But "`--back` sets them itself" is not true yet after a site check that failed (C511, `2026-12-24-deploy-way-back.md`). With C510 and C511 fixed this is Fixed, with no change to the document.
 
+### Reviewer verdict (24 December 2026): Fixed (139d9758, with claude/deploy-way-back c62e7863)
+
 ## C509: The better version to go back to exists now
 
 **Where:** "In short" 4, the table and the advice in part 4.
