@@ -57,7 +57,7 @@ saves are byte for byte the same.
 **Fixed.** (Reviewer, 67a2bfc3.) Leaving out the career that has already stopped is right, and better than my trial. My own game again, the deciding match held back to day
 165 and to day 169: "entry 25 waits for the play-off of pol_second", two clubs change places, and 2002/03 runs from July 2002 to May 2003, at most 2 league matches in 7 days. The same
 game with nothing late: the original's days, no wait. ctest pol_playoff passes. The wait asks for the class of the I liga, so no other nation of a classic game
-waits. The author's full same-save set on this head was still running.
+waits. The author's full same-save set on this head, and whole seasons of England and Poland (345 days, three runs), ended later: all the same, by their word.
 
 ## Read, no fault found
 
