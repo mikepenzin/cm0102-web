@@ -27,7 +27,7 @@ test('lines that an ordinary new game of 2016 to 2025 has too', () => {
 });
 
 test('a cup of an added nation that began before the career\'s date is not made this season', () => {
-  assert.deepEqual(wrongLines([TABLE, 'recomp: new cups: new_por_lge_cup 2013 not made, its first match is past', 'recomp: new cups: new_arg_cup 2011 not made, its first match is past']), []);
+  assert.deepEqual(wrongLines([TABLE, 'recomp: new cups: new_por_lge_cup 2013 not made, its first match is past', 'recomp: new cups: new_arg_cup 2011 not made, its first match is past', 'recomp: new cups: new_aus_cup 2017 not made, its first match is past']), []);
   const clubs = 'recomp: new cups: new_por_lge_cup 2013 not made, its clubs are not in the game';
   assert.deepEqual(wrongLines([TABLE, clubs]), [clubs]);
 });
