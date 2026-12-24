@@ -21,6 +21,7 @@ struct ChecksMem {
     /* The slots of a league's stage array, or NULL for +0x2c. The Eerste Divisie with six periods keeps +0x2c 6 and
      * plays its play-off at stages 6 and 7 of a room of eight (season_sizes_periods.c, rt_league_stage_bytes). */
     uint32_t (*stage_slots)(void *ctx, uint32_t comp, uint32_t count);
+    uint32_t hole_from, hole_to;   /* addresses that are not the game's, as rt.h rt_readable leaves out (0, 0: none) */
 };
 
 /* The check names, in the order checks_run runs them. */
