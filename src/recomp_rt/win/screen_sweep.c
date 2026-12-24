@@ -164,6 +164,11 @@ static void sweep_stages(void)
         if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
         uint32_t rec = rd32(g_mem, all[i] + 4), array = rd32(g_mem, all[i] + 0xcu);
         int stages = readable(array) ? (int32_t)rd32(g_mem, all[i] + 0x2cu) : 0;
+        /* A play-off can lie past the count (the Eerste Divisie after six periods, F160): the screen shows a stage up to
+         * the current one (0x48d2c8), so the sweep does too, inside the array's own block. */
+        int now = (int32_t)rd32(g_mem, all[i] + 0x30u);
+        if (readable(array) && now >= stages && now < 64 && rt_is_block(array) &&
+            (uint32_t)(now + 1) * 4u <= rt_block_size(array)) stages = now + 1;
         for (int k = 0; k < stages; k++) {
             uint32_t st = rd32(g_mem, array + 4u * (uint32_t)k), a[4] = {rec, 0xfffffffeu, 0xfffffffeu, 0};
             if (!readable(st) || g_mem[st + 0x43u] != 2) continue;
