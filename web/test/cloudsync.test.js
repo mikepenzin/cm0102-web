@@ -568,6 +568,33 @@ for (const error of [new DOMException('Internal error committing transaction.', 
   });
 }
 
+// What goes for the room is the version from before the download, not what the game wrote meanwhile (review C360).
+test('no room for the cloud\'s newer version, and the game saves during that download: the game\'s save stays, and the next sync finds both', async () => {
+  const { FS, v2, sync, lines } = visit2(), v3 = fakeSaveBytes(56), dropped = [];
+  let full = true;
+  useVault({ active: true, stores: () => true, dropped: (p) => dropped.push(p), persist: async () => ({}), older: async () => null,
+    adoptStream: async (path, stream, mtime) => {
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (full && path.endsWith('Career.sav')) {
+        full = false;
+        FS.writeFile(path, v3); FS.utime(path, 9000, 9000);
+        throw new DOMException('', 'QuotaExceededError');
+      }
+      FS.writeFile(path, bytes); FS.utime(path, mtime, mtime);
+      return null;
+    } });
+  try {
+    await sync.run({ replace: true });
+    assert.deepEqual(dropped, [], lines.join('\n'));
+    assert.ok(Buffer.from(FS.readFile('/user/Career.sav')).equals(Buffer.from(v3)), 'the game\'s save is here');
+    const job = (await sync.run({ replace: true })).find((j) => j.name === 'Career.sav');
+    assert.ok(job, 'the next sync has something to do for it');
+    const here = FS.readdir('/user').filter((n) => /^Career.*\.sav$/.test(n)).map((n) => Buffer.from(FS.readFile(`/user/${n}`)));
+    assert.ok(here.some((b) => b.equals(Buffer.from(v3))), `the game's save is still here after ${job.do}`);
+    assert.ok(job.over || here.some((b) => b.equals(Buffer.from(v2))), 'and the cloud\'s is here, or kept in the cloud');
+  } finally { useVault(null); }
+});
+
 // The save as it was when the player pressed Remove (or Delete) is the one that was removed. A version that the game wrote
 // while the cloud's answer was on its way was marked removed as well, and never went up.
 test('a save saved again while its removal from the cloud is on its way goes up at the next sync', async () => {

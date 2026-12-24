@@ -480,15 +480,17 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     return { up: true };
   }
 
+  // Whether the file is as it was ({ size, mtime }; null: there was none).
+  const isStill = (file, was) => {
+    let now = null;
+    try { now = stat(file); } catch { /* none */ }
+    return now ? Boolean(was) && now.size === was.size && now.mtime === was.mtime : !was;
+  };
   // The cloud's save into the user folder as file (its own name, or another one). was: the file it goes over ({ size, mtime }),
   // null when there is none. With another one there by now (an upload, a save in the game) it does not come: that one stays,
   // and the next sync finds both.
   async function down(name, file, signal, was = null) {
-    const other = () => {
-      let now = null;
-      try { now = stat(file); } catch { /* none */ }
-      return (now ? was && now.size === was.size && now.mtime === was.mtime : !was) ? null : 'another save took its name here meanwhile';
-    };
+    const other = () => (isStill(file, was) ? null : 'another save took its name here meanwhile');
     const done = comesIn(file), why = done ? other() : 'a save of that name is being stored here';
     try {
       if (why) { log(`page: ${name} from the cloud waits for the next sync: ${why}`); return null; }
@@ -543,6 +545,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       }
       await pause(ROOM_PAUSES[0]);
     }
+    // The game may have saved during the download: that one is not the version before the cloud's (review C360).
+    if (!isStill(name, was)) { log(`page: ${name} from the cloud waits for the next sync: no room, and another save took its name here meanwhile`); return null; }
     log(`page: cloud saves: no room for ${name} from the cloud beside the version before it: that one goes`);
     await dropSave(FS, `${SAVE_DIR}/${name}`);
     onWrote();

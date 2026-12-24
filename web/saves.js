@@ -722,20 +722,23 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     note.append(' ', b);
   };
   let shown = { saves: [], backups: [] }, lost = [], watched = null;
-  // Play and Delete of a save that Squad Hub is still writing: once it is written. false: Saved games was closed meanwhile.
-  // One press at a time: another during the wait does nothing.
-  let waitsForWrite = false;
+  // Play and Delete of a save that Squad Hub is still writing: once it is written. false: Saved games was closed meanwhile, also
+  // when it is open again (opening counts them). One press at a time: another during the wait does nothing.
+  let opening = 0, waitsIn = -1;
+  dialog.addEventListener('close', () => { opening++; });
   const afterWrite = async (path) => {
-    const end = writtenNow(path);
+    const end = writtenNow(path), mine = opening;
     if (!end) return true;
-    if (waitsForWrite) return false;
-    waitsForWrite = true;
+    if (waitsIn === mine) return false;
+    waitsIn = mine;
     say({ key: 'Writing the game file…' });
     await end;
-    waitsForWrite = false;
-    if (said?.m?.key === 'Writing the game file…') say('');
+    if (waitsIn === mine) {
+      waitsIn = -1;
+      if (said?.m?.key === 'Writing the game file…') say('');
+    }
     if (dialog.open) render();
-    return dialog.open;
+    return dialog.open && mine === opening;
   };
   const going = new Set();                                 // the saves whose Delete was answered and is not done yet
 
@@ -1069,11 +1072,13 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     try { await download(FS, f); say({ key: 'Downloaded {name}.', vars: { name: f.name } }); log(`page: downloaded the save ${f.name}`); }
     catch (err) { say({ key: '{name} could not be read: {why}', vars: { name: f.name, why: errText(err) } }, true); }
   });
+  let storing = null;                                      // the file that is being stored now, as a text
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
   // app: opened with the installed app: the same file again adds nothing (a double click means "open this one", review C349).
   const takeNow = async (files, { app = false } = {}) => {
     const done = [], there = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
     for (const file of files) {
+      storing = { key: 'Storing {name} ({size})…', vars: { name: file.name, size: mb(file.size) } };
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
       notes.push(...sorted.notes.map((n, i) => sorted.noteKeys?.[i] ?? { key: n }));
@@ -1086,7 +1091,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         const here = app && one.blob ? await sameSaveHere(FS, one.name, await one.blob()).catch(() => null) : null;
         if (here) { there.push(here); log(`page: ${one.name}, opened with the app, is here already as ${here}`); continue; }
         const label = one.name === file.name ? file.name : { key: '{name} (in {zip})', vars: { name: one.name, zip: file.name } };
-        if (one.size > 50 << 20) say({ key: 'Storing {name} ({size})…', vars: { name: label, size: mb(one.size) } });
+        storing = { key: 'Storing {name} ({size})…', vars: { name: label, size: mb(one.size) } };
+        if (one.size > 50 << 20) say(storing);
         let why, name;
         try { ({ name, why } = await uploadSave(FS, one, { log })); } catch (err) {
           if (err?.name === 'QuotaExceededError') await noteRoom();
@@ -1141,9 +1147,12 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     refused.length > 0 && there.length === 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
   };
   // One after the other (Upload pressed twice, a save opened with the app meanwhile): a name is free until its save is stored,
-  // so two at once took the same one, and one save replaced the other.
+  // so two at once took the same one, and one save replaced the other. The later one says which it waits for (storing).
   let taking = Promise.resolve();
-  const takeFiles = (files, opts) => (taking = taking.catch(() => {}).then(() => takeNow(files, opts)));
+  const takeFiles = (files, opts) => {
+    if (storing) say(storing);
+    return (taking = taking.catch(() => {}).then(() => takeNow(files, opts)).finally(() => { storing = null; }));
+  };
   input.onchange = async () => { await takeFiles([...input.files]); input.value = ''; };
   // Another language: what is shown again in it.
   onLanguage(() => {

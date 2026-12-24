@@ -449,12 +449,32 @@ async function whileWritten(p, label) {
   await p.waitForFunction((n) => (window.__played ?? []).length > n, before, { timeout: 5000 }).catch(() => {});
   check(`${label}: Play of a save that is being written waits for it, then plays it with the change`, playWaits && await played() === before + 1 && await caOf() === 151, `${playWaits} ${await played() - before} ${await caOf()}`);
 
+  // Pressed, and Saved games closed and opened again before the write ends (review C357): that press is over, a new one counts.
+  for (const again of [false, true]) {
+    await p.click('#saves-open');
+    await press('edit');
+    await p.waitForSelector('#editor[open] .ed-row');
+    await heldAt(again ? 154 : 153);
+    const from = await played();
+    await press('play');
+    await waits('saves-note');
+    await p.click('#saves-close');
+    await p.click('#saves-open');
+    if (again) { await press('play'); await waits('saves-note'); }
+    await p.evaluate(() => window.__letWrite());
+    if (again) await p.waitForFunction((n) => (window.__played ?? []).length > n, from, { timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    const n = await played() - from, open = await p.evaluate(() => document.getElementById('saves').open);
+    check(`${label}: Play during a write, Saved games closed and opened again${again ? ', Play pressed there: played once' : ': not played, and the window stays'}`, again ? n === 1 && !open : n === 0 && open, `played ${n}, open ${open}`);
+    if (open) await p.click('#saves-close');
+  }
+
   await p.click('#saves-open');
   await press('edit');
   await p.waitForSelector('#editor[open] .ed-row');
   await heldAt(152);
   await press('delete');
-  const deleteWaits = await waits('saves-note') && await caOf() === 151;
+  const deleteWaits = await waits('saves-note') && await caOf() === 154;
   await p.evaluate(() => window.__letWrite());
   await p.waitForFunction((n) => !document.getElementById('saves-list').textContent.includes(n), NAME, { timeout: 5000 }).catch(() => {});
   await p.waitForTimeout(300);

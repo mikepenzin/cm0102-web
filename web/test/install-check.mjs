@@ -299,6 +299,8 @@ const scenes = [
       await p.evaluate(() => window.__held);
       await ways[second](name, ends[1]);
       await p.waitForTimeout(500);                           // time enough for the second to be stored, if nothing holds it
+      const waits = await p.evaluate(() => document.getElementById('saves-note').textContent);
+      check(`two saves of one name, ${first} then ${second}: the window says which one the second waits for`, waits.startsWith(`Storing ${name} (`), waits);
       await p.evaluate(() => window.__letWrite());
       const both = [name, name.replace('.sav', ' (2).sav')];
       const there = () => p.evaluate((names) => names.map((n) => { try { return window.Module.FS.readFile(`/user/${n}`).at(-1); } catch { return null; } }), both);
