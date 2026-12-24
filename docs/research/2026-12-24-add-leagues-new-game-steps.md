@@ -5,7 +5,7 @@
 ## Answer
 
 With the switch, Italy, Spain and Greece can be added in September of every start year from 2001 to 2025. Without it Italy fails from 2014 on, Spain
-from 2010 on, and Greece in 2013, 2014 and from 2021 on. The table of the page (`PROVEN` in `web/addleagues.js`) is unchanged: it opens a pair only when that
+from 2010 on, and Greece in 2013, 2014 and from 2021 on. The table of the page (`PROVEN` in `web/addleagues.js`; since 24 December by month, `web/addleaguesmonths.js`) is unchanged: it opens a pair only when that
 pair is measured month by month on this engine. That table and its script are a change of their own, not part of this one.
 
 ## The cause
