@@ -1,0 +1,39 @@
+# Review: claude/release-days @ f14bb982
+
+24 December 2026 (UTC). A feature is released in two steps, to Club Legends and then to everyone, on Admin, Early access; a new one is not released until the owner says so. Against origin/main 643f9743.
+
+**Verdict: ready to merge once CI on this head is green** (when I looked, one browser group, review to language, was still running; the other nine jobs were green). No finding that needs an answer. Vault did not run on this head.
+
+**Read:** early.mjs, early.js and admin-early.js whole; the diff of the server (cloud, careers, shares, onlinepass, server, admin connector), of the page (loader, onlineui, saves, settings, whatsnew, tour, preview, index.html, the Squad Hub screens), of features.js, and the new texts; README, live-readiness and the skills for what they promise. Compared with the live site's own code, dfa70246: early.mjs, features.js, settings.js, index.html, the manifest.
+
+**Run here:**
+- `release-check`, `adminearly-check`, `early-check`, `previewplayers-check`, `whatsnew-check`: all ok. 170 unit tests of the touched parts: all pass. Pictures of the admin page (laptop, phone) and of Help looked at.
+- The live site's own early.mjs, main's as today's preview, and this one, on one stand-in store: the 41 keys keep their days exactly, 27 are not released, the preview writes nothing, the live code reads the same days after us.
+- 1500 random runs of two servers of this build that change six features at once, with days going by, the store failing now and then (a write done whose answer is lost too), and ways back to the live site's build with its own admin at work. Never did a feature that was not released come out by itself or by a way back, never had everyone a day before Club Legends, and in the runs without failures the copy was always the record's. 500 times two servers changing different features in the same moment: no change lost.
+- In the browser: the arrow keys in Saved games pass over the hidden Careers tab; Careers and Progress open while they are taken back (small points).
+
+**Not run:** the real store, the real engine, Safari, a real phone.
+
+## The points the author asked about
+
+- **`takeOver`, `changedThere`, `writeCopy`:** right, by reading and by the random runs. The outside reviewer's case (two saves of one feature) gives one 200 and one 409, with nothing of the refused wave written. It rests on the store's conditional writes, as the author says.
+- **`withNoDays`, `applyGates`:** right. A page from before in an open tab gets a day 14 days on, so it does not show such a feature as open.
+- **Is anything gone that a player has on the live site?** No. `RELEASED_BEFORE` is the live site's 41 keys, none more and none fewer, with the same `everyone` and `legends` marks; no option of the live Settings has another key now; what the manifest loses while `install-app` waits (shortcuts, .sav files, pictures) the live site does not have.
+
+## Small points (no answer needed)
+
+- **After a way back, a tab that was open.** The live site's older server sends no `hidden`, and `isHidden` then says no for every key. Run: a page of this build that gets such an answer shows Careers, and `earlyState` is open for `substitutes` too, for any player. A page asks again only at a sign-in, a sign-out or a change of the statistics choice, so it is rare, and a reload ends it. The README says "nothing that waits comes out". One line in early.js would hold it: an answer whose `early` has no `hidden` counts as no answer (`WAITS`, `hadBefore`).
+- **Taken back while its tab is open:** Saved games or Squad Hub stays on the tab that went, empty or with its one line, until the player chooses another. The same rare moments.
+- **careers-account-check** fails for the author here and on main, but its group is green in CI on this head: a matter of time on the machine, it seems, not of this branch.
+
+## What can a player no longer see or do after it?
+
+On the main site nothing they have today. The 27 new features, which would have come to Club Legends by themselves with the next deploy, now wait for the owner. The preview shows everything, as before.
+
+For the owner and the admins: the preview's admin page no longer changes days, only the main site's does.
+
+**For the orchestrator, before the deploy:**
+- That new features wait for the owner's release is described as the owner's wish of 25 December; I know it only from the branch.
+- A day that somebody saved on the preview's admin page for one of the 27 counts as released at the first run. The author says so too: look at the list Not released right after the deploy.
+- claude/live-next-texts names features that no player will see yet, and must change before it is merged (docs/live-readiness.md says how).
+- A wave before 2 January goes to every signed-in player, for each is a Club Legend until then.
