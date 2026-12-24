@@ -41,10 +41,10 @@ const watch = () => {
 const frames = (p) => p.evaluate(() => window.frames_.splice(0));
 const names = (p, at) => p.locator(at).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).filter(Boolean));
 
-async function visit(label, dev, answer, fn) {
+async function visit(label, dev, answer, fn, of = {}) {
   const ctx = await browser.newContext({ ...dev, serviceWorkers: 'block' });
   try {
-    const made = madeUp(), { p, errors } = await openPage(site, ctx, { made, cloud: cloudOf(), saves: { 'Juventus 2002-05-30.sav': save } });
+    const made = madeUp(of), { p, errors } = await openPage(site, ctx, { made, cloud: cloudOf(), saves: { 'Juventus 2002-05-30.sav': save } });
     await ctx.route('**/trophyart*.js*', answer);
     await p.evaluate(watch);
     await fn(p, made);
@@ -70,6 +70,8 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
       await p.waitForTimeout(LATE);
       const waiting = await frames(p), here = waiting.filter((f) => f.at === tag), before = here.at(-1);
       const said = cups && await names(p, cups);
+      // Which four stand on top the drawings know: until then no name there, for it could be another one's (C472).
+      if (tag === 'CD-LIST' || tag === 'CD-CAREER') check(`${label}: the row on top has its places, and names none that may be another`, await p.locator('#careers .tops').evaluateAll((ts) => ts.length > 0 && ts.every((t) => t.querySelectorAll('.top').length > 0 && !t.getAttribute('aria-label') && !t.querySelector('[aria-label], [data-tip]'))));
       release();
       const came = await p.waitForFunction(() => !document.querySelector('#careers [aria-busy], #review [aria-busy]'), null, { timeout: 5000 }).then(() => true, () => false);
       await p.waitForTimeout(600);
@@ -92,6 +94,34 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
     const all = await frames(p);
     check(`${kind}, no wait: no old look and no loader`, all.every((f) => !f.old && !f.loaders), all.filter((f) => f.old || f.loaders));
   });
+  // The file never comes and never fails: after the limit it counts as not to be had, and the picture can be sent and saved. Then it
+  // comes after all: nothing changes under the player, the next opening has it.
+  let come;
+  const stuck = new Promise((r) => { come = r; });
+  await visit(`${kind}, an answer that never ends`, dev, async (r) => { await stuck; await r.continue(); }, async (p, made) => {
+    await openTab(p); await openCareer(p, made.tom.rec.id);
+    const words = () => p.evaluate(() => /Champions · European Champions Cup/.test(document.querySelector('#cd-seasons')?.textContent) && !document.querySelector('#careers :is(.cup, .top, cm-loading, [aria-busy])'));
+    const inTime = await p.waitForFunction(() => document.querySelector('#careers p.won') && !document.querySelector('#careers [aria-busy]'), null, { timeout: 12000 }).then(() => true, () => false);
+    check(`${kind}, an answer that never ends: the words after the limit`, inTime && await words());
+    await p.click('#cd-share');
+    const got = p.waitForEvent('download', { timeout: 5000 }).then(() => true, () => false);
+    await p.click('cd-picture .share button:nth-of-type(2)');
+    check(`${kind}, an answer that never ends: the picture is drawn and can be saved`, await got && await p.evaluate(() => document.querySelector('cd-picture canvas').getContext('2d').getImageData(600, 300, 1, 1).data[3] > 0));
+    await p.click('cd-picture .link');
+    come();
+    await p.waitForTimeout(800);
+    check(`${kind}, an answer that never ends: it comes after all, and nothing changes under the player`, await words());
+    await toReview(p);
+    check(`${kind}, an answer that never ends: the next opening has it`, await p.waitForSelector('#review .rv-cup img', { timeout: 5000 }).then(() => true, () => false));
+  });
+  // Nothing won: its picture needs no drawing of a trophy, and waits for none.
+  await visit(`${kind}, a career without a trophy`, dev, () => {}, async (p, made) => {
+    const none = made.careers.at(-1);
+    await openTab(p); await openCareer(p, none.id); await p.click('#cd-share');
+    const got = p.waitForEvent('download', { timeout: 4000 }).then(() => true, () => false);
+    await p.click('cd-picture .share button:nth-of-type(2)', { timeout: 3000 });
+    check(`${kind}, a career without a trophy: the picture is there and can be saved while the drawings are not`, await got && !await p.locator('cd-picture [aria-busy], cd-picture cm-loading').count());
+  }, { many: 1 });
   // The file can't be had: the words. The next opening asks again.
   let gone = true;
   await visit(`${kind}, without the pictures`, dev, (r) => (gone || r.request().url().endsWith('trophyart.js') ? r.abort() : r.continue()),      // the first address stays bad, as in Safari

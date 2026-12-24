@@ -35,7 +35,8 @@ export class Picture implements OnDestroy {
 
   protected readonly t = t;
   protected readonly busy = signal(false);
-  protected readonly coming = awaited;          // the trophies' pictures: drawn once, with them, and not sent or kept before
+  // The trophies' pictures: drawn once, with them, and not sent or kept before.
+  protected readonly coming = computed(() => awaited() && this.career().won.length > 0);
   private readonly linked = signal(0);
   private readonly page = inject(PAGE);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');

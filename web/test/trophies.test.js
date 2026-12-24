@@ -63,6 +63,17 @@ test('the cabinet\'s order: the European Cup, the league, the cup, the UEFA Cup,
   assert.equal(new Set(first).size, first.length);
 });
 
+// A connection that stalls gives neither an answer nor an error. What comes after the limit is there for the next one that asks.
+test('the drawings: no answer within the limit is a failure, and a late one is kept', async () => {
+  const { trophyArt } = await import('../review.js?late');
+  let give;
+  const first = trophyArt(() => new Promise((r) => { give = r; }), 20);
+  await assert.rejects(first, /no answer/);
+  give({ late: true });
+  await new Promise((r) => { setTimeout(r); });
+  assert.deepEqual(await trophyArt(() => { throw new Error('asked again'); }), { late: true });
+});
+
 // Safari never asks again for a script whose import failed: another try is another address. Two that ask at once share one.
 test('the drawings: a try after a failure asks at another address, and what came is kept', async () => {
   const { trophyArt } = await import('../review.js?art'), asked = [];

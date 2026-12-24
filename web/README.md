@@ -1452,7 +1452,10 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   nothing. It is a file of its own, asked for at the press that opens Careers or a Season review (`review.js` `artOnItsWay`,
   `app/src/trophies.ts`). While it is on its way each trophy has its place, in its size and with its name, and after 300 ms one
   sign for all of them (`app/src/loading.ts`, `<cm-loading>`: any screen's sign that something is coming); the names in words
-  are only for a file that can't be had (the owner, 24 December 2026: the loading is not to be seen; `test/loading-check.mjs`). `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  are only for a file that can't be had, or gave no answer for eight seconds (the owner, 24 December 2026: the loading is not to
+  be seen; `test/loading-check.mjs`). A file that comes after that is for the next opening; a try after a failure asks at another
+  address, as some browsers never ask again at the same. The four on top have no names until the drawings are there, which know
+  which four they are. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
   every season); what a career won comes from the diary (`won`). `app/src/tips.ts` is the bubble with the name: it goes by the press,
   not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
@@ -3660,7 +3663,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   `test/unavailable.test.js` (the reader), `app/src/hub/hub-unavailable.spec.ts` (the screen).
 - `NODE_PATH=$(npm root -g) node web/test/loading-check.mjs` (after `node web/build-app.mjs --check`): the trophies' pictures two
   seconds late, in Careers, a career, its picture to share and Season review, on a laptop and a phone: no frame has the words,
-  nothing moves when they come, one sign after 300 ms; with the file failing, the words, and at the next opening another try.
+  nothing moves when they come, one sign after 300 ms; with the file failing, the words, and at the next opening another try; with an answer
+  that never ends, the words after eight seconds and a picture that can be saved; a career without a trophy waits for nothing.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career

@@ -1,7 +1,7 @@
 // The pictures of the trophies (web/trophyart.js), in Careers and in Season review: a file of their own, asked for at the press
 // that opens the screen (loader.js openCareers, review.js open), so they mostly come with it. While they are on their way each
-// has its place, in its size and with its name (WAITING); the names in words are for a file that can't be had, and for
-// nothing else (the owner, 24 December 2026: the loading is not to be seen).
+// has its place, in its size and with its name (WAITING); the names in words are for a file that can't be had (or gave no answer
+// for eight seconds, review.js), and for nothing else (the owner, 24 December 2026: the loading is not to be seen).
 import { signal } from '@angular/core';
 import { trophyArt } from '/review.js';
 
