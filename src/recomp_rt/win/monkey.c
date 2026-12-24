@@ -1,6 +1,8 @@
 /* The monkey manager (speed track H5): test runs only. Without RECOMP_MONKEY every function here returns at once and
  * changes nothing.
  *
+ * RECOMP_MONKEY_NATIONS=<id>,...: the players and clubs of the actions come from the clubs of these nations only, and a
+ * manager whose club is in one of them applies for no other job.
  * RECOMP_MONKEY_ONLY=<kind>,...: only these kinds of action. RECOMP_MONKEY_DEBUG=1: each click and detail at once.
  *
  * RECOMP_MONKEY=<seed>: at the first human turn of each game day (testrun.c, before the original turn 0x5cde40) the
@@ -434,13 +436,27 @@ static uint32_t staff_row(int id) { return rd32(g_mem, STAFF_TABLE) + (uint32_t)
 
 static int is_player(uint32_t s) { return readable(rd32(g_mem, s + 0x61)); }
 
+/* 1 when the club is of a nation of RECOMP_MONKEY_NATIONS (club +0x53, the nation's id at +0), or without the switch. */
+static int nation_wanted(uint32_t c)
+{
+    const char *p = getenv("RECOMP_MONKEY_NATIONS");
+    if (!p || !*p) return 1;
+    uint32_t nation = rd32(g_mem, c + 0x53u);
+    if (!readable(nation)) return 0;
+    for (int id = (int)rd32(g_mem, nation); p; p = strchr(p, ',') ? strchr(p, ',') + 1 : NULL)
+        if (atoi(p) == id) return 1;
+    return 0;
+}
+
+static int tries(int plain) { return getenv("RECOMP_MONKEY_NATIONS") ? 100 * plain : plain; }
+
 /* A player of a club other than `not_club`, at random; 0 when none was found in 64 tries. */
 static uint32_t any_player(uint32_t not_club)
 {
     int n = (int)rd32(g_mem, STAFF_COUNT) - 16;
-    for (int t = 0; t < 64 && n > 0; t++) {
+    for (int t = 0; t < tries(64) && n > 0; t++) {
         uint32_t s = staff_row(monkey_below(&rng, n)), c = rd32(g_mem, s + 0x39);
-        if (is_player(s) && readable(c) && c != not_club) return s;
+        if (is_player(s) && readable(c) && c != not_club && nation_wanted(c)) return s;
     }
     return 0;
 }
@@ -465,9 +481,10 @@ static uint32_t any_club(void)
 /* A club the manager may apply to: no manager, and the game lets a human manage it. 0 when none in 200 tries. */
 static uint32_t vacancy(uint32_t not_club)
 {
-    for (int t = 0; t < 200; t++) {
+    if (getenv("RECOMP_MONKEY_NATIONS") && not_club && nation_wanted(not_club)) return 0;
+    for (int t = 0; t < tries(200); t++) {
         uint32_t c = any_club(), a[1] = {c};
-        if (!c || c == not_club) continue;
+        if (!c || c == not_club || !nation_wanted(c)) continue;
         if (call(CLUB_MANAGER, 1, a) || rt_unwinding) continue;
         if (call(CLUB_CAN_MANAGE, 1, a) && !rt_unwinding) return c;
     }
@@ -500,6 +517,7 @@ static int act(int kind, uint32_t manager, uint32_t club)
     }
     switch (kind) {
     case A_SQUAD: case A_FINANCES: {
+        if (!club) return 0;        /* sacked: the bar offers no club screens, and 0x454900 stops without a club */
         uint32_t a[5] = {manager, 0, 0, kind == A_FINANCES, 0};
         call(OPEN_MANAGER_CLUB, 5, a);
         break;
