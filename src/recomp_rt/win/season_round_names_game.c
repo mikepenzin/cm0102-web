@@ -182,12 +182,31 @@ static int no_schedule(uint32_t comp)
     return readable(vtable) && rd32(g_mem, vtable + CREATE_SCHEDULE) == COMP_NO_SCHEDULE;
 }
 
+/* Comp::build_match_date_list, thiscall (int *count) ret 4: the list of the schedule tab and of the scout duty (0x7aec36,
+ * 0x7f7111). The group stages of a cup in phases answer only here (season_cup_engine.c). For the tab a list that stays NULL has no
+ * rows, not the 1000 of 0x48d556. (The scout duty reads the last row of the list whatever the count, so there the count stays.) */
+void o_0048d500(void);
+static int schedule_tab;
+RT_WRAP(0048d500, match_date_list)
+{
+    uint32_t count = rt_arg(0);
+    season_cup_engine_listing(1);
+    o_0048d500();
+    season_cup_engine_listing(0);
+    if (schedule_tab && !rt_unwinding && !cpu.eax && readable(count)) wr32(g_mem, count, 0);
+}
+
 /* comp_screens_draw_cup_rounds_tab, cdecl (comp, top, bottom) */
 RT_WRAP(00492980, rounds_tab_round_name) { view_undrawn(rt_arg(0), no_rounds(rt_arg(0)), o_00492980); }
 /* comp_screens_draw_fixtures_tab, cdecl (comp, top, bottom): calls 0x4bffc0 */
 RT_WRAP(00493ee0, fixtures_tab_round_name) { with_comp(rt_arg(0), o_00493ee0); }
 /* comp_screens_draw_schedule_tab, cdecl (comp, top, bottom): calls 0x4bffc0; the comment above */
-RT_WRAP(004947a0, schedule_tab_round_name) { view_undrawn(rt_arg(0), no_schedule(rt_arg(0)), o_004947a0); }
+RT_WRAP(004947a0, schedule_tab_round_name)
+{
+    schedule_tab = 1;
+    view_undrawn(rt_arg(0), no_schedule(rt_arg(0)), o_004947a0);
+    schedule_tab = 0;
+}
 /* comp_screens_draw_average_points_tab, cdecl (comp, top, bottom) */
 RT_WRAP(00495050, points_tab_round_name)
 {
