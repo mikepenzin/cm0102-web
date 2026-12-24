@@ -32,6 +32,7 @@
  * Conference's row (eng_conf_feeders), a champion that may not go up gives its place to the next club (eng_chain),
  * and the unplayed exchange picks as the original picks (above). */
 #include "win.h"
+#include "season_english.h"
 #include "inflation.h"
 #include "../rt_host.h"
 #include "season_change.h"
@@ -109,7 +110,7 @@ static int in_division(uint32_t club, uint32_t key)
     return readable(d) && rd32(g_mem, d) == rd32(g_mem, key);
 }
 
-static const char *name_of(uint32_t club) { return win_str(club + 4); }
+static const char *name_of(uint32_t club) { return season_english(club + 4); }
 
 /* The clubs of the Conference record in the order of the original's pick for need clubs (0x4afbd0 on a list in
  * the game's heap, as 0x574f7c calls it). Returns the count put back in conf. */

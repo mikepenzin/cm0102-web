@@ -86,6 +86,7 @@ NAMES = {
     "Czechia": "Czech Republic/Czechia",
     "North Macedonia": "FYR of Macedonia/North Macedonia",
     "Macedonia": "FYR of Macedonia/North Macedonia",
+    "Serbia": "Yugoslavia/Serbia",
     "Turkey": "Turkey/Türkiye",
     "Türkiye": "Turkey/Türkiye",
     "Antigua and Barbuda": "Antigua & Barbuda",

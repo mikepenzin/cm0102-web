@@ -74,6 +74,7 @@
  * before the chain), RECOMP_TEST_GRE_SECOND_OLD=<n> (the original until n Greek season changes are done, as a game of
  * an older build). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_clubs.h"
 #include "season_comps.h"
@@ -136,7 +137,7 @@ static int greek(uint32_t club) { return st_nation_is(club, KEY_GREECE); }
 
 static int b_side(uint32_t club)
 {
-    return st_readable(club) && greek(club) && season_clubs_reserve_name(win_str(club + ST_CLUB_NAME));
+    return st_readable(club) && greek(club) && season_clubs_reserve_name(season_english(club + ST_CLUB_NAME));
 }
 
 static uint32_t group_obj(void)
@@ -166,13 +167,13 @@ static uint32_t first_team(uint32_t club)
 {
     int count;
     uint32_t table = st_clubs(&count);
-    const char *name = win_str(club + ST_CLUB_NAME);
+    const char *name = season_english(club + ST_CLUB_NAME);
     for (size_t r = 0; r < sizeof PARENTS / sizeof *PARENTS; r++) {
         if (strncmp(name, PARENTS[r][0], 52)) continue;
         for (int k = 1; k < 3; k++)
             for (int i = 0; i < count; i++) {
                 uint32_t c = table + (uint32_t)i * ST_CLUB_SIZE;
-                if (greek(c) && !strncmp(win_str(c + ST_CLUB_NAME), PARENTS[r][k], 52)) return c;
+                if (greek(c) && !strncmp(season_english(c + ST_CLUB_NAME), PARENTS[r][k], 52)) return c;
             }
         return 0;
     }
@@ -185,7 +186,7 @@ static uint32_t first_team(uint32_t club)
     snprintf(want, sizeof want, "%.*s", (int)at, name);
     for (int i = 0; i < count; i++) {
         uint32_t c = table + (uint32_t)i * ST_CLUB_SIZE;
-        if (c != club && greek(c) && !b_side(c) && !strncasecmp(win_str(c + ST_CLUB_NAME), want, 52)) return c;
+        if (c != club && greek(c) && !b_side(c) && !strncasecmp(season_english(c + ST_CLUB_NAME), want, 52)) return c;
     }
     return 0;
 }
@@ -210,7 +211,7 @@ static void give_back(void)
     for (int k = 0; k < nheld; k++) {
         wr32(g_mem, held[k] + ST_CLUB_DIVISION, lower);
         if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s stays in the Lower Division\n",
-                              win_str(held[k] + ST_CLUB_NAME));
+                              season_english(held[k] + ST_CLUB_NAME));
     }
     free(held);
     held = NULL;
@@ -256,7 +257,7 @@ static void log_moves(void)
         uint32_t club = table + (uint32_t)i * ST_CLUB_SIZE;
         int now = level_of(club);
         if (now == level_before[i] || (now == 3 && level_before[i] == 3)) continue;
-        fprintf(stderr, "recomp: " TAG ": %.51s goes %s to %s%s\n", win_str(club + ST_CLUB_NAME),
+        fprintf(stderr, "recomp: " TAG ": %.51s goes %s to %s%s\n", season_english(club + ST_CLUB_NAME),
                 now < level_before[i] ? "up" : "down", names[now], b_side(club) ? " (a B side)" : "");
     }
     free(level_before);
@@ -286,8 +287,8 @@ static void test_take(uint32_t league, int up)
     uint8_t s = g_mem[rb + ST_ROW_STATUS];
     g_mem[rb + ST_ROW_STATUS] = g_mem[ra + ST_ROW_STATUS] == ST_BARRED ? ST_NONE : g_mem[ra + ST_ROW_STATUS];
     g_mem[ra + ST_ROW_STATUS] = s;
-    fprintf(stderr, "recomp: " TAG ": test: %.51s takes status %d from %.51s\n", win_str(rd32(g_mem, ra) + ST_CLUB_NAME),
-            s, win_str(rd32(g_mem, rb) + ST_CLUB_NAME));
+    fprintf(stderr, "recomp: " TAG ": test: %.51s takes status %d from %.51s\n", season_english(rd32(g_mem, ra) + ST_CLUB_NAME),
+            s, season_english(rd32(g_mem, rb) + ST_CLUB_NAME));
 }
 
 /* ---- the rule at the season change ---- */
@@ -311,8 +312,8 @@ static void keep_up(uint32_t league, const char *what)
         }
         if (log_on())
             fprintf(stderr, "recomp: " TAG ": %.51s may not go down from %s, %.51s goes down in its place\n",
-                    win_str(club + ST_CLUB_NAME), what,
-                    k >= 0 ? win_str(rd32(g_mem, table + (uint32_t)k * ST_ROW_SIZE) + ST_CLUB_NAME) : "no club");
+                    season_english(club + ST_CLUB_NAME), what,
+                    k >= 0 ? season_english(rd32(g_mem, table + (uint32_t)k * ST_ROW_SIZE) + ST_CLUB_NAME) : "no club");
     }
 }
 
@@ -333,14 +334,14 @@ static void b_down(uint32_t league, const char *what)
         if (g_mem[row + ST_ROW_STATUS] == ST_DOWN || !b_side(club)) continue;
         if (used == nstay) {
             if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s stays in %s one more season (no place goes down "
-                                  "for it)\n", win_str(club + ST_CLUB_NAME), what);
+                                  "for it)\n", season_english(club + ST_CLUB_NAME), what);
             continue;
         }
         uint32_t up = table + (uint32_t)stay[used++] * ST_ROW_SIZE;
         g_mem[row + ST_ROW_STATUS] = ST_DOWN;
         g_mem[up + ST_ROW_STATUS] = ST_NONE;
         if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s goes down from %s, %.51s stays up\n",
-                              win_str(club + ST_CLUB_NAME), what, win_str(rd32(g_mem, up) + ST_CLUB_NAME));
+                              season_english(club + ST_CLUB_NAME), what, season_english(rd32(g_mem, up) + ST_CLUB_NAME));
     }
 }
 
@@ -400,7 +401,7 @@ static void gre_after_chain(uint32_t self)
             if (log_on()) {
                 uint32_t p = first_team(club);
                 fprintf(stderr, "recomp: " TAG ": %.51s may enter the second tier (rule of %d: %s%s)\n",
-                        win_str(club + ST_CLUB_NAME), y, p ? win_str(p + ST_CLUB_NAME) : "no first team",
+                        season_english(club + ST_CLUB_NAME), y, p ? season_english(p + ST_CLUB_NAME) : "no first team",
                         p ? " plays the Super League" : "");
             }
             continue;

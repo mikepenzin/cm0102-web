@@ -41,6 +41,7 @@
  * Division clubs. One log line each time. Without the extra division the Second Division groups are not played,
  * and the game stays as before. */
 #include "win.h"
+#include "season_english.h"
 #include "season_swe_groups.h"
 
 #include <stdio.h>
@@ -98,7 +99,7 @@ RT_WRAP(00892670, swe_second_group)
         return;
     }
     fprintf(stderr, "recomp: swe_second: %s holds %d clubs in the data, the class takes %d: the group takes its %d\n",
-            win_str(zone_at + COMP_NAME), held, was, held);
+            season_english(zone_at + COMP_NAME), held, was, held);
     wr16(g_mem, self + OBJ_CLUBS, (uint16_t)held);
     o_00892670();
     if (!rt_unwinding) wr16(g_mem, self + OBJ_CLUBS, (uint16_t)was);
@@ -136,8 +137,8 @@ RT_WRAP(0088fb10, swe_prm_groups)
             uint32_t club = table + (uint32_t)i * CLUB_SIZE, d = rd32(g_mem, club + CLUB_DIVISION);
             if (in_division(club, REAL_DIVISION[r].group_key)) {
                 held++;
-                if (!strcmp(win_str(club + 4), REAL_DIVISION[r].club)) club_at = club;
-            } else if (!target && readable(d) && !strcmp(win_str(d + COMP_NAME), REAL_DIVISION[r].division)) {
+                if (!strcmp(season_english(club + 4), REAL_DIVISION[r].club)) club_at = club;
+            } else if (!target && readable(d) && !strcmp(season_english(d + COMP_NAME), REAL_DIVISION[r].division)) {
                 target = d;
             }
         }

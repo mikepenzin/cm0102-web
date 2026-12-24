@@ -69,6 +69,7 @@
  * promotion status from the lowest placed club that has one, as an old save. RECOMP_TEST_GER_SECOND_OLD=<n> (tests):
  * the original until n German season changes are done, as a game of an older build. */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_clubs.h"
 #include "season_names.h"
@@ -144,7 +145,7 @@ static int rule_on(void)
     return !off && !old_left && season_game_changes();
 }
 
-static const char *name_of(uint32_t club) { return win_str(club + ST_CLUB_NAME); }
+static const char *name_of(uint32_t club) { return season_english(club + ST_CLUB_NAME); }
 
 static int german(uint32_t club) { return readable(club) && st_nation_is(club, KEY_GERMANY); }
 
@@ -509,7 +510,7 @@ RT_WRAP(005dd7f0, ger_second_table)
                 fprintf(stderr, "recomp: ger second: %.51s goes down to A Lower Division (season %d, %s: %s %.51s "
                         "plays %.51s); %.51s takes its place\n", name_of(c), pending_season, era(y),
                         s.kind == KIND_YOUTH ? "a youth side or third team," : "its first team",
-                        s.first ? name_of(s.first) : "", readable(d) ? win_str(d + 4) : "none",
+                        s.first ? name_of(s.first) : "", readable(d) ? season_english(d + 4) : "none",
                         in ? name_of(in) : "no club");
             }
         }
@@ -523,7 +524,7 @@ RT_WRAP(005dd7f0, ger_second_table)
                             pending_season, era(y),
                             s.first ? name_of(s.first) : "no first team found",
                             s.first && readable(rd32(g_mem, s.first + ST_CLUB_DIVISION))
-                                ? win_str(rd32(g_mem, s.first + ST_CLUB_DIVISION) + 4) : "none");
+                                ? season_english(rd32(g_mem, s.first + ST_CLUB_DIVISION) + 4) : "none");
             }
             log_census("after", pending_season, y);
         }

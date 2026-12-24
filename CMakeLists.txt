@@ -847,6 +847,14 @@ if(NOT WIN32)
     target_link_options(season_lng_load_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_lng_load COMMAND season_lng_load_test)
+    # The names of the other records in a game in another language (F161). It writes its .lng files into its own folder.
+    add_executable(season_english_test tests/recomp/heap_top_stub.c tests/seasons/test_season_english.c
+        src/recomp_rt/win/season_english.c)
+    target_include_directories(season_english_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_english_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
+    add_test(NAME season_english COMMAND season_english_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
     # The key nations of a load in another language (F157). Not position independent: with symbols left unresolved some
     # loaders refuse the other form ("unexpected PLT reloc type").
     add_executable(season_key_nation_test tests/recomp/heap_top_stub.c tests/seasons/test_season_key_nation.c

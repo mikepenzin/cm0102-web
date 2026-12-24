@@ -53,6 +53,7 @@
  * play-off sends a club up; a reserve side of the Premier Division then has no club of status 3 to change places with
  * and stays one more season (logged). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_clubs.h"
 #include "season_names.h"
@@ -93,7 +94,7 @@ static int log_on(void)
 static int reserve_side(uint32_t club)
 {
     return st_readable(club) && st_nation_is(club, KEY_IRELAND) &&
-           season_clubs_reserve_name(win_str(club + ST_CLUB_NAME));
+           season_clubs_reserve_name(season_english(club + ST_CLUB_NAME));
 }
 
 /* 1 when the rule of season y (the game's Y of Y/Y+1) bars a reserve side from promotion. */
@@ -117,7 +118,7 @@ static int rule_on(uint32_t league)
 /* The first team of a reserve side for the log: the Irish club named as it less its last word (case aside). */
 static uint32_t first_team(uint32_t club)
 {
-    const char *name = win_str(club + ST_CLUB_NAME);
+    const char *name = season_english(club + ST_CLUB_NAME);
     size_t at = strnlen(name, 51);
     while (at && name[at - 1] == ' ') at--;
     while (at && name[at - 1] != ' ') at--;
@@ -129,7 +130,7 @@ static uint32_t first_team(uint32_t club)
     uint32_t table = st_clubs(&count);
     for (int i = 0; i < count; i++) {
         uint32_t c = table + (uint32_t)i * ST_CLUB_SIZE;
-        if (c != club && st_nation_is(c, KEY_IRELAND) && !strncasecmp(win_str(c + ST_CLUB_NAME), want, 52)) return c;
+        if (c != club && st_nation_is(c, KEY_IRELAND) && !strncasecmp(season_english(c + ST_CLUB_NAME), want, 52)) return c;
     }
     return 0;
 }
@@ -149,8 +150,8 @@ static void census(const char *when, int y)
                     uint32_t p = first_team(club);
                     uint32_t pd = p ? rd32(g_mem, p + ST_CLUB_DIVISION) : 0;
                     fprintf(stderr, "recomp: ire second: %.51s (first team %.51s, %.51s)\n",
-                            win_str(club + ST_CLUB_NAME), p ? win_str(p + ST_CLUB_NAME) : "none",
-                            st_readable(pd) ? win_str(pd + 4) : "none");
+                            season_english(club + ST_CLUB_NAME), p ? season_english(p + ST_CLUB_NAME) : "none",
+                            st_readable(pd) ? season_english(pd + 4) : "none");
                 }
             }
     }
@@ -211,8 +212,8 @@ static void test_place(uint32_t prm_league)
         uint32_t a[3] = {club, prm, 1}, b[3] = {low, first, 1};
         st_call_this(0x006830b0u, prm_league, 3, a);
         st_call_this(0x006831a0u, prm_league, 3, b);
-        fprintf(stderr, "recomp: ire second: test: %.51s goes up in place of %.51s\n", win_str(club + ST_CLUB_NAME),
-                win_str(low + ST_CLUB_NAME));
+        fprintf(stderr, "recomp: ire second: test: %.51s goes up in place of %.51s\n", season_english(club + ST_CLUB_NAME),
+                season_english(low + ST_CLUB_NAME));
     }
 }
 
@@ -240,7 +241,7 @@ RT_WRAP(00635dc0, ire_second_playoff)
             uint32_t row = table + (uint32_t)i * ST_ROW_SIZE, club = rd32(g_mem, row);
             if (g_mem[row + ST_ROW_STATUS] == ST_PLAYOFF)
                 fprintf(stderr, "recomp: ire second: the play-off takes %.51s of the First Division%s\n",
-                        win_str(club + ST_CLUB_NAME), reserve_side(club) ? " (a reserve side)" : "");
+                        season_english(club + ST_CLUB_NAME), reserve_side(club) ? " (a reserve side)" : "");
         }
     }
     o_00635dc0();
@@ -257,7 +258,7 @@ static void log_places(uint32_t league, const char *what)
         uint8_t s = g_mem[row + ST_ROW_STATUS];
         if (s == ST_TITLE || s == ST_UP || s == ST_PLAYOFF || s == ST_BARRED)
             fprintf(stderr, "recomp: ire second: %s position %d: %.51s status %d%s\n", what, i + 1,
-                    win_str(rd32(g_mem, row) + ST_CLUB_NAME), s == ST_BARRED ? -4 : s,
+                    season_english(rd32(g_mem, row) + ST_CLUB_NAME), s == ST_BARRED ? -4 : s,
                     reserve_side(rd32(g_mem, row)) ? " (a reserve side)" : "");
     }
 }
@@ -294,7 +295,7 @@ static void ire_before_chain(uint32_t self)
             }
             if (stay < 0) {
                 if (log_on()) fprintf(stderr, "recomp: ire second: %.51s stays in the Premier Division one more "
-                                      "season (no place goes down for it)\n", win_str(club + ST_CLUB_NAME));
+                                      "season (no place goes down for it)\n", season_english(club + ST_CLUB_NAME));
                 continue;
             }
             uint32_t up = rows + (uint32_t)stay * ST_ROW_SIZE;
@@ -302,7 +303,7 @@ static void ire_before_chain(uint32_t self)
             g_mem[row + ST_ROW_STATUS] = ST_DOWN;
             if (log_on())
                 fprintf(stderr, "recomp: ire second: %.51s goes down from the Premier Division, %.51s stays up\n",
-                        win_str(club + ST_CLUB_NAME), win_str(rd32(g_mem, up) + ST_CLUB_NAME));
+                        season_english(club + ST_CLUB_NAME), season_english(rd32(g_mem, up) + ST_CLUB_NAME));
         }
     }
     if (first) log_places(first, "the First Division");
@@ -317,7 +318,7 @@ static void ire_after_chain(uint32_t self)
         uint32_t club = table + (uint32_t)i * ST_CLUB_SIZE;
         int now = rd32(g_mem, club + ST_CLUB_DIVISION) == prm;
         if (now != was_prm[i])
-            fprintf(stderr, "recomp: ire second: %.51s goes %s the Premier Division%s\n", win_str(club + ST_CLUB_NAME),
+            fprintf(stderr, "recomp: ire second: %.51s goes %s the Premier Division%s\n", season_english(club + ST_CLUB_NAME),
                     now ? "up to" : "down from", reserve_side(club) ? " (a reserve side)" : "");
     }
     free(was_prm);

@@ -1,5 +1,6 @@
 /* League sizes, promotion and relegation in existing divisions (season_sizes.h). */
 #include "win.h"
+#include "season_english.h"
 #include "season_bel_third.h"
 #include "../rt_host.h"
 #include "season.h"
@@ -1537,7 +1538,7 @@ static int lost_licence(const char *file, int edition, uint32_t club)
 {
     for (size_t i = 0; i < sizeof licence_lost / sizeof licence_lost[0]; i++)
         if (file && !strcmp(file, licence_lost[i].file) && edition == licence_lost[i].edition &&
-            !strncmp(win_str(club + CLUB_NAME), licence_lost[i].club, 52))
+            !strncmp(season_english(club + CLUB_NAME), licence_lost[i].club, 52))
             return 1;
     return 0;
 }
@@ -1656,8 +1657,8 @@ int season_sizes_is_human(uint32_t club) { return is_human(club); }
 
 static int up_ok(uint32_t club, uint32_t rec)
 {
-    if (season_clubs_reserve_name(win_str(club + CLUB_NAME))) return 0;
-    if (!strcmp(win_str(rec + CLUB_NAME), KOR_LEAGUE_RECORD) && !season_places_kor_club(win_str(club + CLUB_NAME))) return 0;
+    if (season_clubs_reserve_name(season_english(club + CLUB_NAME))) return 0;
+    if (!strcmp(season_english(rec + CLUB_NAME), KOR_LEAGUE_RECORD) && !season_places_kor_club(season_english(club + CLUB_NAME))) return 0;
     if (season_second_barred(club, rec) || season_fin_barred(club, rec) || season_bel_barred(club, rec)) return 0;
     if (!season_bel_third_takes(club, rec)) return 0;           /* 0.7.4 slice 13b: Fourth Division clubs only */
     return !season_esp_barred(club, rec, current_division);
@@ -1708,7 +1709,7 @@ static int pool_division(uint32_t c, uint32_t now)
     return season_clubs_in_spare(c) || season_arg_third(now) || season_sizes_in_nation_lower(now) ||
            season_sizes_gre_lower(now) || season_sizes_rus_zone(now) || season_bel_third_pool(now) ||
            /* X20: Sangmoo (Gwangju Sangmu from 2003) is in the Korean Amateur League of the base data */
-           (!strcmp(win_str(now + CLUB_NAME), KOR_AMATEUR_RECORD) && season_places_kor_club(win_str(c + CLUB_NAME)));
+           (!strcmp(season_english(now + CLUB_NAME), KOR_AMATEUR_RECORD) && season_places_kor_club(season_english(c + CLUB_NAME)));
 }
 
 /* The clubs with no division (or in a spare division) of the nation of record rec that the step may take into it:
@@ -1839,8 +1840,8 @@ static void lone_send(uint32_t self, const char *file, int i, int down, uint32_t
         if (nlone_down < STEP_MAX_ROWS) lone_down[nlone_down++] = c;
         if (logging())
             fprintf(stderr, "recomp: league sizes: %s (%.50s) %d: %.50s goes down to %s%.50s\n", file,
-                    record_name(self), step_seen[i].year, win_str(c + CLUB_NAME), to ? "the " : "no division",
-                    to ? win_str(to + 4) : "");
+                    record_name(self), step_seen[i].year, season_english(c + CLUB_NAME), to ? "the " : "no division",
+                    to ? season_english(to + 4) : "");
     }
     /* Each club that stays is paired with a club above the places that went in its place, in order. */
     int repl[STEP_MAX_ROWS], nrepl = 0;
@@ -1850,8 +1851,8 @@ static void lone_send(uint32_t self, const char *file, int i, int down, uint32_t
         uint32_t c = club[kept[j]], went = j < nrepl ? club[repl[j]] : 0;
         if (logging())
             fprintf(stderr, "recomp: league sizes: %s (%.50s) %d: %.50s stays, its manager is a player: %.50s goes "
-                    "down in its place\n", file, record_name(self), step_seen[i].year, win_str(c + CLUB_NAME),
-                    went ? win_str(went + CLUB_NAME) : "no club");
+                    "down in its place\n", file, record_name(self), step_seen[i].year, season_english(c + CLUB_NAME),
+                    went ? season_english(went + CLUB_NAME) : "no club");
         lone_stay_note(self, c, went);
     }
 }
@@ -1915,7 +1916,7 @@ static int step_up_ok(const StepDivision *div, int ndiv, StepClub *club, int ncl
         if (at[k] == tie_loser && club[k].div == tie_div) {
             club[k].up_ok = 0;
             if (logging())
-                fprintf(stderr, "recomp: league sizes: %.50s lost the tie and stays in %s\n", win_str(at[k] + CLUB_NAME),
+                fprintf(stderr, "recomp: league sizes: %.50s lost the tie and stays in %s\n", season_english(at[k] + CLUB_NAME),
                         season_change_file(step_seen[tie_div].obj));
         }
         if (rt_unwinding) return 0;
@@ -2143,8 +2144,8 @@ static void size_step_run(uint32_t trigger)
             call_this(F_RELEGATION_CLAUSES, rd32(g_mem, CONTRACTS), 2, a);
         }
         if (logging())
-            fprintf(stderr, "recomp: league sizes: step: %.50s from %.50s to %.50s\n", win_str(c + CLUB_NAME),
-                    old ? win_str(old + 4) : "no division", to ? win_str(to + 4) : "no division");
+            fprintf(stderr, "recomp: league sizes: step: %.50s from %.50s to %.50s\n", season_english(c + CLUB_NAME),
+                    old ? season_english(old + 4) : "no division", to ? season_english(to + 4) : "no division");
     }
     for (int d = 0; d < ndiv && !rt_unwinding; d++) {
         if (div[d].want < 0) continue;
