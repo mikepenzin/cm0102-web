@@ -46,6 +46,18 @@ The title of a match gives a side about 290 pixels. German shows "Serbien und" (
 
 Not in this change. Taken on a small branch of its own from main, after C463.
 
+Taken on `claude/short-nation-names`. The short name of Serbia and Montenegro has a hyphen in the nine languages:
+"Serbie-Monténégro", "Serbien-Montenegro", "Serbia-Montenegro", "Servië-Montenegro", "Sérvia-Montenegro" (the long names stay).
+Measured on the real header, on clubs of a test career that got these names: a side has 277 of 800 pixels before the score (the
+box of the name begins at x 100, that of the score at x 399, 0x718e90), and a name of some 300 loses its last word, as
+"Serbien & Montenegro" did. The new names are whole there; of "Serbien-Montenegro" the score covers the edge of the last
+letter. Portuguese was not on that picture; it is as wide as the Dutch name in the game's font.
+`test_season_nation_names.c` asks for no space and at most 18 letters; it failed in all nine languages before.
+North Macedonia keeps its whole name: the header covers half of the last letter of "Macedonia del Nord" and the last letter of
+"Macedonia del Norte" and "Macedónia do Norte", and a shorter name would show in every table, where the whole one fits. English
+"Serbia & Montenegro" stays too: it is no part of this finding, and another name there changes the English saves.
+A career that already has the "&" form keeps it until the country becomes Serbia in 2006.
+
 ## C465 (low): in the season databases the same nations keep their English names
 
 The database of 2022 in German: "Serbia" with "Serbian", "North Macedonia" with "Macedonian", "eSwatini", "Kosovo" with "Kosovar", "Montenegro" with "Montenegrin". These are records of their own that no `.lng` file knows, so no rename reaches them. A career on the 3.9.68 data shows "Serbien", one on a database "Serbia". It was so before. The table of this branch could name the records that it already knows.
@@ -53,6 +65,29 @@ The database of 2022 in German: "Serbia" with "Serbian", "North Macedonia" with 
 ### Fix agent answer (2026-12-24)
 
 Not in this change. Taken on the same small branch as C464.
+
+Moved to a session of its own (the orchestrator, 24 December 2026). What is known, for that session:
+
+- **The nations.** In the sets of October 2021, Winter 2025 and October 2026 the same 19 records have no row in the `.lng` files:
+  China, Comoros, Montenegro, Curaçao, Serbia, South Sudan, Gibraltar, Great Britain, Martinique, Guadeloupe, Bonaire, French Guiana,
+  Saint-Martin, Sint Maarten, Réunion, Northern Mariana Islands, North Macedonia, eSwatini, Kosovo. The other sets of
+  the library were not looked at.
+- **China needs no new name.** The game's files have it as "China PR" (Chine, China, Cina, Kina ...). It only has to find that row.
+- **The table has four already** (`local_names`, `season_intl_rules.c`): Serbia, Curaçao, Eswatini and North Macedonia. The last two
+  have no adjective there, because the renamed record keeps its own; a record of a set has the English one ("Swazi",
+  "Macedonian"), so they need one. The sets write "eSwatini", the table "Eswatini".
+- **The place.** `fitted_file` in `season_lng.c`: a record with no row gets its own names in every file (`own_entry`). For the nine
+  other files a nation could take its name from the table there, with its short name, adjective and gender byte. `eng.lng` must
+  keep the English names: `season_english` and the tables of the season code read them. The nation's sides are club
+  records, so look at them too. A running career keeps the files in its save.
+- **Sources.** Names: CLDR (`cldr-localenames-full` on npm, `main/<language>/territories.json`; "pt-PT", not "pt", which is
+  Brazilian) has the other 18 but for two, in all nine languages, Norwegian too; codes XK KM ME CW RS SS GI MQ GP GF MF SX RE MP MK SZ. The two: Bonaire is there only as a part of the Caribbean Netherlands (BQ), and GB is the United Kingdom in most
+  languages. CLDR has no adjectives and no genders. The EU style guide (Annex A5) has adjectives, but its pages came
+  without the tables when fetched on 24 December. The game's own `.lng` files show the style: "Arubano", "d'Aruba", "Färingsk".
+- **Length.** The tables take 20 letters, the header of a match about 277 pixels, some 17 or 18 letters (C464). "Isole Marianne
+  Settentrionali" needs a short name.
+- **Tests.** Extend `test_season_lng_fit.c` (the files) and `test_season_nation_names.c` (the lengths); then
+  `start_language_run.py --db <set>` in the ten languages, and an English career, whose save must stay the same but for the `.lng` files.
 
 ## C466 (low, waits behind C463): Serbia would be missing from the Nations League
 
