@@ -279,11 +279,12 @@ export class PlayerFormBeside {
   }
 
   protected undo(): void {
-    const row = this.row()!, name = this.name();
+    const row = this.row()!;
     try { this.model.write(row, this.was!); } catch { /* as it was read: it writes */ }
     const left = this.undone();                            // the file was saved since: it still has the change
     if (!this.set) this.hub.part.playerWritten(row);
     this.begin();
+    const name = this.name();
     this.hub.part.say(() => (left ? t('{name} is as he was. Save the game file to keep the changes.', { name }) : t('{name} is as he was.', { name })));
   }
 
@@ -319,8 +320,11 @@ export class PlayerFormBeside {
   selector: 'hub-player',
   imports: [PlayerFormBeside],
   styles: ':host { display: contents; }',
-  template: `@for (f of [hub.form()]; track f) { @if (f) { <player-form [f]="f" /> } }`,
+  // A form of its own for each opening: what is typed for one player is never the next one's.
+  template: `@for (o of [opened()]; track o.at) { @if (o.form; as f) { <player-form [f]="f" /> } }`,
 })
 export class HubPlayer {
-  protected readonly hub = inject(Hub);
+  private readonly hub = inject(Hub);
+  private at = 0;
+  protected readonly opened = computed(() => ({ form: this.hub.form(), at: ++this.at }));
 }
