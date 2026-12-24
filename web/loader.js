@@ -34,7 +34,7 @@ import { mountOnlineUi } from './onlineui.js';
 import { phoneKind } from './phonehost.js';
 import { mountGameColours } from './gamecolours.js';
 import { mountSettings } from './settings.js';
-import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js';
+import { createOptionStore, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
@@ -948,7 +948,7 @@ const settings = mountSettings({ module: () => window.Module, running: () => run
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
   onOption: (name, value) => optionStore.keep({ [name]: value }), onBackgrounds: () => backgrounds.show() });
 let onlineUi = null;                                  // the Online panel (onlineui.js), once the server names a lobby
-account.onAccountChange(() => settings.refresh());
+account.onAccountChange(() => { optionStore.signedIn(); settings.refresh(); });
 // Help's row of the pinch (index.html #help-pinch) and its option in Settings, Options (#pinch-option, a touch screen
 // only): the gesture, its badge, or the locked line in its place.
 function drawPinchHelp() {
@@ -2576,6 +2576,7 @@ function runEngine(files, info) {
           // The game's options the player chose (gameoptions.js), from the account or this browser, before the engine
           // reads the file: the same game on every device of the account.
           await account.ready;
+          optionStore.start(off.text);
           const mine = optionStore.current(), text = withOptions(off.text, mine);
           optionStore.flush();                               // the changes the account did not take last time, again
           if (off.changed || text !== off.text) {
@@ -2629,13 +2630,18 @@ function runEngine(files, info) {
       // settings.txt changed (the game's Options box, or a change from Settings made): to the browser's storage at once,
       // and its options kept for the player (gameoptions.js).
       const settingsTime = () => { try { return FS.stat('/user/settings.txt').mtime.getTime(); } catch { return 0; } };
-      let lastSettings = settingsTime();
+      const settingsText = () => { try { return FS.readFile('/user/settings.txt', { encoding: 'utf8' }); } catch { return ''; } };
+      let lastSettings = settingsTime(), lastText = settingsText();
       setInterval(() => {
         const now = settingsTime();
         if (now === lastSettings || handedOver) return;
         lastSettings = now;
         sync();
-        try { const text = FS.readFile('/user/settings.txt', { encoding: 'utf8' }); everyPlayer.note(text); optionStore.keep(optionsOfText(text)); } catch { /* none */ }
+        const text = settingsText();
+        if (!text) return;
+        everyPlayer.note(text);
+        optionStore.changed(lastText, text);
+        lastText = text;
       }, 2000);
       let lastSaves = savesSignature(FS), seen = lastSaves;
       watcher = { rebase() { lastSaves = seen = savesSignature(FS); keeper.fromCloud(); } };

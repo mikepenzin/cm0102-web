@@ -224,6 +224,12 @@ test('the game options of an account: changes are merged, two at once both stay'
   assert.deepEqual(await (await change({ changes: { sound: 'on' } })).json(), { options: { sound: 'on', uncapped_attributes: 'on', school_wonderkids: 'on' } },
     'a change of one option leaves the others');
   assert.equal((await change({ changes: [] })).status, 400);
+  // The preview's page kept an option that this server does not know yet: a write here leaves it in the record.
+  const at = 'accounts/1000352.json', had = s3fake.objects.get(at), rec = JSON.parse(had.body);
+  s3fake.objects.set(at, { ...had, body: Buffer.from(JSON.stringify({ ...rec, options: { ...rec.options, an_option_of_tomorrow: 'on' } })) });
+  assert.equal((await change({ changes: { sound: 'off' } })).status, 200);
+  assert.deepEqual(JSON.parse(s3fake.objects.get(at).body).options, { sound: 'off', uncapped_attributes: 'on', school_wonderkids: 'on', an_option_of_tomorrow: 'on' });
+  assert.ok(!('an_option_of_tomorrow' in (await (await b.get('/api/me')).json()).user.options), 'the page gets only what it knows');
 });
 
 test('a prize of the draw (prizes/<id>.json): Club Legend while it runs, then the level as before; an admin\'s gift stays', async () => {

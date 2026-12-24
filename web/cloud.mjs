@@ -19,7 +19,7 @@
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
 import { createHash, randomBytes } from 'node:crypto';
-import { cleanOptions } from './gameoptions.js';
+import { cleanOptions, storedOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { spool, unspool } from './spool.mjs';
@@ -758,13 +758,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // The game's options the player chose (gameoptions.js), kept in the account record so every device of the account
   // starts the game with them. The page sends only what changed ({ changes }), merged into what the record has; only the
-  // kept options with the engine's words, the rest dropped. An older page's whole set ({ options }) merges the same way.
+  // kept options with the engine's words, the rest dropped; what the record already has stays, known here or not (storedOptions). An older page's whole set ({ options }) merges the same way.
   async function setOptions(req, res, user) {
     const body = await readBody(req, 8192).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
     const changes = body?.changes ?? body?.options;
     if (!changes || typeof changes !== 'object' || Array.isArray(changes)) { send(res, 400, { error: 'changes: { name: value }' }); return; }
     const add = cleanOptions(changes);
-    const record = await changeRecord(user.sub, (had) => ({ ...had, options: { ...cleanOptions(had.options), ...add } }));
+    const record = await changeRecord(user.sub, (had) => ({ ...had, options: { ...storedOptions(had.options), ...add } }));
     if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
     log(`cloud: account ${user.sub}: game options ${Object.entries(add).map(([k, v]) => `${k}=${v}`).join(' ')}`);
     send(res, 200, { options: cleanOptions(record.options) });

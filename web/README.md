@@ -439,6 +439,9 @@ keeps the last version until the new one is stored, as of any save (`vault.js` p
 one step, so a crash or a full disk leaves the last auto save whole. Loaded, it is the career again: Save Game offers the
 career's own name. Delete of the career's save names its auto
 file and offers it with a tick, off by default (`askDelete`, `saves.js`); a save with no auto file has the browser's own question, as before.
+The option's row in Settings has an info tag (what Auto Save is, off, on). On while the game's own Auto Save is Never, it says so
+(`autoSaveOff`, `settings.js`): bit 0x2000 of the option word at offset 4 of `/user/game.cfg`, which the game reads at 0x7616ae and
+writes on Ok of Game Settings (tried with the game: Every Week sets it, Never clears it).
 
 Saved games says what the saves and older copies take and what the browser allows more (`spaceState` in `saves.js`,
 `navigator.storage.estimate`; a nearly full disk can still refuse what the browser allows). When that is less than two
@@ -2165,6 +2168,12 @@ Options has two groups:
   through `options_screen_apply`, the box's own apply: settings.txt is written by `options_set` exactly as a click in
   the box writes it. The row says "Applies when the game next waits for you" until Settings opens again.
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
+  Every option of that box a browser has a use for has a row here (`test/gameoptions.test.js` compares the two), also the thirteen that were in the box alone
+  until 24 December 2026 (Goal difference, Star players, Side bar text and the rest: `BOX_DEFAULTS`); everyone's, as in the box.
+
+**Find an option** (`#settings-find`): one field above Options and Patches while the game runs. Typing shows the rows of both tabs that have
+every word in the label, the note or the option's English name, under their groups, and the page's own settings by their label; accents
+and capitals do not count. Empty again, or Escape, the tab it began on is back.
 
 **Rules of the game in play** (features.js `rules-this-game`, Club Legends first; the owner's decision of 14 December
 2026): Options ends with a Rules row that says where six rule options can change for the game in play (the game's own
@@ -2211,7 +2220,11 @@ did not take waits in that account's queue in this browser (`cm0102-game-options
 counts it (over the account's) and sends it again. (Two server machines writing one account at the same instant are not
 ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
-other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
+other lines stay), so a reload or another device of the account starts the game with them. Before that, options that this browser's file has and
+that are kept nowhere yet are taken over (`start`), but never at the engine's default (`BOX_DEFAULTS`): every file has those lines, and the first
+device to start would turn off what is on elsewhere. What a player changes while signed out goes to the account that signs in in the same tab,
+over an older value there (`changed`, `signedIn`). The main site and the preview share the accounts, so the server leaves options it does not
+know in the record (`storedOptions`); a server from before 24 December 2026 drops them at a write, and the next start in a browser that has them puts them back. Only the Settings rows go
 (`KEPT_OPTIONS`); Display mode, Text size and Load every player stay with the device. A signed-in account with none yet starts from the browser's.
 
 **Load every player** (`load_all_players`, group Rules of a new game; everyone's: the game's own Options box has it, Rules tab).
@@ -2232,7 +2245,8 @@ line on what Maximum gives and costs. A change of a value changes Help's Missing
 Maximum: `docs/research/2026-12-24-first-start-database.md`. Checks: `test/firstsize.test.js`, `test/settings-check.mjs`, and with the
 game `tests/smoke/first_database_run.py`.
 
-`test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
+`test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine, and on a computer and at a phone's
+width the search, a change in the game's box that shows here and is kept, and Auto Save's row.
 
 ## Backgrounds
 

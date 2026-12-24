@@ -1,11 +1,13 @@
 // The game's options a player chose (gameoptions.js): the settings file's lines, and where they are kept.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanOptions, createOptionStore, optionsOfText, withOptions } from '../gameoptions.js';
+import { BOX_DEFAULTS, cleanOptions, createOptionStore, optionsOfText, storedOptions, withOptions } from '../gameoptions.js';
 
 const memory = () => {
   const m = new Map();
   globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  const tab = new Map();
+  globalThis.sessionStorage = { getItem: (k) => (tab.has(k) ? tab.get(k) : null), setItem: (k, v) => tab.set(k, String(v)), removeItem: (k) => tab.delete(k) };
   return m;
 };
 
@@ -101,4 +103,94 @@ test('signed in, the account with none yet: the browser\'s choices go up with th
   assert.deepEqual(store.current(), { sound: 'off' });
   await store.keep({ school_wonderkids: 'on' });
   assert.deepEqual(srv.acc.user.options, { sound: 'off', school_wonderkids: 'on' });
+});
+
+test('every option of the game\'s own box is in Settings, but the ones a browser has no use for', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  // The rows of the browser's build: what stands under #ifndef __EMSCRIPTEN__, or after the #else of an #ifdef, is the PC's.
+  let on = [true];
+  const c = read('../../src/recomp_rt/win/options_screen.c'), table = c.slice(c.indexOf('static const Row rows[] = {'));
+  const rows = [];
+  for (const line of table.slice(0, table.indexOf('\n};')).split('\n')) {
+    if (/^#ifdef __EMSCRIPTEN__/.test(line)) on.push(true);
+    else if (/^#ifndef __EMSCRIPTEN__/.test(line)) on.push(false);
+    else if (/^#else/.test(line)) on.push(!on.pop());
+    else if (/^#endif/.test(line)) on.pop();
+    else if (on.every(Boolean)) { const m = /^\s*\{\w+, OPT_([A-Z0-9_]+),/.exec(line); if (m) rows.push(m[1].toLowerCase()); }
+  }
+  assert.ok(rows.length > 50 && rows.includes('goal_difference'), String(rows.length));
+  const settings = read('../settings.js');
+  assert.deepEqual(rows.filter((r) => !settings.includes(`['${r}',`)), ['remember_window', 'save_folder', 'online_play']);
+});
+
+test('the defaults of the options that were in the box alone are the engine\'s in the browser', async () => {
+  const { readFileSync } = await import('node:fs');
+  const c = readFileSync(new URL('../../src/recomp_rt/win/options.c', import.meta.url), 'utf8');
+  for (const [name, value] of Object.entries(BOX_DEFAULTS)) {
+    assert.equal(new RegExp(`"${name}", KIND_\\w+, "(\\w+)"`).exec(c)?.[1], value, name);      // the browser's line stands first
+  }
+});
+
+const file = (o) => Object.entries({ ...BOX_DEFAULTS, ...o }).map(([k, v]) => `${k} = ${v}\n`).join('');
+// A start as loader.js does it: the file after it.
+const starts = async (store, text) => { await store.start(text); return optionsOfText(withOptions(text, store.current())); };
+
+test('Goal difference, on in this browser before it was kept: it stays, and the account gets it (and no defaults)', async () => {
+  memory();
+  const srv = server({ sound: 'off' });
+  const store = createOptionStore({ me: () => srv.acc, save: srv.save });
+  assert.equal((await starts(store, file({ goal_difference: 'on' }))).goal_difference, 'on');
+  assert.deepEqual(srv.acc.user.options, { sound: 'off', goal_difference: 'on' });
+  // Signed out: the same, in the browser.
+  const m = memory();
+  const alone = createOptionStore({ me: () => ({ user: null }), save: async () => assert.fail('no account') });
+  assert.equal((await starts(alone, file({ goal_difference: 'on' }))).goal_difference, 'on');
+  assert.deepEqual(JSON.parse(m.get('cm0102-game-options')), { goal_difference: 'on' });
+});
+
+test('two devices: the one that starts first with only defaults turns nothing off for the other, and gets it', async () => {
+  const srv = server({ sound: 'off' });
+  memory();
+  const phone = createOptionStore({ me: () => srv.acc, save: srv.save });
+  await starts(phone, file({}));
+  await phone.changed(file({}) + 'faster_days = on\n', file({}) + 'faster_days = off\n');   // another option changes: the whole file is looked at
+  assert.deepEqual(srv.acc.user.options, { sound: 'off', faster_days: 'off' }, 'no default went up');
+  memory();
+  const laptop = createOptionStore({ me: () => srv.acc, save: srv.save });
+  assert.equal((await starts(laptop, file({ goal_difference: 'on' }))).goal_difference, 'on');
+  memory();
+  const again = createOptionStore({ me: () => srv.acc, save: srv.save });
+  assert.equal((await starts(again, file({}))).goal_difference, 'on', 'the phone has it at its next start');
+  // Turned off on the phone: that is a choice, and the laptop follows.
+  await again.changed(file({ goal_difference: 'on' }), file({}));
+  assert.equal(srv.acc.user.options.goal_difference, 'off');
+  assert.equal((await starts(laptop, file({ goal_difference: 'on' }))).goal_difference, 'off');
+});
+
+test('turned on while signed out, then signed in: an older value of the account does not turn it off', async () => {
+  memory();
+  const srv = server({ goal_difference: 'off', sound: 'off' });
+  let me = { user: null };
+  const store = createOptionStore({ me: () => me, save: srv.save });
+  await store.changed(file({}) + 'sound = on\n', file({ goal_difference: 'on' }) + 'sound = on\n');
+  me = srv.acc;
+  assert.equal((await starts(store, file({ goal_difference: 'on' }))).goal_difference, 'on');
+  assert.deepEqual(srv.acc.user.options, { goal_difference: 'on', sound: 'off' }, 'only what was changed, not the rest of the file');
+  // Once: what the account gets later is not turned round by the same change.
+  srv.acc.user.options.goal_difference = 'off';
+  assert.equal((await starts(store, file({ goal_difference: 'on' }))).goal_difference, 'off');
+});
+
+test('the account record keeps an option this server does not know (the main site and the preview share the accounts)', () => {
+  assert.deepEqual(storedOptions({ sound: 'on', an_option_of_tomorrow: 'three', 'Bad key': 'on', x: '<b>', y: 7 }), { sound: 'on', an_option_of_tomorrow: 'three' });
+  assert.deepEqual(storedOptions(null), {});
+});
+
+test('an option that the main site\'s older server dropped from the account comes back from this browser\'s file', async () => {
+  memory();
+  const srv = server({ sound: 'off' });                          // goal_difference was here until a write of the main site
+  const store = createOptionStore({ me: () => srv.acc, save: srv.save });
+  await starts(store, file({ goal_difference: 'on' }));
+  assert.equal(srv.acc.user.options.goal_difference, 'on');
 });

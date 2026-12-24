@@ -1061,6 +1061,10 @@
      the gear opens Settings (Options, Patches, Backgrounds, no Account tab). settings.js show() and account.js open set data-view. */
   #account:not([data-view="account"]) #account-title-account, #account[data-view="account"] #account-title,
   #account[data-view="account"] #settings-tabs, #account:not([data-view="account"]) #settings-tab-account { display: none; }
+  #settings-find-row { margin: 8px 0 4px; }
+  #settings-find { width: 100%; box-sizing: border-box; min-height: 40px; font: inherit; font-size: 16px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px; }
+  #settings-options.finding > :not(#settings-game, .found) { display: none; }
   #settings-tabs { overflow-x: auto; scrollbar-width: none; }
   #settings-tabs::-webkit-scrollbar { display: none; }
   #settings-tabs button { flex: none; white-space: nowrap; }
@@ -1516,6 +1520,9 @@
       <button type="button" role="tab" id="settings-tab-patches" data-tab="patches" aria-selected="false" aria-controls="settings-patches-panel" tabindex="-1" data-t>Patches</button>
       <button type="button" role="tab" id="settings-tab-backgrounds" data-tab="backgrounds" aria-selected="false" aria-controls="settings-backgrounds-panel" tabindex="-1" data-t>Backgrounds</button>
     </div>
+    <!-- The search over Options and Patches (settings.js), while the game runs. -->
+    <p id="settings-find-row" hidden><input type="search" id="settings-find" autocomplete="off" spellcheck="false" enterkeyhint="search"
+      data-t-attr="placeholder,aria-label" placeholder="Find an option" aria-label="Find an option"></p>
     <div class="dlg-body">
     <div id="account-panel" role="tabpanel" aria-labelledby="settings-tab-account">
     <div id="account-body"></div>

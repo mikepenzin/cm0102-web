@@ -429,6 +429,82 @@ try {
       && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
     await inside.close();
   }
+  // The options that were in the game's own box alone (a player looked for the goal difference, 24 December 2026), the search over
+  // Options and Patches, and what Auto Save's own file is: on a computer and on a phone.
+  for (const [what, options] of [['a computer', { viewport: { width: 1200, height: 820 } }], ['a phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+    const c = await browser.newContext(options);
+    const q = await c.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    const start = async () => {
+      await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+      await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+      await q.waitForTimeout(600);
+    };
+    await q.goto(site.BASE);
+    await start();
+    // The engine's settings.txt, as the game's own box writes it: the line of an option changes.
+    const box = (name, value) => q.evaluate(([n, v]) => { const { FS } = window.Module; let t = ''; try { t = String(FS.readFile('/user/settings.txt', { encoding: 'utf8' })); } catch { /* none */ }
+      t = new RegExp(`^${n} =`, 'm').test(t) ? t.replace(new RegExp(`^${n} =.*$`, 'm'), `${n} = ${v}`) : `${t}${n} = ${v}\n`;
+      window.__options[n] = v; FS.writeFile('/user/settings.txt', t); FS.utime('/user/settings.txt', new Date(), new Date()); }, [name, value]);
+    const kept = () => q.evaluate(() => JSON.parse(localStorage.getItem('cm0102-game-options') ?? '{}'));
+    const gd = '#settings-game select[data-option="goal_difference"]';
+    const open = async () => { await q.evaluate(() => document.getElementById('settings-open').click()); await q.waitForSelector('#settings-game select'); };
+    const shut = () => q.evaluate(() => document.getElementById('account-close').click());
+    await open();
+    const text = (await q.textContent('#settings-game')).replace(/\s+/g, ' ');
+    check(`${what}: Settings has what the game's box alone had, with no early access`, ['Side bar text', 'Rating colours', 'Card icons', 'Assist icons', 'Goal difference', 'Star players', 'Position colours', 'Key attributes',
+      'Clean sheets', 'Last scout rating', 'Plan with injured', 'Hide unavailable', 'Squad columns'].every((l) => text.includes(l)) && await q.locator('#settings-game .early-badge, #settings-game .early-locked').count() === 0, text.slice(0, 400));
+    await shut();
+    await box('goal_difference', 'on');
+    await q.waitForTimeout(2600);
+    await open();
+    check(`${what}: Goal difference turned on in the game's box shows in Settings, and is kept`, await q.inputValue(gd) === 'on' && (await kept()).goal_difference === 'on', JSON.stringify(await kept()));
+    await q.selectOption(gd, 'off');
+    await q.waitForTimeout(200);
+    check(`${what}: turned off in Settings, it goes to the engine and is kept`, JSON.stringify(await q.evaluate(() => window.__optionCalls.at(-1))) === '["goal_difference","off"]' && (await kept()).goal_difference === 'off');
+    await q.selectOption(gd, 'on');
+    // The search: one field over both tabs.
+    const labels = () => q.$$eval('#settings-game .lang-row > label, #settings-game .lang-row > span:first-child', (l) => l.map((x) => x.textContent));
+    const wide = () => q.evaluate(() => { const d = document.querySelector('#account'), b = d.querySelector('.dlg-body'); return d.scrollWidth > d.clientWidth + 1 || b.scrollWidth > b.clientWidth + 1; });
+    await q.click('#settings-tab-patches');
+    await q.fill('#settings-find', 'league table');
+    check(`${what}: "league table" finds Goal difference, from the Patches tab too`, (await labels()).join() === 'Goal difference' && await q.isHidden('#help-lang') && !(await wide()), (await labels()).join());
+    if (SHOTS) await shot(q, `find-${what.replace(/\W/g, '-')}`);
+    await q.fill('#settings-find', 'attributes');
+    const both = await labels();
+    check(`${what}: a word finds the rows of Options and of Patches`, both.includes('Key attributes') && both.includes('Attributes above 20'), both.join());
+    await q.fill('#settings-find', 'langu');
+    check(`${what}: the page's own settings are found as well`, await q.isVisible('#help-lang') && (await labels()).length === 0, await q.textContent('#settings-game'));
+    await q.fill('#settings-find', 'zzz');
+    check(`${what}: nothing found says so`, /No option found/.test(await q.textContent('#settings-game')));
+    await q.focus('#settings-find');
+    await q.keyboard.press('Escape');
+    check(`${what}: Escape empties the search and goes back to the tab, with Settings open`, await q.inputValue('#settings-find') === '' && await q.locator('#account[open]').count() === 1
+      && await q.isVisible('#settings-patches select[data-option="auto_save_own_file"]'));
+    // Auto Save's own file: the note, the info tag, and the game's Auto Save off (game.cfg: bit 0x2000 of the word at 4).
+    const cfg = (on) => q.evaluate((o) => { const b = new Uint8Array(1024); b[5] = 0x52 & ~0x20 | (o ? 0x20 : 0); window.Module.FS.writeFile('/user/game.cfg', b); }, on);
+    const own = '#settings-patches select[data-option="auto_save_own_file"]', warn = () => q.locator('#auto-save-off').count();
+    await cfg(false);
+    const before = await warn();
+    await q.selectOption(own, 'on');
+    check(`${what}: on while the game's Auto Save is off: the row says so`, before === 0 && await warn() === 1 && /The game's Auto Save is off/.test(await q.textContent('#auto-save-off')));
+    await q.click('button[data-info="auto_save_own_file"]');
+    const info = (await q.textContent('[data-info-text="auto_save_own_file"]')).replace(/\s+/g, ' ');
+    check(`${what}: the info tag says what Auto Save is, off, on, and where the file stays`, ['It does nothing until you choose how often', 'Off: Auto Save saves over your own save', '"<name> (auto)"', 'does not go to your account'].every((x) => info.includes(x)) && !(await wide()), info);
+    if (SHOTS) { await q.locator(own).scrollIntoViewIfNeeded(); await shot(q, `auto-save-info-${what.replace(/\W/g, '-')}`); }
+    await cfg(true);
+    await q.click('#settings-tab-options');
+    await q.click('#settings-tab-patches');
+    check(`${what}: with the game's Auto Save on, no such line`, await warn() === 0);
+    await shut();
+    // The next start in this browser.
+    await q.reload();
+    await start();
+    check(`${what}: the next start has Goal difference on (settings.txt)`, await q.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt', { encoding: 'utf8' })))));
+    await c.close();
+  }
   // The Auto Save's own file (option auto_save_own_file) in Saved games: which of the two is newer, and when, on a phone.
   {
     const hand = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
