@@ -507,14 +507,14 @@ try {
     const names = await p.$$eval('#editor-managers [data-mgr] b', (h) => h.map((x) => x.textContent.trim()));
     check('Managers: a row for each human manager on the left', names.join() === 'Klaus Kastelmann,Mike Penzin', names.join());
     await p.locator('#editor-managers [data-mgr]').first().click();
-    await p.waitForSelector('#editor-form [data-attr]', { timeout: 10000 }).catch(() => {});
+    await p.waitForSelector('#editor-form [data-cf="Motivating"]', { timeout: 10000 }).catch(() => {});
     check('Managers: his attributes open in the right-hand panel', /Klaus Kastelmann/.test(await p.textContent('#editor-form h3')));
     await p.evaluate(async () => { const m = await import('/i18n.js'); await m.setLanguage('de', { keep: false }); });
     check('a language chosen with a manager open: his panel in it', await p.waitForFunction(() => /Klaus Kastelmann/.test(document.querySelector('#editor-form h3')?.textContent)
       && /Taktik/.test(document.getElementById('editor-form').textContent), null, { timeout: 5000 }).then(() => true, () => false), (await p.textContent('#editor-form')).slice(0, 60));
     await p.evaluate(async () => { const m = await import('/i18n.js'); await m.setLanguage('en', { keep: false }); });
-    await p.waitForFunction(() => document.querySelector('#editor-form [data-attr]') && /Tactical/.test(document.getElementById('editor-form').textContent));
-    const klaus = await p.$$eval('#editor-form [data-attr]', (v) => Object.fromEntries(v.map((x) => [x.dataset.attr, x.value])));
+    await p.waitForFunction(() => document.querySelector('#editor-form [data-cf="Motivating"]') && /Tactical/.test(document.getElementById('editor-form').textContent));
+    const klaus = await p.$$eval('#editor-form .ed-attrs:not(:last-child) [data-cf]', (v) => Object.fromEntries(v.map((x) => [x.dataset.cf, x.value])));
     check('Managers: the twelve attributes, Adaptability and Determination from the staff row, a relative one rated',
       Object.keys(klaus).length === 12 && klaus.Adaptability === '12' && klaus.Determination === '14' && klaus['Tactical Knowledge'] === '20', JSON.stringify(klaus));
     check('Managers: the search and the Players list are hidden', !(await p.isVisible('#editor-search')) && !(await p.isVisible('#editor-results')));
@@ -528,29 +528,34 @@ try {
     await p.waitForTimeout(300);
     check('Managers: a search finds any manager', (await p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent))).join() === 'Mike Penzin');
     await p.click('#managers-results [data-mgr]');
-    await p.waitForSelector('#editor-form [data-attr="Motivating"]');
-    check('Managers: his details and personality below the attributes, no player fields', await p.locator('#editor-form [data-f="m:nation"]').count() === 1
-      && await p.locator('#editor-form [data-f="p:Ambition"]').count() === 1 && await p.locator('#editor-form [data-f="m:morale"]').count() === 0);
-    await p.fill('#editor-form [data-attr="Motivating"]', '7');
-    await p.locator('#editor-form [data-attr="Motivating"]').dispatchEvent('change');
-    await p.fill('#editor-form [data-hid="Attacking"]', '18');
-    await p.locator('#editor-form [data-hid="Attacking"]').dispatchEvent('change');
-    await p.selectOption('#editor-form [data-mf="formation"]', '6');
+    await p.waitForSelector('#editor-form [data-cf="Motivating"]');
+    const his = async (tab) => { const b = `#editor-form [data-form-tab="${tab}"]`; await p.click(b); await p.waitForSelector(`${b}[aria-selected="true"]`); };
+    await his('details');
+    const noPlayer = await p.locator('#editor-form [data-cf="nation"]').count() === 1 && await p.locator('#editor-form [data-cf="value"], #editor-form .ticks').count() === 0;
+    await his('personality');
+    check('Managers: his details and personality in tabs of their own, no player fields', noPlayer && await p.locator('#editor-form [data-cf="Ambition"]').count() === 1
+      && await p.locator('#editor-form [data-cf="Adaptability"]').count() === 0);
+    await his('attributes');
+    await p.fill('#editor-form [data-cf="Motivating"]', '7');
+    await p.locator('#editor-form [data-cf="Motivating"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="Attacking"]', '18');
+    await p.locator('#editor-form [data-cf="Attacking"]').dispatchEvent('change');
+    await p.selectOption('#editor-form [data-cf="formation"]', '6');
     // A human manager's name (savedit.js writeManagerName): his own name rows; a blank one is refused.
-    const mn = (k) => p.inputValue(`#editor-form [data-mn="${k}"]`);
+    const mn = (k) => p.inputValue(`#editor-form [data-cf="${k}"]`);
     check('Managers: a human manager\'s name, first name and surname', (await mn('first')) === 'Mike' && (await mn('second')) === 'Penzin', `${await mn('first')} ${await mn('second')}`);
-    await p.fill('#editor-form [data-mn="second"]', '  ');
-    await p.locator('#editor-form [data-mn="second"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="second"]', '  ');
+    await p.locator('#editor-form [data-cf="second"]').dispatchEvent('change');
     check('Managers: a blank surname is refused, the name as it was', (await mn('second')) === 'Penzin' && /first name and a surname/.test(await p.textContent('#editor-note')),
       await p.textContent('#editor-note'));
-    await p.fill('#editor-form [data-mn="first"]', 'Jamie');
-    await p.locator('#editor-form [data-mn="first"]').dispatchEvent('change');
-    await p.fill('#editor-form [data-mn="second"]', 'Example');
-    await p.locator('#editor-form [data-mn="second"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="first"]', 'Jamie');
+    await p.locator('#editor-form [data-cf="first"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="second"]', 'Example');
+    await p.locator('#editor-form [data-cf="second"]').dispatchEvent('change');
     check('Managers: renamed, the heading and his row say so', (await p.textContent('#editor-form h3')).trim() === 'Jamie Example'
       && (await p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent))).join() === 'Jamie Example', await p.textContent('#editor-form h3'));
     await p.click('#managers-results [data-mgr]');
-    await p.waitForSelector('#editor-form [data-mn="first"]');
+    await p.waitForSelector('#editor-form [data-cf="first"]');
     check('Managers: opened again, the new name', (await mn('first')) === 'Jamie' && (await mn('second')) === 'Example');
     // The staff search follows the rename at once, the save not read again (owner's review, 8 December 2026).
     const staffFound = async (text) => { await p.fill('#managers-search', text); return p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent)); };
@@ -581,8 +586,8 @@ try {
     await free.click('#editor-tabs [data-pane="managers"]');
     await free.waitForSelector('#editor-managers', { state: 'visible' });
     await free.waitForTimeout(400);
-    check('Managers, a free player: no values, no name field, the Membership invitation', await free.locator('#editor-managers [data-attr]').count() === 0
-      && await free.locator('[data-mn]').count() === 0
+    check('Managers, a free player: no values, no name field, the Membership invitation', await free.locator('#editor [data-cf]').count() === 0
+      && await free.locator('[data-cf="first"]').count() === 0
       && await free.locator('#managers-invite').count() === 1);
     await c2.close();
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
@@ -591,7 +596,7 @@ try {
     await early.click('#editor-tabs [data-pane="managers"]');
     await early.waitForTimeout(600);
     check('Managers, early for a member who is no Club Legend: the locked line, no values', await early.locator('#editor-managers .early-locked').count() === 1
-      && await early.locator('#editor-managers [data-attr]').count() === 0 && await early.locator('[data-mn]').count() === 0);
+      && await early.locator('#editor [data-cf]').count() === 0 && await early.locator('[data-cf="first"]').count() === 0);
     await c3.close();
   }
   // ---- Nationality (savedit.js nationNames, search; scout.js nation): in the Players list and in the Scout ----

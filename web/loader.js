@@ -2608,7 +2608,6 @@ function runEngine(files, info) {
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
         leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
-        managerAccess: () => featureAccess('manager-attributes'),
         playerAccess: () => featureAccess('player-details'),
         ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
         coloursAccess: () => featureAccess('attribute-colours'),

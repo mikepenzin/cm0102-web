@@ -7,11 +7,11 @@
 // What is open, its changes and the writing are hub.js's; this file draws them. A tab whose button has data-screen is an
 // Angular screen of that name (web/app/src/hub/), in its panel, for as long as the tab is shown and the file is open.
 import { openModal } from './modal.js';
-import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, managerAttributes, managerName as ownManagerName, nonPlayers, writeManagerAttributes, writeManagerName } from './savedit.js';
+import { ATTRIBUTES, PERSONALITY, POSITIONS } from './savedit.js';
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES } from './dataset.js';
 import { listSaves, readBytes } from './saves.js';
-import { fold, playerName, reason } from './hub.js';
-import { GROUPS, attributeNames, band, groupNames, positionNames } from './playerwords.js';
+import { playerName, reason } from './hub.js';
+import { GROUPS, attributeNames, band, clubGrievances, grievances, groupNames, personalityNames, positionNames, statusNames } from './playerwords.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
@@ -48,7 +48,7 @@ export function dataSetNameProblem(name, taken) {
 export function mountEditor({ openDatabases = null, opensAlone = () => false, backToGame = null, hub, screens = null, FS, sync, log, dir, onActivity = () => {}, gameData = '/game/Data', onSetChange = () => {}, review = null,
   access = () => 'full', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  nationAccess = () => ({ state: 'open', locked: '', badge: '' }),
   leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
@@ -191,8 +191,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     nationsOf = leaguesOf = null;
     form.onchange = form.oninput = form.onclick = null;
     form.innerHTML = '';
-    managersBox.onclick = null; managersBox.innerHTML = '';
-    setCurrent(null); staffShown = null;
+    setCurrent(null);
   }
   function showHome() {
     onActivity(null);
@@ -307,7 +306,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // The list of the tab shown.
   const redrawList = () => {
     if (!hub.model || screenOf(pane)) return;
-    ({ players: results, managers: drawManagers, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
+    ({ players: results, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
   };
   // The list, and the panel of a tab that has its own.
   const drawPane = () => (pane === 'ownclub' ? ownClub.draw() : pane === 'ownplayer' ? ownPlayer.draw() : redrawList());
@@ -323,14 +322,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const playerBox = $('editor-ownplayer');
   const ownPlayer = mountOwnPlayer({ box: playerBox, form, body, model: () => (hub.kind === 'set' ? hub.model : null), access: ownClubAccess,
     showNew: () => show(null), showPlayer: (row) => show(row), invite, joining });
-  let staffShown = null, typedStaff = '', staffJob = '';
   const money = (n) => amountText(n, language());
   // A box's number; a money box's as parseAmount reads it (a Swedish or Norwegian minus sign stays a sign).
   const toNum = (i) => (i.dataset.money !== undefined ? parseAmount(i.value) : Number(i.value));
   // Focused: the plain digits, all selected, so what is typed replaces them (the caret is not left after a changed value).
   form.addEventListener('focusin', (e) => { const i = e.target; if (i.dataset?.money !== undefined) { i.value = String(toNum(i)); i.select(); } });
   form.addEventListener('focusout', (e) => { const i = e.target; if (i.dataset?.money !== undefined && i.value.trim() !== '' && Number.isFinite(toNum(i))) i.value = money(toNum(i)); });
-  // The right-hand panel with a manager's details (the Managers tab): on a phone the panel alone,
+  // The right-hand panel with something that is no player's form: on a phone the panel alone,
   // its link back to the list.
   function detailPanel(html) {
     form.onchange = null; form.oninput = null;      // not the player form's any more
@@ -345,138 +343,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     picks = hub.offers(kind, text);
     $('club-picks').innerHTML = [...picks.keys()].map((l) => `<option value="${esc(l)}">`).join('');
   }
-
-  // ---- Managers (savedit.js managerAttributes; docs/research/2026-11-26-manager-attributes.md): each human manager of a
-  // saved game with the twelve attributes the game keeps (hidden for the human managers): a member's, as the Scout's
-  // potential; features.js 'manager-attributes', Club Legends first. Read only. ----
-  const managersBox = $('editor-managers');
-  const MGR_GROUPS = ['Coaching', 'Mental', 'Knowledge'];
-  // The names as the game's 0x543b10 gives them, each a text of its own (the tables find them here).
-  const staffJobNames = () => [t('Unemployed'), t('Chairman'), t('Managing Director'), t('General Manager'), t('Director of Football'), t('Manager'),
-    t('Assistant Manager'), t('Reserve Manager'), t('Coach'), t('Scout'), t('Physio'), t('Player'), t('Player/Manager'), t('Player/Assistant Manager'),
-    '', t('Player/Coach'), t('Retired Player'), t('Media Pundit')];
-  const mgrNames = () => ({ Adaptability: t('Adaptability'), 'Coaching Goalkeepers': t('Coaching Goalkeepers'),
-    'Coaching Outfield Players': t('Coaching Outfield Players'), Determination: t('Determination'),
-    'Judging Player Ability': t('Judging Player Ability'), 'Judging Player Potential': t('Judging Player Potential'),
-    'Level of Discipline': t('Level of Discipline'), 'Man Management': t('Man Management'), Motivating: t('Motivating'),
-    Physiotherapy: t('Physiotherapy'), 'Tactical Knowledge': t('Tactical Knowledge'), 'Working With Youngsters': t('Working With Youngsters'),
-    Coaching: t('Coaching'), Mental: t('Mental'), Knowledge: t('Knowledge'), Style: t('Playing style'), Chairman: t('As a chairman'),
-    Attacking: t('Attacking'), Directness: t('Directness'), 'Free Roles': t('Free Roles'), Marking: t('Marking'), Offsides: t('Offsides'),
-    Pressing: t('Pressing'), 'Coaching Technique': t('Coaching Technique'), Business: t('Business'), Interference: t('Interference'),
-    Patience: t('Patience'), Resources: t('Resources') });
-  async function drawManagers() {
-    if (hub.kind !== 'save' || !hub.model) return;
-    const access_ = managerAccess();
-    if (access_.state === 'locked') { managersBox.innerHTML = access_.locked; return; }
-    if (access() !== 'full') {
-      managersBox.innerHTML = `<p class="small">${esc(t('A member sees the attributes of the save\'s human managers here: coaching, judging players, motivating and the rest, which the game keeps hidden.'))}</p>
-        <p><button type="button" id="managers-invite" class="primary">${esc(t('Become a member'))}</button></p>`;
-      $('managers-invite').onclick = () => invite();
-      return;
-    }
-    managersBox.innerHTML = `<p class="small">${esc(t('Reading the managers of this save…'))}</p>`;
-    const m = hub.model;
-    await hub.readLists();
-    try { await m.file.load(['nonplayer.dat']); } catch { /* none: no values */ }
-    if (hub.model !== m || pane !== 'managers') return;
-    if (!m.file.has('nonplayer.dat')) { managersBox.innerHTML = `<p class="small">${esc(t('This save has no human manager whose attributes it keeps.'))}</p>`; return; }
-    // The save's human managers first; a search, or a job, finds any member of staff (nonPlayers): with a job and no
-    // name, that job's staff best first (current ability), as a scout is chosen.
-    const humans = (hub.lists?.managers ?? []).filter((p) => managerAttributes(m, p.id));
-    const jn = staffJobNames(), all = nonPlayers(m);
-    const jobs = [...new Set(all.map((p) => p.job))].filter((k) => STAFF_JOBS[k]).sort((a, b) => a - b);
-    managersBox.innerHTML = `<p class="small">${esc(t('The attributes the game keeps for each member of staff of this save, as it rates them (1 to 20): managers, coaches, scouts, physios, chairmen. The game does not show them for your own manager. A change is saved with the game file.'))}${access_.badge}</p>
-      <input id="managers-search" type="search" placeholder="${esc(t('Search staff by name or club'))}" aria-label="${esc(t('Search staff by name or club'))}" autocomplete="off" spellcheck="false">
-      <label class="small staff-job">${esc(t('Job'))} <select id="managers-job"><option value="">${esc(t('Any job'))}</option>${jobs.map((k) => `<option value="${k}">${esc(jn[k])}</option>`).join('')}</select></label>
-      <div id="managers-results"></div>`;
-    const out = $('managers-results');
-    const rowsHtml = (list) => list.map((p) => `<button type="button" class="ed-row${hub.isChanged(`mgr:${p.id}`) ? ' edited' : ''}" data-mgr="${p.id}"><b data-raw>${esc(p.name)}</b><span>${[p.club ? `<i data-raw>${esc(p.club)}</i>` : '', p.job !== undefined && jn[p.job] ? esc(jn[p.job]) : ''].filter(Boolean).join(' · ')}</span></button>`).join('');
-    const listFor = (text) => {
-      const words = fold(text).split(/\s+/).filter(Boolean), job = $('managers-job').value;
-      if (!words.length && job === '') { out.innerHTML = humans.length ? rowsHtml(humans) : ''; return; }
-      let hit = all.filter((p) => (job === '' || p.job === Number(job)) && words.every((w) => p.key.includes(w) || fold(p.club).includes(w)));
-      if (!words.length) hit = [...hit].sort((a, b) => b.ca - a.ca);
-      out.innerHTML = hit.length ? rowsHtml(hit.slice(0, 60)) : `<p class="small">${esc(t('No member of staff found.'))}</p>`;
-    };
-    // Drawn again (the account checked, the language): the search and the job chosen stay.
-    $('managers-search').value = typedStaff; $('managers-job').value = staffJob;
-    $('managers-job').onchange = () => { staffJob = $('managers-job').value; listFor($('managers-search').value); };
-    $('managers-search').oninput = (e) => { typedStaff = e.target.value; listFor(e.target.value); };
-    listFor(typedStaff);
-    managersBox.onclick = (e) => { const b = e.target.closest('[data-mgr]'); if (b) showManager(Number(b.dataset.mgr), b.querySelector('b').textContent); };
-  }
-  // A manager's ability and attributes in the right-hand panel, editable as a player's: a change is written at once
-  // (writeManagerAttributes) and counts as a change of the save.
-  function showManager(id, name) {
-    const { model } = hub;
-    needMore(() => { if (managersBox.querySelector(`[data-mgr="${id}"].on`)) showManager(id, name); });
-    const nm = mgrNames(), a = managerAttributes(model, id);
-    if (!a) return;
-    setCurrent(null); staffShown = { id, name };
-    for (const b of managersBox.querySelectorAll('[data-mgr]')) b.classList.toggle('on', Number(b.dataset.mgr) === id);
-    const box = (key, value, min, max, label, attr = '') => `<label><span>${esc(label)}</span><input type="number" inputmode="numeric" min="${min}" max="${max}" ${attr} value="${value}"${max === 20 ? ` data-band="${band(value)}"` : ''}></label>`;
-    const more = moreHtml(model.readMore(id), ['Adaptability']);
-    // A human manager's name (savedit.js writeManagerName): his own name rows, as the game's Enter Name writes them.
-    const own = ownManagerName(model, id);
-    const nameHtml = own ? `<section><h4>${esc(t('Name'))}</h4><div class="ed-grid">
-        <label class="big"><span>${esc(t('First name'))}</span><input type="text" data-mn="first" maxlength="25" autocomplete="off" spellcheck="false" value="${esc(own.first)}"></label>
-        <label class="big"><span>${esc(t('Surname'))}</span><input type="text" data-mn="second" maxlength="25" autocomplete="off" spellcheck="false" value="${esc(own.second)}"></label></div>
-        <p class="small">${esc(t('Your manager\'s name in this save, as the game shows it everywhere, old news too.'))}</p></section>` : '';
-    detailPanel(`<div class="ed-title"><button class="link ed-back" type="button">${esc(t('← Staff'))}</button><div class="ed-name"><h3 data-raw>${esc(name)}</h3></div></div>
-      ${tabsHtml('staff', [['attributes', t('Attributes'), `${nameHtml}<section><h4>${esc(t('Ability'))}</h4><div class="ed-grid">${box('ca', a.ca, 1, 200, t('Current ability'), 'data-mf="ca"')}${box('pa', a.pa, 1, 200, t('Potential ability'), 'data-mf="pa"')}
-        ${['homeRep', 'currentRep', 'worldRep'].map((k, n) => box(k, a[k], 0, 10000, [t('Home reputation'), t('Current reputation'), t('World reputation')][n], `data-mf="${k}"`).replace('<label>', '<label class="big">')).join('')}
-        <label class="choice"><span>${esc(t('Preferred formation'))}</span><select data-mf="formation">${[t('None'), ...FORMATIONS].map((l, k) => `<option value="${k}"${k === a.formation ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div></section>
-      ${coloursHtml()}<div class="ed-attrs">${MGR_GROUPS.map((g) => `<section><h4>${esc(nm[g])}</h4><div class="ed-grid">${a.attrs.filter((y) => y.group === g)
-        .map((y) => box(y.name, y.value, 1, 20, nm[y.name], `data-attr="${esc(y.name)}"`)).join('')}</div></section>`).join('')}</div>
-      <div class="ed-attrs">${['Style', 'Chairman'].map((g) => `<section><h4>${esc(nm[g])} <span class="small">${esc(t('the game does not show these'))}</span></h4><div class="ed-grid">${a.hidden
-        .filter((y) => y.group === g).map((y) => box(y.name, y.value, 1, 20, nm[y.name], `data-hid="${esc(y.name)}"`)).join('')}</div></section>`).join('')}</div>`],
-        ['details', t('Details'), more.details], ['personality', t('Personality'), more.personality + more.preferences],
-        ['contract', t('Contract'), more.contract], ['unhappiness', t('Unhappiness'), more.unhappiness]])}`);
-    form.oninput = (e) => { const i = e.target.closest('[data-kind]'); if (i && !picks.has(i.value.trim())) offer(i.dataset.kind, i.value); };
-    form.onchange = (e) => {
-      if (e.target.closest('[data-mn]')) {              // a human manager's name (writeManagerName)
-        const val = (k) => form.querySelector(`[data-mn="${k}"]`).value;
-        try { writeManagerName(model, id, { first: val('first'), second: val('second') }); } catch (err) {
-          const now = ownManagerName(model, id);
-          for (const k of ['first', 'second']) form.querySelector(`[data-mn="${k}"]`).value = now[k];
-          say(() => t('{name} was not changed: {why}', { name, why: reason(err) }), true);
-          return;
-        }
-        const now = ownManagerName(model, id), was = name;
-        name = `${now.first} ${now.second}`;
-        for (const k of ['first', 'second']) form.querySelector(`[data-mn="${k}"]`).value = now[k];
-        const h = form.querySelector('.ed-name h3'); if (h) h.textContent = name;
-        for (const m of hub.lists?.managers ?? []) if (m.id === id) m.name = name;
-        staffShown = { id, name };
-        const row = managersBox.querySelector(`[data-mgr="${id}"] b`); if (row) row.textContent = name;
-        hub.change(`mgr:${id}`);
-        say(() => t('{was} is now {name}. Save the game file to keep the change.', { was, name }));
-        return;
-      }
-      if (e.target.closest('[data-f]')) {               // details, personality, contract (savedit.js writeMore)
-        try { model.writeMore(id, moreOf(model.readMore(id))); } catch (err) { say(() => t('{name} was not changed: {why}', { name, why: reason(err) }), true); return; }
-        hub.change(`mgr:${id}`);
-        say(() => t('{name} changed. Save the game file to keep the changes.', { name }));
-        return;
-      }
-      if (!e.target.matches('[data-mf], [data-attr], [data-hid]')) return;
-      const values = Object.fromEntries([...form.querySelectorAll('[data-attr]')].map((i) => [i.dataset.attr, Number(i.value)]));
-      const hidden = Object.fromEntries([...form.querySelectorAll('[data-hid]')].map((i) => [i.dataset.hid, Number(i.value)]));
-      const mf = (k) => form.querySelector(`[data-mf="${k}"]`).value;
-      try {
-        writeManagerAttributes(model, id, { ca: mf('ca'), pa: mf('pa'), values, hidden, homeRep: Number(mf('homeRep')), currentRep: Number(mf('currentRep')),
-          worldRep: Number(mf('worldRep')), formation: Number(mf('formation')) });
-      } catch (err) { say(() => t('{name} was not changed: {why}', { name, why: reason(err) }), true); return; }
-      const now = managerAttributes(model, id);
-      for (const y of now.attrs) { const i = form.querySelector(`[data-attr="${CSS.escape(y.name)}"]`); if (i) { i.value = y.value; i.dataset.band = band(y.value); } }
-      form.querySelector('[data-mf="ca"]').value = now.ca; form.querySelector('[data-mf="pa"]').value = now.pa;
-      for (const k of ['homeRep', 'currentRep', 'worldRep']) form.querySelector(`[data-mf="${k}"]`).value = now[k];
-      for (const y of now.hidden) { const i = form.querySelector(`[data-hid="${CSS.escape(y.name)}"]`); if (i) { i.value = y.value; i.dataset.band = band(y.value); } }
-      hub.change(`mgr:${id}`);
-      say(() => t('{name} changed. Save the game file to keep the changes.', { name }));
-    };
-  }
-
 
   // The Nationality list (features.js 'nationality'): the nations of the open save's or data set's players, built once
   // for each; hidden while the feature is early and the player is no Club Legend. Its names are the data's own.
@@ -534,12 +400,12 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   function closeScreen() { if (screenOn) screens.close(screenOn); screenOn = null; }
   function setPane(which, show = true) {
     closeScreen();
-    // Another tab: the right-hand panel is emptied (the player, manager or club of the tab left is not shown under
+    // Another tab: the right-hand panel is emptied (what the tab left showed is not shown under
     // another), and on a phone the list shows.
     if (which !== pane) {
       form.onchange = null; form.oninput = null;
       form.innerHTML = '';
-      setCurrent(null); staffShown = null; typedStaff = ''; staffJob = '';
+      setCurrent(null);
       body.classList.remove('detail');
     }
     pane = which;
@@ -569,45 +435,20 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // What else a saved game keeps of a player, as the GK Save Game Editor shows it (savedit.js readMore;
   // docs/research/2026-11-26-player-editor-fields.md): details, reputation and morale, personality, contract.
-  const STATUS_NAMES = () => [t('Undefined'), t('Key player'), t('First team'), t('Rotation'), t('Backup'), t('Hot prospect'), t('Youngster'), t('Not needed')];
-  const personalityNames = () => ({ Adaptability: t('Adaptability'), Ambition: t('Ambition'), Loyalty: t('Loyalty'), Pressure: t('Pressure'),
-    Professionalism: t('Professionalism'), Sportsmanship: t('Sportsmanship'), Temperament: t('Temperament') });
   const tick = (key, on, label, off = false) => `<label><input type="checkbox" data-f="${esc(key)}"${on ? ' checked' : ''}${off ? ' disabled' : ''} data-was="${on}"><span>${esc(label)}</span></label>`;
   const big = (key, value, max, label) => num(key, value, 0, max, label).replace('<label>', '<label class="big">');
   // Money: shown with the language's separators (59,516,431), plain digits while it is typed in (moneyFocus); read
   // with toNum, which takes the separators away.
   const cash = (key, value, label, attr = `data-f="${esc(key)}"`) => `<label class="big"><span>${esc(label)}</span><input type="text" inputmode="numeric" data-money ${attr} value="${money(value)}" data-was="${money(value)}" autocomplete="off"></label>`;
-  // The grievances of a contract (+0x45) and about the club (+0x40), bit by bit, as GK's Unhappiness tabs list them
-  // (docs/research/2026-11-26-condition-retirement-fields.md); a bit not listed is kept as it is.
-  const GRIEVANCES = () => [[0x1, t('Wants to move to a bigger club')], [0x2, t('Would like to negotiate a new contract')],
-    [0x4, t('Feels he should be a first team regular')], [0x8, t('Unhappy with his manager')], [0x10, t('Wants first team football')],
-    [0x20, t('Finding it hard to adjust, or feels he needs to move on')], [0x40, t('Has personal problems')],
-    [0x80, t('Frustrated at not being allowed to move clubs')], [0x100, t('Wants a new challenge')], [0x200, t('Feels he has been treated unfairly')],
-    [0x400, t('Unhappy at the treatment of a teammate')], [0x800, t('Dislikes a teammate')], [0x1000, t('Dislikes the club\'s assistant manager')],
-    [0x2000, t('Dislikes the manager, or doubts his ability')], [0x4000, t('Feels he deserves a more important role')], [0x8000, t('Unhappy with training')],
-    [0x10000, t('Wants to leave the club')], [0x20000, t('Is homesick')], [0x40000, t('Has vented his feelings publicly')],
-    [0x80000, t('Feels he has no support from his manager')], [0x100000, t('Worried about his future, or jaded')],
-    [0x200000, t('Unhappy about a teammate\'s remarks')], [0x400000, t('Upset by the financial upheaval')],
-    [0x800000, t('Feels the manager is blocking his move')], [0x1000000, t('Feels he deserves to be paid more')],
-    [0x2000000, t('Wants to play in another position')], [0x4000000, t('Unhappy at being substituted')],
-    [0x8000000, t('Can no longer trust his manager')], [0x10000000, t('Not convinced the new manager can turn the club around')],
-    [0x20000000, t('Unhappy at the sale of a teammate')], [0x40000000, t('Disappointed the club sold a promising youngster')]];
-  const CLUB_GRIEVANCES = () => [[0x1, t('Irritated by a disliked member of staff')], [0x2, t('Worried at the lack of managerial discipline')],
-    [0x4, t('Dismayed at the lack of harmony at the club')], [0x8, t('Thinks the club\'s valuation of him is unrealistic')],
-    [0x10, t('Thinks the club should be topping the table')], [0x20, t('Feels the referees are victimising him')],
-    [0x40, t('Feels his best position is another')], [0x80, t('Feels the manager doesn\'t listen to his players')],
-    [0x100, t('Thinks players should play in their strongest positions')], [0x200, t('Feels there is too much competition for a place')],
-    [0x400, t('Believes the club needs more squad depth')], [0x800, t('Worried the club is signing a replacement')],
-    [0x1000, t('Thinks the manager should accept his style of play')], [0x80000000, t('Unhappy the club signed another player for his position')]];
   const bits = (list, value, prefix) => `<div class="ticks long">${list.map(([bit, label]) => `<label><input type="checkbox" data-f="${prefix}:${bit >>> 0}"${(value & bit) ? ' checked' : ''} data-was="${(value & bit) !== 0}"><span>${esc(label)}</span></label>`).join('')}</div>`;
   const CONTRACT_KEYS = ['wage', 'number', 'status', 'goalBonus', 'assistBonus', 'cleanSheetBonus', 'fee', 'nonPromotion', 'minFee', 'nonPlaying',
     'relegation', 'managerJob', 'listed', 'listedByRequest', 'loanListed', 'nonPromotionActive', 'nonPlayingActive', 'relegationActive', 'bosman',
     'playedInRow', 'missedInRow'];
-  // skip: personality names shown elsewhere (a manager's Adaptability is among his attributes).
-  // What else a saved game keeps of a player or staff member, by the form's tabs (savedit.js readMore; GK's tabs):
+  // What else a saved game keeps of a player, by the form's tabs (savedit.js readMore; GK's tabs; a member of staff's:
+  // web/app/src/hub/more.ts):
   // { details, condition, reputation, preferences, personality, contract, unhappiness, loan } (html, '' for none).
   // Each group: its number and choice fields in an .ed-grid, its ticks apart in .ticks (the one form system).
-  function moreHtml(m, skip = []) {
+  function moreHtml(m) {
     const badge = playerAccess().badge;
     const ns = [...hub.model.nations].sort((a, b) => a[1].localeCompare(b[1]));
     const pn = personalityNames(), c = m.contract;
@@ -636,11 +477,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
             return `<input type="text" list="club-picks" data-f="pref:${k}:${n}" data-kind="${kind}" data-id="${x}" value="${esc(l)}" data-was="${esc(l)}" placeholder="${esc(t('None'))}" autocomplete="off" spellcheck="false" data-raw>`;
           }).join('')}</div>`).join('')}</div></section>` : '',
       personality: `<section><h4>${esc(t('Personality'))} <span class="small">${esc(t('the game does not show these'))}</span></h4><div class="ed-grid">
-        ${PERSONALITY.filter(([n]) => !skip.includes(n)).map(([n]) => num(`p:${n}`, m.personality[n], 1, 20, pn[n])).join('')}</div></section>`,
+        ${PERSONALITY.map(([n]) => num(`p:${n}`, m.personality[n], 1, 20, pn[n])).join('')}</div></section>`,
       contract: c ? `<section><h4>${esc(t('Contract'))}</h4><div class="ed-grid">
         ${cash('c:wage', c.wage, t('Wage a week'))}${num('c:number', c.number, 0, 50, t('Squad number'))}
         ${when('c:start', c.start, t('Contract starts'), '1960-01-01')}${when('c:end', c.end, t('Contract ends'), '1990-01-01')}
-        ${select('c:status', c.status, STATUS_NAMES().map((l, k) => [k, l]), t('Squad status'))}
+        ${select('c:status', c.status, statusNames().map((l, k) => [k, l]), t('Squad status'))}
         ${num('c:playedInRow', c.playedInRow, 0, 100, t('Played in a row'))}${num('c:missedInRow', c.missedInRow, 0, 100, t('Missed in a row'))}</div>
         <h5>${esc(t('Bonuses and release fee'))}</h5><div class="ed-grid">
         ${cash('c:goalBonus', c.goalBonus, t('Goal bonus'))}${cash('c:assistBonus', c.assistBonus, t('Assist bonus'))}
@@ -654,18 +495,18 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
         ${tick('c:listed', c.listed, t('Transfer listed by club'))}${tick('c:listedByRequest', c.listedByRequest, t('Transfer listed by request'))}
         ${tick('c:loanListed', c.loanListed, t('Listed for loan'))}${tick('c:bosman', c.bosman, t('Leaving on a Bosman'))}</div>
         <p class="small">${esc(t('A bonus of 0 is none. The game moves morale, reputations, value and squad numbers itself as the season goes on.'))}</p></section>` : '',
-      unhappiness: c ? `<section><h4>${esc(t('Unhappiness'))}</h4>${bits(GRIEVANCES(), c.grievances, 'g')}</section>
-        <section><h4>${esc(t('Unhappy with the club'))}</h4>${bits(CLUB_GRIEVANCES(), c.clubGrievances, 'cg')}
+      unhappiness: c ? `<section><h4>${esc(t('Unhappiness'))}</h4>${bits(grievances(), c.grievances, 'g')}</section>
+        <section><h4>${esc(t('Unhappy with the club'))}</h4>${bits(clubGrievances(), c.clubGrievances, 'cg')}
         <p class="small">${esc(t('Clearing a grievance does not withdraw a transfer request he has already made.'))}</p></section>` : '',
       loan: m.loan ? `<section><h4>${esc(t('Loan'))} <span class="small" data-raw>${esc(m.loan.club)}</span></h4><div class="ed-grid">
-        ${cash('l:wage', m.loan.wage, t('Weekly wage contribution'))}${select('l:status', m.loan.status, STATUS_NAMES().map((l, k) => [k, l]), t('Squad status'))}
+        ${cash('l:wage', m.loan.wage, t('Weekly wage contribution'))}${select('l:status', m.loan.status, statusNames().map((l, k) => [k, l]), t('Squad status'))}
         ${when('l:start', m.loan.start, t('Loan starts'), '1960-01-01')}${when('l:end', m.loan.end, t('Loan ends'), '1960-01-01')}</div>
         <div class="ticks">${tick('l:cup', m.loan.cup, t('Can play in cup matches'))}${tick('l:againstParent', m.loan.againstParent, t('Can play against his parent club'))}</div></section>` : '',
     };
   }
-  // A form in tabs, as GK's (players and staff): tabs [[key, label, html]] (an empty html: no such tab); the tab
-  // chosen last is kept from one player (or member of staff) to the next. One tab: no tab bar.
-  const formTabs = { player: 'details', staff: 'attributes' };
+  // A form in tabs, as GK's: tabs [[key, label, html]] (an empty html: no such tab); the tab chosen last is kept from
+  // one player to the next. One tab: no tab bar.
+  const formTabs = { player: 'details' };
   function tabsHtml(kind_, tabs) {
     const shown = tabs.filter(([, , h]) => h && h.trim());
     if (shown.length < 2) return shown.map(([, , h]) => h).join('');
@@ -713,7 +554,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       for (const k of ['start', 'end']) { const d = el(`l:${k}`) && fromIso(el(`l:${k}`).value); if (d) out.loan[k] = d; }
     }
     if (out.contract) {
-      for (const [k, list] of [['grievances', GRIEVANCES()], ['clubGrievances', CLUB_GRIEVANCES()]]) {
+      for (const [k, list] of [['grievances', grievances()], ['clubGrievances', clubGrievances()]]) {
         const prefix = k === 'grievances' ? 'g' : 'cg';
         let v = m.contract[k];
         for (const [bit] of list) { const on = val(`${prefix}:${bit >>> 0}`); if (on !== undefined) v = on ? (v | bit) : (v & ~bit); }
@@ -725,7 +566,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     return out;
   }
 
-  // What the player and staff forms need beyond the list's tables, read when a form first opens (hub.more); then: the form
+  // What the player's form needs beyond the list's tables, read when a form first opens (hub.more); then: the form
   // shown again. false: it is there.
   function needMore(then) {
     if (hub.hasMore) return false;
@@ -953,7 +794,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   nationBox.onchange = () => { if (hub.model && pane === 'players') results(); };
   leagueBox.onchange = () => { if (!hub.model || pane !== 'players') return; drawClubChoices(); results(); };
   clubBox.onchange = () => { if (hub.model && pane === 'players') results(); };
-  for (const box of [leagueLocked, managersBox]) box.addEventListener('click', (e) => {     // the locked line (early.js)
+  leagueLocked.addEventListener('click', (e) => {     // the locked line (early.js)
     if (e.target.closest('[data-early-signin]')) invite();
     else if (e.target.closest('.early-join')) joining();
   });
@@ -1028,9 +869,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   });
   // The panel of the tab shown, and with it the tab's list. The values typed in a player's form and not taken yet stay.
   function formInWords() {
-    const detail = body.classList.contains('detail'), member = staffShown;
-    if (pane === 'managers') { drawManagers().then(() => { if (detail && member && staffShown === member) showManager(member.id, member.name); }); return; }
-    if (!detail) { redrawList(); return; }
+    if (!body.classList.contains('detail')) { redrawList(); return; }
     const typed = [...form.querySelectorAll('[data-f]')].map((i) => [i.dataset.f, i.value]);
     if (current !== null || pane === 'players') show(current); else if (pane === 'ownclub') ownClub.draw(); else ownPlayer.draw();
     for (const [k, v] of typed) {
@@ -1043,7 +882,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     openSave,
     openSet,
     // The account changed (account.js): the tab for the account as it is now.
-    redraw() { if (dialog.open && hub.model && !screenOf(pane)) drawPane(); },
+    redraw() { paintColours(); if (dialog.open && hub.model && !screenOf(pane)) drawPane(); },
     // A player's form, in the tab Players or beside the list of the tab shown: for a tab that names him (hub.showPlayer).
     showPlayer(row, { beside = false } = {}) { if (!hub.model) return; if (beside) { show(row); return; } const from = screenOf(pane) ? pane : null; if (pane !== 'players') setPane('players'); cameFrom = from && { pane: from, row }; show(row); },
     open() { openModal(dialog); say(''); showHome(); },

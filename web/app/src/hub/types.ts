@@ -30,6 +30,7 @@ export interface HubPart {
   managers(): Promise<HubManager[]>;           // the save's human managers; none for a data set
   manager(): number | null;                    // the one chosen, in the Scout too; null until managers() is there
   setManager(id: number): void;
+  managerRenamed(id: number, name: string): void;                // after writeManagerName: his name in the lists of managers
   listed(row: number): boolean;                // on the chosen manager's Short List
   toggleListed(row: number): void;             // on it or off it, and the line says so
   asked(row: number): boolean;                 // his club's scouts are to watch the player

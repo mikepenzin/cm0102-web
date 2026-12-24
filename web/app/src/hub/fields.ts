@@ -43,8 +43,9 @@ export class Shows {
     };
     if (el instanceof HTMLInputElement) {
       el.addEventListener('input', () => { typing = true; });
-      // A change with the focus still here is Enter's (the box that is left has none by then; the page's keys do not come here).
-      el.addEventListener('change', () => { typing = false; if (el === document.activeElement && el.type !== 'checkbox') el.select(); });
+      // A change with the focus still here is Enter's (the box that is left has none by then; the page's keys do not come here). But
+      // a date tells one at each digit that makes a date, also of the year 2 on the way to 2004: it is typed in until it is left.
+      el.addEventListener('change', () => { typing = el.type === 'date'; if (el === document.activeElement && el.type !== 'checkbox') el.select(); });
       el.addEventListener('blur', () => { typing = false; if (waits) draw(this.shows()); });
     }
     afterRenderEffect(() => {                              // after the choices of a select are there
@@ -114,6 +115,43 @@ export class HubTick {
   readonly disabled = input(false, { transform: booleanAttribute });
   readonly given = output<boolean>();
   protected on(e: Event): boolean { return (e.target as HTMLInputElement).checked; }
+}
+
+@Component({
+  selector: 'hub-text',
+  imports: [Shows],
+  styles: ':host { display: contents; }',
+  template: `<label class="big"><span>{{ label() }}</span><input type="text" autocomplete="off" spellcheck="false" [attr.data-cf]="field()" [maxLength]="max()" [shows]="value()" (change)="given.emit(text($event))"></label>`,
+})
+export class HubText {
+  readonly field = input.required<string>();
+  readonly label = input.required<string>();
+  readonly value = input.required<string>();
+  readonly max = input.required<number>();
+  readonly given = output<string>();
+  protected text(e: Event): string { return valueOf(e); }
+}
+
+export interface Day { year: number; month: number; day: number }
+
+@Component({
+  selector: 'hub-date',
+  imports: [Shows],
+  styles: ':host { display: contents; }',
+  template: `<label class="when"><span>{{ label() }}</span><input type="date" [attr.data-cf]="field()" [min]="min()" max="2060-12-31" [shows]="text()" (change)="day($event)"></label>`,
+})
+export class HubDate {
+  readonly field = input.required<string>();
+  readonly label = input.required<string>();
+  readonly value = input.required<Day | null>();
+  readonly min = input.required<string>();
+  readonly given = output<Day>();
+  protected readonly text = computed(() => { const d = this.value(); return d ? [d.year, d.month, d.day].map((n, i) => String(n).padStart(i ? 2 : 4, '0')).join('-') : ''; });
+  // No date, or one of a year the save cannot hold (savedit.js readDate): nothing is given.
+  protected day(e: Event): void {
+    const [year, month, day] = valueOf(e).split('-').map(Number);
+    if (year! > 1900 && year! < 10000) this.given.emit({ year: year!, month: month!, day: day! });
+  }
 }
 
 export type Choices = readonly (readonly [number, string])[];

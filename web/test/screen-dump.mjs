@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { FEATURES } from '../features.js';
 import { careerSave } from './career-fake.mjs';
 import { startDemoSite } from './demo-site.mjs';
-import { fakeSaveGame } from './fakes.mjs';
+import { fakeSaveGame, withPlayerManager } from './fakes.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), [window_, file] = args.filter((a) => !a.startsWith('--')), against = args.includes('--against'), only = args.find((a) => a.startsWith('--only='))?.slice(7) ?? '';
@@ -22,6 +22,7 @@ const args = process.argv.slice(2), [window_, file] = args.filter((a) => !a.star
 const button = (p, box, name, n = 0) => p.locator(box).getByRole('button', { name, exact: true }).nth(n).click();
 const tab = (p, box, name) => p.locator(box).getByRole('tab', { name, exact: true }).click();
 const choice = (p, box, name) => p.locator(box).getByLabel(name, { exact: true }).locator('visible=true').first();
+const list = (p, box, name) => p.locator(box).getByRole('combobox', { name, exact: true }).first();
 const typed = async (box, value) => { await box.fill(value); await box.press('Enter'); };
 const fromSaves = async (p, name, which) => {
   await p.click('#saves-open');
@@ -46,10 +47,10 @@ const WINDOWS = {
   hub: {
     box: '#editor', keys: ['shortlist', 'scout-request', 'nationality', 'league-club', 'manager-attributes', 'club-finances', 'own-club', 'player-details', 'attribute-colours', 'season-review',
       'value-for-money', 'scout-export', 'squad-planner', 'injuries-bans'],
-    saves: async () => ({ 'Hub 2001-07-29.sav': await fakeSaveGame(['Alessandro', 'Gianluigi', 'Pavel', 'Filippo'].map((first, i) =>
+    saves: async () => ({ 'Hub 2001-07-29.sav': await withPlayerManager(await fakeSaveGame(['Alessandro', 'Gianluigi', 'Pavel', 'Filippo'].map((first, i) =>
       ({ first, second: ['Del Piero', 'Buffon', 'Nedved', 'Inzaghi'][i], ca: 150 + i, pa: 190 - i, gk: i === 1 ? 20 : 1, born: [1975 + i, 1, 1], club: 0, fill: 10 + i })),
     { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Anna', second: 'Testa' }], contracts: true, prefs: true,
-      finance: { balance: 59516431, wageBill: 889495, topWage: 65497, thisYear: { 0x08: 19491130, 0x20: 33094379 }, lastYear: { 0x20: 51520409 } } }) }),
+      finance: { balance: 59516431, wageBill: 889495, topWage: 65497, thisYear: { 0x08: 19491130, 0x20: 33094379 }, lastYear: { 0x20: 51520409 } } }), 1, 1) }),
     steps: [
       ['opened from Saved games', (p) => fromSaves(p, 'Hub 2001-07-29.sav', 'edit')],
       ['a player', (p, box) => p.locator(box).getByRole('button', { name: /^Gianluigi Buffon/ }).first().click()],                     // on loan in the stand-in save: all six tabs
@@ -81,7 +82,37 @@ const WINDOWS = {
       ['Players, and the Scout again', async (p, box) => { await tab(p, box, 'Players'); await tab(p, box, 'Scout'); }],
       ['Staff', (p, box) => tab(p, box, 'Staff')],
       ['a manager', (p, box) => p.locator(box).getByRole('button', { name: /^Klaus Kastelmann/ }).first().click()],
+      ['his new surname', (p, box) => typed(p.locator(box).getByRole('textbox', { name: 'Surname', exact: true }), 'Example')],
+      ['no first name', (p, box) => typed(p.locator(box).getByRole('textbox', { name: 'First name', exact: true }), ' ')],
+      ...[['Motivating', '7'], ['Motivating', '25'], ['Current ability', '120'], ['Business', '18'], ['World reputation', '4321']].map(([name, value]) =>
+        [`${name} ${value}`, (p, box) => typed(p.locator(box).getByRole('spinbutton', { name, exact: true }), value)]),
+      ['a formation', (p, box) => list(p, box, 'Preferred formation').selectOption('4-4-2')],
+      ['red for the best', (p, box) => list(p, box, 'Colours').selectOption({ label: 'Red for the best' })],
+      ...['Details', 'Personality'].map((name) => [`the manager's tab ${name}`, (p, box) => tab(p, box, name)]),
       ['back to the staff', async (p, box, phone) => { if (phone) await button(p, box, '← Staff'); }],
+      ['a job', (p, box) => list(p, box, 'Job').selectOption('Player/Manager')],
+      ['nobody', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search staff by name or club' }).fill('zzz')],
+      ['a player/manager', async (p, box) => { await p.locator(box).getByRole('searchbox', { name: 'Search staff by name or club' }).fill('juv buff'); await p.locator(box).getByRole('button', { name: /^Gianluigi Buffon/ }).first().click(); }],
+      ['his details', (p, box) => tab(p, box, 'Details')],
+      ['his nationality', (p, box) => list(p, box, 'Nationality').selectOption('France')],
+      ['his caps', (p, box) => typed(p.locator(box).getByRole('spinbutton', { name: 'Caps', exact: true }), '77')],
+      ['his value', (p, box) => typed(p.locator(box).getByRole('textbox', { name: 'Transfer value', exact: true }), '1234567')],
+      ['not in the first team', (p, box) => p.locator(box).getByRole('checkbox', { name: 'Club first team squad', exact: true }).click()],
+      ['his personality', (p, box) => tab(p, box, 'Personality')],
+      ['his ambition', (p, box) => typed(p.locator(box).getByRole('spinbutton', { name: 'Ambition', exact: true }), '3')],
+      ['a disliked club that is none', (p, box) => typed(p.locator(box).getByPlaceholder('None').last(), 'zzz')],
+      ['his contract', (p, box) => tab(p, box, 'Contract')],
+      ['his wage', (p, box) => typed(p.locator(box).getByRole('textbox', { name: 'Wage a week', exact: true }), '12345')],
+      ['its end', (p, box) => p.locator(box).getByLabel('Contract ends', { exact: true }).fill('2005-06-30')],
+      ['his squad status', (p, box) => list(p, box, 'Squad status').selectOption('Backup')],
+      ['a clause', (p, box) => p.locator(box).getByRole('checkbox', { name: 'Relegation release clause', exact: true }).click()],
+      ['what he is unhappy about', (p, box) => tab(p, box, 'Unhappiness')],
+      ['one more', (p, box) => p.locator(box).getByRole('checkbox', { name: 'Is homesick', exact: true }).click()],
+      ['in German, he is open', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('de', { keep: false }))],
+      ['in English, he is open', (p) => p.evaluate(async () => (await import('/i18n.js')).setLanguage('en', { keep: false }))],
+      ['back to the staff again', async (p, box, phone) => { if (phone) await button(p, box, '← Staff'); }],
+      ['any job', async (p, box) => { await list(p, box, 'Job').selectOption(''); }],
+      ['Players, and Staff again', async (p, box) => { await tab(p, box, 'Players'); await tab(p, box, 'Staff'); }],
       ['Clubs', (p, box) => tab(p, box, 'Clubs')],
       ['Clubs, a search', (p, box) => p.locator(box).getByRole('searchbox', { name: 'Search a club' }).fill('Juv')],
       ['a club', (p, box) => p.locator(box).getByRole('button', { name: /Juventus/ }).first().click()],

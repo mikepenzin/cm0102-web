@@ -7,7 +7,7 @@
 // contents never stand under another file's name.
 //
 // on(fn) tells what changed: 'file' (another one is opened or none, or its reading ended), 'changes' (their number, or a
-// value written), 'managers' (the one chosen, his Short List, his scouts' requests), 'players' (one was written: the Scout has
+// value written), 'managers' (the one chosen, his name, his Short List, his scouts' requests), 'players' (one was written: the Scout has
 // him anew), 'player' (whose form shows) and 'said' (the line). It gives back the call that ends it.
 import { SaveGame, clubNationName, nonPlayers } from './savedit.js';
 import { DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
@@ -352,6 +352,8 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     readLists, get lists() { return lists ?? null; }, get listsRead() { return lists !== undefined; }, manager: () => manager, setManager, managerName,
     // The save's human managers: [{ id, name, club }], club its id or null.
     async managers() { const l = await readLists(); return l ? l.managers.map((x) => ({ id: x.id, name: x.name, club: l.clubOf(x.id) })) : []; },
+    // A human manager has another name (savedit.js writeManagerName): the lists of managers here follow.
+    managerRenamed(id, name) { const m = lists?.managers.find((x) => x.id === id); if (m) { m.name = name; tell('managers'); } },
     listed, toggleListed, asked, canAsk, toggleAsked,
 
     players, get index() { return index; }, playerWritten, more: readMore, get hasMore() { return kind !== 'save' || !model || Boolean(more?.now); },

@@ -504,7 +504,7 @@ try {
       for (const [pane, act] of [
         ['players', async () => { await p.click('#editor-results .ed-row'); await p.click('#editor-form [data-ftab="attributes"]'); await typed('[data-f="Pace"]', '3'); await p.click('#editor-reset'); }],
         ['clubs', async () => { await p.fill('#clubs-search', 'juv'); await p.click('#clubs-results [data-club]'); await typed('[data-cf="reputation"]', '4321'); }],
-        ['managers', async () => { await p.click('#editor-managers [data-mgr]'); await typed('[data-mf="ca"]', '77'); }],
+        ['managers', async () => { await p.click('#editor-managers [data-mgr]'); await typed('[data-cf="ca"]', '77'); }],
         ['managers', async () => { await p.waitForSelector('#editor-managers [data-mgr]'); }],
         ['scout', async () => { await p.waitForSelector('#editor-scout .ed-row'); }],
       ]) {
