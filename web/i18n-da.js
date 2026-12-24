@@ -2464,4 +2464,6 @@ export default {
   "Squad": "Trup",
   "The version before it is still in this browser.": "Versionen før den er stadig i denne browser.",
   "Make room": "Skab plads",
+  "Pick a member of staff from the list to change him.": "Vælg en fra staben på listen for at ændre ham.",
+  "Search for a club and pick it from the list to change it.": "Søg efter en klub, og vælg den på listen for at ændre den.",
 };

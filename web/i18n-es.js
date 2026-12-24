@@ -2464,4 +2464,6 @@ export default {
   "Squad": "Plantilla",
   "The version before it is still in this browser.": "La versión anterior sigue en este navegador.",
   "Make room": "Hacer sitio",
+  "Pick a member of staff from the list to change him.": "Elige a alguien del personal de la lista para cambiarlo.",
+  "Search for a club and pick it from the list to change it.": "Busca un club y elígelo de la lista para cambiarlo.",
 };

@@ -2464,4 +2464,6 @@ export default {
   "Squad": "Effectif",
   "The version before it is still in this browser.": "La version précédente est toujours dans ce navigateur.",
   "Make room": "Libérer de la place",
+  "Pick a member of staff from the list to change him.": "Choisissez un membre du staff dans la liste pour le modifier.",
+  "Search for a club and pick it from the list to change it.": "Cherchez un club et choisissez-le dans la liste pour le modifier.",
 };

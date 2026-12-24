@@ -7,7 +7,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -50,6 +50,7 @@ lines and the last line ("… check: all ok").
 | careers-account-check.mjs | ~20 s | the Career diary in the account (diarybook.js sync, careers.mjs), Delete account (server.mjs deletionSteps, account.js); the same build first |
 | progress-check.mjs | ~30 s | Progress between saves (squadbook.js, squadread.js, squadchange.js, web/app/src/hub/hub-progress.ts), Squad Hub's tabs that are Angular screens; the same build first |
 | tabs-check.mjs | ~1 min | the rows of tabs (index.html `.tabs`, `.ed-tabs`), a tab's name in any language; the same build first |
+| hub-look-check.mjs | ~3 min | how Squad Hub fits its words in every language (`.ed-head`, `.ed-grid`, what is beside a list), on two phones and a laptop; the same build first |
 | unavailable-check.mjs | ~25 s | Squad Hub's tab Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts); the same build first |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill); with the Angular tab of Squad Hub: build first, `node web/build-app.mjs --check` |
 | screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label |

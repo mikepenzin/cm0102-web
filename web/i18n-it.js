@@ -2464,4 +2464,6 @@ export default {
   "Squad": "Rosa",
   "The version before it is still in this browser.": "La versione precedente è ancora in questo browser.",
   "Make room": "Libera spazio",
+  "Pick a member of staff from the list to change him.": "Scegli un membro dello staff dalla lista per modificarlo.",
+  "Search for a club and pick it from the list to change it.": "Cerca un club e sceglilo dalla lista per modificarlo.",
 };

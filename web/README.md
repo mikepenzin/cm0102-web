@@ -1108,8 +1108,9 @@ is open, the title is the save's name and Players and Scout are its tabs):
   the game red for the best turns the bands round, 16 to 20 red and 1 to 5 bright green, from the next screen it opens;
   the desktop builds have it as `attribute_scheme` in settings.txt and as Best attributes on the Squads tab of the
   options box. And
-  the attribute groups stand side by side on a computer, as on the game's profile screen. On a phone the head is one
-  line (the file's name, Save, Close) and a player's form has one way back, to the list.
+  the attribute groups stand side by side on a computer, as on the game's profile screen. On a phone upright the head
+  has the way back, Save and Close on its first line and the file's name with Season review or Back to the game on the second; a name
+  with room on the first line stands there when no button needs the second (`nameBeside`). A player's form has one way back, to the list.
 - The numbers are those of the game's player profile. The game keeps 18 attributes relative to current ability (the
   technical ones, Anticipation, Decisions, Positioning): the editor turns them into the right bytes, and keeps them
   when the ability changes. A rating that the game cannot show with that ability (Heading 3 at ability 195, for
@@ -3624,6 +3625,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   laptop and a phone, in every language, with a font whose bold is wider (`test/tabs.mjs`; careers-check.mjs asks the same of a career's
   two tabs, planner-check.mjs of the Planner's first opening). On a phone Squad Hub's row is wider than the window and scrolls: the side with
   more fades (editor.js moreTabs), and with each tab chosen the one beside it is in sight, at 390 and 360 px.
+- `NODE_PATH=$(npm root -g) node web/test/hub-look-check.mjs [screenshot folder]` (after the same build; `LANGS=es,pt` for some languages): how Squad
+  Hub fits its words in ten languages, on two phones and a laptop: the head in two lines at most and a data set's short name in one, a
+  player's Fitness, the labels of Create player, and what is said beside a list with nobody chosen.
 - `NODE_PATH=$(npm root -g) node web/test/unavailable-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:

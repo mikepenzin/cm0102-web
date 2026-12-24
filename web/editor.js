@@ -66,6 +66,22 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const moreTabs = () => { const from = tabs.scrollLeft, to = tabs.scrollWidth - tabs.clientWidth - from; tabs.dataset.more = [from > 1 && 'start', to > 1 && 'end'].filter(Boolean).join(' '); };
   tabs.addEventListener('scroll', moreTabs, { passive: true });
   if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(moreTabs); for (const el of [tabs, ...tabs.children]) sizes.observe(el); }
+  // On a phone upright the file's name has a line of its own under the buttons (index.html); one that fits stands beside them, when
+  // no button of the second line shows. The buttons come and go, and change their words with the language and the changes.
+  const head = dialog.querySelector('.ed-head');
+  const nameBeside = () => {
+    const width = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+    const shown = [...head.children].filter((el) => el.offsetWidth && el !== title && !el.matches('.spacer'));
+    let one = false;
+    if (!shown.some((el) => el.matches('#editor-review, #editor-back-game'))) {
+      const line = title.style.whiteSpace, gap = parseFloat(getComputedStyle(head).columnGap) || 0;
+      title.style.whiteSpace = 'nowrap';
+      one = shown.reduce((n, el) => n + el.offsetWidth + gap, Math.ceil(width(title)) + gap) <= head.clientWidth;
+      title.style.whiteSpace = line;
+    }
+    head.classList.toggle('one-line', one);
+  };
+  if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(nameBeside); for (const el of [head, ...head.children]) sizes.observe(el); }
   const DB_DIR = `${dir}/Databases`;
   let pane = 'players';                               // the tab shown ('players', 'scout' and so on: the tabs' data-pane)
   const say = hub.say;
@@ -275,6 +291,11 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // ---- The tabs ----
 
+  // What is beside a tab's list while nobody of it is chosen (index.html, .ed-form:empty).
+  const drawEmpty = () => {
+    form.dataset.empty = pane === 'managers' ? t('Pick a member of staff from the list to change him.')
+      : pane === 'clubs' ? t('Search for a club and pick it from the list to change it.') : t('Pick a player from the list to change him.');
+  };
   // show: draw the pane now (false while a save is still opening).
   const buttonOf = (which) => tabs.querySelector(`[data-pane="${which}"]`);
   const screenOf = (which) => buttonOf(which)?.dataset.screen ?? null;       // the Angular screen of a tab; null: drawn here
@@ -290,6 +311,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       body.classList.remove('detail');
     }
     pane = which;
+    drawEmpty();
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
     buttonOf(pane).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // on a phone the row scrolls
     const screen = screenOf(pane);
@@ -371,6 +393,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       $('editor-new-name').value = typed;
     } else {
       dirty();
+      drawEmpty();
       if (hub.model && !screenOf(pane)) { if (hub.form() || !body.classList.contains('detail')) redrawList(); else drawPane(); }    // a player's form is a screen
     }
     drawSaid();
