@@ -131,12 +131,12 @@ for i in theirs:
         free = next((o for o in range(0xbf, 0x187, 4) if I(ac, c + o) < 0), None)
         if free is None: print('  no free place at club', n, 'for person', v); continue
         P(ac, c + free, v); placed += 1
-# A club that is in a European cup of the career, once the clubs of its entry round are registered: its best newcomers are registered too
-# (+0x6d = 2, at most 25 with three keepers), or it has fewer than 11 for its match (box at 0x6b8973).
-registered = collections.Counter(at_club(v) for v in range(SH) if st[110 * v + 0x6d] == 2); entered = 0; rounds = savio.rounds_with_squads(A)
+# A club that is in a European cup of the career: its best newcomers are registered (+0x6d = 2, at most 25 with three keepers), or it
+# has fewer than 11 for its match (box at 0x6b8973). Always, also before the game's own day for it (savio.short_squads says why).
+registered = collections.Counter(at_club(v) for v in range(SH) if st[110 * v + 0x6d] == 2); entered = 0
 for i, men in comers.items():
     n = club(i)
-    if (I(ac, 581 * n + 0x1db), ac[581 * n + 0x1df]) not in rounds: continue
+    if I(ac, 581 * n + 0x1db) not in savio.SQUAD_CUPS: continue
     men = sorted((m for m in men if m in staff_of), key=lambda m: -ability(m)); goal = [m for m in men if keeper(m)][:3]
     for m in (goal + [m for m in men if m not in goal])[:max(0, 25 - registered[n])]: st[110 * staff(m) + 0x6d] = 2; entered += 1
 A.put('staff.dat', st)
