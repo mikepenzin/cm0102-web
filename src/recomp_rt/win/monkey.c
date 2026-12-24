@@ -130,6 +130,9 @@
 #define LOAN_INPUT 0x008fac30u      /* the loan bid screen: 5 Cancel (-9, 0x8fad05), 6 Offer (0x8fad6d); an offer to answer:
                                      * 0xa Negotiate (0x8fb161), 0xb Accept (0x8fb1e2), 0xc Reject (0x8fb2a7) */
 #define LOAN_CONFIRM 0x008fb9e0u    /* 1 No (-9, 0x8fba4d), 2 Yes (0x8fba97) */
+#define ROLE_INPUT 0x004ddf20u      /* Set Role At Club, after an accepted bid (0x8f1950): 2 Set (0x4de0be) */
+#define OFFER_INPUT 0x004e01e0u     /* Offer Contract: 1 Offer (0x4e0513), 2 Cancel, 0x1b Back */
+#define OFFER_CONFIRM 0x004e4ea0u   /* 0x14 Yes (0x4e4f03), 0x15 No */
 #define CHANGED_INPUT 0x008f2800u   /* transfer_screens_handle_offer_changed_action: 3 is Ok (-10) */
 #define BACK_INPUT 0x008f16c0u      /* transfer_screens_handle_back_dialog_action: 1 is Ok (-9) */
 
@@ -407,6 +410,12 @@ static void follow(void)
             r = press(monkey_below(&rng, 5) ? 3 : 2);      /* Yes, now and then No */
         } else if (input == LIST_INPUT || input == APPLY_INPUT || input == LOAN_CONFIRM) {
             r = press(2);
+        } else if (input == ROLE_INPUT) {
+            r = press(2);
+        } else if (input == OFFER_INPUT) {
+            r = press(1);
+        } else if (input == OFFER_CONFIRM) {
+            r = press(0x14);
         } else if (input == CHANGED_INPUT) {
             r = press(3);
         } else if (input == BACK_INPUT) {
