@@ -173,8 +173,10 @@ export function asyncifyImport(A, fn, failed) {
   };
 }
 
+// onLost(paths, held): the browser's storage no longer has these files, though the page removed none of them (gonesaves.js). held: those
+// still in memory; the round stores them again, where there is room.
 // log(text): the engine log. idb: indexedDB (a test can pass another). saving(): engineSaves.
-export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
+export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, onLost = () => {}, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
   const FS = new Proxy({}, { get: (_, k) => getFS()[k], set: (_, k, v) => { getFS()[k] = v; return true; } });
   let db = null, active = false, filtering = false, memory = null, exportsOf = null;
@@ -281,8 +283,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 
   // After a file did not go in, with an error that does not say why: whether that can be for room. Yes when the storage takes a
   // small record without a Blob (it works), or refuses that for room too. Room itself is never tried with large records: a disk
-  // filled to its last bytes makes Chromium's next small write fail, and Chromium then starts an empty storage, without any
-  // save (24 December 2026, test/smalldisk-check.cjs).
+  // filled to its last bytes makes Chromium's next small write fail, and Chromium then looks at once for storage to delete:
+  // this site's, unless it promised to keep it (gonesaves.js; test/smalldisk-check.cjs).
   async function canBeRoom() {
     const id = newPartsId();
     writing.add(id);
@@ -783,6 +785,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // writes all that fits, and with a try every round a full disk was written about 45 GB an hour (review C296). At once
   // when something was removed, or in a forced round.
   const refused = new Map();
+  // The placeholders whose record the browser deleted (Chromium, the whole storage of the site, on a low disk).
+  const lost = new WeakSet();
+  const isLost = (path) => { const node = lookup(path); return isAway(node) && lost.has(node); };
   const REFUSED_WAIT = [2000, 60000];
 
   // One pass: renamed files keep their records; records that no file needs go (first: a save the player deletes makes
@@ -797,10 +802,17 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       for (const node of [...managed]) if (!alive(node)) managed.delete(node);
       await moveRenamed();
       const wanted = new Set([...managed].map((n) => n.vaultKey));
-      const there = new Set(await keys());
+      const there = new Set(await keys()), lostNow = [], held = [];
+      for (const node of managed) {
+        if (there.has(node.vaultKey)) lost.delete(node);
+        else if (node.vault === 'in') { node.vault = undefined; held.push(node.vaultKey); }      // its bytes are still in memory: stored again below
+        else if (isAway(node) && !lost.has(node)) { lost.add(node); lostNow.push(node.vaultKey); }
+      }
+      for (const k of [...mine]) if (!there.has(k)) mine.delete(k);          // no version before is there either (hasOlder)
+      if (lostNow.length || held.length) onLost(lostNow, held);
       for (const k of [...mine]) {
         if (wanted.has(k) || !unwanted(k)) continue;
-        if (there.has(k)) { await del(k); removed++; }
+        await del(k); removed++;
         mine.delete(k);
       }
       for (const p of [...deleted]) if (!mine.has(p) || lookup(p)) deleted.delete(p);
@@ -951,7 +963,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     get exports() { return exportsOf; },
     stop,
     set active(on) { active = Boolean(on); },
-    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
+    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, isLost, hasOlder, older, bytes, view, blob, owns, stores, records,
     openForGame, readForGame, settle, adopt, adoptStream, canBeRoom, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
@@ -962,18 +974,19 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 // The saves this browser keeps, read before the game runs (the year story's invite and its story, yearcard.js): the
 // vault's records of saves (*.sav at the top of the user folder), then those an older engine's IDBFS keeps. [{ name,
 // blob() }], read only: nothing is written, and a storage that is not there yet is not made (its creation is aborted).
-export async function savesInStorage(idb = globalThis.indexedDB) {
+export async function savesInStorage(idb = globalThis.indexedDB, { whole = false } = {}) {
   if (!idb) return [];
   const names = typeof idb.databases === 'function' ? await idb.databases().then((l) => l.map((d) => d.name), () => null) : null;
   const SAVE = /^\/user\/([^/]+\.sav)$/i;
   const out = [], seen = new Set();
+  let shut = null;                                               // why one of them did not open
   const openAs = (name) => new Promise((ok) => {
     let r;
-    try { r = idb.open(name); } catch { ok(null); return; }
+    try { r = idb.open(name); } catch (e) { shut = e; ok(null); return; }
     r.onupgradeneeded = () => r.transaction.abort();               // not there: make nothing
     r.onsuccess = () => ok(r.result);
-    r.onerror = () => ok(null);
-    r.onblocked = () => ok(null);
+    r.onerror = () => { if (r.error?.name !== 'AbortError') shut = r.error ?? new Error('the storage did not open'); ok(null); };
+    r.onblocked = () => { shut = new Error('the storage is blocked'); ok(null); };
   });
   for (const [db, store, blobOf] of [
     [VAULT_DB, STORE, (rec, get) => (rec?.blob ? rec.blob : rec?.partsId
@@ -1002,5 +1015,6 @@ export async function savesInStorage(idb = globalThis.indexedDB) {
       }
     } finally { d.close(); }
   }
+  if (whole && shut) throw shut;
   return out;
 }

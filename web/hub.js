@@ -346,7 +346,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     on(fn) { told.add(fn); return () => told.delete(fn); },
     // The open file, or null while there is none or it is still read. kind 'save': model is a SaveGame; 'set': a DataSet.
     file: () => (model ? open ??= { kind, name, model } : null),
-    get kind() { return kind; }, get name() { return name; }, get model() { return model; },
+    get kind() { return kind; }, get opening() { return opening; }, get name() { return name; }, get model() { return model; },
     openSave, openSet, playersOf, save,
     close() { begin(null, null); },
     // The clubs and nations of the open data set, for a player's form.
