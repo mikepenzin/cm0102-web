@@ -47,7 +47,7 @@ From the next season on they are played: a career of 2011, whose Portuguese leag
 | The same on this engine | all ok; a save that has all its files comes out the same with and without the switch |
 | 17 nations into England careers, September 2001 to 2025, and England into Holland careers | the table below |
 | Same save against main's engine, without the switch (Q152) | a new game and `start.sav`: every run of `smoke_run.py --same-save --ref-build`, no difference; one run that a full disk had stopped was done again. An England career of September 2016, two weeks: the same save twice on each engine |
-| 330 days on main's engine after the first load, 14 nations added in September | 2011, 2013, 2016 and 2020: no box, nothing wrong in the log, people and lists clean, into August of the next season |
+| 330 days on main's engine after the first load, 14 nations added in September | 2011, 2013, 2016, 2020 and 2025 (there with Belgium, whose clubs moved at the load): no box, nothing wrong in the log, people and lists clean, into August of the next season |
 
 ```
                   01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
