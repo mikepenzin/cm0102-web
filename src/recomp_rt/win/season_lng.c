@@ -363,6 +363,35 @@ int season_lng_nation_is(int id, const char *name)
     return english && !strcmp(english, name);
 }
 
+static const char *name_in_memory(int id)
+{
+    return win_str(rd32(g_mem, sections[S_NATIONS].array) + (uint32_t)id * sections[S_NATIONS].record + 4u);
+}
+
+const char *season_lng_nation_english(int id)
+{
+    const char *english = english_name_of(id);
+    return english ? english : name_in_memory(id);
+}
+
+int season_lng_nation_find(const char *names, int (*live)(int id, const char *name))
+{
+    char one[64];
+    int count = (int32_t)rd32(g_mem, sections[S_NATIONS].count);
+    for (int memory = english_in_memory(); memory < 2; memory++)
+        for (const char *p = names; p && *p;) {
+            size_t n = strcspn(p, "/");
+            snprintf(one, sizeof one, "%.*s", (int)n, p);
+            for (int id = 0; id < count; id++) {
+                const char *name = memory ? name_in_memory(id) : english_name_of(id);
+                if (name && !strcasecmp(name, one) && live(id, one)) return id;
+            }
+            p += n;
+            if (*p == '/') p++;
+        }
+    return -1;
+}
+
 /* ---- The fit at a data load ---- */
 
 static int written_now;          /* 1 when the last data load wrote the files */

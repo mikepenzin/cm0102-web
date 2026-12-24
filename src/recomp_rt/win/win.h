@@ -85,6 +85,11 @@ int season_lng_fitted(void);
 /* 1 when nation row id has this name of the season code's tables: its name in memory, or in a game in another language
  * its English name (eng.lng of the game). forget: at each data load. */
 int season_lng_nation_is(int id, const char *name);
+/* The English name of nation row id, or its name in memory when that is English or no eng.lng fits the game. */
+const char *season_lng_nation_english(int id);
+/* The first nation row with one of the names ("Holland/Netherlands"), without case, that `live` takes, or -1. The English
+ * names go first: "Samoa" is American Samoa's name in a Danish game. */
+int season_lng_nation_find(const char *names, int (*live)(int id, const char *name));
 void season_lng_forget(void);
 
 /* Memory that the runtime owns and never frees, zeroed (kernel32.c). */
@@ -213,6 +218,8 @@ void leagues_run_wrote(void);
 void holiday_next_turn(void);                  /* at each human turn, before the original */
 /* The Bosman Edition Options box (options_screen.c). */
 uint32_t options_screen_build_fn(void);        /* the build function of the box, for the wait state "options" */
+void options_screen_line(int x1, int y1, int x2, int y2, const char *s);   /* a line on the screen being built */
+void first_database_line(void);        /* first_database.c: what Maximum costs, in the box of a first start (browser) */
 int options_screen_open(int from);             /* pushes the box (from: 1 start screen, 2 game); 0 when it fails */
 int options_screen_open_rules(void);            /* the same from Setup Game, on the Rules tab */
 void options_screen_after_poll(uint32_t ret, uint32_t display, uint32_t widget);   /* after each input poll */

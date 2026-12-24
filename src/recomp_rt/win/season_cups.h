@@ -41,6 +41,9 @@ typedef struct {
                               * each section is drawn by itself (season_cup_league_draw) */
     int8_t pots;             /* the pots of a league phase, 3 or 4, by strength; a club meets no club of its own pot, and
                               * the clubs of the last pot (the B teams of the Challenge Cup) have no home match */
+    int8_t one;              /* a league phase, or groups, drawn by season_cup_pot_draw: a club meets one club of each
+                              * other pot (1), or of every pot, its own too (2). league is then pots - 1 or pots, and g may
+                              * be more than 1 (the Turkish Cup of 2024/25 and 2025/26, the Greek Cup from 2025/26) */
 } SeasonCupGroupSpec;
 
 /* The most clubs of a league phase, and the matches of a club that season_cup_league_draw can draw. */
@@ -53,6 +56,12 @@ typedef struct {
  * day together) and returns the matches, or 0. A count that the pots do not divide (a field with clubs missing) is drawn in
  * two halves by chance, the last clubs / pots clubs in the second half and always away. random_below(n) gives 0 to n - 1. */
 int season_cup_league_draw(int clubs, int pots, int (*random_below)(int), int16_t *home, int16_t *away);
+/* The matches of a table of `clubs` clubs in pots of one size, the strongest first, in which a club meets one club of
+ * each other pot and, with own, one of its own pot: pots - 1 or pots match days, one match a club on each, no pair twice.
+ * Of an even number of matches a club has half at home, of an odd number half rounded up or down. Writes home[] and
+ * away[] as season_cup_league_draw and returns the matches, or 0 (pots of one size, own pots of an even size, at most
+ * SEASON_CUP_LEAGUE_MATCHES days). */
+int season_cup_pot_draw(int clubs, int pots, int own, int (*random_below)(int), int16_t *home, int16_t *away);
 /* 1 when the count gives the pots (three pots: of an even number). */
 int season_cup_league_pots(int clubs, int pots);
 /* 1 when the draw can make a league phase of `clubs` clubs with `matches` matches a club. */
@@ -76,6 +85,8 @@ typedef struct {
                               * NULL: the class's dates */
     int regions;             /* 0.7.4 slice 24: the first rounds of a knockout row that are drawn within two regions (north
                               * and south); 0 none */
+    SeasonCupGroupSpec before;                         /* the spec of the row's one G as games played it before the real
+                              * one came in (g 0: none). season_cup_row_before */
 } SeasonCupRow;
 
 extern const SeasonCupRow season_cup_rows[];     /* season_cups_table.c, sorted by file and season */
@@ -83,6 +94,10 @@ extern const int season_cup_row_count;
 
 /* The latest row of the cup that is not later than the season, or NULL (the cup keeps the original's rounds). */
 const SeasonCupRow *season_cups_row(const char *file, int season);
+
+/* The row with its group stage as before (row->before), or NULL when it has no such form. The rest of the row is the
+ * same: clubs, rounds, byes. A season that began with it is played to its end with it (season_cup_engine.c, form_of). */
+const SeasonCupRow *season_cup_row_before(const SeasonCupRow *row);
 
 /* The five fields of a round. */
 typedef struct {

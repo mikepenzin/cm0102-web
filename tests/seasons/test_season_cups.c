@@ -315,6 +315,53 @@ static int draw_random(int n)
     return (int)((seed >> 16) % (unsigned)n);
 }
 
+/* A table in which a club meets one club of each pot (the Turkish Cup of 2024/25 and 2025/26, the Greek Cup from 2025/26). */
+static void pot_checks(void)
+{
+    static const struct { const char *file; int season, size, pots, own, days, groups, through, groups_before; } cup[] = {
+        {"tur_cup", 2024, 6, 3, 1, 3, 4, 8, 4}, {"tur_cup", 2025, 8, 4, 1, 4, 3, 8, 3},
+        {"gre_cup", 2025, 20, 5, 0, 4, 1, 12, 4}, {"gre_cup", 2026, 16, 4, 1, 4, 1, 12, 4}};
+    for (size_t t = 0; t < sizeof cup / sizeof cup[0]; t++) {
+        int n = cup[t].size, p = n / cup[t].pots, days = cup[t].days, pairs[40][40] = {{0}};
+        for (int run = 0; run < 200; run++) {
+            int16_t h[SEASON_CUP_LEAGUE_CLUBS * 3], a[SEASON_CUP_LEAGUE_CLUBS * 3];
+            int m = season_cup_pot_draw(n, cup[t].pots, cup[t].own, draw_random, h, a), home[40] = {0}, pot[40][5] = {{0}};
+            CHECK(m == n / 2 * days, "%s %d: %d matches", cup[t].file, cup[t].season, m);
+            for (int d = 0; d < days; d++) {
+                int day[40] = {0};
+                for (int i = d * n / 2; i < (d + 1) * n / 2 && i < m; i++) {
+                    day[h[i]]++, day[a[i]]++, home[h[i]]++, pairs[h[i]][a[i]]++;
+                    pot[h[i]][a[i] / p]++, pot[a[i]][h[i] / p]++;
+                }
+                for (int c = 0; c < n; c++) CHECK(day[c] == 1, "%s %d day %d: club %d plays %d", cup[t].file, cup[t].season, d, c, day[c]);
+            }
+            for (int c = 0; c < n; c++) {
+                CHECK(home[c] == days / 2 || home[c] == (days + 1) / 2, "%s %d: club %d has %d home matches of %d", cup[t].file, cup[t].season, c, home[c], days);
+                for (int k = 0; k < cup[t].pots; k++)
+                    CHECK(pot[c][k] == (k != c / p || cup[t].own), "%s %d: club %d meets %d of pot %d", cup[t].file, cup[t].season, c, pot[c][k], k);
+            }
+        }
+        /* Every pair that the pots allow comes up, at both grounds. */
+        for (int x = 0; x < n; x++)
+            for (int y = 0; y < n; y++)
+                CHECK((pairs[x][y] > 0) == (x != y && (x / p != y / p || cup[t].own)), "%s %d: %d at home to %d in %d of 200 draws", cup[t].file, cup[t].season, x, y, pairs[x][y]);
+        const SeasonCupRow *row = season_cups_row(cup[t].file, cup[t].season), *was = season_cup_row_before(row);
+        SeasonCupPhase now[SEASON_CUP_PHASE_MAX], old[SEASON_CUP_PHASE_MAX];
+        int k = season_cup_phases(row, now), j = season_cup_phases(was, old);
+        CHECK(k == 3 && j == 3 && now[1].kind == 'G' && now[1].days == days && now[1].stages == cup[t].groups && now[1].out == cup[t].through,
+              "%s %d: %d days, %d tables, %d go through", cup[t].file, cup[t].season, now[1].days, now[1].stages, now[1].out);
+        CHECK(old[1].stages == cup[t].groups_before && old[1].out == now[1].out && old[1].days == (n > 8 ? (cup[t].season == 2025 ? 5 : 3) : n - 1) &&
+              season_cup_engine_entrants(row) == season_cup_engine_entrants(was) && season_cup_row_before(row) == was && !season_cup_row_before(was),
+              "%s %d: the form before", cup[t].file, cup[t].season);
+    }
+    int with = 0;
+    for (int i = 0; i < season_cup_row_count; i++) with += season_cup_rows[i].before.groups != 0;
+    CHECK(with == 4 && !season_cup_row_before(season_cups_row("sco_chal_cup", 2025)) && !season_cup_row_before(NULL), "%d rows with a form before", with);
+    int16_t h[120], a[120];
+    CHECK(!season_cup_pot_draw(19, 5, 0, draw_random, h, a) && !season_cup_pot_draw(15, 5, 0, draw_random, h, a) &&
+          !season_cup_pot_draw(12, 4, 1, draw_random, h, a) && !season_cup_pot_draw(40, 8, 0, draw_random, h, a), "counts with no draw");
+}
+
 static void league_checks(void)
 {
     /* {clubs, pots}: the sections of 2025/26 and 2026/27, the whole fields, and fields with clubs missing (38, 32, 14). */
@@ -525,6 +572,7 @@ int main(void)
     engine_checks();
     phase_checks();
     league_checks();
+    pot_checks();
     class_checks();
     polish_cup();
     if (failures) {

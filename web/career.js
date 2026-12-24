@@ -129,7 +129,7 @@ export class Career {
 
   staffName(row) {
     const g = this.game, s = g.staff, o = row * STAFF;
-    const id = (k) => s.dv.getInt32(o + k, true), at = (list, k) => (k >= 0 && k < list.length ? list[k] : '');
+    const id = (k) => s.dv.getInt32(o + k, true), at = (list, k) => (k >= 0 && k < list.length ? list.at(k) : '');
     return at(g.commonNames, id(0x0c)) || `${at(g.firstNames, id(0x04))} ${at(g.secondNames, id(0x08))}`.trim();
   }
 

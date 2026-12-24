@@ -13,7 +13,7 @@
 // and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
 // fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
 import { openModal } from './modal.js';
-import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored } from './saves.js';
+import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom, comesIn } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
@@ -481,8 +481,24 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     return { up: true };
   }
 
-  // The cloud's save into the user folder as file (its own name, or another one).
-  async function down(name, file, signal) {
+  // Whether the file is as it was ({ size, mtime }; null: there was none).
+  const isStill = (file, was) => {
+    let now = null;
+    try { now = stat(file); } catch { /* none */ }
+    return now ? Boolean(was) && now.size === was.size && now.mtime === was.mtime : !was;
+  };
+  // The cloud's save into the user folder as file (its own name, or another one). was: the file it goes over ({ size, mtime }),
+  // null when there is none. With another one there by now (an upload, a save in the game) it does not come: that one stays,
+  // and the next sync finds both.
+  async function down(name, file, signal, was = null) {
+    const other = () => (isStill(file, was) ? null : 'another save took its name here meanwhile');
+    const done = comesIn(file), why = done ? other() : 'a save of that name is being stored here';
+    try {
+      if (why) { log(`page: ${name} from the cloud waits for the next sync: ${why}`); return null; }
+      return await fetched(name, file, signal, other);
+    } finally { done?.(); }
+  }
+  async function fetched(name, file, signal, refuse) {
     let link = null;                                            // the store's link, its ETag and time (direct.js)
     const r = await retrying(`${name} down`, async () => {
       link = await downDirect({ url: at(name), signal, log, send: call });
@@ -501,9 +517,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const print = link?.response === r ? link.sha ?? null : r.headers.get('x-save-sha256') || null;
     // Unpacked as it comes and stored in parts (storeSaveStream, vault.adoptStream): never whole in the page's memory. An
     // iPhone kept the whole save in memory, and iOS closed the tab at each start (18 November 2026).
-    const why = await storeSaveStream(FS, file, r.body.pipeThrough(new DecompressionStream('gzip')), { mtime: saved }).catch((err) => {
+    const why = await storeSaveStream(FS, file, r.body.pipeThrough(new DecompressionStream('gzip')), { mtime: saved, refuse }).catch((err) => {
       if (err instanceof TypeError || err?.name === 'AbortError' || err?.name === 'TimeoutError') throw err;    // the connection, a stop
-      throw Object.assign(new Error(`${file} down: the browser's storage did not take it (${err?.name ?? 'Error'}: ${err?.message ?? err})`), { notStored: true });
+      throw Object.assign(new Error(`${file} down: the browser's storage did not take it (${err?.name ?? 'Error'}: ${err?.message ?? err})`), { notStored: true, cause: err });
     });
     if (why) { log(`page: ${name} from the cloud was not taken: ${why}`); return null; }
     log(`page: ${name} came from the cloud (${(stat(file).size / 1048576).toFixed(1)} MB, ${link?.response === r ? 'straight from the store' : 'through the server'}, ${inVault(file) ? 'into the browser\'s storage in parts' : 'unpacked whole'})`);
@@ -516,17 +532,29 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // Changed on both sides: the cloud's version comes in under another name and goes up under it, then this device's
   // version goes up under the name.
   // The cloud's save in place of the version before it (planSync, instead). Where there is no room for both, the one here
-  // goes first: the cloud has the later one. A disk that was full gives the room back only a while after (Chromium: up to
-  // 13 s), so it is asked for again; if it still does not fit, or the tab closes, the next sync gets it.
-  async function downInstead(name, signal) {
-    try { return await down(name, name, signal); } catch (err) { if (!err.notStored) throw err; }
+  // goes first: the cloud has the later one. On any other failure of the storage it stays, and the next sync gets the cloud's.
+  // The download is the try of the room the save needs; when its error does not say which it is, it runs a second time
+  // (outOfRoom). A disk that was full gives the room back only a while after (Chromium: up to 13 s), so the save is asked for
+  // again; if it still does not fit, or the tab closes, the next sync gets it.
+  async function downInstead(name, signal, was) {
+    const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    for (let again = false; ; again = true) {
+      try { return await down(name, name, signal, was); } catch (err) {
+        if (!err.notStored) throw err;
+        if (await outOfRoom(err.cause, again)) break;
+        if (again || signal?.aborted) throw err;
+      }
+      await pause(ROOM_PAUSES[0]);
+    }
+    // The game may have saved during the download: that one is not the version before the cloud's (review C360).
+    if (!isStill(name, was)) { log(`page: ${name} from the cloud waits for the next sync: no room, and another save took its name here meanwhile`); return null; }
     log(`page: cloud saves: no room for ${name} from the cloud beside the version before it: that one goes`);
     await dropSave(FS, `${SAVE_DIR}/${name}`);
     onWrote();
     for (let i = 0; ; i++) {
       try { return await down(name, name, signal); } catch (err) {
         if (!err.notStored || i >= ROOM_PAUSES.length || signal?.aborted) throw err;
-        await new Promise((ok) => setTimeout(ok, ROOM_PAUSES[i]));
+        await pause(ROOM_PAUSES[i]);
       }
     }
   }
@@ -647,7 +675,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       onStep(job.do === 'down' ? t('Getting {name} ({i} of {n})', step) : t('Saving {name} ({i} of {n})', step), job);
       try {
         if (job.do === 'down') {
-          const got = job.instead ? await downInstead(job.name, signal) : await down(job.name, job.name, signal);
+          const got = job.instead ? await downInstead(job.name, signal, local.get(job.name)) : await down(job.name, job.name, signal, local.get(job.name));
           if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
         } else if (job.do === 'aside') {
           await setAside(job.name, cloud, signal);
@@ -805,9 +833,10 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       changed();
     },
     async remove(name, { deleted = false } = {}) {
+      const f = listSaves(FS).saves.find((s) => s.name === name);   // the version removed: one saved while the cloud answers is another, and goes up
       const r = await call(`${at(name)}${deleted ? '?deleted=1' : ''}`, { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
-      const f = listSaves(FS).saves.find((s) => s.name === name), had = Boolean(state.saves[name]?.etag);
+      const had = Boolean(state.saves[name]?.etag);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;
       if (!f) delete state.saves[name];
       if (deleted) replacedOnes = replacedOnes.filter((x) => x.name !== name);   // its replaced versions went with it; Remove leaves them

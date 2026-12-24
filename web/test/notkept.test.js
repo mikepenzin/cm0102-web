@@ -93,6 +93,12 @@ test('whyNot', () => {
   assert.equal(whyNot({ name: 'UnknownError', message: 'The user denied permission to access the database.' }), 'refused');
   assert.equal(whyNot({ name: 'UnknownError', message: 'Internal error' }), 'other');
   assert.equal(whyNot(null), 'other');
+  // A full disk as the browsers name it, also inside another error; a Blob that was not written does not say why.
+  assert.equal(whyNot({ name: 'UnknownError', message: 'Connection is closing because of: IO error: 000003.log: FILE_ERROR_NO_SPACE (ChromeMethodBFE: 3::WritableFileAppend::8)' }), 'full');
+  assert.equal(whyNot(new Error('not stored', { cause: { name: 'QuotaExceededError', message: '' } })), 'full');
+  assert.equal(whyNot({ name: 'DataError', message: 'Failed to write blobs (IOError)' }), 'other');
+  const round = new Error('a'); round.cause = round;
+  assert.equal(whyNot(round), 'other');
 });
 test('storageOpens: a refusal, a throw, none, a full disk, no answer', async () => {
   const idb = (f) => ({ open: () => { const r = {}; setTimeout(() => f(r)); return r; }, deleteDatabase() {} });

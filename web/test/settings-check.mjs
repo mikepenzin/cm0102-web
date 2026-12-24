@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `settings-${name}.png`) }); } };
 let ok = true;
@@ -58,6 +58,25 @@ try {
   // The game runs.
   if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
   await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+  // The Database size of a first start (firstsize.js), which the engine takes when there is no game.cfg.
+  check('a first start on a computer: the page tells the engine Database Normal', await p.evaluate(() => window.__fake.env.RECOMP_FIRST_DATABASE) === 'normal'
+    && /a first start here has Database normal \((computer|weak)\)/.test(await p.textContent('#log')));
+  // The kind of each device: a phone, a tablet, and a computer whose browser refused the engine its memory before.
+  for (const [what, options, refused, kind] of [['an iPhone', devices['iPhone 15'], false, 'phone'], ['an Android tablet', devices['Galaxy Tab S9'], false, 'phone'],
+    ['a computer that refused the memory', { viewport: { width: 1200, height: 820 } }, true, 'weak']]) {
+    const c = await browser.newContext(options);
+    await c.addInitScript((r) => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); if (r) localStorage.setItem('cm0102-memory-refused', '1'); }, refused);
+    const q = await c.newPage();
+    await q.goto(site.BASE);
+    for (const end = Date.now() + 40000; Date.now() < end && !await q.evaluate(() => Boolean(window.__fake));) {
+      if (await q.locator('#go').isVisible()) await q.locator('#go').click({ timeout: 1000 }).catch(() => {});
+      await q.waitForTimeout(300);
+    }
+    const said = /a first start here has Database (\w+) \((\w+)\)/.exec(await q.textContent('#log'));
+    check(`a first start on ${what}: counted as ${kind}, Database Normal`, said?.[2] === kind && said?.[1] === 'normal'
+      && await q.evaluate(() => window.__fake?.env.RECOMP_FIRST_DATABASE) === 'normal', said?.[0]);
+    await c.close();
+  }
   await p.evaluate(() => { window.__options.uncapped_attributes = 'off'; });
   await p.click('#settings-open');
   await p.waitForSelector('#settings-game select[data-option="faster_days"]', { timeout: 10000 }).catch(() => {});
@@ -87,7 +106,7 @@ try {
   await p.click('#account-close');
   await p.click('#help-open');
   const missing = await p.textContent('#help');
-  check('Help: Missing a player? says why and where', /Missing a player\?/.test(missing) && /set Database to Maximum before you start a new game\. For every player of the database, turn on Load every player in Settings/.test(missing.replace(/\s+/g, ' ')));
+  check('Help: Missing a player? says why and where', /Missing a player\?/.test(missing) && /The first time the game starts here, Database is at Normal; a size you already have stays\. .*set Database to Maximum before you start a new game: the days then take about twice as long, and the saves are larger\. For every player of the database, turn on Load every player in Settings/.test(missing.replace(/\s+/g, ' ')));
   if (await p.locator('#help-everyone').count()) {
     await shot(p, 'missing-help', '#help-everyone');
     await p.click('#help-everyone');
