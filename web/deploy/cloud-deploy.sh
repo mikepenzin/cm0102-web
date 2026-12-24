@@ -161,13 +161,18 @@ if [[ $stop -eq 1 ]]; then
   exit 0
 fi
 
-# What the main site runs, noted before a deploy of $1 to it. A note that fails does not stop a deploy that may be urgent.
+# What the main site runs, noted before a deploy of $1 to it. A note that fails does not stop a deploy that may be urgent; it is
+# said again at the end (how_back). noted: empty (not the main site), yes or no.
 noted=""
 note_back() {
-  if "$repo/web/deploy/way-back.sh" note "$fly" "$main_app" "$1"; then noted=1
-  else echo "== NO WAY BACK WAS NOTED: after this deploy, --back does not know what ran before it" >&2; fi
+  if "$repo/web/deploy/way-back.sh" note "$fly" "$main_app" "$1"; then noted=yes; else noted=no; how_back; fi
 }
-how_back() { [[ -n "$noted" ]] && echo "== to go back: web/deploy/cloud-deploy.sh --back --dry-run, then without --dry-run" || true; }
+how_back() {
+  case "$noted" in
+    yes) echo "== to go back: web/deploy/cloud-deploy.sh --back --dry-run, then without --dry-run" ;;
+    no) echo "== NO WAY BACK WAS NOTED: --back does not know what ran before this deploy" >&2 ;;
+  esac
+}
 
 if [[ $back -eq 1 ]]; then
   echo "== the way back of the main site ($main_app)"
@@ -179,14 +184,28 @@ if [[ $back -eq 1 ]]; then
   echo "      the image is in the registry"
   running="$(web/deploy/preview-image.sh running "$fly" "$main_app" 2>/dev/null | cut -d' ' -f1 || true)"
   echo "now:  ${running:-not one image, or not known}"
-  if [[ "$running" == "$digest" ]]; then echo "== the main site runs that already"; exit 0; fi
-  if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy it, and move deploy/main to ${bmain:0:12} and deploy/engine to ${bengine:0:12}"; exit 0; fi
-  mkdir -p "$work/back" && cd "$work/back"
-  "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
-  "$fly" deploy --wg=false -a "$main_app" --image "$image"
+  # The image can be back while the branches still name the newer version: the site check or the push failed the last time (review C511).
+  tips="$(git ls-remote origin refs/heads/deploy/main refs/heads/deploy/engine | cut -f1 | sort | tr '\n' ' ')"
+  moved=0; [[ "$tips" == "$(printf '%s\n' "$bmain" "$bengine" | sort | tr '\n' ' ')" ]] && moved=1
+  if [[ "$running" == "$digest" ]]; then
+    echo "== the main site runs that already"
+    if [[ $moved -eq 1 ]]; then echo "== deploy/main and deploy/engine name it too: nothing to do"; exit 0; fi
+  fi
+  if [[ $dry -eq 1 ]]; then
+    [[ "$running" == "$digest" ]] || echo "== dry run: would deploy it"
+    echo "== dry run: would move deploy/main to ${bmain:0:12} and deploy/engine to ${bengine:0:12}"
+    exit 0
+  fi
+  if [[ "$running" != "$digest" ]]; then
+    mkdir -p "$work/back" && cd "$work/back"
+    "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
+    "$fly" deploy --wg=false -a "$main_app" --image "$image"
+  fi
   echo "== check the main site"
-  check_site "$main_site" main || { echo "== the site check failed" >&2; exit 1; }
-  git -C "$repo" push -q -f origin "$bmain:refs/heads/deploy/main" "$bengine:refs/heads/deploy/engine"      # these two go back, so not a fast-forward
+  again="deploy/main and deploy/engine are not moved: run --back again before any other deploy"
+  check_site "$main_site" main || { echo "== the site check failed; $again" >&2; exit 1; }
+  git -C "$repo" push -q -f origin "$bmain:refs/heads/deploy/main" "$bengine:refs/heads/deploy/engine" \
+    || { echo "== the push failed; $again" >&2; exit 1; }      # these two go back, so not a fast-forward
   echo "== the main site runs ${bmain:0:12} again"
   exit 0
 fi

@@ -16,10 +16,16 @@ field() { git show -s --format=%B "$1" | sed -n "s/^$2: //p"; }
 case "${1:?note or read}" in
   note)
     fly="${2:?fly}"; app="${3:?app}"; next="$(git rev-parse --verify "${4:?next commit}^{commit}")"
-    read -r digest tag < <(web/deploy/preview-image.sh running "$fly" "$app") || true
-    [[ "${digest:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "way-back: what $app runs is not known: nothing noted" >&2; exit 1; }
     main="$(branch deploy/main)"; engine="$(branch deploy/engine)"; back="$(branch deploy/back)"
     [[ -n "$main" && -n "$engine" ]] || { echo "way-back: no branch deploy/main or deploy/engine: nothing noted" >&2; exit 1; }
+    if [[ -n "$back" && "$(field "$back" main)" == "$main" && "$(field "$back" next)" != "$main" ]]; then
+      # The deploy noted last did not end well and moved no branch: what runs now may be its image, not that of deploy/main
+      # (review C510). The way back stays the one of that note.
+      digest="$(field "$back" image)"; engine="$(field "$back" engine)"
+    else
+      read -r digest tag < <(web/deploy/preview-image.sh running "$fly" "$app") || true
+    fi
+    [[ "${digest:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "way-back: what $app runs is not known: nothing noted" >&2; exit 1; }
     c="$(printf 'What the main site ran before %s\n\nimage: %s\nmain: %s\nengine: %s\nnext: %s\n' "${next:0:12}" "$digest" "$main" "$engine" "$next" \
       | GIT_AUTHOR_NAME=deploy GIT_AUTHOR_EMAIL=deploy@invalid GIT_COMMITTER_NAME=deploy GIT_COMMITTER_EMAIL=deploy@invalid \
         git commit-tree "$main^{tree}" ${back:+-p "$back"} -p "$main")"
