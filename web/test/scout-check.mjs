@@ -104,7 +104,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.free);
-    check('a saved game in the Editor: tabs Players, Scout, Planner, Managers and Clubs', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,planner,managers,clubs');
+    check('a saved game in the Editor: tabs Players, Scout, Planner, Managers, Clubs and Progress', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,planner,managers,clubs,progress');
     await scoutTab(p);
     const shown = await rowNames(p), html = await pageHtml(p);
     check('free: the first 3 by potential, in full', shown.join() === NAMES.slice(0, 3).join(), shown.join());
@@ -803,7 +803,7 @@ try {
     const at = async (key) => { await p.keyboard.press(key); return p.evaluate(() => document.querySelector('#editor-tabs [aria-selected="true"]')?.dataset.pane); };
     await p.focus('#editor-tabs [data-pane="players"]');
     const went = [await at('End'), await at('ArrowRight'), await at('ArrowLeft'), await at('Home')].join();
-    check('the tabs of a save by the keys: End and Left from the first go to Clubs, the last one shown', went === 'clubs,players,clubs,players', went);
+    check('the tabs of a save by the keys: End and Left from the first go to Progress, the last one shown', went === 'progress,players,progress,players', went);
     await ctx.close();
   }
   // ---- The game's attribute colours (gamecolours.js, Settings, Options: Colours): one choice with Squad Hub's, in early access. ----

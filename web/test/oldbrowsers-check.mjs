@@ -28,7 +28,7 @@ const SHOTS = args[1] ? resolve(args[1]) : null;
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
-const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs'), { fakeSaveGame } = await import('./fakes.mjs');
+const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs'), { fakeSaveGame } = await import('./fakes.mjs'), progress = await import('./progress-fake.mjs');
 const sites = { careers: await careers.startSite(), install: await installs.startSite() };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
 const context = (b, says = {}) => b.newContext({ ...LAPTOP, ...says });
@@ -69,6 +69,15 @@ const CASES = {
     await o.p.waitForSelector('#editor-planner .player');
     await o.p.click('#editor-planner [data-gap="lm"]');
     return { ...o, seen: await o.p.locator('#editor-planner .player').count() > 5 && await o.p.evaluate(() => document.activeElement?.id) === 'planner-lm' };
+  },
+  // Two saves compared, each read in a worker, and a player opened.
+  async 'hub-progress'(b) {
+    const { files, NOW, THEN } = progress, o = await careers.openPage(sites.careers, await context(b), { saves: { [THEN]: files[THEN], [NOW]: files[NOW] } });
+    await o.p.click('#editor-open');
+    await o.p.click(`#editor-home [data-open-save="${NOW}"]`);
+    await o.p.click('#editor-tab-progress');
+    await o.p.click('#editor-progress pg-row .line');
+    return { ...o, seen: await o.p.locator('#editor-progress pg-row').count() > 5 && await o.p.locator('#editor-progress .details li').count() > 0 };
   },
   // Firefox on a computer has no steps to show, so it says that it is a Mac's Safari; what draws them is the browser's own.
   async install(b) {
