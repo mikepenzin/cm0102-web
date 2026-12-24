@@ -66,7 +66,7 @@ What a player can no longer see or do: nothing.
 |---|---|---|
 | day 312, after the first matches | on | both brackets again on day 148; 2008/09 starts in time, plays its own play-off, 2009/10 starts |
 | day 312 | off | 4 results counted in each group; 2008/09 and 2009/10 start |
-| September 2008, then saved and loaded four times (before, in and after the new play-off, and after the late season change) | on | the play-off ends, the season change comes on day 278; 2008/09 is played to its end, 2009/10 starts |
+| September 2008, then saved and loaded three more times (in the new play-off, and twice after the late season change) | on | the play-off ends, the season change comes on day 278; 2008/09 is played to its end, 2009/10 starts |
 | 28 February 2009 | off | the groups again, the season change on day 69; 2008/09 and 2009/10 are played, 2010/11 starts |
 | 28 February 2009 | on | the brackets end after 16 March, so the leagues wait and go on in 2009/10; 2010/11 starts |
 | April 2009 | on, off | the same: on in 2009/10, then 2010/11 |
@@ -75,7 +75,7 @@ What a player can no longer see or do: nothing.
 On main's form (`5b994453`): day 312 with rules off and September 2008 with rules on, the same result. No box and no wrong read anywhere. A repair never came twice.
 
 `f7f58a1f` and `c3759b40` only turn the repair off under the test switch; read, not played. CI is green on `d18e4ae7` and `5b994453`.
-The case of a save between the two legs of a first tie is the author's run `sm2005`; I read its code and did not reach that state in my own careers.
+Saved on day 308, between the two legs of the first ties (rules on): the second leg is dropped too, both brackets are played again and end by August, no box (day 310 the same).
 
 **For the text to players:** the stopped leagues go on by themselves within some weeks of play. If that is after about the middle of March, the missed season is not played and the leagues go on with the next one.
 
