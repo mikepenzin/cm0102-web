@@ -31,16 +31,18 @@ int host_link_handler(int on) { (void)on; return 0; }
              "\"database\":\"Original 2001/02\",\"season\":2001,\"day\":\"2001-08-11\",\"humanClubs\":[\"Arsenal\"]," \
              "\"freeSeats\":14,\"managersOnline\":2,\"password\":true}}"
 
-static pid_t fake_lobby(uint16_t port)
+/* On a free port that the system gives, in *port: one made of the process id was at times another program's. */
+static pid_t fake_lobby(uint16_t *port)
 {
-    int l = socket(AF_INET, SOCK_STREAM, 0), one = 1;
-    setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    int l = socket(AF_INET, SOCK_STREAM, 0);
     struct sockaddr_in a = {0};
-    a.sin_family = AF_INET, a.sin_port = htons(port), a.sin_addr.s_addr = htonl(0x7f000001u);
-    if (bind(l, (struct sockaddr *)&a, sizeof a) || listen(l, 8)) {
+    socklen_t len = sizeof a;
+    a.sin_family = AF_INET, a.sin_addr.s_addr = htonl(0x7f000001u);
+    if (bind(l, (struct sockaddr *)&a, sizeof a) || listen(l, 8) || getsockname(l, (struct sockaddr *)&a, &len)) {
         perror("fake lobby");
         exit(2);
     }
+    *port = ntohs(a.sin_port);
     pid_t pid = fork();
     if (pid) {
         close(l);
@@ -211,9 +213,8 @@ int main(void)
     test_parse();
     test_json();
     test_walk();
-    uint16_t port = (uint16_t)(42000 + getpid() % 2000);
-    pid_t lobby = fake_lobby(port);
-    usleep(100000);
+    uint16_t port;
+    pid_t lobby = fake_lobby(&port);
     test_lookup(port);
     kill(lobby, SIGKILL);
     waitpid(lobby, NULL, 0);
