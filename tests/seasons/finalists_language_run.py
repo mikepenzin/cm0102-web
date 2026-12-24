@@ -11,7 +11,7 @@ game in Portuguese had 1 of the 16 teams of Euro 2004 and 5 of the 32 of the Wor
 Kazakhstan out of UEFA: 50 nations in the European qualifying, not 51.
 
 The save must load in the same language too, and play five days: a load finds the key nations by the English names, and a
-Spanish game, whose Yugoslavia was renamed, stopped at index..cpp 5809 (F157).
+Spanish game, whose Yugoslavia was renamed, showed the box index..cpp 5809 (F157).
 
 Each run makes a new game (the league that the language selects, seed 1, changing rules on, 3.9.68) and plays past the draw. The pass rule:
 code 0, no message box, no stop of the browser's address limits (RECOMP_GUARD=1); every finalist is there, and the
