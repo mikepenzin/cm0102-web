@@ -75,7 +75,7 @@ test('the preview is the Club Legends\' for good: no day, never in early(), and 
   assert.equal(JSON.parse(objects.get('early/features.json')).preview, undefined, 'no day written for it');
   await assert.rejects(early.set('preview', '2027-01-01'), /for good/);
   await assert.rejects(early.set('preview', null), /for good/);
-  await assert.rejects(early.change([{ key: 'preview', legends: '2026-12-01', everyone: '2027-01-01' }]), /for good/);
+  await assert.rejects(early.change([{ key: 'preview', legends: '2026-12-01', everyone: '2027-01-01', was: { legends: null, everyone: null } }]), /for good/);
   assert.equal(legendState({ early: { legend: true } }), 'early');
   assert.equal(legendState({ early: { legend: false } }), 'locked');
   assert.equal(legendState(null), 'locked');

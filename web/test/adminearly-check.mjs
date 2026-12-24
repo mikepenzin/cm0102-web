@@ -33,7 +33,9 @@ async function run(label, viewport, phone) {
   const row = (key) => a.locator(`[data-early-row="f:${key}"]`), said = () => a.locator('#early-said').innerText();
   const press = (l) => (phone ? l.tap() : l.click());
   const state = (key, is) => a.waitForSelector(`[data-early-row="f:${key}"][data-state="${is}"]`, { state: 'attached' }).then(() => true, () => false);
-  const file = async (name) => JSON.parse((await site.s3.getBuffer(`early/${name}.json`)).toString());
+  // 'release': each feature's day for Club Legends, in the record; 'features': the day for everyone, in the copy.
+  const raw = async (name) => JSON.parse((await site.s3.getBuffer(`early/${name}.json`)).toString());
+  const file = async (name) => (name === 'features' ? raw(name) : Object.fromEntries(Object.entries((await raw(name)).features).map(([k, v]) => [k, v.legends])));
   const player = async () => (await (await fetch(`${site.BASE}/api/me`)).json()).early;
   const fits = () => a.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const talk = a.locator('#early-ask[open]'), words = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
@@ -70,7 +72,7 @@ async function run(label, viewport, phone) {
     say('the plan says what comes when', plan.includes(dayText(addDays(T, 3))) && plan.includes(`Club Legends get: ${nameOf(TWO)}`) && plan.includes(dayText(addDays(T, 14))) && /No day for everyone yet/.test(plan), plan);
 
     // Another admin meanwhile: this page's days are old ones.
-    await fetch(`${site.BASE}/api/admin/early`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ changes: [{ key: THREE, legends: addDays(T, 9), everyone: addDays(T, 30) }] }) });
+    await fetch(`${site.BASE}/api/admin/early`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ changes: [{ key: THREE, legends: addDays(T, 9), everyone: addDays(T, 30), was: { legends: null, everyone: null } }] }) });
     await press(row(THREE).locator('[data-release]'));
     await a.waitForFunction(() => /^Not saved/.test(document.getElementById('early-said').textContent));
     say('two admins at once: not written over, and the other\'s days show', (await file('release'))[THREE] === addDays(T, 9) && await row(THREE).locator('[data-day="legends"]').inputValue() === addDays(T, 9), await said());
@@ -108,6 +110,12 @@ async function run(label, viewport, phone) {
     say('half a feature: it names what needs what, and offers them together', /Half a feature/.test(await words(talk)) && /Change them together/.test(await words(talk)), (await words(talk)).slice(0, 200));
     await press(talk.locator('button', { hasText: 'Cancel' }));
     say('half a feature: Cancel changes nothing', (await file('release'))['game-options'] !== null);
+
+    // The site was put back to an older build for a while, whose admin page set a day for a feature that is not released.
+    await site.s3.put('early/features.json', Buffer.from(JSON.stringify({ ...await raw('features'), [ONE]: addDays(T, 2) })), { type: 'application/json' });
+    await press(a.locator('#refresh'));
+    const older = await a.waitForFunction((k) => /older version of the site/.test(document.querySelector(`[data-early-row="f:${k}"]`)?.textContent ?? ''), ONE).then(() => true, () => false);
+    say('after a way back: the day of the older version is said, and the feature stays hidden', older && await state(ONE, 'hidden') && (await player()).hidden.includes(ONE), await words(row(ONE)));
 
     if (phone) {
       const small = await a.locator('#view-early button:visible, #view-early label.pick:visible, #view-early input[type="date"]:visible').evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => `${b.localName} ${b.textContent.trim().slice(0, 20)} ${b.getBoundingClientRect().height}`));

@@ -215,7 +215,7 @@ export async function fakeGoogle({ clientId = 'test-client.apps.googleuserconten
 // Early access (early.mjs) with these days for everyone, each feature released to Club Legends long ago; daysOf() is read at
 // every question, so a test moves a day by itself.
 export function fakeEarly(daysOf, { now = () => Date.now() } = {}) {
-  const file = { 'early/features.json': daysOf, 'early/release.json': () => Object.fromEntries(Object.keys(daysOf()).map((k) => [k, '2020-01-01'])) };
+  const file = { 'early/features.json': daysOf, 'early/release.json': () => ({ features: Object.fromEntries(Object.entries(daysOf()).map(([k, day]) => [k, { legends: '2020-01-01', everyone: day ?? null }])) }) };
   const s3 = { getWithEtag: async (key) => ({ body: Buffer.from(JSON.stringify(file[key]())), etag: 'e' }) };
   const of = () => createEarly({ s3, features: Object.keys(daysOf()).map((key) => ({ key, name: key })), before: [], now });
   return { get features() { return of().features; }, dates: () => of().dates(), early: () => of().early(), hidden: () => of().hidden(), allows: (...a) => of().allows(...a), page: (o) => of().page(o) };

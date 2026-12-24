@@ -546,7 +546,7 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
   }
   if (path === '/api/admin/early') {
     // The releases (early.mjs): each feature's two days and how it stands. PUT { changes: [{ key, legends, everyone, was }] }
-    // is one wave; { key, day } the day for everyone alone (null: today). Only from the admin page (or a script with the
+    // is one wave; { key, day, was } the day for everyone alone (null: today). was: the days that were seen, { legends, everyone }. Only from the admin page (or a script with the
     // token), and only on the main site: the preview shows the days, and names the site whose admin page changes them.
     if (!early) { req.resume(); json(res, 404, { error: 'early access needs the store (BUCKET_NAME and its key)' }); return; }
     const answer = async (features) => json(res, 200, { features, today: todayUTC(), ...(early.preview ? { readOnly: true, main: `${mainUrl}/admin#early` } : {}) });
@@ -556,7 +556,7 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
       const from = req.headers.origin;
       if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
       const body = await readJson(req, 64 << 10);
-      if (body.changes === undefined) { await early.set(String(body.key ?? ''), body.day); await answer(await early.plan()); } else await answer(await early.change(body.changes));
+      if (body.changes === undefined) { await early.set(String(body.key ?? ''), body.day, body.was); await answer(await early.plan()); } else await answer(await early.change(body.changes));
     } catch (err) { json(res, err.status ?? 500, { error: err.message }); }
     return;
   }

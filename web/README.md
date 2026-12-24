@@ -1255,11 +1255,18 @@ main site a feature is in one of three states:
   app's shortcuts, no answer of its server routes (as for an unknown one, or 403), and an option of the game locked with its row left out of the
   game's own options box (`rt_web_option_lock`). What a player set before (on the preview, or before it was taken back) is
   kept and not used until it is released.
-- **The files** in the store: `early/release.json` (`{ key: day for Club Legends, or null: not released }`) and `early/features.json`
-  (`{ key: day for everyone }`; a released key that is not in it has "no day yet"). The second is the older one and keeps its form, because a build from
-  before reads it. The first run of the main site writes `release.json` once: a key with a day in the store, or of `RELEASED_BEFORE`
-  (`features.js`: the 41 the live site had), is released, its day for everyone as it stands; every other key is null.
+- **The record** in the store is `early/release.json`: `{ features: { key: { legends: day | null, everyone: day | null } } }` (no `legends`: not
+  released; no `everyone`: no day yet). Every decision is made from it, and one change, of one feature or of a wave, is one conditional write of it: all of it or nothing.
+  The first run of the main site writes it once: a key with a day in the store, or of `RELEASED_BEFORE`
+  (`features.js`: the 41 the live site had), is released, its day for everyone as it stands; every other key is not.
   A day that someone saved for a new key on the preview's admin page before then counts too: look at the list after the first run.
+- **The copy**, `early/features.json` (`{ key: day for everyone }`), is the older file. It keeps its form, because a build from before reads only it, and this build
+  never decides by it. It is written after the record. If that write fails, the change holds all the same, and the next read (within a
+  minute) writes it again; a way back in that minute would show the day of before. The key `written by the site` in it holds what this build
+  wrote (older builds pass over it and keep it), so a later change by an older build is seen.
+- **After a way back**, when this build runs again: a day that the older build set (its admin page, or its own 14 days for a key without one) is taken over into the record, once,
+  for the players had it. Two are not taken over: a day for a feature that is not released (it stays hidden), and a later day for one that is open
+  to everyone (it stays open). For these the admin page says which day it was, until the owner changes the feature.
 - **`everyone: true`** (`features.js`; the owner's choice, e.g. `year-story`): one day, for every player at once. **`legends: true`** (`preview`):
   one day, for Club Legends, and never for everyone. A new key of either kind waits for its release as any other.
 - **`needs`** (`features.js`; an option of Settings, Patches needs `game-options` by itself): the features without which one is half a
@@ -1280,9 +1287,10 @@ main site a feature is in one of three states:
 - **The admin page's Early access tab** (`admin-early.js`): what comes when, in days; the lists Not released, Club Legends now and Open to
   everyone, each feature with its line and its two days; Release to Club Legends now, Open to everyone now, Take back (it says that
   players lose it, and asks); several selected and changed as one wave. A day for Club Legends fills in the one for everyone 14 days later, to change or to empty.
-  Another admin's change of the same feature meanwhile is refused (409) and the list is read again; of another feature, it stays.
-  That rests on the store's conditional writes; as it is not proven that the real store keeps them, each save is also read back and compared, and
-  the page says when something else is there. Without them one case stays unseen: two admins who save within the same second or so.
+  Each change carries the days the admin saw (`was`; without it: 400), and every attempt to write compares them with what the store has at
+  that moment. So of two admins or servers who change the same feature at the same time, one succeeds and the other gets 409, with nothing of their wave written; changes of
+  different features both hold. This rests on the store's conditional writes; as it is not proven that the real store keeps them, each save is also read back and compared, and
+  the page says when something else is there. Without them one case stays unseen: two who save within the same second or so.
   The routes: `GET /api/admin/early`, `PUT /api/admin/early { changes: [{ key, legends, everyone, was }] }`. A change reaches the players within
   about a minute (each server reads the store every 60 seconds), and an open page at its next `/api/me`.
 - **The preview** shares the store, hides nothing (a feature not released is there as early access, for the preview's own audience) and
@@ -1291,7 +1299,7 @@ main site a feature is in one of three states:
   for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
-  does not have, so nothing that waits comes out. A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
+  does not have, so nothing that waits comes out. A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
 - Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
   not released, all there once released), `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
 

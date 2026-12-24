@@ -226,10 +226,11 @@ export function contentActions(api, upload, progress, now = Date.now) {
       },
       // Null is the panel's Open now: today's UTC day for a database (admin.html setDay), null for a feature (the
       // server writes today). Both open now and stay listed as opened.
-      apply: (a) =>
+      // seen: what current() said when the change was asked for, so a change meanwhile is refused.
+      apply: (a, seen) =>
         a.kind === 'database'
           ? api('library/' + a.key, 'PATCH', { early: a.day ?? todayUTC(now()) })
-          : api('early', 'PUT', { key: a.key, day: a.day }),
+          : api('early', 'PUT', { key: a.key, day: a.day, was: { legends: seen.legends ?? null, everyone: seen.everyone ?? null } }),
     },
   };
 }

@@ -1,28 +1,32 @@
 // Early access (web/README.md, "Levels and early access"): a feature of the page (features.js) is released by the owner in
 // two steps, to Club Legends and then to everyone; a new database of the library (library.mjs) has its one day.
 //
-// A day is a calendar day, YYYY-MM-DD, and opens at its 00:00 UTC. The store holds the features' days in two files:
-//   early/release.json    { <key>: 'YYYY-MM-DD' | null }   the day it is released to Club Legends; null: not released
-//   early/features.json   { <key>: 'YYYY-MM-DD' }          the day it opens to everyone; released and not in it: no day yet
-// features.json is the file of before 25 December 2026, and its form stays: the site can be put back to a build that reads
-// only it (web/deploy/README.md, --back). What such a build does not know it does not show.
+// A day is a calendar day, YYYY-MM-DD, and opens at its 00:00 UTC. The store has two files:
+//   early/release.json    the record: { features: { <key>: { legends: day | null, everyone: day | null } } }
+//                         legends null: not released; everyone null: no day yet. Every decision is made from it, and one change, of
+//                         one feature or of a wave, is one write of it, over the version it was compared with.
+//   early/features.json   { <key>: day }, the day for everyone: a copy for a build of before 25 December 2026, which reads only it
+//                         (web/deploy/README.md, --back), so its form stays. Written after the record; one that is behind (the write
+//                         failed) is written again at the next read. COPY_MARK in it keeps what this build wrote, so what a build of
+//                         before changed there is seen, and taken over once (takeOver).
 // On the main site a new key is not released (hidden: admins only) until the owner says so; nothing is released by itself.
-// The first run with this file writes release.json once: a key with a day, or of RELEASED_BEFORE (features.js), was out
-// already and is released, its day as it stands; every other key is null. One of RELEASED_BEFORE with no day (a new store)
+// The first run writes the record once: a key with a day, or of RELEASED_BEFORE (features.js), was out
+// already and is released, its day as it stands; every other key is not. One of RELEASED_BEFORE with no day (a new store)
 // gets today + 14 days for everyone, as before.
 // NO_DAY stands for "no day yet" inside this file and the page only: it is in no file and no answer. An answer to a page has the
 // key in noday, and beside it a day 14 days on in features, for a page of before in an open tab: without a day it would show the
-// feature as open. A build of before gives such a key 14 days itself; that day then holds.
+// feature as open.
 // The preview (starts: false) shares the store, hides nothing and changes nothing: its admin page only shows the days.
 // A store that does not answer: the last answer read, however old; with none, the features of RELEASED_BEFORE count as open
 // (as before) and every other one as not released.
 // everyone: true (features.js): one day, for every player at once. legends: true: one day, for Club Legends, and never for
-// everyone. Both have only the day of release.json.
+// everyone. Both have only the day for Club Legends in the record, and are not in the copy.
 import { FEATURES, NO_DAY, RELEASED_BEFORE, needsOf } from './features.js';
 
 export const EARLY_DAYS = 14;
 export const OPENED_DAYS = 90;           // /api/me's early.opened: the features opened in these last days
-const DAYS = 'early/features.json', RELEASE = 'early/release.json';
+const COPY = 'early/features.json', RECORD = 'early/release.json';
+export const COPY_MARK = 'written by the site';        // no key of a feature: those have no spaces
 const FRESH = 60000, RETRY = 10000;      // how long an answer of the store holds; how soon it is asked again after a failure
 
 export const todayUTC = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
@@ -45,41 +49,92 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     const got = await s3.getWithEtag(key);
     if (!got) return { value: null, etag: null };
     const value = JSON.parse(got.body.toString());
-    if (!isMap(value)) throw new Error(`${key} is not a list of days`);
+    if (!isMap(value) || (key === RECORD && !isMap(value.features))) throw new Error(`${key} is not what it should be`);
     return { value, etag: got.etag };
   }
-  // change(value) edits the file's content, or returns false when there is nothing to write. Written only over the version
-  // that was read, so what another admin or server wrote meanwhile stays.
-  async function edit(key, change) {
-    for (let i = 0; i < 6; i++) {
-      const { value, etag } = await load(key), next = { ...value };
-      if (change(next, value !== null) === false) return next;
-      if (await s3.put(key, Buffer.from(JSON.stringify(next)), { type: 'application/json', ...(etag ? { ifMatch: etag } : { ifAbsent: true }) })) return next;
+  const write = (key, value, etag) => s3.put(key, Buffer.from(JSON.stringify(value)), { type: 'application/json', ...(etag ? { ifMatch: etag } : { ifAbsent: true }) });
+  // change(record) edits what this attempt read (null: there is none yet), or returns null when there is nothing to write; it may throw.
+  // Written only over the version that was read; when another write came between, the attempt starts over with what is there now.
+  async function edit(change) {
+    for (let i = 0; i < 8; i++) {
+      const { value, etag } = await load(RECORD), next = change(value && structuredClone(value));
+      if (!next) return value;
+      if (await write(RECORD, next, etag)) return next;
     }
     throw fail(503, 'the store is busy: try again');
   }
+
   // When a key that was out already went to Club Legends: about 14 days before its day.
   const outSince = (day) => { const d = validDay(day) && day !== NO_DAY ? addDays(day, -EARLY_DAYS) : today(); return d < today() ? d : today(); };
-  const firstRelease = (days) => Object.fromEntries(features.map((f) => [f.key, wasOut.has(f.key) || validDay(days[f.key]) ? outSince(days[f.key]) : null]));
+  function firstRecord(days) {
+    const entry = (f) => {
+      const day = validDay(days[f.key]) && days[f.key] !== NO_DAY ? days[f.key] : null, out = wasOut.has(f.key) || Boolean(day), legends = out ? outSince(day) : null;
+      return oneDay(f) ? { legends } : { legends, everyone: day ?? (out ? addDays(today(), EARLY_DAYS) : null) };
+    };
+    // before: the file as it was, to know a later change in it by, until this build writes the copy.
+    return { features: Object.fromEntries(features.map((f) => [f.key, entry(f)])), before: days };
+  }
+
+  // The copy: what the record says of the day for everyone, beside whatever else is in the file.
+  const plain = (copy) => { const { [COPY_MARK]: _, ...days } = copy ?? {}; return days; };
+  const same = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every((x) => a[x] === b[x]); };
+  function written(record, copy) {
+    try { const m = JSON.parse(copy?.[COPY_MARK] ?? 'null'); if (isMap(m?.days)) return m.days; } catch { /* no mark */ }
+    return record.before ?? {};
+  }
+  function copyOf(record, copy) {
+    const days = plain(copy);
+    for (const [k, e] of Object.entries(record.features)) if ('everyone' in e) { if (e.everyone) days[k] = e.everyone; else delete days[k]; }
+    return days;
+  }
+  // The keys whose day a build of before changed in the copy (its admin page, or its 14 days for a key without one).
+  function changedThere(record, { value: copy, etag }) {
+    if (!copy || record.taken === etag) return [];
+    const was = written(record, copy);
+    return Object.keys(record.features).filter((k) => 'everyone' in record.features[k] && validDay(copy[k]) && copy[k] !== was[k] && copy[k] !== record.features[k].everyone);
+  }
+  // Those days into the record: the players had them. But a feature not released stays so, and one open to everyone stays open: then
+  // the day is only kept (older), for the admin page to say. taken: the version of the copy this was done for.
+  function takeOver(record, copy) {
+    for (const k of changedThere(record, copy)) {
+      const e = record.features[k], day = copy.value[k], hidden = !e.legends || isEarly(e.legends, now()), open = !hidden && e.everyone && !isEarly(e.everyone, now());
+      if (hidden || (open && isEarly(day, now()))) e.older = day;
+      else { e.everyone = day < e.legends ? e.legends : day; delete e.older; }
+      log(`early access: an older build gave ${k} the day ${day}: ${e.older ? 'kept to say only' : 'taken over'}`);
+    }
+    record.taken = copy.etag;
+    return record;
+  }
+  async function writeCopy() {
+    for (let i = 0; i < 4; i++) {
+      const [{ value: record }, copy] = await Promise.all([load(RECORD), load(COPY)]);
+      if (!record || changedThere(record, copy).length) return;            // the next read takes that over first
+      const days = copyOf(record, copy.value);
+      if (same(days, plain(copy.value)) && same(days, written(record, copy.value))) return;
+      if (await write(COPY, { ...days, [COPY_MARK]: JSON.stringify({ at: new Date(now()).toISOString(), days }) }, copy.etag)) return;
+    }
+  }
+  const quietly = (what, run) => run().catch((err) => log(`early access: ${what} (${err.message}); again at the next read`));
 
   async function read(fresh) {
     if (!fresh && now() - readAt < FRESH) return cache;
     try {
-      let days = (await load(DAYS)).value ?? {}, release = (await load(RELEASE)).value;
-      const dayless = release ? [] : features.filter((f) => !oneDay(f) && wasOut.has(f.key) && !validDay(days[f.key]));
-      if (starts && dayless.length) {
-        const day = addDays(today(), EARLY_DAYS);
-        days = await edit(DAYS, (d) => { for (const f of dayless) if (!validDay(d[f.key])) d[f.key] = day; });
-        log(`early access: ${dayless.map((f) => f.key).join(', ')} for Club Legends until ${day}`);
-      }
-      if (!release) {
-        const first = firstRelease(days);
+      let { value: record } = await load(RECORD), copy = null;
+      if (!record || starts) try { copy = await load(COPY); } catch (err) { if (!record) throw err; log(`early access: the copy not read (${err.message})`); }
+      if (!record) {
+        record = firstRecord(plain(copy.value));
         if (starts) {
-          release = await edit(RELEASE, (r, there) => (there ? false : Object.assign(r, first)));
-          log(`early access: the releases written: ${Object.values(release).filter(Boolean).length} out, ${Object.values(release).filter((d) => !d).length} not released`);
-        } else release = first;
+          const first = record;
+          record = await edit((there) => (there ? null : first));
+          log(`early access: the record written: ${Object.values(record.features).filter((e) => e.legends).length} out, ${Object.values(record.features).filter((e) => !e.legends).length} not released`);
+        }
       }
-      cache = { days, release };
+      if (starts && copy) {
+        if (changedThere(record, copy).length) await quietly('the days of the older build not taken over', async () => { record = await edit((r) => (changedThere(r, copy).length ? takeOver(r, copy) : null)); });
+        const days = copyOf(record, copy.value);
+        if (!same(days, plain(copy.value)) || !same(days, written(record, copy.value))) await quietly('the copy not written', writeCopy);
+      }
+      cache = record;
       readAt = now();
     } catch (err) {
       log(`early access: the days not read (${err.message}): ${cache ? 'the last ones hold' : 'only what was out before counts as released'}`);
@@ -91,14 +146,12 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
 
   // One feature as it stands: legends, everyone (days or null), state 'hidden', 'legends' or 'open'.
   function stand(f, at) {
-    const day = at.days[f.key];
-    let legends = f.key in at.release ? at.release[f.key] : wasOut.has(f.key) ? outSince(day) : null;
-    if (!validDay(legends)) legends = null;
+    const e = at.features[f.key] ?? {}, day = e.everyone, legends = validDay(e.legends) ? e.legends : null, older = e.older ?? null;
     let everyone = f.legends ? null : f.everyone ? legends : validDay(day) ? day : NO_DAY;
-    if (!starts) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open' };   // the preview
-    if (legends && everyone && everyone < legends) everyone = legends;      // a build of before wrote the other file
+    if (!starts) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open', older };   // the preview
+    if (legends && everyone && everyone < legends) everyone = legends;
     const state = !legends || isEarly(legends, now()) ? 'hidden' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open';
-    return { legends, everyone, state };
+    return { legends, everyone, state, older };
   }
   // Without any answer of the store.
   const unread = (f) => ({ legends: null, everyone: null, state: starts && !wasOut.has(f.key) ? 'hidden' : f.legends ? 'legends' : 'open' });
@@ -110,19 +163,19 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
 
   // What the admin page shows of a feature. everyone: null is no day yet.
   const shown = ([f, s]) => ({ key: f.key, name: f.name, ...(f.line ?? f.about ? { line: f.line ?? f.about } : {}), ...(oneDay(f) ? { only: f.everyone ? 'everyone' : 'legends' } : {}),
-    ...(needsOf(f).length ? { needs: needsOf(f) } : {}), state: s.state, legends: s.legends, everyone: s.everyone === NO_DAY ? null : s.everyone });
+    ...(needsOf(f).length ? { needs: needsOf(f) } : {}), state: s.state, legends: s.legends, everyone: s.everyone === NO_DAY ? null : s.everyone, ...(s.older ? { older: s.older } : {}) });
 
   // What the store holds after a change, read again: it may take a write whatever version was named, so another admin's or
   // server's may lie over this one.
   async function readBack(wanted) {
-    let days, release;
-    try { days = (await load(DAYS)).value ?? {}; release = (await load(RELEASE)).value ?? {}; } catch (err) {
+    let record;
+    try { record = (await load(RECORD)).value; if (!record) throw new Error('nothing there'); } catch (err) {
       readAt = -Infinity;
       throw fail(503, `written, but it could not be read back (${err.message}): look at the days again`);
     }
-    cache = { days, release };
+    cache = record;
     readAt = now();
-    const other = [...wanted.values()].filter(({ f, legends, everyone }) => (release[f.key] ?? null) !== legends || (!oneDay(f) && (days[f.key] ?? null) !== everyone));
+    const other = [...wanted.values()].filter(({ f, legends, everyone }) => (record.features[f.key]?.legends ?? null) !== legends || (!oneDay(f) && (record.features[f.key]?.everyone ?? null) !== everyone));
     if (other.length) throw fail(409, `${other.map(({ f }) => f.name).join(', ')}: something else is in the store now, for another change came at the same time: look at the days again`);
   }
 
@@ -138,6 +191,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
       if (!f) throw fail(404, 'no such feature');
       if (wanted.has(f.key)) throw fail(400, `${f.name}: twice in one change`);
       const { legends = null, everyone = null } = c;
+      if (!isMap(c.was) || !['legends', 'everyone'].every((k) => c.was[k] === null || validDay(c.was[k]))) throw fail(400, `${f.name}: was: the days that were seen before the change are missing (an older admin page: load it again)`);
       if (legends !== null && !validDay(legends)) throw fail(400, `${f.name}: the day for Club Legends is a day YYYY-MM-DD, or null`);
       if (everyone !== null && !validDay(everyone)) throw fail(400, `${f.name}: the day for everyone is a day YYYY-MM-DD, or null`);
       if (f.legends && everyone) throw fail(400, `${f.name} is the Club Legends' for good: it has no day for everyone`);
@@ -146,21 +200,19 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
       if (everyone && everyone < legends) throw fail(400, `${f.name}: everyone cannot have it before Club Legends`);
       wanted.set(f.key, { f, legends, everyone, was: c.was });
     }
-    const at = await read('must');
-    for (const { f, was } of wanted.values()) {
-      const s = shown([f, stand(f, at)]);
-      if (was && (was.legends !== s.legends || was.everyone !== s.everyone)) throw fail(409, `${f.name} was changed meanwhile: look at its days again`);
-    }
-    // The day for everyone first: when the second write fails, no player has more than the owner asked for.
-    const dated = [...wanted.values()].filter(({ f }) => !oneDay(f));
-    const days = dated.length ? await edit(DAYS, (d) => {
-      let any = false;
-      for (const { f, everyone } of dated) if ((d[f.key] ?? null) !== everyone) { if (everyone) d[f.key] = everyone; else delete d[f.key]; any = true; }
-      return any;
-    }) : at.days;
-    cache = { days, release: at.release };
-    await edit(RELEASE, (r) => { for (const { f, legends } of wanted.values()) r[f.key] = legends; });
+    await read('must');                    // the record is there, and what an older build changed is in it
+    // Compared in every attempt with what that attempt read, so of two changes of one feature at the same time one is refused, whole.
+    await edit((record) => {
+      if (!record) throw fail(503, 'the store did not answer');
+      for (const { f, was } of wanted.values()) {
+        const s = shown([f, stand(f, record)]);
+        if (was.legends !== s.legends || was.everyone !== s.everyone) throw fail(409, `${f.name} was changed meanwhile: look at its days again`);
+      }
+      for (const { f, legends, everyone } of wanted.values()) record.features[f.key] = oneDay(f) ? { legends } : { legends, everyone };
+      return record;
+    });
     await readBack(wanted);
+    await quietly('the copy not written', writeCopy);
     log(`early access: ${[...wanted.values()].map(({ f, legends, everyone }) => `${f.key} ${legends ? `Club Legends ${legends}, everyone ${f.legends ? 'never' : f.everyone ? legends : everyone ?? 'no day'}` : 'not released'}`).join('; ')}`);
     return all(cache).map(shown);
   }
@@ -199,10 +251,10 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     },
     async plan() { return all(await read('must')).map(shown); },
     // [{ key, legends: day | null (not released), everyone: day | null (no day yet), was: { legends, everyone } }], one wave
-    // in one change. was: the days the admin saw; another admin's change meanwhile is not written over.
+    // in one change. was: the days the admin saw, always; another admin's change meanwhile is not written over.
     change: (list) => inTurn(() => change(list)),
     // The day for everyone of a released feature alone; null opens it today.
-    set: (key, day) => inTurn(async () => {
+    set: (key, day, was) => inTurn(async () => {
       const f = features.find((x) => x.key === key);
       if (!f) throw fail(404, 'no such feature');
       if (oneDay(f)) throw fail(400, f.legends ? 'this feature is the Club Legends\' for good: it has no day' : 'this feature is every player\'s from the start: it has no day');
@@ -210,7 +262,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
       if (!starts) throw fail(409, 'the days are changed on the main site\'s admin page');
       const s = stand(f, await read('must'));
       if (s.state === 'hidden') throw fail(400, `${f.name} is not released to Club Legends yet`);
-      await change([{ key, legends: s.legends, everyone: day ?? today() }]);
+      await change([{ key, legends: s.legends, everyone: day ?? today(), was }]);
       return openDays(cache);
     }),
   };

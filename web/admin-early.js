@@ -179,6 +179,7 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
       ${ro ? '<span></span>' : `<label class="pick"><input type="checkbox" data-pick aria-label="Select ${esc(f.name)}"${picked.has(f.key) ? ' checked' : ''}></label>`}
       <div class="what"><b>${esc(f.name)}</b>${planned ? ` <span class="tag warn">from ${esc(dayText(f.legends))}</span>` : ''}${f.state === 'legends' && !f.only && !f.everyone ? ' <span class="tag warn">no day for everyone</span>' : ''}
         ${f.line ? `<div class="small muted">${esc(f.line)}</div>` : ''}
+        ${f.older ? `<div class="small warn">The older version of the site, while it was back, gave everyone the day ${esc(dayText(f.older))}. It is not taken over: ${f.state === 'hidden' ? 'this feature is not released' : 'everyone has this feature'}.</div>` : ''}
         ${status || only || needs.length ? `<div class="small muted">${status}${only}${needs.length ? ` Needs: ${esc(needs.join(', '))}.` : ''}</div>` : ''}</div>
       <div class="days">${ro ? `<span class="small muted">${esc(text)}</span>` : days}</div>
       ${ro ? '' : `<div class="acts">${dirty ? '<button type="button" class="small" data-undo>Undo</button><button type="button" class="small primary" data-save>Save the days</button>' : ''}

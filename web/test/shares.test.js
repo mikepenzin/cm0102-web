@@ -65,6 +65,9 @@ const TEXT = '🏆 Champions! Juventus won the Serie A 2001/02 with 78 points.\n
 const share = (b, { title = 'Champions! Juventus 2001/02', text = TEXT, body = jpeg(), headers = {} } = {}) =>
   b.send('POST', `/api/shares?${new URLSearchParams({ title, text, lang: 'en' })}`, body, { 'content-type': 'image/jpeg', ...headers });
 
+// The day for everyone of the Season review, as an admin sets it: with the days there now.
+const setDay = async (day) => { const f = (await early.plan()).find((x) => x.key === 'season-review'); return early.set(f.key, day, { legends: f.legends, everyone: f.everyone }); };
+
 test('the page of a link: the tags the apps read, the picture, the text, the way to the game, all escaped', () => {
   const html = sharePage({ id: 'a1b2c3d4e5f60718', title: 'Champions! <Juve> 2001/02', text: TEXT, lang: 'en' }, SITE);
   assert.match(html, /<meta property="og:image" content="https:\/\/cm0102\.app\/s\/a1b2c3d4e5f60718\.jpg">/);
@@ -78,7 +81,7 @@ test('the page of a link: the tags the apps read, the picture, the text, the way
 
 test('a link: signed in, while early a Club Legend; the page and the picture for anyone', async () => {
   // Season review early (its day later): a Club Legend only.
-  await early.set('season-review', new Date(Date.now() + 10 * 86400e3).toISOString().slice(0, 10));
+  await setDay(new Date(Date.now() + 10 * 86400e3).toISOString().slice(0, 10));
   const nobody = browser();
   assert.equal((await share(nobody)).status, 401);
   const b = browser();
@@ -104,14 +107,14 @@ test('a link: signed in, while early a Club Legend; the page and the picture for
   assert.equal((await fetch(`${base}/s/ffffffffffffffff.jpg`)).status, 404);
   assert.equal((await fetch(`${base}/s/nope`)).status, 404);
   // Season review open to everyone: any signed-in account.
-  await early.set('season-review', null);
+  await setDay(null);
   const c = browser();
   await c.signIn({ sub: '3000002', email: 'other@example.com' });
   assert.equal((await share(c)).status, 200);
 });
 
 test('a link takes a JPEG of its size with a title and a text, from this site only', async () => {
-  await early.set('season-review', null);
+  await setDay(null);
   const b = browser();
   await b.signIn({ sub: '3000003', email: 'checks@example.com' });
   assert.equal((await share(b, { body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]) })).status, 400);
@@ -124,7 +127,7 @@ test('a link takes a JPEG of its size with a title and a text, from this site on
 });
 
 test('at most MAX_A_DAY links a day; an account deleted takes its links with it', async () => {
-  await early.set('season-review', null);
+  await setDay(null);
   const b = browser();
   await b.signIn({ sub: '3000004', email: 'many@example.com' });
   const ids = [];
@@ -138,7 +141,7 @@ test('at most MAX_A_DAY links a day; an account deleted takes its links with it'
 });
 
 test('shares made at the same time each keep their owner: the account\'s deletion takes them all', async () => {
-  await early.set('season-review', null);
+  await setDay(null);
   const b = browser();
   await b.signIn({ sub: '3000005', email: 'quick@example.com' });
   const made = await Promise.all(Array.from({ length: 6 }, () => share(b)));
@@ -173,7 +176,7 @@ test('an account keeps its last MAX_KEPT shares: a newer one removes the oldest'
 
 // R1 of docs/cm0102-web-re-review-2026-12-05.md.
 test('a session of a deleted account (another device keeps its cookie) makes no share', async () => {
-  await early.set('season-review', null);
+  await setDay(null);
   const a = browser(), b = browser();
   await a.signIn({ sub: '3000007', email: 'two@example.com' });
   await b.signIn({ sub: '3000007', email: 'two@example.com' });
@@ -206,7 +209,7 @@ test('a share made while its account is deleted goes with the account', async ()
 });
 
 test('shares sent all at once keep the cap of a day (R2 of the review of 5 December)', async () => {
-  await early.set('season-review', null);
+  await setDay(null);
   const b = browser();
   await b.signIn({ sub: '3000009', email: 'burst@example.com' });
   const made = await Promise.all(Array.from({ length: MAX_A_DAY + 10 }, () => share(b)));

@@ -65,7 +65,8 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
     const { addDays, todayUTC } = await import('../early.mjs'), list = features ?? (await import('../features.js')).FEATURES;
     const put = (key, value) => s3.put(key, Buffer.from(JSON.stringify(value)), { type: 'application/json' });
     await put('early/features.json', Object.fromEntries(list.filter((f) => !f.everyone && !f.legends && !hold.includes(f.key)).map((f) => [f.key, addDays(todayUTC(), 14)])));
-    await put('early/release.json', Object.fromEntries(list.map((f) => [f.key, hold.includes(f.key) ? null : todayUTC()])));
+    await put('early/release.json', { features: Object.fromEntries(list.map((f) => [f.key, { legends: hold.includes(f.key) ? null : todayUTC(),
+      ...(f.everyone || f.legends ? {} : { everyone: hold.includes(f.key) ? null : addDays(todayUTC(), 14) }) }])) });
   }
   const cloud = createCloud({ s3, early, ...(preview ? { isAdmin: (e) => e === preview.admin, pretendOn: true } : hold === true || hold.length ? { isAdmin: (e) => admins.includes(e) } : {}),
     clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'v'.repeat(40), google: google.google, price: '$5 a month',
