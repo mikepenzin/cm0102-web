@@ -1450,6 +1450,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
 | `install-app` | Help, As an app, and a phone's browser tip: Install the game (the browser's own question, or the steps of this browser, an Angular screen); the icon's shortcuts Continue, Online and Saved games; on a computer a double click on a .sav opens it with the app | CI | `test/install-check.mjs` ("on a phone the browser tip has Install the game with the badge, and its text as before", "Help has the button under As an app, with the badge", "one press opens the browser's own question, and no steps", "Continue asks first, with the last save's name, and loads nothing by itself", "Saved games: the link Install the game under the warning, in Safari on an iPhone, whose 7 days the info button names"). **Before the main-site deploy the owner decides:** the manifest is one for all, so the three shortcuts and the install window's pictures reach everyone with the app at once, not Club Legends first (before the day a shortcut opens Help at the locked line) |
+| `add-leagues` | Squad Hub, its start: More leagues in a career, and its window Add leagues to a career (an Angular screen): the save, the countries that can be added now, the others with their month, the new save | CI | `test/addleagues-check.mjs` ("Squad Hub has More leagues in a career, with the badge", "the countries that can be added now", "the new save is named, and stands beside the old one") |
 | `online-plain-pc` | Online, Host a game: "Friends on the PC game may join", the same rules | CI | `test/online-check.mjs` ("a Club Legend: the option for friends on the PC game, no longer marked untested") |
 | `online-pc-address` | Online, Host a game, under "Friends on the PC game may join" (ticked): what the PC friend does with no download (open the link or type the code, Join from the PC game, then the relay's address in Join Network Game), with the badge while early; the locked line for a host below Club Legend; nothing where the relay names no address. A friend's invite card: Join from the PC game first (the game password, then the address to type; the button stays for another try, and once the arming's 10 minutes are over the card says so), CM01/02.app Link after it | CI | `test/online-check.mjs` ("PC by address, a Club Legend: what the friend types (the address, the code) with the Early access badge", "PC by address, a member while early: its locked line, no address", "PC by address, open: a member sees the line with no badge", "the friend's card: Join from the PC game, before Link", "the friend's card: armed, it says what to type in the game within 10 minutes (the relay's armSeconds)", "the friend's card: another try arms again with the same password, no new link", "the friend's card: once the arming's time is over, it says so and offers Join from the PC game again", "the friend's card: a relay set to 180 s, the card says 3 minutes"); `test/onlinepc.test.js`, `test/onlinepage.test.js`, `tests/online/pc_e2e.mjs` |
 | `online-reload-pause` | Online, Host a game while the game is open: "If this page reloads or closes, the game waits 5 minutes for you…" with the badge while early (below Club Legend: the locked line, and "closing it ends the game for them"); the "Resume your online game" box on the page after a reload | CI | `test/online-check.mjs` ("reload pause, a Club Legend hosting", "reload pause, a member hosting before the day", "reload pause, open to everyone", "reload pause, the page after a reload", "reload pause, a member before the day: no Resume box") |
@@ -2652,6 +2653,32 @@ These need an engine built from this version of the code (`rt_web_type`, `rt_web
 `rt_web_typing_row` in `src/recomp_rt/win/user32.c`): build it again after `git pull` (step 4). With an older engine
 the page still runs; it has no Keyboard button then.
 
+## Add leagues to a career
+
+Squad Hub, "More leagues in a career" (features.js `add-leagues`, Club Legends first). The player picks a save and countries,
+and gets a **new** save beside it, "<name> more leagues.sav"; the save picked is only read.
+
+- **The screen** is `web/app/src/leagues`, a window of its own. `leaguespart.js` is what the page hands to it; `leaguesadd.js`
+  and what it needs are fetched when the window opens.
+- **What can be added** (`careerIn`): the countries of `addleaguesmonths.js`, the months in which test careers were right
+  (docs/research/2026-12-24-add-leagues-by-month.md). The others say from which month, or "Not possible yet". Only careers
+  with the leagues of England, with changing rules, without Load every player, from the game's own database, with one manager
+  who has a club and no national team. A save holds the club and country names of the game's language: they are read back to
+  English by row, from the save's own language files (`englishNames` in `addleagues.js`), so the language makes no difference.
+- **The work** (`addTo`), three runs of the engine one after another, each in a worker of its own that ends after it
+  (`leaguesrun.js`, `leaguesworker.js`): the career once more with a map of its parts; a second game with the added leagues in
+  the career's season; then `leaguesmerge.js` puts the two together, and the engine loads the result for the first time and
+  writes the player's save.
+- **The checks** (`leagueschecks.js`) go over that save every time, and `enginelog.js` over the engine's lines. One fault, and
+  nothing is stored. The merge and the checks run in `leaguesmaker.js`, beside the page.
+- The same work stands in Python (`tools/research/merge_leagues`), which measured the months: `same_page.mjs` and
+  `check_page.mjs` there compare the two. A change to one is a change to the other. `leaguessites.js` is made by
+  `save_sites.py --page`.
+- **The end:** Done names the countries, the day of each one's first league match, and the cups that wait for next season
+  (`added`). A new save that the browser does not keep (no room) is offered as a download. Stop, closing the window or the
+  tab leave nothing behind: nothing is stored before the checks have passed.
+- **Browsers:** Chrome and Edge on a computer (`fits`); any other gets one line. Not while a game is in play.
+
 ## As an app, and without a connection
 
 Add the page to the home screen (on an iPad: Share, then Add to Home Screen) or install it from Chrome's address
@@ -3700,7 +3727,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
-  `test/addleagues.test.js`: adding leagues to a career (`addleagues.js`, not in the page yet;
+  `test/addleagues.test.js`: adding leagues to a career (`addleagues.js`;
   docs/research/2026-12-23-add-leagues-tool.md), on an invented career: which nations it takes and why not, the parts it
   writes, and that a refusal leaves the saved game as it was.
 - `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
@@ -3849,6 +3876,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:
   `test/unavailable.test.js` (the reader), `app/src/hub/hub-unavailable.spec.ts` (the screen).
+- `NODE_PATH=$(npm root -g) node web/test/addleagues-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): Add
+  leagues to a career, with a small invented career (`test/addleagues-career.mjs`) and stand-ins for the engine's worker and
+  the merge's: Squad Hub's part, who sees the locked line, the countries, the new save beside the old one (which stays the
+  same to the byte), what was added and what waits, the new save opened in Squad Hub, a save that fails a check, one that the
+  browser does not keep and its download, Stop and Close, a career that can take none, a browser it was not measured
+  in. Units: `test/addleagues.test.js`, `test/leaguesmerge.test.js`, `test/leaguesrun.test.js`, `app/src/leagues/leagues.spec.ts`.
 - `NODE_PATH=$(npm root -g) node web/test/loading-check.mjs` (after `node web/build-app.mjs --check`): the trophies' pictures two
   seconds late, in Careers, a career, its picture to share and Season review, on a laptop and a phone: no frame has the words,
   nothing moves when they come, one sign after 300 ms; with the file failing, the words, and at the next opening another try; with an answer

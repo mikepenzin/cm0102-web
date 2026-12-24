@@ -92,6 +92,19 @@ class Names:
         self.grounds = [text(st, 78 * i + 4) for i in range(len(st) // 78)]
 
 
+# A club that the season rules found under one name in a game of one start season, and under another in all others: Australia's in Brisbane, in 2005.
+SAME_CLUB = {b"Queensland Roar": b"Brisbane Roar"}
+club_name = lambda n: SAME_CLUB.get(n, n)
+
+
+def founded_elsewhere(numbers, clubs, names, donors, nations):
+    """The rows (of clubs, the career's club.dat, with their numbers) of the clubs of these nations that the season rules founded for the career's season, and that the
+    names of the donor's season do not have, in a division: Drweca plays in 2005/06 only. A career with Database Normal or Maximum holds them, and the league would
+    have a club too many."""
+    known = {club_name(n) for n in donors}
+    return [i for i, x in enumerate(numbers) if _i4(clubs, 581 * i + 0x53) in nations and _i4(clubs, 581 * i + 0x57) >= 0 and club_name(names[x]) not in known]
+
+
 def renumber(there, here, run=20, same=lambda a, b: False):
     """[the place in `here` of each name of `there`], None for a name that is not in it. The database's rows keep their place, a
     few under a changed name; they end where the last long run of equal names ends. The rows after them are looked up: by name, or
@@ -102,8 +115,8 @@ def renumber(there, here, run=20, same=lambda a, b: False):
         if equal >= run: own = i + 1
     late = {}
     for i in range(own, len(here)):
-        late[here[i]] = None if here[i] in late else i          # a name that stands there twice says nothing
-    out = list(range(own)) + [late.get(n) for n in there[own:]]
+        late[club_name(here[i])] = None if club_name(here[i]) in late else i          # a name that stands there twice says nothing
+    out = list(range(own)) + [late.get(club_name(n)) for n in there[own:]]
     for i in range(max(own, 1), len(out) - 1):
         a, b = out[i - 1], out[i + 1]
         if out[i] is None and None not in (a, b) and b == a + 2 and a + 1 not in out and same(i, a + 1): out[i] = a + 1
@@ -201,11 +214,73 @@ def short_squads(career, new):
             and now[n] and not before[n] and marked[c] < min(14, squad[c])]
 
 
+# The 50 places of a club's squad (0x90d2f0 counts them). Before them stand its chairman, directors (3), manager and assistant, after them its coaches (5),
+# scouts (7) and physios (3): docs/research/2026-10-19-club-table-users.md.
+SQUAD = range(0xd7, 0x19f, 4)
+
+
+def new_news(x, y):
+    """May this byte of news.dat differ after the load? A ring of 100 items of 223 bytes from +4; at the end the next place, how many are held, and how many there
+    ever were. The load of a day may write news of the added countries, into the next places (over whatever stood there)."""
+    end = len(x) - 12; (next, held, total), after = struct.unpack_from("<3i", x, end), struct.unpack_from("<3i", y, end); more = after[2] - total
+    right = 0 < more <= 100 and after[:2] == ((next + more) % 100, min(100, held + more))
+    return lambda p: right and (p >= end or 4 <= p < 4 + 22300 and ((p - 4) // 223 - next) % 100 < more)
+
+
+def seat(club, c, men):
+    """Gives each of these players a free place in the squad of the club at c (its row's first byte), unless he has one. No place for one: the merge ends there.
+    no_room sees to it that there is room."""
+    has, without = {_i4(club, c + o) for o in SQUAD}, 0
+    for v in men:
+        if v in has: continue
+        free = next((o for o in SQUAD if _i4(club, c + o) < 0), None)
+        if free is None: without += 1
+        else: struct.pack_into("<i", club, c + free, v); has.add(v)
+    if without: raise ValueError(f"no place in the squad of club {c // 581} for {without} players")
+
+
+def plays(staff, v):
+    """A player's row, and job 11 to 15: player, or player and manager, assistant or coach. In every save looked at these stand in their club's squad; a coach (8)
+    or manager (5) who only played once has a player's row too, and stands in none."""
+    return _i4(staff, 110 * v + 0x61) >= 0 and 11 <= staff[110 * v + 0x3d] <= 15
+
+
+def unseated(s):
+    """The players who have no place in the squad of their own club (+0x39; another club's squad is not enough), and the plain players (job 11) who stand as a
+    chairman, director, manager or assistant. A lent player's row names the club he plays for, and he stands there."""
+    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); n = len(staff) // 110; rows = range(0, len(club), 581)
+    squads = [{_i4(club, c + o) for o in SQUAD} for c in rows]
+    wrong = {v for c in rows for v in struct.unpack_from("<6i", club, c + 0xbf) if 0 <= v < n and plays(staff, v) and staff[110 * v + 0x3d] == 11}
+    at = lambda v: _i4(staff, 110 * v + 0x39)
+    return [v for v in range(n) if plays(staff, v) and (v in wrong or at(v) >= 0 and (at(v) >= len(squads) or v not in squads[at(v)]))]
+
+
+def no_room(career, donor, theirs, club, same):
+    """Which of the donor's players stay out. A squad has 50 places: the career's own players keep theirs, and so do those it has out on loan, who come back one
+    day (C445). The best of the newcomers get the rest. One whom the donor has lent to another club needs a place in both squads."""
+    staff, ds, dc, dp = bytes(career.get("staff.dat")), bytes(donor.get("staff.dat")), bytes(donor.get("club.dat")), bytes(donor.get("player.dat"))
+    away, own, comers, out = lent(career), collections.Counter(), {}, set()
+    at = lambda i: _i4(ds, 110 * i + 0x39); comes = lambda i: at(i) in theirs and plays(ds, i) and i not in same
+    ability = lambda i: struct.unpack_from("<h", dp, 70 * _i4(ds, 110 * i + 0x61) + 5)[0]
+    for v in range(len(staff) // 110 - 16):
+        if plays(staff, v): own[_i4(staff, 110 * v + 0x39)] += 1
+    for i in range(len(ds) // 110):
+        if comes(i): comers.setdefault(at(i), []).append(i)
+    for c in sorted(theirs):
+        for o in SQUAD:
+            v = _i4(dc, 581 * c + o)
+            if 0 <= v < len(ds) // 110 and comes(v) and at(v) != c: comers.setdefault(c, []).append(v)
+    for c, men in comers.items():
+        room = max(0, 50 - own[club(c)] - len(away.get(club(c), [])))
+        out |= set(sorted(men, key=lambda m: -ability(m))[room:])
+    return out
+
+
 def lent(s):
     """{club: its players who play for another club now}: such a man stands in both clubs' lists, and his +0x39 is the other club."""
     club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); out = {}
     for c in range(len(club) // 581):
-        men = [_i4(club, 581 * c + o) for o in range(0xbf, 0x187, 4)]
+        men = [_i4(club, 581 * c + o) for o in SQUAD]
         men = [v for v in men if 0 <= v < len(staff) // 110 and _i4(staff, 110 * v + 0x61) >= 0 and _i4(staff, 110 * v + 0x39) not in (-1, c)]
         if men: out[c] = men
     return out

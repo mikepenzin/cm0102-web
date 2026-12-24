@@ -9,7 +9,7 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readBlob, storedBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readBlob, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -19,6 +19,7 @@ import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
 import { createSquadBook } from './squadbook.js';
 import './unavailable.js';                            // read by Squad Hub's tab Planner (web/app/src/hub/): of this release
+import { KEY as LEAGUES_KEY, createLeagues } from './leaguespart.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { artOnItsWay, mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -802,10 +803,11 @@ const featureAccess = (key) => {
 };
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
+let leaguesPart = null;                                // Add leagues (leaguespart.js), the same
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
 let hub = null, progressPart = null;                   // what is open in Squad Hub (hub.js) and its tab Progress (squadbook.js), then too
 let reviewPart = null;                                 // Season review (review.js), then too
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+const appPage = { get careers() { return careersPart; }, get leagues() { return leaguesPart; }, get install() { return installPart; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 // What Membership holds in Squad Hub, as the Scout; for every player member would be () => true, here alone.
 const membership = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open() };
@@ -1316,6 +1318,7 @@ function cloudHintOnce() {
 }
 $('help-close').onclick = () => $('help').close();
 $('install-close').onclick = () => $('install').close();
+$('leagues-close').onclick = () => $('leagues').close();
 // Replay the start (the owner's beta): on the preview, an admin replays the first start once, as a returning player
 // (What's new with the latest release, then the start box and the cards) or as a new player (no panel, then the tour).
 // Help sets it for the next visit (sessionStorage, read once here) after clearing this site's markers of the start;
@@ -2818,11 +2821,19 @@ function runEngine(files, info) {
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
+      leaguesPart = createLeagues({ log, playing, saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readBlob(FS, `${SAVE_DIR}/${name}`),
+        data: (file) => readBytes(FS, `/game/Data/${file}`), engine: async () => ({ info, chosen: info.chosen }),
+        store: async (name, bytes) => { const r = await uploadSave(FS, { name, size: bytes.length, blob: () => new Blob([bytes]) }, { log }); if (!r.why) { sync(); savesRedraw?.(); } return r; },
+        close: () => $('leagues').close(), download: (name, bytes) => saveLink(new Blob([bytes], { type: 'application/octet-stream' }), name),
+        said: (e) => (e.key ? t(e.key, e.vars) : e.message), show: () => { $('leagues').close(); $('editor').close(); $('saves-open').click(); } });
+      const leaguesBadge = () => { $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge; };
+      leaguesBadge(); onLanguage(leaguesBadge); account.onAccountChange(leaguesBadge);
       // What is open in Squad Hub (hub.js), for its window (editor.js) and its Angular screens (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
         onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()),
         onOpen: (kind, name) => (kind === 'set' ? editor.openSet(name) : editor.openSave(name)), onShowPlayer: (row, how) => editor.showPlayer(row, how), onClosePlayer: () => editor.closePlayer(),
-        openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); } });
+        openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); },
+        addLeagues: () => appScreens.open('leagues') });       // Add leagues to a career (features.js 'add-leagues')
       // Its tab Progress (squadbook.js): two saves compared, each read from the browser's stored copy, one at a time. On an iPhone
       // a save that is in the game's memory only is not copied for it.
       progressPart = {

@@ -28,7 +28,7 @@
 2019	bench	new_bra_verde (Copa Verde), row bra-262: game 7, table 12 (12)
 2019	bench	new_recopa (Recopa Sudamericana), row club-world-350: game 9, table 12 (12)
 2019	bench	new_sudamericana (Copa Sudamericana), row club-world-349: game 7, table 12 (12)
-2019	bench	new_suruga_bank (J.League YBC Levain Cup / CONMEBOL Sudamericana Ch), row club-world-531: game 7, table 9 (9)
+2019	bench	new_suruga_bank (J.League Cup / Copa Sudamericana Championship), row club-world-531: game 7, table 9 (9)
 2019	bench	world_club_champ (FIFA Club World Cup), row club-world-344: game 7, table 12 (12)
 2019	club_list	Brazilian National Second Division: 17 of 17 listed clubs that the database holds (20 listed), 3 other clubs, 20 in all; not in it: -; others: Cuiabá Esporte Clube (MT), Esporte Clube São Bento (SP), Operário Ferroviário Esporte Clube (PR)
 2019	club_list	Brazilian National Third Division: 13 of 13 listed clubs that the database holds (20 listed), 7 other clubs, 20 in all; not in it: -; others: Associação Desportiva Confiança (SE), Esporte Clube São José (RS), Ferroviário Atlético Clube (CE), Globo Futebol Clube RN, Sociedade Imperatriz de Desportos (MA), Treze Futebol Clube (PB), Volta Redonda Futebol Clube (RJ)
@@ -70,7 +70,6 @@
 2019	idle	oceania_nations (OFC Nations Cup), row int-continental-208: the game waits for 2024, the table holds it
 2019	meetings	arg_second (Primera Nacional), row arg-usa-46: game 1, table 2
 2019	meetings	fin_first (Ykkönen), row nor-fin-188: game 3, table 2
-2019	name	new_suruga_bank (J.League YBC Levain Cup / CONMEBOL Sudamericana Ch), row club-world-531: game 'J.League YBC Levain Cup / CONMEBOL Sudamericana Ch', table 'J.League YBC Levain Cup / CONMEBOL Sudamericana Championship Final'
 2019	no_row	friendly (Friendly): no table row
 2019	no_row	record_utils ('B' International): no table row
 2019	no_row	record_utils (Reserve): no table row
@@ -124,7 +123,7 @@
 2019	subs_used	new_bra_super (Supercopa do Brasil), row bra-181: game 3, table 5 (5 in three stoppages plus half time)
 2019	subs_used	new_bra_verde (Copa Verde), row bra-262: game 3, table 5 (5 in three stoppages plus half time)
 2019	subs_used	new_sudamericana (Copa Sudamericana), row club-world-349: game 3, table 5 (5)
-2019	subs_used	new_suruga_bank (J.League YBC Levain Cup / CONMEBOL Sudamericana Ch), row club-world-531: game 3, table 6 (6)
+2019	subs_used	new_suruga_bank (J.League Cup / Copa Sudamericana Championship), row club-world-531: game 3, table 6 (6)
 2019	up	bel_third (Belgian First Amateur Division), row hol-bel-244: game 2 (+0 play-off places), table 4 (4 (champion; the others to places that were vacant in the second division))
 2019	up	cro_a2a (Druga HNL), row gre-pol-cro-370: game 0 (+0 play-off places), table 1 (1 (1st))
 2019	up	fin_first (Ykkönen), row nor-fin-188: game 2 (+0 play-off places), table 1 (1st (1))

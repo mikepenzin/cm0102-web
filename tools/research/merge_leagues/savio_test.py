@@ -4,7 +4,7 @@ import os
 import re
 import struct
 import unittest
-from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, short_squads, to_register
+from savio import RENAMED, Names, founded_elsewhere, add_names, club_numbers, countries, lent, lost_loans, lost_winners, new_news, renumber, same_people, seat, short_squads, to_register, unseated
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
@@ -13,6 +13,11 @@ class Renumber(unittest.TestCase):
     def test_same_tables(self): self.assertEqual(renumber(DB, DB), list(range(60)))
     def test_added_clubs_by_name(self):
         self.assertEqual(renumber(DB + ["Toronto", "Adelaide", "Sydney"], DB + ["Adelaide", "Sydney", "New"])[60:], [None, 60, 61])
+    def test_the_name_of_another_start_season(self):                           # a game of 2005 founds Queensland Roar, all others Brisbane Roar
+        a, b = [x.encode() for x in DB + ["Adelaide United", "Brisbane Roar", "Sydney FC"]], [x.encode() for x in DB + ["Queensland Roar", "Drweca", "Adelaide United", "Sydney FC"]]
+        self.assertEqual(renumber(a, b)[60:], [62, 60, 63])
+        rows = b"".join(struct.pack("<83xii490x", nation, division) for nation, division in ((149, 134), (11, 151), (149, 134), (48, 134)))
+        self.assertEqual(founded_elsewhere([4, 60, 61, 61], rows, b, a, {11, 149}), [2], "founded for one season alone: in no division of the next")
     def test_an_older_career_has_none(self): self.assertEqual(renumber(DB + ["Adelaide"], DB)[60:], [None])
     def test_a_name_changed_in_the_database_rows(self):                       # two clubs called Fenix, accents swapped
         a, b = list(DB), list(DB); b[20], b[21] = b[21], b[20]; b[30] = "a new name"
@@ -25,6 +30,42 @@ class Renumber(unittest.TestCase):
         self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Coast"], same=yes)[60:], [60, None, 61])
         self.assertEqual(renumber(DB + ["Adelaide", "Lions", "Coast"], DB + ["Adelaide", "A", "B", "Coast"], same=yes)[60:], [60, None, 63], "one of two")
         self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Brisbane", "Coast"])[60:], [60, None, 62], "the place alone says nothing")
+
+def one_club(places, men):                                                       # club.dat of one club (or a list), staff.dat of [club, a player?, job]
+    places = places if isinstance(places, list) else [places]
+    club, staff = bytearray(b"\xff" * 581 * len(places)), bytearray(b"\xff" * 110 * len(men))
+    for c, p in enumerate(places):
+        for o, v in p.items(): struct.pack_into("<i", club, 581 * c + o, v)
+    for v, (c, plays, job) in enumerate(men): struct.pack_into("<i", staff, 110 * v + 0x39, c); struct.pack_into("<i", staff, 110 * v + 0x61, v if plays else -1); staff[110 * v + 0x3d] = job
+    return {"club.dat": club, "staff.dat": staff}
+
+class News(unittest.TestCase):
+    def test_the_next_places_of_the_ring(self):
+        ring = lambda *n: bytes(22492) + struct.pack("<3i", *n)
+        may = lambda a, b, *places: [new_news(ring(*a), ring(*b))(p) for p in places]; at = lambda slot: 4 + 223 * slot
+        self.assertEqual(may((3, 3, 3), (4, 4, 4), at(3), at(4) - 1, at(4), at(2), 22503), [True, True, False, False, True])
+        self.assertEqual(may((99, 100, 299), (1, 100, 301), at(99), at(0), at(1)), [True, True, False])
+        self.assertEqual(may((3, 3, 3), (5, 4, 4), at(3), 22503), [False, False])
+
+class Squad(unittest.TestCase):                                                  # C460: the 50 places are +0xd7..+0x19f; +0xbf.. are chairman, directors, manager, assistant
+    PLAYER = (0, True, 11)
+    def test_a_player_gets_a_place_of_the_squad(self):
+        club = one_club({0xd7: 0}, [])["club.dat"]
+        seat(club, 0, [0, 1]); self.assertEqual(struct.unpack_from("<2i", club, 0xd7), (0, 1)); self.assertEqual(club[0xbf:0xd7], b"\xff" * 24)
+        club = one_club({0xd7 + 4 * i: 100 + i for i in range(49)}, [])["club.dat"]
+        seat(club, 0, [1]); self.assertEqual(struct.unpack_from("<2i", club, 0x19b), (1, -1))
+        with self.assertRaisesRegex(ValueError, "no place in the squad of club 0 for 2 players"): seat(club, 0, [1, 2, 3])
+    def test_in_the_squad_of_another_club_alone(self):
+        here, there = self.PLAYER, (1, True, 11)
+        self.assertEqual(unseated(one_club([{0xd7: 0}, {0xd7: 1}], [here, here])), [1])
+        self.assertEqual(unseated(one_club([{0xd7: 0}, {0xd7: 0}], [there])), [], "lent by club 0 to club 1, which his row names")
+        self.assertEqual(unseated(one_club([{0xd7: 0}, {}], [there])), [0], "lent, and not in the squad of the club he plays for")
+    def test_a_player_without_one(self):
+        self.assertEqual(unseated(one_club({0xd7: 0, 0xcf: 1, 0xdb: 1, 0x19f: 2}, [self.PLAYER, (0, True, 12), (0, False, 6)])), [])
+        self.assertEqual(unseated(one_club({0xbf: 0, 0x19f: 1}, [self.PLAYER] * 2)), [0, 1])
+        self.assertEqual(unseated(one_club({0xbf: 0, 0xd7: 0}, [self.PLAYER])), [0], "a player is no chairman")
+        self.assertEqual(unseated(one_club({0x19f: 0}, [(0, True, 8)])), [], "a coach who played once keeps his player row")
+    def test_out_on_loan(self): self.assertEqual(lent(one_club({0x19b: 0, 0xbf: 1}, [(7, True, 11)] * 2)), {0: [0]})
 
 class Save(dict):                                                               # as much of a save as the names need
     put = dict.__setitem__
@@ -125,7 +166,7 @@ class Registered(unittest.TestCase):                                            
 def squads(*lists):                                                               # club rows with these people in their lists
     b = bytearray(b"\xff" * 581 * len(lists))
     for c, men in enumerate(lists):
-        for k, v in enumerate(men): struct.pack_into("<i", b, 581 * c + 0xbf + 4 * k, v)
+        for k, v in enumerate(men): struct.pack_into("<i", b, 581 * c + 0xd7 + 4 * k, v)
     return bytes(b)
 
 class Loans(unittest.TestCase):                                                   # C445

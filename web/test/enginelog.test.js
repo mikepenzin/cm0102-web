@@ -41,4 +41,9 @@ test('the second Asian cup of a game with Australia alone has the same empty pla
   assert.deepEqual(wrongLines([TABLE, other]), [other]);
 });
 
+test('the engine\'s ordinary first lines are no complaint: "defaults" is not "fault" (C459)', () => {      // src/recomp_rt/win/first_database.c
+  for (const size of ['Normal', 'Minimum', 'Maximum']) assert.deepEqual(wrongLines([TABLE, `recomp: the defaults: Database ${size}`]), []);
+  assert.deepEqual(wrongLines([TABLE, 'recomp: a fault in the table', 'recomp: MEMORY FAULT']), ['recomp: a fault in the table', 'recomp: MEMORY FAULT']);
+});
+
 test('every known line has a reason', () => { for (const [line, why] of KNOWN) { assert.ok(line instanceof RegExp); assert.ok(why.length > 10); } });

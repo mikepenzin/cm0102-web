@@ -10,6 +10,7 @@ A number moves only when it is a national team's (from the count of clubs on), s
 import fnmatch
 import os
 import struct
+import sys
 
 I = lambda b, o: struct.unpack_from("<i", b, o)[0]
 # A match kept as a record (31 bytes, 0x448110: two teams at +0x11 and +0x15) stands in a club's records at these places, and in the
@@ -116,4 +117,21 @@ def document():
             if k == kind: print(f"| {site:#x} | {fn} | {why} |")
 
 
-if __name__ == "__main__": document()
+def page():
+    """web/leaguessites.js: the same tables for the page."""
+    fn = {news: "'news'", staff_history: "'history'"}
+    cols = lambda c: fn[c] if callable(c) else "[" + ", ".join(map(str, c)) + "]"
+    kinds = none(); hexes = lambda k: ", ".join(f"{x:#x}" for x in sorted(kinds) if kinds[x] == k)
+    return "\n".join([
+        "// Made by tools/research/merge_leagues/save_sites.py --page > web/leaguessites.js: do not edit. What each table is, and where it comes",
+        "// from, stands there.",
+        "export const NUMBERS = new Map([", *(f"  [{s:#x}, [{size}, {cols(c)}]]," for s, (size, c, _) in sorted(NUMBERS.items())), "]);",
+        f"export const NEGATIVE = new Set([{', '.join(map(hex, sorted(NEGATIVE)))}]);",
+        "export const NEWS = {" + ", ".join(f"{k:#x}: [{', '.join(map(str, v))}]" for k, v in NEWS.items()) + "};",
+        "export const PARTS = [", *(f"  ['{n}', {'null' if h is None else f'[{h[0]}, {h[1]}, {cols(h[2])}]'}]," for n, h in PARTS.items()), "];",
+        f"export const NONE = new Set([{hexes('none')}]);", f"export const POINTER = new Set([{hexes('pointer')}]);", ""])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--page"]: sys.stdout.write(page())
+    else: document()
