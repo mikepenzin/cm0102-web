@@ -245,6 +245,10 @@ try {
     await rows.first().locator('button[data-report]').click();
     await p.waitForFunction(() => /the old log/.test(document.getElementById('report').textContent));
     check('All reports: Open shows the whole report', /The player wrote:\s*It stops after six seasons/.test(await p.textContent('#report')));
+    await b.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await p.click('#report-copy-key');
+    check('the report\'s window shows its key, and copies it', await p.textContent('#report-key') === old && await p.evaluate(() => navigator.clipboard.readText()) === old, await p.textContent('#report-key'));
+    await shot(p, 'report-key');
     await p.click('#report-x');
     await rows.first().locator('[data-answer]').click();
     await p.fill('#person-rows [data-answer-text]', 'Please try the next version.');

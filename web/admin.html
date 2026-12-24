@@ -180,6 +180,7 @@
   #report-head { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #report-head[hidden] { display: none; }
   #report-head button { margin-left: 4px; }
+  #report-key { overflow-wrap: anywhere; }
   pre#report { flex: 1; margin: 0; padding: 12px 16px 16px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; font: 12px/1.45 ui-monospace, Menlo, monospace;
     background: var(--bg); min-height: 120px; }
   .copied { font-size: 12px; color: var(--accent); }
@@ -374,7 +375,9 @@
     <button id="report-copy" class="primary">Copy report</button>
     <button id="report-copy-log">Copy log only</button>
     <button id="report-txt">Download .txt</button>
+    <button id="report-copy-key">Copy key</button>
     <span class="copied" id="report-copied" aria-live="polite"></span>
+    <code class="small muted" id="report-key"></code>
   </div>
   <div id="report-head" hidden></div>
   <pre id="report"></pre>
@@ -1391,7 +1394,7 @@ const reportText = (full) => `${full.at} · ${full.id}${emailOf(full.id) ? ` (${
 // Copy to the clipboard. A text that is still coming (a report from the store) goes as a promise, so Safari keeps the click.
 async function copy(text, button) {
   const say = (t) => {
-    const out = button.id === 'report-copy' || button.id === 'report-copy-log' ? $('report-copied') : null;
+    const out = ['report-copy', 'report-copy-log', 'report-copy-key'].includes(button.id) ? $('report-copied') : null;
     if (out) { out.textContent = t; clearTimeout(out.timer); out.timer = setTimeout(() => { out.textContent = ''; }, 2000); return; }
     const was = button.dataset.label ?? button.textContent;
     button.dataset.label = was;
@@ -1429,6 +1432,7 @@ async function openReport(r) {
   const turn = ++openTurn;
   const dlg = $('report-dialog'), box = $('report'), head = $('report-head');
   $('report-title').textContent = r.message;
+  $('report-key').textContent = r.key;
   $('report-meta').innerHTML = [esc(when(r.at)), esc(whoOf(r.id)), esc(r.browser), `<span>${esc(r.engine)}</span>`, r.channel === 'preview' ? `<span class="warn">Preview ${esc(r.game ?? '')}</span>` : '', r.sent ? '<span class="good">sent by the player</span>' : '', `${backTag(r)}${esc(stateLabel(r.state ?? 'open'))}`, r.cause && r.cause.kind !== 'note' ? `Cause: ${esc(r.cause.label)}` : '',
     r.past?.length ? `Before: ${esc(r.past.map((p) => `${stateLabel(p.state)} (${p.noTime ? 'set on the other site' : when(p.at)}${p.by ? `, ${p.by}` : ''}${p.cause ? ', with its cause' : ''})`).join(', '))}` : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   head.hidden = true;
@@ -1478,6 +1482,7 @@ $('report-x').onclick = () => $('report-dialog').close();
 $('report-dialog').addEventListener('close', () => { openTurn++; openFull = null; $('report').textContent = ''; $('report-head').innerHTML = ''; });
 $('report-dialog').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); };   // a click on the backdrop
 $('report-copy').onclick = (e) => openFull && copy(reportText(openFull), e.currentTarget);
+$('report-copy-key').onclick = (e) => copy($('report-key').textContent, e.currentTarget);
 $('report-copy-log').onclick = (e) => openFull && copy((openFull.log ?? []).join('\n'), e.currentTarget);
 $('report-txt').onclick = () => {
   if (!openFull) return;

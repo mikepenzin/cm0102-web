@@ -636,9 +636,10 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
     const limit = limitArg === null ? Infinity : Number(limitArg);
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
-    const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
+    // Of one state: with those that left the list (stats.mjs errorsOfState), so the support token finds a report set to Ask Claude.
+    const fresh = req.panelReadOnly === true, all = want === null ? await stats.errorsList({ fresh }) : await stats.errorsOfState(want, { fresh });
     // ?causes=1: also the causes of all listed reports and the versions a fix can name.
-    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(all)), versions: await stats.versionList() } : {};
+    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(want === null ? all : null)), versions: await stats.versionList() } : {};
     await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
     return;
   }

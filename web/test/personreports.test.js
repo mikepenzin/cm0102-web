@@ -175,6 +175,12 @@ test('the route: a signed-in admin on the admin page only; no id in an address o
   t.after(() => { server.close(); rmSync(tmp, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const ask = (headers = {}, method = 'POST') => fetch(`${base}/api/admin/person-reports`, { method, headers: { 'content-type': 'application/json', ...headers }, ...(method === 'POST' ? { body: JSON.stringify({ id: 'g:4242424242' }) } : {}) });
+  // The support token learns the key of a report set to Ask Claude that has left the list, and opens it.
+  await stats.setState(key, 'claude', 'admin@example.com');
+  const bySupport = (path) => fetch(`${base}/api/admin/${path}`, { headers: { authorization: `Bearer ${'s'.repeat(32)}` } }).then((r) => r.json());
+  assert.deepEqual((await bySupport('errors?state=claude')).reports.map((r) => r.key), [key]);
+  assert.equal((await bySupport(`report?key=${encodeURIComponent(key)}`)).note, 'hello');
+  assert.deepEqual((await bySupport('errors')).reports, [], 'without a state, the list as before');
   const ok = await ask({ 'x-cm': '1' });
   assert.equal(ok.status, 200);
   assert.deepEqual((await ok.json()).reports.map((r) => [r.key, r.sent, r.note]), [[key, true, 'hello']]);
@@ -187,4 +193,36 @@ test('the route: a signed-in admin on the admin page only; no id in an address o
   user = null;
   assert.equal((await ask({ 'x-cm': '1' })).status, 401);
   assert.ok(!lines.some((l) => /4242424242|@/.test(l)), lines.join('\n'));
+});
+
+// ?state= of the error reports: those set to that state stay in it when they leave the list (the owner's search, 23 December 2026: a
+// report set to Ask Claude, whose key the support token could not learn).
+test('the reports of a state: also those that left the list, the newest first, at most fifty, each file read once', async () => {
+  const store = memoryStore();
+  let t = NOW;
+  const s = createStats({ store, now: () => t });
+  await s.ready;
+  const listed = await s.send({ note: 'in the list', log: [] }, { sub: '42' });
+  const gone = Array.from({ length: 60 }, (_, i) => old(store, NOW - (i + 1) * DAY, 'g:42', { sent: true, note: `older ${i}`, token: 'secret' }));
+  const open = old(store, NOW - DAY / 2, 'g:42'), fixed = old(store, NOW - DAY / 3, 'g:42');
+  await s.setStates([listed.key, ...gone], 'claude', 'admin@example.com');
+  await s.setState(fixed, 'fixed', 'admin@example.com');
+  store.seen.whole.length = 0;
+  const rows = await s.errorsOfState('claude');
+  assert.deepEqual(rows.map((r) => r.key), [listed.key, ...gone.slice(0, 50)]);
+  assert.equal(rows[1].note, 'older 0'); assert.equal(rows[1].state, 'claude'); assert.equal(rows[1].older, true); assert.equal(rows[0].older, undefined);
+  assert.ok(!rows.some((r) => 'log' in r || 'token' in r));
+  assert.ok(store.seen.most <= 6);
+  const reads = store.seen.whole.length;
+  await s.errorsOfState('claude');
+  assert.equal(store.seen.whole.length, reads, 'not read again');
+  assert.deepEqual((await s.errorsOfState('fixed')).map((r) => r.key), [fixed]);
+  assert.ok(!(await s.errorsOfState('open')).some((r) => r.key === open || r.older), 'Open has no stored state: the list only');
+  // Set to another state: it leaves this one. A file that is gone is passed.
+  await s.setState(gone[0], 'nofix', 'x');
+  store.m.delete(gone[1]);
+  t += 20000;
+  const later = await s.errorsOfState('claude');
+  assert.ok(!later.some((r) => r.key === gone[0]));
+  assert.equal(later.length, 51);
 });
