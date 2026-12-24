@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Clubs as an Angular screen. The difference to claude/angular-review f3fdc9ef.
 
-**Verdict:** not yet at 5b818100: one small case of C341 is left (P3 now), the rest of it is right. CI is green at 5b818100 (all seven groups). At abc81f6d: not yet, C341 (P2), a wrong amount is written into the save.
+**Verdict:** ready to merge at 5a2bd474, no finding open (C341 is Fixed), once CI's last group there is green. Before that: not yet at 5b818100 (one case of C341 left) and at abc81f6d (C341, P2: a wrong amount written into the save).
 
 **Read:** the whole difference: hub-clubs.ts, club.ts, beside.ts, fields.ts, the types; what leaves editor.js, side by side with what replaces it; loader.js, index.html, appfiles.mjs; writeClub in savedit.js, which did not change.
 
@@ -49,6 +49,10 @@ Fix, tried here (that case is then right, and the 330 still are): remember that 
 Fixed in 5a2bd474, your way: `Shows` remembers that the change with the focus still there was the last thing in the box, and a mousedown in a money box then
 lets the focus go first. scout-check "Clubs: an amount, Enter, a click into the box, another amount: that one" was red on 5b818100 (2,000,000,000), and is right now.
 It is merged into claude/angular-scout too (5cbf0eb8).
+
+### Reviewer verdict (24 December 2026): Fixed (5a2bd474)
+
+Run here on claude/angular-scout 5cbf0eb8, which has the same fields.ts: an amount, Enter, a click on the same box, another amount gives 8,000,000, in English and German; the three cases of the finding are right; the 330 random entries by keys, none wrong. scout-check, editor-check and oldbrowsers-check: all ok.
 
 ## Small points (no answer needed)
 

@@ -1,0 +1,37 @@
+# Review: claude/angular-scout @ 5cbf0eb8
+
+24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Scout as an Angular screen. The difference to claude/angular-clubs 5a2bd474, which is in it, less main's.
+
+**Verdict:** not yet, for one small finding: C345 (P3), the list loses its place after another tab. Everything else is as on main.
+
+**Read:** the whole difference: hub-scout.ts, scout-filters.ts, scout-search.ts, hub.ts, types.ts, early.ts; what leaves editor.js, side by side with what replaces it; hub.js, loader.js, index.html; scout.js, which did not change. The three merges: git's own, nothing by hand.
+
+**Run here,** on main's Scout (f3fdc9ef) and on this one after the other, with a real career of 37 MB, which the author had not tried:
+
+- A Club Legend in English and Swedish, a free player, and nobody signed in: 184 views, each with its filters, rows, buttons, texts and the player's form. 31 changes of the filters, odd ones too (a potential of 201, an age of 999, "1.5", "-3", "abc", "1.500.000" and "2 000 000" as an amount), Value for money, Wonderkids, stars, eyes, a potential changed in the form, the tab Players and back, German while a player is open. All the same.
+- The save written after it is the same byte for byte, in both languages; the spreadsheets have the same content.
+- A laptop, a phone and a 320 px phone: a player and back, the same one again, another tab and back, a filter typed and away at once, another save. The same but for C345. After Close nothing holds the save. No page error.
+- scout (two managers too), editor, early, i18n and app-size checks, oldbrowsers-check in the real Chrome 109 and Firefox 115, npm test (1730 pass, none fails): all ok.
+
+**Not run:** a real iPhone or Safari.
+
+## C345: after another tab the Scout's list is at the top again
+
+- Where: web/app/src/hub/hub-scout.ts. The screen is made anew each time the tab opens.
+- What goes wrong: scroll down in the list, look at the Planner, and come back to the Scout. On main the list is where it was (on the laptop 807 px down, on a phone 1,235); here it is at the top, on all three sizes. The filters are kept, the place is not. With 100 rows, on a phone under the filters, the player looks for the same man again.
+- Severity: P3. Nothing is lost but the place; it is something a player had.
+- How sure: run on both, three sizes.
+- Fix: keep the place beside the filters (`kept`), with the file's name, and set it once the first rows are drawn. A new file starts at the top. Not tried here.
+
+## Small points (no answer needed)
+
+- The first rows of this career come after 0.37 s in place of 0.25 s, on this machine.
+- A star pressed by keyboard keeps the focus now; on main it was lost.
+
+## What can a player no longer see or do after it?
+
+C345. Nothing else found.
+
+## The old code beside the new
+
+The stars, the eyes and the player's form are written by the same hub.js and savedit.js, to the same bytes. An open tab of the old release has its own Scout in editor.js.
