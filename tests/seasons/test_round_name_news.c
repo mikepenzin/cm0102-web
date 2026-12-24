@@ -1,5 +1,7 @@
 /* ctest round_name_news (C446): the group text of a news item, 0x4b4590, names the league phase as the competition's own
- * screens do. The name of a stage (0x4b4850) knows no competition, so 0x4b4590 sets the one of its argument 2. */
+ * screens do. The name of a stage (0x4b4850) knows no competition, so 0x4b4590 sets the one of its argument 2.
+ * And the draw flag +0x45 that the rounds tab 0x492980 and the schedule tab 0x4947a0 see (F162): the schedule tab of a league,
+ * of a competition with groups and of a cup has its dates; Friendly, which makes no schedule and has no rounds, has neither. */
 #include "win.h"
 #include "../rt.h"
 
@@ -46,9 +48,7 @@ int season_start_year(void) { return 2024; }
 /* What the other names and wraps of the file need. */
 void o_0048cab0(void) {}
 void o_00491380(void) {}
-void o_00492980(void) {}
 void o_00493ee0(void) {}
-void o_004947a0(void) {}
 void o_00495050(void) {}
 void o_004bfa30(void) {}
 void o_00586fa0(void) {}
@@ -67,6 +67,26 @@ const char *season_swe_groups_name(int code) { (void)code; return NULL; }
 void season_table_view_before(uint32_t l) { (void)l; }
 void season_table_view_after(void) {}
 void table_gd_end(void) {}
+
+/* The two tabs: the draw flag that each one's original sees. */
+static uint32_t seen;
+void o_00492980(void) { seen = rd32(g_mem, rd32(g_mem, cpu.esp + 4u) + 0x45u); }
+void o_004947a0(void) { o_00492980(); }
+void f_00492980(void);
+void f_004947a0(void);
+
+static void tabs(const char *what, uint32_t vtable, uint32_t create_schedule, uint32_t rounds,
+                 uint32_t want_rounds, uint32_t want_schedule)
+{
+    wr32(g_mem, OTHER, vtable), wr32(g_mem, vtable + 0x3cu, create_schedule);
+    wr32(g_mem, OTHER + 0x45u, 1), wr32(g_mem, OTHER + 0xa3u, rounds);
+    cpu.esp = 0x8000u, wr32(g_mem, cpu.esp + 4u, OTHER);
+    f_00492980();
+    if (seen != want_rounds) fails++, printf("FAIL %s: the rounds tab sees %u, not %u\n", what, seen, want_rounds);
+    f_004947a0();
+    if (seen != want_schedule) fails++, printf("FAIL %s: the schedule tab sees %u, not %u\n", what, seen, want_schedule);
+    if (rd32(g_mem, OTHER + 0x45u) != 1) fails++, printf("FAIL %s: the flag is not put back\n", what);
+}
 
 static void item(uint32_t record, const char *want)
 {
@@ -87,6 +107,11 @@ int main(void)
     item(RECORD, "League Phase");
     item(RECORD + 0x100u, "Group A");
     if (original != 1 || asked != OTHER) fails++, printf("FAIL the original's name for a cup with groups\n");
+    /* The vtable of each class and its slot +0x3c in the original. */
+    tabs("a league (ItaSerA)", 0x96c3ccu, 0x6409b0u, 0, 0, 1);
+    tabs("a cup with groups (ItaCup)", 0x96c318u, 0x63ec50u, 0, 0, 1);
+    tabs("a cup (EngFaCup)", 0x969b28u, 0x56f320u, SLOTS, 1, 1);
+    tabs("Friendly", 0x96ae7cu, 0x48c6a0u, SLOTS, 0, 0);
     printf(fails ? "round_name_news: %d failed\n" : "round_name_news: ok\n", fails);
     return fails != 0;
 }
