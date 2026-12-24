@@ -529,18 +529,27 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // Changed on both sides: the cloud's version comes in under another name and goes up under it, then this device's
   // version goes up under the name.
   // The cloud's save in place of the version before it (planSync, instead). Where there is no room for both, the one here
-  // goes first: the cloud has the later one. On any other failure of the storage it stays, for the next try may fail as well,
-  // and the next sync gets the cloud's. A disk that was full gives the room back only a while after (Chromium: up to
-  // 13 s), so it is asked for again; if it still does not fit, or the tab closes, the next sync gets it.
+  // goes first: the cloud has the later one. On any other failure of the storage it stays, and the next sync gets the cloud's.
+  // The storage's error often does not say which it is: the save is asked for a second time, which is the try of the room it
+  // needs (outOfRoom). A disk that was full gives the room back only a while after (Chromium: up to 13 s), so it is asked for
+  // again; if it still does not fit, or the tab closes, the next sync gets it.
   async function downInstead(name, signal, was) {
-    try { return await down(name, name, signal, was); } catch (err) { if (!err.notStored || !(await outOfRoom(err.cause))) throw err; }
+    const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    for (let again = false; ; again = true) {
+      try { return await down(name, name, signal, was); } catch (err) {
+        if (!err.notStored) throw err;
+        if (await outOfRoom(err.cause, again)) break;
+        if (again || signal?.aborted) throw err;
+      }
+      await pause(ROOM_PAUSES[0]);
+    }
     log(`page: cloud saves: no room for ${name} from the cloud beside the version before it: that one goes`);
     await dropSave(FS, `${SAVE_DIR}/${name}`);
     onWrote();
     for (let i = 0; ; i++) {
       try { return await down(name, name, signal); } catch (err) {
         if (!err.notStored || i >= ROOM_PAUSES.length || signal?.aborted) throw err;
-        await new Promise((ok) => setTimeout(ok, ROOM_PAUSES[i]));
+        await pause(ROOM_PAUSES[i]);
       }
     }
   }
