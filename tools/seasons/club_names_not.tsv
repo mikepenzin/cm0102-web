@@ -8,11 +8,13 @@ Belgium	Beerschot	K.Beerschot VC	two clubs have this name in the lists: the firs
 Belgium	Beerschot	KFCO Beerschot Wilrijk	two clubs have this name in the lists: the first went bankrupt in 2013, the second is the former Wilrijk
 Belgium	Beerschot	Koninklijke Beerschot Antwerpen Club	two clubs have this name in the lists: the first went bankrupt in 2013, the second is the former Wilrijk
 Belgium	Beerschot Wilrijk	Beerschot AC	the club that went bankrupt in 2013
+Belgium	Beerschot Wilrijk	K.Beerschot VC	the club that went bankrupt in 2013 (record 4247, the data of 2011)
 Belgium	Beerschot Wilrijk	Koninklijke Beerschot Antwerpen Club	the club that went bankrupt in 2013
 Belgium	Binche	Royale Jeunesse Entente Binchoise	no source that it is one club
 Belgium	Châtelet	RSC Chatelet-Farciennes	no source that it is one club
 Belgium	Houtvenne	KFC Houtvenne	no source that it is one club
 Belgium	KFCO Beerschot Wilrijk	Beerschot AC	the club that went bankrupt in 2013
+Belgium	KFCO Beerschot Wilrijk	K.Beerschot VC	the club that went bankrupt in 2013 (record 4247, the data of 2011)
 Belgium	KFCO Beerschot Wilrijk	Koninklijke Beerschot Antwerpen Club	the club that went bankrupt in 2013
 Belgium	KSK Lombeek-Ternat	KSKL Ternat	no source that it is one club
 Belgium	KSK Lombeek-Ternat	KVC Sporting Ternat	no source that it is one club
@@ -45,6 +47,7 @@ Italy	Cuoiocappiano	Cappiano-Romaiano	both are in the data of 2006 to 2011: one 
 Italy	Messina	FC Messina	both are in the data of 2019 to 2021: another club of the city
 Portugal	Marítimo C	Clube Sport Marítimo	the third team, not the first
 Russia	Dynamo St. Petersburg	Petrotrest St. Petersburg	both are in the data of 2001 to 2005; Petrotrest took the name later
+Russia	Dynamo St. Petersburg	Petrotrest St Petersburg	the same club without the dot (the data of 2012); right only for the list of 2013
 Russia	Nizhny Novgorod	FC Nizhniy Novgorod	two clubs have this name in the lists: that of 2008 to 2011 ended in 2012
 Russia	Nizhny Novgorod	FC Pari Nizhniy Novgorod	two clubs have this name in the lists: that of 2008 to 2011 ended in 2012
 Russia	Nizhny Novgorod	FK Nizhniy Novgorod	two clubs have this name in the lists: that of 2008 to 2011 ended in 2012
@@ -52,7 +55,6 @@ Russia	Nizhny Novgorod	FK Nizhny Novgorod	two clubs have this name in the lists:
 Russia	Olimp-Dolgoprudny	Dolgoprudny	the club that merged into it in 2020
 Russia	Olimp-Dolgoprudny	FC Dolgoprudny	the club that merged into it in 2020
 Russia	Olimp-Dolgoprudny	FK Dolgoprudnyi	the club that merged into it in 2020
-Russia	Volgar-Gazprom Astrakhan	Volgar-Gazprom-2 Astrakhan	the second team
 Russia	Volgar-Gazprom-2 Astrakhan	Volgar Astrakhan	the first team
 Russia	Volgar-Gazprom-2 Astrakhan	Volgar-Gazprom Astrakhan	the first team
 Turkey	Erzurumspor	Büyüksehir Belediye Erzurumspor	two clubs have this name in the lists: the first was dissolved in 2015
