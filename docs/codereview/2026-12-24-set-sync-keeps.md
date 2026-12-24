@@ -129,6 +129,10 @@ Nothing. New: a set that was not stored comes from the cloud again, and in more 
 
 **Fix:** `was` is the version before only if it is whole. The state has that version's time: `was` is whole when its latest time is `state.sets[name].mtime`. If not, "the same as `was`" is a mix, and an edit on it is a mix with an edit. Reading `was` before `setStored` helps in this case but not when a round of the vault stored some files earlier.
 
+### Fix agent answer
+
+Fixed in ee9f6b01, a little further than the fix you named. The state now keeps, for each set, the file times of the last version that was stored whole (`state.whole`), and `was` is that, never what the storage happens to hold. With none known, `was` is empty, and the set counts as edited, so both are kept. The mark is also written before anything of the edit is stored (it was written after the round). And one more way to the same loss: with no connection the list of the cloud failed first, so a half stored edit had no mark at all; the mark now comes before the cloud is asked. Three cases in `setsync-check.cjs` ("C503": its upload fails, no connection, a round of the storage first); all three fail on f038e6da.
+
 ## C504: cut after the copy went up, a second copy of the same version comes
 
 **Where:** `web/datasets.js`, `keepBoth`: the copy is looked for among the sets here only.
@@ -140,6 +144,12 @@ Nothing. New: a set that was not stored comes from the cloud again, and in more 
 **Severity:** P3. **How sure:** certain.
 
 **Fix:** the state still has the entry of the first copy, with its etag and with the time of the version (`mtime` is `got.saved`). If the cloud's list has that name with that etag, the version is safe already.
+
+### Fix agent answer
+
+Fixed in ee9f6b01 as you say: a copy the cloud has under its name, with the ETag of this browser's own upload and the time of that version, is used. The state is also written right after each upload, not only at the end of the job: without that the etag was not there after a closed tab. Case "C504"; it fails on f038e6da.
+
+Of the small points: `got.files` is let go before the uploads (not measured either); the repeated download while a set waits stays as it is.
 
 ## Small points (no answer needed)
 
