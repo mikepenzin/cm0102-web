@@ -64,6 +64,16 @@ try {
   const game = await p.textContent('#settings-game');
   check('the game\'s options, in the game box\'s groups and words', /Screen/.test(game) && /Squads/.test(game) && /Squad numbers 1 to 99/.test(game)
     && /Faster holidays/.test(game) && !/Attributes above 20/.test(game) && !/School: wonderkids only/.test(game), game.slice(0, 300));
+  // Text size: the engine's own option, which the game's Options box has for everyone; no early access, not kept in the account.
+  const size = '#settings-game select[data-option="text_size"]';
+  check('Text size: the engine\'s value, Normal or Large, and when it counts', await p.locator(size).count() === 1 && await p.$eval(size, (s) => `${s.value}: ${[...s.options].map((o) => o.textContent)}`) === 'normal: Normal,Large'
+    && /Text size NormalLarge ?When the page loads again; in widescreen only/.test(game.replace(/\s+/g, ' ')), game.replace(/\s+/g, ' ').slice(0, 300));
+  if (await p.locator(size).count()) {
+    await p.selectOption(size, 'large');
+    await p.waitForTimeout(300);
+    check('Text size: Large goes to the engine, and stays with this device', JSON.stringify(await p.evaluate(() => window.__optionCalls.splice(0))) === JSON.stringify([['text_size', 'large']])
+      && !/text_size/.test(await p.evaluate(() => localStorage.getItem('cm0102-game-options') ?? '')));
+  }
   await p.click('#settings-tab-patches');
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
   const patches = await p.textContent('#settings-patches');

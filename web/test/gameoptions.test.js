@@ -23,13 +23,13 @@ test('the file\'s own values of the kept options (what the game\'s box wrote)', 
     { school_wonderkids: 'on', faster_days: 'off' });
 });
 
-test('every option of Settings follows the player, but Display mode (the device\'s)', async () => {
+test('every option of Settings follows the player, but Display mode and Text size (the device\'s)', async () => {
   const { readFileSync } = await import('node:fs');
   const { KEPT_OPTIONS } = await import('../gameoptions.js');
   const src = readFileSync(new URL('../settings.js', import.meta.url), 'utf8');
   const rows = [...src.matchAll(/^\s*\[\s*'([a-z0-9_]+)',\s*t\(/gm)].map((m) => m[1]);
   assert.ok(rows.includes('pause_minor_injury') && rows.includes('sound'), rows.join());
-  assert.deepEqual(rows.filter((r) => r !== 'display' && !KEPT_OPTIONS.includes(r)), []);
+  assert.deepEqual(rows.filter((r) => !['display', 'text_size'].includes(r) && !KEPT_OPTIONS.includes(r)), []);
   assert.deepEqual(cleanOptions({ pause_minor_injury: 'every_knock' }), { pause_minor_injury: 'every_knock' });
 });
 

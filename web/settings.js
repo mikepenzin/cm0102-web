@@ -31,6 +31,9 @@ const RULES_THIS_GAME = 'rules-this-game';
 const GROUPS = () => [
   [t('Screen'), [
     ['display', t('Display mode'), t('When the page loads again'), [['widescreen', t('Widescreen')], ['classic', t('Classic')]]],
+    // No key of its own: everyone has it in the game's box already (the orchestrator, 24 December 2026). Read at the
+    // engine's start; Classic mode keeps its size (src/recomp_rt/win/text_size.c).
+    ['text_size', t('Text size'), t('When the page loads again; in widescreen only'), [['normal', t('Normal')], ['large', t('Large')]]],
     ['sharp_picture', t('Sharp picture'), ''],
     ['sound', t('All sound'), t('When the page loads again')],
     ['attribute_colours', t('Attribute colours'), '', [['bosman', t('On')], ['classic', t('Classic')], ['off', t('Off')]]],
