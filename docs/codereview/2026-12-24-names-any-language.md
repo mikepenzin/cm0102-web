@@ -54,3 +54,10 @@ The database of 2022 in German: "Serbia" with "Serbian", "North Macedonia" with 
 **On screen** (search, squad, player, match, fixtures): Italian "Serbia", "Serbo (46 pres/10 gol)"; German "Serbien und Montenegro", "Serbisch"; Spanish "Serbia y Montenegro", "Serbio"; French, Portuguese and Italian North Macedonia, with the right article in "Dados da Macedónia do Norte". Codes, articles and word forms follow the way of the game's own `.lng` files.
 
 What a player can no longer see or do: nothing. The author ran Real new players in ten languages; not repeated.
+
+## Second look: `d6947eb5` (short names with "&")
+
+One commit, `7193b498..d6947eb5`: the short name of Serbia and Montenegro has "&" in eight languages; the long name stays. **Ready to merge, the verdict above stands.**
+
+Run: German and Portuguese, 2003 start, 75 days, no box; `season_nation_names` passes. On screen the lists say "Sérvia & Montenegro", the squad's title "Sérvia e Montenegro", the buttons below a match "Serbien & Montenegro Statistiken", nothing cut there.
+**C464 stays open, low:** the header of a match still cuts it. Portuguese shows "Sérvia & Monteneg" with the score over the end, as English does. German, Danish and Swedish have one letter more, so the last word goes: "Serbien &". There a short name of at most 19 letters stays whole or nearly so ("Serbien & Monteneg.", or "Serbien/Montenegro", 18). The test allows 20.
