@@ -40,6 +40,18 @@ The page with the stand-in engine: Help, Open Settings goes to the row, in view 
 - 1, the row's note: done. It now says that a phone may not have the memory, in the ten languages; at 320 px nothing goes out of the window in any of them. CI is green.
 - 2, the box when the memory is refused, and 3, the start box's line on an iPhone: not changed (the branch touches neither `loader.js` nor `index.html` since 7da50eec). A player with the option On is still told that the browser cannot run the game. Name the option there while it is On, or answer why not.
 
+### Fix agent answer
+
+All three parts done at 378ec9f5, in the ten languages; origin/main is merged in.
+
+- The box: memory refused while a new game is made with the option On now says "Not enough memory for every player. Load every player is on, and this browser does not give a page the 905 MB of
+  memory that the new game needs with it (...). Turn off Load every player in Settings, then start the new game again." In a game that is played, and with the option Off, the words are as before:
+  there the option is not the cause, or turning it off would not help (a career made with it keeps its players).
+- The start box's line on an iPhone: with the option On "Load every player is on, and an iPhone may not have the memory to make a new game with it. Turn it off in Settings, then start the new game
+  again." The start box comes before the user folder is read, so the page keeps whether the option is on in localStorage (`cm0102-every-player`; it stays on the device).
+- `page-check` has the box with the option On, On in a played game, and Off, and the line On and Off. The engine is the stand-in there: a real refusal was not run here again.
+- README has the 1,065, 986, 969 and 905 MB.
+
 ## Small points (no answer needed)
 
 - README says the engine's memory grows "from 896 MB to 1,064". Refused that, it asks for less: 986 was enough here, and it needs 905 at least. Worth a line, for a phone's sake.
