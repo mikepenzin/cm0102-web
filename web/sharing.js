@@ -78,7 +78,13 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
+  // A press may be carried out some seconds after it was made (careers/picture.ts keeps it while the trophies' pictures come), and the
+  // upload takes its time too: browsers open the share sheet, and most give the clipboard, only for a moment after a press.
+  const again = (url) => toast(url ? t('Your link is ready: press Share again.') : t('Your picture is ready: press Share again.'));
+  const refused = (err) => err?.name === 'NotAllowedError';
+
   async function send(it) {
+    const late = navigator.userActivation?.isActive === false;
     const link = linkFor(it), left = () => log(`page: share of ${it.label} left before its link came`);
     if (phone()) {
       let url = null;
@@ -88,8 +94,7 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
         it.onLink(url);
         try { await navigator.share({ title: it.title(), text: it.text(url) }); log(`page: ${what} link shared (${it.label})`); }
         catch (err) {
-          // The upload took the press's moment: the browser wants a press of its own for the share sheet.
-          if (err?.name === 'NotAllowedError') toast(t('Your link is ready: press Share again.'));
+          if (refused(err)) again(url);
           else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`);
         }
         return;
@@ -97,7 +102,7 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
       const data = { files: [new File([await blobOf(it.canvas(), 'image/png')], it.file(), { type: 'image/png' })], text: it.text(), title: it.fileTitle() };
       if (navigator.canShare?.(data)) {
         try { await navigator.share(data); log(`page: ${what} shared (${it.label})`); }
-        catch (err) { if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
+        catch (err) { if (refused(err)) again(null); else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
         return;
       }
     }
@@ -115,11 +120,21 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
         log(`page: ${what} link copied (${it.label})`);
         return;
       }
-    } catch (err) { log(`page: share: the clipboard took nothing: ${err?.message}`); }
+    } catch (err) {
+      log(`page: share: the clipboard took nothing: ${err?.message}`);
+      if (late && refused(err)) {
+        const url = await link.catch(() => null);
+        if (!it.still()) { left(); return; }
+        if (url) it.onLink(url);
+        again(url);
+        return;
+      }
+    }
     if (!it.still()) return;
     await save(it);
-    try { await navigator.clipboard.writeText(it.text()); } catch { /* the text is on the page */ }
-    toast(t('Picture saved and text copied: add both to your post.'), { ms: 6000 });
+    let copied = true;
+    try { await navigator.clipboard.writeText(it.text()); } catch { copied = false; }
+    toast(copied ? t('Picture saved and text copied: add both to your post.') : t('Picture saved, but the text was not copied: press Copy text, then add both to your post.'), { ms: 6000 });
   }
 
   // made(it): the promise of a link made before for this item, or undefined.

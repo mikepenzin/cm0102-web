@@ -1289,6 +1289,8 @@ export default {
   "⚽ {name} scored {n} goal.": {"one":"⚽ {name} hat {n} Tor geschossen.","other":"⚽ {name} hat {n} Tore geschossen."},
   "Signed in, Share makes a link to this picture that anyone with the link can open.": "Angemeldet erstellt Teilen einen Link zu diesem Bild, den jeder mit dem Link öffnen kann.",
   "Your link is ready: press Share again.": "Dein Link ist bereit: tippe noch einmal auf Teilen.",
+  "Your picture is ready: press Share again.": "Dein Bild ist bereit: tippe noch einmal auf Teilen.",
+  "Picture saved, but the text was not copied: press Copy text, then add both to your post.": "Bild gespeichert, aber der Text wurde nicht kopiert: tippe auf Text kopieren und füge dann beides deinem Beitrag hinzu.",
   "Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.": "Text und Link kopiert: füge sie in deinen Beitrag auf Discord, Reddit oder X ein, und das Bild erscheint mit dem Link.",
   "All jobs together": "Alle Jobs zusammen",
   "When Job Information opens next": "Wenn Job Information das nächste Mal öffnet",

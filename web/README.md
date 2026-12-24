@@ -1457,7 +1457,7 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   be seen; `test/loading-check.mjs`). A file that comes after that is for the next opening; a try after a failure asks at another
   address, as some browsers never ask again at the same. The four on top have no names until the drawings are there, which know
   which four they are. A press on Share or Save picture
-  before the pictures are there is kept and done with them (`picture.ts`). `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  before the pictures are there is kept and done with them (`picture.ts`); when the browser no longer counts it by then, the player is asked to press again (`sharing.js`). `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
   every season); what a career won comes from the diary (`won`). `app/src/tips.ts` is the bubble with the name: it goes by the press,
   not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:

@@ -1289,6 +1289,8 @@ export default {
   "⚽ {name} scored {n} goal.": {"one":"⚽ {name} gjorde {n} mål.","other":"⚽ {name} gjorde {n} mål."},
   "Signed in, Share makes a link to this picture that anyone with the link can open.": "När du är inloggad skapar Dela en länk till den här bilden som alla med länken kan öppna.",
   "Your link is ready: press Share again.": "Din länk är klar: tryck på Dela igen.",
+  "Your picture is ready: press Share again.": "Din bild är klar: tryck på Dela igen.",
+  "Picture saved, but the text was not copied: press Copy text, then add both to your post.": "Bilden är sparad, men texten kopierades inte: tryck på Kopiera text och lägg sedan till båda i ditt inlägg.",
   "Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.": "Text och länk kopierade: klistra in dem i ditt inlägg på Discord, Reddit eller X, så visas bilden med länken.",
   "All jobs together": "Alla jobb tillsammans",
   "When Job Information opens next": "Nästa gång Job Information öppnas",
