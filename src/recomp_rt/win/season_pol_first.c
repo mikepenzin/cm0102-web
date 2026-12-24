@@ -42,6 +42,7 @@
 #include "season_names.h"
 #include "season_rules.h"
 #include "season_pol_first.h"
+#include "season_pol_playoff.h"
 #include "season_playoffs.h"
 #include "season_pol_second.h"
 #include "season_shape.h"
@@ -718,6 +719,11 @@ RT_WRAP(007cc290, pol_second_playoff)
             wr32(g_mem, self + OBJ_STAGE_COUNT, 0);
             wr32(g_mem, self + OBJ_STAGE_NOW, 0xffffffffu);
         }
+        rt_ret_stdcall(0, 0);
+        return;
+    }
+    /* Changing rules off: not made with an empty place (F152, season_pol_playoff.c). */
+    if (season_pol_playoff_waits(self)) {
         rt_ret_stdcall(0, 0);
         return;
     }
