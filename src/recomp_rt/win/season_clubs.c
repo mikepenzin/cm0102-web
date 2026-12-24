@@ -1,6 +1,7 @@
 /* Club moves at a new game (season_clubs.h). The table lives in host memory. The moves change only the
  * division pointer (+0x57) of club records in the game's memory, and only in a season game. */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_mls.h"
 #include "season_closed.h"
@@ -214,7 +215,7 @@ typedef struct {
 
 static int same_name(uint32_t at, const char *name)
 {
-    return !strncmp(win_str(at), name, 52);
+    return !strncmp(season_english(at), name, 52);
 }
 
 /* The club count that the class of a division takes in create_table (the write of +0x3e). The second count is
@@ -575,7 +576,7 @@ static int by_other_season(const Club *club, int count, uint32_t nation, const C
         if (strlen(s->word) != word || strncmp(s->word, row->division, word) || strcmp(s->real, row->real)) continue;
         for (int i = 0; i < count; i++) {
             if (club[i].national || club[i].nation != nation || used[i]) continue;
-            const char *have = win_str(club[i].at + CLUB_NAME);
+            const char *have = season_english(club[i].at + CLUB_NAME);
             size_t n = strnlen(have, 52);
             for (const char *p = s->names;; p++) {
                 size_t m = strcspn(p, "\t");
@@ -681,7 +682,7 @@ static int fill_takes(const Club *c, const Division *div, int ncomps, uint32_t c
     if (c->kept || c->national || c->nation != d->nation || c->div == d->at) return 0;
     /* 0.7.3 slice 6: a record of a closed league's later club has no division until its season (season_mls.c). */
     if (season_changing_rules() && !c->db_div &&
-        season_closed_waits(win_str(c->at + CLUB_NAME), win_str(c->at + CLUB_SHORT), moves_season))
+        season_closed_waits(season_english(c->at + CLUB_NAME), season_english(c->at + CLUB_SHORT), moves_season))
         return 0;
     if (season_second_barred(c->at, d->at)) return 0;   /* open items 111, 114 to 122: a second team's bar */
     if (season_fin_barred(c->at, d->at)) return 0;      /* open item 118: no Finnish second team in the Veikkausliiga */
@@ -694,10 +695,10 @@ static int fill_takes(const Club *c, const Division *div, int ncomps, uint32_t c
         if (c->div < comps || c->div >= comps + (uint32_t)ncomps * COMP_SIZE) return 0;
         const Division *from = &div[(c->div - comps) / COMP_SIZE];
         return !from->spare && !from->target && class_size(from->name, moves_season) < 0 &&
-               !season_clubs_reserve_name(win_str(c->at + CLUB_NAME));
+               !season_clubs_reserve_name(season_english(c->at + CLUB_NAME));
     }
     int t = c->db_div >= comps ? (int)((c->db_div - comps) / COMP_SIZE) : -1;
-    int reserve_ok = !season_clubs_reserve_name(win_str(c->at + CLUB_NAME)) || d->missing_reserve;
+    int reserve_ok = !season_clubs_reserve_name(season_english(c->at + CLUB_NAME)) || d->missing_reserve;
     /* 0.7.2 slice 3 (D12): groups 2 and 3 take no reserve or B side either. Groups 5 and 6 are groups 2 and 3 with
      * them, the last resort of a class that cannot play with fewer clubs (move_clubs). 0.8.0: never in a top
      * division (tier 1). */
@@ -705,7 +706,7 @@ static int fill_takes(const Club *c, const Division *div, int ncomps, uint32_t c
     /* 0.8.0 (option A of H6a): a club of the nation's next lower division, never a reserve or B side. The fill of a
      * top or second tier takes these before the small clubs of groups 1 and 2, as a promotion would. */
     if (group == 7) {
-        if (d->below < 0 || season_clubs_reserve_name(win_str(c->at + CLUB_NAME))) return 0;
+        if (d->below < 0 || season_clubs_reserve_name(season_english(c->at + CLUB_NAME))) return 0;
         if (c->div < comps || c->div >= comps + (uint32_t)ncomps * COMP_SIZE) return 0;
         const Division *from = &div[(c->div - comps) / COMP_SIZE];
         return !from->spare && from->rank == d->below;
@@ -778,7 +779,7 @@ static void closed_moves(Club *club, int count, const Division *div, int ncomps,
         int n = 0;
         for (int i = 0; i < count; i++) {
             if (club[i].national) continue;
-            const char *name = win_str(club[i].at + CLUB_NAME), *short_name = win_str(club[i].at + CLUB_SHORT);
+            const char *name = season_english(club[i].at + CLUB_NAME), *short_name = season_english(club[i].at + CLUB_SHORT);
             if (club[i].nation != d->nation && club[i].div != d->at && !season_closed_abroad(league, name, short_name))
                 continue;
             of[n] = i;
@@ -949,7 +950,7 @@ static void move_clubs(int season)
         d->nation = rd32(g_mem, d->at + COMP_NATION);
         d->rank = (int16_t)rd16(g_mem, d->at + COMP_RANK);
         d->spare = d->at == spare1 || d->at == spare2;
-        d->name = win_str(d->at + COMP_NAME);
+        d->name = season_english(d->at + COMP_NAME);
         d->fresh = season_divisions_new_record(d->name);
     }
     for (int i = 0; i < count; i++)
@@ -1031,10 +1032,10 @@ static void move_clubs(int season)
             int hits = 0, hit = -1, close = 0, close_hit = -1;
             for (int i = 0; i < count && *want; i++) {
                 if (club[i].national || club[i].nation != div[t].nation) continue;
-                plain_name(win_str(club[i].at + CLUB_NAME), have, sizeof have);
+                plain_name(season_english(club[i].at + CLUB_NAME), have, sizeof have);
                 if (strcmp(have, want)) continue;
                 hits++, hit = i;
-                plain_words(win_str(club[i].at + CLUB_NAME), have_full, sizeof have_full, 0);
+                plain_words(season_english(club[i].at + CLUB_NAME), have_full, sizeof have_full, 0);
                 if (word_prefix(have_full, want_full)) close++, close_hit = i;
             }
             if (hits == 1) k = hit, by_plain++;
@@ -1062,7 +1063,7 @@ static void move_clubs(int season)
             for (int i = 0; i < count && id_hit < 0 && *want; i++) {
                 if (club[i].national || club[i].nation != div[t].nation) continue;
                 if (id_in_nation ? club[i].id != rows[r].club_id : 0) continue;
-                const char *name = win_str(club[i].at + CLUB_NAME);
+                const char *name = season_english(club[i].at + CLUB_NAME);
                 plain_words_by(name, have, sizeof have, 1, PLAIN_JOIN);
                 if (!id_in_nation && strcmp(have, want)) continue;
                 plain_name(name, old_have, sizeof old_have);
@@ -1075,13 +1076,13 @@ static void move_clubs(int season)
             int others = 0;
             for (int i = 0; i < count && id_hit >= 0 && !others; i++) {
                 if (i == id_hit || club[i].national || club[i].nation != div[t].nation) continue;
-                plain_words_by(win_str(club[i].at + CLUB_NAME), have, sizeof have, 1, PLAIN_JOIN);
+                plain_words_by(season_english(club[i].at + CLUB_NAME), have, sizeof have, 1, PLAIN_JOIN);
                 others = !strcmp(have, want);
             }
             if (id_hit >= 0 && !others) {
                 k = id_hit, by_plain++;
                 if (log) fprintf(stderr, "recomp: club moves: by initials: %d/%02d\t%s\t%s\t%s (%d)\n", season,
-                                 (season + 1) % 100, rows[r].division, rows[r].club, win_str(club[k].at + CLUB_NAME),
+                                 (season + 1) % 100, rows[r].division, rows[r].club, season_english(club[k].at + CLUB_NAME),
                                  club[k].id);
             }
         }
@@ -1093,7 +1094,7 @@ static void move_clubs(int season)
             if (own >= 0 && own != k) {
                 if (log) fprintf(stderr, "recomp: club moves: not the like name: %d/%02d\t%s\t%s\t%s (%d), not %s (%d)\n",
                                  season, (season + 1) % 100, rows[r].division, rows[r].real,
-                                 win_str(club[own].at + CLUB_NAME), club[own].id, win_str(club[k].at + CLUB_NAME),
+                                 season_english(club[own].at + CLUB_NAME), club[own].id, season_english(club[k].at + CLUB_NAME),
                                  club[k].id);
                 k = own;
                 club[k].renamed = 1;
@@ -1105,7 +1106,7 @@ static void move_clubs(int season)
             if (k >= 0) {
                 by_plain++;
                 if (log) fprintf(stderr, "recomp: club moves: by exception: %d/%02d\t%s\t%s\t%s (%d)\n", season,
-                                 (season + 1) % 100, rows[r].division, rows[r].club, win_str(club[k].at + CLUB_NAME),
+                                 (season + 1) % 100, rows[r].division, rows[r].club, season_english(club[k].at + CLUB_NAME),
                                  club[k].id);
             }
         }
@@ -1140,7 +1141,7 @@ static void move_clubs(int season)
             club[k].renamed = 1;
             by_plain++;
             if (log) fprintf(stderr, "recomp: club moves: by another season: %d/%02d\t%s\t%s\t%s (%d)\n", season,
-                             (season + 1) % 100, rows[r].division, rows[r].real, win_str(club[k].at + CLUB_NAME),
+                             (season + 1) % 100, rows[r].division, rows[r].real, season_english(club[k].at + CLUB_NAME),
                              club[k].id);
         } else {
             unmatched++;
@@ -1199,7 +1200,7 @@ static void move_clubs(int season)
         int k = by_list[r - first], t = to_div[r - first];
         if (k < 0 || t < 0 || club[k].div != div[t].at || !club[k].kept || real_clubs == REAL_MAX) continue;
         if (season_divisions_real_least(div[t].name, season) < 0) continue;
-        snprintf(real_club[real_clubs].record, sizeof real_club[0].record, "%s", win_str(club[k].at + CLUB_NAME));
+        snprintf(real_club[real_clubs].record, sizeof real_club[0].record, "%s", season_english(club[k].at + CLUB_NAME));
         real_club[real_clubs++].list = rows[r].club;
     }
     if (real_division) season_divisions_real_total(season, real_total);
@@ -1242,7 +1243,7 @@ static void move_clubs(int season)
         c->div = 0;
         shells++;
         if (log) fprintf(stderr, "recomp: club moves: %s has no nation and %d squad slots: it leaves %s\n",
-                         win_str(c->at + CLUB_NAME), slots, d->name);
+                         season_english(c->at + CLUB_NAME), slots, d->name);
     }
     if (shells) fprintf(stderr, "recomp: club moves: %d clubs with no nation and no squad leave their division\n",
                         shells);
@@ -1376,7 +1377,7 @@ static void move_clubs(int season)
                        (pick = best_fill(club, count, div, ncomps, comps, d, 8, spare1, spare2, cup_pool_nation)) >= 0;
              now++) {
             fprintf(stderr, "recomp: club moves: %s takes %.50s of a division with no list\n", d->name,
-                    win_str(club[pick].at + CLUB_NAME));
+                    season_english(club[pick].at + CLUB_NAME));
             club[pick].div = d->at;
             d->filled_lower++;
         }
@@ -1428,14 +1429,14 @@ static void move_clubs(int season)
         if (same_name(div[k].at + COMP_NAME, "Argentine Second Division")) second = div[k].at;
     for (int i = 0; second && i < count; i++) {
         if (club[i].div != second || club[i].national || rd32(g_mem, club[i].at + CLUB_ZONE)) continue;
-        char zone = season_arg_zone_of(season, club[i].id, win_str(club[i].at + CLUB_NAME));
+        char zone = season_arg_zone_of(season, club[i].id, season_english(club[i].at + CLUB_NAME));
         const char *zone_name = zone == 'M' ? "Argentine Metropolitan Zone" : zone == 'I' ? "Argentine Interior Zone" : NULL;
         for (int k = 0; zone_name && k < ncomps; k++)
             if (same_name(div[k].at + COMP_NAME, zone_name)) {
                 wr32(g_mem, club[i].at + CLUB_ZONE, div[k].at);
                 if (log)
                     fprintf(stderr, "recomp: club moves: %s takes the zone record %s (zone fill table)\n",
-                            win_str(club[i].at + CLUB_NAME), zone_name);
+                            season_english(club[i].at + CLUB_NAME), zone_name);
                 break;
             }
     }
@@ -1460,8 +1461,8 @@ static void move_clubs(int season)
     for (int i = 0; df && i < count; i++) {
         if (club[i].national) continue;
         char name[64], division[64];
-        snprintf(name, sizeof name, "%s", win_str(club[i].at + CLUB_NAME));
-        snprintf(division, sizeof division, "%s", club[i].div ? win_str(club[i].div + COMP_NAME) : "none");
+        snprintf(name, sizeof name, "%s", season_english(club[i].at + CLUB_NAME));
+        snprintf(division, sizeof division, "%s", club[i].div ? season_english(club[i].div + COMP_NAME) : "none");
         for (char *q = name; *q; q++) if (*q == '\t' || *q == '\n' || *q == '\r') *q = ' ';
         for (char *q = division; *q; q++) if (*q == '\t' || *q == '\n' || *q == '\r') *q = ' ';
         fprintf(df, "%d\t%s\t%s\n", club[i].id, name, division);
