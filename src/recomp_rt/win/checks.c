@@ -100,9 +100,14 @@ void checks_turn(void)
     last_day = day;
     double t0 = now_secs();
     /* the game's heap is the end of what a check may read, as the browser's bound (rt.h rt_readable): a junk pointer past
-     * it is not a table, and under RECOMP_GUARD reading it would stop the run. 0x100 more, the room that the checks ask
-     * for behind a pointer: the newest block may end at the top */
-    ChecksMem c = {g_mem, (uint64_t)rt_heap_top() + 0x100, on_fail, NULL, stage_slots, RT_HOST_FROM, RT_HOST_TO};
+     * it is not a table, and under RECOMP_GUARD reading it would stop the run. 0x100 more on a PC, the room that the checks ask
+     * for behind a pointer: the newest block may end at the top. The browser's memory may end there too */
+#ifdef __EMSCRIPTEN__
+    uint64_t top = rt_heap_top();
+#else
+    uint64_t top = (uint64_t)rt_heap_top() + 0x100;
+#endif
+    ChecksMem c = {g_mem, top, on_fail, NULL, stage_slots, RT_HOST_FROM, RT_HOST_TO};
     checks_run(&c, mask_on);
     double dt = now_secs() - t0;
     secs += dt;
