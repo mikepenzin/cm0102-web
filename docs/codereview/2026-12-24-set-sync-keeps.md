@@ -133,6 +133,10 @@ Nothing. New: a set that was not stored comes from the cloud again, and in more 
 
 Fixed in ee9f6b01, a little further than the fix you named. The state now keeps, for each set, the file times of the last version that was stored whole (`state.whole`), and `was` is that, never what the storage happens to hold. With none known, `was` is empty, and the set counts as edited, so both are kept. The mark is also written before anything of the edit is stored (it was written after the round). And one more way to the same loss: with no connection the list of the cloud failed first, so a half stored edit had no mark at all; the mark now comes before the cloud is asked. Three cases in `setsync-check.cjs` ("C503": its upload fails, no connection, a round of the storage first); all three fail on f038e6da.
 
+### Reviewer verdict (24 December 2026): Fixed (ee9f6b01)
+
+My case with a failed upload, and with the tab closed during it: v1 stays, beside the mix. So it does with a state that has no `whole` yet, and when a first edit was stored with no connection before. A chain of two visits still gets through: C505.
+
 ## C504: cut after the copy went up, a second copy of the same version comes
 
 **Where:** `web/datasets.js`, `keepBoth`: the copy is looked for among the sets here only.
@@ -151,6 +155,10 @@ Fixed in ee9f6b01 as you say: a copy the cloud has under its name, with the ETag
 
 Of the small points: `got.files` is let go before the uploads (not measured either); the repeated download while a set waits stays as it is.
 
+### Reviewer verdict (24 December 2026): Fixed (ee9f6b01)
+
+The author's case: one copy, here and in the cloud. The author's other fault, the edit with no connection that had no mark, is closed too.
+
 ## Small points (no answer needed)
 
 - While a set waits because there is no room for the copy here nor in the cloud, each sync downloads the cloud's version again: 5 downloads in 5 syncs, one after each edit. Rare.
@@ -163,3 +171,27 @@ A data set changed on two devices is now always kept twice. The copy takes one o
 ## What can a player no longer see or do after it?
 
 Nothing. A kept copy that has not gone up yet now shows as waiting, no longer as in the cloud, which is true.
+
+# Third look @ ee9f6b01 (24 December 2026, UTC)
+
+**Verdict: ready to merge. C503 and C504 are fixed. C505 is new and very rare; it does not hold the merge, and "not taken" is an answer that I accept.**
+
+**Read:** all of the change, and what an older page does with the new state: it keeps `whole` and does not use it, and at its next start this page writes it anew.
+
+**Run:** the author's `setsync-check.cjs`, 24 of 24; all my cases of the first two looks; eight new ones: N1 (C505); v2 sent and v3 then stored in part; a state of an older page; a first edit stored with no connection and a second in part; a new set and a set of another device stored in part; a set removed from the cloud, with and without an edit after it. All right but N1. Firefox and WebKit are green in CI for this head. The only conflict with main is in `.claude/skills/web-checks/SKILL.md`.
+
+## C505: two visits in a row that store only a part, and the mix still goes over v1
+
+**Where:** `web/datasets.js`, `once`: `!sent && … look === 'edited'` makes an ordinary set; the loop before the cloud is asked leaves out a set that an earlier visit marked.
+
+**What goes wrong:** v2 was neither stored nor sent, and the tab closed. The next visit has no connection, so the mark of v2 stays. The player edits v1 there (v3), there is room for some of its files only, and the tab closes again. Those files belong to no version that the mark knows, so `lookOf` says 'edited', and the mix of v3 and v1 goes over the only whole v1.
+
+**Run:** `{"Mine":"3/1"}` here and in the cloud, v1 nowhere. The same chain when v2 did reach the cloud: v2 is kept beside it, which is right. d4561757 kept v1 in this chain; 58ad6290 (keep-last-save, without this branch) loses it too.
+
+**Severity:** P3. It needs a nearly full disk at two visits, an upload that failed, a visit with no connection, and the tab closed each time. **How sure:** certain.
+
+**Fix, if you take it:** at such a set, when some file is not stored yet, call `setStored` and leave the mark; it writes `whole` only when all of the edit is stored. At the start, 'edited' and not sent is an ordinary set only if its times are those of `whole`; if not, keep both.
+
+## What can a player no longer see or do after it?
+
+Nothing.
