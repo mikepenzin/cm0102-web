@@ -69,3 +69,6 @@ Not found, so an inference or as before:
 - Saves of a career of the 2025 start: from the version before into this one in November 2025 (the Turkish groups drawn, the
   Greek ones not) and in January 2026 (both drawn): the old groups to the end, one table in the Greek Cup of 2026/27. From
   this version into the one before: the last point above.
+- `cup_phases_run.py --year 2025` (six cups across a save in November 2025): it found F155, an older fault of every cup with
+  a group phase (the Russian Cup stopped after a load). With that fix the save plays on 300 days and every line it checks is
+  there.
