@@ -850,8 +850,9 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   An upload takes its place only over the version that the server looked at, or where there was none (`writeSave`: If-Match or
   If-None-Match on the PUT, or on the store's rename of a direct upload), so two servers of one store do not write over each
   other's saves; refused, the page keeps both. Tigris promises this between regions only for a single-region or multi-region
-  bucket; for a global one within a region (the log line of `renameHonours` names the bucket's location). Data sets have the
-  turn only.
+  bucket; for a global one within a region (the log line of `renameHonours` names the bucket's location). Data sets and the
+  tactics are written on the same condition (`writeSave`, and the tactics' PUT): the live site has two machines. Tests:
+  `test/cloudrace.test.js`.
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
   from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
   the other version back.
