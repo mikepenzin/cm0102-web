@@ -3,8 +3,15 @@ import type { SaveGame } from '/savedit.js';
 import type { scoutIndex } from '/scout.js';
 
 export type { SaveGame };
-// A data set has a model too (web/dataset.js): its type comes with the first Angular tab of one.
-export type OpenFile = { kind: 'save'; name: string; model: SaveGame } | { kind: 'set'; name: string; model: unknown };
+// What the models of both have for the list of players (web/savedit.js, web/dataset.js).
+export interface ListedPlayer { row: number; name: string; club: string; nation: string; pos: string; born: number; ca: number; pa: number }
+export interface PlayerList {
+  search(text: string, most: number, nation: string, more: { league?: string; club?: string }): ListedPlayer[];
+  nationNames(): string[];
+  leagueNames(): string[];
+  clubsOf(league: string): { id: number; name: string }[];
+}
+export type OpenFile = { kind: 'save'; name: string; model: SaveGame & PlayerList } | { kind: 'set'; name: string; model: PlayerList };
 export interface HubManager { id: number; name: string; club: number | null }                     // club: its id; null: none
 export interface SaveFile { name: string; path: string; size: number; mtime: Date; older: boolean }
 // Who has what is a part of Membership (loader.js, membership): the switch is there alone.
@@ -42,7 +49,7 @@ export interface HubPart {
   personLabel(id: number): string;             // a player or a member of staff, with the club; '' for none
   clubLabel(id: number): string;               // a club with its nation
   offers(what: 'person' | 'club', text: string): Map<string, number>;      // the first 20 that hold every word typed: label → id
-  showPlayer(row: number, how?: { beside: boolean }): void;      // goes to the tab Players, with his form; beside: next to this tab's list
+  showPlayer(row: number | null, how?: { beside: boolean }): void;      // goes to the tab Players, with his form; beside: next to this tab's list; null: a new one, of a data set
   saves(): SaveFile[];                         // of this browser, then the older copies
   read(file: SaveFile): Promise<SaveGame>;     // another save beside the open one: keep one at a time
 }

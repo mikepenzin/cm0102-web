@@ -421,6 +421,7 @@ try {
       await p.keyboard.press('ArrowLeft');
       a = await act();
       check(`${label}: Left goes back to Players`, a.pane === 'players' && a.id === 'editor', JSON.stringify(a));
+      await p.waitForSelector('#editor-search');
       await p.keyboard.type('del');
       check(`${label}: a letter typed with the dialog focused goes into the search`, (await p.inputValue('#editor-search')) === 'del', await p.inputValue('#editor-search'));
     }

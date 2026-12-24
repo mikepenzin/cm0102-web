@@ -15,6 +15,13 @@ export class Hub {
 
   file(): OpenFile | null { this.told.file(); return this.part.file(); }
 
+  // The open file, for a tab, which is never without one.
+  open(): OpenFile {
+    const f = this.file();
+    if (!f) throw new Error('nothing is open in Squad Hub');
+    return f;
+  }
+
   // The open save; an error where none is, which a tab of a save never meets.
   save(): { name: string; model: SaveGame } {
     const f = this.file();

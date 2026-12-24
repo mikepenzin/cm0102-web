@@ -48,13 +48,11 @@ export function dataSetNameProblem(name, taken) {
 export function mountEditor({ openDatabases = null, opensAlone = () => false, backToGame = null, hub, screens = null, FS, sync, log, dir, onActivity = () => {}, gameData = '/game/Data', onSetChange = () => {}, review = null,
   access = () => 'full', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  nationAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
   joining = () => {} }) {
-  const dialog = $('editor'), list = $('editor-results'), form = $('editor-form'), note = $('editor-note');
+  const dialog = $('editor'), form = $('editor-form'), note = $('editor-note');
   // The colours of the 1-20 values (features.js 'attribute-colours'): green for the best (the page's own), or red for
   // the best with the low end grey (a player asked: too much green). The viewer's choice, kept in this browser.
   // The same choice colours the game's numbers (gamecolours.js, Help: Colours): onColoursChange tells it.
@@ -71,7 +69,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     onColoursChange();
   }, true);
   paintColours();
-  const search = $('editor-search'), saveButton = $('editor-save'), body = dialog.querySelector('.ed-body');
+  const saveButton = $('editor-save'), body = dialog.querySelector('.ed-body');
   const home = $('editor-home'), title = $('editor-title'), fileLabel = $('editor-file');
   const tabs = $('editor-tabs');
   const DB_DIR = `${dir}/Databases`;
@@ -188,7 +186,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // The file closed: what the plain tabs hold of it goes too, or the save stays in memory beside the game. So does the line
   // under the head, made from it (say('') where it is not to stay).
   function letGo() {
-    nationsOf = leaguesOf = null;
     form.onchange = form.oninput = form.onclick = null;
     form.innerHTML = '';
     setCurrent(null);
@@ -268,10 +265,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     title.textContent = label;
     fileLabel.textContent = '';
     form.innerHTML = '';
-    search.value = '';
-    nationsOf = null; nationBox.innerHTML = ''; nationBox.hidden = true;
-    leaguesOf = null; leagueBox.innerHTML = ''; clubBox.innerHTML = ''; leagueBox.hidden = clubBox.hidden = true; leagueLocked.hidden = true;
-    $('editor-add').hidden = kind !== 'set';
     // A saved game's tabs: Players, Scout, Staff, Clubs; a data set's: Players and Create club (ownclub.js).
     for (const b of tabs.querySelectorAll('[data-pane]')) b.hidden = ['ownclub', 'ownplayer'].includes(b.dataset.pane) !== (kind === 'set') && b.dataset.pane !== 'players';
     tabs.hidden = false;
@@ -282,7 +275,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     const opened = hub.openSave(file);
     openModal(dialog);
     showEditing(file);
-    list.innerHTML = `<p class="small">${esc(t('Opening the saved game…'))}</p>`;
+    opening(t('Opening the saved game…'));
     await shown(opened);
   }
   async function openSet(n) {
@@ -291,22 +284,22 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     const opened = hub.openSet(n);
     openModal(dialog);
     showEditing(n);
-    list.innerHTML = `<p class="small">${esc(t('Opening the data set…'))}</p>`;
+    opening(t('Opening the data set…'));
     await shown(opened);
   }
+  // Said where the players will be.
+  function opening(line) { panelOf('players').innerHTML = line && `<p class="small">${esc(line)}</p>`; }
   // The file is read: the tab chosen, which may be another one by now. Not read: hub.js has said why.
   async function shown(opened) {
     const ok = await opened;
     if (ok === null) return;                          // another file is on its way
-    if (ok) { fillClubs(); setPane(pane); } else list.innerHTML = '';
+    if (ok) { fillClubs(); setPane(pane); } else opening('');
   }
-
-  // ---- The players ----
 
   // The list of the tab shown.
   const redrawList = () => {
     if (!hub.model || screenOf(pane)) return;
-    ({ players: results, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
+    (pane === 'ownclub' ? ownClub : ownPlayer).drawList();
   };
   // The list, and the panel of a tab that has its own.
   const drawPane = () => (pane === 'ownclub' ? ownClub.draw() : pane === 'ownplayer' ? ownPlayer.draw() : redrawList());
@@ -344,50 +337,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     $('club-picks').innerHTML = [...picks.keys()].map((l) => `<option value="${esc(l)}">`).join('');
   }
 
-  // The Nationality list (features.js 'nationality'): the nations of the open save's or data set's players, built once
-  // for each; hidden while the feature is early and the player is no Club Legend. Its names are the data's own.
-  const nationBox = $('editor-nation');
-  let nationsOf = null;
-  const nationOpen = () => nationAccess().state !== 'locked';
-  function drawNations() {
-    const { model } = hub;
-    nationBox.hidden = !model || !nationOpen();
-    if (!model || nationsOf === model) return;
-    nationsOf = model;
-    nationBox.innerHTML = `<option value="">${esc(t('Any nationality'))}</option>${model.nationNames().map((n) => `<option value="${esc(n)}" data-raw>${esc(n)}</option>`).join('')}`;
-  }
-  // The League and Club lists (features.js 'league-club'): the leagues of the open save's or data set's clubs, and the
-  // clubs of the league chosen (every club with players without one). A league or a club chosen shows all its players,
-  // not the best 80. While the feature is early and the player is no Club Legend, its locked line in their place.
-  const leagueBox = $('editor-league'), clubBox = $('editor-club'), leagueLocked = $('editor-league-locked');
-  let leaguesOf = null;
-  const leagueOpen = () => leagueAccess().state !== 'locked';
-  function drawClubChoices() {
-    const keep = clubBox.value;
-    clubBox.innerHTML = `<option value="">${esc(t('Any club'))}</option>${hub.model.clubsOf(leagueBox.value).map((c) => `<option value="${c.id}" data-raw>${esc(c.name)}</option>`).join('')}`;
-    clubBox.value = [...clubBox.options].some((o) => o.value === keep) ? keep : '';
-  }
-  function drawLeagues() {
-    const { model } = hub, a = leagueAccess(), open = Boolean(model) && a.state !== 'locked';
-    leagueBox.hidden = clubBox.hidden = !open;
-    $('editor-league-badge').innerHTML = open ? a.badge : '';
-    leagueLocked.hidden = !model || open;
-    leagueLocked.innerHTML = model && !open ? a.locked : '';
-    if (!open || leaguesOf === model) return;
-    leaguesOf = model;
-    leagueBox.innerHTML = `<option value="">${esc(t('Any league'))}</option>${model.leagueNames().map((n) => `<option value="${esc(n)}" data-raw>${esc(n)}</option>`).join('')}`;
-    drawClubChoices();
-  }
-  function results() {
-    drawNations();
-    drawLeagues();
-    const more = leagueOpen() ? { league: leagueBox.value, club: clubBox.value } : {};
-    const found = hub.model.search(search.value, more.league || more.club ? 5000 : 80, nationOpen() ? nationBox.value : '', more);
-    list.innerHTML = found.length ? found.map((x) => `<button class="ed-row${hub.isChanged(x.row) ? ' edited' : ''}${current === x.row ? ' on' : ''}" data-row="${x.row}">
-        <b>${esc(playerName(x))}</b><span>${esc(x.club || t('No club'))} · ${esc(x.pos)} · ${x.born || ''}</span><i>${x.ca}/${x.pa}</i></button>`).join('')
-      : `<p class="small">${esc(t('No player of that name.'))}</p>`;
-  }
-
   // ---- The tabs ----
 
   // show: draw the pane now (false while a save is still opening).
@@ -410,13 +359,9 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     }
     pane = which;
     cameFrom = null;
-    clearTimeout(timer);                              // a search typed in Players does not fill the list behind the Scout
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
     buttonOf(pane).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // on a phone the row scrolls
-    const players = pane === 'players', screen = screenOf(pane);
-    dialog.querySelector('.ed-search').hidden = !players;
-    dialog.querySelector('.ed-filters').hidden = !players;
-    if (!players) { leagueLocked.hidden = true; list.innerHTML = ''; }     // no list of players in the page behind another tab
+    const screen = screenOf(pane);
     for (const b of tabs.querySelectorAll('[data-pane]')) panelOf(b.dataset.pane).hidden = b.dataset.pane !== pane;
     body.classList.toggle('wide', Boolean(screen) && buttonOf(pane).dataset.beside === undefined);   // an Angular tab has the whole width, or a panel beside its list
     if (!show || !hub.model) return;
@@ -639,7 +584,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       })()}`;
     body.classList.add('detail');
     form.scrollTop = 0;
-    form.querySelector('.ed-back').onclick = () => { body.classList.remove('detail'); setCurrent(null); if (pane !== 'scout') results(); };
+    form.querySelector('.ed-back').onclick = () => { body.classList.remove('detail'); setCurrent(null); };
     if (row !== null && cameFrom?.row === row) {
       const back = form.querySelector('.ed-back'), to = cameFrom.pane;
       back.classList.add('to-tab');
@@ -790,16 +735,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // ---- Wiring ----
 
-  let timer = 0;
-  nationBox.onchange = () => { if (hub.model && pane === 'players') results(); };
-  leagueBox.onchange = () => { if (!hub.model || pane !== 'players') return; drawClubChoices(); results(); };
-  clubBox.onchange = () => { if (hub.model && pane === 'players') results(); };
-  leagueLocked.addEventListener('click', (e) => {     // the locked line (early.js)
-    if (e.target.closest('[data-early-signin]')) invite();
-    else if (e.target.closest('.early-join')) joining();
-  });
-  search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => hub.model && pane === 'players' && results(), 120); };
-  list.onclick = (e) => { const b = e.target.closest('[data-row]'); if (b) show(Number(b.dataset.row)); };
   tabs.onclick = (e) => { const b = e.target.closest('[data-pane]'); if (b && b.dataset.pane !== pane) setPane(b.dataset.pane); };
   const tabKey = (e) => {
     const onDialog = e.target === dialog;             // the dialog itself has the focus when it opens (modal.js): no tab is outlined
@@ -816,7 +751,8 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // the keyboard, and nothing opens it by itself).
   const typeKey = (e) => {
     if (e.target !== dialog || !hub.model || pane !== 'players' || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
-    if (matchMedia?.('(pointer: coarse)').matches || !search.offsetParent) return;
+    const search = $('editor-search');
+    if (matchMedia?.('(pointer: coarse)').matches || !search?.offsetParent) return;
     search.focus();
   };
   const dialogKey = (e) => { tabKey(e); typeKey(e); };
@@ -828,7 +764,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     else if (d) openSet(d.dataset.openSet);
     else if (x) deleteSet(x.dataset.deleteSet);
   };
-  $('editor-add').onclick = () => { if (hub.model && hub.kind === 'set') show(null); };
   $('editor-review').onclick = () => { if (review && hub.kind === 'save' && hub.name) review(hub.name); };
   $('editor-home-button').onclick = () => {
     if (hub.changes() && !confirm(tn(hub.changes(), { one: '{n} player changed and not saved. Leave without saving?', other: '{n} players changed and not saved. Leave without saving?' }))) return;
@@ -863,7 +798,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       $('editor-new-name').value = typed;
     } else {
       dirty();
-      if (hub.model && (!screenOf(pane) || current !== null)) formInWords();    // the Scout is a screen, the form beside it is drawn here
+      if (hub.model && (!screenOf(pane) || current !== null || pane === 'players')) formInWords();    // a list is a screen, the player's form beside it is drawn here
     }
     drawSaid();
   });
@@ -883,7 +818,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     openSet,
     // The account changed (account.js): the tab for the account as it is now.
     redraw() { paintColours(); if (dialog.open && hub.model && !screenOf(pane)) drawPane(); },
-    // A player's form, in the tab Players or beside the list of the tab shown: for a tab that names him (hub.showPlayer).
+    // A player's form (null: a new one's, in a data set), in the tab Players or beside the list of the tab shown (hub.showPlayer).
     showPlayer(row, { beside = false } = {}) { if (!hub.model) return; if (beside) { show(row); return; } const from = screenOf(pane) ? pane : null; if (pane !== 'players') setPane('players'); cameFrom = from && { pane: from, row }; show(row); },
     open() { openModal(dialog); say(''); showHome(); },
   };
