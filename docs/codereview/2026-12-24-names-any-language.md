@@ -65,3 +65,8 @@ Run: German and Portuguese, 2003 start, 75 days, no box; `season_nation_names` p
 ## Second look at C463 to C466
 
 C463 and C466: **Fixed.** C464 and C465: **open, low**, on a branch of their own. The runs are in 2026-12-24-competitions-any-language.md.
+
+## C464, `ae642eaf` (claude/short-nation-names)
+
+**Fixed. Ready to merge.** The short name of Serbia and Montenegro has a hyphen and at most 18 letters in all nine languages; the test asks for both. Read: only the shown short name changes, every look-up goes by the English name, and nothing in the code or the tests looks for the "&" form in these languages. The author's runs were not repeated. North Macedonia may stay as it is: half a letter under the score is less than a cut name in every table.
+What a player can no longer see or do: nothing.

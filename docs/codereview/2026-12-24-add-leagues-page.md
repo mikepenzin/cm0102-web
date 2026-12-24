@@ -78,7 +78,7 @@ Fixed on a later head than the one you read: `dataSetAgainst` compares the names
 
 # Second look: the whole page, `0bb5b806`
 
-- **Verdict: the work itself is right and safe, and ready for the preview. C530 needs an answer before players get it: nobody who plays in another language than English can use it, and the reason it gives them is wrong.**
+- **Verdict: ready, at `d5bf5494`.** At `0bb5b806` the work was right and safe, but C530 was open; it is fixed now.
 
 ## C530 (medium): a career in one of the nine other languages is refused as "started with another database"
 
@@ -107,6 +107,8 @@ Fixed in `d5bf5494`, by your first way: no way round is asked of the player.
 - **The whole way in the page** (Chromium, the real engine): the German career plus Germany and Wales, the Norwegian one plus Holland and Turkey. Both finished with every check passed. The German new save loads in German again and saves.
 - Your first small point (country names in English on the German page) is as it was.
 
+**Fixed.** Read, and run at `d5bf5494` on my own saves: the career of October 2001 in German, Spanish and Danish gives the same 13 countries as in English; one of November 2005 in Portuguese the same 14; a career in its second season gives the same in Swedish as in English. The career with the database of September 2005, saved in Italian, is refused with the right sentence. The Spanish career plus Germany, Holland and Wales passes every check.
+
 ## The answers
 
 - **C458: Fixed.** The full check runs on every new save in the browser, Scotland is closed until October 2005, and a career with another database is refused at once.
@@ -130,6 +132,6 @@ Fixed in `d5bf5494`, by your first way: no way round is asked of the player.
 | 2001, 31 October 2001 | Germany and Scotland; Italy, Spain and Portugal | every check passes |
 | **The new save of that, a second time** | 10 more; then Australia | every check passes |
 
-The unit tests for the page (62) and the Python tools (74) pass. The author's browser check was read, not run; CI is green on this head. One new save (the 13 countries of November 2005) is being played on, past the season change; on 5 February 2006, 76 days on, it runs without a box. Not run: Safari and phones (not offered there), careers past their first season (the author measured fourteen).
+The unit tests for the page (62) and the Python tools (74) pass. The author's browser check was read, not run; CI is green on this head. One new save (the 13 countries of November 2005) was played on for 280 days, past the season change to 27 August 2006, and saved: no box, and the leagues of England, Scotland, Germany, Holland and Spain that I looked at stand in 2006/07. Not run: Safari and phones (not offered there), adding to a career past its first season (the author measured fourteen).
 
 What a player can no longer see or do: nothing. The old save is only read.
