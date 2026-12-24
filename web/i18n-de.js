@@ -198,6 +198,7 @@ export default {
   "The data set was not made: {why}": "Die Datenbank wurde nicht erstellt: {why}",
   "Delete the data set {name}? Games started with it keep running; their saves hold their own data.": "Die Datenbank {name} löschen? Damit gestartete Spiele laufen weiter; ihre Spielstände enthalten ihre eigenen Daten.",
   "{name} is deleted.": "{name} ist gelöscht.",
+  "{name} is on its way to the cloud: it is deleted as soon as it is there.": "{name} ist auf dem Weg in die Cloud: Sobald der Spielstand dort ist, wird er gelöscht.",
   "Delete a save": "Einen Spielstand löschen",
   "Delete {name} too": "Auch {name} löschen",
   "Delete {name} too, here and in the cloud": "Auch {name} löschen, hier und in der Cloud",

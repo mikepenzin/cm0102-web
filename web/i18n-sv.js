@@ -198,6 +198,7 @@ export default {
   "The data set was not made: {why}": "Datasetet skapades inte: {why}",
   "Delete the data set {name}? Games started with it keep running; their saves hold their own data.": "Radera datasetet {name}? Spel som startats med det fortsätter; deras sparfiler har egna data.",
   "{name} is deleted.": "{name} har raderats.",
+  "{name} is on its way to the cloud: it is deleted as soon as it is there.": "{name} är på väg till molnet: sparfilen raderas så snart den är där.",
   "Delete a save": "Radera en sparfil",
   "Delete {name} too": "Radera även {name}",
   "Delete {name} too, here and in the cloud": "Radera även {name}, här och i molnet",

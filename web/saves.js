@@ -659,6 +659,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     note.append(' ', b);
   };
   let shown = { saves: [], backups: [] }, lost = [], watched = null;
+  const going = new Set();                                 // the saves whose Delete was answered and is not done yet
 
   function render() {
     shown = listSaves(FS);
@@ -890,6 +891,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     const d = e.target.closest('button[data-delete]');
     if (d) {
       const backup = d.dataset.delete === 'backup', f = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
+      if (going.has(f.path)) return;                             // its delete waits for the cloud
       const inCloud = !backup && cloud()?.status(f.name, f) === 'cloud';
       // The versions of it from another device that the cloud keeps (30 days) go with it, also when the save itself is only here.
       const others = !backup && Boolean(cloud()?.replaced?.(f.name)?.length);
@@ -936,7 +938,15 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         also = await askDelete([tx(ask), more], offers);
         if (!also) return;
       } else if (!confirm(tx(ask) + (more ? `\n\n${more}` : ''))) return;
-      const remove = async ({ x, inCloud, others }, copies) => {
+      const remove = async (x, copies) => {
+        // On its way to the cloud (also begun behind the question): once it is there it goes from both. Deleted only here it
+        // would come back with the next sync (review C451).
+        const upNow = () => !backup && cloud()?.status(x.name, x) === 'up';
+        if (upNow()) {
+          say({ key: '{name} is on its way to the cloud: it is deleted as soon as it is there.', vars: { name: x.name } });
+          while (upNow()) await new Promise((r) => setTimeout(r, 200));
+        }
+        const { inCloud, others } = backup ? {} : about(listSaves(FS).saves.find((s) => s.name === x.name) ?? x);
         if (inCloud) await cloud().remove(x.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         else if (others) await cloud().forgetReplaced(x.name);            // only here: another device's save under that name stays in the cloud (review C428)
         FS.unlink(x.path);
@@ -945,9 +955,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         log(`page: deleted the ${backup ? 'older copy' : 'save'} ${x.name}`);
       };
       let now = f;
+      going.add(f.path);
       try {
-        await remove({ x: f, inCloud, others }, copies);
-        for (const one of also) { now = one.x; await remove(one, copiesOf(FS, one.x.name)); }
+        await remove(f, copies);
+        for (const one of also) { now = one.x; await remove(one.x, copiesOf(FS, one.x.name)); }
         sync();
         say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : also.length ? { key: 'Deleted: {names}.', vars: { names: [f, ...also.map((o) => o.x)].map((x) => x.name).join(', ') } }
           : { key: '{name} is deleted.', vars: { name: f.name } });
@@ -955,7 +966,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         if (now !== f) sync();                                 // the save itself went
         if (err?.paused) pausedSay(now.name, true);
         else say({ key: '{name} was not deleted: {why}', vars: { name: now.name, why: errText(err) } }, true);
-      }
+      } finally { going.delete(f.path); }
       render();
       return;
     }

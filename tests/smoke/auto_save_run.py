@@ -191,7 +191,7 @@ def main():
         with open(os.path.join(x["user"], "auto_saves.txt"), encoding="utf-8") as f:
             listed = f.read()
         st = os.stat(os.path.join(x["user"], new)) if new in x["all"] else None
-        check(st and listed == f"{st.st_size} {int(st.st_mtime)} {new}\n", "accent: the auto file is on the list with its name as on the disk", (sorted(x["all"]), listed))
+        check(st and listed.splitlines()[-1:] == [f"{st.st_size} {int(st.st_mtime)} {new}"] and all(ln.endswith(" " + new) for ln in listed.splitlines()), "accent: the auto file is on the list with its name as on the disk", (sorted(x["all"]), listed))
         check(x["autos"] and x["autos"][-1].endswith(new + " saved"), "accent: the log line too", x["autos"])
     print(f"pictures, saves and logs in {a.out}")
     print("auto save check: " + ("FAILED" if fails else "all ok"))

@@ -198,6 +198,7 @@ export default {
   "The data set was not made: {why}": "De dataset is niet gemaakt: {why}",
   "Delete the data set {name}? Games started with it keep running; their saves hold their own data.": "De dataset {name} verwijderen? Spellen die ermee gestart zijn, blijven draaien; hun saves hebben hun eigen gegevens.",
   "{name} is deleted.": "{name} is verwijderd.",
+  "{name} is on its way to the cloud: it is deleted as soon as it is there.": "{name} is onderweg naar de cloud: de save wordt verwijderd zodra die daar is.",
   "Delete a save": "Een save verwijderen",
   "Delete {name} too": "Verwijder ook {name}",
   "Delete {name} too, here and in the cloud": "Verwijder ook {name}, hier en in de cloud",

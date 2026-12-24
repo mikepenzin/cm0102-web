@@ -198,6 +198,7 @@ export default {
   "The data set was not made: {why}": "Datasettet ble ikke laget: {why}",
   "Delete the data set {name}? Games started with it keep running; their saves hold their own data.": "Slette datasettet {name}? Spill som er startet med det, fortsetter; lagringene deres har egne data.",
   "{name} is deleted.": "{name} er slettet.",
+  "{name} is on its way to the cloud: it is deleted as soon as it is there.": "{name} er på vei til skyen: lagringen slettes så snart den er der.",
   "Delete a save": "Slett en lagring",
   "Delete {name} too": "Slett også {name}",
   "Delete {name} too, here and in the cloud": "Slett også {name}, her og i skyen",

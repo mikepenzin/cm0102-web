@@ -1320,6 +1320,55 @@ try {
     await dctx2.close();
   }
 
+  // ---- Review C451: a save deleted while it is on its way to the cloud. Delete waits for it and takes it from both places:
+  // answered while the row says "Saving…", and in the box of a save with an Auto Save file, whose upload ended behind it. ----
+  {
+    const hctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    let held = [], hold = true;
+    await hctx.route('**/api/saves**', async (r) => { if (hold && r.request().method() === 'PUT') await new Promise((go) => held.push(go)); await r.continue().catch(() => {}); });
+    const letGo = () => { hold = false; for (const go of held.splice(0)) go(); };
+    const p = await hctx.newPage();
+    p.on('pageerror', (e) => errors.push(`C451: ${e.message}`));
+    const asked = [];
+    p.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await p.click('#saves-open');
+    const row = (name) => p.locator('#saves-list tr').filter({ has: p.locator('td:first-child', { hasText: new RegExp(`^${name}$`) }) }).first();
+    const state = async (name) => (await row(name).locator('td.cloud').textContent().catch(() => '')).trim();
+    const del = (name) => row(name).locator('button[data-delete]').evaluate((b) => b.click());
+    for (const name of ['C451.sav', 'C451box.sav']) {
+      hold = true;
+      await p.setInputFiles('#saves-file', { name, mimeType: 'application/octet-stream', buffer: Buffer.from(fakeSaveBytes(name.length)) });
+      const box = name === 'C451box.sav';
+      await waitFor(`${name} here`, async () => (await localNames(p)).includes(name));
+      if (box) await p.evaluate(() => { const FS = window.Module.FS, at = '/user/C451box (auto).sav'; FS.writeFile(at, new Uint8Array(3000).fill(5)); FS.writeFile('/user/auto_saves.txt', `${FS.stat(at).size} ${Math.floor(+FS.stat(at).mtime / 1000)} C451box (auto).sav\n`); });
+      await waitFor(`${name} on its way`, async () => await state(name) === 'Saving…' && held.length > 0);
+      const before = await state(name);
+      await del(name);
+      await p.waitForTimeout(600);
+      if (box) {
+        check('C451: the box of a save with an Auto Save file is open while its upload goes on', await p.locator('#delete-save[open]').count() === 1 && before === 'Saving…', before);
+        letGo();
+        await waitFor('the upload', async () => /^In the cloud/.test(await state(name)));
+        await p.click('#delete-save-go').catch(() => {});
+      } else {
+        check('C451: Delete of a save on its way to the cloud says that it waits, and the save is still here', /C451\.sav is on its way to the cloud/.test(await p.textContent('#saves-note')) && (await localNames(p)).includes(name) && before === 'Saving…', `${before}; ${await p.textContent('#saves-note')}`);
+        letGo();
+      }
+      await waitFor(`${name} deleted`, async () => /C451(box)?\.sav is deleted\./.test(await p.textContent('#saves-note')) && !(await localNames(p)).includes(name));
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await p.waitForTimeout(1500);
+      check(`C451: ${name} is gone from here and from the cloud`, !(await localNames(p)).includes(name) && ![...s3fake.objects.keys()].some((k) => k.startsWith('saves/') && k.endsWith(`/${Buffer.from(name).toString('base64url')}.gz`)),
+        JSON.stringify({ here: await localNames(p), asked }));
+    }
+    check('C451: the Auto Save file, not ticked, stays', (await localNames(p)).includes('C451box (auto).sav'));
+    await hctx.close();
+  }
+
   // ---- Delete account (7 December 2026: a member deleted the account twice and lost the paid level): a member is told
   // what it ends and pointed at Sign out, Delete account the last choice; a free account gets today's confirmation. ----
   {
