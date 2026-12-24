@@ -67,7 +67,7 @@ const FIRST = 5, STEP = 6;
     </mat-menu>
 
     @if (busy()) {
-      <p class="small cd-looking" role="status">{{ s.looking ? w.reading(s.looking.done, s.looking.of) : t('Reading your saves…') }}</p>
+      <p class="small cd-looking late" role="status">{{ s.looking ? w.reading(s.looking.done, s.looking.of) : t('Reading your saves…') }}</p>
     } @else if (!ids().length) {
       <p class="cd-none">{{ t('No careers yet') }}</p>
       <p>{{ t('A career comes in by itself when its first season ends and the game has written the final table, a little after you save the game.') }}</p>

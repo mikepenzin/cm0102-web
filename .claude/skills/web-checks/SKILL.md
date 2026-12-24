@@ -7,7 +7,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -26,8 +26,9 @@ lines and the last line ("… check: all ok").
 | vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
-| ownclub-check.mjs | ~1 min | Create club (ownclub.js, clubgen.js, dataset.js's take over), its early access |
+| ownclub-check.mjs | ~1 min | Create club and Create player (ownclub.js, clubgen.js, dataset.js's take over; web/app/src/hub/hub-ownclub.ts, own-*.ts, hub-ownplayer.ts), their early access; build first |
 | scout-check.mjs | ~2 min | the Scout (scout.js, editor.js), the Membership gate |
+| typed-check.mjs `[form]` | ~9 min | the forms of Squad Hub (web/app/src/hub: fields.ts, more.ts, club.ts, member.ts, hub-player.ts, own-details.ts, own-style.ts; hub.js): what is typed, then anything else pressed at once, is in the file; build first |
 | early-check.mjs | ~1 min | levels (levels.mjs, cloud.mjs planOf), Give on the admin page, early access (early.mjs, early.js, library.mjs, setspanel.js), admin.html |
 | previewplayers-check.mjs | ~1 min | the preview's gate and audience (preview.mjs, server.mjs), its box and notice (preview.js, loader.js) |
 | userfiles-check.mjs | ~1 min | the tabs Training, Searches and Printouts of Saved games (userfiles.js), Download all's folders |
@@ -52,10 +53,11 @@ lines and the last line ("… check: all ok").
 | addleagues-check.mjs | ~40 s | Add leagues to a career (leaguespart.js, leaguesadd.js, addleagues.js, web/app/src/leagues), Squad Hub's start; build first: `node web/build-app.mjs --check` |
 | careers-check.mjs | ~30 s | the Career diary (diarybook.js, web/app/src/careers), Season review's opening on a season; build first: `node web/build-app.mjs --check` |
 | planner-check.mjs | ~30 s | the Squad planner (planner.js, web/app/src/hub/), the row of Squad Hub's tabs; the same build first |
-| loading-check.mjs | ~1 min | what is on its way in Careers and Season review: the trophies' pictures (app/src/trophies.ts, trophyart.js), the loading sign (app/src/loading.ts); the same build first |
+| loading-check.mjs | ~2 min | what is on its way in Careers and Season review: the trophies' pictures (app/src/trophies.ts, trophyart.js), the loading sign (app/src/loading.ts, ui.js waitingHtml, `data-coming` in index.html), every Angular screen's first opening (appscreens.js); the same build first |
 | careers-account-check.mjs | ~20 s | the Career diary in the account (diarybook.js sync, careers.mjs), Delete account (server.mjs deletionSteps, account.js); the same build first |
 | progress-check.mjs | ~30 s | Progress between saves (squadbook.js, squadread.js, squadchange.js, web/app/src/hub/hub-progress.ts), Squad Hub's tabs that are Angular screens; the same build first |
 | tabs-check.mjs | ~1 min | the rows of tabs (index.html `.tabs`, `.ed-tabs`), a tab's name in any language; the same build first |
+| hub-look-check.mjs | ~3 min | how Squad Hub fits its words in every language (`.ed-head`, `.ed-grid`, what is beside a list), on two phones and a laptop; the same build first |
 | unavailable-check.mjs | ~25 s | Squad Hub's tab Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts); the same build first |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill); with the Angular tab of Squad Hub: build first, `node web/build-app.mjs --check` |
 | screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label; build first: `node web/build-app.mjs --check` |

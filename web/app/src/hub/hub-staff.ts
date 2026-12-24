@@ -2,6 +2,7 @@
 // job, with what the game keeps of him beside the list (member.ts). Part of Membership, as the Scout's potential; features.js
 // 'manager-attributes'.
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Loading } from '../loading';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { t } from '../texts';
@@ -17,7 +18,7 @@ const MOST = 60;
 
 @Component({
   selector: 'hub-staff',
-  imports: [Badge, HubMember, Locked],
+  imports: [Badge, HubMember, Loading, Locked],
   providers: [Place],
   styles: ':host { display: flex; flex-direction: column; gap: 10px; }',
   template: `
@@ -25,7 +26,7 @@ const MOST = 60;
     @else if (!member()) {
       <p class="small">{{ t("A member sees the attributes of the save's human managers here: coaching, judging players, motivating and the rest, which the game keeps hidden.") }}</p>
       <p><button type="button" id="managers-invite" class="primary" (click)="part.invite()">{{ t('Become a member') }}</button></p>
-    } @else if (state() === 'reading') { <p class="small">{{ t('Reading the managers of this save…') }}</p> }
+    } @else if (state() === 'reading') { <cm-loading>{{ t('Reading the managers of this save…') }}</cm-loading> }
     @else if (state() === 'none') { <p class="small">{{ t('This save has no human manager whose attributes it keeps.') }}</p> }
     @else {
       <p class="small">{{ t('The attributes the game keeps for each member of staff of this save, as it rates them (1 to 20): managers, coaches, scouts, physios, chairmen. The game does not show them for your own manager. A change is saved with the game file.') }}<cm-badge feature="manager-attributes" /></p>

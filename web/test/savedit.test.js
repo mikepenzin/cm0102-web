@@ -11,6 +11,8 @@ test('the run code: the encoder of the game, and back', () => {
   const data = new Uint8Array(5000).map((_, i) => (i * 7919) % 251 > 200 ? 0 : i % 256);
   assert.deepEqual(decodeRuns(encodeRuns(data), data.length).data, data);
   assert.throws(() => decodeRuns(new Uint8Array([1, 2]), 5), /ends early/);
+  // Runs of zeros and of others, one that is longer than what is left, and how much of raw was used.
+  assert.deepEqual(decodeRuns(new Uint8Array([7, 0x83, 0, 0x82, 9, 0xff, 5, 1]), 8), { data: new Uint8Array([7, 0, 0, 0, 9, 9, 5, 5]), used: 7 });
 });
 
 test('dates as Date.cpp keeps them: day of the year from 0, the leap flag', () => {
@@ -368,7 +370,7 @@ test('a human manager\'s name: his own name rows written in place; nothing else 
   assert.deepEqual(managerName(g, 4), { first: 'Anna', second: 'Example' }, 'the other manager as he was');
   const out = g.toBytes(), h = new SaveGame(out);
   assert.deepEqual(managerName(h, 3), { first: 'Jürgen', second: "O'Néill-Smith" }, 'in the saved bytes');
-  assert.equal(h.firstNames[firstAt], 'Jürgen');
+  assert.equal(h.firstNames.at(firstAt), 'Jürgen');
   // Only the two name tables change, and in them only the manager's two rows, and only their text.
   const before = new SaveFile(bytes), after = new SaveFile(out);
   const differ = before.members.map((m) => m.name).filter((n) => !Buffer.from(before.read(n)).equals(Buffer.from(after.read(n))));
@@ -414,7 +416,7 @@ test('a human manager\'s name: refused, and nothing written, for a blank or long
   const s = g.staff.dv;
   s.setInt32(3 * 110 + 4, 1, true);                                         // the first player's first name
   assert.throws(() => writeManagerName(g, 3, { first: 'A', second: 'B' }), (e) => e.key === 'this manager\'s name rows are not his own in this save: his name was not changed');
-  assert.equal(g.firstNames[1], 'Alessandro', 'the player\'s name as it was');
+  assert.equal(g.firstNames.at(1), 'Alessandro', 'the player\'s name as it was');
   assert.equal(managerName(g, 3).first, 'Alessandro');
 });
 

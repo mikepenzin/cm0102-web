@@ -28,7 +28,9 @@ import { mountUserFiles } from './userfiles.js';
 import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
+import './ownclub.js';                                // for its screen (web/app/src/hub/hub-ownclub.ts)
 import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
+import './playerwords.js';                              // for the player's and the staff's forms (web/app/src/hub/)
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
@@ -761,13 +763,13 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('close',
 $('help-open').onclick = () => openModal($('help'));
 // Saved games in tabs (index.html): Saves, Careers, Tactics, Training, Searches, Printouts, Databases. The tab chosen stays for the visit.
 function showSavesTab(tab) {
-  const d = $('saves');
+  const d = $('saves'), high = Math.min(d.querySelector('.dlg-body').clientHeight, innerHeight * .6);
   d.dataset.tab = tab;
   for (const b of d.querySelectorAll('.tabs [data-tab]')) {
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     b.tabIndex = b.dataset.tab === tab ? 0 : -1;       // one stop in the Tab order; the arrows go between the tabs
   }
-  if (tab === 'careers') openCareers(); else closeCareers();
+  if (tab === 'careers') openCareers(high); else closeCareers();
 }
 let openCareers = () => {}, closeCareers = () => {};   // the Angular screen of that tab, once the page's account is there (below)
 showSavesTab('saves');
@@ -897,10 +899,12 @@ async function openShortcut(player) {
   $('continue-go').onclick = () => { $('continue').close(); player.play(last.name); };
   openModal($('continue'));
 }
-openCareers = () => {
+// high: of the tab that was open. The window keeps it until the screen is there, so it does not close up and open again.
+openCareers = (high) => {
   if (!careersPart || $('careers').querySelector('.cm-app')) return;
   artOnItsWay(featureAccess('career-diary'));
-  appScreens.open('careers', { host: $('careers') });
+  $('careers').style.minHeight = `${high}px`;
+  appScreens.open('careers', { host: $('careers') }).finally(() => { $('careers').style.minHeight = ''; });
 };
 closeCareers = () => appScreens.close($('careers'));
 // Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in
@@ -1763,6 +1767,22 @@ async function keepAppFiles(info) {
   copying = copying.then(() => keepCopyNow(info, true, false, saveData)).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
   await copying;
   if (kept) log(`page: the Angular screens are kept for a start without a connection: ${kept} files`);
+}
+// Squad Hub's start (an Angular screen, web/app/src/hub/hub-home.ts) got ready before its button is pressed, so that it opens
+// whole: at the first sign (the pointer over the button, a finger down on it, the focus), and for who has opened it in this
+// browser before, once the page has been quiet for a while. Not with data saving on (appscreens.js ahead).
+const HUB_KEY = 'cm0102-hub-used', HUB_QUIET_S = 4;
+const hubStartAhead = () => appScreens.ahead('hub-home');
+function hubStartWhenQuiet() {
+  if (!noted(HUB_KEY)) return;
+  // The game runs, and not in a long job (a save's load, a new game); before the first one it waits in its menu.
+  const busy = () => !running || storing || syncing || crumbs.saving() || document.hidden || document.querySelector('[data-app][aria-busy]')
+    || /^(Loading game data|Processing, Please Wait)/.test(visit.currentStep) || NEW_GAME_STEP.test(visit.currentStep);
+  let quiet = 0;
+  const look = setInterval(() => {
+    quiet = busy() ? 0 : quiet + 1;
+    if (quiet > HUB_QUIET_S) { clearInterval(look); hubStartAhead(); }
+  }, 1000);
 }
 // Where this tab's page came from, as the service worker noted it: { note: { from: 'copy' | 'server', release }, current }.
 function whence() {
@@ -2756,9 +2776,12 @@ function runEngine(files, info) {
         said: (e) => (e.key ? t(e.key, e.vars) : e.message), show: () => { $('leagues').close(); $('editor').close(); $('saves-open').click(); } });
       const leaguesBadge = () => { $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge; };
       leaguesBadge(); onLanguage(leaguesBadge); account.onAccountChange(leaguesBadge);
-      // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
+      // What is open in Squad Hub (hub.js), for its window (editor.js) and its Angular screens (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
-        onSetChange: () => setSync?.run(), onShowPlayer: (row, how) => editor.showPlayer(row, how) });
+        onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()),
+        onOpen: (kind, name) => (kind === 'set' ? editor.openSet(name) : editor.openSave(name)), onShowPlayer: (row, how) => editor.showPlayer(row, how), onClosePlayer: () => editor.closePlayer(),
+        openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); },
+        addLeagues: () => appScreens.open('leagues') });       // Add leagues to a career (features.js 'add-leagues')
       // Its tab Progress (squadbook.js): two saves compared, each read from the browser's stored copy, one at a time. On an iPhone
       // a save that is in the game's memory only is not copied for it.
       progressPart = {
@@ -2767,29 +2790,19 @@ function runEngine(files, info) {
         // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
-      const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
-        access: () => scoutAccess(account.me, keptMember()), invite: () => account.open(), onPageKey,
-        // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
-        // Scout a player: the same, 'scout-request'.
-        shortlistAccess: () => featureAccess('shortlist'),
-        requestAccess: () => featureAccess('scout-request'),
-        nationAccess: () => featureAccess('nationality'),
-        leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
-        playerAccess: () => featureAccess('player-details'),
-        ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
-        leaguesAccess: () => featureAccess(LEAGUES_KEY), addLeagues: () => appScreens.open('leagues'),       // Add leagues to a career (features.js 'add-leagues')
+      const editor = mountEditor({ hub, screens: appScreens, opensAlone, backToGame: editorAlone ? gameAgain : null, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
+        onPageKey,
         coloursAccess: () => featureAccess('attribute-colours'),
-        onColoursChange: () => gameColours.refresh(),
-        joining: () => account.waitForLegend(),
-        onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()) });
+        onColoursChange: () => gameColours.refresh() });
       // The colours of the game's attribute numbers, from Help (gamecolours.js), with Squad Hub's: early access 'game-colours'.
       const gameColours = mountGameColours({ module: () => (editorAlone ? null : window.Module), access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
       $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings
-      account.onAccountChange(() => editor.redraw());      // joined or signed out: the open Scout follows
+      account.onAccountChange(() => editor.redraw());      // joined or signed out: its colours of the numbers follow
       $('editor-open').hidden = false;
-      $('editor-open').onclick = () => editor.open();
+      $('editor-open').onclick = () => { try { localStorage.setItem(HUB_KEY, '1'); } catch { /* storage off: not known next time */ } editor.open(); };
+      for (const sign of ['pointerenter', 'pointerdown', 'focus']) $('editor-open').addEventListener(sign, hubStartAhead, { passive: true });
       // With no game (the editor on its own), Use writes the choice into settings.txt for the next start.
       const sets = mountSetsPanel({ FS, root: SAVE_DIR, sync, log, toast, module: () => (editorAlone ? null : window.Module), cloud: () => setSync,
         edit: (name) => editor.openSet(name), create: () => editor.open(), changed: () => setSync?.run(), library: Boolean(info.library),
@@ -2869,6 +2882,7 @@ function runEngine(files, info) {
       document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); });
       keepCopyWhenQuiet();
       if (editorAlone) { aloneStarted(editor); return; }
+      hubStartWhenQuiet();
       keyboard = mountKeyboard({ log, layout, toast });
       // What the engine says about itself, a few times a second: the size of its picture, and the text entry that takes
       // keys (user32.c). An engine built before these calls has neither; the page then works without them.

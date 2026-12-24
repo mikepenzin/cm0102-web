@@ -247,6 +247,21 @@
   .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
     animation: spin .8s linear infinite; will-change: transform; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* What is on its way (the owner, 24 December 2026: the loading is not to be seen): the ring in the middle of its place, with words
+     where there is something to say, and nothing at all for the first 300 ms, the words counted from when they came (after the ring of
+     the empty place they would blink). In the page by ui.js waitingHtml, in the Angular screens by
+     app/src/loading.ts, and by itself in the empty place of a screen whose files are coming (appscreens.js). */
+  .cm-wait, [data-coming]:empty:not([hidden]) { display: grid; place-items: center; align-content: center; gap: 10px; margin: 0; padding: 24px 0; text-align: center; }
+  [data-coming]:empty:not([hidden]) { padding-bottom: 48px; }      /* room for the words that may follow: the ring stays where it is */
+  .cm-wait span { min-height: 14px; }
+  .cm-wait.row { display: flex; padding: 0; text-align: left; }      /* a short list among others: one line, and nothing under it moves */
+  .cm-wait.over { position: absolute; inset: 0; padding: 0; pointer-events: none; }
+  .cm-wait.over span { display: none; }
+  .primary > .cm-wait .spin { border-color: transparent; border-top-color: var(--accent-ink); }
+  .cm-wait, .cm-wait span, .late { animation: late .15s .3s backwards; }
+  [data-coming]:empty::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
+    animation: spin .8s linear infinite, late .15s .3s backwards; }
+  @keyframes late { from { opacity: 0; } }
   #busy.rest .spin { animation-play-state: paused; }   /* nothing happens: the sign rests (ui.js mountBusy) */
 
   #toasts { position: absolute; left: 0; right: 0; bottom: calc(14px + var(--covered, 0px)); z-index: 4; display: flex; flex-direction: column;
@@ -966,12 +981,15 @@
   dialog#editor[open] { display: flex; }
   .ed-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ed-head h2 { margin: 0; }
+  dialog#editor.opening, dialog#editor.opening::backdrop { animation: late 1ms .1s backwards; }     /* editor.js, open */
   #editor-note { margin: 0; min-height: 1.2em; white-space: pre-line; }
   .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 0 14px; }
   .ed-list, .ed-form { grid-row: 2; }                 /* under the tabs, which go over both columns */
   .ed-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   #editor-search { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
     border-radius: var(--r); padding: 8px 10px; }
+  #editor-players:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: visible; }
+  #editor-players > .cm-app { display: contents; }   /* the search, the lists and the players are the column's own */
   #editor-results { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
   .ed-row { display: grid; grid-template-columns: 1fr auto; text-align: left; height: auto; padding: 7px 10px; gap: 0 8px; white-space: normal; }
   .ed-row b { font-weight: 600; } .ed-row span { grid-column: 1; color: var(--muted); font-size: 12px; }
@@ -979,6 +997,7 @@
   /* Create club (ownclub.js): the nation and league, the steps, the styles, a squad row with its ↻ as tall as the row. */
   .ed-list { min-width: 0; }
   .oc-box { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+  .oc-box > .cm-app { display: contents; }
   .oc-pick { display: flex; gap: 6px; } .oc-pick select { flex: 1 1 0; min-width: 0; }
   .oc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .oc-squad-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; align-items: stretch; }
@@ -994,6 +1013,8 @@
   .oc-style { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
+  /* A league can have thousands of players: a row out of sight is not laid out. Its height until it is seen: two lines. */
+  #editor-results .ed-row { flex: none; content-visibility: auto; contain-intrinsic-size: auto 38px; }
   #editor-progress:not([hidden]) { flex: 1; overscroll-behavior: contain; }
   .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab with no panel beside it */
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
@@ -1020,6 +1041,7 @@
   .ed-grid input[type=text], .ed-grid select { width: 100%; max-width: 260px; text-align: left; font: inherit; font-size: 16px;
     color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 4px 6px; }
   .ed-grid label.choice select { flex: 0 1 180px; width: 180px; min-width: 0; }
+  .ed-grid label.choice select[data-cf="k:state"] { flex: none; width: auto; min-width: 180px; }   /* as wide as its longest word */
   .ed-grid label.wide { grid-column: span 2; }
   .ed-form h5 { margin: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 28px; margin-top: 4px; }
@@ -1111,15 +1133,16 @@
      the buttons stay in view; the whole start scrolls when even short lists leave it too little room. The sections are
      no boxes, so that the lists are what shrinks. (flex: dialog > * has none, and the start then ran out of the window.) */
   #editor-home:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
-  #editor-home > section { display: contents; }
-  #editor-home > section > * { flex: none; }
+  #editor-home[data-coming]:empty { display: grid; grid-template-columns: none; }      /* the ring in the window's middle */
+  #editor-home > .cm-app, #editor-home section { display: contents; }
+  #editor-home section > * { flex: none; }
   #editor-home .ed-files { margin-top: 0; }
   #editor-home .ed-files > * { flex: none; }
   #editor-home .ed-files:has(> :nth-child(4)) { flex: 0 1 auto; min-height: 150px; overflow: auto; }   /* at its end the finger moves the start on */
   /* Too low for that (a phone sideways): the saves and the databases side by side, each scrolls. */
   @media (max-height: 480px) and (min-width: 560px) {
     #editor-home:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; overflow: hidden; }
-    #editor-home > section { display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #editor-home section { display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
     #editor-home .ed-files:has(> :nth-child(4)) { min-height: 0; overflow: visible; }
   }
   #editor-home .row { flex-wrap: wrap; }
@@ -1127,7 +1150,9 @@
   #editor-new-name { min-width: 0; flex: 1 1 12em; }
   /* No player picked yet: say what the pane is for, not an empty half of the dialog. */
   .ed-form:empty { display: grid; place-items: center; }
-  .ed-form:empty::before { content: attr(data-empty); color: var(--muted); padding: 24px; text-align: center; }
+  /* Nobody chosen (editor.js). Nothing is said beside a tab that has no list to choose from: Staff and Clubs without Membership. */
+  .ed-body:not(:has(.ed-list > :not([hidden]) :is(input[type=search], #scout-filters))) .ed-form:empty:not([data-coming])::before { display: none; }
+  .ed-form:empty:not([data-coming])::before { content: attr(data-empty); color: var(--muted); padding: 24px; text-align: center; }
   #editor-home h4 { margin: 12px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .ed-files { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
   .ed-file { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r); }
@@ -1179,6 +1204,10 @@
     .ed-head .spacer { display: none; }
     .ed-head button { height: 36px; padding: 0 12px; flex: none; }
     dialog#editor:has(.ed-body.detail) #editor-home-button { display: none; }
+    /* A label keeps its words out of its box: names have boxes of one width, and in the two columns of attributes a word too long
+       for its place breaks. */
+    .ed-grid label:not(.big) > input[type=text]:not([data-money]) { flex: 0 0 60%; width: 60%; }
+    .ed-attrs .ed-grid label > span { overflow-wrap: anywhere; hyphens: auto; }
     .ed-attrs { grid-template-columns: 1fr; }
     .ed-attrs .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
     /* The Scout on a phone: the filters and the matches scroll as one, so the matches have the height. */
@@ -1190,8 +1219,13 @@
     #editor:has(.ed-body:not([hidden])) .ed-head { flex-wrap: wrap; row-gap: 4px; }
     #editor:has(.ed-body:not([hidden])) .ed-head::before { content: ''; order: 1; flex: 0 0 100%; }   /* the line break */
     #editor:has(.ed-body:not([hidden])) .ed-head h2 { order: 2; flex: 1 1 45%; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
-    #editor:has(.ed-body:not([hidden])) .ed-head :is(#editor-review, #editor-back-game) { order: 2; margin-left: auto; }
+    /* A long label takes two lines in its button, so the button stays beside the name. */
+    #editor:has(.ed-body:not([hidden])) .ed-head :is(#editor-review, #editor-back-game) { order: 2; margin-left: auto; max-width: 38%; min-width: min-content; white-space: normal; line-height: 1.15; text-wrap: balance; }
     #editor:has(.ed-body:not([hidden])) .ed-head .spacer { display: block; }
+    /* A name with room on the first line, and no button that needs the second: one line (editor.js, nameBeside). */
+    #editor:has(.ed-body:not([hidden])) .ed-head.one-line { flex-wrap: nowrap; }
+    #editor:has(.ed-body:not([hidden])) .ed-head.one-line::before { display: none; }
+    #editor:has(.ed-body:not([hidden])) .ed-head.one-line h2 { order: 0; flex: none; white-space: nowrap; }
   }
   .promo .link { color: var(--accent); }
   details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
@@ -1264,6 +1298,7 @@
     .ping:not(.hold) { opacity: 0; }
     button:active:not(:disabled) { transform: none; }
     .spin { animation-duration: 1.6s; }
+    [data-coming]:empty::before { animation-duration: 1.6s, .15s; }
   }
 </style>
 </head>
@@ -1473,34 +1508,27 @@
       <h2 id="editor-title">Squad Hub</h2><span id="editor-file" class="small"></span>
       <span class="spacer"></span><button id="editor-back-game" type="button" hidden data-t>Back to the game</button><button id="editor-review" type="button" hidden data-t>Season review</button><button class="primary" id="editor-save" hidden disabled>Save</button><button id="editor-close" data-t>Close</button></div>
     <p id="editor-note" class="small" role="status"></p>
-    <div id="editor-home"></div>
+    <div id="editor-home" data-app></div>
     <div class="ed-body" hidden>
       <div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
-        <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
+        <button type="button" role="tab" id="editor-tab-players" data-pane="players" data-screen="hub-players" data-beside aria-selected="true" aria-controls="editor-players" data-t>Players</button>
         <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" data-screen="hub-scout" data-beside aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
         <button type="button" role="tab" id="editor-tab-planner" data-pane="planner" data-screen="hub-planner-tab" aria-selected="false" aria-controls="editor-planner" tabindex="-1" data-t>Planner</button>
         <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" data-screen="hub-staff" data-beside aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
         <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" data-screen="hub-clubs" data-beside aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
         <button type="button" role="tab" id="editor-tab-progress" data-pane="progress" data-screen="hub-progress" aria-selected="false" aria-controls="editor-progress" tabindex="-1" data-t>Progress</button>
-        <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
-        <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
+        <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" data-screen="hub-ownclub" data-beside aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
+        <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" data-screen="hub-ownplayer" data-beside aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
       <div class="ed-list">
-        <div class="ed-search"><input id="editor-search" type="search" placeholder="Search a player or a club" aria-label="Search a player or a club" data-t-attr="placeholder,aria-label" autocomplete="off" spellcheck="false">
-        <button id="editor-add" type="button" hidden data-t>Add a player</button></div>
-        <!-- The players' filters: Nationality (features.js 'nationality'), League and Club ('league-club'). -->
-        <div class="ed-filters"><select id="editor-nation" hidden aria-label="Nationality" data-t-attr="aria-label"></select>
-          <select id="editor-league" hidden aria-label="League" data-t-attr="aria-label"></select>
-          <select id="editor-club" hidden aria-label="Club" data-t-attr="aria-label"></select><span id="editor-league-badge"></span></div>
-        <div id="editor-league-locked" class="small" hidden></div>
-        <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
+        <div id="editor-players" role="tabpanel" aria-labelledby="editor-tab-players" data-app></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" data-app hidden></div>
         <div id="editor-planner" role="tabpanel" aria-labelledby="editor-tab-planner" data-app hidden></div>
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" data-app hidden></div>
         <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" data-app hidden></div>
         <div id="editor-progress" role="tabpanel" aria-labelledby="editor-tab-progress" data-app hidden></div>
-        <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div>
-        <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>
-      <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
+        <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" data-app hidden></div>
+        <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" data-app hidden></div></div>
+      <div class="ed-form" id="editor-form"></div>
     </div>
     <datalist id="editor-club-names"></datalist>
   </dialog>

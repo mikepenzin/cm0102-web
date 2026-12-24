@@ -1188,8 +1188,9 @@ is open, the title is the save's name and Players and Scout are its tabs):
   the game red for the best turns the bands round, 16 to 20 red and 1 to 5 bright green, from the next screen it opens;
   the desktop builds have it as `attribute_scheme` in settings.txt and as Best attributes on the Squads tab of the
   options box. And
-  the attribute groups stand side by side on a computer, as on the game's profile screen. On a phone the head is one
-  line (the file's name, Save, Close) and a player's form has one way back, to the list.
+  the attribute groups stand side by side on a computer, as on the game's profile screen. On a phone upright the head
+  has the way back, Save and Close on its first line and the file's name with Season review or Back to the game on the second; a name
+  with room on the first line stands there when no button needs the second (`nameBeside`). A player's form has one way back, to the list.
 - The numbers are those of the game's player profile. The game keeps 18 attributes relative to current ability (the
   technical ones, Anticipation, Decisions, Positioning): the editor turns them into the right bytes, and keeps them
   when the ability changes. A rating that the game cannot show with that ability (Heading 3 at ability 195, for
@@ -1523,7 +1524,8 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   are only for a file that can't be had, or gave no answer for eight seconds (the owner, 24 December 2026: the loading is not to
   be seen; `test/loading-check.mjs`). A file that comes after that is for the next opening; a try after a failure asks at another
   address, as some browsers never ask again at the same. The four on top have no names until the drawings are there, which know
-  which four they are. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  which four they are. A press on Share or Save picture
+  before the pictures are there is kept and done with them (`picture.ts`); when the browser no longer counts it by then, the player is asked to press again (`sharing.js`). `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
   every season); what a career won comes from the diary (`won`). `app/src/tips.ts` is the bubble with the name: it goes by the press,
   not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
@@ -1621,8 +1623,8 @@ A saved game open in Squad Hub (the Editor) has two tabs over its list: Players 
 `app/src/hub/hub-scout.ts` the tab, `scout-filters.ts`, and `scout-search.ts`, when it searches). The Scout finds the save's players as of its last save by age (from–to), a position (a rating of 15 or
 more there), the lowest potential (PA) and ability (CA), and up to three attributes with the lowest value each, on
 the 1–20 scale the game shows (savedit.js's `read`: the game's own ratings, 0x543540). The matches come best first
-(PA, then CA, then name), at most 100; one opens the player's form beside them, which
-`editor.js` draws (`page.hub.showPlayer(row, { beside: true })`), and Back on a phone returns to them with the
+(PA, then CA, then name), at most 100; one opens the player's form beside them
+(`page.hub.showPlayer(row, { beside: true })`), and Back on a phone returns to them with the
 filters kept. The players are read once when the tab opens (60,000 in about 200 ms in Node) and a search takes a few
 milliseconds; it runs 250 ms after the last change of a filter. A change of a player reads only him again
 (`scoutUpdate`). The two tabs are tabs to the keys too: the arrow keys, Home and End move between them (through
@@ -1828,7 +1830,9 @@ its players can still be edited. The facts, with the game's code addresses and t
 `docs/research/2026-11-10-data-set-editor.md` and `docs/research/2026-12-09-update-team-create.md`; on real Library data
 sets: `test/ownclub-format2-real.test.js` (`CM_UT_DIR`).
 
-**Create club (`ownclub.js`; features.js `own-club`, Club Legends first).** A data set's tab in Squad Hub, beside
+**Create club (`ownclub.js`; features.js `own-club`, Club Legends first).** Its screen is `web/app/src/hub/hub-ownclub.ts` with
+`own-club.ts` (what the player chose, kept while the data set is open), `own-steps.ts`, `own-style.ts` and `own-details.ts`; `ownclub.js` is the
+making, without a page. A data set's tab in Squad Hub, beside
 Players (`docs/features/ideas/create-your-own-club/README.md`; the owner approved the screens on 7 December 2026). Four
 steps, each with its button in the same place (the panel's title row): **Club** (a nation, a league, the club whose
 place the new club takes; key clubs greyed with "The game itself looks for this club"), **Style** (Professional,
@@ -1849,7 +1853,7 @@ data set (the bar's button) writes it all; the tab then starts again. The key cl
 and in a layout the page does not know); shots on the game's own
 data: `test/ownclub-shots.mjs <game folder> <out>`.
 
-**Create player (`ownclub.js` `mountOwnPlayer`; the same key `own-club`).** A data set's tab beside Create club (the
+**Create player (`web/app/src/hub/hub-ownplayer.ts`; the same key `own-club`).** A data set's tab beside Create club (the
 spec's point 10, the owner's own tab, 7 December 2026): the player editor's new-player form titled Create player, with
 the Early access badge: names, birth, nation, positions, CA and PA up to 200, attributes, and the club (the made club,
 any club, or none). Create the player writes him as Add a player does (`DataSet.add`); the tab's list shows the players
@@ -2073,6 +2077,18 @@ Angular is fetched before the game runs.
   made at each opening and taken away when the dialog closes. Several can be there at once: one over another in a dialog of
   its own, and closing it leads back to the one under it; or two in one dialog, each in its own `data-app` element. Opening
   again in the same element replaces what was there.
+- **Before it is asked for** (`appscreens.js` `ahead(...names)`): the files, the application and the code of screens that are likely
+  next, at the page's quiet moments, with nothing drawn and nothing told when they do not come: the opening tries again. Never at the page's
+  own start, not with data saving on, and it waits while a screen the player opened is on its way. Squad Hub's start is got ready at the
+  first sign that it is wanted (`loader.js` `hubStartAhead`: the pointer over its button, a finger down on it, its focus), and for who has
+  opened Squad Hub in this browser before (`cm0102-hub-used` in localStorage) once the game has been quiet for some seconds
+  (`hubStartWhenQuiet`). Its list of players comes when it opens, while the player chooses a file; a player's form and the other tabs once
+  a save or a data set is open. `web/test/app-check.mjs --only=ahead`; the times: `app-measure.mjs --home` and `--save`.
+- **While a screen comes** (the owner, 24 December 2026: the player is not to see the loading) its place has `data-coming` and
+  `aria-busy`: nothing for 300 ms, then one ring (`index.html`), until the screen stands. What the screen reads after that
+  goes on under the same ring: `<cm-loading>` in Angular, `waitingHtml` of `ui.js` in the rest of the page, whose line stays
+  until the screen stands. Words come only after 300 ms of their own. Nothing old or half is drawn first and replaced.
+  Squad Hub's window comes with its start in it: until that is drawn it is not seen, for a tenth of a second at most.
 - **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
   tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
   browser too old for it: one that cannot read the code, or one older than the screens are built for in which all files came
@@ -2132,7 +2148,7 @@ Angular is fetched before the game runs.
 ### Squad Hub's state, and a tab of it as a screen
 
 `hub.js` holds what is open in Squad Hub: the saved game or data set, its changes not saved yet, the line under the head, the
-human managers with their Short Lists, and the writing. `editor.js` draws the plain tabs from it; an Angular tab gets the same
+human managers with their Short Lists, and the writing. `editor.js` is the window over it; a tab, an Angular screen, gets the same
 as `page.hub` (`web/app/src/hub/types.ts`), or as signals from `inject(Hub)` (`hub/hub.ts`). Neither owns it. A value is
 written into `file().model` at once and told by `change(key)`; Save is the page's button. Tests: `test/hub.test.js`.
 A save being written is held by its path too (`saves.js` `whileWritten`, `writtenNow`), also after Squad Hub is closed: opening
@@ -2157,12 +2173,25 @@ What tabs with a list and a form share:
 - `hub/fields.ts`: the boxes of a form, in the page's one field system (index.html, "The fields"): `<hub-number>`, `<hub-money>`,
   `<hub-tick>`, `<hub-choice>`, `<hub-names>`. A box shows the model's value and tells what the player gave (`(given)`); the form
   writes it and calls `Form.drawn()`, so a text that was cut or refused does not stay in a box. `Form` goes in the form's `providers`.
-  `<hub-text>` and `<hub-date>` too: a date is written once its year can be one.
+  `<hub-text>` and `<hub-date>` too: a date is written once its year can be one. `Form.marks`: a changed box gets the page's mark.
 - `hub/form-tabs.ts`: `<form-tabs>`, the tabs of a form; the form draws what the chosen one holds.
 - `hub/more.ts`: what a save keeps of a player or a member of staff beyond the list (`more-types.ts`, savedit.js `readMore`), in groups:
-  `<more-details>`, `<more-personality>`, `<more-preferences>`, `<more-contract>`, `<more-unhappiness>`. `hub/colours.ts`: the Colours choice.
+  `<more-details>`, `<more-personality>`, `<more-preferences>`, `<more-contract>`, `<more-unhappiness>`, a player's `<more-condition>`,
+  `<more-reputation>` and `<more-loan>`. `hub/colours.ts`: the Colours choice.
 - `showPlayer(row, { beside: true })`: the player's form beside the tab's own list, which stays; `page.hub.player` is the row whose form shows
-  (null for none), and `'player'` tells of a change of it. The form is `editor.js`'s until it is a screen too.
+  (null for none), and `'player'` tells of a change of it. The form is a screen of its own, `hub/hub-player.ts`, in the right-hand panel:
+  `editor.js` opens it with the first player, keeps it from one to the next, and says whose it is and where Back leads (`page.hub.form()`,
+  `hub/player-types.ts`). Create club and Create player open the same form.
+- `<hub-panel>` (`hub/beside.ts`): the right-hand panel for a tab's own steps, without a list's head (Create club); `covers`: a phone shows it in
+  place of the list.
+- The home (`hub/hub-home.ts`) is a screen too: the saves and the data sets, which `hub.js` lists, makes and deletes (`sets()`, `makeSet()`,
+  `removeSet()`); `show(kind, name)` opens one in the window. `editor.js` is the window alone: its head, its tabs, Save, Close and the note.
+- A form is made anew for each person, club or opening (`@for (… of [one]; track …)`): a number typed for one is never the next one's.
+- A press leaves the box typed in, and so changes it, before it is a click: what moves the page then waits until it has ended (`afterPress`, hub.js), or the
+  click finds another place. A press that leaves the focus in the box (a screen reader's) leaves it in `editor.js` first.
+- A group tells its change only (`Edit`, `more-types.ts`; `Picked`, `fields.ts`), and the form makes it in what the file holds at that moment.
+- A list that can have thousands of rows is drawn in parts, the first 200 at once (`hub-players.ts`), and the browser lays out only the
+  rows in sight (`content-visibility`, index.html).
 - `Place` (`hub/place.ts`), in a tab's `providers`: its list is where the player had scrolled it after another tab; the tab calls `rows()`
   once its rows are drawn.
 - The two buttons of a list, for the chosen manager: `listed(row)`, `toggleListed(row)` (the Short List), `asked(row)`, `canAsk()`,
@@ -3781,6 +3810,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   laptop and a phone, in every language, with a font whose bold is wider (`test/tabs.mjs`; careers-check.mjs asks the same of a career's
   two tabs, planner-check.mjs of the Planner's first opening). On a phone Squad Hub's row is wider than the window and scrolls: the side with
   more fades (editor.js moreTabs), and with each tab chosen the one beside it is in sight, at 390 and 360 px.
+- `NODE_PATH=$(npm root -g) node web/test/hub-look-check.mjs [screenshot folder]` (after the same build; `LANGS=es,pt` for some languages): how Squad
+  Hub fits its words in ten languages, on two phones and a laptop: the head in two lines at most and a data set's short name in one, a
+  player's Fitness, the labels of Create player, and what is said beside a list with nobody chosen.
 - `NODE_PATH=$(npm root -g) node web/test/unavailable-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:
@@ -3794,7 +3826,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/loading-check.mjs` (after `node web/build-app.mjs --check`): the trophies' pictures two
   seconds late, in Careers, a career, its picture to share and Season review, on a laptop and a phone: no frame has the words,
   nothing moves when they come, one sign after 300 ms; with the file failing, the words, and at the next opening another try; with an answer
-  that never ends, the words after eight seconds and a picture that can be saved; a career without a trophy waits for nothing.
+  that never ends, the words after eight seconds and a picture that can be saved; a career without a trophy waits for nothing;
+  a press on Save picture meanwhile is kept.
+  Then each screen's own files a second late (Careers, Season review, Install, Squad Hub, a save, a data set, a player, each tab): nothing for 300 ms,
+  then the ring until the screen stands, no other words in its place, and no line of words that blinks or moves it.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
@@ -3837,6 +3872,13 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   page, the invitation that opens the Account dialog), a filter, a match opened (and Back on a phone), a member (every
   match, and offline the kept answer), signed out (Sign in), and no Scout on a data set. `test/scout.test.js` has the
   filters, the access and the free cut, and a save of 60,000 players.
+- `NODE_PATH=$(npm root -g) node web/test/typed-check.mjs [part of a form's name]`: what is typed in a form of Squad Hub is in the
+  file, whatever is pressed next. A club's form, the staff's and a player's (of a saved game, on loan, of a data set, a new one),
+  in each tab: a value typed into each kind of box, then at once each kind of other control, and what is around the form (another
+  tab, another row, Enter, Undo changes, Save, Close); by click, by tap on a phone, and with the focus staying in the box. The
+  tables of the written file are compared with what `savedit.js` or `dataset.js` makes of the same two changes. Create club too: its
+  size and each detail, then another one, a step, Enter, another tab, Make the squad or Apply the details. After
+  `node web/build-app.mjs --check`; about nine minutes.
 - `NODE_PATH=$(npm root -g) node web/test/sdl-check.mjs <probe folder>`: the page against the real SDL browser
   backend. The probe (`test/sdlprobe.c`) opens its window and renderer as the runtime does and prints what SDL tells
   it. The check covers the layout (no bars, the screen's own pixels, a resized window, classic mode, full screen), the

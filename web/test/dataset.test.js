@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ATTRIBUTES, DataSet, DataSetError, dateShift, nameBytes } from '../dataset.js';
-import { dataSetNameProblem } from '../editor.js';
+import { dataSetNameProblem } from '../hub.js';
 import { fakeDataSet } from './fakes.mjs';
 
 const squad = (ds, club) => { const r = ds.row(0, club); return Array.from({ length: 50 }, (_, k) => new DataView(r.buffer, r.byteOffset).getInt32(0xd7 + 4 * k, true)); };

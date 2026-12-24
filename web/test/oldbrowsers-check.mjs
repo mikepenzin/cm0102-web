@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { screensIn } from './app-size.mjs';
+import { clubData, clubExe } from './ownclub-fake.mjs';
 
 const OLD = [{ name: 'Chrome 109', pack: 'playwright-1.29.2', kind: 'chromium', version: /^109\./ }, { name: 'Firefox 115', pack: 'playwright-1.36.2', kind: 'firefox', version: /^115\./ }];
 const args = process.argv.slice(2), install = args[0] === '--install', dir = resolve(args[install ? 1 : 0] ?? process.env.CM_OLD_BROWSERS ?? 'old-browsers');
@@ -35,6 +36,11 @@ const LAPTOP = { viewport: { width: 1280, height: 800 } };
 const context = (b, says = {}) => b.newContext({ ...LAPTOP, ...says });
 
 // Per screen of screens.ts: opens it on a page of its own and uses it. → { p, errors, seen: what must be true }.
+// The game's data with clubs to replace, and its program, in the game's folder; then a data set made from it.
+const clubGame = (p) => p.evaluate((files) => { const { FS } = window.Module; try { FS.mkdir('/game/Data'); } catch { /* it is there */ } for (const [f, b] of files) FS.writeFile(`/game/${f}`, new Uint8Array(b)); },
+  [['cm0102.exe', [...new Uint8Array(clubExe())]], ...Object.entries(clubData()).map(([f, b]) => [`Data/${f}`, [...b]])]);
+const newSet = async (p) => { await p.fill('#editor-new-name', 'Mine'); await p.click('#editor-new'); await p.waitForSelector('#editor-results .ed-row'); };
+
 const CASES = {
   async careers(b) {
     const made = madeUp(), ctx = await context(b), o = await careers.openPage(sites.careers, ctx, { made });
@@ -60,6 +66,103 @@ const CASES = {
     await o.p.waitForSelector('#editor-save:not([hidden])');
     await o.p.waitForTimeout(300);
     return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '8,000,000' && await o.p.inputValue('#editor-form [data-cf="wageLimit"]') === '80,000' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
+  },
+  // The players of a league, one of them beside the list.
+  async 'hub-players'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame() } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.waitForSelector('#editor-results .ed-row');
+    await o.p.selectOption('#editor-nation', { index: 1 });
+    await o.p.fill('#editor-search', 'buff');
+    await o.p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 1);
+    await o.p.click('#editor-results .ed-row');
+    await o.p.waitForSelector('#editor-results .ed-row.on');
+    return { ...o, seen: await o.p.waitForFunction(() => document.getElementById('editor-player')?.textContent === 'Gianluigi Buffon', null, { timeout: 10000 }).then(() => true, () => false) };
+  },
+  // A player's form: his ability, his club from the names offered, a money box and Undo changes.
+  async 'hub-player'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] }) } });
+    const f = '#editor-form ', tab = async (k) => { await o.p.click(`${f}[data-form-tab="${k}"]`); await o.p.waitForSelector(`${f}[data-form-tab="${k}"][aria-selected="true"]`); };
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.click('#editor-results .ed-row');
+    await tab('contract');
+    await o.p.click(`${f}[data-cf="wage"]`);
+    await o.p.keyboard.type('75000');
+    await o.p.keyboard.press('Tab');
+    await tab('personality');
+    await o.p.fill(`${f}[data-pick="favClubs:1"]`, 'Italy (Italy)');
+    await o.p.press(`${f}[data-pick="favClubs:1"]`, 'Tab');
+    await tab('details');
+    const born = o.p.locator(`${f}[data-cf="born"]`);
+    await born.click({ position: { x: 14, y: 12 } });
+    for (const part of ['03', '01', '1982']) await o.p.keyboard.type(part, { delay: 60 });
+    await o.p.fill(`${f}[data-cf="ca"]`, '999');
+    await o.p.press(`${f}[data-cf="ca"]`, 'Tab');
+    await o.p.waitForTimeout(300);
+    const has = [await o.p.inputValue(`${f}[data-cf="ca"]`), await born.inputValue()];
+    await tab('contract');
+    has.push(await o.p.inputValue(`${f}[data-cf="wage"]`), await o.p.textContent('#editor-save'));
+    await o.p.click('#editor-reset');
+    await o.p.waitForSelector('#editor-reset', { state: 'detached' });
+    has.push(await o.p.isVisible('#editor-save'));
+    if (has.join('|') !== '200|1982-03-01|75,000|Save the game file (1 changed)|false') console.log(`     hub-player: ${has.join('|')}`);
+    return { ...o, seen: has.join('|') === '200|1982-03-01|75,000|Save the game file (1 changed)|false' };
+  },
+  // The home: a new data set by its name, and that name taken when it is asked for again.
+  async 'hub-home'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await fakeSaveGame() } });
+    await clubGame(o.p);
+    await o.p.click('#editor-open');
+    await o.p.waitForSelector('#editor-home [data-open-save="Leeds.sav"]');
+    await newSet(o.p);
+    await o.p.click('#editor-home-button');
+    await o.p.waitForSelector('#editor-home [data-open-set="Mine"]');
+    await o.p.fill('#editor-new-name', 'Mine');
+    await o.p.click('#editor-new');
+    return { ...o, seen: await o.p.waitForFunction(() => /A data set of that name exists/.test(document.getElementById('editor-note').textContent), null, { timeout: 5000 }).then(() => true, () => false) && await o.p.isVisible('#editor-databases') };
+  },
+  // A club made: its league, its style, the details typed, the squad, one player made again.
+  async 'hub-ownclub'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), {});
+    await clubGame(o.p);
+    await o.p.click('#editor-open');
+    await newSet(o.p);
+    await o.p.click('#editor-tab-ownclub');
+    await o.p.selectOption('#oc-nation', { label: 'Italy' });
+    await o.p.selectOption('#oc-league', { label: 'Italian Serie B' });
+    await o.p.click('#editor-ownclub [data-oc-club]:has-text("AC Milan")');
+    await o.p.click('#oc-next');
+    await o.p.check('[name="oc-style"][value="semi"]');
+    await o.p.fill('[data-cf="size"]', '16');
+    await o.p.click('#oc-next');
+    await o.p.fill('[data-cf="name"]', 'Harbour Rovers');
+    await o.p.fill('[data-cf="stadium"]', 'The Quay');
+    await o.p.fill('[data-cf="reputation"]', '100');
+    const limit = await o.p.textContent('#oc-limit');
+    await o.p.click('[data-cf="cash"]');
+    await o.p.keyboard.type('14000');
+    await o.p.click('#oc-make');
+    await o.p.waitForSelector('.oc-squad-row');
+    const squad = await o.p.locator('.oc-squad-row').count();
+    await o.p.click('[data-oc-again="3"]');
+    await o.p.click('#editor-form [data-oc-step="details"]');
+    const cash = await o.p.inputValue('[data-cf="cash"]');
+    if (squad !== 16 || cash !== '14,000' || !/14,999/.test(limit)) console.log(`     hub-ownclub: ${squad} ${cash} ${limit}`);
+    return { ...o, seen: squad === 16 && cash === '14,000' && /14,999/.test(limit) };
+  },
+  // A player made, who is in the list then.
+  async 'hub-ownplayer'(b) {
+    const o = await careers.openPage(sites.careers, await context(b), {});
+    await clubGame(o.p);
+    await o.p.click('#editor-open');
+    await newSet(o.p);
+    await o.p.click('#editor-tab-ownplayer');
+    await o.p.fill('#editor-form [data-cf="first"]', 'Lee');
+    await o.p.fill('#editor-form [data-cf="second"]', 'Hand');
+    await o.p.click('#editor-apply');
+    return { ...o, seen: await o.p.waitForSelector('#editor-ownplayer .ed-row:has-text("Lee Hand")', { timeout: 5000 }).then(() => true, () => false) };
   },
   // A player/manager found by his job, a value and a contract's end typed in, date part by part.
   async 'hub-staff'(b) {

@@ -17,11 +17,11 @@ import type { Career, Share } from './types';
     </div>
     <div class="drawing" [attr.aria-busy]="coming() || null">
       <canvas #canvas width="1200" height="675" role="img" [attr.aria-label]="text()" data-raw></canvas>
-      @if (coming()) { <cm-loading /> }
+      @if (coming()) { <cm-loading over /> }
     </div>
     <div class="row share">
-      <button type="button" class="primary" [attr.aria-disabled]="busy() || coming()" (click)="send()">{{ t('Share') }}</button>
-      <button type="button" [attr.aria-disabled]="coming()" (click)="save()">{{ t('Save picture') }}</button>
+      <button type="button" class="primary" [attr.aria-disabled]="busy() || null" [attr.aria-busy]="kept() === 'send' || null" (click)="send()">{{ t('Share') }}@if (kept() === 'send') { <cm-loading over /> }</button>
+      <button type="button" [attr.aria-busy]="kept() === 'save' || null" (click)="save()">{{ t('Save picture') }}@if (kept() === 'save') { <cm-loading over /> }</button>
       <button type="button" (click)="copy()">{{ t('Copy text') }}</button>
     </div>
     <p class="small post">{{ text() }}</p>
@@ -35,8 +35,12 @@ export class Picture implements OnDestroy {
 
   protected readonly t = t;
   protected readonly busy = signal(false);
-  // The trophies' pictures: drawn once, with them, and not sent or kept before.
+  // The trophies' pictures: drawn once, with them. A press on Share or Save picture before that is kept (the last one), its button
+  // says so, and it is done with them; or with the words, when they can't be had. Not a Share the browser no longer counts as a press by
+  // then, for it would refuse the share sheet and the clipboard: the player is asked for another one (C473).
   protected readonly coming = computed(() => awaited() && this.career().won.length > 0);
+  protected readonly kept = signal<'send' | 'save' | null>(null);
+  private pressedAt = 0;
   private readonly linked = signal(0);
   private readonly page = inject(PAGE);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -49,6 +53,13 @@ export class Picture implements OnDestroy {
   constructor() {
     const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     afterRenderEffect(() => { language(); if (!this.coming()) this.share().draw(this.canvas().nativeElement, this.career(), this.art()); });
+    afterRenderEffect(() => {                              // after the drawing above
+      const press = this.kept();
+      if (!press || this.coming()) return;
+      this.kept.set(null);
+      if (press === 'send' && !this.counts()) this.page.toast(t('Your picture is ready: press Share again.'));
+      else void this[press]();
+    });
     afterNextRender(() => {
       el.closest('.dlg-body')?.scrollTo?.(0, 0);
       this.name().nativeElement.focus({ preventScroll: true });
@@ -56,9 +67,13 @@ export class Picture implements OnDestroy {
   }
   ngOnDestroy(): void { this.here = false; }
 
+  // A browser that does not say it (Safari before 16.4, Firefox before 120): one second.
+  private counts(): boolean { return navigator.userActivation?.isActive ?? performance.now() - this.pressedAt < 1000; }
+
   // Its own link is for this picture alone: another version, a cup put right, another language or a closed screen does not take it.
   protected async send(): Promise<void> {
-    if (this.busy() || this.coming()) return;
+    if (this.busy()) return;
+    if (this.coming()) { this.kept.set('send'); this.pressedAt = performance.now(); return; }
     const career = this.career(), art = this.art(), key = this.share().key(career, art);
     this.busy.set(true);
     try {
@@ -66,7 +81,7 @@ export class Picture implements OnDestroy {
     } catch (err) { this.page.log(`page: career share: ${(err as Error)?.message}`); } finally { this.busy.set(false); }
   }
   protected async save(): Promise<void> {
-    if (this.coming()) return;
+    if (this.coming()) { this.kept.set('save'); return; }
     try { await this.share().save(this.career(), this.art()); } catch (err) { this.page.log(`page: career picture: ${(err as Error)?.message}`); }
   }
   protected async copy(): Promise<void> {

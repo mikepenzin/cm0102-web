@@ -1,6 +1,7 @@
 // The Progress tab of Squad Hub: the players of a club or of a Short List in two saves of one career, what they won and
 // lost, who joined and who left (web/README.md, "Progress between saves"). It reads through page.progress and writes nothing.
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Loading } from '../loading';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { t, tn } from '../texts';
@@ -18,7 +19,7 @@ const both = (c: Change): c is Both => c.status === 'stayed';
 
 @Component({
   selector: 'hub-progress',
-  imports: [Badge, Locked, Row],
+  imports: [Badge, Loading, Locked, Row],
   styleUrl: './progress/progress.scss',
   template: `
     @if (locked()) {
@@ -57,7 +58,7 @@ const both = (c: Change): c is Both => c.status === 'stayed';
         @if (unsaved()) { <p class="small">{{ t('Changes that you have not saved yet are not counted.') }}</p> }
       }
 
-      @if (busy(); as text) { <p class="small busy" role="status">{{ text() }}</p> }
+      @if (busy(); as text) { <cm-loading>{{ text() }}</cm-loading> }
       @else if (fail(); as why) {
         <div class="box" role="alert"><p><b>{{ why === 'gone' ? t('This save is not here any more, or it is not stored yet.') : t('This save could not be read.') }}</b></p><p>{{ t('Choose another save above.') }}</p></div>
       } @else if (some(); as x) {

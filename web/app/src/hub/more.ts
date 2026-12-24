@@ -7,7 +7,7 @@ import { Badge } from '../early';
 import { language, t } from '../texts';
 import { Form, HubChoice, HubDate, HubMoney, HubNames, HubNumber, HubTick, type Choices, type Picked } from './fields';
 import { Hub } from './hub';
-import type { Contract, Edit, GrievanceKey, MoneyKey, More, PrefKey, SwitchKey } from './more-types';
+import type { Condition, Contract, Edit, Fitness, GrievanceKey, Loan, MoneyKey, More, PrefKey, SwitchKey } from './more-types';
 import { clubGrievances, grievances, personalityNames, statusNames } from '/playerwords.js';
 import { PERSONALITY } from '/savedit.js';
 
@@ -151,4 +151,72 @@ export class MoreUnhappiness {
   protected give(key: GrievanceKey, bit: number, on: boolean): void {
     this.given.emit((m) => { const c = m.contract!; return { ...m, contract: { ...c, [key]: (on ? c[key] | bit : c[key] & ~bit) >>> 0 } }; });
   }
+}
+
+const STATES: Fitness[] = ['normal', 'exhausted', 'lacking'];
+
+@Component({
+  selector: 'more-condition',
+  imports: [HubChoice, HubNumber],
+  styles: CONTENTS,
+  template: `@if (m().condition; as c) {
+    <section><h4>{{ t('Playing condition') }}</h4><div class="ed-grid">
+      <hub-number field="k:percent" [label]="t('Condition (%)')" [min]="1" [max]="100" [value]="c.percent" (given)="give({ percent: $event })" />
+      <hub-choice field="k:state" [label]="t('Fitness')" [choices]="states()" [value]="state()" (given)="give({ state: all[$event]! })" />
+    </div><p class="small">{{ t('The game works out exhausted and lacking match practice from his fatigue (lacking match practice only after few games this season), and moves condition and fatigue every day.') }}</p></section>
+  }`,
+})
+export class MoreCondition {
+  readonly m = input.required<More>();
+  readonly given = output<Edit>();
+  protected readonly t = t;
+  protected readonly all = STATES;
+  protected readonly states = computed<Choices>(() => [[0, t('Normal')], [1, t('Exhausted')], [2, t('Lacking match practice')]]);
+  protected readonly state = computed(() => STATES.indexOf(this.m().condition!.state));
+  protected give(patch: Partial<Condition>): void { this.given.emit((m) => ({ ...m, condition: { ...m.condition!, ...patch } })); }
+}
+
+@Component({
+  selector: 'more-reputation',
+  imports: [HubNumber],
+  styles: CONTENTS,
+  template: `@if (m().morale !== undefined) {
+    <section><h4>{{ t('Reputation and morale') }}</h4><div class="ed-grid">
+      <hub-number field="homeRep" [label]="t('Home reputation')" [max]="10000" [value]="m().homeRep!" (given)="give({ homeRep: $event })" />
+      <hub-number field="currentRep" [label]="t('Current reputation')" [max]="10000" [value]="m().currentRep!" (given)="give({ currentRep: $event })" />
+      <hub-number field="worldRep" [label]="t('World reputation')" [max]="10000" [value]="m().worldRep!" (given)="give({ worldRep: $event })" />
+      <hub-number field="morale" [label]="t('Morale')" [min]="1" [max]="20" [value]="m().morale!" (given)="give({ morale: $event })" />
+    </div></section>
+  }`,
+})
+export class MoreReputation {
+  readonly m = input.required<More>();
+  readonly given = output<Edit>();
+  protected readonly t = t;
+  protected give(patch: Partial<More>): void { this.given.emit((m) => ({ ...m, ...patch })); }
+}
+
+@Component({
+  selector: 'more-loan',
+  imports: [HubChoice, HubDate, HubMoney, HubTick],
+  styles: CONTENTS,
+  template: `@if (m().loan; as l) {
+    <section><h4>{{ t('Loan') }} <span class="small" data-raw>{{ l.club }}</span></h4><div class="ed-grid">
+        <hub-money field="l:wage" [label]="t('Weekly wage contribution')" [value]="l.wage" (given)="give({ wage: $event })" />
+        <hub-choice field="l:status" [label]="t('Squad status')" [choices]="statuses()" [value]="l.status" (given)="give({ status: $event })" />
+        <hub-date field="l:start" [label]="t('Loan starts')" min="1960-01-01" [value]="l.start" (given)="give({ start: $event })" />
+        <hub-date field="l:end" [label]="t('Loan ends')" min="1960-01-01" [value]="l.end" (given)="give({ end: $event })" />
+      </div>
+      <div class="ticks">
+        <hub-tick field="l:cup" [label]="t('Can play in cup matches')" [value]="l.cup" (given)="give({ cup: $event })" />
+        <hub-tick field="l:againstParent" [label]="t('Can play against his parent club')" [value]="l.againstParent" (given)="give({ againstParent: $event })" />
+      </div></section>
+  }`,
+})
+export class MoreLoan {
+  readonly m = input.required<More>();
+  readonly given = output<Edit>();
+  protected readonly t = t;
+  protected readonly statuses = computed<Choices>(() => { language(); return statusNames().map((l: string, k: number) => [k, l] as const); });
+  protected give(patch: Partial<Loan>): void { this.given.emit((m) => ({ ...m, loan: { ...m.loan!, ...patch } })); }
 }

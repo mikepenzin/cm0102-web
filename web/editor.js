@@ -4,66 +4,32 @@
 //   backups/ first, so Load Game lists the edited save and Saved games the old one.
 // - A data set (dataset.js): a folder of Databases in the user folder with the 20 database files, which the game lists
 //   under Database when a new game starts (src/recomp_rt/win/dbfolders.h). A new one is a copy of the game's own data.
-// What is open, its changes and the writing are hub.js's; this file draws them. A tab whose button has data-screen is an
-// Angular screen of that name (web/app/src/hub/), in its panel, for as long as the tab is shown and the file is open.
+// This file is the window: its head with Save, the row of tabs, the panel beside a tab's list, what is asked before unsaved changes
+// go. What is open, its changes, the writing and the data sets are hub.js's. The home, the tabs (each button's data-screen) and a
+// player's form are Angular screens (web/app/src/hub/), there for as long as they show and the file is open.
 import { openModal } from './modal.js';
-import { ATTRIBUTES, PERSONALITY, POSITIONS } from './savedit.js';
-import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES } from './dataset.js';
-import { listSaves, readBytes } from './saves.js';
-import { playerName, reason } from './hub.js';
-import { GROUPS, attributeNames, band, clubGrievances, grievances, groupNames, personalityNames, positionNames, statusNames } from './playerwords.js';
-import { noteSeason } from './datasets.js';
-import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
+import { afterPress } from './hub.js';
+import { onLanguage, t, tn } from './i18n.js';
+import { waitingHtml } from './ui.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
-import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const SHORT_POS = ['GK', 'SW', 'D', 'DM', 'M', 'AM', 'F', 'WB', 'R', 'L', 'C', 'FR'];
-const pad = (n) => String(n).padStart(2, '0');
-const isoDate = (d) => (d ? `${d.year}-${pad(d.month)}-${pad(d.day)}` : '');
-const fromIso = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? { year: +v.slice(0, 4), month: +v.slice(5, 7), day: +v.slice(8, 10) } : null);
 
-// A name for a data set folder: what dbfolders_path takes (no path part), and no month and year, which would make
-// the game list it as a season.
-export function dataSetNameProblem(name, taken) {
-  const n = String(name ?? '').trim();
-  if (!n) return t('Give the data set a name.');
-  if (n.length > 60) return t('The name is too long: 60 letters at most.');
-  if (/[\\/:*?"<>|]/.test(n) || n.startsWith('.')) return t('The name cannot have \\ / : * ? " < > | or start with a dot.');
-  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|spring|autumn)\b.*\b\d{4}\b/i.test(n))
-    return t('Leave the month and year out of the name: the game would take it for a season.');
-  if (taken.has(n.toLowerCase())) return t('A data set of that name exists.');
-  return null;
-}
-
-// hub: what is open (hub.js, createHub). screens: { open, close }, the Angular screens (appscreens.js).
-// onSetChange(name, 'made' | 'deleted'): a data set came or went (the cloud sync of datasets.js follows; hub.js tells of a saved one).
-// access: 'full' or 'free' for what is a part of Membership (scout.js, scoutAccess); invite: opens the Account dialog.
+// hub: what is open (hub.js, createHub). screens: { open, close, ahead }, the Angular screens (appscreens.js).
 // onPageKey: keyboard.js's, for the tabs' arrow keys (its guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
 // opensAlone({ name, players }): resolves true when the page takes a data set's opening over (bigset.js: a large one on
 // an iPhone or iPad while the game runs: the player chose the editor on its own, or Cancel), false to open it here; backToGame(): the editor runs on its own (no game), and
 // its head's Back to the game loads the game again; or null.
-export function mountEditor({ openDatabases = null, opensAlone = () => false, backToGame = null, hub, screens = null, FS, sync, log, dir, onActivity = () => {}, gameData = '/game/Data', onSetChange = () => {}, review = null,
-  access = () => 'full', invite = () => {}, onPageKey = null,
-  shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  nationAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  leaguesAccess = () => ({ state: 'open', locked: '', badge: '' }), addLeagues = null,
-  coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
-  joining = () => {} }) {
-  const dialog = $('editor'), list = $('editor-results'), form = $('editor-form'), note = $('editor-note');
+export function mountEditor({ hub, screens, opensAlone = () => false, backToGame = null, onActivity = () => {}, review = null, onPageKey = null,
+  coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {} }) {
+  const dialog = $('editor'), form = $('editor-form'), note = $('editor-note');
   // The colours of the 1-20 values (features.js 'attribute-colours'): green for the best (the page's own), or red for
   // the best with the low end grey (a player asked: too much green). The viewer's choice, kept in this browser.
   // The same choice colours the game's numbers (gamecolours.js, Help: Colours): onColoursChange tells it.
   const coloursNow = coloursChoice;
   const paintColours = () => dialog.classList.toggle('bands-red', coloursAccess().state !== 'locked' && coloursNow() === 'red');
-  const coloursHtml = () => (paintColours(), coloursAccess().state === 'locked') ? '' : `<p class="small ed-colours"><label>${esc(t('Colours'))}
-    <select id="ed-colours"><option value="green"${coloursNow() === 'green' ? ' selected' : ''}>${esc(t('Green for the best'))}</option>
-    <option value="red"${coloursNow() === 'red' ? ' selected' : ''}>${esc(t('Red for the best'))}</option></select></label>${coloursAccess().badge}</p>`;
   form.addEventListener('change', (e) => {
     if (e.target.id !== 'ed-colours') return;
     e.stopImmediatePropagation();
@@ -72,7 +38,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     onColoursChange();
   }, true);
   paintColours();
-  const search = $('editor-search'), saveButton = $('editor-save'), body = dialog.querySelector('.ed-body');
+  const saveButton = $('editor-save'), body = dialog.querySelector('.ed-body');
   const home = $('editor-home'), title = $('editor-title'), fileLabel = $('editor-file');
   const tabs = $('editor-tabs');
   // On a phone the row of tabs is wider than the window: which side has more, for its fade (index.html). A tab that comes, goes or
@@ -80,68 +46,32 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const moreTabs = () => { const from = tabs.scrollLeft, to = tabs.scrollWidth - tabs.clientWidth - from; tabs.dataset.more = [from > 1 && 'start', to > 1 && 'end'].filter(Boolean).join(' '); };
   tabs.addEventListener('scroll', moreTabs, { passive: true });
   if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(moreTabs); for (const el of [tabs, ...tabs.children]) sizes.observe(el); }
-  const DB_DIR = `${dir}/Databases`;
-  let current = null;                                 // the player whose form shows; hub.js knows him too (the Scout marks his row)
-  const setCurrent = (row) => { current = row; hub.playerShown(row); };
-  // The pane shown ('players', 'scout' and so on: the tabs' data-pane).
-  let pane = 'players';
-  // A saved game's Short Lists are hub.js's (hub.lists, null until they are read and for a save that has none).
-  // shortlistAccess(): early access (early.js) of the feature 'shortlist': { state 'open' | 'early' | 'locked', locked: its
-  // line, badge }; requestAccess() the same for 'scout-request' (the manager's club asks its scouts to watch a player).
-  // The panel's button: adds the player to the manager's Short List, or takes him off. The Scout's rows have stars for it
-  // (web/app/src/hub/hub-scout.ts); the buttons follow what hub.js tells.
-  function toggleListed(row) {
-    if (!hub.lists || shortlistAccess().state === 'locked') return;
-    if (access() !== 'full') { invite(); return; }    // the Short List is a part of Membership, as the full Scout
-    hub.toggleListed(row);
+  // On a phone upright the file's name has a line of its own under the buttons (index.html); one that fits stands beside them, when
+  // no button of the second line shows. The buttons come and go, and change their words with the language and the changes.
+  const head = dialog.querySelector('.ed-head');
+  const nameBeside = () => {
+    const width = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+    const shown = [...head.children].filter((el) => el.offsetWidth && el !== title && !el.matches('.spacer'));
+    let one = false;
+    if (!shown.some((el) => el.matches('#editor-review, #editor-back-game'))) {
+      const line = title.style.whiteSpace, gap = parseFloat(getComputedStyle(head).columnGap) || 0;
+      title.style.whiteSpace = 'nowrap';
+      one = shown.reduce((n, el) => n + el.offsetWidth + gap, Math.ceil(width(title)) + gap) <= head.clientWidth;
+      title.style.whiteSpace = line;
+    }
+    head.classList.toggle('one-line', one);
+  };
+  // The head changed by its own observer: it looks again in the next frame, or the browser reports a loop as an error of the page.
+  if (typeof ResizeObserver === 'function') {
+    const watch = () => { for (const el of [head, ...head.children]) sizes.observe(el); };
+    const sizes = new ResizeObserver(() => {
+      const was = head.classList.contains('one-line');
+      nameBeside();
+      if (head.classList.contains('one-line') !== was) { sizes.disconnect(); requestAnimationFrame(watch); }
+    });
+    watch();
   }
-  // Scout a player: the manager's club asks its scouts to watch him (shortlist.js, the scout requests). No button for a
-  // player at that club, or a manager without one: the game would drop the request.
-  const canAsk = (row) => requestAccess().state !== 'locked' && hub.canAsk(row);
-  function toggleAsked(row) {
-    if (!canAsk(row)) return;
-    if (access() !== 'full') { invite(); return; }    // a part of Membership, as the shortlist
-    hub.toggleAsked(row);
-  }
-  // Under a player's two buttons: whose shortlist and scouts they are; with two or more human managers, a choice of
-  // them (the Scout's Manager list, the same choice, kept for the save). Hidden with both buttons.
-  function drawFor(row) {
-    const el = $('editor-for');
-    if (!el) return;
-    const shown = hub.lists && (!$('editor-shortlist')?.hidden || !$('editor-scoutreq')?.hidden);
-    el.hidden = !shown;
-    if (!shown) return;
-    const { managers } = hub.lists, chosen = hub.manager();
-    el.innerHTML = managers.length > 1
-      ? `<label>${esc(t('For'))} <select id="editor-for-manager">${managers.map((x) => `<option value="${x.id}"${x.id === chosen ? ' selected' : ''} data-raw>${esc(x.name)}</option>`).join('')}</select></label>`
-      : esc(t('For {manager}', { manager: hub.managerName() }));
-    const pick = $('editor-for-manager');
-    if (pick) pick.onchange = () => hub.setManager(Number(pick.value));
-  }
-  function drawAskedButton(row) {
-    const b = $('editor-scoutreq');
-    if (!b) return;
-    b.hidden = !canAsk(row);
-    b.textContent = hub.asked(row) ? t('Scouting ✓') : t('+ Scout');
-    b.setAttribute('aria-pressed', String(hub.asked(row)));
-    b.title = hub.lists ? t('The scouts of {manager}', { manager: hub.managerName() }) : '';
-  }
-  function drawListedButton(row) {
-    const b = $('editor-shortlist');
-    if (!b) return;
-    b.hidden = !hub.lists || shortlistAccess().state === 'locked';
-    b.textContent = hub.listed(row) ? t('On shortlist ✓') : t('+ Shortlist');
-    b.setAttribute('aria-pressed', String(hub.listed(row)));
-    b.title = hub.lists ? t('The shortlist of {manager}', { manager: hub.managerName() }) : '';
-  }
-  // The manager chosen, his Short List or his scouts' requests changed, here or in the Scout: the form's two buttons and its
-  // choice of the manager follow (the choice is not drawn anew: it may have the focus).
-  function drawLists() {
-    if (current === null || hub.kind !== 'save') return;
-    drawListedButton(current); drawAskedButton(current);
-    const pick = $('editor-for-manager');
-    if (pick) pick.value = String(hub.manager());
-  }
+  let pane = 'players';                               // the tab shown ('players', 'scout' and so on: the tabs' data-pane)
   const say = hub.say;
   const drawSaid = () => {
     const said = hub.said();
@@ -160,116 +90,43 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     saveButton.title = full;
     saveButton.setAttribute('aria-label', full);
   };
+  // A press by hand leaves the box typed in, and its value counts, before the button does its work. A screen reader's press leaves
+  // the focus where it is: the box is left here then, or what is typed would be lost with the form.
+  dialog.addEventListener('click', (e) => { const box = document.activeElement; if (box !== e.target && form.contains(box) && box.matches('input')) box.blur(); }, true);
   // The phone layout of the head (index.html, max-width 760px): its Save label follows the width.
   const narrow = window.matchMedia('(max-width: 760px)');
   narrow.addEventListener?.('change', () => dirty());
-  hub.on((what) => { if (what === 'said') drawSaid(); else if (what === 'managers') drawLists(); else if (what === 'file' || what === 'changes') dirty(); });
+  hub.on((what) => {
+    if (what === 'said') afterPress(drawSaid);
+    else if (what === 'changes') afterPress(dirty);
+    else if (what === 'file') dirty();
+    else if (what === 'clubs') fillClubs();
+  });
   // The clubs for the club field of a data set (13,000 names), once it is open.
+  const clubLabel = (c) => { const nation = c.nation >= 0 ? hub.model.nationName(c.nation) : ''; return nation ? `${c.name} (${nation})` : c.name; };
   const fillClubs = () => { $('editor-club-names').innerHTML = hub.clubs ? hub.clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
-  const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
-
-  // ---- The data sets in the user folder ----
-
-  function dataSets() {
-    let names = [];
-    try { names = FS.readdir(DB_DIR).filter((n) => n !== '.' && n !== '..'); } catch { return []; }
-    return names.filter((n) => {
-      try { const have = new Set(FS.readdir(`${DB_DIR}/${n}`).map((f) => f.toLowerCase())); return DATA_SET_FILES.every((f) => have.has(f)); }
-      catch { return false; }
-    }).sort((a, b) => a.localeCompare(b));
-  }
-
-  function gameFiles() {
-    const out = {};
-    const have = new Map(FS.readdir(gameData).map((f) => [f.toLowerCase(), f]));
-    for (const f of DATA_SET_FILES) {
-      if (!have.has(f)) throw Object.assign(new Error(`the game's data has no ${f}`), { key: 'the game\'s data has no {file}', vars: { file: f } });
-      out[have.get(f)] = `${gameData}/${have.get(f)}`;
-    }
-    return out;
-  }
-
   // ---- The home: what can be edited ----
 
-  // Add leagues to a career (features.js 'add-leagues'): its screen is a window of its own (web/app/src/leagues).
-  function leaguesHtml(any) {
-    const { state, badge, locked } = leaguesAccess();
-    return `<div id="editor-leagues-part" class="row"><span class="small">${esc(t('More leagues in a career'))} ${badge}</span>
-      ${state === 'locked' ? locked : `<button id="editor-leagues"${any ? '' : ' disabled'}>${esc(t('Add leagues…'))}</button>`}</div>`;
+  // The button pressed is gone with what it was in: the dialog has the keys then (modal.js), not the page behind it.
+  function keepKeys() {
+    const at = document.activeElement;
+    if (dialog.open && (!at || at === document.body || !at.getClientRects().length)) dialog.focus({ preventScroll: true });
   }
 
-  // The file closed: what the plain tabs hold of it goes too, or the save stays in memory beside the game. So does the line
-  // under the head, made from it (say('') where it is not to stay).
-  function letGo() {
-    nationsOf = leaguesOf = null;
-    form.onchange = form.oninput = form.onclick = null;
-    form.innerHTML = '';
-    setCurrent(null);
-  }
   function showHome() {
     onActivity(null);
     closeScreen();
     hub.close();
-    letGo();
+    closeForm();
     title.textContent = t('Squad Hub');
     fileLabel.textContent = '';
     body.hidden = true;
     home.hidden = false;
     $('editor-home-button').hidden = true;            // the start itself: no way back to it
     $('editor-review').hidden = true;
-    const saves = listSaves(FS).saves, sets = dataSets();
-    const edit = esc(t('Edit'));
-    home.innerHTML = `<section><h4>${esc(t('A saved game'))}</h4><p class="small">${esc(t('Change the players of a career: ability, attributes, positions, age. Load the save in the game afterwards.'))}</p>
-      ${saves.length ? `<div class="ed-files">${saves.map((f) => `<div class="ed-file"><span>${esc(f.name)}</span>
-        <button data-open-save="${esc(f.name)}">${edit}</button></div>`).join('')}</div>` : `<p class="small">${esc(t('No saved games yet.'))}</p>`}
-      ${addLeagues ? leaguesHtml(saves.length) : ''}</section>
-      <section><h4>${esc(t('A data set, for new games'))}</h4><p class="small">${esc(t('Your own copy of the game\'s database: change players or add new ones. To play with one: Saved games, Databases, Use, then start a new game (or choose it under Database on the game\'s new-game screen). Each data set takes about 60 MB of this browser\'s storage.'))}</p>
-      ${sets.length ? `<div class="ed-files">${sets.map((n) => `<div class="ed-file"><span>${esc(n)}</span>
-        <button data-open-set="${esc(n)}">${edit}</button>${openDatabases ? '' : `<button class="link danger" data-delete-set="${esc(n)}">${esc(t('Delete'))}</button>`}</div>`).join('')}</div>` : ''}
-      <div class="row"><input id="editor-new-name" type="text" placeholder="${esc(t('Name, for example My data set'))}" aria-label="${esc(t('Name of the new data set'))}" maxlength="60" autocomplete="off">
-        <button class="primary" id="editor-new">${esc(t('New data set'))}</button></div>
-        ${openDatabases ? `<p class="small">${esc(t('Use, download, upload, delete: Saved games, Databases.'))} <button class="link" id="editor-databases">${esc(t('Open Databases'))}</button></p>` : ''}</section>`;
-    $('editor-databases')?.addEventListener('click', openDatabases);
-    $('editor-leagues')?.addEventListener('click', addLeagues);
-    $('editor-new').onclick = () => createSet($('editor-new-name').value);
-  }
-
-  async function createSet(raw) {
-    const n = String(raw ?? '').trim();
-    const taken = new Set(dataSets().map((x) => x.toLowerCase()));
-    if (dataSetNameProblem(n, taken)) { say(() => dataSetNameProblem(n, taken), true); return; }
-    say(() => t('Copying the game\'s database…'));
-    const was = hub.opening;
-    await later();
-    try {
-      const files = gameFiles();
-      try { FS.mkdir(DB_DIR); } catch { /* there already */ }
-      FS.mkdir(`${DB_DIR}/${n}`);
-      for (const [f, path] of Object.entries(files)) FS.writeFile(`${DB_DIR}/${n}/${f}`, await readBytes(FS, path));
-      noteSeason(FS, dir, n, 2001);                   // the game's own data is the 2001/02 data
-      sync();
-      log(`page: data set ${n} made from the game's data`);
-      onSetChange(n, 'made');
-      // The player opened another file meanwhile: it stays, with what they changed in it.
-      if (hub.opening !== was) { say(() => t('{name} is ready: open it from the start of Squad Hub.', { name: n })); return; }
-      await openSet(n);
-      say(() => t('{name} is ready. Change players or add new ones, then save it.', { name: n }));
-    } catch (e) {
-      say(() => t('The data set was not made: {why}', { why: reason(e) }), true);
-    }
-  }
-
-
-  function deleteSet(n) {
-    if (!confirm(t('Delete the data set {name}? Games started with it keep running; their saves hold their own data.', { name: n }))) return;
-    try {
-      for (const f of FS.readdir(`${DB_DIR}/${n}`)) if (f !== '.' && f !== '..') FS.unlink(`${DB_DIR}/${n}/${f}`);
-      FS.rmdir(`${DB_DIR}/${n}`);
-      sync();
-      onSetChange(n, 'deleted');
-      say(() => t('{name} is deleted.', { name: n }));
-    } catch (e) { say(() => t('{name} was not deleted: {why}', { name: n, why: reason(e) }), true); }
-    showHome();
+    const there = openScreen('hub-home', home);
+    keepKeys();
+    return there;
   }
 
   // ---- Opening ----
@@ -277,7 +134,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // A save or a data set open: its own name is the title.
   function showEditing(label) {
     const { kind } = hub;
-    setCurrent(null); picks = new Map();                // the names offered were another file's
+    closeForm();
     home.hidden = true;
     $('editor-review').hidden = !(review && kind === 'save');
     $('editor-home-button').hidden = false;
@@ -285,539 +142,102 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     body.classList.remove('detail');
     title.textContent = label;
     fileLabel.textContent = '';
-    form.innerHTML = '';
-    search.value = '';
-    nationsOf = null; nationBox.innerHTML = ''; nationBox.hidden = true;
-    leaguesOf = null; leagueBox.innerHTML = ''; clubBox.innerHTML = ''; leagueBox.hidden = clubBox.hidden = true; leagueLocked.hidden = true;
-    $('editor-add').hidden = kind !== 'set';
-    // A saved game's tabs: Players, Scout, Staff, Clubs; a data set's: Players and Create club (ownclub.js).
+    // A saved game's tabs: Players, Scout, Planner, Staff, Clubs, Progress; a data set's: Players, Create club and Create player.
     for (const b of tabs.querySelectorAll('[data-pane]')) b.hidden = ['ownclub', 'ownplayer'].includes(b.dataset.pane) !== (kind === 'set') && b.dataset.pane !== 'players';
     tabs.hidden = false;
     setPane('players', false);
+    keepKeys();
   }
 
   async function openSave(file) {
     const opened = hub.openSave(file);
     openModal(dialog);
+    screens?.ahead('hub-players');                    // while the file is read
     showEditing(file);
-    list.innerHTML = `<p class="small">${esc(t('Opening the saved game…'))}</p>`;
-    await shown(opened);
+    opening(t('Opening the saved game…'));
+    if (!await shown(opened)) return;
+    screens?.ahead('hub-player', 'hub-scout', 'hub-staff', 'hub-clubs', 'hub-planner-tab');
+    // The save's managers while the list is looked at: a player's form has what belongs to them from its first frame.
+    (globalThis.requestIdleCallback ?? setTimeout)(() => { hub.managers(); });
   }
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await hub.playersOf(n) })) return;
-    ownClub.reset(); ownPlayer.reset();
     const opened = hub.openSet(n);
     openModal(dialog);
+    screens?.ahead('hub-players');
     showEditing(n);
-    list.innerHTML = `<p class="small">${esc(t('Opening the data set…'))}</p>`;
-    await shown(opened);
+    opening(t('Opening the data set…'));
+    if (await shown(opened)) screens?.ahead('hub-player', 'hub-ownclub', 'hub-ownplayer');
   }
+  // Said where the players will be.
+  function opening(line) { panelOf('players').innerHTML = line && waitingHtml(esc(line)); }
   // The file is read: the tab chosen, which may be another one by now. Not read: hub.js has said why.
   async function shown(opened) {
     const ok = await opened;
-    if (ok === null) return;                          // another file is on its way
-    if (ok) { fillClubs(); setPane(pane); } else list.innerHTML = '';
+    if (ok === null) return false;                    // another file is on its way
+    if (ok) { fillClubs(); setPane(pane); } else opening('');
+    return ok;
   }
 
-  // ---- The players ----
+  // ---- A player's form ----
 
-  // The list of the tab shown.
-  const redrawList = () => {
-    if (!hub.model || screenOf(pane)) return;
-    ({ players: results, ownclub: ownClub.drawList, ownplayer: ownPlayer.drawList })[pane]();
-  };
-  // The list, and the panel of a tab that has its own.
-  const drawPane = () => (pane === 'ownclub' ? ownClub.draw() : pane === 'ownplayer' ? ownPlayer.draw() : redrawList());
-
-  // Create club (ownclub.js; features.js 'own-club'): a data set's tab.
-  const ownBox = $('editor-ownclub');
-  const ownClub = mountOwnClub({ box: ownBox, form, body, model: () => (hub.kind === 'set' ? hub.model : null), access: ownClubAccess,
-    exe: () => readBytes(FS, `${gameData.replace(/\/[^/]*$/, '')}/cm0102.exe`), say, log, invite, joining,
-    changed: hub.change,
-    clubsChanged: () => { hub.clubsChanged(); fillClubs(); },
-    showPlayer: (row) => show(row) });
-  // Create player (ownclub.js; the same key): a data set's tab, the new-player form.
-  const playerBox = $('editor-ownplayer');
-  const ownPlayer = mountOwnPlayer({ box: playerBox, form, body, model: () => (hub.kind === 'set' ? hub.model : null), access: ownClubAccess,
-    showNew: () => show(null), showPlayer: (row) => show(row), invite, joining });
-  const money = (n) => amountText(n, language());
-  // A box's number; a money box's as parseAmount reads it (a Swedish or Norwegian minus sign stays a sign).
-  const toNum = (i) => (i.dataset.money !== undefined ? parseAmount(i.value) : Number(i.value));
-  // Focused: the plain digits, all selected, so what is typed replaces them (the caret is not left after a changed value).
-  form.addEventListener('focusin', (e) => { const i = e.target; if (i.dataset?.money !== undefined) { i.value = String(toNum(i)); i.select(); } });
-  form.addEventListener('focusout', (e) => { const i = e.target; if (i.dataset?.money !== undefined && i.value.trim() !== '' && Number.isFinite(toNum(i))) i.value = money(toNum(i)); });
-  // The right-hand panel with something that is no player's form: on a phone the panel alone,
-  // its link back to the list.
-  function detailPanel(html) {
-    form.onchange = null; form.oninput = null;      // not the player form's any more
-    form.innerHTML = html;
+  // In the right-hand panel, an Angular screen (web/app/src/hub/hub-player.ts): opened with the first player and kept from one to
+  // the next. hub.js holds whose it is. row null: a new player, in a data set. how: web/app/src/hub/player-types.ts, PlayerForm.
+  function show(row, how = {}) {
+    const open = hub.form() !== null;
+    hub.showForm({ row, back: { text: () => t('← Players'), go: closePlayer },
+      toTab: false, creating: false, added: (r) => show(r), again: null, ...how });
+    if (!open) screens.open('hub-player', { host: form });
     body.classList.add('detail');
-    const back = form.querySelector('.ed-back');
-    if (back) back.onclick = () => { body.classList.remove('detail'); form.innerHTML = ''; };
+    form.scrollTop = 0;
   }
-  // The names offered in a box for a person or a club: the first 20 that hold every word typed.
-  let picks = new Map();                              // the labels of the last ones offered → id
-  function offer(kind, text) {
-    picks = hub.offers(kind, text);
-    $('club-picks').innerHTML = [...picks.keys()].map((l) => `<option value="${esc(l)}">`).join('');
-  }
-
-  // The Nationality list (features.js 'nationality'): the nations of the open save's or data set's players, built once
-  // for each; hidden while the feature is early and the player is no Club Legend. Its names are the data's own.
-  const nationBox = $('editor-nation');
-  let nationsOf = null;
-  const nationOpen = () => nationAccess().state !== 'locked';
-  function drawNations() {
-    const { model } = hub;
-    nationBox.hidden = !model || !nationOpen();
-    if (!model || nationsOf === model) return;
-    nationsOf = model;
-    nationBox.innerHTML = `<option value="">${esc(t('Any nationality'))}</option>${model.nationNames().map((n) => `<option value="${esc(n)}" data-raw>${esc(n)}</option>`).join('')}`;
-  }
-  // The League and Club lists (features.js 'league-club'): the leagues of the open save's or data set's clubs, and the
-  // clubs of the league chosen (every club with players without one). A league or a club chosen shows all its players,
-  // not the best 80. While the feature is early and the player is no Club Legend, its locked line in their place.
-  const leagueBox = $('editor-league'), clubBox = $('editor-club'), leagueLocked = $('editor-league-locked');
-  let leaguesOf = null;
-  const leagueOpen = () => leagueAccess().state !== 'locked';
-  function drawClubChoices() {
-    const keep = clubBox.value;
-    clubBox.innerHTML = `<option value="">${esc(t('Any club'))}</option>${hub.model.clubsOf(leagueBox.value).map((c) => `<option value="${c.id}" data-raw>${esc(c.name)}</option>`).join('')}`;
-    clubBox.value = [...clubBox.options].some((o) => o.value === keep) ? keep : '';
-  }
-  function drawLeagues() {
-    const { model } = hub, a = leagueAccess(), open = Boolean(model) && a.state !== 'locked';
-    leagueBox.hidden = clubBox.hidden = !open;
-    $('editor-league-badge').innerHTML = open ? a.badge : '';
-    leagueLocked.hidden = !model || open;
-    leagueLocked.innerHTML = model && !open ? a.locked : '';
-    if (!open || leaguesOf === model) return;
-    leaguesOf = model;
-    leagueBox.innerHTML = `<option value="">${esc(t('Any league'))}</option>${model.leagueNames().map((n) => `<option value="${esc(n)}" data-raw>${esc(n)}</option>`).join('')}`;
-    drawClubChoices();
-  }
-  function results() {
-    drawNations();
-    drawLeagues();
-    const more = leagueOpen() ? { league: leagueBox.value, club: clubBox.value } : {};
-    const found = hub.model.search(search.value, more.league || more.club ? 5000 : 80, nationOpen() ? nationBox.value : '', more);
-    list.innerHTML = found.length ? found.map((x) => `<button class="ed-row${hub.isChanged(x.row) ? ' edited' : ''}${current === x.row ? ' on' : ''}" data-row="${x.row}">
-        <b>${esc(playerName(x))}</b><span>${esc(x.club || t('No club'))} · ${esc(x.pos)} · ${x.born || ''}</span><i>${x.ca}/${x.pa}</i></button>`).join('')
-      : `<p class="small">${esc(t('No player of that name.'))}</p>`;
+  function closePlayer() { if (hub.form()) { body.classList.remove('detail'); closeForm(); } }
+  // The panel empty again, whatever was in it.
+  function closeForm() {
+    screens.close(form);
+    form.replaceChildren();
+    hub.showForm(null);
   }
 
   // ---- The tabs ----
 
+  // What is beside a tab's list while nobody of it is chosen (index.html, .ed-form:empty).
+  const drawEmpty = () => {
+    form.dataset.empty = pane === 'managers' ? t('Pick a member of staff from the list to change them.')
+      : pane === 'clubs' ? t('Search for a club and pick it from the list to change it.') : t('Pick a player from the list to change him.');
+  };
   // show: draw the pane now (false while a save is still opening).
   const buttonOf = (which) => tabs.querySelector(`[data-pane="${which}"]`);
-  const screenOf = (which) => buttonOf(which)?.dataset.screen ?? null;       // the Angular screen of a tab; null: drawn here
   const panelOf = (which) => $(buttonOf(which).getAttribute('aria-controls'));
-  let screenOn = null;                                // the panel with an Angular screen in it
-  // A player whose form an Angular tab opened: { pane, row }. Back in the form leads to that tab.
-  let cameFrom = null;
+  let screenOn = null;                                // where an Angular screen is, a tab's or the home's
+  function openScreen(name, host) { screenOn = host; return screens.open(name, { host }); }
   function closeScreen() { if (screenOn) screens.close(screenOn); screenOn = null; }
   function setPane(which, show = true) {
     closeScreen();
     // Another tab: the right-hand panel is emptied (what the tab left showed is not shown under
     // another), and on a phone the list shows.
     if (which !== pane) {
-      form.onchange = null; form.oninput = null;
-      form.innerHTML = '';
-      setCurrent(null);
+      closeForm();
       body.classList.remove('detail');
     }
     pane = which;
-    cameFrom = null;
-    clearTimeout(timer);                              // a search typed in Players does not fill the list behind the Scout
+    drawEmpty();
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
     buttonOf(pane).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // on a phone the row scrolls
-    const players = pane === 'players', screen = screenOf(pane);
-    dialog.querySelector('.ed-search').hidden = !players;
-    dialog.querySelector('.ed-filters').hidden = !players;
-    if (!players) { leagueLocked.hidden = true; list.innerHTML = ''; }     // no list of players in the page behind another tab
     for (const b of tabs.querySelectorAll('[data-pane]')) panelOf(b.dataset.pane).hidden = b.dataset.pane !== pane;
-    body.classList.toggle('wide', Boolean(screen) && buttonOf(pane).dataset.beside === undefined);   // an Angular tab has the whole width, or a panel beside its list
+    body.classList.toggle('wide', buttonOf(pane).dataset.beside === undefined);   // a tab has the whole width, or a panel beside its list
     if (!show || !hub.model) return;
-    if (screen) { screenOn = panelOf(pane); screens.open(screen, { host: screenOn }); return; }
-    drawPane();
-  }
-
-  const num = (key, value, min, max, label = key) => `<label><span>${esc(label)}</span>
-    <input type="number" inputmode="numeric" min="${min}" max="${max}" data-f="${esc(key)}" value="${value}" data-was="${value}"${max === 20 ? ` data-band="${band(value)}"` : ''}></label>`;
-  const text = (key, value, label, wide = false) => `<label class="${wide ? 'wide' : ''}"><span>${esc(label)}</span>
-    <input type="text" maxlength="50" data-f="${esc(key)}" value="${esc(value)}" data-was="${esc(value)}" autocomplete="off" spellcheck="false"></label>`;
-  const date = (key, value, label) => `<label><span>${esc(label)}</span><input type="date" data-f="${key}" value="${value}" data-was="${value}" min="1940-01-01" max="2015-12-31"></label>`;
-  const clubLabel = (c) => `${c.name}${c.nation >= 0 && hub.model.nationName(c.nation) ? ` (${hub.model.nationName(c.nation)})` : ''}`;
-  const select = (key, value, options, label) => `<label class="choice"><span>${esc(label)}</span><select data-f="${key}" data-was="${value}">
-    ${options.map(([v, shown]) => `<option value="${v}"${v === value ? ' selected' : ''}>${esc(shown)}</option>`).join('')}</select></label>`;
-
-  // What else a saved game keeps of a player, as the GK Save Game Editor shows it (savedit.js readMore;
-  // docs/research/2026-11-26-player-editor-fields.md): details, reputation and morale, personality, contract.
-  const tick = (key, on, label, off = false) => `<label><input type="checkbox" data-f="${esc(key)}"${on ? ' checked' : ''}${off ? ' disabled' : ''} data-was="${on}"><span>${esc(label)}</span></label>`;
-  const big = (key, value, max, label) => num(key, value, 0, max, label).replace('<label>', '<label class="big">');
-  // Money: shown with the language's separators (59,516,431), plain digits while it is typed in (moneyFocus); read
-  // with toNum, which takes the separators away.
-  const cash = (key, value, label, attr = `data-f="${esc(key)}"`) => `<label class="big"><span>${esc(label)}</span><input type="text" inputmode="numeric" data-money ${attr} value="${money(value)}" data-was="${money(value)}" autocomplete="off"></label>`;
-  const bits = (list, value, prefix) => `<div class="ticks long">${list.map(([bit, label]) => `<label><input type="checkbox" data-f="${prefix}:${bit >>> 0}"${(value & bit) ? ' checked' : ''} data-was="${(value & bit) !== 0}"><span>${esc(label)}</span></label>`).join('')}</div>`;
-  const CONTRACT_KEYS = ['wage', 'number', 'status', 'goalBonus', 'assistBonus', 'cleanSheetBonus', 'fee', 'nonPromotion', 'minFee', 'nonPlaying',
-    'relegation', 'managerJob', 'listed', 'listedByRequest', 'loanListed', 'nonPromotionActive', 'nonPlayingActive', 'relegationActive', 'bosman',
-    'playedInRow', 'missedInRow'];
-  // What else a saved game keeps of a player, by the form's tabs (savedit.js readMore; GK's tabs; a member of staff's:
-  // web/app/src/hub/more.ts):
-  // { details, condition, reputation, preferences, personality, contract, unhappiness, loan } (html, '' for none).
-  // Each group: its number and choice fields in an .ed-grid, its ticks apart in .ticks (the one form system).
-  function moreHtml(m) {
-    const badge = playerAccess().badge;
-    const ns = [...hub.model.nations].sort((a, b) => a[1].localeCompare(b[1]));
-    const pn = personalityNames(), c = m.contract;
-    const player = m.morale !== undefined;            // a staff member with no player record has no player fields
-    const when = (key, d, label, min) => `<label class="when"><span>${esc(label)}</span><input type="date" data-f="${key}" value="${isoDate(d)}" data-was="${isoDate(d)}" min="${min}" max="2060-12-31"></label>`;
-    return {
-      details: `<section><h4>${esc(player ? t('Player details') : t('Details'))}${badge}</h4><div class="ed-grid">
-        ${select('m:nation', m.nation, ns, t('Nationality'))}${select('m:nation2', m.nation2, [[-1, t('None')], ...ns], t('Second nationality'))}
-        ${num('m:caps', m.caps, 0, 255, t('Caps'))}${num('m:goals', m.goals, 0, 255, t('International goals'))}
-        ${player ? cash('m:value', m.value, t('Transfer value')) : ''}</div>
-        ${player ? `<div class="ticks">${tick('m:clubMain', m.clubMain, t('Club first team squad'))}${tick('m:clubReserve', m.clubReserve, t('Club reserve squad'))}
-        ${tick('m:nation-squad', m.nationMain || m.nationU21, t('National squad'), true)}${tick('m:euro', m.euro === 2, t('Registered for Europe'), true)}</div>` : ''}
-        ${m.retiring === 1 ? `<p class="small">${esc(t('Retiring at the end of the season.'))}</p>` : m.retiring === 2 ? `<p class="small">${esc(t('Retired.'))}</p>` : ''}</section>`,
-      condition: m.condition ? `<section><h4>${esc(t('Playing condition'))}</h4><div class="ed-grid">
-        ${num('k:percent', m.condition.percent, 1, 100, t('Condition (%)'))}
-        ${select('k:state', m.condition.state, [['normal', t('Normal')], ['exhausted', t('Exhausted')], ['lacking', t('Lacking match practice')]], t('Fitness'))}
-      </div><p class="small">${esc(t('The game works out exhausted and lacking match practice from his fatigue (lacking match practice only after few games this season), and moves condition and fatigue every day.'))}</p></section>` : '',
-      reputation: player ? `<section><h4>${esc(t('Reputation and morale'))}</h4><div class="ed-grid">
-        ${big('m:homeRep', m.homeRep, 10000, t('Home reputation'))}${big('m:currentRep', m.currentRep, 10000, t('Current reputation'))}
-        ${big('m:worldRep', m.worldRep, 10000, t('World reputation'))}${num('m:morale', m.morale, 1, 20, t('Morale'))}
-      </div></section>` : '',
-      preferences: m.prefs ? `<section><h4>${esc(t('Preferences'))}</h4><datalist id="club-picks"></datalist><div class="prefs four">
-        ${[['favStaff', t('Favourite players and staff'), 'person'], ['dislikedStaff', t('Disliked players and staff'), 'person'],
-          ['favClubs', t('Favourite clubs'), 'club'], ['dislikedClubs', t('Disliked clubs'), 'club']].map(([k, label, kind]) => `<div class="pref"><h5>${esc(label)}</h5>${m.prefs[k].map((x, n) => {
-            const l = x < 0 ? '' : kind === 'club' ? hub.clubLabel(x) : hub.personLabel(x);
-            return `<input type="text" list="club-picks" data-f="pref:${k}:${n}" data-kind="${kind}" data-id="${x}" value="${esc(l)}" data-was="${esc(l)}" placeholder="${esc(t('None'))}" autocomplete="off" spellcheck="false" data-raw>`;
-          }).join('')}</div>`).join('')}</div></section>` : '',
-      personality: `<section><h4>${esc(t('Personality'))} <span class="small">${esc(t('the game does not show these'))}</span></h4><div class="ed-grid">
-        ${PERSONALITY.map(([n]) => num(`p:${n}`, m.personality[n], 1, 20, pn[n])).join('')}</div></section>`,
-      contract: c ? `<section><h4>${esc(t('Contract'))}</h4><div class="ed-grid">
-        ${cash('c:wage', c.wage, t('Wage a week'))}${num('c:number', c.number, 0, 50, t('Squad number'))}
-        ${when('c:start', c.start, t('Contract starts'), '1960-01-01')}${when('c:end', c.end, t('Contract ends'), '1990-01-01')}
-        ${select('c:status', c.status, statusNames().map((l, k) => [k, l]), t('Squad status'))}
-        ${num('c:playedInRow', c.playedInRow, 0, 100, t('Played in a row'))}${num('c:missedInRow', c.missedInRow, 0, 100, t('Missed in a row'))}</div>
-        <h5>${esc(t('Bonuses and release fee'))}</h5><div class="ed-grid">
-        ${cash('c:goalBonus', c.goalBonus, t('Goal bonus'))}${cash('c:assistBonus', c.assistBonus, t('Assist bonus'))}
-        ${cash('c:cleanSheetBonus', c.cleanSheetBonus, t('Clean sheet bonus'))}${cash('c:fee', c.fee, t('Release fee'))}</div>
-        <h5>${esc(t('Release clauses'))}</h5><div class="ticks">
-        ${tick('c:nonPromotion', c.nonPromotion, t('Non-promotion release clause'))}${tick('c:nonPromotionActive', c.nonPromotionActive, t('Non-promotion clause active'))}
-        ${tick('c:nonPlaying', c.nonPlaying, t('Non-playing release clause'))}${tick('c:nonPlayingActive', c.nonPlayingActive, t('Non-playing clause active'))}
-        ${tick('c:relegation', c.relegation, t('Relegation release clause'))}${tick('c:relegationActive', c.relegationActive, t('Relegation clause active'))}
-        ${tick('c:minFee', c.minFee, t('Minimum fee release clause'))}${tick('c:managerJob', c.managerJob, t('Manager job release clause'))}</div>
-        <h5>${esc(t('Transfer status'))}</h5><div class="ticks">
-        ${tick('c:listed', c.listed, t('Transfer listed by club'))}${tick('c:listedByRequest', c.listedByRequest, t('Transfer listed by request'))}
-        ${tick('c:loanListed', c.loanListed, t('Listed for loan'))}${tick('c:bosman', c.bosman, t('Leaving on a Bosman'))}</div>
-        <p class="small">${esc(t('A bonus of 0 is none. The game moves morale, reputations, value and squad numbers itself as the season goes on.'))}</p></section>` : '',
-      unhappiness: c ? `<section><h4>${esc(t('Unhappiness'))}</h4>${bits(grievances(), c.grievances, 'g')}</section>
-        <section><h4>${esc(t('Unhappy with the club'))}</h4>${bits(clubGrievances(), c.clubGrievances, 'cg')}
-        <p class="small">${esc(t('Clearing a grievance does not withdraw a transfer request he has already made.'))}</p></section>` : '',
-      loan: m.loan ? `<section><h4>${esc(t('Loan'))} <span class="small" data-raw>${esc(m.loan.club)}</span></h4><div class="ed-grid">
-        ${cash('l:wage', m.loan.wage, t('Weekly wage contribution'))}${select('l:status', m.loan.status, statusNames().map((l, k) => [k, l]), t('Squad status'))}
-        ${when('l:start', m.loan.start, t('Loan starts'), '1960-01-01')}${when('l:end', m.loan.end, t('Loan ends'), '1960-01-01')}</div>
-        <div class="ticks">${tick('l:cup', m.loan.cup, t('Can play in cup matches'))}${tick('l:againstParent', m.loan.againstParent, t('Can play against his parent club'))}</div></section>` : '',
-    };
-  }
-  // A form in tabs, as GK's: tabs [[key, label, html]] (an empty html: no such tab); the tab chosen last is kept from
-  // one player to the next. One tab: no tab bar.
-  const formTabs = { player: 'details' };
-  function tabsHtml(kind_, tabs) {
-    const shown = tabs.filter(([, , h]) => h && h.trim());
-    if (shown.length < 2) return shown.map(([, , h]) => h).join('');
-    const on = shown.some(([k]) => k === formTabs[kind_]) ? formTabs[kind_] : shown[0][0];
-    return `<div class="ed-tabs ed-ftabs" role="tablist" data-form="${kind_}">${shown.map(([k, label]) => `<button type="button" role="tab" data-ftab="${k}" data-label="${esc(label)}" aria-selected="${k === on}">${esc(label)}</button>`).join('')}</div>
-      ${shown.map(([k, , h]) => `<div class="ed-tab" role="tabpanel" data-tab="${k}"${k === on ? '' : ' hidden'}>${h}</div>`).join('')}`;
-  }
-  form.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ftab]');
-    if (!b) return;
-    formTabs[b.closest('[data-form]').dataset.form] = b.dataset.ftab;
-    for (const x of form.querySelectorAll('[data-ftab]')) x.setAttribute('aria-selected', String(x === b));
-    for (const x of form.querySelectorAll('.ed-tab')) x.hidden = x.dataset.tab !== b.dataset.ftab;
-  });
-
-  // The form's values of moreHtml, over what the save holds.
-  function moreOf(m) {
-    const el = (k) => form.querySelector(`[data-f="${CSS.escape(k)}"]`);
-    const val = (k) => { const i = el(k); return !i ? undefined : i.type === 'checkbox' ? i.checked : toNum(i); };
-    const out = { ...m, personality: { ...m.personality }, contract: m.contract ? { ...m.contract } : null };
-    for (const k of ['nation', 'nation2', 'caps', 'goals', 'value', 'clubMain', 'clubReserve', 'homeRep', 'currentRep', 'worldRep', 'morale']) {
-      const v = val(`m:${k}`); if (v !== undefined) out[k] = v;
-    }
-    for (const [n] of PERSONALITY) { const v = val(`p:${n}`); if (v !== undefined) out.personality[n] = v; }
-    if (m.prefs) {
-      out.prefs = Object.fromEntries(Object.entries(m.prefs).map(([k, ids]) => [k, ids.map((x, n) => {
-        const i = el(`pref:${k}:${n}`);
-        if (!i) return x;
-        const v = i.value.trim();
-        if (v === i.dataset.was) return Number(i.dataset.id);
-        if (!v) return -1;
-        const id = picks.get(v);
-        if (id === undefined) throw Object.assign(new Error('pick a name from the list'), { key: 'pick a name from the list' });
-        return id;
-      })]));
-    }
-    if (m.condition) {
-      out.condition = { ...m.condition };
-      const pc = val('k:percent'); if (pc !== undefined) out.condition.percent = pc;
-      if (el('k:state')) out.condition.state = el('k:state').value;
-    }
-    if (m.loan) {
-      out.loan = { ...m.loan };
-      for (const k of ['wage', 'status', 'cup', 'againstParent']) { const v = val(`l:${k}`); if (v !== undefined) out.loan[k] = v; }
-      for (const k of ['start', 'end']) { const d = el(`l:${k}`) && fromIso(el(`l:${k}`).value); if (d) out.loan[k] = d; }
-    }
-    if (out.contract) {
-      for (const [k, list] of [['grievances', grievances()], ['clubGrievances', clubGrievances()]]) {
-        const prefix = k === 'grievances' ? 'g' : 'cg';
-        let v = m.contract[k];
-        for (const [bit] of list) { const on = val(`${prefix}:${bit >>> 0}`); if (on !== undefined) v = on ? (v | bit) : (v & ~bit); }
-        out.contract[k] = v >>> 0;
-      }
-      for (const k of CONTRACT_KEYS) { const v = val(`c:${k}`); if (v !== undefined) out.contract[k] = v; }
-      for (const k of ['start', 'end']) { const d = el(`c:${k}`) && fromIso(el(`c:${k}`).value); if (d) out.contract[k] = d; }
-    }
-    return out;
-  }
-
-  // What the player's form needs beyond the list's tables, read when a form first opens (hub.more); then: the form
-  // shown again. false: it is there.
-  function needMore(then) {
-    if (hub.hasMore) return false;
-    const m = hub.model;
-    hub.more().then(() => { if (hub.model === m) then(); });
-    return true;
-  }
-
-  // row: a player's row, or null for a new player.
-  function show(row) {
-    const { model } = hub;
-    setCurrent(row);
-    if (row !== null && needMore(() => { if (current === row) show(row); })) { /* drawn now without them, again when read */ }
-    const set = hub.kind === 'set';
-    // A new player in a data set: only in a layout the page knows (dataset.js layoutProblem: one line, nothing
-    // written), and in format 2 (the Update Team's data sets) behind Create club's early access (features.js
-    // 'own-club'), whose writer it shares (docs/research/2026-12-09-update-team-create.md).
-    if (row === null && set) {
-      const problem = model.layoutProblem(), acc = model.format === 2 && pane !== 'ownplayer' ? ownClubAccess() : null;
-      const line = problem ? `<p class="small" id="editor-layout">${esc(t(problem.key))}</p>` : acc?.state === 'locked' ? acc.locked : '';
-      if (line) {
-        detailPanel(`<div class="ed-title"><button class="link ed-back" type="button">${esc(t('← Players'))}</button><div class="ed-name"><h3>${esc(t('A new player'))}</h3></div></div>${line}`);
-        form.onclick = (e) => {
-          if (e.target.closest('[data-early-signin]')) invite();
-          else if (e.target.closest('.early-join')) joining();
-        };
-        return;
-      }
-    }
-    form.onclick = null;
-    const attrs = set ? DATA_ATTRIBUTES : ATTRIBUTES;
-    const groupName = groupNames(), attrName = attributeNames(), posName = positionNames();
-    const f = row === null ? newPlayer() : model.read(row);
-    const x = row === null ? null : model.players().find((p) => p.row === row);
-    const head = row === null
-      ? `<div class="ed-name"><h3>${esc(t('A new player'))}</h3><span class="spacer"></span><button class="primary" id="editor-apply" type="button">${esc(t('Add this player'))}</button>
-        <button id="editor-reset" type="button">${esc(t('Clear'))}</button></div><p class="small">${esc(t('Attributes left at 0 are random: the game sets them when a new game starts.'))}</p>`
-      : `<div class="ed-name"><h3 id="editor-player">${esc(playerName(x))}</h3><span class="spacer"></span>${set ? '' : '<button id="editor-shortlist" type="button" hidden></button><button id="editor-scoutreq" type="button" hidden></button>'}<button id="editor-reset" type="button" hidden>${esc(t('Undo changes'))}</button></div>
-        <p class="small" id="editor-player-from">${esc(x.club || t('No club'))} · ${esc(x.nation)}</p>${set ? '' : '<p class="small ed-for" id="editor-for" hidden></p>'}`;
-    const clubNow = set ? hub.clubs.find((c) => c.id === f.club) : null;
-    const who = set ? `<section><h4>${esc(t('Name and club'))}</h4><div class="ed-grid">
-        ${text('first', f.first, t('First name'))}${text('second', f.second, t('Surname'))}${text('common', f.common, t('Known as (optional)'))}
-        ${select('nation', f.nation, hub.nations.map((n) => [n.id, n.name]), t('Nationality'))}
-        ${select('nation2', f.nation2 >= 0 ? f.nation2 : -2, [[-2, t('None')], ...hub.nations.map((n) => [n.id, n.name])], t('Second nationality'))}
-        <label class="wide"><span>${esc(t('Club'))}</span><input type="text" list="editor-club-names" data-f="club" value="${esc(clubNow ? clubLabel(clubNow) : '')}"
-          data-was="${esc(clubNow ? clubLabel(clubNow) : '')}" placeholder="${esc(t('No club'))}" autocomplete="off" spellcheck="false"></label>
-        ${date('contractEnd', isoDate(f.contractEnd), t('Contract ends'))}
-      </div></section>` : '';
-    form.innerHTML = `<div class="ed-title"><button class="link ed-back" type="button">${esc(t('← Players'))}</button>${head}</div>
-      ${who}
-      ${(() => {
-        // A saved game's player, for a member: in tabs as GK's (Details, Attributes, Personality, Contract, Unhappiness,
-        // Loan); else (a data set, a new player) the one form.
-        const ability = `<section><h4>${esc(t('Ability and age'))}</h4><div class="ed-grid">
-          ${num('ca', f.ca, set ? 0 : 1, 200, t('Current ability'))}${num('pa', f.pa, set ? -2 : 1, 200, t('Potential ability'))}
-          ${date('born', isoDate(f.born), t('Born'))}
-        </div><p class="small">${esc(set ? t('Ability is 1 to 200; 0, and for potential -1 and -2, are values the data has for players the game sets up itself.')
-          : t('Ability is 1 to 200. Attributes keep the numbers you see when you change it.'))}</p>
-        ${set ? `<p class="small">${esc(t('When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.'))}</p>` : ''}</section>`;
-        const attributes = `${coloursHtml()}<section><h4>${esc(t('Positions'))} <span class="small">${esc(t('0 to 20; 20 is natural'))}</span></h4><div class="ed-grid pos">
-          ${f.positions.map((v, i) => num(`pos${i}`, v, 0, 20, SHORT_POS[i]).replace('<span>', `<span title="${esc(posName[POSITIONS[i]] ?? POSITIONS[i])}">`)).join('')}
-        </div></section>
-        <div class="ed-attrs">${GROUPS.map((g) => `<section><h4>${esc(groupName[g])}${g === 'Hidden' ? ` <span class="small">${esc(t('the game does not show these'))}</span>` : ''}${set && g === 'Technical' ? ` <span class="small">${esc(t('0 is random'))}</span>` : ''}</h4><div class="ed-grid">
-          ${attrs.filter((a) => a.group === g).map((a) => num(a.name, f.attrs[a.name], set ? 0 : 1, 20, attrName[a.name] ?? a.name)).join('')}</div></section>`).join('')}</div>`;
-        if (set || !f.more || access() !== 'full' || playerAccess().state === 'locked') return ability + attributes;
-        const p = moreHtml(f.more);
-        return tabsHtml('player', [['details', t('Details'), ability + p.details + p.condition], ['attributes', t('Attributes'), p.reputation + attributes],
-          ['personality', t('Personality'), p.personality + p.preferences], ['contract', t('Contract'), p.contract],
-          ['unhappiness', t('Unhappiness'), p.unhappiness], ['loan', t('Loan'), p.loan]]);
-      })()}`;
-    body.classList.add('detail');
-    form.scrollTop = 0;
-    form.querySelector('.ed-back').onclick = () => { body.classList.remove('detail'); setCurrent(null); if (pane !== 'scout') results(); };
-    if (row !== null && cameFrom?.row === row) {
-      const back = form.querySelector('.ed-back'), to = cameFrom.pane;
-      back.classList.add('to-tab');
-      back.textContent = `← ${buttonOf(to).textContent}`;
-      back.onclick = () => setPane(to);
-    }
-    if (row === null) {
-      form.onchange = null;                           // the form is the one of the player shown before: not his any more
-      $('editor-reset').onclick = () => show(null);
-      $('editor-apply').onclick = () => apply(null);
-    } else {
-      if (!set) {
-        const draw = () => { drawListedButton(row); drawAskedButton(row); };
-        draw(); hub.readLists().then(() => { if (current === row) { draw(); drawFor(row); } });
-        $('editor-shortlist').onclick = () => toggleListed(row);
-        $('editor-scoutreq').onclick = () => toggleAsked(row);
-      }
-      const was = f, undo = hub.undoOf(row);
-      $('editor-reset').onclick = () => {
-        try { model.write(row, was); } catch { /* as it was read: it writes */ }
-        const left = undo();                          // the file was saved since: it still has the change
-        hub.playerWritten(row);
-        show(row);
-        say(() => (left ? t('{name} is as he was. Save the game file to keep the changes.', { name: playerName(x) }) : t('{name} is as he was.', { name: playerName(x) })));
-      };
-      // A change counts when its field is left (the change event), as in any form: no Apply to find.
-      form.onchange = (e) => { if (e.target.closest('[data-f]')) apply(row); };
-    }
-    form.oninput = (e) => {
-      const i = e.target.closest('[data-f]');
-      if (!i) return;
-      if (i.dataset.kind && !picks.has(i.value.trim())) offer(i.dataset.kind, i.value);   // a preference: the names that match
-      i.classList.toggle('changed', (i.type === 'checkbox' ? String(i.checked) : i.dataset.money !== undefined ? money(toNum(i)) : i.value) !== i.dataset.was);
-      if (i.dataset.band) i.dataset.band = band(i.value);
-    };
-    if (set && row === null) {                        // the club's nation is a good guess for a new player's
-      const club = form.querySelector('[data-f="club"]');
-      club.onchange = () => { const c = clubByLabel(club.value); if (c && c.nation >= 0) form.querySelector('[data-f="nation"]').value = String(c.nation); };
-    }
-    redrawList();
-  }
-
-  function newPlayer() {
-    const zero = Object.fromEntries(DATA_ATTRIBUTES.map((a) => [a.name, 0]));
-    const k = hub.model?.shift ?? 0;            // an 18-year-old with three years of contract, in the data's season
-    return { first: '', second: '', common: '', born: { year: 1983 + k, month: 1, day: 1 }, nation: hub.nations[0]?.id ?? 0, nation2: -2, club: -1,
-      contractEnd: { year: 2004 + k, month: 6, day: 30 }, ca: 100, pa: 140, positions: [1, 1, 1, 1, 20, 1, 1, 1, 1, 1, 20, 1], attrs: zero };
-  }
-
-  function clubByLabel(v) {
-    const s = String(v ?? '').trim();
-    if (!s) return null;
-    return hub.clubs.find((c) => clubLabel(c) === s) ?? hub.clubs.find((c) => c.name === s) ?? undefined;
-  }
-
-  // After a change of a shown player: the fields the game shows otherwise (a relative attribute at a new ability)
-  // take the value it shows; the name and club in the head follow; Undo shows.
-  function refresh(row) {
-    const { model } = hub, f = model.read(row);
-    const set = hub.kind === 'set';
-    for (const a of set ? DATA_ATTRIBUTES : ATTRIBUTES) {
-      const i = form.querySelector(`[data-f="${CSS.escape(a.name)}"]`);
-      if (i && document.activeElement !== i && Number(i.value) !== f.attrs[a.name]) {
-        i.value = f.attrs[a.name];
-        i.classList.toggle('changed', i.value !== i.dataset.was);
-        if (i.dataset.band) i.dataset.band = band(i.value);
-      }
-    }
-    if (!set && f.more) {                               // the values as written (cut to the game's ranges)
-      const m = f.more, put = (k, v) => {
-        const i = form.querySelector(`[data-f="${CSS.escape(k)}"]`);
-        if (!i || document.activeElement === i || v === undefined) return;
-        if (i.type === 'checkbox') i.checked = v; else i.value = i.type === 'date' ? isoDate(v) : i.dataset.money !== undefined ? money(v) : v;
-      };
-      for (const k of ['nation', 'nation2', 'caps', 'goals', 'value', 'clubMain', 'clubReserve', 'homeRep', 'currentRep', 'worldRep', 'morale']) put(`m:${k}`, m[k]);
-      for (const [n] of PERSONALITY) put(`p:${n}`, m.personality[n]);
-      if (m.prefs) for (const [k, ids] of Object.entries(m.prefs)) ids.forEach((x, n) => {
-        const i = form.querySelector(`[data-f="pref:${k}:${n}"]`);
-        if (!i) return;
-        const l = x < 0 ? '' : i.dataset.kind === 'club' ? hub.clubLabel(x) : hub.personLabel(x);
-        i.dataset.id = x; i.value = l; i.dataset.was = l; i.classList.remove('changed');
-      });
-      if (m.contract) for (const k of [...CONTRACT_KEYS, 'start', 'end']) put(`c:${k}`, m.contract[k]);
-    }
-    const x = model.players().find((p) => p.row === row);
-    if (x) {
-      $('editor-player').textContent = playerName(x);
-      $('editor-player-from').textContent = `${x.club || t('No club')} · ${x.nation}`;
-    }
-    $('editor-reset').hidden = !hub.isChanged(row);
-    redrawList();
-  }
-
-  function apply(row) {
-    const { model, kind } = hub;
-    const get = (k) => form.querySelector(`[data-f="${CSS.escape(k)}"]`).value;
-    const f = row === null ? newPlayer() : model.read(row);
-    f.ca = Number(get('ca'));
-    f.pa = Number(get('pa'));
-    f.positions = f.positions.map((_, i) => Number(get(`pos${i}`)));
-    for (const a of kind === 'set' ? DATA_ATTRIBUTES : ATTRIBUTES) f.attrs[a.name] = Number(get(a.name));
-    const born = fromIso(get('born'));
-    if (born) f.born = born; else if (kind === 'save') f.born = null;
-    try {
-      if (kind === 'set') {
-        f.first = get('first'); f.second = get('second'); f.common = get('common');
-        f.nation = Number(get('nation')); f.nation2 = Number(get('nation2'));
-        const c = clubByLabel(get('club'));
-        if (c === undefined) {
-          const club = get('club');
-          say(() => t('There is no club called "{club}". Pick one from the list, or leave it empty for no club.', { club }), true);
-          return;
-        }
-        f.club = c ? c.id : -1;
-        f.contractEnd = fromIso(get('contractEnd'));
-        // Create player writes as the made squad does (addMade: no name count moves, code review C61).
-        const r = row === null ? (pane === 'ownplayer' ? model.addMade({ ...f, names: { first: f.first, second: f.second, common: f.common } }) : model.add(f))
-          : (model.write(row, f), row);
-        hub.change(r);
-        if (row === null) show(r); else refresh(r);
-        if (row === null && pane === 'ownplayer') ownPlayer.added(r);   // Create player lists him
-        say(row === null ? () => t('Added. Save the data set to keep the changes.') : () => t('Applied. Save the data set to keep the changes.'));
-        return;
-      }
-      if (f.more) f.more = form.querySelector('[data-f="m:nation"]') ? moreOf(f.more) : undefined;   // shown only to whom it is open
-      const missed = model.write(row, f);
-      hub.playerWritten(row);
-      hub.change(row);
-      refresh(row);
-      const m = Object.entries(missed);
-      say(m.length ? () => {
-        const attrName = attributeNames();
-        const list = m.map(([k, v]) => t('{name} shows {value}', { name: attrName[k] ?? k, value: v })).join(', ');
-        return t('Applied. {list}: with this ability the game cannot show it as asked. Save the game file to keep the changes.', { list });
-      } : () => t('Applied. Save the game file to keep the changes.'), m.length > 0);
-    } catch (e) {
-      say(() => { const why = reason(e); return why[0].toUpperCase() + why.slice(1); }, true);
-    }
+    openScreen(buttonOf(pane).dataset.screen, panelOf(pane));
   }
 
   // ---- Saving (hub.js) ----
 
   async function save() {
-    const { kind, model } = hub;
     await hub.save({ reopen: openSet });
-    if (kind === 'save' && hub.model === model) redrawList();                  // no player is marked as changed any more
   }
 
   // ---- Wiring ----
 
-  let timer = 0;
-  nationBox.onchange = () => { if (hub.model && pane === 'players') results(); };
-  leagueBox.onchange = () => { if (!hub.model || pane !== 'players') return; drawClubChoices(); results(); };
-  clubBox.onchange = () => { if (hub.model && pane === 'players') results(); };
-  leagueLocked.addEventListener('click', (e) => {     // the locked line (early.js)
-    if (e.target.closest('[data-early-signin]')) invite();
-    else if (e.target.closest('.early-join')) joining();
-  });
-  search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => hub.model && pane === 'players' && results(), 120); };
-  list.onclick = (e) => { const b = e.target.closest('[data-row]'); if (b) show(Number(b.dataset.row)); };
   tabs.onclick = (e) => { const b = e.target.closest('[data-pane]'); if (b && b.dataset.pane !== pane) setPane(b.dataset.pane); };
   const tabKey = (e) => {
     const onDialog = e.target === dialog;             // the dialog itself has the focus when it opens (modal.js): no tab is outlined
@@ -834,19 +254,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // the keyboard, and nothing opens it by itself).
   const typeKey = (e) => {
     if (e.target !== dialog || !hub.model || pane !== 'players' || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
-    if (matchMedia?.('(pointer: coarse)').matches || !search.offsetParent) return;
+    const search = $('editor-search');
+    if (matchMedia?.('(pointer: coarse)').matches || !search?.offsetParent) return;
     search.focus();
   };
   const dialogKey = (e) => { tabKey(e); typeKey(e); };
   dialog.addEventListener('keydown', dialogKey);
   if (onPageKey) onPageKey((e) => { if (!tabs.contains(e.target) && e.target !== dialog) return; tabKey(e); typeKey(e); }); else tabs.addEventListener('keydown', tabKey);
-  home.onclick = (e) => {
-    const s = e.target.closest('[data-open-save]'), d = e.target.closest('[data-open-set]'), x = e.target.closest('[data-delete-set]');
-    if (s) openSave(s.dataset.openSave);
-    else if (d) openSet(d.dataset.openSet);
-    else if (x) deleteSet(x.dataset.deleteSet);
-  };
-  $('editor-add').onclick = () => { if (hub.model && hub.kind === 'set') show(null); };
   $('editor-review').onclick = () => { if (review && hub.kind === 'save' && hub.name) review(hub.name); };
   $('editor-home-button').onclick = () => {
     if (hub.changes() && !confirm(tn(hub.changes(), { one: '{n} player changed and not saved. Leave without saving?', other: '{n} players changed and not saved. Leave without saving?' }))) return;
@@ -865,44 +279,41 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     closeScreen();
     hub.close();
     say('');
-    letGo();
+    closeForm();
     backToGame?.();
   };
   // Escape and the Close button alike: nothing stays open behind the dialog, its memory neither. The event comes late, when
   // another file may be open already.
-  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); say(''); letGo(); });
+  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); say(''); closeForm(); });
   dialog.addEventListener('cancel', (e) => { if (hub.changes()) { e.preventDefault(); $('editor-close').click(); } });
-  // A new language: what the open editor shows, drawn again. An Angular tab does it itself.
+  // A new language: the head and the line under it; the screens do it themselves.
   onLanguage(() => {
     if (!dialog.open) return;
-    if (!home.hidden) {
-      const typed = $('editor-new-name')?.value ?? '';
-      showHome();
-      $('editor-new-name').value = typed;
-    } else {
-      dirty();
-      if (hub.model && (!screenOf(pane) || current !== null)) formInWords();    // the Scout is a screen, the form beside it is drawn here
-    }
+    if (home.hidden) { dirty(); drawEmpty(); } else title.textContent = t('Squad Hub');
     drawSaid();
   });
-  // The panel of the tab shown, and with it the tab's list. The values typed in a player's form and not taken yet stay.
-  function formInWords() {
-    if (!body.classList.contains('detail')) { redrawList(); return; }
-    const typed = [...form.querySelectorAll('[data-f]')].map((i) => [i.dataset.f, i.value]);
-    if (current !== null || pane === 'players') show(current); else if (pane === 'ownclub') ownClub.draw(); else ownPlayer.draw();
-    for (const [k, v] of typed) {
-      const i = form.querySelector(`[data-f="${CSS.escape(k)}"]`);
-      if (i) { i.value = v; i.classList.toggle('changed', v !== i.dataset.was); }
-    }
-  }
-
   return {
     openSave,
     openSet,
-    // The account changed (account.js): the tab for the account as it is now.
-    redraw() { paintColours(); if (dialog.open && hub.model && !screenOf(pane)) drawPane(); },
-    // A player's form, in the tab Players or beside the list of the tab shown: for a tab that names him (hub.showPlayer).
-    showPlayer(row, { beside = false } = {}) { if (!hub.model) return; if (beside) { show(row); return; } const from = screenOf(pane) ? pane : null; if (pane !== 'players') setPane('players'); cameFrom = from && { pane: from, row }; show(row); },
-    open() { openModal(dialog); say(''); showHome(); },
+    // The account changed (account.js): the colours are for who has them; the screens follow themselves.
+    redraw: paintColours,
+    // A player's form (null: a new one's, in a data set), in the tab Players or beside the list of the tab shown (hub.showPlayer).
+    showPlayer(row, { beside = false, ...how } = {}) {
+      if (!hub.model) return;
+      const from = !beside && pane !== 'players' ? pane : null;
+      if (!beside && pane !== 'players') setPane('players');
+      show(row, { ...(from && row !== null ? { toTab: true, back: { text: () => `← ${buttonOf(from).textContent}`, go: () => setPane(from) } } : {}), ...how });
+    },
+    closePlayer,
+    // The window comes with its start in it: until that is drawn it is not seen, for a tenth of a second at most (index.html).
+    async open() {
+      dialog.classList.add('opening');
+      openModal(dialog);
+      say('');
+      const there = showHome();
+      screens?.ahead('hub-players');                  // while the player chooses a file
+      await there;
+      dialog.classList.remove('opening');
+    },
   };
 }

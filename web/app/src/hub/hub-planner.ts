@@ -1,6 +1,7 @@
 // The Squad planner, a tab of Squad Hub (web/README.md, "Squad planner"): the squad of the human manager's club by position
 // and side, and its gaps. It only reads. The facts are web/planner.js's, the picture planner-squad.ts's.
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Loading } from '../loading';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { painted, pauses } from '../painted';
@@ -16,7 +17,7 @@ let last = { file: '', reserves: false, row: null as number | null };
 
 @Component({
   selector: 'hub-planner',
-  imports: [Badge, Locked, PlannerSquad],
+  imports: [Badge, Loading, Locked, PlannerSquad],
   styleUrl: './hub-planner.scss',
   template: `
     @if (!open()) {
@@ -37,7 +38,7 @@ let last = { file: '', reserves: false, row: null as number | null };
         @if (squad() || state() === 'reading') { <label><input type="checkbox" id="planner-reserves" [checked]="reserves()" (change)="toggle()"> {{ t('Show the reserves') }}</label> }
       </header>
       @if (state() === 'reading') {
-        <p class="small reading" role="status">{{ t('Reading the squad…') }}</p>
+        <cm-loading>{{ t('Reading the squad…') }}</cm-loading>
       } @else if (squad(); as s) {
         @if (ability()) { <p class="small">{{ t("The number is the player's current ability, as in the Players list.") }}</p> }
         <hub-planner-squad [plan]="s" [ability]="ability()" [reserves]="reserves()" [whole]="state() === 'there'" (open)="show($event)" />
