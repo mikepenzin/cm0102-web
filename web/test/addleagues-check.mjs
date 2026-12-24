@@ -99,7 +99,7 @@ await scene('Club Legend', base, async ({ p, text, shot, names, bytes }) => {
   await p.locator('#leagues-show').click();
   await p.locator('#saves[open]').waitFor();
   check('Open Saved games shows it', /Leeds more leagues/.test(await text('#saves')), (await text('#saves')).slice(0, 300));
-  // It opens. (That it is still there in a new visit needs a real engine's storage, which the stand-in has not: tools/research/merge_leagues, README of the runs.)
+  // It opens. (That it is there in a new visit was run with the real engine: docs/research/2026-12-24-add-leagues-by-month.md, In a browser.)
   await p.locator('#saves-close').click();
   await p.locator('#editor-open').click();
   await p.locator('#editor-home [data-open-save="Leeds more leagues.sav"]').click();

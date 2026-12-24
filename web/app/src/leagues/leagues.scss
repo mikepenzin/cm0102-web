@@ -17,7 +17,8 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 }
 .grow { flex: 1; }
 .body > :last-child { margin-bottom: 0; }
-.foot { position: sticky; bottom: 0; margin-top: 12px; padding: 12px 0 2px; border-top: 1px solid var(--line); background: var(--panel); }
+.foot { position: sticky; bottom: 0; margin-top: 12px; padding: 12px 0 2px; border-top: 1px solid var(--line); background: var(--panel); justify-content: flex-end; }
+@media (max-width: 560px) { .foot .small { flex: 1 0 100%; } .foot .grow { display: none; } }
 .steps { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step;
   li { position: relative; padding: 5px 0 5px 30px; color: var(--muted); counter-increment: step; }
   li::before { content: counter(step); position: absolute; left: 0; top: 5px; display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }

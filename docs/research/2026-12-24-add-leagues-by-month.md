@@ -8,22 +8,42 @@ A test career goes on by itself, and on the 22nd of each month every nation is a
 grounds and past winners, the divisions, and each club's matches against a new game of that season. A month is open for a nation only when all its runs
 were right. A month without a run is closed, and so is one with a fault that no nation could be named for.
 
-**What it does not say.** The careers are in England, played by the computer, in their first season; the day is the 22nd but for the sample below. An
-older career or another home country goes through the same check at the end of the work, which refuses a bad save. Nothing was played on from these
-saves: the runs of 60 to 330 days are in the two older documents.
+**What it does not say.** The careers are in England, played by the computer, in their first season; the day is the 22nd but for the sample below. **All were
+made with the game's own data (3.9.68).** A month that is open is therefore no promise, so the page checks every new save itself, on the player's own
+career (`web/leagueschecks.js`, the same checks as the `check_*.py` of `tools/research/merge_leagues`), and keeps none with a fault. The three
+faults that review C458 found (Argentina 31 October 2001, Scotland 1 September 2005, nine clubs in Australia's league) are its tests in
+`web/test/leaguesmerge.test.js`.
+
+**Other databases are refused.** The page compares the clubs of the career with those of the game's own data: more than one known club under another name is
+another database. In over 20 of my careers, also in later seasons, none differs; with 3.9.60, 3.9.65, October 2003 and September 2005 the page refuses.
+A player's own data set that keeps the clubs' names is not seen by this: the added countries then come with the game's own values.
+
+**Careers in a later season** (`months.py`'s way, every country that the page offered at once; all started in July 2001):
+
+| Day | Offered | Result |
+|---|---|---|
+| 12, 30 September, 21 November 2003 | 14 each | all right |
+| 8, 11 September, 19 October, 16 November 2005 | 12 or 14 | all right |
+| 10 April 2006 | 12 | all right |
+| 8 September 2008 | 14 | all right |
+| 18 October 2008 | 14 | all but France (its fourth league has 7 matches fewer than in a new game) |
+
+With the four of review C458 that is 14 careers and one fault, which the check refuses. So later seasons stay open. Not measured: a career that
+started in another year than 2001 and is past its first season, and later than 2010.
 
 ## Other days than the 22nd
 
-A sample on the 1st, 8th, 15th and last day of each month (`months.py --days 1,8,15,31`); the career that starts in July 2005 so far, up to November, all nations.
+A sample on the 1st, 8th, 15th and last day of each month (`months.py --days 1,8,15,31`): the career that starts in July 2005, a whole season, all nations.
 
 | Month | Open on the 22nd for | The other days |
 |---|---|---|
 | August 2005 | all but Scotland | the same: Scotland is wrong on the 15th and the 31st too (its fourth league plays 3 matches in a week, a new game 1), right on the 1st and the 8th |
 | September 2005 | all, Scotland too | Scotland is wrong on the 1st, right on the 8th, 15th and 30th |
 | October 2005 | all but Turkey and France | the same; France is wrong on the 31st |
-| July (31st), November (1st, 8th, 15th) | | nothing new |
+| December 2005 | the month's own nations | Greece and Scotland are wrong on the 31st |
+| July (31st), November, January to June 2006 | | nothing new |
 
-So a month can hold a bad day beside good ones. The rule: **one wrong day closes the whole month** (`proven.py`), which closes Scotland in September 2005. The
+So a month can hold a bad day beside good ones. The rule: **one wrong day closes the whole month** (`proven.py`), which closes Scotland in September and Greece and Scotland in December 2005. The
 other start years have only the 22nd (the 21st in January); there a bad day in an open month is found by the checks of the finished save, which run on every save, and the player gets
 no save and one sentence instead.
 
@@ -38,7 +58,17 @@ the browser went through the Python tools as well: the same merged save, byte fo
 | 14 nations | JSPI | 5 min 25 s | 2.7 GB |
 | Italy | Asyncify (the one Firefox gets) | 1 min 45 s | 2.7 GB |
 
-The machine was measuring months at the same time, so a player's computer should be faster. The whole work has not run in a real Firefox: this machine has none.
+The machine was measuring months at the same time, so a player's computer should be faster.
+
+**A real Firefox** (162.0.2, Mozilla's own build, 24 December 2026): the whole way in the page once, Italy added to the same career, 2 min 50 s, 2.7 GB, every
+check passed and the new save in Saved games. Its reload was not tried. The page is closed in Firefox until the owner says otherwise.
+
+**The way of a player** (Chromium, JSPI): Stop after 30 s and a page loaded again after 45 s leave nothing in the browser's storage that the game does not write by itself.
+The new save is there after the page loads again, the old one has the same bytes, and Play loads the new one and the game goes on.
+
+**What the page says of the cups** (`added`, `leagueschecks.js`): a cup whose part the new save has is played, also from a round whose day is past; one without a part waits for next season. Checked on
+England 22 October 2023 with 14 nations, played on for 215 days: of 35 cups four were not made (the super cups of Croatia, Germany and Turkey, Portugal's league cup), the same
+four that the engine names, and the others were played.
 
 ## Faults of the checks, found here
 

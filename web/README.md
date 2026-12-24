@@ -2509,7 +2509,10 @@ and gets a **new** save beside it, "<name> more leagues.sav"; the save picked is
 - The same work stands in Python (`tools/research/merge_leagues`), which measured the months: `same_page.mjs` and
   `check_page.mjs` there compare the two. A change to one is a change to the other. `leaguessites.js` is made by
   `save_sites.py --page`.
-- **Browsers:** Chrome, Edge and Firefox on a computer (`fits`); any other gets one line. Not while a game is in play.
+- **The end:** Done names the countries, the day of each one's first league match, and the cups that wait for next season
+  (`added`). A new save that the browser does not keep (no room) is offered as a download. Stop, closing the window or the
+  tab leave nothing behind: nothing is stored before the checks have passed.
+- **Browsers:** Chrome and Edge on a computer (`fits`); any other gets one line. Not while a game is in play.
 
 ## As an app, and without a connection
 
@@ -3559,7 +3562,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
-  `test/addleagues.test.js`: adding leagues to a career (`addleagues.js`, not in the page yet;
+  `test/addleagues.test.js`: adding leagues to a career (`addleagues.js`;
   docs/research/2026-12-23-add-leagues-tool.md), on an invented career: which nations it takes and why not, the parts it
   writes, and that a refusal leaves the saved game as it was.
 - `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
@@ -3700,7 +3703,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/addleagues-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): Add
   leagues to a career, with a small invented career (`test/addleagues-career.mjs`) and stand-ins for the engine's worker and
   the merge's: Squad Hub's part, who sees the locked line, the countries, the new save beside the old one (which stays the
-  same to the byte), a save that fails a check, Stop and Close, a career that can take none, a browser it was not measured
+  same to the byte), what was added and what waits, the new save opened in Squad Hub, a save that fails a check, one that the
+  browser does not keep and its download, Stop and Close, a career that can take none, a browser it was not measured
   in. Units: `test/addleagues.test.js`, `test/leaguesmerge.test.js`, `test/leaguesrun.test.js`, `app/src/leagues/leagues.spec.ts`.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
