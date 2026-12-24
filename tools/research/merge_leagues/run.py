@@ -18,6 +18,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."
 sys.path[:0] = [os.path.join(ROOT, "tests", "fixtures"), os.path.join(ROOT, "tests", "smoke")]
 import fixtures  # noqa: E402
 import smoke_run  # noqa: E402
+import engine_runs  # noqa: E402
 
 BOX = re.compile(r"recomp: message box from (\S+): (.*)")
 DATE = re.compile(r"date (\d+)/(\d+)")
@@ -63,10 +64,14 @@ def run(program, game, save, out, days, jump=None, sets=(), stall=10, steps=None
     done = os.path.join(user, smoke_run.SAVE_NAME)
     if os.path.exists(done):
         shutil.move(done, os.path.join(out, smoke_run.SAVE_NAME))
+        if os.path.exists(done + ".map"): shutil.move(done + ".map", os.path.join(out, smoke_run.SAVE_NAME + ".map"))
     elif result == "ok" and days is not None:
         result = f"no save (code {p.returncode})"
     os.remove(os.path.join(user, "a.sav"))
-    d = DATE.findall(open(err, errors="replace").read())
+    text = open(err, errors="replace").read()
+    d, bad = DATE.findall(text), [x for x in engine_runs.log_faults(text) if "message box" not in x]
+    if result == "ok" and bad:
+        result = "the engine says: " + "; ".join(bad)[:400]
     return result, "/".join(d[-1]) if d else "?", time.time() - t0
 
 

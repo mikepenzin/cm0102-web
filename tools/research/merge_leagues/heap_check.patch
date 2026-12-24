@@ -1,0 +1,87 @@
+diff --git a/src/recomp_rt/heap.c b/src/recomp_rt/heap.c
+index a039b202..77e12267 100644
+--- a/src/recomp_rt/heap.c
++++ b/src/recomp_rt/heap.c
+@@ -331,7 +331,54 @@ static uint32_t carve(uint32_t *room)
+     return a;
+ }
+ 
++/* TEST BUILD ONLY (heap_check.patch): a gap of 0xCD after each block, checked at free, resize and on each game day. */
++static uint32_t red_of(uint32_t size) { return size < 1024 ? 32 : size / 2 > (1u << 20) ? 1u << 20 : size / 2; }
++static unsigned red_faults;
++static uint32_t red_maker(void)
++{
++    for (uint32_t k = 0; k < 256; k++) {
++        if (!rt_readable(cpu.esp + 4 * k)) break;
++        uint32_t v = rd32(g_mem, cpu.esp + 4 * k);
++        if (v >= 0x401000u && v < 0x944000u) return v;
++    }
++    return 0;
++}
++static void red_put(uint32_t a) { memset(g_mem + a + h_size(a), 0xCD, h_room(a) - h_size(a)); }
++static void red_check(uint32_t a, const char *when)
++{
++    const uint8_t *p = g_mem + a + h_size(a), *e = g_mem + a + h_room(a);
++    while (p < e && *p == 0xCD) p++;
++    if (p == e) return;
++    uint32_t n = 0; const uint8_t *q = p, *last = p;
++    for (; q < e; q++) if (*q != 0xCD) n++, last = q;
++    if (red_faults++ < 200)
++        fprintf(stderr, "RED %s day %d/%d: block %#x of %u bytes made at %#x: %u bytes written past the end, +%u to +%u, stack now %#x\n", when,
++                rd32(g_mem, 0xae2c90) & 0xffff, rd32(g_mem, 0xae2c90) >> 16, a, h_size(a), rd32(g_mem, a - 4), n,
++                (unsigned)(p - g_mem - a), (unsigned)(last - g_mem - a), red_maker());
++    red_put(a);
++}
++static void red_walk(void)
++{
++    uint32_t blocks = 0, a = RT_HEAP_BASE + HDR;
++    for (; a < heap_top; a += h_room(a) + HDR) {
++        if (h_state(a) != MAGIC_USED && h_state(a) != MAGIC_FREE) { fprintf(stderr, "RED walk lost at %#x, day %#x\n", a, rd32(g_mem, 0xae2c90)); return; }
++        if (h_state(a) == MAGIC_USED) red_check(a, "walk"), blocks++;
++    }
++    static int first; if (!first) first = 1, fprintf(stderr, "RED walk works: %u blocks\n", blocks);
++}
++static uint32_t list_alloc0(uint32_t size, uint32_t want);
+ static uint32_t list_alloc(uint32_t size, uint32_t want)
++{
++    static uint32_t day; uint32_t now = rd32(g_mem, 0xae2c90);
++    if (now != day) { day = now; red_walk(); }
++    if (size > 0x40000000u) return list_alloc0(size, want);
++    uint32_t a = list_alloc0(size, (want > size ? want : size) + red_of(size));
++    wr32(g_mem, a - 4, red_maker());
++    red_put(a);
++    return a;
++}
++
++static uint32_t list_alloc0(uint32_t size, uint32_t want)
+ {
+     uint32_t room = ((want ? want : 1) + 15) & ~15u;
+     uint32_t a;
+@@ -353,7 +400,6 @@ static uint32_t list_alloc(uint32_t size, uint32_t want)
+     }
+     if (!a && room <= SMALL_MAX) a = carve(&room);  /* a small block before the first join: from a span */
+     if (!a) a = from_top(room, heap_end());         /* the last eighth, when nothing else has the room */
+-    if (!a && want > size) return list_alloc(size, size);
+     if (!a) {
+         uint32_t most = carve_room;
+         for (uint32_t i = 0; i < large_count; i++)
+@@ -434,6 +480,7 @@ static void list_free(uint32_t a)
+         fprintf(stderr, "\n");
+         rt_fatal("free of %#x, which is not a heap block (from %#x)", a, rd32(g_mem, cpu.esp));
+     }
++    red_check(a, "free");
+     uint32_t room = h_room(a);
+     if (room == 64) freed_note(a);
+     if (room <= SMALL_MAX) {
+@@ -595,8 +642,10 @@ uint32_t rt_realloc(uint32_t addr, uint32_t size, int in_place_only)
+         rt_free(addr);
+         return n;
+     }
+-    if (rt_heap_bump ? size <= old : size <= h_room(addr)) {
++    if (!rt_heap_bump && !in_zone(addr)) red_check(addr, "resize");
++    if (rt_heap_bump ? size <= old : in_zone(addr) ? size <= h_room(addr) : size + 32 <= h_room(addr)) {
+         rt_set_block_size(addr, size);
++        if (!in_zone(addr)) red_put(addr);
+         return addr;
+     }
+     if (in_place_only) return 0;
