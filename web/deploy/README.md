@@ -164,6 +164,8 @@ web/deploy/cloud-deploy.sh --back               # does it: that image, the site 
 - **Further back:** `--back <commit>`, one that the main site ran and that has a note. An unknown one lists those there are.
 - **It refuses** when nothing was noted, or when the Mac deployed since (`release.sh` makes no note): name the commit then. A deploy that could not
   note says NO WAY BACK WAS NOTED and goes on.
+- **It runs on the owner's word:** it changes the main site, and moves deploy/main and deploy/engine backwards (a forced push of these two). They must go back
+  with the image: with deploy/engine still on the newer commit, a later small fix of main would go live on the old engine, and the guard would not see it.
 - Run twice it stays where it is ("runs that already"): it never goes forward to the bad version.
 - What players stored under the newer version: `docs/live-readiness.md`, part 4, for the version of the end of December 2026.
 - Test: `bash web/test/way-back-test.sh`.
