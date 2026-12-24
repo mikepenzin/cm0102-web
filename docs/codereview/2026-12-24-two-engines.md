@@ -40,6 +40,8 @@ Fixed (6bb360c0) as far as it is known: the line names a start in 2005/06 only, 
 
 The line says what was seen and what is not known. The question itself, whether `ba81dd92` stops there too, stays open with the orchestrator; it belongs to the decision on the big version, not to this branch. **claude/live-readiness-engines is ready to merge, with or after claude/two-engines-trial, where C517 is open.**
 
+**8334c1f5 (24 December 2026):** the question is answered. By the orchestrator, `ba81dd92` stops there too, for the report came from its engine; so it is no reason to hold the big version back. Only that line changed, and it says that the facts are not final and whose they are. No finding; I did not check the fault itself. Ready to merge as said above.
+
 ## Small points (no answer needed)
 
 - "No error box": the trial had one, its own doing (its clean-up deleted the running game's files), and the leg was played again. The account says so; "no error box of the game's" would do here.
