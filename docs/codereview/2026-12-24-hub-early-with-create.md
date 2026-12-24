@@ -51,6 +51,6 @@ What came after 974e3bf6: the merge f14dab44 (claude/nifty-mendel-llnd8p c2ac95d
 - The scenes of the ResizeObserver on two phones and a laptop: no error any more, the head as before.
 - editor-check (132), unavailable-check (42), hub-look-check in English and French (31): none failing. 151 unit tests of the modules touched, none failing.
 
-**Not run:** Safari, a real phone, a save with several human managers. At 15:50 UTC CI on this head had its unit tests, Angular and one browser group green and the other browser groups running.
+**Not run:** Safari, a real phone, a save with several human managers. At 15:40 UTC CI on this head had its unit tests, Angular and one browser group green and the other browser groups running.
 
 **What can a player no longer see or do?** Nothing. **The old code beside the new:** the written files are byte for byte the same.
