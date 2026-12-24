@@ -437,7 +437,10 @@ const char *season_change_data_name(uint32_t rec)
 void o_0060efd0(void);
 
 /* match_club_comp_key_id, cdecl (name, index): a renamed record is matched by its name in the data. The two
- * other callers (0x60400e, 0x6041b7) pass names that they read from a file, which never match a record. */
+ * other callers (0x60400e, 0x6041b7) pass names that they read from a file, which never match a record.
+ * The key names are English, and set_key_ids 0x601a40 comes here with the records when the names of the save are English
+ * (0x603c52). A career that was renamed in a game in German and saved in one in English kept "Deutschlands 1.Liga": every
+ * later load showed the box index..cpp 5809 (C532, F170). So the name goes in as English. */
 RT_WRAP(0060efd0, match_comp_key_id)
 {
     uint32_t name = rt_arg(0), index;
@@ -449,7 +452,7 @@ RT_WRAP(0060efd0, match_comp_key_id)
     }
     static uint32_t buf;
     if (!buf) buf = win_static_alloc(NAME_ROOM);
-    win_put_str(buf, r->original, NAME_ROOM);
+    win_put_str(buf, season_english_text(name, r->original), NAME_ROOM);
     uint32_t slot = cpu.esp + 4;
     wr32(g_mem, slot, buf);
     o_0060efd0();

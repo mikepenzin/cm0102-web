@@ -116,6 +116,13 @@ int main(void)
     is(season_english_text(COMPS + COMP + LONG, "Copa UEFA"), "UEFA Cup", "that name, kept in a Spanish game");
     is(season_english_text(COMPS + COMP + LONG, "UEFA Cup"), "UEFA Cup", "that name, kept in an English game");
     is(season_english_text(COMPS + 3 * COMP + LONG, "Copa Verde"), "Copa Verde", "that name of an added record");
+    /* The game was set to English after the rename, and saved (C532). */
+    int32_t language = (int32_t)rd32(g_mem, LANGUAGE);
+    wr32(g_mem, LANGUAGE, 0);
+    is(season_english_text(COMPS + COMP + LONG, "UEFA-Pokal"), "UEFA Cup", "the German name before a rename, in an English save");
+    is(season_english_text(COMPS + COMP + LONG, "Copa UEFA"), "UEFA Cup", "the Spanish one, in an English save");
+    is(season_english_text(COMPS + COMP + LONG, "UEFA Cup"), "UEFA Cup", "the English one, in an English save");
+    wr32(g_mem, LANGUAGE, (uint32_t)language);
 
     /* A game that dropped clubs: the row of the file is that of the club's first id (0x545880). */
     wr32(g_mem, ROW_TABLE, MAP);
