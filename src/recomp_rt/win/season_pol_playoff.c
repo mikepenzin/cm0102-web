@@ -160,6 +160,16 @@ static void dates_from_today(uint32_t self, uint32_t t)
             upd >= 0 ? upd - today : -1L);
 }
 
+/* 1 when one of the four clubs of a built play-off is missing (Cup +0xa7, 6 bytes a club, as Cup::draw_round reads them,
+ * 0x51c485..0x51c495): it is never drawn. */
+static int place_empty(uint32_t cup)
+{
+    uint32_t teams = readable(cup) ? rd32(g_mem, cup + 0xa7u) : 0;
+    for (uint32_t i = 0; readable(teams) && i < 4; i++)
+        if (!rd32(g_mem, teams + 6u * i)) return 1;
+    return 0;
+}
+
 /* season_playoffs_hold: the I liga of entry e whose edition is before the game year. 0: none, or a play-off that
  * ended before the update day (so a season change that failed for another cause is not retried here); 1: its play-off
  * is complete and its second leg was due on or after the update day; 2: it is not complete (*file gets "pol_second").
@@ -168,7 +178,7 @@ static void dates_from_today(uint32_t self, uint32_t t)
  * only. */
 int season_pol_playoff_unfinished(int e, int year, const char **file)
 {
-    if (!season_game_changes() || e < 0 || e >= ENTRY_COUNT) return 0;
+    if (!season_code_on() || e < 0 || e >= ENTRY_COUNT) return 0;
     uint32_t at = ENTRIES + (uint32_t)e * ENTRY_SIZE, arr = rd32(g_mem, at + 0x10u);
     int32_t n = (int32_t)rd32(g_mem, at + 0xcu);
     for (int32_t k = 0; readable(arr) && k < n && k < 256; k++) {
@@ -176,6 +186,8 @@ int season_pol_playoff_unfinished(int e, int year, const char **file)
         if (vt != POL_SECOND_VTABLE || (int16_t)rd16(g_mem, c + 0x40u) >= year) continue;
         int32_t built = (int32_t)rd32(g_mem, c + 0x30u), count = (int32_t)rd32(g_mem, c + 0x2cu);
         uint32_t stages = rd32(g_mem, c + 0xcu), st = built >= 0 && readable(stages) ? rd32(g_mem, stages) : 0;
+        /* Changing rules off: a career that stopped before F152 was fixed keeps the original's days for its cups. */
+        if (!season_game_changes() && ((int16_t)rd16(g_mem, c + 0x40u) != year - 1 || place_empty(st))) return 0;
         int done = league_complete(c) && built >= count - 1 && (count < 1 || (readable(st) && g_mem[st + 0xb1u]));
         if (!done) {
             *file = "pol_second";

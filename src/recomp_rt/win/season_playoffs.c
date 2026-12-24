@@ -2860,9 +2860,12 @@ static int entry_behind(int e, int year)
     return 0;
 }
 
+/* With changing rules off only one play-off is waited for, that of the I liga when a late match put it past the update day
+ * (F152, season_pol_playoff.c); everything else is the original's. */
 int season_playoffs_hold(void)
 {
-    if (!season_game_changes()) return 0;
+    int classic = !season_game_changes();
+    if (classic && !season_code_on()) return 0;
     int today = (int16_t)rd16(g_mem, GAME_DATE), year = (int16_t)rd16(g_mem, GAME_DATE + 2), any = 0;
     for (int e = 0; e < ENTRY_COUNT && !rt_unwinding; e++) {
         uint32_t at = ENTRIES + (uint32_t)e * ENTRY_SIZE;
@@ -2871,7 +2874,7 @@ int season_playoffs_hold(void)
         /* A save of a game whose Croatian leagues stalled (0.7.2 and 0.7.3 before the fix in season_sizes_cro_loaded:
          * the HNL holds last season's edition after its update day). The entry changes its season today, as on its own
          * day, once the South has its table back. */
-        if (upd >= 0 && upd < LATE_DAY && today > upd && entry_behind(e, year)) {
+        if (!classic && upd >= 0 && upd < LATE_DAY && today > upd && entry_behind(e, year)) {
             held_day[e] = (int16_t)upd;
             held[e] = 1;
             wr16(g_mem, at + ENTRY_UPDATE_DAY, (uint16_t)today);
@@ -2884,7 +2887,7 @@ int season_playoffs_hold(void)
         }
         if (upd < 0 || upd >= LATE_DAY || today < upd || today - upd > WAIT_DAYS) continue;
         const char *file = "";
-        int p = playoffs_on() ? entry_playoffs(e, year, &file) : 0;
+        int p = !classic && playoffs_on() ? entry_playoffs(e, year, &file) : 0;
         /* Item 104: the I liga's play-off, made late after the Ekstraklasa's spring stage (season_pol_playoff.c). It is
          * the original's play-off, not one of this kind, so RECOMP_PLAYOFFS=off does not turn it off. */
         if (p != 2) {
@@ -2894,48 +2897,48 @@ int season_playoffs_hold(void)
             else if (q && !p) p = 1;
         }
         /* Issue 150: the Belgian play-offs and the final round that waits for them. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f4 = "";
             int q = season_bel_po_unfinished(e, year, &f4);
             if (q == 2) p = 2, file = f4;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 3: a European play-off (season_europe_po.c). */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f5 = "";
             int q = season_europe_po_unfinished(e, year, &f5);
             if (q == 2) p = 2, file = f5;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 18: the play-offs of Wales and the two Irelands (season_uk_po.c). */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f7 = "";
             int q = season_uk_po_unfinished(e, year, &f7);
             if (q == 2) p = 2, file = f7;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 15: the Superliga's play-offs. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f8 = "";
             int q = season_den_unfinished(e, year, &f8);
             if (q == 2) p = 2, file = f8;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 12: the second stage of Portugal's third tier. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f6 = "";
             int q = season_por_third_unfinished(e, year, &f6);
             if (q == 2) p = 2, file = f6;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 14: the Greek play-offs and the Croatian play-offs of two groups. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f7 = "";
             int q = season_gre_po_unfinished(e, year, &f7);
             if (q == 2) p = 2, file = f7;
             else if (q && !p) p = 1;
         }
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f8 = "";
             int q = season_cro_po_unfinished(e, year, &f8);
             if (q == 2) p = 2, file = f8;
@@ -2943,7 +2946,7 @@ int season_playoffs_hold(void)
         }
         /* The net only for an entry with a plain league that is not complete on its update day itself. */
         const char *f2 = "";
-        int u = today == upd || held_net[e] ? entry_unfinished(e, year, &f2) : 0;
+        int u = !classic && (today == upd || held_net[e]) ? entry_unfinished(e, year, &f2) : 0;
         if (today == upd) held_net[e] = u == 2;
         int net = held_net[e];
         int state = p == 2 || (net && u == 2) ? 2 : p || (net && u) ? 1 : 0;

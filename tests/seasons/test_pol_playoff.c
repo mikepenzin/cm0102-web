@@ -70,6 +70,41 @@ static void call(void)
     made = !season_pol_playoff_waits(SECOND);
 }
 
+/* season_pol_playoff_unfinished with changing rules off (C452): on the update day 170 of 2002 the I liga of 2001/02 with
+ * its play-off made late. The season change waits for it, but not for a play-off with an empty place (a career that had
+ * stopped before the fix), whose cups go on, and not for one that is years old. */
+static int asked(int year)
+{
+    const char *file = "";
+    return season_pol_playoff_unfinished(25, year, &file);
+}
+static void unfinished(void)
+{
+    const uint32_t entry = 0xb63d60u + 25 * 0x48u, list = 0x25000u, slots = 0x25100u, cup = 0x26000u, rounds = 0x26200u,
+                   teams = 0x26300u;
+    set_up();
+    code = 1;
+    wr32(g_mem, entry + 0xcu, 1), wr32(g_mem, entry + 0x10u, list), wr16(g_mem, entry + 0x15u, 170);
+    wr32(g_mem, list, SECOND), wr32(g_mem, SECOND, 0x96e4b4u), wr16(g_mem, SECOND + 0x40u, 2001);
+    wr32(g_mem, SECOND + 0x30u, 0), wr32(g_mem, SECOND + 0xcu, slots), wr32(g_mem, slots, cup);
+    wr16(g_mem, cup + 0x40u, 2001), wr32(g_mem, cup + 0xa3u, rounds), wr32(g_mem, cup + 0xa7u, teams);
+    wr16(g_mem, rounds + 3u, 173), g_mem[rounds + 5u] = 1, g_mem[rounds + 0x22u] = 4;    /* legs on days 173 and 177 */
+    for (uint32_t i = 0; i < 4; i++) wr32(g_mem, teams + 6u * i, 0x30000u);
+    check("late legs: the change waits", asked(2002), 2);
+    g_mem[cup + 0xb1u] = 1;
+    check("late legs played: the change comes", asked(2002), 1);
+    wr16(g_mem, rounds + 3u, 151);
+    check("the original's days: no wait", asked(2002), 0);
+    g_mem[cup + 0xb1u] = 0, wr32(g_mem, teams + 12u, 0);
+    check("an empty place: no wait", asked(2002), 0);
+    wr32(g_mem, teams + 12u, 0x30000u);
+    check("an edition of years ago: no wait", asked(2004), 0);
+    wr32(g_mem, SECOND + 0x30u, 0xffffffffu), wr32(g_mem, slots, 0);
+    check("not made yet: the change waits", asked(2002), 2);
+    code = 0;
+    check("season code off: no wait", asked(2002), 0);
+}
+
 int main(void)
 {
     g_mem = calloc(1, 0xc00000);
@@ -125,6 +160,7 @@ int main(void)
     code = 0, *status(SECOND, 3) = 0;
     call();
     check("season code off: the original", made == 1 && *status(SECOND, 3) == 0, 1);
+    unfinished();
     if (!fails) printf("pol_playoff: ok\n");
     return fails != 0;
 }
