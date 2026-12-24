@@ -594,7 +594,14 @@ account's level is worked out from them by `planOf` itself (`plansOf`: the list'
 answer only, never the minute's memory that sign-in and the players' levels read), so the lists are as fresh as a read
 of each record. Before: some seven reads an account at each request, 55 s for 2,000 accounts, each minute. Tests:
 `test/adminlists.test.js`, early-check.mjs ("The admin page: its tabs, its refresh, and a slow server").
-It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
+**Versions on Overview** (`#by-version`; `summary()` `byVersion`, for the first hours after a deploy): the main site's last four versions of 14 days,
+each with its visits, how many reached the game, its error reports and sudden stops (also per 100 visits) and the people last
+seen on it, beside the seven days before the newest one. The server counts them a day at a time by the engine that a beat or a
+report names (`days[day].by`, at most 20 engines a day), so the page sends nothing new. The visits are
+of players who allowed statistics only; the reports count the sent ones too, as the days before do.
+A change of the page alone brings no new engine: its counts stay with the version before. A sudden stop is told at the next visit, so
+the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
+The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
@@ -2177,7 +2184,7 @@ counts it (over the account's) and sends it again. (Two server machines writing 
 ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
 other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
-(`KEPT_OPTIONS`); Display mode stays with the device. A signed-in account with none yet starts from the browser's.
+(`KEPT_OPTIONS`); Display mode and Text size stay with the device. A signed-in account with none yet starts from the browser's.
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
