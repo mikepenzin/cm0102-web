@@ -84,6 +84,14 @@ Taken: a third column, and the advice is for 83c8f3e8. The trial was run with it
 - Main has moved to 86f0b39e since: the names of clubs in the season lists, a change of the engine. Part 1 does not have it yet.
 - The names of stored things that only main has: in the browser the diary, who it belongs to, a removed diary, the last note, the kept draft of a report, "installed" and "told of the test site"; in the store the careers, the replaced versions, and four files under `reports/`. The older page and server read none of them; the replaced versions go after 30 days on the older server too.
 
+## Third look: 139d9758 (24 December 2026)
+
+**No new finding.** The advice names claude/live-small-fixes c15a1278, which is right (`2026-12-24-live-small-fixes.md`). "By hand" sets the branches back before the image, so no deploy can come between, and says that both steps need the owner's yes. C508 stays open for the tool only (C510, C511: claude/deploy-way-back is still a1a1cc81).
+
+Two small points, no answer needed:
+- Step 3 can say that an ordinary merge of claude/live-small-fixes-into-main is enough on a newer main; the two commands need not be repeated.
+- **A tab that still has main's page open after the way back** talks to the older server. When its save goes over one of another device, main's page counts on the server to keep that one 30 days (`x-over`, `over`). The older server does not know the word and keeps nothing. Read in the code, not run. It takes two devices and a tab left open, and ends when the tab is loaded again. A line in part 4 is enough.
+
 ## What can a player no longer see or do after it?
 
 Nothing: a document.
