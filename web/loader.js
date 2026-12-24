@@ -932,6 +932,7 @@ onLanguage(drawPinchHelp);
 $('settings-open').onclick = () => settings.open('options');
 $('help-account').onclick = () => { $('help').close(); account.open(); };
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
+$('help-everyone').onclick = () => { $('help').close(); settings.openOption('load_all_players'); };
 $('help-colours-go').onclick = () => { $('help').close(); settings.openColours(); };
 mountDraw({ account, toast, log });                     // the monthly draw (drawui.js)
 account.ready.then((me) => { $('help-cloud').hidden = !me?.auth; });

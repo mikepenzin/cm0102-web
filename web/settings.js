@@ -107,6 +107,9 @@ const GROUPS = () => [
   ]],
   // Rule options (src/recomp_rt/win/rules_list.h): a new game takes them and keeps them.
   [t('Rules of a new game'), [
+    // Every person of the database, also of the countries not chosen (src/recomp_rt/win/load_all.c). Everyone has it in the
+    // game's Options box, Rules tab, so no early access. It stays with the device: such a game asks more of it.
+    ['load_all_players', t('Load every player'), t("Also those of the countries you don't choose; larger saves; a new game takes it and keeps it")],
     // The bench and the substitutes used, over the counts of the competition; it only adds (src/recomp_rt/win/substitutes_rule.c).
     ['substitutes', t('Substitutes'), t("Only adds to a competition's own numbers, 7 in every competition; a new game takes it and keeps it"),
       [['off', t('Off')], ['7', t('7 on the bench')], ['9_5', t('9 on the bench, 5 used')], ['9_5_not_england', t('9 and 5, not in England')], ['england', t('9 and 5 in England')], ['brazil', t('9 on the bench in Brazil')], ['italy', t('9 and 5 in Italy')], ['french_finals', t('9 and 5 in the French finals')], ['libertadores', t('9 in the Copa Libertadores')]], 'substitutes'],
@@ -247,7 +250,9 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       const opts = (choices ?? [['on', t('On')], ['off', t('Off')]]).slice(0, part ? open : undefined);
       // A value that waits (the player chose it as a Club Legend) runs as the last open one (options_enum).
       const now = part && !opts.some(([w]) => w === v[id]) ? opts[opts.length - 1][0] : v[id];
-      const hint = held.has(id) ? t('Applies when the game next waits for you') : note;
+      // A rule of a new game keeps its own note after a choice: it is the next new game that takes it.
+      const rule = group === t('Rules of a new game') || id === 'squad_size_limit';
+      const hint = held.has(id) && !rule ? t('Applies when the game next waits for you') : note;
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
         `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${info ? infoText(id, info) : ''}${part ? own.locked : ''}`;
     }).join('')}`).join('');
@@ -294,6 +299,13 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     refresh() { applyLocks(); if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },
     // Settings on a tab: 'options' (the gear), 'patches', 'backgrounds' or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); openModal(dialog); },
+    // Settings, Options at one option's row (Help, Missing a player), with the focus; before the game runs it has no row.
+    openOption(id) {
+      this.open('options');
+      const pick = document.getElementById(`opt-${id}`);
+      pick?.scrollIntoView({ block: 'center' });
+      pick?.focus({ preventScroll: true });
+    },
     // Settings, Options at the Colours row (Help, Colours): the choice in view with the focus, or, while the colours
     // are someone else's early access, the access line (its first link, else the line itself).
     openColours() {

@@ -5,7 +5,7 @@
 // The server imports the pure parts (KEPT_OPTIONS, cleanOptions): no i18n, no DOM here.
 
 // The rows of Settings, Options (settings.js GROUPS) that follow the player. Display mode stays with the device (a phone
-// may want Classic, a laptop Widescreen), as do Remember window and Save folder (not on the page).
+// may want Classic, a laptop Widescreen), so does Load every player (a far larger game than a phone may bear), as do Remember window and Save folder (not on the page).
 export const KEPT_OPTIONS = ['sharp_picture', 'sound', 'attribute_colours', 'condition_colours', 'foreign_colours',
   'match_columns', 'attribute_groups', 'space_to_continue', 'shortcuts', 'clickable_names', 'squad_views',
   'full_player_search', 'faster_days', 'save_backups', 'changing_rules', 'squad_numbers_99', 'uncapped_attributes',

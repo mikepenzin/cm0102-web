@@ -17,7 +17,7 @@ export const FEATURES = [
   ['create-player', 'Create player', ['editor-tab-ownplayer']],
   ['season-review', 'Season review', ['editor-review']],
   ['account', 'Account', ['account-open', 'help-account']],
-  ['settings', 'Settings', ['settings-open', 'help-settings']],
+  ['settings', 'Settings', ['settings-open', 'help-settings', 'help-everyone']],
   ['patches', 'Patches', ['settings-tab-patches']],
   ['backgrounds', 'Backgrounds', ['settings-tab-backgrounds']],
   ['help', 'Help', ['help-open']],

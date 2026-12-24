@@ -64,6 +64,26 @@ try {
   const game = await p.textContent('#settings-game');
   check('the game\'s options, in the game box\'s groups and words', /Screen/.test(game) && /Squads/.test(game) && /Squad numbers 1 to 99/.test(game)
     && /Faster holidays/.test(game) && !/Attributes above 20/.test(game) && !/School: wonderkids only/.test(game), game.slice(0, 300));
+  // Load every player: the game's own rule, for everyone; a player who misses one finds it from Help.
+  const everyone = '#settings-game select[data-option="load_all_players"]';
+  check('Load every player: a rule of a new game, off, open to everyone', await p.locator(everyone).count() === 1 && await p.$eval(everyone, (s) => s.value) === 'off'
+    && /Rules of a new game ?Load every player OnOff ?Also those of the countries you don't choose/.test(game.replace(/\s+/g, ' ')), game.replace(/\s+/g, ' ').slice(-400));
+  await p.click('#account-close');
+  await p.click('#help-open');
+  const missing = await p.textContent('#help');
+  check('Help: Missing a player? says why and where', /Missing a player\?/.test(missing) && /set Database to Maximum before you start a new game\. For every player of the database, turn on Load every player in Settings/.test(missing.replace(/\s+/g, ' ')));
+  if (await p.locator('#help-everyone').count()) {
+    await shot(p, 'missing-help', '#help-everyone');
+    await p.click('#help-everyone');
+    check('Help: its Open Settings goes to the row, with the focus', await p.evaluate(() => document.activeElement?.dataset?.option) === 'load_all_players' && await p.locator('#help[open]').count() === 0);
+    await p.selectOption(everyone, 'on');
+    await p.waitForTimeout(300);
+    const now = (await p.textContent('#settings-game')).replace(/\s+/g, ' ');
+    check('Load every player: On goes to the engine, the note still says that a new game takes it, and it stays with this device',
+      JSON.stringify(await p.evaluate(() => window.__optionCalls.splice(0))) === JSON.stringify([['load_all_players', 'on']]) && !/next waits for you/.test(now) && /a new game takes it and keeps it/.test(now)
+      && !/load_all/.test(await p.evaluate(() => localStorage.getItem('cm0102-game-options') ?? '')), now.slice(-300));
+    await p.evaluate(() => { window.__options.load_all_players = 'off'; });
+  } else await p.click('#settings-open');
   await p.click('#settings-tab-patches');
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
   const patches = await p.textContent('#settings-patches');
