@@ -56,6 +56,25 @@ void testrun_save_in(int days)
     first_day = game_day();
 }
 
+/* The game saved as `name` in the save folder of the game: the result of the original's save. */
+uint32_t testrun_save(const char *name)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s%s", (const char *)(g_mem + rd32(g_mem, GAME_OPTIONS) + 0xf), name);
+    uint32_t args[2] = {rt_alloc_str(path), 0x16};
+    leagues_run_map(name);
+    uint32_t r = rt_callback(SAVE_GAME, 2, args);
+    leagues_run_map(NULL);
+    return r;
+}
+
+void testrun_end(void)
+{
+    if (rt_on_fatal) rt_on_fatal();
+    SDL_Quit();
+    exit(0);
+}
+
 void o_005cde40(void);
 void progress_log_end(void);
 void fork_turn(void);              /* RECOMP_FORK, RECOMP_RESEED (fork.c) */
@@ -108,20 +127,15 @@ RT_WRAP(005cde40, human_turn)
         int today = game_day();
         if (first_day < 0) first_day = today;
         if (today - first_day >= save_after) {
-            char path[512];
-            uint32_t options = rd32(g_mem, GAME_OPTIONS);
-            snprintf(path, sizeof path, "%ssamesave.sav", (const char *)(g_mem + options + 0xf));
-            uint32_t args[2] = {rt_alloc_str(path), 0x16};
-            uint32_t r = rt_callback(SAVE_GAME, 2, args);
-            fprintf(stderr, "recomp: saved %s after %d game days (result %u)\n", path, today - first_day, r);
+            uint32_t r = testrun_save("samesave.sav");
+            fprintf(stderr, "recomp: saved samesave.sav after %d game days (result %u)\n", today - first_day, r);
             /* How far the heap reaches at that save (its top is where it stands now, not a high-water mark): the
              * layout checks of docs/web-port/memory-reserve.md read it. */
             fprintf(stderr, "recomp: heap top at the test save: %u MB above its base %#x\n",
                     (rt_heap_top() - RT_HEAP_BASE) >> 20, RT_HEAP_BASE);
             history_trim_screen_check();    /* RECOMP_TEST_CLUB_HISTORY=1 only (history_trim.c) */
-            if (rt_on_fatal) rt_on_fatal();
-            SDL_Quit();
-            exit(0);
+            leagues_run_raised();           /* RECOMP_SAVE_RAISED only (leagues_run.c) */
+            testrun_end();
         }
     }
     net_session_in_turn(1);        /* the page's save on leaving is taken only here (net_session.c, C154) */
@@ -138,6 +152,7 @@ RT_WRAP(00932e10, save_write)
 {
     if (save_after >= 0 && rd32(g_mem, cpu.esp) == rt_site_index_pad && rt_arg(1) == 0x1cc)
         memset(g_mem + rt_arg(0), 0, 0x1cc);
+    leagues_run_wrote();
     o_00932e10();
 }
 
@@ -148,8 +163,9 @@ void o_009326e0(void);
  * the file whole. Unused rows are heap bytes too: they get zeros. */
 RT_WRAP(009326e0, save_open)
 {
-    uint32_t write = rt_arg(2);
+    uint32_t name = rt_arg(1), write = rt_arg(2);
     o_009326e0();
+    if (!rt_unwinding && write) leagues_run_opened(cpu.eax, win_str(name));
     if (rt_unwinding || save_after < 0 || write != 1 || !cpu.eax) return;
     uint32_t count = rd32(g_mem, cpu.eax + 0x21), table = cpu.eax + 0x25;
     for (uint32_t row = 0; row < 1000; row++) {

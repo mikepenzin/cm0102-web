@@ -484,6 +484,19 @@ try {
     tables: [2001, 2002].flatMap((y) => LONG.map((_, k) => [y, 7, k, y === 2001 ? k + 1 : [2, 1, 3, 4, 5, 6, 7, 8][k], 46, 33 - k, 6, 7 + k, 134 - k, 100 + k, 105 - 3 * k])),
     matches: [8000, 352, 351].map((comp, k) => [comp, 0, 2 + k, 2, 1, 2002, 100 + 5 * k]),
     trophies: [[7, 2002, 0, 1], [8000, 2002, 0, 2], [352, 2002, 0, 1], [351, 2002, 0, 3], [351, 2003, 2, 0]] });
+  {
+    // A computer has the room: the columns of numbers stand apart, as they did before the window was an Angular screen.
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), { p: wide } = await pageWith(c, null);
+    await wide.evaluate((b) => window.Module.FS.writeFile('/user/Long.sav', new Uint8Array(b)), Array.from(longSave));
+    await wide.click('#saves-open');
+    await wide.click('#saves-list tr:has-text("Long.sav") button[data-review]');
+    await wide.click('#review [data-review-year="2001"]');
+    await wide.waitForSelector('#review .rv-table tr.me');
+    const cols = await wide.$$eval('#review .rv-table tr.me td', (all) => all.slice(2).map((x) => Math.round(x.getBoundingClientRect().width)));
+    check('a computer: each column of numbers in the league table is 36 px wide or more', cols.length === 7 && Math.min(...cols) >= 36, cols.join());
+    await shot(wide, 'table-computer');
+    await c.close();
+  }
   for (const width of [320, 375, 430]) {
     const c = await browser.newContext({ viewport: { width, height: 740 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
     const { p: tp, errors } = await pageWith(c, null);

@@ -181,12 +181,27 @@ static uint32_t loading_records[MAX_DEFS];   /* season_comps_record_of before th
 static int loading_known;                    /* loading_records is filled */
 static int objects_made;                     /* season_comps_before_comp_table has run for this game */
 
+/* Adding leagues to a career (docs/research/2026-12-23-add-leagues-stage2.md), only with RECOMP_ADD_LEAGUES=1, which no
+ * player's game sets: the league table entries of the nations that this load meets for the first time, that is with no
+ * saved file of any of their competitions. Their constructors have just made them as a new game's do, but the steps
+ * that a new game takes after the constructors are not a load's: the competitions of this module, and the second pass of the
+ * places (sizes_loaded in season_sizes.c). */
+static int added[ENTRY_COUNT], nadded;
+
+int season_comps_entry_added(int entry)
+{
+    for (int i = 0; i < nadded; i++)
+        if (added[i] == entry) return 1;
+    return 0;
+}
+
 static void reset(void)
 {
     memset(objects, 0, sizeof objects);
     memset(made_season, 0, sizeof made_season);
     loading_known = 0;
     objects_made = 0;
+    nadded = 0;
 }
 
 int season_comps_on(void)
@@ -636,17 +651,47 @@ uint32_t season_comps_record_of(const SeasonCompDef *d)
  * whose object's file came out of the save is made again here, before the original fills [0xadadfc] from the
  * entry arrays. The constructor reads its state from that file. Inference: the temp files are in the user
  * folder, as the game's own *.tmp files of a run are. */
+static int adding(void)
+{
+    const char *v = getenv("RECOMP_ADD_LEAGUES");
+    return v && !strcmp(v, "1");
+}
+
+int season_comps_first_made(uint32_t rec)
+{
+    return adding() && !objects_made && !season_change_is_creating() && !saved_in_user_folder(rec);
+}
+
+static void find_added(void)
+{
+    if (!adding()) return;
+    for (int e = 0; e < ENTRY_COUNT; e++) {
+        uint32_t at = ENTRIES + (uint32_t)e * ENTRY_SIZE, arr = rd32(g_mem, at + 0x10);
+        int32_t n = (int32_t)rd32(g_mem, at + 0xc), files = 0;
+        if (!rd32(g_mem, at) || !entry_in_game(e) || !arr || n <= 0) continue;
+        for (int32_t k = 0; k < n && k < 256; k++) {
+            uint32_t obj = rd32(g_mem, arr + 4u * (uint32_t)k);
+            files += obj && saved_in_user_folder(rd32(g_mem, obj + 4));
+        }
+        if (files) continue;
+        added[nadded++] = e;
+        fprintf(stderr, "recomp: add leagues: entry %d is new in this career, %d competitions\n", e, (int)n);
+    }
+}
+
 void season_comps_before_comp_table(void)
 {
     if (season_comps_on() && !season_change_is_creating()) {
         reset();
+        find_added();
         int year = (int16_t)rd16(g_mem, GAME_YEAR);
         for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
             const SeasonCompDef *d = def_at(i);
             if (!d || !entry_in_game(d->entry)) continue;
             uint32_t rec = season_comps_record(d->record);
             if (!rec) continue;
-            if (saved_in_user_folder(rec)) make(d, i, year, 1);
+            if (saved_in_user_folder(rec) || (season_comps_entry_added(d->entry) && season_comps_def_held(d, year) == 1))
+                make(d, i, year, 1);
             if (rt_unwinding) return;
         }
     }

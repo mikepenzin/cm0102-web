@@ -248,6 +248,13 @@ static int in_entry(int e, uint32_t obj)
     return 0;
 }
 
+int season_change_entry_of(uint32_t obj)
+{
+    for (int e = 0; e < ENTRY_COUNT; e++)
+        if (in_entry(e, obj)) return e;
+    return -1;
+}
+
 int season_change_add_comp(int entry, uint32_t obj)
 {
     if (entry < 0 || entry >= ENTRY_COUNT || !readable(obj) || in_entry(entry, obj)) return 0;
