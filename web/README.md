@@ -3682,7 +3682,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
 `fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
-  given log lines (`window.__fakeEnd`).
+  given log lines (`window.__fakeEnd`). As the Asyncify engine (`window.__asyncify`, which Firefox and every browser without JSPI
+  gets): a stop and an abort say "The game stopped", with Send to the developer and one report; Exit Game says "The game
+  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.

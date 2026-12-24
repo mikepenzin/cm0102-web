@@ -1,13 +1,14 @@
 # The browser's storage of the saves (web/vault.js) in Firefox's and Safari's engines: their IndexedDB is not Chromium's.
-# Only when the vault, the data sets' sync or their checks change, or by hand. WebKit on Linux is not an iPhone.
+# And how the page tells the end and a stop of the Asyncify engine, which these browsers get (end-check.mjs).
+# Only when the vault, the data sets' sync, that telling or their checks change, or by hand. WebKit on Linux is not an iPhone.
 name: Vault in Firefox and WebKit
 
 on:
   push:
     branches: [main, "claude/**"]
-    paths: ["web/vault.js", "web/datasets.js", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", ".github/workflows/vault-browsers.yml"]
+    paths: ["web/vault.js", "web/datasets.js", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", "web/test/end-check.mjs", "web/test/fake-emscripten.js", ".github/workflows/vault-browsers.yml"]
   pull_request:
-    paths: ["web/vault.js", "web/datasets.js", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", ".github/workflows/vault-browsers.yml"]
+    paths: ["web/vault.js", "web/datasets.js", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", "web/test/end-check.mjs", "web/test/fake-emscripten.js", ".github/workflows/vault-browsers.yml"]
   workflow_dispatch:
 
 permissions:
@@ -41,3 +42,8 @@ jobs:
       - name: The data sets' cloud sync over it
         if: ${{ !cancelled() }}
         run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/setsync-check.cjs
+      - name: The end of the game and a stop
+        if: ${{ !cancelled() }}
+        run: |
+          (cd web && npm ci)
+          NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/end-check.mjs

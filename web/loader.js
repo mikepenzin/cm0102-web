@@ -2145,6 +2145,7 @@ function vaultWanted() {
 class EngineLetGo extends Error {
   constructor() { super('the page let the engine go'); this.name = 'EngineLetGo'; }
 }
+let aborted = false;                                 // the engine stopped itself (onAbort): its box is there
 const engine = { letGo: false, wake: null, ended: Promise.resolve(), stoppable: false };
 const suspendingMade = new WeakMap();                // each WebAssembly.Suspending the engine makes -> its function
 function watchSuspending() {
@@ -2799,12 +2800,17 @@ function runEngine(files, info) {
       log(`page: main(${M.arguments.join(' ')})`);
       try {
         const quiet = (e) => e?.name === 'ExitStatus' || e?.name === 'EngineLetGo';   // an exit, or the page's own stop
-        const r = M.callMain(M.arguments);
+        let r = M.callMain(M.arguments);
+        // The Asyncify engine (Firefox, and every browser without JSPI): callMain comes back at the game's first sleep with
+        // no promise, and the game runs on in later calls. Emscripten answers an error there with onExit(0), as if the
+        // player had left the game, and gives the error itself only to Asyncify.whenDone's promise.
+        if (info.chosen.suspend === 'asyncify' && typeof M.Asyncify?.whenDone === 'function') r = M.Asyncify.whenDone();
         if (r && typeof r.then === 'function') {
           engine.ended = r.then(() => {}, () => {});
           r.catch((e) => {
-            if (quiet(e)) return;
+            if (quiet(e) || engine.letGo) return;            // let go: the page is leaving, and its exports are gone
             running = false;
+            if (aborted) return;                             // onAbort has told it
             if (e === undefined || e === null) {
               log(`page: the engine's run ended with ${e} and no error (no stack: the browser gave none)`);
               log(memoryNowLine({ module: window.Module ?? null }));     // Firefox: was memory high? (the log keeps only the last lines)
@@ -2827,9 +2833,11 @@ function runEngine(files, info) {
       // asks first), where an ordinary write would leave a file of the last moment for later.
       const stored = storeEverything();
       if (code === 0) {
+        if (stopped) return;                             // an error's box is there (onAbort): it stays
         status(() => t('Saving…'));
         overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Your saves go to this browser\'s storage…')}</p>`);
         stored.finally(() => {
+          if (stopped) return;                           // not the end: the Asyncify engine's error came right after (callMain)
           status(() => t('The game ended'));
           overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Reload the page to play again.')} ${savesLineHtml()}</p>`);
         });
@@ -2869,6 +2877,7 @@ function runEngine(files, info) {
     onAbort: (what) => {
       if (engine.letGo) return;
       running = false;
+      aborted = true;
       const told = what !== undefined && what !== null && String(what) !== '';
       log(`page: the engine stopped itself (abort)${told ? `: ${String(what)}` : ' without a message'}`);
       logStack(what?.stack ? what : new Error('abort'));
