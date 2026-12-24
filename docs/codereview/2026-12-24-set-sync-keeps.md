@@ -35,6 +35,10 @@ Date: 24 December 2026 (UTC). On top of claude/keep-last-save 58ad6290. `web/dat
 
 **Fix:** at that line take the mark out before going on: the tab that had v2 is closed.
 
+### Fix agent answer
+
+Fixed in f038e6da, another way than taking the mark out there: the mark now holds the times of the set's files, so a start tells what it has (see C501). A version that never got to the cloud, with none of its files here, leaves an ordinary set: the mark goes at the next start, and also when the next edit is made before the first sync. Two cases in `setsync-check.cjs` ("C299" and "the same, the next edit made with no connection"); both made the copy on d4561757.
+
 ## C500: the mark goes before the cloud's version is safe under its other name
 
 **Where:** `web/datasets.js`, `keepBoth`: `delete state.sets[name].unstored` right after `down(name, other)`.
@@ -46,6 +50,10 @@ Date: 24 December 2026 (UTC). On top of claude/keep-last-save 58ad6290. `web/dat
 **Severity:** P3: rare, but it is the loss that this branch is there to stop. **How sure:** certain.
 
 **Fix:** take the mark out only once the copy is stored here (`setStored(other)`) or is in the cloud.
+
+### Fix agent answer
+
+Fixed in f038e6da. `keepBoth` goes on to the set here only when the cloud's version is safe under its other name: stored here, or up there. Else nothing changes, and the next sync does it again, with no second copy (one with the same bytes is used again). That covers a second way to the same loss: the copy found no room here and none of the 5 places in the cloud, and the set here still went over the cloud's. Also new: it goes up over the very version that was kept, not over whatever the cloud has by then, so a third version that comes meanwhile is a conflict and stays. Cases: "C500", "no room for the copy here nor in the cloud", "a third version comes to the cloud meanwhile"; all three lost a version on d4561757.
 
 ## C501: with another device's clock ahead, an edit here is replaced by the cloud's version
 
@@ -59,6 +67,10 @@ Date: 24 December 2026 (UTC). On top of claude/keep-last-save 58ad6290. `web/dat
 
 **Fix:** write the size and time of the version that was here into the mark, as `older` does for the saves. Then only that version, or a set whose newest file has the time `unstored`, is replaced; any other is kept beside the cloud's.
 
+### Fix agent answer
+
+Fixed in f038e6da. The mark holds, for each file, the time the storage had and the times of the versions that were not stored (`lookOf`), and no two clocks are compared any more. Any file with another time is the player's edit, and both are kept. Case "C501" (the other clock an hour ahead); on d4561757 the edit was lost. Unit test: `lookOf` in `datasets.test.js`. It also ends the copy too many that you accepted (stored later, edited before the first sync): a set that was stored after all is an ordinary one.
+
 ## C502: a data set changed on two devices: the later one goes over the other, with no copy (older than this branch, live too)
 
 **Where:** `web/account.js` `planSync`: `if (l.mtime > (c.saved ?? 0)) jobs.push({ do: 'up', …, over: true …})`; `web/datasets.js` `once` does not look at `over`.
@@ -70,6 +82,12 @@ Date: 24 December 2026 (UTC). On top of claude/keep-last-save 58ad6290. `web/dat
 **Severity:** P2: the work on a data set can be lost without a word, with no full disk needed. **How sure:** certain.
 
 **Fix:** in `once`, a job with `over` becomes `both`. It can go in this branch or one of its own; the live site has it too.
+
+### Fix agent answer
+
+Fixed in f038e6da, on this branch as the orchestrator asked. A job with `over` becomes `both`, so both are kept whichever is the later, and the message comes. The same content on both sides, byte for byte, makes no copy and no message, also at a device's first sync. Cases: "C502" (each side the later), "cut before the one here went up", "the first sync of a device that has another version", "the same content on both devices"; four of these five fail on d4561757 (the cloud's as the later one was right already).
+
+What changes for the player: such a set takes one more of the 5 places in the cloud, and with the cloud full the copy stays in this browser only. One more thing in the same commit: a kept copy that has not gone up yet no longer shows as "in the cloud".
 
 ## What can a player no longer see or do after it?
 
