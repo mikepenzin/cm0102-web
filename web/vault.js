@@ -32,6 +32,7 @@
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
+import { whyNot } from './notkept.js';
 import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
 
 export const VAULT_DB = 'cm0102-vault';
@@ -279,6 +280,19 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       await dropParts(id).catch(() => {});
       throw e;
     } finally { writing.delete(id); }
+  }
+
+  // After a file did not go in, with an error that does not say why: whether that can be for room. Yes when the storage takes a
+  // small record without a Blob (it works), or refuses that for room too. Room itself is never tried with large records: a disk
+  // filled to its last bytes makes Chromium's next small write fail, and Chromium then starts an empty storage, without any
+  // save (24 December 2026, test/smalldisk-check.cjs).
+  async function canBeRoom() {
+    const id = newPartsId();
+    writing.add(id);
+    try { await put(partKey(id, 0), { part: true }); return true; } catch (e) { return whyNot(e) === 'full'; } finally {
+      await dropParts(id).catch(() => {});
+      writing.delete(id);
+    }
   }
 
   // The parts that no record names go: of a version replaced, of a file removed, of one that did not fit.
@@ -941,7 +955,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     stop,
     set active(on) { active = Boolean(on); },
     open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
-    openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget, retry,
+    openForGame, readForGame, settle, adopt, adoptStream, canBeRoom, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
     held: () => [...managed].filter((n) => n.vault === 'in').length,

@@ -328,14 +328,28 @@ before the tab is left; once it is stored the page says so. With Cloud Saves the
 memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
-the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). A save
+the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
+after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
+the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
+blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
+`UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
+small record (the vault's `canBeRoom`). There is no try with a file of
+its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then started an empty
+storage, without any save. The download itself can meet that too, by chance, and with 0 bytes left it is certain
+(Chromium's own, on the page before this as well). A save
 played on from the older one (no connection at the start) is kept beside the cloud's, as "… (other device)" (C295). A save
 that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
 after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab is hidden: at every round, a full disk was written about 45 GB an hour
 (C296). Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
-and WebKit in `.github/workflows/vault-browsers.yml`.
+and WebKit in `.github/workflows/vault-browsers.yml`; on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
+root or sudo; not in CI).
+
+**A save that Squad Hub is writing is waited for (`editor.js` writeSave, `saves.js` whileWritten, writtenNow).** A big one takes
+seconds, also after Squad Hub is closed. Opening it again, and Play and Delete in Saved games, wait and say "Writing the game
+file…"; the end of the write changes nothing of another save opened meanwhile. The game's own Restore Saved Game does not
+wait: until then it reads the version before, whole.
 
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
 transaction commits, and the commit can still fail: a full disk, or the room the browser gives the site
@@ -2884,7 +2898,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
 `fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
-  given log lines (`window.__fakeEnd`).
+  given log lines (`window.__fakeEnd`). As the Asyncify engine (`window.__asyncify`, which Firefox and every browser without JSPI
+  gets): a stop and an abort say "The game stopped", with Send to the developer and one report; Exit Game says "The game
+  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.

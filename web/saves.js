@@ -13,6 +13,7 @@ import { sortUpload } from './upload.js';
 import { TACTICS_DIR, listTactics, tacticName } from './tactics.js';
 import { KINDS, listUserFiles, userFileName } from './userfiles.js';
 import { isAway } from './vault.js';
+import { whyNot } from './notkept.js';
 import { plainName, plainSave } from './pcsave.js';
 
 export const SAVE_DIR = '/user';
@@ -428,8 +429,25 @@ export async function storedFirst(FS, path) {
   return (await vaultRef.older?.(path).catch(() => null)) ?? null;
 }
 
+// The files that Squad Hub is writing (editor.js), by path: a big save takes seconds, and until then a reader gets the version
+// from before the change. writtenNow(path): a promise of the write's end (it never fails), or null when none is on.
+const beingWritten = new Map();
+export const writtenNow = (path) => beingWritten.get(path) ?? null;
+export function whileWritten(path, work) {
+  const done = work(), end = done.catch(() => {}).then(() => { beingWritten.delete(path); });
+  beingWritten.set(path, end);
+  return done;
+}
 // Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
 export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
+// Whether the browser's storage had no room for a file, after it refused it with err. again: it was the second time in a row. An
+// error that names room is enough, and so is what Chromium says of a Blob on a full disk. One that names nothing (Safari's,
+// notkept.js) counts the second time, in a storage that works otherwise. No second time for Chromium's: each write more on a disk
+// that is full to the last KB can cost its whole storage (test/smalldisk-check.cjs: 14 of 112 runs with it, 10 of 140 without).
+export async function outOfRoom(err, again) {
+  if (whyNot(err) === 'full' || /Failed to write blobs \(IOError\)/.test(err?.message)) return true;
+  return Boolean(again && vaultRef?.active && await vaultRef.canBeRoom?.().catch(() => false));
+}
 // A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
 export async function dropSave(FS, path) {
   FS.unlink(path);
@@ -699,6 +717,24 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     allLabel();
     b.disabled = false;
   };
+  // Play and Delete of a save that Squad Hub is still writing: once it is written. false: Saved games was closed meanwhile, also
+  // when it is open again (opening counts them). One press at a time: another during the wait does nothing.
+  let opening = 0, waitsIn = -1;
+  dialog.addEventListener('close', () => { opening++; });
+  const afterWrite = async (path) => {
+    const end = writtenNow(path), mine = opening;
+    if (!end) return true;
+    if (waitsIn === mine) return false;
+    waitsIn = mine;
+    say({ key: 'Writing the game file…' });
+    await end;
+    if (waitsIn === mine) {
+      waitsIn = -1;
+      if (said?.m?.key === 'Writing the game file…') say('');
+    }
+    if (dialog.open) render();
+    return dialog.open && mine === opening;
+  };
   list.addEventListener('click', async (e) => {
     const gone = e.target.closest('button[data-forget]');
     if (gone) {
@@ -732,7 +768,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     const pl = e.target.closest('button[data-play]');
     if (pl && play) {
       const f = shown.saves[Number(pl.dataset.play)];
-      if (f && play.play(f.name)) dialog.close();
+      if (f && await afterWrite(f.path) && play.play(f.name)) dialog.close();
       return;
     }
     const rv = e.target.closest('button[data-review]');
@@ -779,7 +815,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     }
     const d = e.target.closest('button[data-delete]');
     if (d) {
-      const backup = d.dataset.delete === 'backup', f = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
+      const backup = d.dataset.delete === 'backup', row = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
+      const waits = Boolean(writtenNow(row.path));
+      if (!await afterWrite(row.path)) return;
+      const f = (waits && listSaves(FS).saves.find((x) => x.path === row.path)) || row;   // as it is written now
       const inCloud = !backup && cloud()?.status(f.name, f) === 'cloud';
       if (inCloud && cloud().paused) { pausedSay(f.name, true); return; }
       // A save goes with its older copies: nothing else would ever use them.
@@ -811,10 +850,12 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     try { await download(FS, f); say({ key: 'Downloaded {name}.', vars: { name: f.name } }); log(`page: downloaded the save ${f.name}`); }
     catch (err) { say({ key: '{name} could not be read: {why}', vars: { name: f.name, why: errText(err) } }, true); }
   });
+  let storing = null;                                      // the file that is being stored now, as a text
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
-  input.onchange = async () => {
+  const takeNow = async (files) => {
     const done = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
-    for (const file of input.files) {
+    for (const file of files) {
+      storing = { key: 'Storing {name} ({size})…', vars: { name: file.name, size: mb(file.size) } };
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
       notes.push(...sorted.notes.map((n, i) => sorted.noteKeys?.[i] ?? { key: n }));
@@ -827,7 +868,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         const taken = new Set(listSaves(FS).saves.map((f) => f.name.toLowerCase()));
         const name = saveName(one.name, taken);
         const label = one.name === file.name ? file.name : { key: '{name} (in {zip})', vars: { name: one.name, zip: file.name } };
-        if (one.size > 50 << 20) say({ key: 'Storing {name} ({size})…', vars: { name: label, size: mb(one.size) } });
+        storing = { key: 'Storing {name} ({size})…', vars: { name: label, size: mb(one.size) } };
+        if (one.size > 50 << 20) say(storing);
         let why;
         try { why = await storeUploadedSave(FS, name, one, { log }); } catch (err) {
           if (err?.name === 'QuotaExceededError') await noteRoom();
@@ -866,7 +908,6 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const parts = KINDS.filter((k) => restored[k.tab]).map((k) => `${restored[k.tab]} ${k.noun[restored[k.tab] === 1 ? 0 : 1]}`);
       if (parts.length) log(`zip import: ${parts.join(', ')} restored`);
     }
-    input.value = '';
     if (done.length || tacticsDone.length || trainingDone.length || searchesDone.length) sync();
     render();
     if (tacticsDone.length) document.dispatchEvent(new CustomEvent('cm-tactics-changed'));   // tactics.js: the list, the cloud
@@ -881,6 +922,15 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       other: '{names} are searches: they are under Searches now.', n: searchesDone.length, vars: { names: searchesDone.join(', ') } } : null,
     ...notes, ...refused],
     refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
+  };
+  // One after the other (Upload pressed twice): a name is free until its save is stored, so two at once took the same one,
+  // and one save replaced the other. The later one says which it waits for (storing).
+  let taking = Promise.resolve();
+  input.onchange = async () => {
+    const files = [...input.files];
+    if (storing) say(storing);
+    await (taking = taking.catch(() => {}).then(() => takeNow(files)).finally(() => { storing = null; }));
+    input.value = '';
   };
   // Another language: what is shown again in it.
   onLanguage(() => {
