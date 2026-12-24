@@ -1,13 +1,12 @@
-# Adding leagues, stage 2, the design and its prototype: claude/add-leagues-stage2 e4de0d6a
+# Adding leagues, stage 2, the design and its prototype: claude/add-leagues-stage2 6802c3ff
 
-Reviewed 23 December 2026: 7ba16908 read and run, then its follow-up e4de0d6a (the dates in `web/addleagues.js`).
+First look 23 December 2026 (7ba16908, e4de0d6a); second look 24 December 2026 at 6802c3ff, against origin/main 0f50c8fd.
 
-**Verdict: not ready. C429 to C434 are open.** Steps 1 and 2 of stage 3 (engine option, memory and time) do not depend on
-them; steps 3 and 4 (the code in the page, the page) should wait. The follow-up e4de0d6a itself: no finding.
+**Verdict of the second look: not ready. C429 to C434 are Fixed. C443, C444 and C445 are new and open**; each looks small to fix. Nothing of this is
+on the site and the career itself is only read, so no player can be hurt by them today.
 
-The approach holds: two careers of mine took leagues and played on. But of five careers of mine that had been played for
-some months to two years, the builder stopped on four, and the fifth gave a save that the author's own `check_people.py`
-refuses, with wrong names in it that no check sees.
+The new way of finding the numbers holds. Seven additions of mine, none like the author's runs, have played on for 60 days without an error
+box, and two of them for 430 and 500 days, through a summer. The new findings are elsewhere: past winners, the month of August, and players on loan.
 
 ## Findings
 
@@ -44,6 +43,21 @@ numbers that neither way moves. In 15 careers each column it listed was looked a
 number), and now it lists none.
 Tests: `national_ids_test.py`. Not proven: 143 calls that no career of mine reached are marked from their code only.
 
+**Fixed.** I took every call to 0x945ce6 and 0x932e10 out of the program's code myself: 715 addresses, the same 715 as the table.
+Of the 143 calls that no career reached I read those where a team seemed most possible: friendlies, cup and league rounds, league stage dates, the
+World Cup's columns, held bans, fines, knocks, ban appeals, notes, free transfers, part exchange, the counts of the Swedish, Finnish and UEFA classes. Each
+is what the table says, but one. The rest I did not read.
+
+The one: 0x7e7cba is not "booking points of a competition". It is the list of bans that start later (0x7e7d50 hands them out). Each row of 0x70
+bytes holds a copy of a match, with two club ids at +0x2c and +0x30 (the load turns them into clubs at 0x7e7a9e to 0x7e7b0b). The rows are made by the
+card rules of single nations (0x7dbcf0 for Belgium and its like); those of international matches (0x7df1c0) and European cups (0x7dd450) ban at once. So the ids are
+clubs of the league, which do not move, and no harm follows. Three of my careers have rows there after 60 days, 15 in all, all with two
+clubs of one country. Please correct the line in `save_sites.txt`.
+
+`--left` on three careers of mine lists 46 columns, not none. I looked at the values: a constant (0x0A15 and its like in tactics, 2560 and 2816 in
+transfers and staff), a match's running number (`club records.dat` +65), old memory in the national rows of `man_conf.dat`. No team, and no name in
+`COUNTED` that I would change. So a line there is a reason to look, not a fault.
+
 ### C430: the kept qualifying results are looked for by their shape, and the wrong place is found
 
 `national_ids.kept_results` takes the first place where a count is followed by that many rows with two national numbers. A
@@ -69,6 +83,8 @@ national numbers compared after the load, no fault. The same three with 12, 11 a
 read a headline "ERROR: No league fate yet for UEFA Cup"; an unchanged career has it too (0x48ca7d), it is reported apart.
 Test: a row of the same shape under another call is not touched.
 
+**Fixed.** Nothing is searched for any more. Eight additions compared after the load, 7,769 to 15,182 national numbers each: no fault.
+
 ### C431: a career with Spain can stop the reader
 
 `Spanish Lower Division_98.tmp` (11,621 bytes) is not built like the other competition parts, and `comp_stats` reads counts
@@ -80,6 +96,8 @@ the stop.
 ### Fix agent answer (C431, head 6802c3ff)
 
 `comp_stats` is gone too; the part is read by its calls like any other. The careers above have Spain.
+
+**Fixed.** Careers with Spain (August 2006, January 2003) are read, built and played.
 
 ### C432: people are matched by name only, so players go missing and a good career is refused
 
@@ -103,6 +121,9 @@ has in each game, with the nation. Each person is taken once, and both the count
 Tests: Stephen Hughes against his two namesakes, two namesakes in another order, a date drawn again, nobody twice.
 Also found here: a donor's players on loan at a club took places that the count did not know (Rangers in 2025); counted now.
 
+**Fixed.** England at 8 August 2001 with Scotland: every one of 2,319 people of Scottish clubs is there, nobody twice. In January 2003 with five
+nations 242 names are short of 27,263, in August 2006 with six 49 of 32,990: exactly the people the builder names as "left out, no place".
+
 ### C433: only data with 213 nations works, and the design does not say so
 
 426 and 110 × 213 are fixed in the builder and in every check. The site's data sets of 2012 (214 nations), 2014 (215), 2017
@@ -120,6 +141,8 @@ These runs found something new: **whether a nation can be added depends on the s
 France, Belgium and Argentina in some. So a career was made for each start year from 2001 to 2025, 17 nations added to an England career and England to a Holland one, at 20 September, and the page allows
 only the pairs that came out clean (`PROVEN` in `web/addleagues.js`, the table in the design, "Nations"), with Argentina only to 2003 (after that the next Copa Libertadores can fail). Everything else is refused at once.
 
+**Fixed.** Careers on the data of 2012, 2022, 2025 and 2026, each started in another year than the data's, are built and pass the checks.
+
 ### C434: a career with two managers stops at the load, and is not in the list of refused ones
 
 All 16 manager rows move, but only the last one's number is changed outside `club.dat`, and `fog.dat` has a block for each
@@ -133,7 +156,64 @@ Refused before any work, each with its line (`careerAgainst` in `web/addleagues.
 without a club (so a resigned one too), a manager with a national team, a nation already in, a date from `dateAgainst`, a season that no run has
 proven, more than 15 nations. A resigned manager was not played: the refusal reads the manager's club (+0x39), and careers of mine whose manager had lost the club were refused by it.
 
-## The questions asked
+**Fixed.** My career with two managers and one whose manager had resigned are refused at once, each with its own line.
+
+### C443: the second game's last past winners are in another file, and the builder does not read it
+
+A new game's save writes the end of the clubs' list of past winners into `nation_comp_history.dat` (the author's own note in
+`2026-12-23-add-leagues-tool.md`, "A save puts the last club rows ..."). `add.mjs` takes the donor's winners from `club_comp_history.dat` only. The
+list is in the order of the competitions' numbers, so what is lost is the last cups of the nations that were added.
+
+| Added to an England career | Data | What is lost |
+| --- | --- | --- |
+| Spain, 13 December 2005 | 2005 | all 67 winners of the Spanish cup: **error box at the load**, spa_super.cpp 203 (0x858c8d; 0x858b48 asks for the last winner) |
+| Spain with Holland, Croatia and Portugal, the same career | 2005 | the same box |
+| Scotland, 8 August 2001 | the original's | all 55 winners of the Scottish League Cup, 1947 to 2001. The save loads and **no check says a word** |
+
+From donors alone: with the data of 2005 the Spanish cup is lost for each start I made (2003 to 2007 and 2009) when no nation with a
+later cup comes with it, so Spain cannot be added there, while `PROVEN` says it can. With the original's data and those of 2003 and 2005 the
+Scottish League Cup, or part of the Spanish, Portuguese and English cups (the Football League Trophy, the older Community
+Shields) is lost. With the data of 2006 and later nothing was lost in the donors I made. Portugal in 2005 loses 68 of 81.
+
+Tried: with the donor's two files read together the same career of December 2005 loads with Spain, the 67 winners are there, and the checks
+pass. Please do the same in the page's code, and add a check that the new save holds every past winner of the donor's nations whose
+club the career has. Sure.
+
+### C444: in August every England career is refused, because a check takes a club that is not yet registered for a fault
+
+`check_people.py` wants 14 registered players at each club of a played nation that is in a European cup "once the season's registration
+is done", and it takes the registration as done when any club of that cup has 11. The qualifying clubs register weeks before the
+clubs that go straight to the groups. In between, Arsenal has 0 registered players in the untouched career, and that is right.
+
+The check fails on careers of mine that nothing was added to: 13 August 2001, 19 August 2010, 21 August 2003, 23 August 2001, 25 August 2005, 21 and 28 August
+2007. It passes on 24 and 30 July 2001 and on 4 September 2007. England careers of 8 August 2001 (Scotland added) and 19 August 2006 (six nations) are refused after all the
+work, and by the design ("the player's own save is checked first") before it, as damaged. The second one, played on past the
+check: 60 days, through the registration, no box, 14 or more players at the clubs concerned. So the save is good and the check is wrong.
+
+For the player: for about four weeks of each season, at its start, "This career cannot take these leagues". Compare with the career itself (a club that
+had 0 before may have 0 after), or ask only clubs whose cup match is next. The same rule in `savio.cups_with_squads` registers newcomers at
+those clubs too early; that did no harm in the 60 days. Sure of the check; the first and last day are between the dates above.
+
+### C445: a player whom a club of an added nation has out on loan is in nobody's squad when he comes back
+
+In the career such a player stands in two clubs' lists: the club he plays for and the club that owns him. `add_people.py` lines 121 to 133 write the lists of the
+added nations' clubs new from the donor, and then put back only the career's people whose club (+0x39) is that club. A man out on loan has the other club there, so his
+own club loses him. The loan ends on its day, the game gives him his club back (+0x39), and he is in no list.
+
+Players who lose their own club's list: 36 of 288 on loan in the career of December 2005 (Milan 8, Juventus 5), 20 in December 2014, 14 in March 2010 (Juventus 4, Celtic 3), 8 in May 2020 (Paris
+Saint-Germain 3), 12 with Spain in December 2005 (Barcelona 3). None in the additions of August 2001, January 2003 and August 2006. The second addition of May 2010 loses no more, and nine players of the first are without a list at its end.
+
+Seen in play, the career of 17 May 2020: on 16 July 2020 seven players belong to Paris Saint-Germain, Wolfsburg, Monaco or Galatasaray and are in no club's list; on 21 July 2021 the same seven still
+are. The same career without the leagues, played over the same days, has none (`check_people.py`: ok). `check_people.py` names them ("a player of club ..., not in its list"), but only after the loan has ended, so the
+builder's own check at the load passes.
+
+For the player: such a man is under contract at his club and never in its squad, for good. From the code: the function that takes a man out of a club (0x53c190) gives up when he is not in the
+list, before it clears his club. I did not follow what a sale of him does.
+
+Tried: before the lists are written, take from the career's own list each player of the career who has another club at +0x39, and put him back with the
+others. The same career then keeps all 8, the checks pass, and after 60 days no player is without a list. Please also add the check at the load: each player on two lists in the career is on two in the new save. Sure.
+
+## The questions asked (first look)
 
 - **Is a place missing from the table?** Yes, C429, and C430 for one that is in it.
 - **Would the page's checks notice?** Not C429. The others end in a stop, but only after the donor and both saves are made.
@@ -147,7 +227,32 @@ proven, more than 15 nations. A resigned manager was not played: the refusal rea
   without the seasons' rules table, so they had the wrong divisions, and is running them all again. Apart from that, the runs named cover
   September 2003 for each nation, spring for six nations in March 2004 only, and October to December mostly by loads.
 
-## What was run
+## What was run at the second look
+
+The builder with all its checks, native engine of claude/add-leagues-stage3 51c4f988 (it has the map), careers of mine made for this with changing rules:
+
+| Career | Data, start | Added | Checks | Played |
+| --- | --- | --- | --- | --- |
+| 12 March 2010 | 2022, 2009 | Italy, Scotland, Greece, Turkey, Belgium, Poland | C445 | 60 days, then 500 from the start |
+| 11 May 2010, the save above after those days: a second addition | 2022, 2009 | Holland, Denmark | C445 from the first addition | 60 days |
+| 17 May 2020 | 2012, 2019 | France, Germany, Greece, Turkey, Croatia, Wales | C445 | 60 days, then 430 from the start |
+| 13 January 2003 | the original's, 2001 | Argentina, Italy, Spain, France, Northern Ireland | clean | 60 days |
+| 19 August 2006 | 2026, 2005 | Spain, Italy, France, Belgium, Turkey, Australia | C444 only | 60 days |
+| 19 December 2014 | 2025, 2014 | Belgium, Holland, Denmark, Portugal, Germany | C445 | 60 days |
+| 13 December 2005 | 2005, 2005 | Holland, Croatia, Portugal, Italy, Germany, Greece | C445 | 60 days |
+| the same | 2005, 2005 | Spain, alone and with others | C443 | no |
+| 8 August 2001 | the original's | Scotland | C443, C444 | no |
+
+"C445" there means that the prototype's checks were clean and my own look at the squads was not. The two long runs used quick results. They end on 21 July 2021 and 22 July
+2011: no error box, the lists kept in files whole (`check_lists.py`), and in `check_people.py` only the players of C445.
+
+`PROVEN` compared with the design's table by a script: the same, but for Argentina from 2004, as the design says. 25 page tests and
+the three Python tests pass.
+
+Not tested: a person playing; changing rules off (only refused); the browser; the unreached calls not named under C429. What can a player no longer
+see or do: nothing, no page loads this.
+
+## What was run at the first look
 
 Native engine, my own test careers, a private build that raises club or person numbers before a save. The donors for the 2001 data
 were made with the seasons' rules table, and no log of a new save has a FAULT line.
@@ -160,7 +265,7 @@ were made with the seasons' rules table, and no log of a new save has a FAULT li
 - e4de0d6a: the 15 tests of `addleagues.test.js` pass. No page loads the module, so no player loses a nation by the
   stricter dates.
 
-## Not tested
+## Not tested at the first look
 
 A resigned manager; an own club; a manager of a national team; changing rules off; more than 60 days after the adding; the
 browser. No CI checks showed on this head.
