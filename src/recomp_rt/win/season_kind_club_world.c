@@ -32,6 +32,7 @@
  * first edition loop of its constructor (0x92919c..0x9291bd) keeps an even year in a season game
  * (rt_club_world_annual, 0x9291b0). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_club_chain_game.h"
 #include "season_change.h"
@@ -472,7 +473,7 @@ static int edition_host(int edition)
     uint32_t nations = rd32(g_mem, NATIONS);
     int count = (int32_t)rd32(g_mem, NATION_COUNT);
     for (int id = 0; in_game(nations) && id < count && id < 10000; id++) {
-        const char *name = win_str(nations + (uint32_t)id * NATION_SIZE + 4u);
+        const char *name = season_english(nations + (uint32_t)id * NATION_SIZE + 4u);
         if (strlen(name) == n && !strncmp(name, p, n)) return id;
     }
     fprintf(stderr, "recomp: club world %d: no nation %.*s in the data, so the drawn host stays\n", edition, (int)n, p);

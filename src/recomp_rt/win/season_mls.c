@@ -19,6 +19,7 @@
  *   with fewer clubs (the original splits group 0x47b 2 and 2).
  * The base game holds only the 12 known clubs, so it never reaches the new path. */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_calendar_move.h"
 #include "season_change.h"
@@ -220,8 +221,8 @@ uint32_t rt_mls_round_flags(uint32_t flags)
  * (season_closed.h). */
 static const char *club_real_name(uint32_t club)
 {
-    const char *name = win_str(club + CLUB_NAME);
-    if (season_changing_rules()) name = season_closed_real_name("usa_mls", name, win_str(club + CLOSED_SHORT));
+    const char *name = season_english(club + CLUB_NAME);
+    if (season_changing_rules()) name = season_closed_real_name("usa_mls", name, season_english(club + CLOSED_SHORT));
     return name;
 }
 
@@ -682,7 +683,7 @@ static int make_season(uint32_t obj)
                 (int16_t)rd16(g_mem, last));
         for (int i = 0; i < n; i++)
             fprintf(stderr, "recomp: mls: %d: division %s: %.40s\n", year, season_mls_division_name(plan.conf[i]),
-                    win_str(clubs[i] + CLUB_NAME));
+                    season_english(clubs[i] + CLUB_NAME));
         return 1;
     }
     /* The conference tables. */
@@ -1173,7 +1174,7 @@ static int round_winners(uint32_t obj, const MlsPlayoff *p, const Brackets *left
         bad++;
         if (log)
             fprintf(stderr, "recomp: mls: stage %d, %s tie %d: %d clubs go on (%.30s, %.30s)\n", index,
-                    c ? "West" : "East", k, won, win_str(a + CLUB_NAME), win_str(b + CLUB_NAME));
+                    c ? "West" : "East", k, won, season_english(a + CLUB_NAME), season_english(b + CLUB_NAME));
     }
     out->n[c] = n2;
     for (int i = 0; i < n2; i++) out->club[c][i] = next[i];
@@ -1324,8 +1325,8 @@ static int build_series_game(uint32_t obj, const MlsPlayoff *p, int index, int f
                          p->points ? (decides ? LEVEL_GOLDEN : LEVEL_DRAW) : LEVEL_PENS);
     fprintf(stderr, "recomp: mls: %d: series round to %d a conference, game %d: %d matches\n", year, t, g + 1, k / 2);
     for (int i = 0; i + 1 < k; i += 2)
-        fprintf(stderr, "recomp: mls: %d: game %d: %.30s v %.30s\n", year, g + 1, win_str(list[i] + CLUB_NAME),
-                win_str(list[i + 1] + CLUB_NAME));
+        fprintf(stderr, "recomp: mls: %d: game %d: %.30s v %.30s\n", year, g + 1, season_english(list[i] + CLUB_NAME),
+                season_english(list[i + 1] + CLUB_NAME));
     return ok;
 }
 
@@ -1342,11 +1343,11 @@ static int build_playoff(uint32_t obj, int index)
         division_winners(obj, win);
         for (int d = 0; d < MLS_MAX_GROUPS; d++)
             fprintf(stderr, "recomp: mls: %d: %s Division winner %.40s (Division Series %d points, one table %d)\n",
-                    year, season_mls_division_name(d), win[d] ? win_str(win[d] + CLUB_NAME) : "none",
+                    year, season_mls_division_name(d), win[d] ? season_english(win[d] + CLUB_NAME) : "none",
                     table_points(stage_at(obj, 0), win[d]), table_points(stage_at(obj, 1), win[d]));
         for (int i = 0; i < all.n[0]; i++)
             fprintf(stderr, "recomp: mls: %d: seed %d %.40s (one table %d)\n", year, i + 1,
-                    win_str(all.club[0][i] + CLUB_NAME), overall(obj, all.club[0][i]) + 1);
+                    season_english(all.club[0][i] + CLUB_NAME), overall(obj, all.club[0][i]) + 1);
     }
     uint32_t list[2 * MLS_MAX_CLUBS];
     int k = 0;
@@ -1368,8 +1369,8 @@ static int build_playoff(uint32_t obj, int index)
             list[1] = b;
             int ok = build_stage(obj, index, list, 2, 1, 3, p->final_neutral ? 4 : 0, 2, 0x14, 0,
                                  p->points || form_season(obj) == MLS_GOLDEN_2003 ? LEVEL_GOLDEN : LEVEL_TEMPLATE);
-            fprintf(stderr, "recomp: mls: %d: final %.40s v %.40s\n", year, win_str(a + CLUB_NAME),
-                    win_str(b + CLUB_NAME));
+            fprintf(stderr, "recomp: mls: %d: final %.40s v %.40s\n", year, season_english(a + CLUB_NAME),
+                    season_english(b + CLUB_NAME));
             return ok;
         }
         int t = targets[r], legs = round_legs(obj, p, t, rounds);
@@ -1387,8 +1388,8 @@ static int build_playoff(uint32_t obj, int index)
                         int side = series_side(obj, p, first, games, x, y, res);
                         char word[MLS_POINTS_GAMES + 1] = "";
                         for (int g = 0; g < games; g++) word[g] = "-WLD"[res[g]], word[g + 1] = 0;
-                        fprintf(stderr, "recomp: mls: %d: series %.30s v %.30s: %s, %.30s\n", year, win_str(x + CLUB_NAME),
-                                win_str(y + CLUB_NAME), word, side < 0 ? "open" : win_str((side ? y : x) + CLUB_NAME));
+                        fprintf(stderr, "recomp: mls: %d: series %.30s v %.30s: %s, %.30s\n", year, season_english(x + CLUB_NAME),
+                                season_english(y + CLUB_NAME), word, side < 0 ? "open" : season_english((side ? y : x) + CLUB_NAME));
                     }
                 }
             }
@@ -1401,8 +1402,8 @@ static int build_playoff(uint32_t obj, int index)
                 uint32_t better = left.club[c][pairs[2 * i]], worse = left.club[c][pairs[2 * i + 1]];
                 by_seed(&all, c, &better, &worse);
                 fprintf(stderr, "recomp: mls: %d: %s tie to %d: seed %d %.30s v seed %d %.30s\n", year, c ? "West" : "East",
-                        t, seed_of(&all, c, better) + 1, win_str(better + CLUB_NAME), seed_of(&all, c, worse) + 1,
-                        win_str(worse + CLUB_NAME));
+                        t, seed_of(&all, c, better) + 1, season_english(better + CLUB_NAME), seed_of(&all, c, worse) + 1,
+                        season_english(worse + CLUB_NAME));
                 /* the first listed club plays at home in the first match: the better club in a one-match tie, the
                  * worse club in a two-leg tie (the better hosts the second leg) */
                 list[k++] = legs == 2 ? worse : better;

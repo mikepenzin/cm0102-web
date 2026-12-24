@@ -29,6 +29,7 @@
  * working: BraChampCup::select_entrants 0x426d80, BraCup::select_entrants 0x427f00, the exchange 0x42b130 and the
  * fills 0x42b760 (each table to its +0x3e, 0x42b8fe) and 0x42bba0 (Q606). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_bra_states.h"
 #include "season_bra_champ.h"
@@ -198,10 +199,7 @@ static int single_state_record(uint32_t rec)
 
 static void copy_name(uint32_t at, char *out, size_t n)
 {
-    size_t k = 0;
-    if (readable(at))
-        while (k + 1 < n && k < 51 && g_mem[at + k]) out[k] = (char)g_mem[at + k], k++;
-    out[k] = 0;
+    snprintf(out, n, "%.51s", readable(at) ? season_english(at) : "");
 }
 
 static int club_state(uint32_t club, char out[3])

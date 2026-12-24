@@ -68,6 +68,7 @@
  * takes the rule of year y. RECOMP_TEST_SWE_SECOND_HOLD=1 (tests only): before each update each barred club of a group
  * gets the points of the middle club, so an old save's barred club is still in the Second Division at the next start. */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_clubs.h"
 #include "season_names.h"
@@ -154,13 +155,13 @@ static int barred_name(const char *name)
 
 static int barred_club(uint32_t club)
 {
-    return st_readable(club) && swedish(club) && barred_name(win_str(club + CLUB_NAME));
+    return st_readable(club) && swedish(club) && barred_name(season_english(club + CLUB_NAME));
 }
 
 /* The first team of a barred club (0 when none is found): log and names check only. */
 static uint32_t first_team(uint32_t club)
 {
-    const char *name = win_str(club + CLUB_NAME);
+    const char *name = season_english(club + CLUB_NAME);
     uint32_t table = rd32(g_mem, CLUBS);
     int count = (int)rd32(g_mem, CLUB_COUNT);
     if (!st_readable(table)) return 0;
@@ -169,7 +170,7 @@ static uint32_t first_team(uint32_t club)
         for (int k = 1; k < 3; k++)
             for (int i = 0; i < count; i++) {
                 uint32_t c = table + (uint32_t)i * CLUB_SIZE;
-                if (swedish(c) && !strncmp(win_str(c + CLUB_NAME), PAIRS[r][k], 52)) return c;
+                if (swedish(c) && !strncmp(season_english(c + CLUB_NAME), PAIRS[r][k], 52)) return c;
             }
         return 0;
     }
@@ -182,7 +183,7 @@ static uint32_t first_team(uint32_t club)
     snprintf(want, sizeof want, "%.*s", (int)at, name);
     for (int i = 0; i < count; i++) {
         uint32_t c = table + (uint32_t)i * CLUB_SIZE;
-        if (c != club && swedish(c) && !strncasecmp(win_str(c + CLUB_NAME), want, 52)) return c;
+        if (c != club && swedish(c) && !strncasecmp(season_english(c + CLUB_NAME), want, 52)) return c;
     }
     return 0;
 }
@@ -190,7 +191,7 @@ static uint32_t first_team(uint32_t club)
 static const char *first_name(uint32_t club)
 {
     uint32_t p = first_team(club);
-    return p ? win_str(p + CLUB_NAME) : "no first team";
+    return p ? season_english(p + CLUB_NAME) : "no first team";
 }
 
 /* 1 when the division record div is that of the key. */
@@ -261,7 +262,7 @@ static void log_picks(uint32_t league)
         uint32_t i = rd32(g_mem, league + LEAGUE_PICKS + 4u * k);
         if ((int)i < 0 || (int)i >= count) continue;
         uint32_t club = table + i * CLUB_SIZE;
-        fprintf(stderr, "recomp: swe second: pick %.51s (up)%s\n", win_str(club + CLUB_NAME),
+        fprintf(stderr, "recomp: swe second: pick %.51s (up)%s\n", season_english(club + CLUB_NAME),
                 barred_club(club) ? " (a second team)" : "");
     }
     uint32_t stages = rd32(g_mem, league + LEAGUE_STAGES);
@@ -272,7 +273,7 @@ static void log_picks(uint32_t league)
     for (int i = 0; st_readable(e) && i < n && i < 64; i++) {
         uint32_t club = rd32(g_mem, e + 6u * (uint32_t)i);
         if (!st_readable(club) || rd32(g_mem, club + CLUB_DIVISION) != lower) continue;
-        fprintf(stderr, "recomp: swe second: pick %.51s (play-off)%s\n", win_str(club + CLUB_NAME),
+        fprintf(stderr, "recomp: swe second: pick %.51s (play-off)%s\n", season_english(club + CLUB_NAME),
                 barred_club(club) ? " (a second team)" : "");
     }
 }
@@ -298,7 +299,7 @@ RT_WRAP(00892bb0, swe_second_picks)
         if (!bar) {
             if (log_on())
                 fprintf(stderr, "recomp: swe second: %.51s may be picked (season %d, rule of %d%s)\n",
-                        win_str(club + CLUB_NAME), season, year, rule_on() ? ": no bar known" : ": switch off");
+                        season_english(club + CLUB_NAME), season, year, rule_on() ? ": no bar known" : ": switch off");
             continue;
         }
         held[nheld++] = i;
@@ -310,7 +311,7 @@ RT_WRAP(00892bb0, swe_second_picks)
         wr32(g_mem, club + CLUB_DIVISION, lower);
         if (log_on())
             fprintf(stderr, "recomp: swe second: %.51s stays out of the picks (season %d, rule of %d; first team "
-                    "%.51s)\n", win_str(club + CLUB_NAME), season, year, first_name(club));
+                    "%.51s)\n", season_english(club + CLUB_NAME), season, year, first_name(club));
     }
     free(held);
     if (log_on() && !rt_unwinding) log_picks(self);
@@ -345,10 +346,10 @@ static void season_down(uint32_t league, int season, int year)
             }
             if (log_on()) {
                 fprintf(stderr, "recomp: swe second: %.51s goes down from the Second Division (season %d, rule of "
-                        "%d)\n", win_str(club + CLUB_NAME), season, year);
+                        "%d)\n", season_english(club + CLUB_NAME), season, year);
                 if (kept >= 0)
                     fprintf(stderr, "recomp: swe second: %.51s stays up in its group\n",
-                            win_str(rd32(g_mem, table + (uint32_t)kept * ST_ROW_SIZE) + CLUB_NAME));
+                            season_english(rd32(g_mem, table + (uint32_t)kept * ST_ROW_SIZE) + CLUB_NAME));
                 else
                     fprintf(stderr, "recomp: swe second: no club of its group stays up for it\n");
             }
@@ -387,7 +388,7 @@ RT_WRAP(00890b40, swe_second_season)
     for (int i = 0; was && i < count; i++) {
         uint32_t club = table + (uint32_t)i * CLUB_SIZE;
         if (!was[i] && rd32(g_mem, club + CLUB_DIVISION) == second)
-            fprintf(stderr, "recomp: swe second: %.51s goes up to the Second Division%s\n", win_str(club + CLUB_NAME),
+            fprintf(stderr, "recomp: swe second: %.51s goes up to the Second Division%s\n", season_english(club + CLUB_NAME),
                     barred_club(club) ? " (a second team)" : "");
     }
     free(was);

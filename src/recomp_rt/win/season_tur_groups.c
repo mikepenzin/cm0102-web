@@ -65,6 +65,7 @@
  *   division below Category A; a real club that the database lacks leaves its group smaller.
  * - The class's readers of the five tables (0x901800, 0x901950, 0x901ac0, 0x901ba0) are done here for g tables. */
 #include "win.h"
+#include "season_english.h"
 #include "../rt_host.h"
 #include "season.h"
 #include "season_names.h"
@@ -211,7 +212,7 @@ static const RealGroup REAL_GROUPS[] = {
 static int real_group(int season, uint32_t club)
 {
     for (size_t i = 0; i < sizeof REAL_GROUPS / sizeof REAL_GROUPS[0]; i++)
-        if (REAL_GROUPS[i].season == season && !strncmp(win_str(club + 4u), REAL_GROUPS[i].name, 51))
+        if (REAL_GROUPS[i].season == season && !strncmp(season_english(club + 4u), REAL_GROUPS[i].name, 51))
             return REAL_GROUPS[i].group;
     return -1;
 }
@@ -317,7 +318,7 @@ static int group_rows(uint32_t tag[GROUPS])
     for (uint32_t i = 0; readable(comps) && i < count && i < 4096u; i++) {
         uint32_t r = comps + i * COMP_SIZE;
         for (int k = 0; k < GROUPS; k++)
-            if (!tag[k] && !strncmp(win_str(r + 4u), GROUP_NAMES[k], 52)) tag[k] = r;
+            if (!tag[k] && !strncmp(season_english(r + 4u), GROUP_NAMES[k], 52)) tag[k] = r;
     }
     return tag[0] && tag[1] && tag[2];
 }
@@ -491,7 +492,7 @@ static void log_groups(uint32_t obj)
         fprintf(stderr, "recomp: turkish groups: %d/%02d Group %c: %d clubs:", year, (year + 1) % 100, LETTER[k],
                 table_clubs(t[k]));
         for (int i = 0; i < table_clubs(t[k]); i++)
-            fprintf(stderr, "%s %.51s", i ? ";" : "", win_str(row_club(t[k], i) + 4u));
+            fprintf(stderr, "%s %.51s", i ? ";" : "", season_english(row_club(t[k], i) + 4u));
         fprintf(stderr, "\n");
     }
 }
@@ -557,7 +558,7 @@ static int start_groups(int year)
         for (int j = 0; j < TABLES; j++) here |= div && div == g[j];
         for (int j = 0; j < GROUPS; j++) here |= div && div == tag[j];
         if (listed && rd32(g_mem, club + CLUB_NATION) == nation && div != prm && div != a)
-            k = season_tur_b_group_of(season, win_str(club + 4u));
+            k = season_tur_b_group_of(season, season_english(club + 4u));
         for (int j = 0; !listed && here && k < 0 && j < f->groups; j++)
             if (in[j] < f->size[j]) k = j;
         if (k >= 0 && k < f->groups && in[k] < TUR_B_MAX_GROUP) {
@@ -1199,7 +1200,7 @@ static int make_draw(uint32_t obj, int slot, const uint32_t *club, int n)
     if (rt_unwinding) return 0;
     wr32(g_mem, obj + OBJ_STAGE_NOW, (uint32_t)slot);
     fprintf(stderr, "recomp: turkish groups: %d: knockout of %d drawn, one match at neutral grounds:", year_of(obj), n);
-    for (int i = 0; i < n; i++) fprintf(stderr, "%s %.40s", i ? "," : "", win_str(club[i] + 4u));
+    for (int i = 0; i < n; i++) fprintf(stderr, "%s %.40s", i ? "," : "", season_english(club[i] + 4u));
     fprintf(stderr, "\n");
     return 1;
 }
@@ -1267,8 +1268,8 @@ static int make_tie(uint32_t obj, int slot, uint32_t home, uint32_t away, int le
     uint32_t st = season_po_knockout_make_at(obj, slot, club, 2, 1, legs, SEASON_PO_NAME_PLAYOFF,
                                              neutral ? SEASON_PO_VENUE_NEUTRAL : SEASON_PO_VENUE_HOME);
     if (!st || rt_unwinding) return 0;
-    fprintf(stderr, "recomp: turkish groups: %d: play-off %.40s v %.40s, %d leg%s%s\n", year_of(obj), win_str(home + 4u),
-            win_str(away + 4u), legs, legs == 2 ? "s" : "", neutral ? " at a neutral ground" : "");
+    fprintf(stderr, "recomp: turkish groups: %d: play-off %.40s v %.40s, %d leg%s%s\n", year_of(obj), season_english(home + 4u),
+            season_english(away + 4u), legs, legs == 2 ? "s" : "", neutral ? " at a neutral ground" : "");
     return 1;
 }
 
@@ -1324,7 +1325,7 @@ static void set_status(uint32_t obj, uint32_t club, int status)
         int at = t[k] ? season_po_row_of(t[k], club) : -1;
         if (at < 0) continue;
         g_mem[rd32(g_mem, t[k] + OBJ_TABLE) + (uint32_t)at * ROW_SIZE + ROW_STATUS] = (uint8_t)status;
-        fprintf(stderr, "recomp: turkish groups: %d: %.40s goes %s\n", year_of(obj), win_str(club + 4u),
+        fprintf(stderr, "recomp: turkish groups: %d: %.40s goes %s\n", year_of(obj), season_english(club + 4u),
                 status == ST_UP ? "up" : "down");
         /* The records that the class's handler gives for the later stages (0x901551, 0x90146f). The direct places of two
          * groups get theirs from the base handler, as they go up by their group's table. */
@@ -1493,10 +1494,10 @@ RT_WRAP(008fe250, tur_chain)
     for (int u = 0; u < nwas; u++)
         if (a_rec && rd32(g_mem, was_club[u] + CLUB_DIVISION) == a_rec)
             fprintf(stderr, "recomp: turkish groups: %d/%02d Group %c place %d up: %.51s (Category A)\n", year,
-                    (year + 1) % 100, LETTER[was_group[u]], was_place[u], win_str(was_club[u] + 4u));
+                    (year + 1) % 100, LETTER[was_group[u]], was_place[u], season_english(was_club[u] + 4u));
     for (int i = 0; i < ndown; i++)
         fprintf(stderr, "recomp: turkish groups: %d/%02d Category A down: %.51s (%s)\n", year, (year + 1) % 100,
-                win_str(down[i] + 4u), rd32(g_mem, down[i] + CLUB_DIVISION) == b_rec ? "Category B" : "not moved");
+                season_english(down[i] + 4u), rd32(g_mem, down[i] + CLUB_DIVISION) == b_rec ? "Category B" : "not moved");
     rt_ret_stdcall(0, 1);
 }
 
@@ -1571,7 +1572,7 @@ RT_WRAP(008fe3a0, tur_exchange)
             down++;
             fprintf(stderr, "recomp: turkish groups: %d/%02d Group %c place %d down: %.51s (%s)\n",
                     (int16_t)rd16(g_mem, obj + 0x40u), ((int16_t)rd16(g_mem, obj + 0x40u) + 1) % 100, LETTER[k], i + 1,
-                    win_str(club + 4u), rd32(g_mem, club + CLUB_DIVISION) == lower ? "Lower Division" : "not moved");
+                    season_english(club + 4u), rd32(g_mem, club + CLUB_DIVISION) == lower ? "Lower Division" : "not moved");
         }
     for (int i = most - 1; i >= 0 && division_clubs(b) > want && !rt_unwinding; i--)
         for (int k = 0; k < g && division_clubs(b) > want && !rt_unwinding; k++) {
@@ -1665,10 +1666,10 @@ RT_WRAP(008fe580, tur_deal)
                 for (int j = 0; keeps && j < ng; j++)
                     if (tag && tag == g[j]) k = j;
             } else {
-                k = by_rows ? season_tur_b_group_of(row_season(season), win_str(club + 4u)) : real_group(season, club);
+                k = by_rows ? season_tur_b_group_of(row_season(season), season_english(club + 4u)) : real_group(season, club);
                 if (!by_rows)
                     fprintf(stderr, "recomp: turkish groups: %d/%02d new: %.51s: real group %c%s\n", season,
-                            (season + 1) % 100, win_str(club + 4u), k >= 0 ? LETTER[k] : '-',
+                            (season + 1) % 100, season_english(club + 4u), k >= 0 ? LETTER[k] : '-',
                             k >= 0 && have[k] >= size[k] ? ", full" : "");
             }
             if (k >= 0 && k < ng && have[k] < size[k]) {
