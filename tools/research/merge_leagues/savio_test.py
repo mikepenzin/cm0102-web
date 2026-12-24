@@ -4,7 +4,7 @@ import os
 import re
 import struct
 import unittest
-from savio import RENAMED, Names, founded_elsewhere, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, seat, short_squads, to_register, unseated
+from savio import RENAMED, Names, founded_elsewhere, add_names, club_numbers, countries, lent, lost_loans, lost_winners, new_news, renumber, same_people, seat, short_squads, to_register, unseated
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
@@ -38,6 +38,14 @@ def one_club(places, men):                                                      
         for o, v in p.items(): struct.pack_into("<i", club, 581 * c + o, v)
     for v, (c, plays, job) in enumerate(men): struct.pack_into("<i", staff, 110 * v + 0x39, c); struct.pack_into("<i", staff, 110 * v + 0x61, v if plays else -1); staff[110 * v + 0x3d] = job
     return {"club.dat": club, "staff.dat": staff}
+
+class News(unittest.TestCase):
+    def test_the_next_places_of_the_ring(self):
+        ring = lambda *n: bytes(22492) + struct.pack("<3i", *n)
+        may = lambda a, b, *places: [new_news(ring(*a), ring(*b))(p) for p in places]; at = lambda slot: 4 + 223 * slot
+        self.assertEqual(may((3, 3, 3), (4, 4, 4), at(3), at(4) - 1, at(4), at(2), 22503), [True, True, False, False, True])
+        self.assertEqual(may((99, 100, 299), (1, 100, 301), at(99), at(0), at(1)), [True, True, False])
+        self.assertEqual(may((3, 3, 3), (5, 4, 4), at(3), 22503), [False, False])
 
 class Squad(unittest.TestCase):                                                  # C460: the 50 places are +0xd7..+0x19f; +0xbf.. are chairman, directors, manager, assistant
     PLAYER = (0, True, 11)

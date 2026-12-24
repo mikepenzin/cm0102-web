@@ -158,6 +158,15 @@ export function winners(donor, save, ids) {
 
 // Does the engine read every part of the new save as it was written? back: the new save loaded and saved once. A plain career comes back byte for byte.
 // Here only what a load itself changes may differ: check_round.py tells each. Anything else was put in a wrong place.
+// May this byte of news.dat differ after the load? A ring of 100 items of 223 bytes from +4; at the end the next place, how many are held, and how many there ever were. The
+// load of a day may write news of the added countries, into the next places (over whatever stood there).
+const ITEMS = 100, ITEM = 223;
+export function newNews(x, y) {
+  const end = x.length - 12, [next, held, total] = range(0, 3).map((i) => x.i4(end + 4 * i)), more = y.i4(end + 8) - total;
+  const right = more > 0 && more <= ITEMS && y.i4(end) === (next + more) % ITEMS && y.i4(end + 4) === Math.min(ITEMS, held + more);
+  return (p) => right && (p >= end || (p >= 4 && p < 4 + ITEMS * ITEM && (Math.floor((p - 4) / ITEM) - next + ITEMS) % ITEMS < more));
+}
+
 export function round(save, back, donor) {
   const out = [], club = view(save, 'club.dat'), first = nationalTeams(save).first, T = first + nationalTeams(save).count, year2001 = yearAt(save, TODAY) === 2001;
   const transfer = transferTables(view(save, 'transfer.dat'), T, rowsIn(save, 'staff.dat', STAFF)).nine;
@@ -165,7 +174,7 @@ export function round(save, back, donor) {
   // With its first South American nation a load makes the season's Libertadores places (0x4c61b0, 0x4c6430)
   const south = back.has('conmebol_seeding.tmp') && (!save.has('conmebol_seeding.tmp') || view(save, 'conmebol_seeding.tmp').i2(111) !== view(back, 'conmebol_seeding.tmp').i2(111));
   const history = (s) => HISTORY.flatMap((n) => { const b = s.get(n); return range(0, b.length - 25, 26).map((i) => b.subarray(i + 4, i + 26).join()); }).sort().join('\n');
-  let sameHistory = null, numberOf = null;
+  let sameHistory = null, numberOf = null, news = null;
   const theirs = view(donor, 'club.dat'), index = view(save, 'index.dat');
   const donors = (p, y) => {
     numberOf ??= new Map(clubNumbers(donor, save).map((x, i) => [x, i]).filter(([x]) => x >= 0));
@@ -177,6 +186,7 @@ export function round(save, back, donor) {
       const r = Math.floor((p - transfer) / 9), c = (p - transfer) % 9, at = transfer + 9 * r + 5;
       return r >= 0 && r < first && (c === 5 || c === 6) && y.i2(at) === club.i2(CLUB * r + 0x80) && y.i2(at) > x.i2(at);
     },
+    'news.dat': (p, x, y) => (news ??= newNews(x, y))(p),
     'general.dat': (p) => p >= 4 && p < 520,                         // the names of the leagues
     'index.dat': (p) => p < 8 + 67 * 22 && p >= 8 && (p - 8) % 67 >= 0x3b && (p - 8) % 67 < 0x3f,
     'club.dat': (p, x, y) => { const o = p % CLUB;

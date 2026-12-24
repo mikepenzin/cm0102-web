@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { foundedElsewhere, fogMaps, lent, noRoom, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
-import { added, compareLeagues, divisions, squads } from '../leagueschecks.js';
+import { added, compareLeagues, divisions, newNews, squads } from '../leagueschecks.js';
 import { clubRow } from './addleagues-career.mjs';
 import { bytesOf, joined } from '../leaguesparts.js';
 import { joinMerged, splitMerged } from '../pcsave.js';
@@ -30,6 +30,15 @@ test('the rows of the database keep their place, the clubs after them are found 
   const changed = [...base]; changed[5] = 'Club 5 under a new name';
   assert.equal(renumber(changed, base)[5], 5);
   assert.equal(renumber([...base, 'Gone', 'Twice'], [...base, 'Twice', 'Other', 'Twice'])[31], null, 'a name that stands there twice says nothing');
+});
+
+test('the news of the day that a load writes go into the next places of the ring, and nothing else may change', () => {      // England 2007, first day, 14 countries: news of Wales
+  const ring = (next, held, total) => { const b = Buffer.alloc(4 + 100 * 223 + 200, 7); b.writeInt32LE(100, 0); [next, held, total].forEach((v, i) => b.writeInt32LE(v, b.length - 12 + 4 * i)); return bytesOf(b); };
+  const at = (slot) => 4 + 223 * slot, may = (a, b, ...places) => places.map(newNews(ring(...a), ring(...b)));
+  assert.deepEqual(may([3, 3, 3], [4, 4, 4], at(3), at(4) - 1, at(4), at(2), 22503), [true, true, false, false, true]);
+  assert.deepEqual(may([99, 100, 299], [1, 100, 301], at(99), at(0), at(1)), [true, true, false], 'round the end');
+  assert.deepEqual(may([3, 3, 3], [5, 4, 4], at(3), 22503), [false, false], 'counts that do not agree');
+  assert.deepEqual(may([3, 3, 3], [3, 3, 3], at(3)), [false], 'no news');
 });
 
 test('a club that another start season knows by another name is one club, wherever it stands', () => {      // a game of 2005 founds Queensland Roar, all others Brisbane Roar

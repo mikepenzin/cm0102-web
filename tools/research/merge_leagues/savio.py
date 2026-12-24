@@ -219,6 +219,14 @@ def short_squads(career, new):
 SQUAD = range(0xd7, 0x19f, 4)
 
 
+def new_news(x, y):
+    """May this byte of news.dat differ after the load? A ring of 100 items of 223 bytes from +4; at the end the next place, how many are held, and how many there
+    ever were. The load of a day may write news of the added countries, into the next places (over whatever stood there)."""
+    end = len(x) - 12; (next, held, total), after = struct.unpack_from("<3i", x, end), struct.unpack_from("<3i", y, end); more = after[2] - total
+    right = 0 < more <= 100 and after[:2] == ((next + more) % 100, min(100, held + more))
+    return lambda p: right and (p >= end or 4 <= p < 4 + 22300 and ((p - 4) // 223 - next) % 100 < more)
+
+
 def seat(club, c, men):
     """Gives each of these players a free place in the squad of the club at c (its row's first byte), unless he has one. No place for one: the merge ends there.
     no_room sees to it that there is room."""
