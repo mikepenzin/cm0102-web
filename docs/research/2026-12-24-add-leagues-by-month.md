@@ -96,6 +96,7 @@ four that the engine names, and the others were played.
 | Australia's cup of 32 was taken for its league, as all the league's clubs play in it | `check_fixtures_test.py` |
 | The empty places of the second Asian cup count for nothing: an ordinary game with Australia alone has them | `web/test/enginelog.test.js` |
 | A lowest tier has more clubs than places, and the engine takes the first ones: a career's own clubs of that division were "other clubs than the donor's" (France, Normal and Maximum careers) | `check_fixtures_test.py`, `web/test/leaguesmerge.test.js` |
+| News that the load of a day writes, for an added country, was "read otherwise than written" (England, 14 July 2007: Wales). It goes into the next places of a ring of 100 items of 223 bytes, and nothing else may differ (`newNews`, `new_news`) | `savio_test.py`, `web/test/leaguesmerge.test.js` |
 | **A player counted as listed wherever he stood in the club's row, also as its chairman or manager** | `savio_test.py`, `web/test/leaguesmerge.test.js` |
 
 **The last one hid a fault of the merge itself (review C460, and the owner's own reading), until 24 December.** The merge took +0xbf for the first of the 50 places of a squad. They begin at
@@ -109,6 +110,11 @@ Now:
 
 **So the months above were measured with the old merge.** What they show, the calendars and the divisions, does not depend on a player's place. The squads were measured again with today's merge, on the
 sample below, and the check runs on every new save.
+
+**Clubs of one start season, a second fault of the merge.** The season rules found three clubs in a game that starts in 2005 and in no other: Queensland Roar (Brisbane Roar in the other years), Drweca Nowe
+Miasto Lubawskie and NK Naftas Ivanic-Grad. With Minimum the career has not got them; with Normal or Maximum it has. From January 2006 the second game is one of 2006, so Australia had nine clubs for
+eight places, and Poland and Croatia one too many. The check refused each such save. Now Queensland Roar is Brisbane Roar (`clubName`), and a club that the new season's game does not have plays in no
+division (`foundedElsewhere`). Normal, 21 February 2006, 14 countries: all right.
 
 One fault was in the tool: a club missing from the career's names was guessed by its place between two others, so from January 2011 Iraklis Psachna got the name
 and ground of NK Dugopolje. Now the guess needs a club that the career holds, of the same country (`savio_test.py`).
