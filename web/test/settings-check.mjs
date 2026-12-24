@@ -64,6 +64,22 @@ try {
   const game = await p.textContent('#settings-game');
   check('the game\'s options, in the game box\'s groups and words', /Screen/.test(game) && /Squads/.test(game) && /Squad numbers 1 to 99/.test(game)
     && /Faster holidays/.test(game) && !/Attributes above 20/.test(game) && !/School: wonderkids only/.test(game), game.slice(0, 300));
+  // Text size: the engine's own option, which the game's Options box has for everyone; no early access, not kept in the account.
+  const size = '#settings-game select[data-option="text_size"]';
+  check('Text size: the engine\'s value, Normal or Large, and when it counts', await p.locator(size).count() === 1 && await p.$eval(size, (s) => `${s.value}: ${[...s.options].map((o) => o.textContent)}`) === 'normal: Normal,Large'
+    && /Text size NormalLarge ?When the page loads again; in widescreen only/.test(game.replace(/\s+/g, ' ')), game.replace(/\s+/g, ' ').slice(0, 300));
+  if (await p.locator(size).count()) {
+    await p.selectOption(size, 'large');
+    await p.waitForTimeout(300);
+    check('Text size: Large goes to the engine, and stays with this device', JSON.stringify(await p.evaluate(() => window.__optionCalls.splice(0))) === JSON.stringify([['text_size', 'large']])
+      && !/text_size/.test(await p.evaluate(() => localStorage.getItem('cm0102-game-options') ?? '')));
+    // Read at the engine's start alone (C347): their own note stays after a choice, not "when the game next waits".
+    for (const [id, to] of [['display', 'classic'], ['sound', 'off']]) { await p.selectOption(`#settings-game select[data-option="${id}"]`, to); await p.waitForTimeout(100); }
+    const after = (await p.textContent('#settings-game')).replace(/\s+/g, ' ');
+    check('Display mode, Text size and All sound: after a choice each still says that it counts when the page loads again',
+      (after.match(/When the page loads again/g) ?? []).length === 3 && !/next waits for you/.test(after), after.slice(0, 300));
+    await p.evaluate(() => { Object.assign(window.__options, { display: 'widescreen', sound: 'on', text_size: 'normal' }); window.__optionCalls.length = 0; });
+  }
   // Load every player: the game's own rule, for everyone; a player who misses one finds it from Help.
   const everyone = '#settings-game select[data-option="load_all_players"]';
   check('Load every player: a rule of a new game, off, open to everyone', await p.locator(everyone).count() === 1 && await p.$eval(everyone, (s) => s.value) === 'off'

@@ -5,7 +5,8 @@
 import { Component, ElementRef, afterRenderEffect, inject, input, output } from '@angular/core';
 import { Account, PAGE } from './page';
 
-@Component({ selector: 'cm-badge', template: '<span [innerHTML]="account.access(feature()).badge"></span>' })
+// No box of its own: with no badge there is nothing, not even the gap of a row.
+@Component({ selector: 'cm-badge', styles: ':host, span { display: contents; }', template: '<span [innerHTML]="account.access(feature()).badge"></span>' })
 export class Badge {
   readonly feature = input.required<string>();
   protected readonly account = inject(Account);

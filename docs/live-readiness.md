@@ -1,11 +1,8 @@
 # The main site's next version: what changes, what is needed, the way back
 
-24 December 2026. Live: `ba81dd92` (the branch deploy/main; release 289 of the app). Read and tried: main at `da724388`; part 1 also has what came with `86f0b39e`
-(club names in the season lists). Nothing here is live, and
+24 December 2026. Live: `ba81dd92` (the branch deploy/main; release 289 of the app). Read and tried: main as it will be with `dd658b20` (the
+orchestrator's merges of 24 December). First written for `da724388`; what came since is in parts 1, 4 and 6. Nothing here is live, and
 the owner decides. From the code and git; what was tried and what was only read is said in part 4.
-
-**Not in `da724388`, each on its way:** `claude/cloud-two-machines` 73b58e4a (data sets and tactics safe between the two machines) and
-`claude/reports-two-faults` 82a5dd06 (one more false "sudden stop" report). When main moves, look at parts 1 to 3 again.
 
 ## In short
 
@@ -16,6 +13,7 @@ the owner decides. From the code and git; what was tried and what was only read 
 3. The privacy page needs the owner's yes (part 2).
 4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `claude/live-small-fixes`
    (`c15a1278`) loses nothing** (part 4). So best is to put that on the main site first. Its way into main is prepared.
+5. What to look at in the first hours, and when to go back: part 6.
 
 ## 1. What changes for a player
 
@@ -44,6 +42,8 @@ All 18 options are off by default, and off is the original game. Players below C
 - A save stays in the browser until its new version is stored whole. Before, a tab closed about 2 seconds after a save could lose it.
 - No room on the disk: the game says so, keeps the older version, and offers Download and Make room.
 - A browser that keeps nothing (some private windows): "NOT saved in this browser", with Download. Before it said "Saved".
+- An older browser (Chrome and Edge before 137, for example), with the game's Save Safely turned off: a tab closed in the middle of the game's own save no
+  longer loses the save there was (`midsave.js`, C342 to C344).
 - Two devices: a save that a later one replaced is kept 30 days, and Saved games has a way to bring it back.
 - Two devices that send the same save at the same moment no longer lose one, also between the site's two machines.
 - Older copies of a save no longer all become the same copy.
@@ -62,6 +62,8 @@ All 18 options are off by default, and off is the original game. Players below C
 
 **The page**
 - Season review is right for leagues with two tables a year or a calendar year (Argentina, Brazil, Poland, Croatia, Japan), and shows trophies as pictures.
+- Squad Hub's Clubs, Scout and Staff are drawn by the new screens, with the same fields and texts (no English text gone or new, compared in git).
+  What is typed into a box replaces what it had.
 - Squad Hub: one row of tabs over the whole window; its start scrolls when the list of saves is long.
 - Saved games on a phone: the tabs keep to two rows. Tabs no longer move when another is chosen.
 - Help: how the game's own Auto Save works. Answers to reports are marked as read also on Safari and iPhones before iOS 26.
@@ -70,10 +72,12 @@ All 18 options are off by default, and off is the original game. Players below C
 ### What goes away or moves
 
 Nothing that a player has today was found to be taken away. What is different:
-- **Season review** is drawn by the new screens. If they do not load, it says so, with Try again.
+- **Season review, and Squad Hub's Clubs, Scout and Staff** are drawn by the new screens. If they do not load, the page says so, with Try again.
 - **Saved games**: Careers is the second tab, so Tactics and those after it move one place.
 - **Squad Hub**: Planner and Progress stand among the tabs, so Staff and Clubs move.
 - **A season's name**: "2002" for a league played in one calendar year, "2002/03" for the others. Before: always the second form.
+- **Fewer "sudden stops" in Admin**: a tab that was closed as usual, or on a phone in the background, is no longer reported as one. The number falls without
+  the game being better.
 - **Sent reports**: at most 20 a day from one person. Before: no limit of one's own (200 a day for all).
 - **After 1 January**: see part 3, A. This is the one case where players see something and lose it again.
 
@@ -160,9 +164,10 @@ means that two machines can still, rarely, write over each other's direct upload
 
 - The game's engine changes, so it is built again (`--build-engine`), or the preview's tried image goes over with `--promote`, which builds nothing.
 - The new screens are built with it (Node.js 22.22.3 or later in 22, 24.15 or later in 24). `--no-app` is only for an emergency, and not for this first deploy: the
-  main site has no such screens yet, so Careers, Planner, Progress and Season review would not open.
+  main site has no such screens yet, so Careers, Planner, Progress, Season review and Squad Hub's Clubs, Scout and Staff would not open.
 - Early access days that others wait for, from the live site: online play and four more on 28 December, `online-phone-host` on the 29th, three on the 30th,
   `online-pc-address` on the 31st, `user-files`, `contract-back` and `quick-result-button` on 1 January. The deploy does not move them.
+- **No What's new entry with a later id than `2026-12-24b` before the big version** (claude/live-next-texts): who saw such a one would never get this version's note.
 - **After it: `cloud-deploy.sh --back --dry-run` at once** (part 4), so that the way back is known.
 
 ## 4. The way back
@@ -170,7 +175,8 @@ means that two machines can still, rarely, write over each other's direct upload
 ### What was tried
 
 One browser profile (Chromium 158 on Linux; a second one for the whole page), one address and one store, with the real server and page of each version: today's version, then main,
-then the older one again, then main again. The engine was a stand-in, and the store and the sign-in too. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.mjs`).
+then the older one again, then main again. The engine was a stand-in, and the store and the sign-in too. Tried with main at `da724388`, and again with `dd658b20` against `ba81dd92` and `c15a1278`: the same
+results. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.mjs`).
 
 | What main left | Back on `ba81dd92` | Back on `2a32f9fb` | Back on `83c8f3e8`, and on `c15a1278` |
 |---|---|---|---|
@@ -178,6 +184,7 @@ then the older one again, then main again. The engine was a stand-in, and the st
 | Saves in the cloud, on another device too | come down, byte for byte | the same | the same |
 | Data sets, here and in the cloud | open, the same files | the same | the same |
 | Tactics | there, both | the same | the same |
+| **A save changed on main in Squad Hub**: a club's balance and reputation (Clubs), an attribute and a contract's end (Staff), a star (Scout) | opens; the same values on its own screens; a change made there is there again on main | not tried | the same, with `c15a1278` |
 | The page, its settings and its kept offline copy | starts, no error; Careers is not shown | the same | the same |
 | The diary in the browser | stays, not shown; there again on main | the same | the same |
 | Versions kept for 30 days | stay in the store, not offered; offered again on main | the same | the same |
@@ -252,18 +259,70 @@ web/deploy/cloud-deploy.sh --back
 A yes in advance, for the days after the big version, saves the time when it matters. Without the two branches set back, a later small fix of main would go live on the old
 engine, unnoticed by the guard (review C508); `--back` sets them itself.
 
-## 5. The What's new note: a draft, English only
+## 5. The What's new note
 
-Not in the code. If the features go to Club Legends first, the last line stays; its day follows from the day of the deploy.
+Written in ten languages on `claude/live-next-texts`, "Your careers now have a home"; not to be merged before the owner agrees to the text. Its day comes from the server's early access
+days, so no day is written in it.
 
-> **Your careers now have a home**
->
-> Careers, a new tab in Saved games, remembers every career you play here: seasons, trophies, your own notes. It stays even when the save is gone.
->
-> Squad Hub has two new tabs. The Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.
->
-> There are 18 new options too, from more substitutes to attributes as stars. All are off until you turn them on.
->
-> Saving is safer: your last save stays until the new one is stored, and the game tells you if your browser is full.
->
-> Club Legends have the new features now. Everyone gets them on {day}.
+## 6. The first hours after the deploy
+
+The levels are a proposal; **the owner confirms or changes them before the day.** They are judgement, not measurement: nobody has counted the usual level of each.
+
+### For the owner
+
+- **Deploy in the morning of a quiet day**, so that somebody looks during the hours after it, not at night.
+- **Three things mean: go back at once.** The page does not open, or the game does not start, for everybody. A player lost a save because of the new version. Players
+  can't sign in.
+- **Going back takes a few minutes and loses no save** if the three small fixes went live first (part 4). Players then don't see the new features until they come again.
+- **Everything else can wait for a fix**: a wrong text, a new screen that does not open, one browser with a fault. The older version is not needed for that.
+- **Where you look**: Admin, Overview, the panel Versions. Compare "Error reports per 100 visits" of the newest line with the last line, the week before. Up to twice as many is
+  no reason to worry: players try new things, and the new version may report more. On a phone the table moves sideways.
+- **Say before the day**: may the orchestrator go back by itself in the three cases above, when you do not answer within 30 minutes? Otherwise it waits for you.
+
+### For the orchestrator, in this order
+
+| When | Look at | Good | Not good |
+|---|---|---|---|
+| **At once** | The script's own check of the site; then open the page yourself, start the game, open Saved games and Squad Hub's Clubs, sign in | All open | One does not, twice, in a fresh private window too: **go back** |
+| | `cloud-deploy.sh --back --dry-run` | It names the version before | Find out why now, not when it is needed |
+| **After 15 minutes** | Admin, Overview: "To look at", reports sent by players | None about saves | Read each about a save **first** (below) |
+| | Admin, Error reports, Causes: the ones with no state, newest first | Causes known from before | A new one from three or more people: read its log |
+| **After 1 hour**, then 3, 6 and 24 | Overview, Versions: the newest line | See the levels | See the levels |
+| | The three signs of a lost save (below) | None | One: stop and look |
+| **The next morning** | The same, and Early access: the days of the 26 new features stand 14 days after the deploy | They do | Correct them on that page |
+
+**Levels, by the Versions panel** (at least 50 visits; below that the panel says so itself, and only single reports count):
+
+| Number | Go on | Look for the cause now | Go back |
+|---|---|---|---|
+| Error reports per 100 visits, against the week before | up to 2 times | 2 to 3 times | over 3 times, **and** most are one new cause that stops the game, with no fix ready in 2 hours |
+| Reached the game | about the same from hour to hour | falls by 10 points between two looks, or is under 70% | under 50%, and the game does not start for you either |
+| Sudden stops per 100 visits | falls or stays | more than an hour ago and still rising after 6 hours | only together with a new cause in the reports |
+
+The week before also has the few visits of admins on the preview. It has no number for "Reached the game" and for sudden stops: the live version does not count them. So at this first deploy these two have only
+themselves to be compared with. From the deploy after it, the version before has its own line.
+
+**The signs of a lost save.** One that is confirmed, and is the new version's doing, is enough to go back:
+1. A player writes that a save is gone or old. Ask which save and when; look at the report's log for the lines `page: cloud saves:`,
+   `saves are not in the browser's storage (…)` and `page: the user folder was not saved:`. The person's page in Admin shows their cloud saves, and
+   the versions kept for 30 days: **give the save back first**, then look for the cause.
+2. Overview, the card Saves: the total falls. It normally only grows slowly; it also falls when Cloud Saves end (from 29 December), so look at Members too.
+3. One of these two log lines from several people whose browser is not a private window and whose disk is not full (the reason stands in the line). The words the player sees,
+   "NOT saved in this browser", are never in a log: do not search for them.
+
+**What cannot be seen in Admin:** how many players were shown "NOT saved in this browser" (only who sends a report tells it; a count would need new data from the page, and a sentence in the
+privacy page); players who did not allow statistics; a page that does not open at all, for it sends nothing: then the newest line's visits hardly grow between two looks
+an hour apart (Admin has no visits by hour).
+
+**Know when reading the numbers:**
+- With the site's two machines a visit can be counted by both, so visits are somewhat too many and "Reached the game" somewhat too low, on every line alike.
+- A sudden stop is told at the player's next visit. In the first hours most of them happened on the version before, but the panel counts them with the new one.
+- The new version reports fewer false stops, and has more kinds of reports. So the number of all reports can move either way without the game being better or worse.
+- A small fix that changes only the page brings no new engine, so its visits count with the line of the version before it.
+- **Going back takes the panel away**, for the older version's Admin has none: write its numbers down first (a picture of Overview).
+
+### If you go back
+
+1. The word of the owner, or their yes given before the day (above). 2. A picture of Overview, and the logs of the cause. 3. `cloud-deploy.sh --back`, then the checks of "At once" again.
+4. Tell the players only if they saw something break. 5. When it goes live again: the early access days do not start anew (tried, part 4), so set them on the admin page if
+the time away was long. Who saw the What's new note already does not get it again.

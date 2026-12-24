@@ -116,6 +116,9 @@ function mergeInsight(p, m, t) {
   const src = (m.first ?? Infinity) < (t.first ?? Infinity) ? m.src ?? t.src : t.src ?? m.src;
   if (src) p.src = src; else delete p.src;
 }
+// The counts of a day by the engine's version (by), for the first hours after a deploy (byVersion): the engine as the page names
+// it, "jspi my129q4m". A bound on their number: a day has the main site's versions and tabs still open from before.
+const ENGINE = /^(jspi|asyncify) [0-9a-z]{4,12}$/, ENGINES_A_DAY = 20, BEFORE_DAYS = 7, VERSION_DAYS = 14;
 const DAY_COUNTS = ['seconds', 'sessions', 'new', 'reports', 'allowed', 'declined', 'moved', 'movedSaves'];
 
 // The last automatic reports and the last sent ones, the newest first: a day of automatic ones does not push out what
@@ -165,6 +168,10 @@ export function mergeStats(base, mine, theirs) {
         const n = (t?.uses?.[f] ?? 0) + (m.uses?.[f] ?? 0) - (b?.uses?.[f] ?? 0);
         if (n > 0) d.uses[f] = n;
       }
+    }
+    if (m.by || t?.by) {                        // the counts of each engine version, the same way
+      d.by = clone(t?.by ?? {});
+      for (const [e, c] of Object.entries(m.by ?? {})) for (const [f, n] of Object.entries(c)) (d.by[e] ??= {})[f] = (d.by[e][f] ?? 0) + n - (b?.by?.[e]?.[f] ?? 0);
     }
     out.days[k] = d;
   }
@@ -330,6 +337,14 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
 
   const dayOf = (k) => (data.days[k] ??= { active: 0, seconds: 0, sessions: 0, new: 0, reports: 0, allowed: 0, declined: 0 });
 
+  // One more of a count (visits, games, reports, stops) of this engine version today; the main site's only.
+  function countBy(engine, what, t) {
+    if (channel !== 'live' || !ENGINE.test(String(engine ?? ''))) return;
+    const by = (dayOf(day(t)).by ??= {});
+    if (!by[engine] && Object.keys(by).length >= ENGINES_A_DAY) return;
+    (by[engine] ??= {})[what] = (by[engine][what] ?? 0) + 1;
+  }
+
   // The day turned: yesterday's count of active people stays, today's list starts again.
   function rollDay(t) {
     const k = day(t);
@@ -384,7 +399,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     let seconds = Math.floor(Number(body.seconds));
     seconds = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_BEAT_SECONDS) : 0;
     const session = text(body.session, 40);
-    if (session && session !== p.session) { p.session = session; p.sessions++; dayOf(k).sessions++; }
+    if (session && session !== p.session) { p.session = session; p.sessions++; dayOf(k).sessions++; p.played = false; countBy(body.engine, 'visits', t); }
+    if (body.game === true && !p.played) { p.played = true; countBy(body.engine, 'games', t); }      // played: this visit reached the game, counted once
     if (p.lastDay !== k) { p.lastDay = k; p.days++; }
     p.last = t;
     p.seconds += seconds;
@@ -425,6 +441,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     };
     const counted = () => {
       dayOf(day(t)).reports++;
+      countBy(r.engine, 'reports', t);
+      if (cause.kind === 'stop') countBy(r.engine, 'stops', t);
       if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;
       dirty = true;
     };
@@ -493,6 +511,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     data.reports = lastReports([entry, ...data.reports]);
     countCause(entry.cause, day(t));
     dayOf(day(t)).reports++;
+    countBy(r.engine, 'reports', t);
     if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;
     dirty = true;
     noticeLater(key, r);
@@ -732,6 +751,21 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       const v = await mainVersion();
       if (v) await versionsFile.change((all) => addVersion(all, v, 'live', now()));
     } catch (e) { log(`stats: the main site's version is not known: ${e.message}`); }
+  }
+  // The versions of the main site, the newest first, with what is counted of each (countBy) in the last VERSION_DAYS days, and the
+  // BEFORE_DAYS whole days before the newest one's first, of every version: what is usual. A version whose engines ran before
+  // (a change of the page only) is not told apart: its counts are with the version that brought them.
+  function byVersion(versions, persons) {
+    const from = day(now() - VERSION_DAYS * 86400e3), days = Object.entries(data.days).filter(([k]) => k >= from), taken = new Set();
+    const rows = versions.filter((v) => v.live).sort((a, b) => a.live - b.live).map((v) => {
+      const mine = Object.entries(v.engines ?? {}).map(([how, e]) => `${how} ${e}`).filter((e) => !taken.has(e) && taken.add(e));
+      const sum = (f) => days.reduce((n, [, d]) => n + mine.reduce((m, e) => m + (d.by?.[e]?.[f] ?? 0), 0), 0);
+      return { release: v.release, game: v.game, live: v.live, visits: sum('visits'), games: sum('games'), reports: sum('reports'), stops: sum('stops'), people: persons.filter((p) => mine.includes(p.engine)).length };
+    }).filter((v) => v.visits || v.reports).reverse().slice(0, 4);
+    if (!rows.length) return { versions: [], before: null };
+    const first = day(rows[0].live), usual = Object.entries(data.days).filter(([k]) => k < first && k >= day(rows[0].live - BEFORE_DAYS * 86400e3));
+    const all = (f) => usual.reduce((n, [, d]) => n + (d[f] ?? 0), 0);
+    return { versions: rows, before: usual.length ? { days: usual.length, visits: all('sessions'), reports: all('reports') } : null };
   }
   // The versions for the admin's "fixed in": the ones that run now, then the newest first.
   async function versionList() {
@@ -1259,6 +1293,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       const lang = p.lang ? String(p.lang).toLowerCase().split(/[-_]/)[0] : '?';
       byLang.set(lang, (byLang.get(lang) ?? 0) + 1);
     }
+    const versions = await versionList();
     const languages = [...byLang].map(([lang, people]) => ({ lang, people })).sort((a, b) => b.people - a.people || (a.lang < b.lang ? -1 : 1));
     return {
       languages,
@@ -1282,7 +1317,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       // The last 100, and every one a player sent.
       reports: listed.filter((r, i) => i < 100 || r.sent),
       causes: await causes(listed),
-      versions: await versionList(),
+      versions,
+      byVersion: byVersion((await versionsFile.read()).list ?? [], persons),         // all of them, not versionList's newest 20 (review C516)
       crashes: crashCounts(),
     };
   }

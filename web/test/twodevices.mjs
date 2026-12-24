@@ -20,8 +20,8 @@ mkdirSync(join(tmp, 'game'));
 writeFileSync(join(tmp, 'manifest.tsv'), '');
 after(() => { globalThis.fetch = realFetch; rmSync(tmp, { recursive: true, force: true }); });
 
-// way: 'direct' (straight to the store), 'server' (through it), or 'machines': direct, device B on a second server of the
-// same store. seen(op, key, arg, { server, r }) is told of each request once the store has answered: which server made it ('A',
+// way: 'direct' (straight to the store), 'server' (through it); 'machines' and 'servers': the same two, device B on a second
+// server of the same store. seen(op, key, arg, { server, r }) is told of each request once the store has answered: which server made it ('A',
 // 'B'), and the answer.
 export async function site(t, way) {
   const store = await fakeS3(), google = await fakeGoogle();
@@ -38,16 +38,16 @@ export async function site(t, way) {
   const clouds = [];
   const serve = async (server) => {
     cloud = createCloud({ s3: watched(server), clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
-      cloudFor: 'everyone', google: google.google, log: () => {}, direct: way === 'server' ? false : 'given' });
+      cloudFor: 'everyone', google: google.google, log: () => {}, direct: way.startsWith('server') ? false : 'given' });
     clouds.push(cloud);
-    assert.equal(await cloud.directReady, way !== 'server');
+    assert.equal(await cloud.directReady, !way.startsWith('server'));
     const app = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
     await new Promise((r) => app.listen(0, '127.0.0.1', r));
     t.after(() => app.close());
     return `http://127.0.0.1:${app.address().port}`;
   };
   t.after(() => { store.close(); google.close(); });
-  const base = await serve('A'), at = { A: base, B: way === 'machines' ? await serve('B') : base };
+  const base = await serve('A'), at = { A: base, B: ['machines', 'servers'].includes(way) ? await serve('B') : base };
   google.user = { sub: USER, email: 'two@example.com', email_verified: true, name: 'Two' };
   let cookie = '';
   const step = (url) => realFetch(url, { redirect: 'manual', headers: { cookie } }).then((r) => {

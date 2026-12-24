@@ -45,6 +45,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
+import { createMidSave, engineSaves, useMidSave } from './midsave.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -171,6 +172,9 @@ document.addEventListener('freeze', () => { log(lifecycleLine('freeze', performa
 // engine's flag, createCrumbTracker), and the save being written comes from the engine's opens of a .sav (the hook in
 // the start, below). The mark is written on a change of phase and every 5 s, not at each of a save's opens.
 const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null, log: (text) => log(text), tab: () => tabBytes });
+// The save the game is writing, which a write of the user folder leaves as it is stored (midsave.js; no vault).
+const midSave = createMidSave({ saving: engineSaves });
+useMidSave(midSave);
 // The whole tab's memory where the browser measures it (breadcrumb.js tabMemory: a cross-origin-isolated page in
 // Chromium, which this site is not), once a minute: a measure waits for a collection. Elsewhere nothing runs.
 let tabBytes;
@@ -781,14 +785,16 @@ const featureAccess = (key) => {
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
 let hub = null, progressPart = null;                   // what is open in Squad Hub (hub.js) and its tab Progress (squadbook.js), then too
 let reviewPart = null;                                 // Season review (review.js), then too
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
+// What Membership holds in Squad Hub, as the Scout; for every player member would be () => true, here alone.
+const membership = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open() };
 // Whether an option of the game stands at this value: the running game's, else the one kept. One still locked for this player
 // (its line in features.js) runs at its default, and so it does not.
 const gameHas = (feature, option, value) => featureAccess(feature).state !== 'locked' && (settings.value(option) ?? optionStore.current()[option]) === value;
-// Squad Hub's Planner. member: it is a part of Membership, as the Scout; for every player it would be () => true, here alone.
+// Squad Hub's Planner.
 // ability: not with the game's option Show attributes as: Hidden.
-const plannerPart = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open(),
+const plannerPart = { ...membership,
   ability: () => !gameHas('attribute-display', 'attribute_display', 'hidden') };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
@@ -1788,11 +1794,28 @@ function storeAll(FS) {
   return Promise.all([vaultDone, folderDone]);
 }
 // One write of the user folder into IndexedDB: null, or its error. The saves as they were when it began are then in the
-// storage (folderHas), a save written meanwhile is not.
+// storage (folderHas), a save written meanwhile is not. folderLeft: for each write on its way (sync's, and
+// storeEverything's beside it: review C343) the saves it left as they were stored, for the game is writing them
+// (midsave.js): the storage has the version before, or none.
 let folderHas = new Map();
+const folderLeft = new Set();
 function storeFolder(FS) {
   const was = new Map(listSaves(FS).saves.map((f) => [f.name, `${f.size}:${+f.mtime}`]));
-  return new Promise((done) => FS.syncfs(false, (err) => { if (!err) folderHas = was; done(err || null); }));
+  const left = new Set();
+  folderLeft.add(left);
+  return new Promise((done) => {
+    FS.syncfs(false, (err) => {
+      folderLeft.delete(left);
+      if (!err) {
+        for (const path of left) {
+          const name = path.slice(SAVE_DIR.length + 1), before = folderHas.get(name);
+          if (before) was.set(name, before); else was.delete(name);
+        }
+        folderHas = was;
+      }
+      done(err || null);
+    });
+  });
 }
 
 // The browser's promise to keep the storage (notkept.js keepAsk), and what Help and Saved games say of it.
@@ -1807,7 +1830,7 @@ const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefus
 const keeper = createKeeper({
   saves: () => (window.Module?.FS ? listSaves(window.Module.FS).saves : []),
   stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
-  older: (f) => Boolean(vault?.active && vault.hasOlder(f.path)),
+  older: (f) => (vault?.active ? vault.hasOlder(f.path) : folderHas.has(f.name) && folderHas.get(f.name) !== `${f.size}:${+f.mtime}`),
   inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
   onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); },
   onChange: () => drawNotKept(),
@@ -2439,14 +2462,14 @@ function runEngine(files, info) {
       }
       FS.mkdirTree('/user');
       const idbfs = M.IDBFS || FS.filesystems.IDBFS;           // newer Emscripten has no FS.filesystems
-      if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)))) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
+      if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)), (p, here) => { if (vault?.owns(p) || !midSave.holds(p, here)) return false; for (const left of folderLeft) left.add(p); return true; })) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
       FS.mount(idbfs, {}, '/user');
       // The breadcrumb's save being written (crumbSaves, above): the engine's opens of a .sav for writing, until its
       // close. The save loaded the engine tells itself (rt_web_save_loaded).
       const openFile = FS.open, closeFile = FS.close;
       FS.open = function (path, flags, ...rest) {
         const stream = openFile.call(this, path, flags, ...rest);
-        try { crumbs.opened(stream?.path ?? path, flags); } catch { /* the hook never stops an open */ }
+        try { crumbs.opened(stream?.path ?? path, flags); midSave.opened(stream?.path ?? path, flags); } catch { /* the hook never stops an open */ }
         return stream;
       };
       FS.close = function (stream, ...rest) {
@@ -2602,7 +2625,7 @@ function runEngine(files, info) {
       account.onAccountChange(diaryFollows);
       // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
-        onSetChange: () => setSync?.run(), onShowPlayer: (row) => editor.showPlayer(row) });
+        onSetChange: () => setSync?.run(), onShowPlayer: (row, how) => editor.showPlayer(row, how) });
       // Its tab Progress (squadbook.js): two saves compared, each read from the browser's stored copy, one at a time. On an iPhone
       // a save that is in the game's memory only is not copied for it.
       progressPart = {
@@ -2612,17 +2635,13 @@ function runEngine(files, info) {
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
       const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
-        access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
+        access: () => scoutAccess(account.me, keptMember()), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
-        exportAccess: () => featureAccess('scout-export'),     // the Scout's rows as a spreadsheet
-        worthAccess: () => featureAccess('value-for-money'),   // the Scout's order Value for money
         leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
-        managerAccess: () => featureAccess('manager-attributes'),
-        clubAccess: () => featureAccess('club-finances'),
         playerAccess: () => featureAccess('player-details'),
         ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
         coloursAccess: () => featureAccess('attribute-colours'),
