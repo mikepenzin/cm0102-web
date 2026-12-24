@@ -58,6 +58,19 @@ export function splitMerged(partName, data) {
   return files;
 }
 
+// The bytes of a merged part of these files, [{ name, data }] (save_parts.c write_merged): the way back from splitMerged.
+export function joinMerged(files) {
+  const out = new Uint8Array(files.reduce((n, f) => n + 8 + f.name.length + f.data.length, 12)), dv = new DataView(out.buffer);
+  const put = (at, s) => { for (let i = 0; i < s.length; i++) out[at + i] = s.charCodeAt(i); };
+  put(0, MAGIC); dv.setUint32(8, files.length, true);
+  let at = 12;
+  for (const { name, data } of files) {
+    dv.setUint32(at, name.length, true); put(at + 4, name); at += 4 + name.length;
+    dv.setUint32(at, data.length, true); out.set(data, at + 4); at += 4 + data.length;
+  }
+  return out;
+}
+
 // The copy for the PC game. blob: the save (a Blob). Returns { blob, parts, files }: the copy, the merged parts split
 // and the files they gave. A save with no merged part comes back as it is (blob itself): the original loads it whole.
 // Throws an Error with key and vars when the save cannot be split (damaged, or more parts than the original takes).

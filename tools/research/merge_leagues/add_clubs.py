@@ -36,7 +36,7 @@ if plays:
 new = [i for i, x in enumerate(md) if x >= 0 and x not in set(ma) and I(da, i * 581 + 0x53) in NATIONS]
 V = savio.Save(os.environ['DIVISIONS']) if os.environ.get('DIVISIONS') else D
 mv = savio.club_numbers(V, A)          # before any row is added: the names need the career's own index
-ground = savio.renumber(savio.Names(D).grounds, savio.Names(A).grounds)
+mine = savio.Names(A); ground = savio.renumber(savio.Names(D).grounds, mine.grounds)
 K = len(new)
 # donor club id -> career club id
 there = {x: i for i, x in enumerate(ma) if x >= 0}
@@ -91,6 +91,8 @@ if year(A, 3946) > 2001:
     b = get(A, 'club.dat'); now = {x: i for i, x in enumerate(ma + [md[i] for i in new])}
     for i, x in enumerate(mv):
         if x in now and I(dv, i * 581 + 0x53) in NATIONS: b[now[x] * 581 + 0x57:now[x] * 581 + 0x65] = dv[i * 581 + 0x57:i * 581 + 0x65]
+    # One that this season does not have plays in no division now, as a new game keeps such a club (-1; last season's stays).
+    for i in savio.founded_elsewhere(ma, b, mine.clubs, savio.Names(V).clubs, NATIONS): P(b, i * 581 + 0x57, -1); print('in no division now:', mine.clubs[ma[i]])
     # France's First Division: the original adds two clubs in 2002 (0x5bc2b0), when a career that started in 2001 has no
     # changing rules. The best clubs by reputation (+0x80) of the Second Division, the National and the CFA go up.
     if V is not D and year(A, 3967) == 2001 and 70 in NATIONS:

@@ -51,6 +51,7 @@ lines and the last line ("… check: all ok").
 | install-check.mjs | ~30 s | Install the game (install.js, web/app/src/install), the browser tip's button, the icon's shortcuts and the manifest; build first: `node web/build-app.mjs --check` |
 | oldbrowsers-check.mjs `<folder>` | ~30 s | every Angular screen in Chrome 109 and Firefox 115 (a new screen: its case there); once before: `--install <folder>`, 400 MB |
 | screen-dump.mjs `<review or hub> <file>` | ~2 min | a window that moves to Angular: what a player sees and can press, on main into the file, then on the branch with `--against` |
+| addleagues-check.mjs | ~40 s | Add leagues to a career (leaguespart.js, leaguesadd.js, addleagues.js, web/app/src/leagues), Squad Hub's start; build first: `node web/build-app.mjs --check` |
 | careers-check.mjs | ~30 s | the Career diary (diarybook.js, web/app/src/careers), Season review's opening on a season; build first: `node web/build-app.mjs --check` |
 | planner-check.mjs | ~30 s | the Squad planner (planner.js, web/app/src/hub/), the row of Squad Hub's tabs; the same build first |
 | loading-check.mjs | ~2 min | what is on its way in Careers and Season review: the trophies' pictures (app/src/trophies.ts, trophyart.js), the loading sign (app/src/loading.ts, ui.js waitingHtml, `data-coming` in index.html), every Angular screen's first opening (appscreens.js); the same build first |

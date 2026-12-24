@@ -63,6 +63,7 @@ export interface HubPart {
   sets(): string[];                            // the data sets of this browser
   makeSet(name: string): Promise<void>;        // a copy of the game's own data; it opens, or the line under the head says why not
   removeSet(name: string): void;
+  addLeagues(): void;                          // its window opens (web/app/src/leagues), over Squad Hub
   readonly openDatabases: (() => void) | null; // to the tab Databases of Saved games, where a data set is deleted; null: Squad Hub on its own
   saves(): SaveFile[];                         // of this browser, then the older copies
   read(file: SaveFile): Promise<SaveGame>;     // another save beside the open one: keep one at a time

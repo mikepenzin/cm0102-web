@@ -1,6 +1,6 @@
 """check_people.py [--career <career.sav>] <save.sav>...: do the numbers that a person's row holds in discipline.dat and injury.dat point to rows
 that are there, and to rows of that person? A number brought from another game does not, and the match engine stops on it
-(box at 0x7e8651, is_player_banned). And does each player with a club stand in that club's list? With the career that a new save was made from: has each
+(box at 0x7e8651, is_player_banned). And does each player with a club stand in that club's squad (C460)? With the career that a new save was made from: has each
 club of an added nation that is in a European cup enough registered players (+0x6d = 2; savio.short_squads)? Prints each fault; the exit code is 1 when there is one."""
 import struct
 import sys
@@ -41,11 +41,8 @@ def faults(path, career=None):
                     out.append(f"person {i}: {part} at {first} is person {seen[(part, first)]}'s")
         if I(hurt, 31 * i + 14) >= injuries:
             out.append(f"person {i}: injury {I(hurt, 31 * i + 14)} of {injuries}")
-    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat"))
-    listed = {I(club, c + o) for c in range(0, len(club), 581) for o in range(0xBF, 0x1DB, 4)}
-    for i in range(people):
-        if I(staff, 110 * i + 0x39) >= 0 and I(staff, 110 * i + 0x61) >= 0 and i not in listed:
-            out.append(f"person {i}: a player of club {I(staff, 110 * i + 0x39)}, not in its list")
+    club, staff, before = bytes(s.get("club.dat")), bytes(s.get("staff.dat")), set(savio.unseated(career)) if career else set()
+    out += [f"person {i}: a player of club {I(staff, 110 * i + 0x39)}, not in its squad" for i in savio.unseated(s) if i not in before]
     if career: out += [f"nation {I(club, 581 * c + 0x53)}: club {c} is in a European cup with {n} registered players" for c, n in savio.short_squads(career, s)]
     return out
 

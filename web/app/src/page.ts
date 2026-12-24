@@ -6,6 +6,7 @@ import type { CareersPart } from './careers/types';
 import type { HubPart, MembershipPart } from './hub/types';
 import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
+import type { LeaguesPart } from './leagues/types';
 import type { ReviewPart } from './review/types';
 import type { ProgressPart } from './hub/progress/types';
 import { language } from './texts';
@@ -29,6 +30,7 @@ export interface Page {
   signIn(): void;                                 // opens the account's view of Settings
   joining(): void;                                // the player went to the membership page: the page watches for the change
   readonly careers: CareersPart;                  // the Careers tab of Saved games: the diary, its picture, Season review
+  readonly leagues: LeaguesPart;                  // Add leagues, from Squad Hub: the saves and the work (web/leaguespart.js)
   readonly hub: HubPart;                          // Squad Hub: what is open, for its Angular tabs (hub/hub.ts; web/hub.js)
   readonly membership: MembershipPart;            // whether this player has what Membership holds in Squad Hub, and the invitation
   readonly planner: PlannerPart;                  // Squad Hub's Planner: who has it, and what it may show

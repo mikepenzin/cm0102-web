@@ -19,6 +19,9 @@ class Compare(unittest.TestCase):
         cup = {c: [(TODAY + datetime.timedelta(7), 2003, c ^ 1)] for c in range(32)}
         self.assertEqual(compare({10: league(10, 18)}, {1020: cup, 1010: league(10, 18)}, TODAY)[0], [])
         self.assertEqual(compare({20: cup, 10: league(10, 18)}, {1010: league(10, 18)}, TODAY)[0], [], "nor the other way round")
+    def test_a_cup_with_the_same_clubs_as_the_league(self):                               # Wales, 21 September 2013: the donor's cup has its league's 12 clubs
+        cup = {c: [(TODAY + datetime.timedelta(7), 2003, c ^ 1)] for c in range(18)}
+        self.assertEqual(compare({10: cup, 1000: league()}, {5000: league()}, TODAY)[0], [])
     def test_nothing_at_all(self): self.assertEqual(compare({}, {}, TODAY)[0], ["no matches"])
 
     def test_other_form(self):
@@ -29,6 +32,11 @@ class Compare(unittest.TestCase):
     def test_other_clubs(self):
         self.assertIn("other clubs", self.faults(league(start=5))[0])
         self.assertEqual(self.faults(league(start=1)), [])        # 1 of 18
+
+    def test_a_lowest_tier_picks_from_more_clubs_than_places(self):                       # France's fifth, July 2005: a larger career's own clubs come first
+        pool = {c: 357 if c % 2 else 13 for c in range(23)}                             # half of them second teams
+        self.assertEqual(compare({1070: league()}, {5070: league(start=5)}, TODAY, division=pool)[0], [])
+        self.assertIn("other clubs", compare({1070: league()}, {5070: league(start=5)}, TODAY, division={**pool, 20: 151, 21: 151})[0][0])
 
     def test_matches_with_no_day(self):
         self.assertEqual(self.faults({**league(), 3: league()[3][:31]}), [])
