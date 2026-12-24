@@ -587,7 +587,7 @@ It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed 
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
-those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
+those in a state, with up to 50 set to it that have left the list, `older: true`, `stats.mjs` `errorsOfState`; the report's window on the admin page shows its key, with Copy key; `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count; `GET /api/admin/errors?causes=1` adds the causes and the versions a fix can name), `GET /api/admin/report-save?key=` (the
 save of an error report, for one the player did not send a save with: the cloud save of the report's own account that the
 report names (`play`: the name of the save in play, which the page adds to each automatic report of a signed-in player, stats.js; a plain save name
@@ -714,7 +714,8 @@ the same count on an open cause, and at Fixed a ready answer in the box, which g
 `test/answermail.test.js`, `early-check.mjs`.
 
 **All reports of a person (`stats.mjs` `personReports`; 23 December 2026).** The list keeps the last 200 reports (and the last
-200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports looks through the files
+200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports (with the person's count; also the button where the Errors tab,
+filtered to a person, lists fewer than were counted) looks through the files
 for those that carry the account or one of its browsers, the newest first, with Open, Answer and the state, also for one
 that has left the list. `POST /api/admin/person-reports { id, before }` is one step: at most 400 files read (4 at once, about 4 s), one
 search at a time on the server, then the page asks on from `before`, with a pause, and says how far it got; after 20,000

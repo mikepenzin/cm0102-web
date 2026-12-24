@@ -38,6 +38,7 @@ export const reportInLog = (key) => String(key).replace(MARK, '.json');
 // The search for a person's reports, a request (the page asks on from where it stopped): files read at most, whole ones
 // among them, reads at once, and its time. The start of a file has its id (at and id come first).
 const FIND_FILES = 400, FIND_WHOLE = 40, FIND_AT_ONCE = 4, FIND_MS = 4000, FIND_START = 200;
+const OLDER_OF_STATE = 50;           // reports of a state that left the list, shown with it (errorsOfState)
 const ID_IN_FILE = /^\s*\{\s*"at":\s*"[^"]*",\s*"id":\s*"([^"\\]*)"/;
 const STATES = 'reports/states.json';             // the state of each report (states, setState)
 const HISTORY = 'reports/history.json';           // the last states of each report, with who and when (causestate.mjs ownState)
@@ -933,6 +934,13 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return { ...r, cause: c, ...reportState(r, own, record, versions), ...(past.length ? { past } : {}), ...(ans[r.key] ? { answer: ans[r.key] } : {}) };
   }
 
+  // A report's file as an entry of the list, with its whole note and no log.
+  const entryOf = (key, r) => {
+    const { needsLog, ...cause } = causeOf({ ...r, log: r.log ?? [], key });
+    return { at: r.at, id: r.id, message: r.message, browser: r.browser, engine: r.engine, key, ...(r.sent ? { sent: true, note: r.note ?? '' } : {}),
+      ...(r.save?.done ? { save: { name: r.save.name, size: r.save.size, rawSize: r.save.rawSize } } : {}), cause, ...releaseIn(r, r.where),
+      ...(r.channel ? { channel: r.channel } : {}), ...(r.game ? { game: r.game } : {}) };
+  };
   // The reports of one person in the files themselves, the newest first, also those that left the list: the account's and its
   // browsers', of the last REPORT_DAYS (the admin page, People, All reports). One step of the search: before is where the
   // last one stopped ('' at first), and the answer's before is where this one did, null at the end. looked: the reports
@@ -968,12 +976,6 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
           const r = await reportFile(key);
           return r && ids.has(r.id) ? entryOf(key, r) : null;            // its log is not kept: a step may find many
         } catch { n.failed++; return null; }                       // the count says it; the next search may read it
-      };
-      const entryOf = (key, r) => {
-        const { needsLog, ...cause } = causeOf({ ...r, log: r.log ?? [], key });
-        return { at: r.at, id: r.id, message: r.message, browser: r.browser, engine: r.engine, key, ...(r.sent ? { sent: true, note: r.note ?? '' } : {}),
-          ...(r.save?.done ? { save: { name: r.save.name, size: r.save.size, rawSize: r.save.rawSize } } : {}), cause, ...releaseIn(r, r.where),
-          ...(r.channel ? { channel: r.channel } : {}), ...(r.game ? { game: r.game } : {}) };
       };
       let at = before || `reports/${day(now() + 86400000)}/`, d = before ? dayOfKey(before) : day(now()), end = false;
       if (before.endsWith('/')) d = day(Date.parse(d) - 86400000);           // that day was looked through
@@ -1014,6 +1016,29 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const lost = rows.filter((r) => r.back && !decisionOf(records[r.cause.id]).reopened);
     if (lost.length) await reopen(lost);
     return rows;
+  }
+  // The reports in one state, the newest first: the list's, and those set to it on their own that have left the list (older: true),
+  // OLDER_OF_STATE of them at most, from their files. Open is no stored state: the list's only. A file is read once and
+  // its entry kept, for a report that is done does not change; one that is gone or not read is passed.
+  const olderEntries = new Map();
+  async function errorsOfState(state, { fresh = false } = {}) {
+    const rows = (await errorsList({ fresh })).filter((r) => r.state === state);
+    if (state === 'open' || !store) return rows;
+    const known = await decisions(fresh), listed = new Set(data.reports.map((r) => r.key)), from = oldest().slice(0, 10), older = [];
+    const keys = Object.keys(known.st).filter((k) => known.st[k].state === state && !listed.has(k) && REPORT_KEY.test(k) && dayOfKey(k) >= from).sort().reverse();
+    for (let i = 0; i < keys.length && older.length < OLDER_OF_STATE; i += FIND_AT_ONCE) {
+      const got = await Promise.all(keys.slice(i, i + FIND_AT_ONCE).map(async (key) => {
+        if (!olderEntries.has(key)) {
+          const r = await reportFile(key).catch(() => null);
+          if (!r) return null;
+          if (olderEntries.size >= 4 * OLDER_OF_STATE) olderEntries.delete(olderEntries.keys().next().value);
+          olderEntries.set(key, entryOf(key, r));
+        }
+        return rowOf(olderEntries.get(key), known);
+      }));
+      older.push(...got.filter((r) => r?.state === state).map((r) => ({ ...r, older: true })));
+    }
+    return [...rows, ...older.slice(0, OLDER_OF_STATE)].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   }
   // The causes of the listed reports, for the admin (causestate.mjs causeRows). list: an errorsList at hand.
   async function causes(list = null) {
@@ -1284,7 +1309,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, personReports, answers, setAnswer, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 
