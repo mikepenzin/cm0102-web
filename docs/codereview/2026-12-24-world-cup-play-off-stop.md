@@ -61,3 +61,5 @@ Fix that was tried: the same second pass in `nation_by_alts` (first the names in
 ## What can a player no longer see or do?
 
 Nothing. A career that stopped in October goes on.
+
+**C457, second look: Fixed** by claude/finalists-any-language d133e29e (F156); see 2026-12-24-finalists-any-language.md.
