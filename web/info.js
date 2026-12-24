@@ -58,6 +58,8 @@ function show(button, by) {
   button.setAttribute('aria-expanded', 'true');
   place();
 }
+// For a field that takes Escape itself: whether a bubble was open, and is closed now.
+export function closeInfo() { const was = Boolean(open); shut(); return was; }
 // A list was drawn again: the open bubble goes on at the new button with the new lines, or closes when there is none.
 export function infoRedrawn() {
   if (!open || open.button.isConnected) return;
