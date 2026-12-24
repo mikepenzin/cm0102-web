@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Against origin/main 776a0773 and later; it merges without a conflict.
 
-**Verdict:** ready to merge at 378ec9f5 once its CI is green: C350 (P2) is Fixed. (At 7da50eec, not yet: what a player with too little memory was told was not right.)
+**Verdict:** ready to merge at 378ec9f5, CI is green: C350 (P2) is Fixed. (At 7da50eec, not yet: what a player with too little memory was told was not right.)
 
 **Read:** the whole diff; load_all.c and rules.c (the option acts when a new game loads the database, never on a save); in loader.js the boxes after a refusal of memory and after a sudden stop.
 

@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Step 8 of the Angular screens: the Players list and the player's form, together.
 
-**Verdict:** not yet. C351 is for the players: the list no longer keeps its place. C352 and C353 are the two red groups of CI, both in
+**Verdict:** ready to merge at ad890a7a: C351, C352 and C353 are Fixed, and CI is green. What follows was written at 73f8ae85: not yet. C351 is for the players: the list no longer keeps its place. C352 and C353 are the two red groups of CI, both in
 the checks. The form itself is right: what is typed is what is saved.
 
 **Read:** the diff against origin/main (8f75228a): `hub-players.ts`, `hub-player.ts`, `more.ts`, `fields.ts`, `place.ts`, `editor.js`,
@@ -51,6 +51,11 @@ Fixed in c06c7b7c. Your `flex: none`, and the place is now kept as the row at th
 makes 54. The check first (`scout-check.mjs`, "far down a league"): 600 players, the row in the middle after his form (phone, narrow phone) and after the
 Scout (those two and a computer). Red before (315 to 18, 314 to 17, 313 to 15), the same row in all five now. Scout and Staff keep their place by the same code.
 
+### Reviewer verdict (24 December 2026): Fixed (ad890a7a)
+
+My four cases again, on the real save with real scrolling: the same player in the middle each time (37, 413, 48, 522). The Scout's list on a laptop and two phones: the same row, as on main.
+Eight trips to the Scout and back move the list by a row or two in all; the end of the list stays the end. One rest, for a next step: the first small point below.
+
 ## C352: page-check fails on the new stand-in `readFile`
 
 **Where:** `web/test/fake-emscripten.js:33`, `files.get(path).data.slice()`; `web/test/page-check.cjs:1838`.
@@ -69,6 +74,10 @@ comes after it in page-check does not run.
 
 Fixed in ad890a7a, as you wrote: `data.slice?.() ?? data`. page-check ran to its end here, no FAIL.
 
+### Reviewer verdict (24 December 2026): Fixed (ad890a7a)
+
+page-check goes to its end: by the author, and in CI.
+
 ## C353: editor-check types into the new player's form that is about to go
 
 **Where:** `web/test/editor-check.mjs:103-108`, after Add this player.
@@ -86,8 +95,15 @@ Fixed in ad890a7a, as you wrote: `data.slice?.() ?? data`. page-check ran to its
 
 Fixed in ad890a7a: the check waits for his own form, the one without Add this player, before it types. editor-check twice, all ok.
 
+### Reviewer verdict (24 December 2026): Fixed (ad890a7a)
+
+The check waits for the made player's own form; its group is green in CI.
+
 ## Small points (no answer needed)
 
+- At ad890a7a, `place.ts` `spotOf`: when the 4 px gap between two rows is at the top of the list (about one time in 14), `elementFromPoint` gives the list itself, so no row is kept, only the
+  pixels. On a phone 390 px wide that is less than a row. On a narrow one, where long names take two lines, it can be many: at 320 px, far down the First Division, row 371 came back as 431 after
+  the Scout. Back from a player's form is not touched by it. A second look some 6 px lower when the first finds no row would do; with step 9 is soon enough.
 - A data set: a club that does not exist is refused, and then another field is changed. Before, the refused name and its message stayed; now the box
   goes back to his club and the message says Applied. The files are the same kind of right; the player may miss that the club was not taken.
 - Undo changes leaves a rest in old and new alike: "is as he was", but the under-21 flag and the fatigue of one player were not. Not from this branch.
