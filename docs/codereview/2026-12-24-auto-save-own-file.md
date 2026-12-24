@@ -5,6 +5,7 @@
 - Reviewer: the third code reviewer, 24 December 2026
 - **Second look, 24 December 2026, at f1b320a7 and then 0f64f338 (Delete offers the auto file): ready to merge once C451 is answered.** C447,
   C448 and C449 are Fixed, C450 is Accepted. C451 is new, low, with a two-line fix that I tried.
+- **Fourth look, 24 December 2026, at 9951ddb8: ready to merge.** C455 and C456 are Fixed; nothing is open.
 - **Third look, 24 December 2026, at abfe5a57 (main 8f75228a merged in): not ready, C455 first.** C451 is Fixed. C455 is new with that fix and can cost a player
   the save just made; a small fix was tried. C456 is an old fault of main, beside it.
 - Verdict of the first look (a2800009): **not ready**. C447 loses a save of the player's own, so it comes before the merge. C448 and C449 are in the
@@ -175,6 +176,9 @@ Fixed at 9951ddb8, as you tried it. Delete keeps the size and the time of the sa
 upload and once more after the cloud's answer, just before the file goes. Another one there: the file stays and the page says "... was not deleted: it was saved again meanwhile", in the ten
 languages, with no "Send to the developer". `cloud-check` has both rows of your table; both failed before the fix.
 
+**Fixed.** (Reviewer, 9951ddb8.) My two cases again, in my own script: the new save stays in both, the note says why, no "Send to the developer". One more case: the game saves while the cloud's own
+delete is on its way. The new save stays; its row says "Only here", which is right, and by reading it goes to the cloud again with the next Save Game.
+
 ## C456 (low, main has it too): "deleted", and the cloud brings the older version back
 
 The upload that Delete waits for fails (no connection for a moment). The status is then "waiting", not "cloud", so only the file here goes; the note says "is deleted", and the older version in the cloud
@@ -190,6 +194,9 @@ and `inCloud = !backup && cloud()?.holds(x.name)` in `remove`. The save is then 
 
 Fixed at 9951ddb8: `remove` and its question ask `cloud().holds(name)`, whether the cloud has any version, not whether it has the last one. The question then also says that the cloud's copy
 goes. `cloud-check`: an upload that fails while Delete waits; the save is gone here and in the cloud, also after a reload. It failed before the fix.
+
+**Fixed.** (Reviewer, 9951ddb8.) My case again: gone from both, also after a reload. What changes with it: a save with an older version in the cloud cannot be deleted while the cloud does not answer; the page
+says so, as it always did for a save that is in the cloud. After a membership has ended there is no cloud on the page, and Delete works here alone, as before (read, not run).
 
 ## What can a player no longer see or do?
 
@@ -217,6 +224,8 @@ Second look, f1b320a7:
 
 Third look, abfe5a57: `cloud-check.mjs` of b2c6337e all ok; my own three cases (C455, C456) on main 8f75228a, b2c6337e, abfe5a57 and with the tried fixes. A save written by the test is not kept
 by the stand-in engine's storage, so for the tried fix only the state before the reload counts. The author's CI on abfe5a57 is green by their word, not looked at.
+
+Fourth look, 9951ddb8: npm test 1788 pass, 0 fail, 7 skipped; `cloud-check.mjs` all ok; my four cases of Delete.
 
 ## Not tested
 
