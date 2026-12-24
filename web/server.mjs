@@ -33,8 +33,9 @@ import { createBackgrounds } from './backgrounds.mjs';
 import { createShares } from './shares.mjs';
 import { askRunning, createOnlinePass } from './onlinepass.mjs';
 import { createLinkDownload } from './linkdownload.mjs';
+import { MOVED, movedFiles } from './appfiles.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
-import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
+import { MAX_SENT_SAVE, REPORT_STATES, createStats, reportInLog, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
 import { createNotifier } from './notify.mjs';
 import { createPreview, gameIn, shareSite, weekLive } from './preview.mjs';
@@ -46,6 +47,7 @@ import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
 import { createMailer } from './mail.mjs';
 import { sealer } from './auth.mjs';
+import { createAnswerMail } from './answermail.mjs';
 import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
 import { welcomeMail, signupMail } from './drawmail.js';
 import { spool, unspool } from './spool.mjs';
@@ -57,14 +59,14 @@ const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'
 // are not in its kept copy.
 const INSTALL_PICTURES = ['shortcut-continue.png', 'shortcut-online.png', 'shortcut-saves.png', 'shot-career-wide.png', 'shot-saves-wide.png', 'shot-career-narrow.png', 'shot-saves-narrow.png'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'tips.js', 'sharing.js', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'tips.js', 'sharing.js', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...INSTALL_PICTURES, 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // What search engines and AI assistants read (web/test/seo.test.js): robots, sitemap, llms.txt and the link-preview picture.
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs'];
+export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -310,7 +312,7 @@ export function reportingEndpoints(origin) {
   return `default="${at}", crash-reporting="${at}"`;
 }
 
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t),
+export async function statsRoute(req, res, url, { answerMail = null, stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t),
   onlineRunning = null }) {
   const path = url.pathname;
   if (path === '/api/crash') { await crashRoute(req, res, { stats, release }); return; }
@@ -326,6 +328,18 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     json(res, 204, null);
     return;
   }
+  if (path === '/api/report/mail-off') {
+    // The stop link of an answer's email (answermail.mjs stopPage): a page of its own, in the email's language.
+    if (!answerMail || !['GET', 'HEAD', 'POST'].includes(req.method)) { req.resume(); json(res, answerMail ? 405 : 404, { error: answerMail ? 'GET or POST' : 'not found' }); return; }
+    const chunks = [];
+    let n = 0;
+    for await (const c of req) if ((n += c.length) <= 1024) chunks.push(c);
+    const { status, html } = await answerMail.stopPage(url, req.method === 'POST' ? new URLSearchParams(Buffer.concat(chunks).toString()) : null);
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
+    res.end(req.method === 'HEAD' ? undefined : html);
+    return;
+  }
   if (path === '/api/report/answers' || path === '/api/report/answers/seen' || path === '/api/report/mine') {
     // The developer's answers to this page's reports (stats.mjs answersOf): the signed-in account's by its session, and
     // the browser's by its id (?anon=, sent only when the statistics are allowed, as the reports). From this site's page.
@@ -335,7 +349,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const idsOf = (anon) => [...(user ? [`g:${user.sub}`] : []), ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(anon ?? '')) ? [`a:${anon}`] : [])];
     if (path === '/api/report/answers' && req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      json(res, 200, { answers: await stats.answersOf(idsOf(url.searchParams.get('anon'))) });
+      // mail: whether an answer can come by email too (to a signed-in player: unless stopped), for the words of the report box.
+      json(res, 200, { answers: await stats.answersOf(idsOf(url.searchParams.get('anon'))), mail: Boolean(answerMail?.on) && !(user && await answerMail.stopped(user.sub)) });
       return;
     }
     if (path === '/api/report/mine' && req.method === 'GET') {
@@ -478,6 +493,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     sum.causes = causesFor(sum.causes);
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
     sum.accountsOn = Boolean(cloud?.planOfSub);
+    if (forPage) sum.answerMail = Boolean(answerMail?.on);
     // Every signed-in account is listed, even one with no play record (not counted, or not played): what its account record holds
     // (email, name, created, last sign-in), no play. Its plan comes below, with the others'.
     if (cloud?.accounts) {
@@ -621,10 +637,23 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const limit = limitArg === null ? Infinity : Number(limitArg);
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
-    const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
+    // Of one state: with those that left the list (stats.mjs errorsOfState), so the support token finds a report set to Ask Claude.
+    const fresh = req.panelReadOnly === true, all = want === null ? await stats.errorsList({ fresh }) : await stats.errorsOfState(want, { fresh });
     // ?causes=1: also the causes of all listed reports and the versions a fix can name.
-    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(all)), versions: await stats.versionList() } : {};
+    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(want === null ? all : null)), versions: await stats.versionList() } : {};
     await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
+    return;
+  }
+  if (path === '/api/admin/person-reports') {
+    // POST { id, before }: one step of the search for a person's reports of the last 90 days (stats.mjs personReports), for the
+    // admin page of a signed-in admin only: not the tokens, not the MCP. A POST, so the id is in no address; it is in no log.
+    if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST' }); return; }
+    const from = req.headers.origin;
+    if (!forPage || req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'only from the admin page, signed in' }); return; }
+    const body = await readJson(req, 1024);
+    const r = await stats.personReports(body?.id, { before: String(body?.before ?? ''), gone: () => res.destroyed });
+    if (r.error) { json(res, r.status ?? 400, { error: r.error }); return; }
+    await bigJson(req, res, { ...r, reports: reportsFor(r.reports) });
     return;
   }
   if (path === '/api/admin/report-answer') {
@@ -637,7 +666,14 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     }
     const body = await readJson(req, 16 << 10);
     const r = await stats.setAnswer(body?.key, body?.text, user?.email ?? 'admin token');
-    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${r.key}`);
+    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${reportInLog(r.key)}`);
+    // { email: true }: the answer by email too (answermail.mjs): a signed-in admin's own press on the admin page, never a
+    // token or the MCP. mail: { at } or { error }; the answer is saved in any case.
+    if (!r.error && r.answer && body?.email === true) {
+      r.mail = forPage && answerMail ? await answerMail.send(r.key) : { error: forPage ? 'this server sends no emails' : 'only from the admin page, signed in' };
+      if (r.mail.at) r.answer.emailed = r.mail.at;
+      log(`admin: the answer to report ${reportInLog(r.key)} ${r.mail.at ? 'sent by email' : 'not sent by email'}`);
+    }
     json(res, r.error ? r.status ?? 400 : 200, r.error ? { error: r.error } : r);
     return;
   }
@@ -657,7 +693,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const found = sub && cloud?.reportSave ? await cloud.reportSave(sub, at, r.play ?? null) : null;
     if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account: none named, none from before it' : 'no such report' }); return; }
     const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
-    log(`admin: report-save ${key}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
+    log(`admin: report-save ${reportInLog(key)}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
     res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': found.r.headers['content-length'],
       'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved ?? ''), 'X-Save-Chosen': found.chosen, 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
       'Cache-Control': 'no-store' });
@@ -713,8 +749,8 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
   return { store, clients };
 }
 
-export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR }) {   // appDir: the built Angular screens
+export function createApp({ answerMail = null, adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR, movedScreens = MOVED }) {   // appDir: the built Angular screens; movedScreens: appfiles.mjs
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -773,7 +809,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
       if (stats && (url.pathname === '/api/crash' || url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || (url.pathname.startsWith('/api/admin/') && url.pathname !== '/api/admin/pretend'))) {
         // /api/admin/pretend is the cloud's (cloud.mjs setPretend: an admin's own signed-in session), review C79.
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log, onlineRunning,
+        statsRoute(req, res, url, { answerMail, stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log, onlineRunning,
           release: () => { try { return released.release ?? releaseOf(inv); } catch { return null; } } }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
@@ -927,6 +963,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
           shell: SHELL,
           app: inv.app.main ? `/app/${inv.app.main}` : null,               // the Angular screens' entry (null: not built)
           appFiles: inv.app.files.map((f) => `/app/${f}`),                 // all their files; not in shell, which is copied before the game runs
+          appMoved: movedFiles(inv.app, movedScreens).map((f) => `/app/${f}`),   // those of them that windows of the page need (appfiles.mjs)
           coffee: coffeeUrl(site.coffee),
           youtube: youtubeUrl(site.youtube),                                // the video guides (CM_YOUTUBE_URL)
           maker: site.seller ? String(site.seller).slice(0, 80) : null,
@@ -1107,6 +1144,13 @@ export function newsLinks(secret) {
   if (!secret) return {};
   const seal = sealer(secret);
   return { newsToken: (sub) => seal.seal('news', { sub }, 400 * 86400), newsSub: (t) => seal.open('news', t)?.sub ?? null };
+}
+
+// The stop link of an answer's email (answermail.mjs): the account sealed, for that only, good for 400 days.
+export function answerLinks(secret) {
+  if (!secret) return {};
+  const seal = sealer(secret);
+  return { token: (sub) => seal.seal('answers', { sub }, 400 * 86400), sub: (t) => seal.open('answers', t)?.sub ?? null };
 }
 
 export async function verify(inv, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv')) {
@@ -1307,8 +1351,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setTimeout(purge, 120000).unref?.();
     setInterval(purge, 3600000).unref?.();
   }
+  // The developer's answers by email (answermail.mjs), at an admin's own press. The stop link is this site's; the link to Help
+  // is where the player plays: a report of the preview, on the preview; any other, on the main site.
+  const ownSite = (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, '');
+  const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: mailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
+    playSite: (r) => (channel === 'preview' && r.channel !== 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
+    langOf: async (sub) => { const b = await store?.getBuffer(`draw/entries/${sub}.json`); return (b && JSON.parse(b.toString()).lang) || 'en'; } }) : null;
+  if (answerMail) {
+    const tidy = () => answerMail.tidy().catch((e) => console.log(`answers by email: the stops of deleted accounts not looked for: ${e.message}`));
+    setTimeout(tidy, 90000).unref?.();
+    setInterval(tidy, 86400000).unref?.();
+  }
+  console.log(answerMail?.on ? 'answers by email: on (an admin sends each)' : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
-  const server = createApp({ adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
     onlineRunning: process.env.CM_ONLINE_SECRET && /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '')
       ? () => askRunning({ secret: process.env.CM_ONLINE_SECRET, onlineUrl: process.env.CM_ONLINE_URL }) : null,

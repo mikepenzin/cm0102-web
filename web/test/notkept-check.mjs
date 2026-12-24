@@ -194,6 +194,25 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     await p.waitForFunction(() => window.__toasts.some((x) => /did not reach/.test(x)), null, { timeout: 15000 }).catch(() => {});
     const said = (await toasts(p)).join(' | ');
     check('the vault on: a failed write of the folder names the settings, never a save', /Your settings and tactics did not reach/.test(said) && !/The save did not reach/.test(said), said);
+    // A save the vault could not store over an older version (C292): the card says that the version before is still here,
+    // and of a save it never had it does not.
+    await p.evaluate(() => {
+      const v = window.__vault;
+      v.stores = () => false; v.hasOlder = (path) => path === '/user/Known.sav';
+      v.persist = async () => { throw new DOMException('no room', 'QuotaExceededError'); };
+    });
+    await save(p, 'Known.sav', 3); await save(p, 'First.sav', 4);
+    await card(p);
+    await p.waitForFunction(() => /Known/.test(document.getElementById('notkept-card').textContent) && /First/.test(document.getElementById('notkept-card').textContent), null, { timeout: 10000 }).catch(() => {});
+    const rows = await p.$$eval(`${CARD} .notkept-name`, (l) => Object.fromEntries(l.map((x) => [x.firstElementChild.textContent, /The version before it is still in this browser/.test(x.textContent)])));
+    check('the vault on, no room: the card says which save still has the version before', rows['Known.sav'] === true && rows['First.sav'] === false, JSON.stringify(rows));
+    if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.screenshot({ path: join(SHOTS, 'notkept-older-phone.png') }); await p.setViewportSize({ width: 1280, height: 720 }); }
+    await p.click(`${CARD} [data-notkept-room]`);
+    check('the vault on, no room: Make room opens Saved games', await p.locator('#saves[open]').count() === 1);
+    // There is room again: the save is stored after all, and the page says so.
+    await p.evaluate(() => { const v = window.__vault; v.stores = () => true; v.persist = async () => ({ stored: 2, removed: 0 }); window.__toasts.length = 0; });
+    await p.waitForFunction(() => window.__toasts.includes('Saved in this browser'), null, { timeout: 40000 }).catch(() => {});   // after the toasts that wait
+    check('the vault on, room again: the card goes, and the page says that they are saved', await p.locator(CARD).isHidden() && (await toasts(p)).includes(SAID), (await toasts(p)).join(' | '));
     await ctx.close();
   }
   // 5. A member: whether Cloud Saves has it, and no question once it does.
@@ -262,6 +281,35 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
     await ctx.addInitScript(() => { window.__fsNodes = true; });
     const back = await open(ctx, `${BASE}/?vault=0`), whole = await all(back);
     check('an engine without the vault got them back: Download all has them, and says nothing of the kind', whole.zip && whole.list && !MISSING.test(whole.note), JSON.stringify(whole));
+    await ctx.close();
+  }
+  // Firefox asks the player whether the site may keep its storage. Nobody answers: the game starts all the same, and the
+  // question comes with the first save. The answer is in the texts about the saves.
+  {
+    const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0' });
+    await ctx.addInitScript(() => {
+      window.__asked = 0;
+      navigator.storage.persisted = async () => false;
+      navigator.storage.persist = () => { window.__asked++; return new Promise((r) => { window.__answer = r; }); };
+    });
+    const p = await open(ctx);
+    const came = await start(p).then(() => true, () => false), asked = () => p.evaluate(() => window.__asked);
+    check('Firefox: the game starts with the question about the storage not answered', came, (await bodyText(p)).slice(0, 200));
+    if (came) {
+      const before = await p.evaluate(() => (window.__toasts.includes('Saved in this browser') ? 'a save already' : window.__asked));
+      check('Firefox: nothing is asked before a save', before === 0 || before === 'a save already', String(before));
+      await save(p, 'First.sav');
+      await p.waitForFunction(() => window.__asked > 0, null, { timeout: 20000 }).catch(() => {});
+      check('Firefox: the first save asks, once the save is stored', await asked() === 1 && (await toasts(p)).includes(SAID), `${await asked()}`);
+      const risk = async () => { await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.getElementById('saves-open').click(); }); return p.textContent('#saves-risk'); };
+      const was = await risk();
+      await p.evaluate(() => window.__answer(true));
+      await p.waitForFunction(() => /agreed to keep/.test(document.getElementById('saves-risk').textContent), null, { timeout: 5000 }).catch(() => {});
+      check('Firefox: the answer is in Saved games at once, and in Help', /^The browser can delete/.test(was) && /agreed to keep/.test(await p.textContent('#saves-risk')) && /agreed to keep/.test(await p.textContent('#help-storage')), was);
+      await save(p, 'Second.sav', 8);
+      await p.waitForTimeout(6000);
+      check('Firefox: a later save does not ask again', await asked() === 1, `${await asked()}`);
+    }
     await ctx.close();
   }
 } catch (e) { check('the check ran to its end', false, e.stack); }

@@ -2,6 +2,8 @@
 import { ErrorHandler, type Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { CareersPart } from './careers/types';
+import type { HubPart } from './hub/types';
+import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
 import { MATERIAL } from './in-screen';
 import { PAGE, type FeatureAccess, type Me, type Page } from './page';
@@ -28,6 +30,8 @@ export function fakePage(): FakePage {
     signIn: () => { page.calls.push('signIn'); },
     joining: () => { page.calls.push('joining'); },
     get careers(): CareersPart { throw new Error('a test of the Careers screen gives its own'); },
+    get hub(): HubPart { throw new Error('a test of a tab of Squad Hub gives its own'); },
+    get planner(): PlannerPart { throw new Error('a test of the Squad planner gives its own'); },
     get install(): InstallPart { throw new Error('a test of the Install screen gives its own'); },
   };
   return page;

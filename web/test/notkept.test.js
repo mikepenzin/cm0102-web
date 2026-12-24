@@ -1,7 +1,7 @@
 // The saves the browser kept or did not (web/notkept.js; review C273).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createKeeper, storageOpens, whyNot } from '../notkept.js';
+import { createKeeper, keepAsk, storageOpens, whyNot } from '../notkept.js';
 
 function world({ cloud = null } = {}) {
   const w = { files: [{ name: 'Old.sav', path: '/user/Old.sav', size: 5, mtime: 1 }], disk: new Set(), cloud, said: [], changes: 0 };
@@ -41,7 +41,7 @@ test('a failed write names the save and why, until it is stored, deleted or rena
   const w = world();
   w.save('A.sav', 2);
   assert.equal(w.k.wrote({ name: 'QuotaExceededError' }), true);
-  assert.deepEqual(w.k.list(), [{ name: 'A.sav', path: '/user/A.sav', why: 'full', cloud: null }]);
+  assert.deepEqual(w.k.list(), [{ name: 'A.sav', path: '/user/A.sav', why: 'full', cloud: null, older: false }]);
   assert.equal(w.changes, 1);
   w.k.wrote({ name: 'QuotaExceededError' });
   assert.equal(w.changes, 1);                          // the same failure again: no redraw
@@ -103,4 +103,60 @@ test('storageOpens: a refusal, a throw, none, a full disk, no answer', async () 
   assert.equal(await storageOpens({ idb: fail({ name: 'QuotaExceededError' }) }), true);
   assert.equal(await storageOpens({ idb: idb((r) => { r.result = { close() {} }; r.onsuccess(); }) }), true);
   assert.equal(await storageOpens({ idb: { open: () => ({}) }, ms: 20 }), true);
+});
+
+// The browser's promise to keep the storage (navigator.storage.persist). answer: what persist() gives, 'never' for a question
+// that nobody answers.
+function promise({ asks = false, had = false, answer = true, full = false } = {}) {
+  const w = { asked: 0, told: [], full, left: null };
+  w.ask = keepAsk({ asks, ms: 20, inFull: () => w.full, onLeave: (f) => { w.left = f; }, onAnswer: (kept) => w.told.push(kept), storage: {
+    persisted: async () => had,
+    persist: () => { w.asked++; return answer === 'never' ? new Promise(() => {}) : new Promise((r) => { w.answer = r; if (!asks) r(answer); }); },
+  } });
+  return w;
+}
+const NO = 'may be cleared when the disk is nearly full', later = () => new Promise((r) => { setTimeout(r, 5); });
+test('keepAsk: a browser that decides by itself is asked at the start, as before, and not again', async () => {
+  const yes = promise(), no = promise({ answer: false }), had = promise({ had: true });
+  assert.deepEqual([await yes.ask.start(), await no.ask.start(), await had.ask.start()], ['kept', NO, 'kept']);
+  no.ask.saved();
+  await later();
+  assert.deepEqual([yes.asked, no.asked, had.asked], [1, 1, 0]);
+});
+test('keepAsk: the start does not wait for an answer that never comes', async () => {
+  assert.equal(await promise({ answer: 'never' }).ask.start(), 'unknown');
+  assert.equal(await keepAsk({ asks: true, ms: 20, storage: { persisted: () => new Promise(() => {}) } }).start(), 'unknown');
+  assert.equal(await keepAsk({ storage: undefined }).start(), 'unknown');
+  assert.equal(await keepAsk({ storage: { persisted: async () => { throw new Error('x'); } } }).start(), 'unknown');
+});
+test('keepAsk: a browser that asks the player does so at the first save, once a visit, and the answer is told', async () => {
+  const w = promise({ asks: true });
+  assert.equal(await w.ask.start(), NO);
+  assert.equal(w.asked, 0);
+  w.ask.saved(); w.ask.saved();
+  await later();
+  assert.equal(w.asked, 1);
+  assert.deepEqual(w.told, []);
+  w.answer(true);
+  await later();
+  assert.deepEqual(w.told, ['kept']);
+  w.ask.saved();
+  await later();
+  assert.equal(w.asked, 1);
+  const had = promise({ asks: true, had: true });
+  assert.equal(await had.ask.start(), 'kept');
+  had.ask.saved();
+  await later();
+  assert.equal(had.asked, 0);
+});
+test('keepAsk: in full screen the question waits until the player leaves it', async () => {
+  const w = promise({ asks: true, full: true });
+  await w.ask.start();
+  w.ask.saved(); w.ask.saved();
+  await later();
+  assert.equal(w.asked, 0);
+  w.full = false;
+  w.left();
+  await later();
+  assert.equal(w.asked, 1);
 });

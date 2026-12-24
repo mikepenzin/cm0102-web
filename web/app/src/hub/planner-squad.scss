@@ -1,0 +1,34 @@
+// The page's own colours and sizes (web/index.html :root). A colour always has a mark or words beside it.
+:host { display: block; }
+h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.gaps { margin: 8px 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--r); }
+.gaps h4 { color: var(--text); font-size: 14px; }
+.gaps ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.gaps li { display: flex; }
+.gaps button { height: auto; color: var(--text); min-height: 28px; padding: 2px 0; border: 0; background: none; text-align: left; white-space: normal; text-decoration: underline; text-decoration-color: var(--line-hi); text-underline-offset: 3px; }
+.lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.group { margin-bottom: 14px; }
+.group h4 { display: flex; justify-content: space-between; scroll-margin-top: 8px; }
+.player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; width: 100%; height: auto; min-height: 44px; margin-bottom: 4px; padding: 6px 10px; text-align: left; white-space: normal; border-left: 3px solid var(--line); }
+.player.this { border-left-color: var(--bad); }
+.player.next { border-left-color: var(--warn); }
+.player.away { border-style: dashed; border-left-style: solid; background: none; }
+.player b { font-weight: 600; overflow-wrap: anywhere; }
+.player i { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.signs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: 12px; }
+.sign.this, .sign.out { color: var(--bad); }
+.sign.next { color: var(--warn); }
+.sign.loan { color: var(--accent); }
+.sign [aria-hidden] { margin-right: 4px; }
+.none { margin: 0; padding: 6px 0; color: var(--muted); }
+.cover { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--muted); font-size: 12px; }
+.cover button { height: 28px; padding: 0 8px; font-size: 12px; background: none; }
+.jumps { display: none; }
+@media (pointer: coarse) { .gaps button, .jumps button { min-height: 44px; } .cover button { height: 36px; } }
+@media (max-width: 760px) {
+  .lines { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .gaps ul { display: block; }
+  .jumps { position: sticky; top: 0; z-index: 1; display: flex; gap: 4px; margin-bottom: 8px; padding: 6px 0; background: var(--panel); }
+  .jumps button { flex: 1; justify-content: center; min-width: 0; padding: 0 4px; }
+  .group h4 { scroll-margin-top: 64px; }
+}

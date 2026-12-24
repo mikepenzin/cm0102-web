@@ -1,16 +1,22 @@
 // The page's language (web/i18n.js, web/README.md "Languages") on the stand-in site (demo-site.mjs): ?lang= and the
 // browser's language choose it, Settings' Language choice changes it at once with no reload (an open dialog too), and the
 // choice is kept. A stand-in German table is served in place of i18n-de.js, so the check does not hang on the wording.
-//   NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs
+//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs
 import { createRequire } from 'node:module';
 import { startDemoSite } from './demo-site.mjs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { appIn } from '../server.mjs';
 import { fakeSaveGame } from './fakes.mjs';
+import { unavailableSave } from './unavailable-fake.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
-const site = await startDemoSite({});
+const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
+if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
+const site = await startDemoSite({ appDir });
 // A database in early access (early.js): the sweep reads its locked line, its day and its links on the Databases tab.
 {
   const ix = JSON.parse((await site.s3.getBuffer('library/index.json')).toString());
@@ -165,7 +171,7 @@ try {
     // The Editor's Scout as a free player: its filters, 3 matches and the invitation.
     await p.locator('#help-close').click();
     const scoutSave = await fakeSaveGame(['Aurelio', 'Benedikt', 'Cassiano', 'Dorotheus', 'Eustachio', 'Florentin'].map((first, i) =>
-      ({ first, second: 'Scoutson', ca: 120 + i, pa: 190 - i, gk: 1, born: [1981, 1, 1], club: 0, fill: 6 + i })));
+      ({ first, second: 'Scoutson', ca: 120 + i, pa: 190 - i, gk: 1, born: [1981, 1, 1], club: 0, fill: 6 + i })), { contracts: true });
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(scoutSave));
     await p.locator('#saves-open').click();
     await p.locator('#saves .tabs [data-tab="saves"]').click();
@@ -176,14 +182,28 @@ try {
     await p.waitForSelector('#scout-invite', { timeout: 15000 }).catch(() => {});
     const scout = await english();
     const invited = await p.isVisible('#scout-invite');
+    // Its order Value for money: the line of how it is reckoned, Value up to, and the prices on the rows.
+    await p.locator('#scout-filters [data-k="order"]').selectOption('worth');
+    const priced = await p.waitForFunction(() => /£/.test(document.getElementById('scout-results').textContent), null, { timeout: 15000 }).then(() => true, () => false);
+    scout.push(...await english());
+    check('the Scout by value for money: its prices show', priced);
+    // Its tab Injuries and bans, an Angular screen.
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/Hurt 2001-10-20.sav', new Uint8Array(b)), [...await unavailableSave()]);
+    await p.locator('#editor-home-button').click();
+    await p.locator('#editor-home [data-open-save="Hurt 2001-10-20.sav"]').click();
+    await p.locator('#editor-tab-planner').click();
+    await p.locator('#planner-view-unavailable').click();
+    await p.waitForSelector('#editor-planner cm-hub-unavailable tbody tr', { timeout: 15000 }).catch(() => {});
+    const hurt = await english(), hurtRows = await p.locator('#editor-planner cm-hub-unavailable tbody tr').count();
     const log = await p.evaluate(() => document.getElementById('log').textContent);
-    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, scout };
+    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, scout, hurt };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
-    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout', n === 0,
+    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, the Scout and Injuries and bans', n === 0,
       Object.entries(left).filter(([, x]) => x.length).map(([k, x]) => `${k}: ${x.slice(0, 12).join(' | ')}`).join(' || '));
     check('the toasts and the refusal were seen: saved, the cloud hint, and junk.sav refused in Saved games', toastsSeen >= 2 && /junk\.sav/.test(refusal),
       `${await p.evaluate(() => window.__toasts.join(' | '))} || ${refusal}`);
     check('Settings was swept with the game\'s options showing', optionRows > 10, String(optionRows));
+    check('Injuries and bans was swept with its players', hurtRows === 6, String(hurtRows));
     check('the Scout was swept as a free player (its invitation showed)', invited);
     check('an early database was swept locked (its day and links)', lockedSeen === 1, String(lockedSeen));
     check('the engine log stays English', !/DE:/.test(log));

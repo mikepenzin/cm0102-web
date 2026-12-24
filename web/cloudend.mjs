@@ -27,6 +27,7 @@ const tnOf = (lang) => (n, forms, vars = {}) => {
   return fill(s, { ...vars, n });
 };
 const locale = (lang) => (lang === 'en' || !tables[lang] ? 'en-GB' : lang);
+export const dayIn = (t, lang) => dayText(t, lang);
 const dayText = (t, lang) => new Date(t).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 // cloud: { planOfSub, accounts, dropCloudFiles }; from: 'YYYY-MM-DD' the rule starts; joinUrl: where to join again;
