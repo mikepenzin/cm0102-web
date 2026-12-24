@@ -2461,4 +2461,10 @@ export default {
   "Squad": "Tropp",
   "The version before it is still in this browser.": "Versjonen før den er fortsatt i denne nettleseren.",
   "Make room": "Frigjør plass",
+  "Your careers now have a home": "Karrierene dine har nå et hjem",
+  "Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.": "Karrierer, en ny fane i Lagrede spill, husker alle karrierer du spiller her: sesongene, trofeene og dine egne notater. De blir værende også når lagringen er borte.",
+  "Squad Hub has two new tabs for a saved game. Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.": "Tropp har to nye faner for et lagret spill. Planlegger viser troppen din etter posisjon, med hullene, skadene og karantenene. Utvikling viser hvem som ble bedre mellom to lagringer.",
+  "There are 18 new game options too, from more substitutes to attributes as stars. All are off until you turn them on.": "Det er også 18 nye valg i spillet, fra flere innbyttere til egenskaper som stjerner. Alle er av til du slår dem på.",
+  "Saving is safer: your last save stays until the new one is stored, and the page tells you when your browser is full.": "Det er tryggere å lagre: den siste lagringen din blir værende til den nye er lagret, og siden sier fra når nettleseren din er full.",
+  "Club Legends have the new features now. Everyone gets them on {day}.": "Club Legends har allerede de nye funksjonene. Alle får dem {day}.",
 };

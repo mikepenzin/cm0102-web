@@ -2461,4 +2461,10 @@ export default {
   "Squad": "Effectif",
   "The version before it is still in this browser.": "La version précédente est toujours dans ce navigateur.",
   "Make room": "Libérer de la place",
+  "Your careers now have a home": "Vos carrières ont maintenant leur place",
+  "Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.": "Carrières, un nouvel onglet dans Mes parties, se souvient de chaque carrière que vous jouez ici : les saisons, les trophées et vos propres notes. Elle reste même quand la sauvegarde n'existe plus.",
+  "Squad Hub has two new tabs for a saved game. Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.": "Effectif a deux nouveaux onglets pour une partie sauvegardée. Planificateur montre votre effectif par poste, avec les manques, les blessures et les suspensions. Progrès montre qui a progressé entre deux sauvegardes.",
+  "There are 18 new game options too, from more substitutes to attributes as stars. All are off until you turn them on.": "Il y a aussi 18 nouvelles options du jeu, de plus de remplaçants aux attributs en étoiles. Toutes sont désactivées tant que vous ne les activez pas.",
+  "Saving is safer: your last save stays until the new one is stored, and the page tells you when your browser is full.": "Sauvegarder est plus sûr : votre dernière sauvegarde reste jusqu'à ce que la nouvelle soit enregistrée, et la page vous prévient quand votre navigateur est plein.",
+  "Club Legends have the new features now. Everyone gets them on {day}.": "Les Club Legends ont déjà les nouveautés. Pour tous, elles arrivent le {day}.",
 };

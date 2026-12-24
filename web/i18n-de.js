@@ -2461,4 +2461,10 @@ export default {
   "Squad": "Mannschaft",
   "The version before it is still in this browser.": "Die Version davor ist noch in diesem Browser.",
   "Make room": "Platz schaffen",
+  "Your careers now have a home": "Deine Karrieren haben jetzt ein Zuhause",
+  "Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.": "Karrieren, ein neuer Tab in Spielstände, merkt sich jede Karriere, die du hier spielst: die Saisons, die Titel und deine eigenen Notizen. Sie bleibt auch dann, wenn der Spielstand weg ist.",
+  "Squad Hub has two new tabs for a saved game. Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.": "Kader hat zwei neue Tabs für einen Spielstand. Planer zeigt deinen Kader nach Positionen, mit den Lücken, den Verletzungen und den Sperren. Entwicklung zeigt, wer sich zwischen zwei Spielständen verbessert hat.",
+  "There are 18 new game options too, from more substitutes to attributes as stars. All are off until you turn them on.": "Dazu kommen 18 neue Spieloptionen, von mehr Auswechselspielern bis zu Attributen als Sterne. Alle sind aus, bis du sie einschaltest.",
+  "Saving is safer: your last save stays until the new one is stored, and the page tells you when your browser is full.": "Speichern ist sicherer: Dein letzter Spielstand bleibt, bis der neue gespeichert ist, und die Seite sagt dir, wenn dein Browser voll ist.",
+  "Club Legends have the new features now. Everyone gets them on {day}.": "Club Legends haben die Neuheiten schon. Für alle kommen sie am {day}.",
 };

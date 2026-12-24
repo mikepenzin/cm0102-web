@@ -28,6 +28,17 @@ export function unseen(news, seen) {
   return news.filter((r) => r.id > seen);
 }
 
+// The days a new feature is the Club Legends' (early.mjs has the same number; the server imports no page file here).
+export const EARLY_DAYS = 14;
+// The day a feature opens to everyone, or null (not known: signed in or not, /api/me has it).
+const opensOn = (me, key) => me?.early?.features?.[key] ?? me?.early?.opened?.[key] ?? null;
+// A release with the feature it came with (news.js with): its date is the day the main site first ran it, which nobody knows
+// when the entry is written. The server's day of that feature says it: 14 days earlier.
+function dated(r, me) {
+  const opens = r.with ? opensOn(me, r.with) : null;
+  return opens ? { ...r, date: new Date(Date.parse(`${opens}T00:00:00Z`) - EARLY_DAYS * 86400e3).toISOString().slice(0, 10) } : r;
+}
+
 // The panel's content for a player (me: /api/me) who saw `seen`, or, with seen at the latest (Help), the latest
 // release's. since: features that opened after it are new. Sections left empty are left out by the drawing.
 // What's new lists a feature that opens to every player and has its words and place (title, line, where). A Club
@@ -36,6 +47,7 @@ export const listed = (f) => !f.legends && Boolean(f.title && f.line && f.where)
 
 export function panelContent(me, { news = NEWS, features = FEATURES, seen = null, day = today() } = {}) {
   features = features.filter(listed);
+  news = news.map((r) => dated(r, me));
   const shown = seen && news.length && seen >= news[0].id ? [news[0]] : unseen(news, seen);
   if (!shown.length) return null;
   const oldest = shown.at(-1), before = news[news.indexOf(oldest) + 1];
@@ -49,13 +61,15 @@ export function panelContent(me, { news = NEWS, features = FEATURES, seen = null
   }).map((f) => ({ ...f, early: Boolean(early[f.key] && early[f.key] > day) }));
   const soon = legend ? [] : features.filter((f) => early[f.key] && early[f.key] > day).map((f) => ({ ...f, day: early[f.key] }))
     .sort((a, b) => a.day.localeCompare(b.day));
+  // The line with the day its features open to everyone, until that day (noteSoon).
+  const soonOf = (r) => { const on = opensOn(me, r.with); return on && on > day ? { text: r.noteSoon, day: on } : null; };
   return {
     id: news[0].id, date: news[0].date,
     game: shown.map((r) => r.game).filter(Boolean),
     fresh,
     fixed: shown.flatMap((r) => r.fixed ?? []),
     notes: shown.filter((r) => r.note).map((r) => ({ title: r.title ?? 'A word from us', show: r.show ?? null,
-      text: me?.user?.paying && r.notePaying ? r.notePaying : r.note })),
+      text: me?.user?.paying && r.notePaying ? r.notePaying : r.note, ...(r.noteSoon ? { soon: soonOf(r) } : {}) })),
     get note() { return this.notes.map((n) => n.text); },
     soon,
     join: !legend && soon.length && me?.offer?.url ? me.offer.url : null,
@@ -137,7 +151,8 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
     const notes = c.notes.map((n) => {
       const label = n.show && BUTTON[n.show]?.();
       const button = label ? `<div class="row"><button type="button" class="wn-show primary" data-where="${esc(n.show)}">${esc(label)}</button></div>` : '';
-      return section('note', t(n.title), `<p class="wn-box">${esc(t(n.text))}</p>${button}`);
+      const lines = [...[n.text].flat().map((x) => t(x)), ...(n.soon ? [t(n.soon.text, { day: earlyDate(n.soon.day) })] : [])];
+      return section('note', t(n.title), `<div class="wn-box">${lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>${button}`);
     }).join('');
     body.innerHTML = `<p class="small wn-date">${esc(t('Updated {date}', { date: earlyDate(c.date) }))}</p>
       ${notes}

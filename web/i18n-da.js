@@ -2461,4 +2461,10 @@ export default {
   "Squad": "Trup",
   "The version before it is still in this browser.": "Versionen før den er stadig i denne browser.",
   "Make room": "Skab plads",
+  "Your careers now have a home": "Dine karrierer har nu et hjem",
+  "Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.": "Karrierer, en ny fane i Gemte spil, husker alle karrierer, du spiller her: sæsonerne, trofæerne og dine egne noter. De bliver, også når det gemte spil er væk.",
+  "Squad Hub has two new tabs for a saved game. Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.": "Trup har to nye faner til et gemt spil. Planlægger viser din trup efter position, med hullerne, skaderne og karantænerne. Udvikling viser, hvem der blev bedre mellem to gemte spil.",
+  "There are 18 new game options too, from more substitutes to attributes as stars. All are off until you turn them on.": "Der er også 18 nye valg i spillet, fra flere udskiftere til egenskaber som stjerner. De er alle slået fra, til du slår dem til.",
+  "Saving is safer: your last save stays until the new one is stored, and the page tells you when your browser is full.": "Det er mere sikkert at gemme: dit seneste gemte spil bliver, til det nye er gemt, og siden siger til, når din browser er fuld.",
+  "Club Legends have the new features now. Everyone gets them on {day}.": "Club Legends har allerede de nye funktioner. Alle får dem den {day}.",
 };

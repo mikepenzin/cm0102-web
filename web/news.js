@@ -5,12 +5,29 @@
 //   fixed: short lines a player notices, or none.
 //   title: the heading of its note (default: A word from us).
 //   note:  a word from the site to every player, or none; notePaying: its words for a player who pays, if other; show: where its button takes the player (whatsnew.js showMe).
+//   note may be a list: a paragraph each. noteSoon: a last paragraph with {day}, the day the feature `with` opens to everyone, until then.
+//   with:  the feature (features.js) it came with: the release's day is then the day the main site first ran it, from the server's
+//          days (whatsnew.js dated), and date stands only where those are not known. Its id must still sort after the one before.
 //   until: the day it is no longer shown (a note of its days), or none. An entry shows from its date (the page's clock,
 //          christmas.js pageDay: an admin's pretend day on the preview).
 // Each text is English and translated in the tables (web-languages skill). The features that opened to a player come
 // from features.js and the server's days (early.mjs), not from here.
 // A new release adds its entry at the top: a returning player sees the panel once for it.
 export const NEWS = [
+  {
+    // The big version after Christmas 2026 (docs/live-readiness.md). Its texts wait for the owner's yes. No day is written here: with.
+    id: '2026-12-24b',
+    date: '2026-12-24',
+    with: 'career-diary',
+    title: 'Your careers now have a home',
+    note: [
+      'Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.',
+      'Squad Hub has two new tabs for a saved game. Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.',
+      'There are 18 new game options too, from more substitutes to attributes as stars. All are off until you turn them on.',
+      'Saving is safer: your last save stays until the new one is stored, and the page tells you when your browser is full.',
+    ],
+    noteSoon: 'Club Legends have the new features now. Everyone gets them on {day}.',
+  },
   {
     // Christmas 2026 (christmas.js; the note approved by the owner, 7 December 2026).
     id: '2026-12-24',

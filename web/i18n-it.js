@@ -2461,4 +2461,10 @@ export default {
   "Squad": "Rosa",
   "The version before it is still in this browser.": "La versione precedente è ancora in questo browser.",
   "Make room": "Libera spazio",
+  "Your careers now have a home": "Le tue carriere ora hanno una casa",
+  "Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.": "Carriere, una nuova scheda in Partite salvate, ricorda ogni carriera che giochi qui: le stagioni, i trofei e le tue note. Resta anche quando il salvataggio non c'è più.",
+  "Squad Hub has two new tabs for a saved game. Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.": "Rosa ha due nuove schede per una partita salvata. Pianificatore mostra la tua rosa per ruolo, con i vuoti, gli infortuni e le squalifiche. Progressi mostra chi è cresciuto tra due salvataggi.",
+  "There are 18 new game options too, from more substitutes to attributes as stars. All are off until you turn them on.": "Ci sono anche 18 nuove opzioni del gioco, da più riserve agli attributi in stelle. Sono tutte disattivate finché non le attivi.",
+  "Saving is safer: your last save stays until the new one is stored, and the page tells you when your browser is full.": "Salvare è più sicuro: il tuo ultimo salvataggio resta finché il nuovo non è al sicuro, e la pagina ti avvisa quando il tuo browser è pieno.",
+  "Club Legends have the new features now. Everyone gets them on {day}.": "I Club Legend hanno già le novità. Per tutti arrivano il {day}.",
 };

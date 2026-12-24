@@ -2461,4 +2461,10 @@ export default {
   "Squad": "Selectie",
   "The version before it is still in this browser.": "De versie daarvoor staat nog in deze browser.",
   "Make room": "Ruimte maken",
+  "Your careers now have a home": "Je carrières hebben nu een thuis",
+  "Careers, a new tab in Saved games, remembers every career you play here: the seasons, the trophies and your own notes. It stays even when the save is gone.": "Carrières, een nieuw tabblad in Savegames, onthoudt elke carrière die je hier speelt: de seizoenen, de prijzen en je eigen notities. Ze blijft ook als de save weg is.",
+  "Squad Hub has two new tabs for a saved game. Planner shows your squad by position, with the gaps, the injuries and the bans. Progress shows who grew between two saves.": "Selectie heeft twee nieuwe tabbladen voor een savegame. Planner toont je selectie per positie, met de gaten, de blessures en de schorsingen. Ontwikkeling toont wie beter werd tussen twee saves.",
+  "There are 18 new game options too, from more substitutes to attributes as stars. All are off until you turn them on.": "Er zijn ook 18 nieuwe spelopties, van meer wisselspelers tot attributen als sterren. Ze staan allemaal uit tot je ze aanzet.",
+  "Saving is safer: your last save stays until the new one is stored, and the page tells you when your browser is full.": "Opslaan is veiliger: je laatste save blijft tot de nieuwe is opgeslagen, en de pagina zegt het als je browser vol is.",
+  "Club Legends have the new features now. Everyone gets them on {day}.": "Club Legends hebben de nieuwe functies al. Iedereen krijgt ze op {day}.",
 };

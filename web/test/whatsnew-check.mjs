@@ -120,8 +120,24 @@ try {
     await p.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
     const secs = await p.evaluate(() => [...document.querySelectorAll('.wn-part-note')].map((s) => ({ head: s.querySelector('h3')?.textContent,
       text: s.querySelector('.wn-box')?.textContent.slice(0, 20), btns: [...s.querySelectorAll('.wn-show')].map((b) => b.dataset.where) })));
+    if (secs[0]?.head === NEWS.find((r) => r.with).title) secs.shift();         // the big version's, checked below
     check('24 December, last saw 7 December: two note sections, each with its own heading and button',
       secs.length === 2 && secs[0].head === 'Merry Christmas' && secs[0].btns.join() === 'yearcard' && secs[1].head === 'Online play' && secs[1].btns.join() === 'online' && /^Online play is here/.test(secs[1].text), JSON.stringify(secs));
+    await ctx.close();
+  }
+
+  // The big version's note (news.js with, noteSoon): its day comes from the server's days, on a phone and in another language too.
+  for (const [who, opts, lang, day] of [['a computer', { viewport: { width: 1280, height: 800 } }, 'en', 'Jan 19, 2027'], ['a phone', devices['iPhone 13'], 'de', '19.01.2027']]) {
+    const early = { legend: false, features: { 'career-diary': '2027-01-19' }, opened: {} };
+    const { ctx, p } = await page({ ...opts, defaultBrowserType: undefined }, { clock: '2027-01-06T09:00:00Z', me: { auth: true, user: null, early, offer: { price: '$5 a month', free: false, url: 'https://example.com/m' } },
+      local: { 'cm0102-tour-seen': '1', 'cm0102-news-seen': '2026-12-24', 'cm0102-lang': lang } });
+    await p.goto(site.BASE);
+    await p.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
+    const got = await p.evaluate(() => { const b = document.getElementById('whatsnew-body'), box = b.querySelector('.wn-part-note .wn-box');
+      return { date: b.querySelector('.wn-date').textContent, lines: [...box.querySelectorAll('p')].map((x) => x.textContent), notes: b.querySelectorAll('.wn-part-note').length, wide: b.scrollWidth > b.clientWidth }; });
+    check(`the big version's note on ${who} (${lang}): one note, its paragraphs, the day it opens to everyone, dated by the deploy`,
+      got.notes === 1 && got.lines.length === 5 && got.lines[4].includes(day) && /2027/.test(got.date) && !got.date.includes(day) && !got.wide, JSON.stringify(got));
+    await shot(p, `big-version-${lang}`);
     await ctx.close();
   }
 

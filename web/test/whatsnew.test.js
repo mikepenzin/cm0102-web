@@ -2,7 +2,8 @@
 // The panel and the flow on the page: whatsnew-check.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { panelContent, unseen, listed } from '../whatsnew.js';
+import { EARLY_DAYS, panelContent, unseen, listed } from '../whatsnew.js';
+import { EARLY_DAYS as SERVER_DAYS } from '../early.mjs';
 import { FEATURES } from '../features.js';
 import { NEWS } from '../news.js';
 
@@ -87,15 +88,40 @@ test('the online play entry (2026-12-18): a note with a heading and an Open Onli
   assert.match(r.note, /28 December/);
   assert.match(r.note, /Open games lists games you can join: Club Legends first, everyone from 30 December\./, 'Open games opens to all on 30 December (online-open-games, /api/me 17 December)');
   assert.match(r.note, /Mike$/);
-  const c = panelContent(null, { news: NEWS.filter((x) => x.id !== '2026-12-24'), features, seen: '2026-12-07', day: '2026-12-19' });
+  const c = panelContent(null, { news: NEWS.filter((x) => x.id < '2026-12-24'), features, seen: '2026-12-07', day: '2026-12-19' });
   assert.deepEqual(c.notes.map((n) => [n.title, n.show]), [['Online play', 'online']]);
   assert.ok(c.fixed.length >= 9);
 });
 
 test('a player back on 24 December who last saw 7 December: two note sections in release order, each with its own heading and button', () => {
-  const c = panelContent(null, { news: NEWS, features, seen: '2026-12-07', day: '2026-12-24' });
+  const c = panelContent(null, { news: NEWS.filter((x) => !x.with), features, seen: '2026-12-07', day: '2026-12-24' });
   assert.deepEqual(c.notes.map((n) => [n.title, n.show]), [['Merry Christmas', 'yearcard'], ['Online play', 'online']]);
   assert.match(c.notes[0].text, /^Merry Christmas!/);
   assert.match(c.notes[1].text, /^Online play is here!/);
   assert.deepEqual(c.note, c.notes.map((n) => n.text), 'the plain list stays');
+});
+
+test('a release that names the feature it came with (news.js with): its day is the deploy\'s, from the server\'s days', () => {
+  assert.equal(EARLY_DAYS, SERVER_DAYS, 'the same 14 days as early.mjs');
+  const with_ = [{ id: '2026-12-20b', date: '2026-12-20', with: 'd', title: 'T', note: ['P1', 'P2'], noteSoon: 'From {day}' }, ...news];
+  const of = (early, day, seen = '2026-12-20') => panelContent({ early }, { news: with_, features, seen, day });
+  // Deployed on 5 January: d is early until the 19th.
+  const c = of({ legend: false, features: { d: '2027-01-19' }, opened: { a: '2026-12-28' } }, '2027-01-06');
+  assert.deepEqual([c.id, c.date], ['2026-12-20b', '2027-01-05']);
+  assert.deepEqual(c.notes, [{ title: 'T', show: null, text: ['P1', 'P2'], soon: { text: 'From {day}', day: '2027-01-19' } }]);
+  assert.deepEqual(c.fresh.map((f) => f.key), ['a'], 'opened since the release seen');
+  assert.ok(of({ legend: true, features: { d: '2027-01-19' }, opened: {} }, '2027-01-06').notes[0].soon, 'a Club Legend reads the day too');
+  // Open to everyone: no line about the day, the date stays the deploy's.
+  const open = of({ legend: false, features: {}, opened: { d: '2027-01-19' } }, '2027-01-19');
+  assert.deepEqual([open.date, open.notes[0].soon], ['2027-01-05', null]);
+  // The server's days not known: no day is made up.
+  const none = panelContent(null, { news: with_, features, seen: '2026-12-20', day: '2027-01-06' });
+  assert.deepEqual([none.date, none.notes[0].soon], ['2026-12-20', null]);
+});
+
+test('the entry of the big version: it names a feature that is there, and says no day of its own', () => {
+  const r = NEWS.find((x) => x.with);
+  assert.ok(FEATURES.some((f) => f.key === r.with && !f.legends && !f.everyone));
+  assert.match(r.noteSoon, /\{day\}/);
+  assert.doesNotMatch([r.title, ...r.note, r.noteSoon].join(' '), /January|December|202\d/);
 });
