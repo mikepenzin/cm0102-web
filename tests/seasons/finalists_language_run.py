@@ -10,6 +10,9 @@ The table names them in English and a game in another language holds its own nam
 game in Portuguese had 1 of the 16 teams of Euro 2004 and 5 of the 32 of the World Cup of 2006. The same comparison left
 Kazakhstan out of UEFA: 50 nations in the European qualifying, not 51.
 
+The save must load in the same language too, and play five days: a load finds the key nations by the English names, and a
+Spanish game, whose Yugoslavia was renamed, stopped at index..cpp 5809 (F157).
+
 Each run makes a new game (the league that the language selects, seed 1, changing rules on, 3.9.68) and plays past the draw. The pass rule:
 code 0, no message box, no stop of the browser's address limits (RECOMP_GUARD=1); every finalist is there, and the
 European qualifying has as many nations as in English. English runs with every start, as the measure. Two starts take about
@@ -18,11 +21,13 @@ European qualifying has as many nations as in English. English runs with every s
 import concurrent.futures
 import os
 import re
+import shutil
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "smoke"), os.path.join(HERE, "..", "fixtures"), os.path.join(HERE, "future")]
+import fixtures  # noqa: E402
 import lng_fit_run  # noqa: E402
 import soak_run  # noqa: E402
 
@@ -49,6 +54,29 @@ def league_steps(y):
                                      for s in steps[steps.index("wait setup"):]]
 
 
+def stops(work):
+    with open(os.path.join(work, "stderr.txt"), errors="replace") as f:
+        log = f.read()
+    return log, [x[:160] for x in log.splitlines() if x.startswith("recomp: message box from") or "guard: an access" in x]
+
+
+def loads(program, game, user, work, start):
+    """What stops the save of user when it is loaded in the language of its game.cfg and played for five days."""
+    to, home, shots = soak_run.folders(work)
+    soak_run.settings(to, "on", None)
+    shutil.copy(os.path.join(user, "game.cfg"), to)
+    shutil.copy(os.path.join(user, "samesave.sav"), os.path.join(to, "soak.sav"))
+    steps = fixtures.LOAD_STEPS                                       # with a game.cfg there are no settings to answer
+    steps = ["1000 click 400 300"] + [x for x in steps[steps.index("wait setup"):] if x != "wait first-news"]
+    env = soak_run.leg_env(program, game, to, home, shots, steps + ["600000 quit"], start + 1,
+                           os.path.join(work, "report.tsv"), {"RECOMP_SAVE_AFTER_DAYS": "5", "RECOMP_GUARD": "1"})
+    result = soak_run.play([program, "--game", game, "-seed", "1"], env, os.path.join(work, "stderr.txt"), 600)
+    log, fails = stops(work)
+    if not fails and (result[0] != 0 or "after 5 game days (result 1)" not in log):
+        fails.append(f"code {result[0]}, not saved again")
+    return ["the load: " + x for x in fails]
+
+
 def one(program, game, keep, start, language):
     number, y, days = LANGUAGES[language]
     days += LATE_DRAW.get(start, 0)
@@ -62,11 +90,11 @@ def one(program, game, keep, start, language):
                            {"RECOMP_START_SEASON": str(start), "RECOMP_SAVE_AFTER_DAYS": str(days),
                             "RECOMP_SEASON_INTL_LOG": "1", "RECOMP_GUARD": "1"})
     result = soak_run.play([program, "--game", game, "-seed", "1"], env, os.path.join(work, "stderr.txt"), 1500)
-    with open(os.path.join(work, "stderr.txt"), errors="replace") as f:
-        log = f.read()
-    fails = [x[:160] for x in log.splitlines() if x.startswith("recomp: message box from") or "guard: an access" in x]
+    log, fails = stops(work)
     if result[0] != 0:
         fails.append(f"code {result[0]}")
+    else:
+        fails += loads(program, game, user, os.path.join(work, "load"), start)
     draw, pool = DRAW.search(log), POOL.search(log)
     if not draw:
         fails.append("no draw")
