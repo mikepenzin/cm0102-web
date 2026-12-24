@@ -411,8 +411,9 @@ in play. With the option `auto_save_own_file` (off by default; features.js `auto
 `src/recomp_rt/win/auto_save.c`) it writes `<save> (auto).sav` instead, one file a career. Saved games says under that file's name
 whether it is newer than the player's own save, and when that one was saved (`ownerOfAuto`, `autoNote`, `saves.js`). It stays in this
 browser: the cloud sync leaves it out (`staysHere`, `account.js`), unless the cloud has a save of that name already. Only a file
-that the game's Auto Save wrote: the page notes its size and time as the game logs it (`noteAutoSave`, `/user/.auto-saves.json`), so
-a save that the player gave such a name is a save like any other. The vault
+that the game's Auto Save wrote: the engine lists them by size, time and name in `/user/auto_saves.txt`, and the page reads the list
+(`madeByAuto`). A save that the player gave such a name is a save like any other: the Auto Save does not write over it either, but takes
+`<save> (auto 2).sav`. Resume your online game opens the newest of the online save, the auto file and the career's own (`play.c`). The vault
 keeps the last version until the new one is stored, as of any save (`vault.js` persist), and the engine replaces the file in
 one step, so a crash or a full disk leaves the last auto save whole. Loaded, it is the career again: Save Game offers the
 career's own name. Delete of the career's save leaves its auto file.

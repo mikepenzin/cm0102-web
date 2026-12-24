@@ -1746,6 +1746,7 @@ export default {
   "The host's page reloaded or closed. The game waits up to {minutes} minutes for them.": "A página do anfitrião recarregou ou fechou. O jogo espera por ele até {minutes} minutos.",
   "The host is back: joining the game again…": "O anfitrião voltou: a voltar a entrar no jogo…",
   "Your online game {game} waits for you: your friends join again when it is back.": "O teu jogo online {game} espera por ti: os teus amigos voltam a entrar quando ele voltar.",
+  "The game opens the newest of {online}, {auto} and {career}.": "O jogo abre o mais recente de {online}, {auto} e {career}.",
   "The game opens the newest of {online} and {career}.": "O jogo abre o mais recente de {online} e {career}.",
   "Your online game could not open by itself. On the start screen: Network Play, Restore Network Game.": "O teu jogo online não abriu sozinho. No ecrã inicial: Network Play, Restore Network Game.",
   "Resume your online game": "Retomar o teu jogo online",

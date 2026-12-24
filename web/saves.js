@@ -211,27 +211,27 @@ export function ownerOfCopy(name) {
   return m ? `${m[1]}.sav` : null;
 }
 
-// The save that a file of the game's Auto Save belongs to: with the option auto_save_own_file it is "<save> (auto).sav"
-// (src/recomp_rt/win/leave_save.c, auto_save_path). null for any other name.
+// The save that a file of the game's Auto Save belongs to: with the option auto_save_own_file it is "<save> (auto).sav",
+// or "<save> (auto 2).sav" when a save of the player's has that name (src/recomp_rt/win/leave_save.c, auto_save_path). null for any other name.
 export function ownerOfAuto(name) {
-  const m = /^(.+) \(auto\)\.sav$/i.exec(name);
+  const m = /^(.+) \(auto(?: \d+)?\)\.sav$/i.exec(name);
   return m ? `${m[1]}.sav` : null;
 }
 
-// Which of them the game's Auto Save wrote: the page notes each as the game logs it (auto_save.c), with its size and time.
-// A player may have given a save of their own such a name, or saved over the game's: that one is a save like any other.
-const AUTO_MARKS = `${SAVE_DIR}/.auto-saves.json`;
-const AUTO_LINE = /^recomp: auto save: (?:.*[\\/])?([^\\/]+ \(auto\)\.sav) saved$/i;
-const autoMarks = (FS) => { try { return JSON.parse(FS.readFile(AUTO_MARKS, { encoding: 'utf8' })) ?? {}; } catch { return {}; } };
-export const isAutoLine = (line) => AUTO_LINE.test(line);
-export function noteAutoSave(FS, line) {
-  const name = AUTO_LINE.exec(line)?.[1]?.toLowerCase(), { saves } = listSaves(FS), f = saves.find((x) => x.name.toLowerCase() === name);
-  if (!f) return false;
-  const old = autoMarks(FS), marks = Object.fromEntries(saves.filter((x) => old[x.name]).map((x) => [x.name, old[x.name]]));
-  FS.writeFile(AUTO_MARKS, JSON.stringify({ ...marks, [f.name]: `${f.size}:${+f.mtime}` }));
-  return true;
+// Which of them the game's Auto Save wrote: the engine lists them, a line each, "<size> <time in seconds> <name>"
+// (auto_save.c, leave_save.h). A player may have given a save of their own such a name, or saved over the game's: that one
+// is a save like any other, here and for the Auto Save.
+export const AUTO_LIST = `${SAVE_DIR}/auto_saves.txt`;
+export function madeByAuto(FS, f) {
+  if (!ownerOfAuto(f.name)) return false;
+  try { return String(FS.readFile(AUTO_LIST, { encoding: 'utf8' })).split('\n').includes(`${f.size} ${Math.floor(+f.mtime / 1000)} ${f.name}`); } catch { return false; }
 }
-export const madeByAuto = (FS, f) => ownerOfAuto(f.name) !== null && autoMarks(FS)[f.name] === `${f.size}:${+f.mtime}`;
+
+// The newest of them for a career's save, or null: Resume your online game names it (play.c opens the newest of all).
+export function newestAuto(FS, save) {
+  if (!FS) return null;
+  return listSaves(FS).saves.filter((f) => ownerOfAuto(f.name)?.toLowerCase() === save.toLowerCase() && madeByAuto(FS, f)).sort((a, b) => b.mtime - a.mtime)[0]?.name ?? null;
+}
 
 // What Saved games says under such a file: whether it is newer than the player's own save, which a player looks for
 // after a crash. own: that save of the folder, or undefined.

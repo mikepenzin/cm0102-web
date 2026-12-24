@@ -42,11 +42,12 @@
  * - the file dialog: the file's name, Ok (as Play above). The input then takes the dialog's result (0xdd6be0 = 5, the
  *   path at 0xdd6be4), writes the file's stem to + 0x113 (0x81f342..0x81f359) and loads it (load_game_data 0x82a9c0 at
  *   0x81f360); the restored game goes on to Manager Status as for a player.
- * The file is the newer of "<career> (online).sav" (net_session.c's online save) and "<career>.sav". When it was the
- * online save, + 0x113 gets the career's name back after the load, so Save Game offers the career's own file. */
+ * The file is the newest of "<career> (online).sav" (net_session.c's online save), "<career>.sav" and the career's file
+ * of the Auto Save (auto_save.c). When it was not the career's own, + 0x113 gets the career's name back after the load, so Save Game offers the career's own file. */
 #include "win.h"
 #include "cp1252.h"
 #include "../host.h"
+#include "auto_save.h"
 #include "leave_save.h"
 
 #include <SDL.h>
@@ -100,10 +101,9 @@ static void end(int code, const char *what)
         /* Restored from the online save: the game's file name is the career's again (Save Game's own file). */
         uint32_t options = rd32(g_mem, GAME_OPTIONS);
         char *name = options ? (char *)(g_mem + options + 0x113) : NULL;
-        size_t n = name ? strnlen(name, NAME_MAX + 16) : 0, k = strlen(ONLINE_END);
-        if (n > k && !strcmp(name + n - k, ONLINE_END)) {
-            name[n - k] = 0;
-            /* The career's own save is behind the online save just loaded: Exit Game asks (review C180). */
+        if (name && strcmp(wanted, career)) {
+            memcpy(name, career, strlen(career) + 1);       /* shorter than the name of the file just loaded */
+            /* The career's own save is behind the online or auto save just loaded: Exit Game asks (review C180). */
             exit_ask_after_online_load(g_mem);
             fprintf(stderr, "recomp: play: the game's file name is %s again; Exit Game asks to save\n", name);
         }
@@ -152,7 +152,8 @@ int win_play(const char *utf8)
     return -1;
 }
 
-/* The newer of "<career> (online).sav" and "<career>.sav" in the save folder, into wanted; 0 when neither is there. */
+/* The newest of "<career> (online).sav", "<career>.sav" and the career's file of the Auto Save (auto_save.c) in the save
+ * folder, into wanted; 0 when none is there. */
 static int pick_file(void)
 {
     uint32_t options = rd32(g_mem, GAME_OPTIONS);
@@ -171,6 +172,9 @@ static int pick_file(void)
             snprintf(wanted, sizeof wanted, "%s", names[i]);
         }
     }
+    snprintf(path, sizeof path, "%s%s.sav", dir, career);
+    if (auto_save_newest(path, host, sizeof host, &best, &best_ns))
+        snprintf(wanted, sizeof wanted, "%.*s", (int)(strlen(host) - strlen(dir) - 4), host + strlen(dir));
     return best >= 0;
 }
 
@@ -237,7 +241,7 @@ void win_play_poll(void)
         if (rd32(g_mem, GAME_MADE)) { end(PLAY_IN_GAME, "a game was made or loaded first"); return; }
         if (now - since > START_WAIT_MS) { end(PLAY_NO_START, "the start screen did not come"); return; }
         if (!waits_screen_up(START_BUILD) || waits_in_box() || win_click_busy()) return;
-        if (network && !pick_file()) { end(PLAY_NO_FILE, "neither the online save nor the career's save is there"); return; }
+        if (network && !pick_file()) { end(PLAY_NO_FILE, "no save of the career is there"); return; }
         if (!keys_button(network ? NETWORK_ID : RESTORE_ID, &x, &y)) {
             if (network) end(PLAY_NO_NETWORK, "the start screen has no Network Play");
             return;

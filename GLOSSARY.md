@@ -523,7 +523,7 @@ Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, a
 _Avoid_: offer drop-down
 
 **Auto Save file**:
-Option `auto_save_own_file`: the game's Auto Save writes `<name> (auto).sav` and leaves the player's own save as it is. Off by default. Auto Save itself is the original's, in Game Settings.
+Option `auto_save_own_file`: the game's Auto Save writes `<name> (auto).sav` (`<name> (auto 2).sav` when a save of the player's own has that name) and leaves the player's own saves as they are. Off by default. Auto Save itself is the original's, in Game Settings.
 _Avoid_: backup (for the auto file), second autosave
 
 **No price complaints**:

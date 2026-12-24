@@ -1746,6 +1746,7 @@ export default {
   "The host's page reloaded or closed. The game waits up to {minutes} minutes for them.": "Vertens side ble lastet inn på nytt eller lukket. Spillet venter opptil {minutes} minutter på verten.",
   "The host is back: joining the game again…": "Verten er tilbake: du blir med i spillet igjen…",
   "Your online game {game} waits for you: your friends join again when it is back.": "Nettspillet ditt {game} venter på deg: vennene dine blir med igjen når det er tilbake.",
+  "The game opens the newest of {online}, {auto} and {career}.": "Spillet åpner det nyeste av {online}, {auto} og {career}.",
   "The game opens the newest of {online} and {career}.": "Spillet åpner det nyeste av {online} og {career}.",
   "Your online game could not open by itself. On the start screen: Network Play, Restore Network Game.": "Nettspillet ditt kunne ikke åpne av seg selv. På startskjermen: Network Play, Restore Network Game.",
   "Resume your online game": "Fortsett nettspillet ditt",

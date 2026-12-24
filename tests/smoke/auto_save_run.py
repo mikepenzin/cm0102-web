@@ -13,7 +13,9 @@ Every Week, and goes on holiday; three runs at a time.
   Career.sav are as they were.
 - full: there is an auto file already, and no room for another save (a limit on the size of a file). The save fails, the
   game says so (box.bmp), and that file and Career.sav are as they were; Exit Game asks to save (exit.bmp).
-- loaded: only the auto file is there. It loads, Save Game offers "Career" (save.bmp), and Exit Game asks to save (exit.bmp).
+- taken: "Career (auto).sav" is there and is the player's own (C447). It stays as it was; the Auto Save writes "Career (auto 2).sav".
+- named: the player's own "Mine (auto).sav" is loaded, with another Mine.sav beside it. Both stay as they were.
+- loaded: only the auto file is there, and the list says that the Auto Save wrote it. It loads, Save Game offers "Career" (save.bmp), and Exit Game asks to save (exit.bmp).
 """
 import argparse
 import hashlib
@@ -64,7 +66,7 @@ def digest(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def play(a, kind, option, steps, days=None, auto=False, own=True, limit=None, kill=False):
+def play(a, kind, option, steps, days=None, auto=False, own=True, limit=None, kill=False, mark=True, name=None, opens=None):
     folder = os.path.join(a.out, kind)
     shutil.rmtree(folder, ignore_errors=True)
     user, home = os.path.join(folder, "user"), os.path.join(folder, "home")
@@ -74,11 +76,22 @@ def play(a, kind, option, steps, days=None, auto=False, own=True, limit=None, ki
         shutil.copyfile(a.save, os.path.join(user, OWN))
     if auto:
         shutil.copyfile(a.save, os.path.join(user, AUTO))
+        if mark:                                    # written by the Auto Save, as its list says (auto_save.c)
+            st = os.stat(os.path.join(user, AUTO))
+            with open(os.path.join(user, "auto_saves.txt"), "w") as f:
+                f.write(f"{st.st_size} {int(st.st_mtime)} {AUTO}\n")
+    if name:                                        # the save to load, and another career under its name without (auto)
+        shutil.copyfile(a.save, os.path.join(user, name + ".sav"))
+        with open(a.save, "rb") as f, open(os.path.join(user, name.replace(" (auto)", "") + ".sav"), "wb") as g:
+            g.write(f.read() + b"another")
     before = {n: digest(os.path.join(user, n)) for n in (OWN, AUTO)}
+    all_before = {n: digest(os.path.join(user, n)) for n in os.listdir(user) if n.endswith(".sav")}
     fixtures.write_settings(user, "classic", [("auto_save_own_file", option), ("save_backups", "on")])
     env = dict(os.environ, HOME=home, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", RECOMP_NO_BOX="1",
                RECOMP_USER_DIR=user, RECOMP_FIXED_CLOCK="1", RECOMP_SCREEN_LOG="1",
-               RECOMP_SCRIPT="; ".join(smoke_run.scaled_steps("classic", folder, LOAD + (back(steps) if a.away else steps) + ["600000 quit"])))
+               RECOMP_SCRIPT="; ".join(smoke_run.scaled_steps("classic", folder, (LOAD[:5] + LOAD[8:] if opens else LOAD) + (back(steps) if a.away else steps) + ["600000 quit"])))
+    if opens:
+        env["RECOMP_PLAY"] = opens                    # by its name, not the first row (play.c)
     if days is not None:
         env["RECOMP_SAVE_AFTER_DAYS"] = str(days)
 
@@ -107,6 +120,7 @@ def play(a, kind, option, steps, days=None, auto=False, own=True, limit=None, ki
     with open(log, errors="replace") as f:
         text = f.read()
     return {"folder": folder, "user": user, "before": before, "after": {n: digest(os.path.join(user, n)) for n in (OWN, AUTO)},
+            "all_before": all_before, "all": {n: digest(os.path.join(user, n)) for n in os.listdir(user) if n.endswith(".sav")},
             "autos": [ln for ln in text.splitlines() if ln.startswith("recomp: auto save:")], "log": text, "code": p.returncode,
             "missing": missing, "killed": killed, "temp": os.path.exists(temp),
             "backups": sorted(os.listdir(os.path.join(user, "backups"))) if os.path.isdir(os.path.join(user, "backups")) else []}
@@ -118,7 +132,7 @@ def main():
     ap.add_argument("game")
     ap.add_argument("--save", default=os.path.join(fixtures.DEFAULT_DIR, "start.sav"))
     ap.add_argument("--out")
-    ap.add_argument("--only", default="off,on,killed,full,loaded")
+    ap.add_argument("--only", default="off,on,killed,full,loaded,taken,named")
     ap.add_argument("--away", action="store_true", help="the save was made on holiday")
     a = ap.parse_args()
     a.program, a.game, a.save = (os.path.abspath(x) for x in (a.program, a.game, a.save))
@@ -133,6 +147,8 @@ def main():
         "loaded": lambda: play(a, "loaded", "on", ["1500 click 45 345", "3000 click 138 334", "5000 dump {d}/save.bmp",
                                                    "5500 click 270 573"] + EXIT, auto=True, own=False),
     }
+    jobs["taken"] = lambda: play(a, "taken", "on", away, days=9, auto=True, mark=False, opens="Career")
+    jobs["named"] = lambda: play(a, "named", "on", away, days=9, own=False, name="Mine (auto)", opens="Mine (auto)")
     fails = 0
 
     def check(ok, what, detail=""):
@@ -159,6 +175,11 @@ def main():
         check(x["after"] == x["before"] and not x["temp"], "full: the last auto file and the own save are whole, and no half file stays")
     if x := r.get("loaded"):
         check("Career.sav" not in os.listdir(x["user"]) and x["after"][AUTO] == x["before"][AUTO], "loaded: nothing saved by itself")
+    for kind, new in (("taken", "Career (auto 2).sav"), ("named", "Mine (auto) (auto).sav")):
+        if x := r.get(kind):
+            check(x["code"] == 0 and x["autos"] and all(ln.endswith(" saved") for ln in x["autos"]), f"{kind}: the auto save is made", x["autos"])
+            check(all(x["all"].get(n) == d for n, d in x["all_before"].items()), f"{kind}: every save of the player's is as it was", sorted(x["all"]))
+            check(new in x["all"], f"{kind}: it has a name of its own", new)
     print(f"pictures, saves and logs in {a.out}")
     print("auto save check: " + ("FAILED" if fails else "all ok"))
     return 1 if fails else 0

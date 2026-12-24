@@ -387,8 +387,7 @@ try {
     const list = (own, auto, wrote = true) => s.evaluate(async ([own, auto, wrote]) => {
       const { FS } = window.Module;
       for (const [name, at] of [['Leeds.sav', own], ['Leeds (auto).sav', auto]]) { FS.writeFile(`/user/${name}`, new Uint8Array(1 << 20)); FS.utime(`/user/${name}`, new Date(at), new Date(at)); }
-      if (wrote) window.Module.printErr('recomp: auto save: C:\\user\\Leeds (auto).sav saved');
-      await new Promise((r) => setTimeout(r, 50));
+      FS.writeFile('/user/auto_saves.txt', wrote ? `${1 << 20} ${Math.floor(+new Date(auto) / 1000)} Leeds (auto).sav\n` : '');
       document.getElementById('saves-close').click();
       document.getElementById('saves-open').click();
       const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes('Leeds (auto).sav')), note = row?.querySelector('td:first-child .small');

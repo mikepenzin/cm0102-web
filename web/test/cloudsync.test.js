@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { fakeSaveBytes } from './fakes.mjs';
 import { createCloudSync, planSync } from '../account.js';
-import { noteAutoSave, useVault } from '../saves.js';
+import { useVault } from '../saves.js';
 import { memFS } from './memfs.mjs';
 
 const S1 = '1'.repeat(64), S2 = '2'.repeat(64);
@@ -362,7 +362,7 @@ test('a file of the game\'s Auto Save stays in this browser; one the cloud has a
   standIn([], { bytes: auto, saved: 1 });
   const FS = memFS();
   for (const [name, bytes, at] of [['Career.sav', mine, 7000], ['Career (auto).sav', auto, 9000]]) { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, at, at); }
-  assert.equal(noteAutoSave(FS, 'recomp: auto save: C:\\user\\Career (auto).sav saved'), true);
+  FS.writeFile('/user/auto_saves.txt', `${auto.length} 9 Career (auto).sav\n`);
   const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
   assert.deepEqual((await sync.run({ replace: true })).map((j) => `${j.do} ${j.name}`), ['up Career.sav']);
   assert.deepEqual(puts.map((p) => p.name), ['Career.sav']);
@@ -375,7 +375,7 @@ test('a file of the game\'s Auto Save stays in this browser; one the cloud has a
   assert.ok(jobs.some((j) => j.name === 'Career (auto).sav'), JSON.stringify(jobs));
   // The player's own save under such a name, which the game's Auto Save did not write or not last: it goes up as any save.
   FS.unlink('/user/.cloud-sync.json');
-  for (const [name, at] of [['Mine (auto).sav', 5000], ['Career (auto).sav', 9999]]) { FS.writeFile(`/user/${name}`, auto); FS.utime(`/user/${name}`, at, at); }
+  for (const [name, at] of [['Mine (auto).sav', 5000], ['Career (auto).sav', 19999]]) { FS.writeFile(`/user/${name}`, auto); FS.utime(`/user/${name}`, at, at); }
   standIn([], { bytes: auto, saved: 1 });
   const own = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'c@example.com' });
   assert.equal(own.status('Mine (auto).sav', { size: auto.length, mtime: 5000 }), 'waiting');
