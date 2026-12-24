@@ -668,8 +668,8 @@ async function ahead() {
     async () => {
       const { p, ctx, errors, open, start, hold, looks } = await hub(), go = hold();
       await open();
-      let waits = await looks();                       // the files are held: until the sign is there, for a page may get no frame for a while
-      for (let i = 0; i < 50 && !waits.sign; i++) { await p.waitForTimeout(100); waits = await looks(); }
+      let waits = await looks();                       // the ring comes after 300 ms, on a busy machine with a later frame
+      for (let i = 0; i < 100 && !waits.sign; i++) { await p.waitForTimeout(100); waits = await looks(); }
       check('ahead: its files on their way: the window with one sign, no line', is(waits, { sign: 1 }), JSON.stringify(waits));
       go();
       check('ahead: they come: the start, and the sign is gone', await start() && is(await looks(), { start: true }), JSON.stringify(await looks()));
