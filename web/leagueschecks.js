@@ -277,12 +277,14 @@ function leagues(save, nation, { before = null, numbers = null } = {}) {
   return out;
 }
 
-// The distance between the two saves' addresses of a competition: the one that puts most clubs in the same league, and no others there.
+// The distance between the two saves' addresses of a competition: the one that puts most clubs in the same league, and no others there. One with more matches in both
+// counts for more: a cup can have the very clubs of the league (Wales).
+const most = (l) => Math.max(...[...l.values()].map((x) => x.length));      // the matches of the club that has most
 function moved(donor, save) {
   const votes = new Map();
   for (const [a, x] of donor) for (const [b, y] of save) {
     const both = [...x.keys()].filter((c) => y.has(c)).length;
-    votes.set(b - a, (votes.get(b - a) ?? 0) + both ** 2 / (x.size + y.size - both));
+    votes.set(b - a, (votes.get(b - a) ?? 0) + both ** 2 / (x.size + y.size - both) * Math.min(most(x), most(y)));
   }
   return [...votes].reduce((best, v) => (v[1] > best[1] ? v : best), [0, -1])[0];
 }
@@ -309,7 +311,7 @@ export function fixtures(before, save, donor, ids) {
 // division: Map(the club's number in the database: its division in the donor). Of a lowest tier with more clubs than places the engine takes the first ones, and those
 // that the career holds already stand first, so a club that the donor has in a division whose clubs play in that league is no other club.
 export function compareLeagues(donor, now, { today, year, division = new Map() }) {
-  const by = moved(donor, now), most = (l) => Math.max(...[...l.values()].map((x) => x.length)), isLeague = (l) => !!l && most(l) >= 10, faults = [];
+  const by = moved(donor, now), isLeague = (l) => !!l && most(l) >= 10, faults = [];
   const keys = [...new Set([...[...donor.keys()].map((k) => k + by), ...now.keys()])].sort((x, y) => x - y).filter((k) => isLeague(donor.get(k - by)) || isLeague(now.get(k)));
   if (!keys.length) return ['no matches'];
   keys.forEach((k, at) => {

@@ -87,6 +87,11 @@ const at = { today: 1000, year: 2015 }, faults = (now, donor = league(12, 1000, 
 
 test('a league with the donor\'s season has no fault', () => { assert.deepEqual(faults(league(12, 1003, 2015)), []); });
 
+test('a cup with the same clubs as the league is not taken for it', () => {      // Wales, 21 September 2013: the donor's cup has its league's 12 clubs
+  const cup = new Map([...league(12, 1000, 2015)].map(([c, l]) => [c, l.slice(0, 1)]));
+  assert.deepEqual(compareLeagues(new Map([[10, cup], [1000, league(12, 1000, 2015)]]), new Map([[5000, league(12, 1003, 2015)]]), at), []);
+});
+
 test('a lowest tier picks from more clubs than it has places: a club that the donor has in that division is no stranger', () => {
   const said = (pool) => compareLeagues(new Map([[1, league(12, 1000, 2015)]]), new Map([[1, league(12, 1003, 2015, 4)]]), { ...at, division: new Map(pool) }), pool = Array.from({ length: 16 }, (_, c) => [c, c % 2 ? 357 : 13]);
   assert.deepEqual(said(pool), []);

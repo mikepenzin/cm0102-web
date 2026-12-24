@@ -97,6 +97,7 @@ four that the engine names, and the others were played.
 | The empty places of the second Asian cup count for nothing: an ordinary game with Australia alone has them | `web/test/enginelog.test.js` |
 | A lowest tier has more clubs than places, and the engine takes the first ones: a career's own clubs of that division were "other clubs than the donor's" (France, Normal and Maximum careers) | `check_fixtures_test.py`, `web/test/leaguesmerge.test.js` |
 | News that the load of a day writes, for an added country, was "read otherwise than written" (England, 14 July 2007: Wales). It goes into the next places of a ring of 100 items of 223 bytes, and nothing else may differ (`newNews`, `new_news`) | `savio_test.py`, `web/test/leaguesmerge.test.js` |
+| A cup with the very clubs of the league was taken for the league (Wales, 21 September 2013, in a lot of 14): "league 2: no matches", though the league was right | `check_fixtures_test.py`, `web/test/leaguesmerge.test.js` |
 | **A player counted as listed wherever he stood in the club's row, also as its chairman or manager** | `savio_test.py`, `web/test/leaguesmerge.test.js` |
 
 **The last one hid a fault of the merge itself (review C460, and the owner's own reading), until 24 December.** The merge took +0xbf for the first of the 50 places of a squad. They begin at
