@@ -26,6 +26,8 @@
 
 ## Run (native engine, stops at a wrong read, own games)
 
+The engine of the C463 rows is `c6fc7491`; rows of the joined live head are `7f903473`; F164 alone is `429722e8` (2023) and `beefccca` (2026).
+
 | What | Result |
 |---|---|
 | Every league, with the season's database, against English (the author's `start_language_run.py`): 2003 Spanish, Dutch; 2026 French; 2012 Italian, French, Danish; 2024 German, Portuguese, Swedish | same divisions, leagues and competitions |
@@ -34,8 +36,8 @@
 | A German career begun by the old engine (60 days), played on by the new one | loads, 120 days, saved, no box |
 | A German career begun by the new one, saved, loaded, 330 days | past the season change, no box |
 | F164, joined live head: 2023, the game's own data, rules off, United States | 1 club lent (9 in the A-League), 300 days, no box |
-| **F166**, `7f903473`'s MLS code (`7c33742a`), 2026 with its database, Swedish | **stops at the start, "usa_mls..cpp 95"**, not saved |
-| F166, `38650ccb`, the same: Swedish, Norwegian | saved, the same divisions and leagues as in English |
+| **Without F166**, `c6fc7491`, 2026 with its database, Swedish | **stops at the start, "usa_mls..cpp 95"**, not saved |
+| **With F166**, `38650ccb`, the same: Swedish, Norwegian | saved, the same divisions and leagues as in English |
 | Joined live head, every league with the season's database: 2023 rules off, German, Portuguese; 2021 rules on, Italian, Norwegian | the same as in English |
 | F164 with the databases of 2023 and 2026, rules off | nothing lent, 500 and 250 days, no box |
 | Joined live head: Holland, England, United States: 2007 rules on, 630 days over a load; 2025 rules off, 400 days over a load | the Dutch play-offs end, the season changes, no box |
