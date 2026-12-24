@@ -407,9 +407,9 @@ async function whileWritten(p, label) {
     await p.fill('#editor-search', 'del pie');
     await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
     await p.click('.ed-row');
-    await p.click('#editor-form [data-ftab="details"]');
-    await p.fill('[data-f="ca"]', String(ca));
-    await p.press('[data-f="ca"]', 'Tab');
+    await p.click('#editor-form [data-form-tab="details"]');
+    await p.fill('[data-cf="ca"]', String(ca));
+    await p.press('[data-cf="ca"]', 'Tab');
     await p.evaluate(() => {
       const { arrayBuffer } = Blob.prototype;
       window.__held = new Promise((begun) => {
@@ -441,8 +441,8 @@ async function whileWritten(p, label) {
   await p.fill('#editor-search', 'del pie');
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
-  await p.click('#editor-form [data-ftab="details"]');
-  check(`${label}: and it has the change`, await p.inputValue('[data-f="ca"]') === '150', await p.inputValue('[data-f="ca"]'));
+  await p.click('#editor-form [data-form-tab="details"]');
+  check(`${label}: and it has the change`, await p.inputValue('[data-cf="ca"]') === '150', await p.inputValue('[data-cf="ca"]'));
 
   await heldAt(151);
   const before = await played();
