@@ -374,7 +374,7 @@ export function careerAgainst(file, names) {
 export const PROVEN = {
   Argentina: [[2001, 2003]], Australia: [[2001, 2025]], Belgium: [[2001, 2014], [2016, 2023]], Croatia: [[2001, 2025]], Denmark: [[2001, 2025]],
   England: [[2001, 2025]], France: [[2001], [2003], [2005, 2009], [2011, 2012], [2014, 2021], [2023, 2025]], Germany: [[2001, 2025]],
-  Greece: [[2001, 2012], [2015, 2020]], Holland: [[2001, 2025]], Italy: [[2001, 2013]], 'Northern Ireland': [[2001, 2025]], Poland: [[2001, 2025]],
+  Greece: [[2001, 2012], [2015, 2020]], Holland: [[2001, 2025]], Italy: [[2001, 2013]], 'Northern Ireland': [[2001, 2025]], Poland: [[2002, 2025]],
   Portugal: [[2001, 2025]], Scotland: [[2001, 2025]], Spain: [[2001, 2009]], Turkey: [[2001, 2012], [2015, 2017], [2019, 2021], [2023, 2025]],
   Wales: [[2001, 2025]],
 };

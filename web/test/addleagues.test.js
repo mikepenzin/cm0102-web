@@ -357,7 +357,7 @@ test('what is known to refuse a career is said before any work: the managers, th
 test('a season that no run has proven for a nation is refused before any work', () => {
   const no = 'the leagues of {nation} cannot be added in the season {season} yet';
   for (const [name, year, ok] of [['Italy', 2013, true], ['Italy', 2014, false], ['Spain', 2009, true], ['Spain', 2010, false], ['Argentina', 2003, true], ['Argentina', 2008, false], ['Greece', 2012, true],
-    ['Greece', 2013, false], ['Greece', 2016, true], ['Belgium', 2023, true], ['Belgium', 2025, false], ['Holland', 2025, true], ['Holland', 2040, false], ['Sweden', 2001, false]])
+    ['Greece', 2013, false], ['Greece', 2016, true], ['Belgium', 2023, true], ['Belgium', 2025, false], ['Holland', 2025, true], ['Poland', 2001, false], ['Poland', 2002, true], ['Holland', 2040, false], ['Sweden', 2001, false]])
     assert.equal(seasonAgainst(name, year, true)?.key ?? null, ok ? null : no, `${name} ${year}`);
   assert.deepEqual([seasonAgainst('Holland', 2003, false), seasonAgainst('Holland', 2040, false).key, seasonAgainst('Italy', 2003, false).key], [null, no, no]);
   assert.deepEqual(seasonAgainst('Italy', 1999, true).vars, { nation: 'Italy', season: '1999/00' });

@@ -72,6 +72,9 @@ the same career since the review, more than 300 days, the chain in a browser wit
 | Australia from 2006 has moved to Asia, but such a career keeps Oceania's list of bans; the load stopped | `web/test/addleagues.test.js` |
 | Turkey from October, in the seasons whose third tier ends in December: a club twice on a day | `check_fixtures.py` |
 | Leagues that a load makes otherwise than a new game does: the marks x below | `check_fixtures.py`, the engine's log, `check_round.py` |
+| The last past winners of the second game stand in its other file, so the last cups of the added nations lost theirs; with Spain alone the load stopped (C443) | `savio_test.py`, `web/test/addleagues.test.js`; now also `check_winners.py` |
+| In August clubs that go straight to the groups have registered nobody yet; the check called that damage and refused every such career (C444) | `savio_test.py` |
+| A career's player out on loan from an added nation's club lost his place in its list, and was in no squad after the loan (C445) | `savio_test.py`; now also `check_clubs.py` |
 | A career without changing rules was refused because the game had renamed Yugoslavia in the second game | `savio_test.py` |
 
 ## Nations
@@ -93,7 +96,7 @@ Greece             +  +  +  +  +  +  +  +  +  +  +  +  x  x  +  +  +  +  +  +  x
 Holland            +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
 Italy              +  +  +  +  +  +  +  +  +  +  +  +  +  x  x  x  x  x  x  x  x  x  x  x  x   x
 Northern Ireland   +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
-Poland             +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Poland             x  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
 Portugal           +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
 Scotland           +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
 Spain              +  +  +  +  +  +  +  +  +  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x   x
@@ -108,7 +111,8 @@ What the x are, all of them found at 20 September:
 - **Spain from 2010:** the play-off places of the second tier are set before the first division exists, and a load has no second pass
   ("no ladder" in the log; `sizes_new_game` does it at a new game).
 - **Belgium in 2015, 2024 and 2025:** the load deals the clubs of the lowest tier again, so some change their league.
-- **Argentina in 2015 and from 2020, France and Turkey in some seasons:** too many matches in too few days. **Argentina is refused from 2004 on:** added in
+- **Argentina in 2015 and from 2020, France and Turkey in some seasons, Poland in 2001/02:** too many matches in too few days. (The first table had the column 2001 from
+  a career on its first day, where Poland is clean; it is from 22 September now, like the others.) **Argentina is refused from 2004 on:** added in
   2008, the draw of the next Copa Libertadores fails, and an ordinary game of 2008 with the same four nations plays it. On the data of 2021 and
   2026 the log has a line about that cup too, not compared with an ordinary game. 2001 to 2003 were played 300 days without one.
 - A repair of the first two (the same two steps at the load that adds a nation) looks small; it is not in this version.
