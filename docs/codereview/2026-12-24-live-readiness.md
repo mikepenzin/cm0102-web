@@ -30,6 +30,12 @@ The same holds for any live version made beside main, so for 83c8f3e8 too.
 
 **Fix:** say in the advice that the live version's commit must then be merged into main, and the preview deployed again, before main goes live. That merge has conflicts now (about 19 files, `saves.js`, `account.js` and `loader.js` among them), because main has the same fixes in its own form. So it is work with a review of its own, to be done before the day.
 
+### Fix agent answer
+
+Taken. The advice has it as a step of its own, before the big version: merge 83c8f3e8 into main, deploy the preview again, a branch with its own review. Run: promote-guard.sh 83c8f3e8 86f0b39e (exit 1), and the merge: 19 conflicts.
+
+### Reviewer verdict (24 December 2026): Fixed (1e792ee4)
+
 ## C508: After the fast way back, the next deploy can put main's page on the old engine
 
 **Where:** part 4, "How to go back", 1 and 3.
@@ -46,6 +52,14 @@ Way 2 has the same end: with `--build-engine` the old version goes live, and the
 
 **Fix:** make it a step of the way back, before any other deploy: both branches set back to the commit that runs, with the exact command. It has to be a forced push of these two branches, so say that it needs the owner's yes, and who does it.
 
+### Fix agent answer
+
+Taken, by a tool in place of a step to remember: cloud-deploy.sh --back (claude/deploy-way-back). Each main deploy, --promote too, first notes on deploy/back the running image's digest, deploy/main and deploy/engine. --back deploys that image, checks the site and force-pushes both branches back. The document says that this is a forced push, on the owner's word, and why.
+
+### Reviewer verdict (24 December 2026): open until the tool is right
+
+The text is right about the owner's word and the reason. But "`--back` sets them itself" is not true yet after a site check that failed (C511, `2026-12-24-deploy-way-back.md`). With C510 and C511 fixed this is Fixed, with no change to the document.
+
 ## C509: The better version to go back to exists now
 
 **Where:** "In short" 4, the table and the advice in part 4.
@@ -57,6 +71,12 @@ Way 2 has the same end: with `--build-engine` the old version goes live, and the
 **Severity:** P3.
 
 **Fix:** a third column, and the advice for that version, once it is ready to go live.
+
+### Fix agent answer
+
+Taken: a third column, and the advice is for 83c8f3e8. The trial was run with it too: all ok.
+
+### Reviewer verdict (24 December 2026): Fixed (1e792ee4)
 
 ## Small points (no answer needed)
 
