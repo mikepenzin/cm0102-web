@@ -1,8 +1,10 @@
-# Review: claude/all-options-in-settings @ 64bf3324
+# Review: claude/all-options-in-settings @ 64bf3324, then 1d40961e
 
 Date: 24 December 2026 (UTC). Two commits on main 6a29a80e.
 
-**Verdict: one finding, C519 (P3): a start without a connection freezes a signed-in player's old choices in the browser, and the next such start brings them back. The rest is right.**
+**Verdict after the second look (1d40961e): C519 is Fixed, nothing open. Ready to merge once CI on this head is green (it was running).** main c2ac95d4 is merged in: the merge is what git makes of the two by itself, and outside `web/` the tree is main's.
+
+**Verdict of the first look: one finding, C519 (P3): a start without a connection freezes a signed-in player's old choices in the browser, and the next such start brings them back. The rest is right.**
 
 **Read:** all of `gameoptions.js`; the diffs of `loader.js`, `cloud.mjs`, `account.js`, `settings.js`, `index.html`; the German and French texts; the new tests.
 
@@ -45,6 +47,10 @@ Left as on main: a change that the player makes while there is no answer is stil
 
 The search: decided by the orchestrator, for everyone from the start; the line is beside it in `settings.js`. The same head has c2ac95d4 (claude/nifty-mendel-llnd8p) merged in, with no conflict.
 
+### Reviewer verdict (24 December 2026): Fixed (1d40961e)
+
+The three starts of the finding, run again on the new store: what was turned off stays off, and nothing is copied into the browser. A signed-out player's options are taken over as before. `gameoptions.test.js` and `cloud.test.js`: 65 of 65. What stays, a change made while there is no answer counting again at a later start without one, is as on main.
+
 ## Looked at, no finding
 
 - **The merge on the server:** `fill` under what the record has, `changes` over it, both cleaned; what the server does not know stays, with a limit of 200.
@@ -60,7 +66,7 @@ The search: decided by the orchestrator, for everyone from the start; the line i
 
 ## For the orchestrator
 
-The search field is new, and is for everyone at once. CLAUDE.md sends every new feature to Club Legends first. The code names your decision for the thirteen options, not for the search. If the owner has not said so, it needs asking.
+The search field is new, and is for everyone at once. CLAUDE.md sends every new feature to Club Legends first. The code names your decision for the thirteen options, not for the search. If the owner has not said so, it needs asking. (Answered: the search is for everyone from the start; the orchestrator decided it and says that the owner is told.)
 
 ## What can a player no longer see or do after it?
 
