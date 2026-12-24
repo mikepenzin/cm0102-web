@@ -984,7 +984,7 @@
   .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
   /* A league can have thousands of players: a row out of sight is not laid out. Its height until it is seen: two lines. */
-  #editor-results .ed-row { content-visibility: auto; contain-intrinsic-size: auto 38px; }
+  #editor-results .ed-row { flex: none; content-visibility: auto; contain-intrinsic-size: auto 38px; }
   #editor-progress:not([hidden]) { flex: 1; overscroll-behavior: contain; }
   .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab with no panel beside it */
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
