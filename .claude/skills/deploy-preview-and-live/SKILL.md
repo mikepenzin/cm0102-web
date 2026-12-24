@@ -23,6 +23,8 @@ this is the order the orchestrator follows with both sites running different cod
 3. **`--promote` only on the owner's go.** It deploys the preview's very image to the live site, no rebuild, and moves
    `deploy/engine` and `deploy/main`. A beta waits for nothing, so the owner's word is the only gate.
 4. `--dry-run` works with each; `--stop-preview` withdraws a preview.
+5. **The live version is bad:** `cloud-deploy.sh --back --dry-run`, then `--back` (`web/deploy/README.md`, Going back). After
+   a large deploy run the dry run at once, so that the way back is known before it is needed.
 
 ## Traps
 

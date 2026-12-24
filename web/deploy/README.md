@@ -149,6 +149,25 @@ only the layers that changed.
 
 The orchestrator session deploys `main` this way after each reviewed merge (CLAUDE.md).
 
+## Going back
+
+The version on the main site is bad and the one before it must return. Two commands, in a checkout of main:
+
+```bash
+web/deploy/cloud-deploy.sh --back --dry-run     # to what, whether its image is there, what runs now; changes nothing
+web/deploy/cloud-deploy.sh --back               # does it: that image, the site check, deploy/main and deploy/engine back
+```
+
+- Nothing is built, so it does not meet the engine guard, which refuses `--from <an older commit>` once a newer engine is live.
+- **What it goes back to:** each main deploy (`--promote` too) first notes on the branch `deploy/back` what the site runs: the image's digest, `deploy/main`
+  and `deploy/engine` (`way-back.sh`). It goes back also when the deploy ended badly and moved no branch.
+- **Further back:** `--back <commit>`, one that the main site ran and that has a note. An unknown one lists those there are.
+- **It refuses** when nothing was noted, or when the Mac deployed since (`release.sh` makes no note): name the commit then. A deploy that could not
+  note says NO WAY BACK WAS NOTED and goes on.
+- Run twice it stays where it is ("runs that already"): it never goes forward to the bad version.
+- What players stored under the newer version: `docs/live-readiness.md`, part 4, for the version of the end of December 2026.
+- Test: `bash web/test/way-back-test.sh`.
+
 ## Preview
 
 A Bosman Edition update goes to Club Legends first, on the preview, for at least a day, then to everyone (skill
