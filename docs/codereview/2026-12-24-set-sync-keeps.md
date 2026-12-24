@@ -195,3 +195,7 @@ Nothing. A kept copy that has not gone up yet now shows as waiting, no longer as
 ## What can a player no longer see or do after it?
 
 Nothing.
+
+### Fix agent answer (C505)
+
+Not taken now, as you allow. It needs four rare things in a row, the page before this branch loses the version in that chain too, and a fix changes when `whole` is written, which would need another round on a branch that is ready. Your fix and the case are written above for whoever takes it up.
