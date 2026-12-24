@@ -31,6 +31,19 @@ Found by counting, in each part, the values in the national teams' range that ne
 the ranges beside it, in careers that have been played: a first-day save shows nothing. Worth keeping as a check of its own,
 because it does not start from the table.
 
+### Fix agent answer (C429, head 6802c3ff)
+
+The places no longer come from my list. The engine writes a map beside the save (`RECOMP_SAVE_MAP=1`): for each part, the
+address after the call that wrote it, bytes of a row, rows. `save_sites.py` holds all 715 calls that write a save, each with the
+columns of a team as a plain number or "none", printed in `docs/research/2026-12-23-add-leagues-numbers.md`; a call, a row size or a part
+that is not in it stops the tool. Yours are in it (club records: 24 columns, the two teams stand at c-4 and c of your list), and
+eight kinds that neither of us had: an injury's match (0x631dcd), the finals and national side in a staff history (0x86e0b0),
+ties whose legs are looked at again (0x5ab6a5), a scout's club and the other team of its matches (0x7bd322, 0x7bd5f3), illnesses, managers'
+spells, absences, shortlists. Your count is a check now: `national_ids.py --left` lists every column of every call with national
+numbers that neither way moves. In 15 careers each column it listed was looked at, none is a team (money, attendances, a match's own
+number), and now it lists none.
+Tests: `national_ids_test.py`. Not proven: 143 calls that no career of mine reached are marked from their code only.
+
 ### C430: the kept qualifying results are looked for by their shape, and the wrong place is found
 
 `national_ids.kept_results` takes the first place where a count is followed by that many rows with two national numbers. A
@@ -47,6 +60,15 @@ It stops only because the chance row shares a number with another list of the ta
 changed and the real results left with other teams, and `national_ids.py` uses the same function, so it would not see it.
 Read the part in the order of its save routine instead of searching. `seeds()` searches in the same way. Sure.
 
+### Fix agent answer (C430, head 6802c3ff)
+
+No search is left: `kept_results`, `seeds` and `man_lists` are gone. The rows are read where 0x5804d6, 0x91af59, 0x57c5e9 and 0x92f169
+wrote them. The three careers that stopped are in the runs now (an England, Italy and Spain career at 7 September 2005,
+10 November 2006 and 7 July 2007, Holland and Scotland added): built, loaded, 60 days played, 33,052, 37,718 and 39,107
+national numbers compared after the load, no fault. The same three with 12, 11 and 12 nations: clean, 300 days. In December 2007 one
+read a headline "ERROR: No league fate yet for UEFA Cup"; an unchanged career has it too (0x48ca7d), it is reported apart.
+Test: a row of the same shape under another call is not touched.
+
 ### C431: a career with Spain can stop the reader
 
 `Spanish Lower Division_98.tmp` (11,621 bytes) is not built like the other competition parts, and `comp_stats` reads counts
@@ -54,6 +76,10 @@ from the wrong place. In an England, Italy and Spain career (July 2002) the buil
 The part is misread in each career of mine that has it; whether it stops depends on the bytes there. Of nine saves of
 mine with the part, six stopped on it. In the two I searched it held no national number, so leaving it out may be enough. Sure of
 the stop.
+
+### Fix agent answer (C431, head 6802c3ff)
+
+`comp_stats` is gone too; the part is read by its calls like any other. The careers above have Spain.
 
 ### C432: people are matched by name only, so players go missing and a good career is refused
 
@@ -70,6 +96,13 @@ The birth date alone does not solve it: 1,915 of 7,409 people whose name is uniq
 drawn at each new game. Name and exact date first, then name with the same nation and club, and one match used for both
 counts. Sure of the cases, not of the best rule.
 
+### Fix agent answer (C432, head 6802c3ff)
+
+`savio.same_people`: name and date; then name, year and nation; then name, nation, club and player or not; last a name that one person
+has in each game, with the nation. Each person is taken once, and both the count of places and the match use this one answer.
+Tests: Stephen Hughes against his two namesakes, two namesakes in another order, a date drawn again, nobody twice.
+Also found here: a donor's players on loan at a club took places that the count did not know (Rangers in 2025); counted now.
+
 ### C433: only data with 213 nations works, and the design does not say so
 
 426 and 110 × 213 are fixed in the builder and in every check. The site's data sets of 2012 (214 nations), 2014 (215), 2017
@@ -77,12 +110,28 @@ counts. Sure of the cases, not of the best rule.
 `add_clubs.py`. No wrong save, but nothing can be added to a career on any of these data sets. Take the count from
 `nation.dat`, or say it to the player before the button and to the owner in the design. Sure.
 
+### Fix agent answer (C433, head 6802c3ff)
+
+The count is the save's own (`nat_club.dat`), in the builder, the checks and the names. The donor is made with the career's data set and
+start year, and a donor with other nations, another year or another rules setting is refused. Careers of September 2012, 2021 and
+2025 on the data of 2012, 2021 and 2026 (214 and 231 nations), Holland and Scotland added: clean, 60 days played. A donor of another
+data set is refused by its countries' names, each under the last name that the game gives it (Yugoslavia, Turkey and others).
+These runs found something new: **whether a nation can be added depends on the season.** Italy fails from 2014, Spain from 2010, Greece, Turkey,
+France, Belgium and Argentina in some. So a career was made for each start year from 2001 to 2025, 17 nations added to an England career and England to a Holland one, at 20 September, and the page allows
+only the pairs that came out clean (`PROVEN` in `web/addleagues.js`, the table in the design, "Nations"), with Argentina only to 2003 (after that the next Copa Libertadores can fail). Everything else is refused at once.
+
 ### C434: a career with two managers stops at the load, and is not in the list of refused ones
 
 All 16 manager rows move, but only the last one's number is changed outside `club.dat`, and `fog.dat` has a block for each
 manager while the builder adds people to the first block only. My career with two managers, Holland and Scotland added:
 `check_lists`, `check_people` and `national_ids` pass, then the load stops at human_manager.cpp 2710 (0x60084c). The page's
 last check would catch it, after minutes of work. Refuse it before the button, or move every manager. Sure.
+
+### Fix agent answer (C434, head 6802c3ff)
+
+Refused before any work, each with its line (`careerAgainst` in `web/addleagues.js`, tested): not exactly one manager, a manager
+without a club (so a resigned one too), a manager with a national team, a nation already in, a date from `dateAgainst`, a season that no run has
+proven, more than 15 nations. A resigned manager was not played: the refusal reads the manager's club (+0x39), and careers of mine whose manager had lost the club were refused by it.
 
 ## The questions asked
 
