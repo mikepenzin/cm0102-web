@@ -65,7 +65,7 @@ Not found, so an inference or as before:
   `cup_phases_run.py` (`through_lines`) works the places out again from the points, goal difference and goals. Right in a
   played game from the 2024 start with changing rules on, for all four forms (England, Greece and Turkey, seasons 2024/25
   to 2026/27).
-- Changing rules off: from the 2024 start, 330 days, the same save as the version before, byte for byte.
+- Changing rules off: from the 2024 and the 2025 start, 330 days each, the same save as the version before, byte for byte.
 - Saves of a career of the 2025 start: from the version before into this one in November 2025 (the Turkish groups drawn, the
   Greek ones not) and in January 2026 (both drawn): the old groups to the end, one table in the Greek Cup of 2026/27. From
   this version into the one before: the last point above.
