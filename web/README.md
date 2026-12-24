@@ -843,7 +843,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   the newest 3 of a save, 10 of an account), and a message tells the player, who brings it back in Saved games (the save's ⋯ menu,
   "Bring back the other device's version", `POST /api/saves/<name>?back=<time>`; the list's `replaced` says which there
   are), beside the later save, as "<name> (other device).sav"; an admin can as well (Cloud backups on the admin page). With
-  the cloud full it stays kept. Data sets have the same rule and no such copy yet (open). Without that copy nothing is written over: both
+  the cloud full it stays kept. Data sets have no such copy: there both are kept, whichever is the later (`datasets.js` keepBoth). Without that copy nothing is written over: both
   are kept, as below. When the write fails, the copy goes only if the store answered with an error and still has the version
   of before: an answer that is lost says nothing, and one copy too many costs nothing. A page whose answer was lost sends
   the file again and is refused (409): it knows its own upload by the fingerprint and records it (`account.js` settled).
@@ -1667,6 +1667,16 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 - **Delete**; with Cloud Saves, a Cloud column and Remove, as for the saves.
 - With Cloud Saves, the data sets go to the cloud too (zips in Tigris, `CM_CLOUD_MAX_SETS`, 5 by default, 48 MB each
   at most) and come to the other devices once their game is up; a data set changed on two devices is kept twice.
+  A set's files reach the browser's storage one by one, a little after they are written, and not at all with no room. A
+  tab closed before that left the version before, or a mix of both, while the sync's state named the new one: the next
+  start sent the old set over the newer one in the cloud, or took the mix for the cloud's own. Now the state marks a set
+  until all its files are stored (`unstored`, `datasets.js`), with the times of the files of the version
+  last stored whole and of those that were not, before a file of it is stored and before the cloud is asked. The next start looks at the files here against it (`lookOf`): the version before, or a mix, comes from
+  the cloud again; a set edited since is kept beside the cloud's; a version that never reached the cloud leaves an ordinary set.
+  No clock is compared, so another device's may be wrong. A set changed on two devices is kept twice whichever is the later,
+  unless the two are the same byte for byte: the cloud's version is first safe under "<name> (other device)", stored here or
+  up there, and only then the one here goes up, over that very version (a newer one is a conflict, for the next sync).
+  Check: `test/setsync-check.cjs`.
 
 Players are added to data sets in the game's own layout (format 1: the game's data and copies of it) and in the Update
 Team's (format 2: every Update Team data set of the Library, and its 3.9.60 and 3.9.65 originals): there a new person
@@ -3403,6 +3413,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at
   once, or after the first try's body broke: read into memory, no unhandled rejection), the Saved games panel, a second
   start from the browser's cache. Needs Playwright.
+- `NODE_PATH=$(npm root -g) node web/test/setsync-check.cjs`: the data sets' cloud sync over the browser's real storage: a tab
+  closed before the files are stored, no room, half of the files stored, no connection; the newer one is never lost.
 - `NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs`: the version before of a save stays in the storage until the
   new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
