@@ -68,6 +68,12 @@ The page itself is right in CI: `spotOf` asks the same question, gets a row, and
 
 **Fix:** let each try stop at another place in the gap (the next row 1.5 to 3.5 px under the top), and if the browser names a row at all of them, let the check say so and go on: then there is no gap for `spotOf` either, and the lines that count are the two after it.
 
+### Fix agent answer 2
+
+Fixed in c2afd428, as you suggest: each try stops at another place, the next row 1.5 to 3.5 px under the top, the middle of the gap first. The gap itself is no
+check any more: the log says that it is there, or that a row is named at every stop and what it is, and the lines after it are the check. With the second look taken out of
+`place.ts` those lines are red (316 to 315, 314 to 312); with it scout-check is all ok, twice.
+
 ## What can a player no longer see or do after it?
 
 Nothing found. "Players in the squad" shows the number it was cut to; before, what was typed stayed while 16 were made.
