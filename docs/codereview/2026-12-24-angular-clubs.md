@@ -26,6 +26,16 @@
 - How sure: run, in English and German, in Chromium, typed by keys. `fill()` in a check replaces the whole text and hides it.
 - Fix: a money box that has the focus gets its plain digits, all chosen, after the rewrite. Tried, as the last line of the effect in `Shows`: `if (el === document.activeElement && el instanceof HTMLInputElement && el.dataset['money'] !== undefined) { el.value = String(amountOf(el.value)); el.select(); }`. All three cases are then right in both languages, and scout-check stays ok.
 
+### Fix agent answer
+
+Fixed in 5b818100. First the checks, red on abc81f6d: scout-check "Clubs: typed by keys, box after box" (amounts and a number, by Tab, by click and by
+Enter, with 0 and with 300 ms between them; it read 2,000,000,000 | 0 | 10000).
+
+Your line alone would leave two cases: keys that come before the change is drawn (the rewrite then took the letters already typed), and a plain
+number after Enter (Reputation 4321, Enter, 5000 gave 10000). So `Shows` now draws the box with the focus with care: nothing is written into it while
+the player types, money stays in plain digits there, and all of it is chosen after Enter and wherever its text is written anew. Also a component test
+(hub-clubs.spec), and amounts typed by keys in the oldbrowsers-check's case, in the real Chrome 109 and Firefox 115.
+
 ## Small points (no answer needed)
 
 - The 426 national teams have the professional status 0, which the original calls "Unknown", and over half of them a value for Bankrupt that is none of the three. These boxes are empty now; main showed "Professional" and "No", the first of the list. The empty box is nearer the truth.
