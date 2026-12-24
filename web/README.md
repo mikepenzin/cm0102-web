@@ -2175,7 +2175,7 @@ counts it (over the account's) and sends it again. (Two server machines writing 
 ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
 other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
-(`KEPT_OPTIONS`); Display mode stays with the device. A signed-in account with none yet starts from the browser's.
+(`KEPT_OPTIONS`); Display mode and Text size stay with the device. A signed-in account with none yet starts from the browser's.
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
