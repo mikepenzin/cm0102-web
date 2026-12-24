@@ -236,7 +236,8 @@ try {
     if (gap) {
       const y = await p.evaluate(async () => { const el = document.getElementById('editor-results'), top = () => el.getBoundingClientRect().top, row = [...el.querySelectorAll('.ed-row')].find((r) => r.getBoundingClientRect().top > top());
         for (let n = 0; n < 4; n++) { el.scrollTop += row.getBoundingClientRect().top - top() - 2.5; await new Promise((r) => { setTimeout(r, 100); }); }
-        return document.elementFromPoint(el.getBoundingClientRect().left + 20, top() + 1) === el ? '' : `${row.getBoundingClientRect().top - top()}`; });
+        const hits = document.elementsFromPoint(el.getBoundingClientRect().left + 20, top() + 1);
+        return hits.some((x) => x !== el && el.contains(x)) ? `${hits.slice(0, 3).map((x) => `${x.tagName}#${x.id}.${x.className}`).join(' ')}; ${row.previousElementSibling.getBoundingClientRect().bottom - top()} to ${row.getBoundingClientRect().top - top()}` : ''; });
       check(`Players on ${where}: the gap is there`, y === '', y);
     }
     const was = await middle();

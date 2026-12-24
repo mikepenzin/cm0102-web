@@ -3,8 +3,10 @@
 // field of its own, so nothing is outlined, and no keyboard opens on a phone, until the player does something. Focus that
 // follows the player's own action (a menu a click opened, the opener when a dialog closes, the arrow keys of a tab row)
 // stays: web/test/README of the change, and web/README.md "Focus".
-// Needs Playwright: NODE_PATH=$(npm root -g) node web/test/focus-check.mjs
+// Needs Playwright and web/app/dist-check: node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/focus-check.mjs
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { fakeSaveGame } from './fakes.mjs';
 import { startDemoSite } from './demo-site.mjs';
 
@@ -12,7 +14,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
-const site = await startDemoSite({ draw: { first: '2026-11' } });
+const site = await startDemoSite({ draw: { first: '2026-11' }, appDir: join(dirname(fileURLToPath(import.meta.url)), '../app/dist-check') });
 const browser = await chromium.launch();
 // What has the focus: the page body, a dialog itself, or an element (named, with the dialog or card it is in).
 const focused = (p) => p.evaluate(() => {
