@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Two commits on claude/nifty-mendel-llnd8p 9a9be878: an X that hides the message about another device's save, and a device's own note taken away when it deletes the save. The look of the lines (index.html, `drawElsewhere`) changes once more, so it is left for the next head, as the orchestrator asked.
 
-**Verdict: not yet.** One finding, C365. The rest of the store part is right.
+**Verdict: not yet.** One finding, C365, still open at 15f8e777. The rest of the store part is right, and so is the new form (second look, below).
 
 **Read:** the whole diff but the look: `writeNote`, `endNote`, `listNotes` (cloud.mjs), `sendNote`, `takeNotesBack`, `hideNote`, `deletedHere` (account.js), the delete in saves.js, the click in loader.js, the start of the game around `cloud.run`; the same functions on main.
 
@@ -48,3 +48,23 @@ The message that they hide, for that version of that save, and nothing else. In 
 ## The old code beside the new
 
 Right, as run above: the older server answers 400 to both new requests, and the older page shows no hidden note.
+
+## Second look, @ 15f8e777: the new form is right, C365 is still open
+
+The messages over the list are one line each, two at most until they are opened, and on a phone the list comes first. **Read:** the four commits after 4fa0aa18, the join with main against the one git makes by itself (no difference), `drawCloudBar`, `drawNotices`, `hideNotes`, the click handler, and the styles. No new finding.
+
+**C365:** nothing of it changed: the sync still waits for the held request after its abort (run again on this head).
+
+**Run here:** savesroom-check (112) and cloud-check: all ok; CI on this head is green. Own scenes, English, French and German:
+
+- Saved games at 568 x 320, 667 x 375, 932 x 430, 320 x 568, 768 x 1024 and 1280 x 800: a whole row in view at each, Close always in view and under nothing. Each of the seven tabs at 667 x 375 and 375 x 667.
+- The keyboard: Enter opens a line and the focus stays on it. The X of three messages, one of them refused: two go, the third stays with its X, and the message says so. The X of the last: the focus goes to Close, and Escape closes the window.
+
+**Not run:** Safari, a real phone, a screen reader.
+
+**Small points (no answer needed):**
+
+- Between about 640 and 740 px wide, sideways, a row's Download and ⋯ are partly or wholly outside the list, which has to be scrolled sideways (667 x 375, in the cloud, English: ⋯ ends 63 px outside). Before this branch it was 197 px, and also at 740 to 932 px, so this is better than it was. The cards of the narrow screens would fit there too.
+- On a phone 320 px wide the German text is a little wider than the window's body.
+
+**What can a player no longer see or do?** Nothing is gone, but some is one step further: the names of the saves and the whole sentences stand behind the line or its ⓘ, also on a computer, and the bar's tooltip tells only the first of several states, without names. The orchestrator has the author's list for the owner.
