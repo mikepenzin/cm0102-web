@@ -758,6 +758,10 @@ if(NOT WIN32)
         tests/recomp/heap_top_stub.c)
     target_include_directories(news_text_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME news_text COMMAND news_text_test)
+    add_executable(round_name_news_test tests/seasons/test_round_name_news.c
+        src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
+    target_include_directories(round_name_news_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME round_name_news COMMAND round_name_news_test)
     # Country protection in the UEFA qualifying and play-off rounds (0.7.4 slice 33, issue 68).
     add_executable(season_uefa_protect_test tests/seasons/test_season_uefa_protect.c
         src/recomp_rt/win/season_uefa_protect.c)
