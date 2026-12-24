@@ -54,6 +54,10 @@ It is merged into claude/angular-scout too (5cbf0eb8).
 
 Run here on claude/angular-scout 5cbf0eb8, which has the same fields.ts: an amount, Enter, a click on the same box, another amount gives 8,000,000, in English and German; the three cases of the finding are right; the 330 random entries by keys, none wrong. scout-check, editor-check and oldbrowsers-check: all ok.
 
+## Later: C346 is in this tab too
+
+Found with Staff (2026-12-24-angular-staff.md): a value typed for one club goes to the next one if the box keeps the focus while the other is chosen. No ordinary click does that, so 5a2bd474 may go in as it is; the one line for it comes with angular-staff.
+
 ## Small points (no answer needed)
 
 - The 426 national teams have the professional status 0, which the original calls "Unknown", and over half of them a value for Bankrupt that is none of the three. These boxes are empty now; main showed "Professional" and "No", the first of the list. The empty box is nearer the truth.

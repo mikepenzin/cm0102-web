@@ -1,0 +1,36 @@
+# Review: claude/angular-staff @ 43ee4c77
+
+24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Staff as an Angular screen. The difference to claude/angular-scout 5cbf0eb8.
+
+**Verdict:** not yet, for one finding: C346 (P3), a value typed for one person can be written to another. I found no ordinary way to it, but it writes into the save, and one line rules it out. The rest is right.
+
+**Read:** the whole difference: hub-staff.ts, member.ts, more.ts, form-tabs.ts, colours.ts, the new fields; what leaves editor.js, side by side with what replaces it; hub.js, loader.js, index.html, playerwords.js; writeMore, writeManagerAttributes and writeManagerName in savedit.js, which did not change.
+
+**Run here,** on main's Staff (f3fdc9ef) and on this one after the other, with a real career of 37 MB:
+
+- 52 people of every job, each with all his tabs, and 26 lists by name, club and job: every text, value, limit, colour and mark is the same.
+- About 130 edits, typed by keys, on three people, the player's own manager among them: every number of the first tab, details, personality, contract, clauses, listings, grievances, and names with ë, ', a letter the game cannot show, too long, empty and with blanks. The saved file is the same byte for byte.
+- On the screen only what the author lists differs: a number over the most is shown as it was cut, a value's colour follows at once, and the changed one gets his dot.
+- A date typed key by key, slowly and at once, left by Tab and by a click on another person; a part of it deleted. A name in Preferences typed and not picked, picked, emptied. Red colours; Portuguese while a person is open. On a laptop, a phone and a 320 px phone: the same as on main but for C346. After Close nothing holds the save. No page error.
+- scout, editor, ownclub, i18n and app-size checks, oldbrowsers-check in the real Chrome 109 and Firefox 115, npm test (1730 pass, none fails): all ok.
+
+**Not run:** a real iPhone, iPad or Safari. That matters for C346.
+
+## C346: a value typed for one person is written to the next, when the box keeps the focus
+
+- Where: web/app/src/hub/hub-staff.ts, and hub-clubs.ts in the same way: `<hub-member [id]="shown()!">` (`<hub-club …>`) stays the same form when another one is chosen, and `Shows` (fields.ts) writes nothing into a box that is being typed in.
+- What goes wrong: a number is typed for the first person, and another one is chosen while the box still has the focus. The form now names the second one, but the box keeps the number typed. When the focus leaves it, its change goes to the second one.
+  - Staff: Motivating 11 typed for Oleg Protasof, then Chris Price: his 19 becomes 11, and Protasof keeps his 4. The same with Wage a week. A date only shows wrong until the box is left.
+  - Clubs: Highest wage allowed 777 typed for the first club: the second one's 250 becomes 777.
+- On main the form was drawn anew for each one, and the text typed was gone.
+- Severity: P3. It would be a wrong value in the wrong place, without a word. But a click with a mouse takes the focus away first, and then the right one is written (run, on both).
+- How sure: run, with a choice made by script (`element.click()`), which leaves the focus where it is. Not seen with a real mouse, a tap in Chromium or the keyboard. A screen reader's press or Safari on an iPad may do it; I cannot try either.
+- Fix: a form of its own for each one: `@for (id of [shown()]; track id) { … }` around it. Tried in hub-staff.ts: every line of my run is then main's, and scout-check stays ok. The same line belongs in hub-clubs.ts, and step 8's player form should start so.
+
+## What can a player no longer see or do after it?
+
+Nothing found. A nationality the list does not have is no longer written as the first of the list when something else is changed, and a name not picked no longer stops every other change: both are better than main.
+
+## The old code beside the new
+
+Written by the same savedit.js, to the same bytes. An open tab of the old release has its own Staff in editor.js.
