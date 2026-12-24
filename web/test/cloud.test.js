@@ -226,6 +226,33 @@ test('the game options of an account: changes are merged, two at once both stay'
   assert.equal((await change({ changes: [] })).status, 400);
 });
 
+test('the game options of an account: those a newer server kept (the preview shares the accounts) stay through a write here, and the page here does not see them', async () => {
+  const b = browser();
+  google.user = { sub: '1000353', email: 'newer@example.com', email_verified: true, name: 'Newer' };
+  await b.signIn();
+  const change = (changes) => b.send('POST', '/api/account/options', JSON.stringify({ changes }), { 'content-type': 'application/json' });
+  assert.equal((await change({ sound: 'off' })).status, 200);
+  const at = 'accounts/1000353.json', read = () => JSON.parse(s3fake.objects.get(at).body), write = (rec) => s3fake.objects.set(at, { ...s3fake.objects.get(at), body: Buffer.from(JSON.stringify(rec)) });
+  const newer = { goal_difference: 'on', squad_columns: 'three' };
+  write({ ...read(), options: { ...read().options, ...newer } });
+  const r = await change({ faster_days: 'off' });
+  assert.deepEqual(await r.json(), { options: { sound: 'off', faster_days: 'off' } }, 'the answer has only what this page knows');
+  assert.deepEqual(read().options, { sound: 'off', faster_days: 'off', ...newer }, 'the record has them all');
+  assert.equal(read().email, 'newer@example.com', 'the rest of the record stays');
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.options, { sound: 'off', faster_days: 'off' }, '/api/me as before');
+  // A request puts no name there that this server does not know.
+  await change({ sound: 'on', some_name: 'on' });
+  assert.deepEqual(read().options, { sound: 'on', faster_days: 'off', ...newer });
+  // And what stands there unknown is held to an option's name, its word and a number of them.
+  const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`x${i}`, 'on']));
+  write({ ...read(), options: { ...read().options, 'Bad name': 'on', long_value: 'a'.repeat(21), ['n'.repeat(41)]: 'on', html: '<b>', number: 7, ...many } });
+  await change({ sound: 'off' });
+  const kept = read().options;
+  assert.equal(Object.keys(kept).length, 200);
+  assert.deepEqual([kept.sound, kept.faster_days, kept.goal_difference, kept.squad_columns], ['off', 'off', 'on', 'three']);
+  assert.ok(['Bad name', 'long_value', 'n'.repeat(41), 'html', 'number'].every((k) => !(k in kept)));
+});
+
 test('a prize of the draw (prizes/<id>.json): Club Legend while it runs, then the level as before; an admin\'s gift stays', async () => {
   const b = browser();
   google.user = { sub: '1000401', email: 'winner@example.com', email_verified: true, name: 'Win Ner' };
