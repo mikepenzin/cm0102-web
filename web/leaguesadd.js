@@ -7,22 +7,23 @@ import { DATABASE_PARTS, MAX_NATIONS, NATIONS, PARTS, calendarOf, careerAgainst,
 import { careerRun, donorRun, firstRun } from './leaguesrun.js';
 
 export { DATABASE_PARTS };
-export const KEY = 'add-leagues';
 const HOME = 'England';                                  // the careers that were measured
 
-// The browsers it was measured in: Chrome, Edge and Firefox on a computer. Any other gets one line in the screen's place.
-export function fits(nav = navigator) {
-  const ua = nav.userAgent ?? '', computer = !/Android|iPhone|iPad|iPod|Mobile/.test(ua) && !(/Macintosh/.test(ua) && nav.maxTouchPoints > 1);
-  return computer && /\b(Chrome|Chromium|Edg|Firefox)\//.test(ua);
-}
-
-const bad = (key, vars = {}) => Object.assign(new Error(key.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m)), { key, vars });
-
-// Why nothing can be added to this career, or null.
+// Why nothing can be added to a career at all, for the player: the reason of addleagues.js by its first words, and the sentence.
+const WHY = [
+  ['leagues can be added only to a career with one manager', { key: 'This career has more than one manager, or none. Leagues can be added only to a career with one.' }],
+  ['leagues cannot be added while the manager of the career has a national team', { key: 'You manage a national team in this career. Leagues can be added only while you have none.' }],
+  ['leagues can be added only while the manager of the career has a club', { key: 'You have no club in this career now. Leagues can be added only while you have one.' }],
+  ['this is not the database', { key: "This career was started with another database. For now, leagues can be added only to one with the game's own." }],
+  ['rules', { key: 'This career was started with Changing rules off. For now, leagues can be added only to one with them on.' }],
+  ['home', { key: 'For now, leagues can be added only to a career that has the leagues of England.' }],
+  ['', { key: 'This save does not read as the game writes it, so no leagues can be added to it.' }],
+];
+const why = (reason) => { const { key } = WHY.find(([from]) => reason.startsWith(from))[1]; return Object.assign(new Error(reason), { key, vars: {} }); };
 function against(file, database) {
-  if (!calendarOf(file).season.rules) return bad('leagues can be added only to a career with changing rules');
+  if (!calendarOf(file).season.rules) return why('rules');
   const no = careerAgainst(file, []) ?? dataSetAgainst(file, database);
-  return no ?? (nationsOf(file).get(HOME)?.byte ? null : bad('for now, leagues can be added only to a career that has the leagues of England'));
+  return no ? why(no.message) : nationsOf(file).get(HOME)?.byte ? null : why('home');
 }
 
 // What a save (a Blob) can take. { day: { day, year }, no: why nothing can be added (an Error with key and vars) or null, countries: [{ name, state, from }],
@@ -49,7 +50,7 @@ function maker(stop) {
     if (stop?.aborted) { stopped(); return; }
     stop?.addEventListener('abort', stopped, { once: true });
     worker.onerror = (e) => no(new Error(e.message || 'the worker did not start'));
-    worker.onmessage = ({ data }) => { stop?.removeEventListener('abort', stopped); if ('answer' in data) ok(data.answer); else no(Object.assign(new Error(data.error), { key: data.key, vars: data.vars })); };
+    worker.onmessage = ({ data }) => { stop?.removeEventListener('abort', stopped); if ('answer' in data) ok(data.answer); else no(new Error(data.error)); };
     worker.postMessage(message, transfer);
   });
   return { merge: (merge) => ask({ merge }), check: (check) => ask({ check }), end: () => worker.terminate() };
@@ -77,10 +78,4 @@ export async function addTo({ blob, names, database, info, chosen, onStep = () =
     if (faults.length) throw Object.assign(new Error(`the new save has ${faults.length} faults: ${faults[0]}`), { log: faults });
     return { bytes: first.done, made: merged.made };
   } finally { work.end(); }
-}
-
-// The name of the new save beside the old one: "Arsenal.sav" gives "Arsenal more leagues.sav", then "Arsenal more leagues 2.sav".
-export function newName(name, taken) {
-  const base = name.replace(/\.sav$/i, ''), used = new Set(taken.map((n) => n.toLowerCase()));
-  for (let k = 1; ; k++) { const n = `${base} more leagues${k > 1 ? ` ${k}` : ''}.sav`; if (!used.has(n.toLowerCase())) return n; }
 }

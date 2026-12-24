@@ -445,10 +445,10 @@ export function seasonOfDonor(donor, career, ids, database) {
 }
 
 // The career with these nations' clubs, people and leagues, for the engine's first load (leaguesrun.js). plain, map, raised: the three files of the
-// career's own run; donor: the second game; names: the nations. All are bytes. Returns { bytes, clubs, people, ... }.
+// career's own run; donor: the second game; names: the nations. All are bytes. Returns { bytes, ids, clubs, people, ... }; ids: the nations' numbers.
 export function mergeLeagues({ plain, map, raised, donor }, names, database, { measuring = false } = {}) {
   const career = new Parts(plain), from = new Parts(donor), table = nationsOf(career.file), ids = names.map((n) => table.get(n).id);
   const done = { ...addClubs(career, saveMap(map, career), new Parts(raised), from, ids), ...addPeople(career, from, ids) };
   const season = seasonOfDonor(from, career, ids, database);
-  return { ...done, ...addLeagues(career.file, names, season.database, { source: season.source, measuring }), bytes: career.toBytes() };
+  return { ids, ...done, ...addLeagues(career.file, names, season.database, { source: season.source, measuring }), bytes: career.toBytes() };
 }

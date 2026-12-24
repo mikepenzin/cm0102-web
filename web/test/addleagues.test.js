@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveFile, encodeRuns, tablesOf } from '../savedit.js';
-import { dateAgainst, careerAgainst, monthAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, pastWinners, readAwards, readBodies, selection } from '../addleagues.js';
+import { dateAgainst, careerAgainst, monthAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, openMonth, pastWinners, readAwards, readBodies, selection } from '../addleagues.js';
+import { addTo, careerIn } from '../leaguesadd.js';
+import { createLeagues, fits, newName } from '../leaguespart.js';
 
 // The end of discipline.dat (0x555dd0): the last body, which no nation has, then three counted lists of 20, 8 and 10 bytes a row.
 const TAIL = Buffer.concat([Buffer.alloc(6), Buffer.from([1, 0]), Buffer.alloc(20, 7), Buffer.from([2, 0]), Buffer.alloc(16, 8), Buffer.from([0, 0])]);
@@ -377,4 +379,97 @@ test('a month in which no run was right for a nation is refused before any work'
 test('Turkey is found in the 2026 data too, which call it Türkiye', () => {
   const file = { read: () => { const b = Buffer.alloc(290); b.writeInt32LE(192, 0); b.write('Türkiye', 4, 'latin1'); return new Uint8Array(b); } };
   assert.deepEqual([...nationsOf(file)].map(([name, n]) => [name, n.id]), [['Turkey', 192]]);
+});
+
+// ---- For the page (leaguesadd.js, leaguespart.js) ----
+
+const inPage = (o) => { const c = career({ season: [2001, 1], ...o }); return { ...c, blob: new Blob([c.bytes]) }; };
+
+test('the first month in which a nation can be added, this one or a later one', () => {
+  const table = { Italy: { 2005: '......+.....', 2006: '..+.........' } }, from = (month, year) => openMonth('Italy', { day: Math.round((Date.UTC(year, month, 22) - Date.UTC(year, 0, 1)) / 864e5), year }, table);
+  assert.deepEqual(from(6, 2005), { month: 6, year: 2005 });
+  assert.deepEqual(from(7, 2005), { month: 2, year: 2006 });
+  assert.equal(from(3, 2006), null);
+  assert.equal(from(0, 2003), null, 'not within two years');
+  assert.equal(openMonth('Sweden', { day: 9, year: 2005 }, table), null);
+});
+
+test('what a career can take now: in it, open, later and not at all', async () => {
+  const c = inPage(), r = await careerIn(c.blob, c.database), state = Object.fromEntries(r.countries.map((x) => [x.name, x.state]));
+  assert.equal(r.no, null);
+  assert.deepEqual(r.day, { day: 194, year: 2001 });
+  assert.equal(r.room, 14);
+  assert.deepEqual([state.England, state.Holland, state['United States']], ['in', 'open', 'no']);
+  const later = await careerIn(inPage({ today: [120, 2002] }).blob, c.database), ar = (await careerIn(inPage({ today: [325, 2001] }).blob, c.database)).countries;
+  assert.equal(later.countries.find((x) => x.name === 'Holland').state, 'open');
+  assert.ok(ar.every((x) => (x.state === 'later') === !!x.from));
+});
+
+test('why nothing can be added to a career is a sentence for the player', async () => {
+  const c = inPage(), said = async (o, database = c.database) => (await careerIn(inPage(o).blob, database)).no?.key ?? null;
+  assert.match(await said({ season: [2001, 0] }), /Changing rules off/);
+  assert.match(await said({ season: null }), /Changing rules off/);
+  assert.match(await said({ managers: [0, 1] }), /more than one manager/);
+  assert.match(await said({ managers: [-1] }), /no club/);
+  assert.match(await said({ active: ['Holland'] }), /leagues of England/);
+  const other = Buffer.from(c.database['club.dat']); for (let o = 0; o < other.length; o += 581) other[o + 4] ^= 1;
+  assert.match(await said({}, { ...c.database, 'club.dat': other }), /another database/);
+});
+
+// The engine and the worker, played: each call is noted with what it was given.
+function played({ faults = [], stop = null, at = null } = {}) {
+  const calls = [], note = (name, answer) => async (...a) => { calls.push([name, a]); if (at === name) stop.abort(); return answer; };
+  return { calls, runs: { careerRun: note('career', { plain: 'plain', map: 'map', raised: 'raised' }), donorRun: note('donor', { donor: 'donor' }), firstRun: note('first', { done: 'done', map: 'doneMap' }) },
+    make: () => ({ merge: note('merge', { bytes: 'merged', made: { clubs: 1 } }), check: note('check', faults), end: () => { calls.push(['end', []]); } }) };
+}
+
+test('the work goes step by step, and what the engine wrote is the new save', async () => {
+  const c = inPage(), p = played(), steps = [];
+  const r = await addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, onStep: (s) => steps.push(s), ...p });
+  assert.deepEqual(r, { bytes: 'done', made: { clubs: 1 } });
+  assert.deepEqual(steps, ['read', 'season', 'merge', 'load', 'check']);
+  assert.deepEqual(p.calls.map(([n]) => n), ['career', 'donor', 'merge', 'first', 'check', 'end']);
+  assert.deepEqual(p.calls[1][1][2], { nations: [1], season: 2001, rules: true });
+  assert.deepEqual(p.calls[4][1][0], { done: 'done', doneMap: 'doneMap' });
+});
+
+test('a new save with a fault is not given out, and the worker ends', async () => {
+  const c = inPage(), p = played({ faults: ['clubs: two of one name'] });
+  await assert.rejects(addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, ...p }), (e) => /1 faults: clubs/.test(e.message) && !e.key && e.log.length === 1);
+  assert.equal(p.calls.at(-1)[0], 'end');
+});
+
+test('a career or a month that is refused starts no engine', async () => {
+  for (const [o, names] of [[{ season: [2001, 0] }, ['Holland']], [{ managers: [-1] }, ['Holland']], [{}, ['United States']]]) {
+    const c = inPage(o), p = played();
+    await assert.rejects(addTo({ blob: c.blob, names, database: c.database, info: {}, chosen: {}, ...p }), (e) => !!e.key);
+    assert.equal(p.calls.length, 0);
+  }
+});
+
+test('the new save gets a free name beside the old one', () => {
+  assert.equal(newName('Arsenal.sav', []), 'Arsenal more leagues.sav');
+  assert.equal(newName('Arsenal.SAV', ['arsenal More Leagues.sav', 'Arsenal more leagues 2.sav']), 'Arsenal more leagues 3.sav');
+});
+
+test('Chrome, Edge and Firefox on a computer', () => {
+  const on = (userAgent, maxTouchPoints = 0) => fits({ userAgent, maxTouchPoints });
+  assert.ok(on('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0'));
+  assert.ok(on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0'));
+  assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'));
+  assert.ok(!on('Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'));
+  assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143 Chrome/143 Safari/605', 5), 'an iPad that calls itself a Mac');
+});
+
+test('the page stores the new save beside the old one, or says why it did not', async () => {
+  const stored = [], log = [], part = (over = {}) => createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({ info: 1, chosen: 2 }), store: async (n, b) => { stored.push([n, b]); return null; },
+    playing: () => false, show() {}, said: () => '', log: (l) => log.push(l), load: async () => ({ DATABASE_PARTS: ['club.dat'], addTo: async (o) => { assert.deepEqual([o.blob, o.names, o.database, o.info, o.chosen], ['blob', ['Holland'], { 'club.dat': 'club.dat' }, 1, 2]); o.onStep('read'); return { bytes: 'new', made: { clubs: 1, people: 2 } }; } }), ...over });
+  const on = () => { const stop = new AbortController(); return { stop, onStep() {} }; }, go = (p, o = on()) => p.add('A.sav', ['Holland'], { onStep: o.onStep, stop: o.stop.signal });
+  assert.equal(await go(part()), 'A more leagues.sav');
+  assert.deepEqual(stored, [['A more leagues.sav', 'new']]);
+  await assert.rejects(go(part({ store: async () => ({ message: 'no room', key: 'no room' }) })), (e) => e.key === 'no room');
+  const late = on(); late.stop.abort();
+  await assert.rejects(go(part(), late), /stopped/);
+  assert.equal(stored.length, 1, 'a stopped work stores nothing');
+  assert.ok(log.some((l) => /not made: no room/.test(l)) && log.some((l) => /: stopped/.test(l)));
 });

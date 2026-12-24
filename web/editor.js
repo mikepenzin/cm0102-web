@@ -79,6 +79,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  leaguesAccess = () => ({ state: 'open', locked: '', badge: '' }), addLeagues = null,
   coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
   joining = () => {} }) {
   const dialog = $('editor'), list = $('editor-results'), form = $('editor-form'), note = $('editor-note');
@@ -255,6 +256,13 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // ---- The home: what can be edited ----
 
+  // Add leagues to a career (features.js 'add-leagues'): its screen is a window of its own (web/app/src/leagues).
+  function leaguesHtml(any) {
+    const { state, badge, locked } = leaguesAccess();
+    return `<section id="editor-leagues-part"><h4>${esc(t('More leagues in a career'))} ${badge}</h4><p class="small">${esc(t('Add the leagues of more countries to a career. You get a new save; the old one stays as it is.'))}</p>
+      ${state === 'locked' ? locked : `<div class="row"><button id="editor-leagues"${any ? '' : ' disabled'}>${esc(t('Add leagues…'))}</button></div>`}</section>`;
+  }
+
   function showHome() {
     onActivity(null);
     model = null; kind = null; edited = new Set(); current = null; index = null; lists = undefined;
@@ -270,6 +278,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     home.innerHTML = `<section><h4>${esc(t('A saved game'))}</h4><p class="small">${esc(t('Change the players of a career: ability, attributes, positions, age. Load the save in the game afterwards.'))}</p>
       ${saves.length ? `<div class="ed-files">${saves.map((f) => `<div class="ed-file"><span>${esc(f.name)}</span>
         <button data-open-save="${esc(f.name)}">${edit}</button></div>`).join('')}</div>` : `<p class="small">${esc(t('No saved games yet.'))}</p>`}</section>
+      ${addLeagues ? leaguesHtml(saves.length) : ''}
       <section><h4>${esc(t('A data set, for new games'))}</h4><p class="small">${esc(t('Your own copy of the game\'s database: change players or add new ones. To play with one: Saved games, Databases, Use, then start a new game (or choose it under Database on the game\'s new-game screen). Each data set takes about 60 MB of this browser\'s storage.'))}</p>
       ${sets.length ? `<div class="ed-files">${sets.map((n) => `<div class="ed-file"><span>${esc(n)}</span>
         <button data-open-set="${esc(n)}">${edit}</button>${openDatabases ? '' : `<button class="link danger" data-delete-set="${esc(n)}">${esc(t('Delete'))}</button>`}</div>`).join('')}</div>` : ''}
@@ -277,6 +286,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
         <button class="primary" id="editor-new">${esc(t('New data set'))}</button></div>
         ${openDatabases ? `<p class="small">${esc(t('Use, download, upload, delete: Saved games, Databases.'))} <button class="link" id="editor-databases">${esc(t('Open Databases'))}</button></p>` : ''}</section>`;
     $('editor-databases')?.addEventListener('click', openDatabases);
+    $('editor-leagues')?.addEventListener('click', addLeagues);
     $('editor-new').onclick = () => createSet($('editor-new-name').value);
   }
 

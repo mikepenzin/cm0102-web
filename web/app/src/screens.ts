@@ -8,5 +8,6 @@ export type Screens = Record<string, () => Promise<Type<unknown>>>;
 export const SCREENS: Screens = {
   careers: () => import('./careers/careers').then((m) => m.Careers),
   install: () => import('./install/install').then((m) => m.Install),
+  leagues: () => import('./leagues/leagues').then((m) => m.Leagues),
   ...EXTRA,
 };

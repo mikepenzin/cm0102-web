@@ -9,12 +9,13 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readBlob, readBytes, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
+import { KEY as LEAGUES_KEY, createLeagues } from './leaguespart.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -774,8 +775,9 @@ const featureAccess = (key) => {
 };
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
+let leaguesPart = null;                                // Add leagues (leaguespart.js), the same
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+const appPage = { get careers() { return careersPart; }, get leagues() { return leaguesPart; }, get install() { return installPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
@@ -1162,6 +1164,7 @@ function cloudHintOnce() {
 }
 $('help-close').onclick = () => $('help').close();
 $('install-close').onclick = () => $('install').close();
+$('leagues-close').onclick = () => $('leagues').close();
 // Replay the start (the owner's beta): on the preview, an admin replays the first start once, as a returning player
 // (What's new with the latest release, then the start box and the cards) or as a new player (no panel, then the tour).
 // Help sets it for the next visit (sessionStorage, read once here) after clearing this site's markers of the start;
@@ -2558,6 +2561,12 @@ function runEngine(files, info) {
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
+      leaguesPart = createLeagues({ log, playing, saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readBlob(FS, `${SAVE_DIR}/${name}`),
+        data: (file) => readBytes(FS, `/game/Data/${file}`), engine: async () => ({ info, chosen: info.chosen }),
+        store: async (name, bytes) => { const why = await storeUploadedSave(FS, name, { size: bytes.length, blob: () => new Blob([bytes]) }, { log }); if (!why) { sync(); savesRedraw?.(); } return why; },
+        said: (e) => (e.key ? t(e.key, e.vars) : e.message), show: () => { $('leagues').close(); $('editor').close(); $('saves-open').click(); } });
+      $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge;
+      account.onAccountChange(() => { $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge; });
       const editor = mountEditor({ openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
@@ -2570,6 +2579,7 @@ function runEngine(files, info) {
         clubAccess: () => featureAccess('club-finances'),
         playerAccess: () => featureAccess('player-details'),
         ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
+        leaguesAccess: () => featureAccess(LEAGUES_KEY), addLeagues: () => appScreens.open('leagues'),       // Add leagues to a career (features.js 'add-leagues')
         coloursAccess: () => featureAccess('attribute-colours'),
         onColoursChange: () => gameColours.refresh(),
         joining: () => account.waitForLegend(),

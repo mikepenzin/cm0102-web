@@ -12,5 +12,5 @@ self.onmessage = ({ data: { merge, check } }) => {
       const out = bytes.slice();
       self.postMessage({ answer: { bytes: out, made } }, [out.buffer]);
     } else self.postMessage({ answer: faultsOf({ ...kept, ...check }, kept.ids) });
-  } catch (e) { self.postMessage({ error: String(e?.message ?? e), key: e?.key ?? null, vars: e?.vars ?? null }); }
+  } catch (e) { self.postMessage({ error: String(e?.message ?? e) }); }
 };

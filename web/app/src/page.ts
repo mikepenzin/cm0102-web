@@ -4,6 +4,7 @@
 import { ErrorHandler, Injectable, InjectionToken, inject, signal } from '@angular/core';
 import type { CareersPart } from './careers/types';
 import type { InstallPart } from './install/types';
+import type { LeaguesPart } from './leagues/types';
 import { language } from './texts';
 
 // What /api/me answers, as far as a screen reads it (web/account.js).
@@ -25,6 +26,7 @@ export interface Page {
   signIn(): void;                                 // opens the account's view of Settings
   joining(): void;                                // the player went to the membership page: the page watches for the change
   readonly careers: CareersPart;                  // the Careers tab of Saved games: the diary, its picture, Season review
+  readonly leagues: LeaguesPart;                  // Add leagues, from Squad Hub: the saves and the work (web/leaguespart.js)
   readonly install: InstallPart;                  // Install the game: the steps, and the saves to bring (web/install.js)
 }
 

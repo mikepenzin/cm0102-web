@@ -1,0 +1,27 @@
+// The buttons, .row, .check, .small and the headings' type are the page's own (web/index.html).
+:host { display: block; }
+p { margin: 0 0 12px; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  select { min-width: 0; max-width: 100%; flex: 0 1 320px; }
+}
+.warn { padding: 10px 12px; background: var(--raised); border: 1px solid var(--warn); border-radius: var(--r); }
+fieldset { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; }
+.not { margin: 0 0 14px; padding: 12px 14px; background: var(--raised); border-radius: var(--r);
+  h3 { margin: 0 0 6px; }
+  p { margin: 0 0 6px; }
+  ul { margin: 0 0 6px; padding: 0; list-style: none; }
+  li { padding: 2px 0; }
+  > :last-child { margin-bottom: 0; }
+}
+.grow { flex: 1; }
+.steps { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step;
+  li { position: relative; padding: 5px 0 5px 30px; color: var(--muted); counter-increment: step; }
+  li::before { content: counter(step); position: absolute; left: 0; top: 5px; display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+  .now { color: var(--text); font-weight: 700; }
+  .now::before, .done::before { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .done { color: var(--text); }
+  .done::before { content: '✓'; }
+}
+progress { display: block; width: 100%; margin: 0 0 12px; accent-color: var(--accent); }

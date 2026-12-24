@@ -1,0 +1,81 @@
+// Tests of the merge and the checks that the page runs for "add leagues to a career" (leaguesmerge.js, leagueschecks.js, leaguesparts.js, leaguessites.js), on small
+// invented rows. The proof with real games: tools/research/merge_leagues/same_page.mjs (the same save as the Python, byte for byte) and check_page.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fogMaps, renumber, toRegister, transferTables } from '../leaguesmerge.js';
+import { compareLeagues } from '../leagueschecks.js';
+import { bytesOf, joined } from '../leaguesparts.js';
+import { joinMerged, splitMerged } from '../pcsave.js';
+
+const root = new URL('../../', import.meta.url), names = (n, at = 0) => Array.from({ length: n }, (_, i) => `Club ${at + i}`);
+
+test('the places in the save that hold a team\'s number are those the research tool has', (t) => {
+  const r = spawnSync('python3', ['tools/research/merge_leagues/save_sites.py', '--page'], { cwd: root, encoding: 'utf8' });
+  if (r.error) { t.skip('no Python here'); return; }
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(new URL('web/leaguessites.js', root), 'utf8'), r.stdout);
+});
+
+test('a merged part goes back together as it was taken apart', () => {
+  const files = [{ name: 'news1.tmp', data: Uint8Array.of(1, 2, 3) }, { name: 'news22.tmp', data: new Uint8Array(0) }], split = splitMerged('news#.tmp.parts', joinMerged(files));
+  assert.deepEqual(split.map((f) => [f.name, [...f.data]]), files.map((f) => [f.name, [...f.data]]));
+});
+
+test('the rows of the database keep their place, the clubs after them are found by name', () => {
+  const base = names(30), there = [...base, 'Late A', 'Late B', 'Only there'], here = [...base, 'Other', 'Late B', 'Late A'];
+  assert.deepEqual(renumber(there, here).slice(28), [28, 29, 32, 31, null]);
+  const changed = [...base]; changed[5] = 'Club 5 under a new name';
+  assert.equal(renumber(changed, base)[5], 5);
+  assert.equal(renumber([...base, 'Gone', 'Twice'], [...base, 'Twice', 'Other', 'Twice'])[31], null, 'a name that stands there twice says nothing');
+});
+
+test('a club under another name between the same two is found when it agrees', () => {
+  const base = names(30), there = [...base, 'A', 'Old name', 'C'], here = [...base, 'A', 'New name', 'C'];
+  assert.equal(renumber(there, here)[31], null);
+  assert.equal(renumber(there, here, { same: () => true })[31], 31);
+});
+
+test('at most 25 are registered for Europe, three keepers among them, and nobody who may not', () => {
+  const men = Array.from({ length: 40 }, (_, v) => ({ v, ability: 200 - v, keeper: v >= 36, mark: v === 0 ? 0x18 : 0 }));
+  const on = toRegister(men);
+  assert.equal(on.length, 25);
+  assert.deepEqual(on.slice(0, 3), [36, 37, 38]);
+  assert.ok(!on.includes(0));
+  assert.equal(toRegister(men.map((m) => ({ ...m, mark: m.v < 20 ? 2 : 0 }))).length, 5, 'those already registered count');
+});
+
+test('a part that does not end where its counts say is refused', () => {
+  const fog = new Uint8Array(1 + 16 * 4);
+  assert.deepEqual(fogMaps(bytesOf(fog), 3), []);
+  assert.throws(() => fogMaps(bytesOf(joined([fog, new Uint8Array(1)])), 3), /fog\.dat/);
+  assert.throws(() => transferTables(bytesOf(new Uint8Array(5000)), 1, 1), /transfer\.dat ends at/);
+});
+
+// A league of `n` clubs, each pair twice, a round a week from `first`: { club: [[day, season], …] }.
+function league(n, first, season, from = 0) {
+  const out = new Map(Array.from({ length: n }, (_, c) => [from + c, []])), ring = Array.from({ length: n - 1 }, (_, i) => i);
+  for (let r = 0; r < 2 * (n - 1); r++) {
+    const row = [n - 1, ...ring.map((_, i) => (i + r) % (n - 1))];
+    for (let k = 0; k < n / 2; k++) for (const [a, b] of [[row[k], row[n - 1 - k]], [row[n - 1 - k], row[k]]]) out.get(from + a).push([first + 7 * r, season, from + b]);
+  }
+  return out;
+}
+const at = { today: 1000, year: 2015 }, faults = (now, donor = league(12, 1000, 2015)) => compareLeagues(new Map([[1, donor]]), new Map(now ? [[1, now]] : []), at);
+
+test('a league with the donor\'s season has no fault', () => { assert.deepEqual(faults(league(12, 1003, 2015)), []); });
+
+test('each thing wrong with a league\'s season is named', () => {
+  assert.match(faults(null).join(), /no matches/);
+  assert.match(faults(league(14, 1003, 2015)).join(), /14 clubs, the donor 12/);
+  assert.match(faults(league(12, 1003, 2015, 50)).join(), /other clubs/);
+  assert.match(faults(league(12, 990, 2015)).join(), /matches before today/);
+  assert.match(faults(league(12, 1003, 2013)).join(), /an old season/);
+  const twice = league(12, 1003, 2015); twice.get(0)[1][0] = twice.get(0)[0][0];
+  assert.match(faults(twice).join(), /twice on a day/);
+  const busy = league(12, 1003, 2015); busy.get(0).slice(0, 4).forEach((m, i) => { m[0] = 1003 + i; });
+  assert.match(faults(busy).join(), /4 matches in seven days, the donor 1/);
+  const few = league(12, 1003, 2015); for (const l of few.values()) l.length = 11;
+  assert.match(faults(few).join(), /matches fewer/);
+});

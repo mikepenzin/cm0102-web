@@ -35,6 +35,9 @@ export const FEATURES = [
   { key: 'attribute-colours', name: 'Attribute colours',
     title: 'Attribute colours', where: 'squad-hub',
     line: 'Green or red for the best 1-20 values in Squad Hub.' },  // Squad Hub: green or red for the best 1-20 values (the viewer's choice)
+  { key: 'add-leagues', name: 'Add leagues to a career',
+    title: 'Add leagues to a career', where: 'squad-hub',
+    line: 'More countries in a career you already have: a new save beside the old one.' },   // Squad Hub, its start: the Angular screen web/app/src/leagues (leaguespart.js, leaguesadd.js)
   { key: 'game-colours', name: 'Game colours',
     title: 'Game colours', where: 'colours',
     line: "The game's attribute numbers in the colours you chose for Squad Hub." },            // Help: the game's attribute numbers with Squad Hub's choice (gamecolours.js)
