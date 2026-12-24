@@ -12,5 +12,6 @@ export const SCREENS: Screens = {
   'hub-scout': () => import('./hub/hub-scout').then((m) => m.HubScout),
   install: () => import('./install/install').then((m) => m.Install),
   review: () => import('./review/review').then((m) => m.Review),
+  'hub-progress': () => import('./hub/hub-progress').then((m) => m.HubProgress),
   ...EXTRA,
 };

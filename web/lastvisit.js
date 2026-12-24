@@ -100,8 +100,8 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
-    // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (but one
-    // with a cloud save coming is told as before, so that the save stays in the cloud), and one that had gone to the
+    // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (one
+    // with a cloud save coming is still given, with closed: true, so that the save stays in the cloud), and one that had gone to the
     // background is away (byNote: the mark itself did not know). A mark that was alive after the note knows better: the
     // later notes were not kept (review C324). One that itself says away is told as such, whatever the note says.
     takeLastStop(last = null) {
@@ -110,7 +110,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       try { storage?.removeItem(KEY); } catch { /* told once anyway */ }
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
-      if (how === 'closed' && !stop.cloudFile) return null;
+      if (how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
       return how === 'away' ? { ...stop, away: true, byNote: true } : stop;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
@@ -159,6 +159,11 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     get currentStep() { return mark?.step ?? null; },
   };
 }
+
+// Whether a stop (takeLastStop) goes to the developer as a sudden stop: not a page that had closed, nor one in the
+// background. With a cloud save coming, a tab that the system closed in the background does: the save may be why (an
+// iPhone, 18 November 2026). Not where the whole browser went after it (byNote): most often the player closed it.
+export const isSuddenStop = (stop) => Boolean(stop) && !stop.closed && (!stop.away || Boolean(stop.cloudFile && !stop.byNote));
 
 // The sudden stops in a row while a new game was being made (the start box's iPhone line). An iPhone's tab has
 // less memory than making a new game can need: players tried again and again, each time stopping at the same step

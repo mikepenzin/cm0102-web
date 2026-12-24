@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, writeZip, zipEntries, zipRead } from '../zip.js';
-import { chooseForNextGame, cleanName, dataSetsInZip, uniqueName } from '../datasets.js';
+import { lookOf, chooseForNextGame, cleanName, dataSetsInZip, uniqueName } from '../datasets.js';
 import { createCloud, inspectSetZip } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
@@ -132,4 +132,16 @@ test('data sets in the cloud: store, list, fetch, conflict, checks, limit, accou
   assert.equal((await (await send('GET', '/api/datasets')).json()).sets.length, 1);
   assert.equal((await send('DELETE', '/api/account')).status, 204);
   assert.equal([...s3fake.objects.keys()].some((k) => k.includes('9000009')), false, 'the data sets go with the account');
+});
+
+test('lookOf: what a visit finds of a set whose last version was not stored, by the times of its files', () => {
+  const mark = { was: { a: 1, b: 1, c: 1 }, last: { a: 9, b: 9, c: 1 }, parts: { a: [5, 9], b: [9], c: [1] } };
+  assert.equal(lookOf({ a: 1, b: 1, c: 1 }, mark), 'was');
+  assert.equal(lookOf({ a: 9, b: 9, c: 1 }, mark), 'whole');
+  assert.equal(lookOf({ a: 9, b: 1, c: 1 }, mark), 'mix');
+  assert.equal(lookOf({ a: 5, b: 9, c: 1 }, mark), 'mix', 'of two versions that were not stored');
+  assert.equal(lookOf({ a: 7, b: 1, c: 1 }, mark), 'edited', 'a time before the version that was not stored too');
+  assert.equal(lookOf({ a: 9, b: 7, c: 1 }, mark), 'mix, edited');
+  assert.equal(lookOf({ a: 1, b: 1, c: 1, d: 3 }, mark), 'edited', 'a file more');
+  assert.equal(lookOf({ a: 9 }, { was: {}, last: { a: 9 }, parts: { a: [9] } }), 'whole', 'nothing stored before');
 });
