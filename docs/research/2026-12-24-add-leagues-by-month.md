@@ -73,6 +73,7 @@ the browser went through the Python tools as well: the same merged save, byte fo
 | France, Australia | JSPI (Chrome, Edge) | 2 min 25 s | 2.4 GB |
 | 14 nations | JSPI | 5 min 25 s | 2.7 GB |
 | 14 nations, a career with Database: Maximum | JSPI | 4 min | 3.4 GB |
+| 14 nations, a career with Database: Normal, 21 February 2006 (the merge and the engine of the handover) | JSPI | 2 min | 4.0 GB |
 | Italy | Asyncify (the one Firefox gets) | 1 min 45 s | 2.7 GB |
 
 The machine was measuring months at the same time, so a player's computer should be faster.
