@@ -48,10 +48,10 @@ With the pictures 1 s late the computer's Share is right.
 
 Taken, 6616cb4c, in `sharing.js`, so Season review's Share has it too. Your table came out the same here before the fix.
 - **Phone, no link:** a refused share sheet says "Your picture is ready: press Share again."
-- **Computer:** the clipboard is still tried first, as a browser that takes it without a press needs no second one. Refused, and the press no longer counted when Share was carried out: no download, and the player is asked to press again, for the link or the picture.
+- **A kept press that is too old** (85511560, by the orchestrator's word, in place of the try I made first in 6616cb4c): nothing is sent, on a phone or a computer; the page says "Your picture is ready: press Share again." `careers/picture.ts` `counts()`: `navigator.userActivation`, and where a browser has none, one second.
 - **"text copied"** only when `writeText` did it; else "Picture saved, but the text was not copied: press Copy text, then add both to your post."
 
-Checks, red before: `loading-check.mjs`, Share kept past the limit, with and without a link, on a computer and a phone, and the second press; `sharing.test.js` (new). The two sentences are in all ten languages. A browser without `navigator.userActivation` keeps the old way: the picture is saved, with the true sentence.
+Checks, red before: `loading-check.mjs`, Share kept past the limit, with and without a link, on a computer and a phone, and the second press; `sharing.test.js` (new). The two sentences are in all ten languages. `loading-check.mjs` has a browser without `navigator.userActivation` too.
 
 ### Reviewer verdict (24 December 2026): Fixed (6616cb4c)
 
