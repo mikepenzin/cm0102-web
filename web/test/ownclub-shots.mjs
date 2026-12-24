@@ -39,7 +39,7 @@ for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(
 copyFileSync(join(HERE, 'fake-emscripten.js'), join(build, 'cm0102_recomp.js'));
 writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
 writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
-const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv') });
+const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), appDir: new URL('../app/dist-check', import.meta.url).pathname });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 
@@ -69,21 +69,21 @@ try {
     await p.locator('#editor-ownclub [data-oc-club]:has-text("Swansea City")').scrollIntoViewIfNeeded();
     if (touch) await shot('1-club-list');
     await p.click('#editor-ownclub [data-oc-club]:has-text("Exeter City")');
-    await p.waitForSelector('#oc-next');
+    await p.waitForSelector('#editor-form h4:has-text("Exeter City")');
     await shot('1-club');
     await p.click('#oc-next');
     await p.waitForSelector('[name="oc-style"]');
     await shot('2-style');
     await p.click('#oc-next');
-    await p.waitForSelector('[data-oc="name"]');
-    await p.fill('[data-oc="name"]', 'Harbour Rovers');
-    await p.fill('[data-oc="stadium"]', 'The Quay');
+    await p.waitForSelector('[data-cf="name"]');
+    await p.fill('[data-cf="name"]', 'Harbour Rovers');
+    await p.fill('[data-cf="stadium"]', 'The Quay');
     await shot('3-details');
     await p.click('#oc-make');
     await p.waitForSelector('.oc-squad-row', { timeout: 60000 });
     await shot('4-squad');
     await p.click('.oc-squad-row:nth-child(4) .ed-row');
-    await p.waitForSelector('#editor-form [data-f="ca"]');
+    await p.waitForSelector('#editor-form [data-cf="ca"]');
     await shot('5-player');
     await ctx.close();
   }

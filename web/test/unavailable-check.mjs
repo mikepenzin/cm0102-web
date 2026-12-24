@@ -59,7 +59,8 @@ async function visit(label, dev, { who = 'legend', lang = 'en', save = one } = {
     await p.waitForSelector('#editor-open:not([hidden])', { state: 'attached' });
     await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent);
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(b)), [...save]);
-    await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); });
+    await p.evaluate(() => document.getElementById('editor-open').click());
+    await p.click('#editor-home [data-open-save="Career.sav"]');
     await p.waitForSelector('#editor-results .ed-row');
     await fn(p);
     if (shots) await p.screenshot({ path: join(shots, `${label.replace(/\W+/g, '-')}.png`) });

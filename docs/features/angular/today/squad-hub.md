@@ -10,6 +10,9 @@ Shares: FS user folder and Databases/ (with Saved games/Databases), sync(), onSe
 Browser questions: confirm() delete a data set, editor.js:307.
 Checks: test/editor-check.mjs (home, new set, name refusal, Open Databases, Delete when on its own), scout-check.mjs, ownclub-check.mjs, screens.mjs.
 
+**Moved (step 9, `claude/angular-create`):** the home is `web/app/src/hub/hub-home.ts` now, and `hub.js` lists, makes and deletes the data sets
+(`sets()`, `makeSet()`, `removeSet()`); the Code column names the plain page before it. Pictures and `test/screen-dump.mjs` (`create`) show no difference.
+
 | See or do | When (state) | Code |
 |---|---|---|
 | Title "Squad Hub"; no "← Squad Hub", no Season review, no Save | on the home | editor.js:261-269 |
@@ -81,6 +84,11 @@ Checks: editor-check.mjs, scout-check.mjs (#editor-nation/league/club), savedit.
 | Phone ≤760px: list and form shown one at a time | narrow | index.html:1141-1146 |
 | Right panel empty text "Pick a player from the list to change him." (same attribute on every tab) | nothing picked | index.html:1466, .ed-form:empty CSS |
 
+**Moved (step 8, first merge, `claude/angular-players`):** the list with its search and filters is `web/app/src/hub/hub-players.ts` now; the Code
+column names the plain page before it. Small differences: the choices "Any
+nationality", "Any league" and "Any club" follow a change of language (before, they stayed as they were when the file was opened); the row
+pressed keeps the focus. A long list (a league) comes in parts, 200 rows at a time.
+
 ### A player's form (all tabs)
 Code: draws: editor.js templates 860-878, label lists 871-901, moreHtml 909-965, tabsHtml 967-982, show 1038-1137, refresh 1159-1193, colours 89-100, money focus 447-450. Logic: editor.js moreOf 984-1027, apply 1195-1241, newPlayer/clubByLabel/band 1138-1157; savedit.js read/readMore/write/writeMore/loadMore; dataset.js read/write/add/addMade, layoutProblem 156-160.
 Shares: form element with Staff/Clubs/Create club/player; `current`, `edited`, `formTabs`, `picks`, `index` (scoutUpdate); features `player-details`, `attribute-colours` (localStorage cm0102-attribute-colours, also gamecolours.js/Settings), `own-club` (format-2 add), Shortlist buttons (part below), scoutAccess (Membership).
@@ -115,6 +123,20 @@ Checks: editor-check.mjs, scout-check.mjs (GK tabs, preferences, money, Red for 
 | Loan: wage contribution, status, start, end, cup and parent-club ticks | on loan | editor.js:962-965 |
 | Money boxes: separators; focus gives plain digits selected | | editor.js:447-450, 878 |
 | Form first drawn without sub-tabs, redrawn once details are read | save, first form | editor.js:1029-1035, 1040 |
+
+**Moved (step 8, second merge, `claude/angular-player-form`):** the form is `web/app/src/hub/hub-player.ts` now, with the groups of `more.ts`; the
+Code column names the plain page before it. `test/screen-dump.mjs` found 556 of 2240 steps (`players`) and 254 of 1472
+(`set`) not the same, all for the reasons below; no saved file differs. Small differences:
+
+- A number over or under what the file holds shows as it was cut (999 becomes 200); before, the text typed stayed in the box. A date of birth
+  taken out of a saved game's player comes back at once: the save keeps it, before too.
+- A name in Preferences that is none of those offered, or an unknown club of a data set's player, no longer stops the later changes of the form.
+- A change of the language leaves the form as it is, so Undo changes stays; before, it was gone.
+- Undo changes names him as he was, not as he was called when changed. A made player's form keeps "← Squad" and Make him again after it.
+- On a phone, a tap on a tick or button right after typing works at the first try: the line above the form got shorter under the finger
+  before, and the tap missed. Staff and Clubs too.
+- With a screen reader's press, which leaves the focus in the box, what was typed is kept too (before, it was lost with the form).
+- "Clear" in Create player keeps that tab's title and button.
 
 ### Scout
 Code: draws: index.html 1461, CSS 1071-1093; editor.js drawFilters 805-828, runScout 831-858, found.onclick 1338-1348, filtersBox 1350-1373. Logic: scout.js 17-104 (scoutIndex, scoutUpdate, scout, presetFilters, scoutAccess, keptAccess, inviteKind, freeCut). scout.js←editor.js:13, loader.js:24.
@@ -172,7 +194,7 @@ Checks: scout-check.mjs, test/shortlist.test.js.
 | Request not made silently if the save has no usable game date | | shortlist.js request(); editor.js:164 |
 
 **Moved (step 5, `claude/angular-scout`):** the Scout with its stars and eyes is `web/app/src/hub/hub-scout.ts`, `scout-filters.ts` and `scout-search.ts`
-now; the Code column names the plain page before it. The two buttons in the player's form and "For {manager}" stay in editor.js until step 8.
+now; the Code column names the plain page before it. The two buttons in the player's form and "For {manager}" are `hub-player.ts`'s (step 8).
 
 ### Staff (managers)
 Code: draws: editor.js names 596-611, drawManagers 612-652, showManager 655-727, detailPanel 454-460. Logic: savedit.js managerAttributes 225, managerName/writeManagerName 267-315, nonPlayers 324, writeManagerAttributes 348, readMore/writeMore.
@@ -249,6 +271,13 @@ Shares: `edited` (changed()), `clubs`/fillClubs, player form via showPlayer, cm0
 Browser questions: none.
 Checks: ownclub-check.mjs, ownclub-writer/real/format2-real tests, clubgen(-real).test.js, keyclubs.test.js.
 
+**Moved (step 9, `claude/angular-create`):** the tab is `web/app/src/hub/hub-ownclub.ts` with `own-club.ts`, `own-steps.ts`, `own-style.ts` and
+`own-details.ts` now; `ownclub.js` is the making, without a page. The Code column names the plain page before it. `test/screen-dump.mjs` (`create`,
+2528 steps, with Create player and the home) found two differences, both meant; 96 pictures (four sizes, early and locked) are the same:
+
+- "Players in the squad" shows the number as it was cut (3 becomes 16); before, the text typed stayed in the box while 16 were made.
+- A change of the language redraws the panel of the made squad too; before, it stayed in the old language.
+
 | See or do | When (state) | Code |
 |---|---|---|
 | Tab "Create club" | data set only (shown even when locked) | editor.js:337 |
@@ -280,6 +309,9 @@ Shares: player form, `pane`, `edited`, `made` list (reset per open/Save); featur
 Browser questions: none.
 Checks: ownclub-check.mjs (#editor-ownplayer, #op-layout).
 
+**Moved (step 9, `claude/angular-create`):** the tab is `web/app/src/hub/hub-ownplayer.ts` now, beside the form of `hub-player.ts`.
+The Code column names the plain page before it.
+
 | See or do | When (state) | Code |
 |---|---|---|
 | Tab "Create player" | data set only | editor.js:337 |
@@ -290,7 +322,7 @@ Checks: ownclub-check.mjs (#editor-ownplayer, #op-layout).
 | Form opens with the tab: title "Create player", badge, "Create the player", CA/PA line | | ownclub.js:379-390 |
 | All data set player fields (name, nations, club, contract end, CA, PA, born, positions, attributes) | | editor.js:1068-1096 |
 | Defaults: born 1 Jan 1983+shift, CA 100, PA 140, M and C at 20, attributes 0 | | editor.js:1138-1143 |
-| "Clear" redraws the form (the Create player title/button wording is not re-applied) | new form | editor.js:1103 |
+| "Clear" begins the form again (before step 8 the Create player title and button were lost then) | new form | editor.js:1103 |
 | "Added. Save the data set…"; new player opens and is listed | create | editor.js:1217-1225 |
 | "← Create player" back | phone | ownclub.js:392-395 |
 

@@ -1,0 +1,44 @@
+import { setLanguage } from '/i18n.js';
+import { draw, fakePage } from '../testing';
+import { HubHome } from './hub-home';
+import type { HubPart } from './types';
+
+const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+async function screen({ saves = ['Two.sav', 'One.sav'], sets = ['Mine'], alone = false } = {}) {
+  const did: unknown[] = [], page = fakePage();
+  Object.defineProperty(page, 'hub', { value: { on: () => () => {}, saves: () => [...saves.map((name) => ({ name, older: false })), { name: 'Old.sav', older: true }], sets: () => sets,
+    show: (...x: unknown[]) => { did.push(['show', ...x]); }, makeSet: (name: string) => { did.push(['make', name]); }, removeSet: (name: string) => { did.push(['remove', name]); sets = sets.filter((x) => x !== name); },
+    openDatabases: alone ? null : () => { did.push('databases'); } } as unknown as HubPart });
+  const { f, el } = await draw(HubHome, { page });
+  return { el, did, f, press: async (sel: string) => { el.querySelector<HTMLElement>(sel)!.click(); await f.whenStable(); } };
+}
+
+describe('the home of Squad Hub', () => {
+  beforeEach(() => setLanguage('en', { keep: false }));
+  afterEach(() => vi.restoreAllMocks());
+
+  it('lists the saves without the older copies, and the data sets, and opens them', async () => {
+    const s = await screen();
+    expect([...s.el.querySelectorAll('.ed-file span')].map(text)).toEqual(['Two.sav', 'One.sav', 'Mine']);
+    await s.press('[data-open-save="One.sav"]');
+    await s.press('[data-open-set="Mine"]');
+    s.el.querySelector<HTMLInputElement>('#editor-new-name')!.value = 'Yours';
+    await s.press('#editor-new');
+    await s.press('#editor-databases');
+    expect(s.did).toEqual([['show', 'save', 'One.sav'], ['show', 'set', 'Mine'], ['make', 'Yours'], 'databases']);
+    expect(s.el.querySelector('[data-delete-set]')).toBeNull();
+  });
+
+  it('deletes a data set where the tab Databases is not reachable, after a question', async () => {
+    const s = await screen({ alone: true, saves: [] }), ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(text(s.el)).toContain('No saved games yet.');
+    expect(s.el.querySelector('#editor-databases')).toBeNull();
+    await s.press('[data-delete-set="Mine"]');
+    expect(s.did).toEqual([]);
+    ask.mockReturnValue(true);
+    await s.press('[data-delete-set="Mine"]');
+    expect(s.did).toEqual([['remove', 'Mine']]);
+    expect(s.el.querySelector('[data-open-set]')).toBeNull();
+  });
+});
