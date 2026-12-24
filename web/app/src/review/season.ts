@@ -3,20 +3,22 @@ import { Component, ElementRef, afterRenderEffect, computed, inject, input, outp
 import { tableRows } from '/review.js';
 import { tipsOf } from '../tips';
 import { t } from '../texts';
-import { drawn, pictured } from '../trophies';
+import { Loading } from '../loading';
+import { awaited, inPictures, pictured } from '../trophies';
 import type { Line, Reviewed } from './types';
 import * as w from './words';
 
 @Component({
   selector: 'rv-season',
+  imports: [Loading],
   template: `
     @let r = review();
     <div class="rv-head"><div><div class="small" data-raw>{{ r.manager }}</div><div class="rv-big" tabindex="-1" data-raw>{{ w.name(r) }}</div></div>
       <button type="button" class="link" data-review-back="seasons" (click)="back.emit()">{{ t('← Seasons') }}</button></div>
     @if (r.trophies.length) {
-      <div class="rv-trophies">
-        @if (drawn()) {
-          @for (x of cups(); track $index) { <button type="button" class="rv-cup" data-raw [attr.aria-label]="x.name" [attr.data-tip]="x.name"><img [src]="x.src" alt=""></button> }
+      <div class="rv-trophies" [attr.aria-busy]="(awaited() && won().length > 0) || null">
+        @if (inPictures()) {
+          @for (x of cups(); track $index) { <button type="button" class="rv-cup" data-raw [attr.aria-label]="x.name" [attr.data-tip]="x.name"><img [src]="x.src" alt="">@if ($first && awaited()) { <cm-loading /> }</button> }
         } @else {
           @for (x of won(); track $index) { <span class="rv-trophy" data-raw>{{ x.compName }}</span> }
         }
@@ -52,7 +54,8 @@ export class SeasonView {
 
   protected readonly t = t;
   protected readonly w = w;
-  protected readonly drawn = drawn;
+  protected readonly awaited = awaited;
+  protected readonly inPictures = inPictures;
   protected readonly rows = computed<(Line | null)[]>(() => tableRows(this.review().table, this.review().club));
   protected readonly won = computed(() => this.review().trophies.filter((x) => x.won));
   protected readonly lost = computed(() => this.review().trophies.filter((x) => !x.won));

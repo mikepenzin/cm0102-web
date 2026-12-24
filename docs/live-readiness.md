@@ -52,6 +52,9 @@ All 18 options are off by default, and off is the original game. Players below C
 **The game**, whatever its options
 - A look at the Home or Away table no longer changes who plays a play-off or who goes up or down.
 - The Assistant's picks stay inside the next match's limits on foreign and older players.
+- **Not fixed yet, and the same on today's live version** (so the big version makes nothing worse): a career that starts in 2005/06 can stop in its first autumn, about late October to
+  November, at the play-off between Asia and Europe for the World Cup. The game reads a leftover value there, and stops only when that value is bad. The same read was seen in careers from 2009/10
+  and 2013/14, and is expected from 2017/18. Seven careers from 2001/02 went through that autumn without a stop (part 4). A fix is on its way; these facts are from the session that works on it and not final.
 - New games that stopped at the start now start: some data sets with an earlier season (Italy, the MLS of 2001, October 2021).
 
 **The game with changing rules on**
@@ -198,6 +201,18 @@ results. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.m
   storage, and one line of a check that the Christmas note broke.
 - Both need Cloud Saves, a disk with no room, and a tab closed before room was made: rare, but then the newest version is gone from the cloud.
 
+### The real engines, one career in turn
+
+Another session played real careers on main's engine (`776a0773`), then on today's live one (`ba81dd92`), then on main again, and some the other way round, both built for Linux: 15 chains, 44 legs of 10 to 380 days.
+The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-engines-trial).
+
+- **Nothing broke:** no error box of the game's, no stop, and every save opens in the next engine. With changing rules off and none of the new rules, both engines play the same game, byte for byte.
+- **The nine new rules** are not played on the older engine, stay in the save, and main has all nine on again (restricted tactics and the managers' potential did not come up in these games).
+- **What a player notices after going back:**
+  - Clubs register 25 players for European cups again, not 30. A club with 30 keeps them until the registration of the later rounds.
+  - Whoever does that registration by hand then reads a wrong sentence in the news, about additional players that there is no room for (read in the code, not seen on screen).
+  - A Scottish career loses the new play-off, for good.
+
 ### What was only read in the code
 
 - **The year story's ledger:** an older page keeps the seasons and drops the new marks, which main puts back (`yearledger.js`; its own tests run against a page of 22 December).
@@ -216,8 +231,7 @@ results. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.m
 
 ### What could not be tried
 
-- **The real engine of main:** it needs the game's files and a build. So no real career was played on main and then opened in today's engine. Someone with the build should do it before
-  the deploy: a new game with changing rules and three of the new rules (30 players for European cups, bigger national squads, more substitutes), some months on main, then on today's engine.
+- **The browser's own build of the two engines, and a player who plays by hand** (transfers, the registration screen, matches watched on screen). The trial above used Linux builds of the same sources.
 - Safari, iPhones, Android and Firefox.
 - The real store and its conditions, and a real mail.
 

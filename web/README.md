@@ -88,7 +88,8 @@ It prints `game files: 764 (461 MB)`, `every SHA-256 matches the clean files`, t
 http://127.0.0.1:8080 in Chrome`. Open that address in Chrome and press Start the game. The first start loads about
 460 MB of game files into the browser (seconds from your own computer; later starts read them from the browser), the
 browser compiles the engine, and the game starts as on the desktop: the settings screen of a first start, then Setup
-Game.
+Game. One default differs from the desktop: Database is Normal, not Minimum (Settings, "The
+Database size of a first start").
 
 ## Other systems
 
@@ -1364,7 +1365,7 @@ the club and its neighbours, the bottom three), the top scorer, the player of th
 rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
 record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
 running one. The trophies won are pictures, as in Careers (`trophyart.js`, below), a tap or the mouse shows a name (`app/src/tips.ts`;
-the owner's wish, 22 and 23 December 2026: pictures in place of the names in words); without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
+the owner's wish, 22 and 23 December 2026: pictures in place of the names in words); while they are on their way their places, without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
 large letters, it has a line of its own (`review.scss`, `.rv-table`). **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
@@ -1464,8 +1465,13 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 - **The trophies** are pictures (`web/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
   plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
   by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
-  nothing. It is a file of its own, fetched when first needed (`review.js` `trophyArt`, in Careers `trophies.ts`); without it the names are there in
-  words. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  nothing. It is a file of its own, asked for at the press that opens Careers or a Season review (`review.js` `artOnItsWay`,
+  `app/src/trophies.ts`). While it is on its way each trophy has its place, in its size and with its name, and after 300 ms one
+  sign for all of them (`app/src/loading.ts`, `<cm-loading>`: any screen's sign that something is coming); the names in words
+  are only for a file that can't be had, or gave no answer for eight seconds (the owner, 24 December 2026: the loading is not to
+  be seen; `test/loading-check.mjs`). A file that comes after that is for the next opening; a try after a failure asks at another
+  address, as some browsers never ask again at the same. The four on top have no names until the drawings are there, which know
+  which four they are. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
   every season); what a career won comes from the diary (`won`). `app/src/tips.ts` is the bubble with the name: it goes by the press,
   not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
@@ -2217,9 +2223,15 @@ Maximum 31,900 and 35; every player 143,200 and 89 (the whole run 147 s against 
 not tried on a phone. Refused that much it asks for less (1,065, 986, 969 MB); 905 is the least that such a game needs. Refused
 that too while a new game is made, the box names the option and says to turn it off, not that the browser cannot run the game
 (`memoryRefused`; `cm0102-every-player` in localStorage keeps whether it is on), and so does the start box's line on an iPhone after
-two stops in a row (`iphone-newgame-hint`); `test/page-check.cjs` has both, with the option on and off. A first start has Database at
-Minimum: the original's defaults (`0x5d7bc0`) ask for the speed of the processor (`0x7a1750`), and without `cpuinf32.dll`, which
-is not shipped, it counts as 150 MHz, the slowest class.
+two stops in a row (`iphone-newgame-hint`); `test/page-check.cjs` has both, with the option on and off.
+
+**The Database size of a first start** is Normal (`firstsize.js`, one value for a computer, a phone or tablet, and a weak computer: 4 GB
+of memory or less, or one that has refused the engine its memory). The page tells the engine (`RECOMP_FIRST_DATABASE`), which takes it
+where the original takes Minimum (`src/recomp_rt/win/first_database.c`: why Minimum), also for Reset in Game Settings. A player with a
+`game.cfg`, which is everyone who has started before in this browser, keeps the size in it and sees no change. The box of a first start has a
+line on what Maximum gives and costs. A change of a value changes Help's Missing a player? too. The numbers behind Normal, and against
+Maximum: `docs/research/2026-12-24-first-start-database.md`. Checks: `test/firstsize.test.js`, `test/settings-check.mjs`, and with the
+game `tests/smoke/first_database_run.py`.
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
@@ -3706,6 +3718,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   same to the byte), what was added and what waits, the new save opened in Squad Hub, a save that fails a check, one that the
   browser does not keep and its download, Stop and Close, a career that can take none, a browser it was not measured
   in. Units: `test/addleagues.test.js`, `test/leaguesmerge.test.js`, `test/leaguesrun.test.js`, `app/src/leagues/leagues.spec.ts`.
+- `NODE_PATH=$(npm root -g) node web/test/loading-check.mjs` (after `node web/build-app.mjs --check`): the trophies' pictures two
+  seconds late, in Careers, a career, its picture to share and Season review, on a laptop and a phone: no frame has the words,
+  nothing moves when they come, one sign after 300 ms; with the file failing, the words, and at the next opening another try; with an answer
+  that never ends, the words after eight seconds and a picture that can be saved; a career without a trophy waits for nothing.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
@@ -3732,7 +3748,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
 `fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
-  given log lines (`window.__fakeEnd`).
+  given log lines (`window.__fakeEnd`). As the Asyncify engine (`window.__asyncify`, which Firefox and every browser without JSPI
+  gets): a stop and an abort say "The game stopped", with Send to the developer and one report; Exit Game says "The game
+  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.

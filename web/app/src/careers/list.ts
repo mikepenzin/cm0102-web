@@ -50,7 +50,7 @@ const FIRST = 5, STEP = 6;
         <div class="what">
           <p class="clubs" data-raw>{{ w.clubs(c.clubs) }}</p>
           <p class="tot">{{ w.seasons(c.totals.seasons) }}@if (w.trophies(c.totals); as won) { · <span class="gold">{{ won }}</span> } @else if (w.noTrophies(c.totals); as none) { · {{ none }} }</p>
-          <cd-tops [career]="c" plain />
+          <cd-tops [career]="c" [sign]="c.id === signed()" plain />
           @if (needsStrip(c)) { <cd-strip [boxes]="c.strip" /> }
         </div>
         <p class="where small">
@@ -117,6 +117,8 @@ export class List {
     const known = this.known(), { row } = this.diary();
     return this.ids().slice(0, this.many()).map((id) => { const c = known.get(id) ?? row(id); known.set(id, c); return c; });
   });
+  // The first career with trophies has the sign that their pictures are on the way.
+  protected readonly signed = computed(() => this.drawn().find((c) => c.won.length)?.id);
   constructor() {
     effect((done) => {
       if (this.many() >= this.ids().length) return;

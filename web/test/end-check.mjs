@@ -1,15 +1,17 @@
 // The game ends after refusing a save (endtext.js): the page says the save cannot be loaded and what to do, not
 // "an error of its own, send to the developer". Another error box before the end keeps that message.
+// On the Asyncify engine (Firefox, and every browser without JSPI) a stop must be told as a stop, and Exit Game as the end.
+// BROWSER=firefox or webkit where Playwright has them (CI: vault-browsers.yml).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/end-check.mjs
 import { createRequire } from 'node:module';
 import { startDemoSite } from './demo-site.mjs';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { [process.env.BROWSER || 'chromium']: browserType } = require('playwright');
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const site = await startDemoSite();
-const browser = await chromium.launch();
+const browser = await browserType.launch();
 const REFUSED = ['recomp: the save /user/_outside/temp_save_file.sav has no season part and lacks 24 key competition names',
   'cm0102_recomp: the save C:\\\\temp_save_file.sav has renamed competitions but no season part, so the game does not load it.',
   'recomp: season box: Load Game: This save is incomplete. Load an earlier save.',
@@ -41,6 +43,34 @@ try {
     check(refused ? `${name}: no error report sent, no Send to the developer, Start again there` : `${name}: the error report goes, Send to the developer there`,
       refused ? reports.filter((r) => /did not load|Setup/.test(r ?? '')).length === 0 && await p.locator('#fail-report').count() === 0 && await p.locator('#fail-again').count() === 1
         : reports.length > 0 && await p.locator('#fail-report').count() === 1, `${reports.length} reports`);
+    await ctx.close();
+  }
+  // The Asyncify engine: a stop inside the running game reaches the page after an onExit(0) that Emscripten makes itself.
+  // Every player on that engine saw "The game ended", with no Send to the developer, and no report went (F153's stop,
+  // 24 December 2026). Exit Game, the same onExit(0) with no error behind it, still says the end.
+  for (const [name, end, stop, said] of [
+    ['a stop', () => window.__fakeTrap(new WebAssembly.RuntimeError('memory access out of bounds')), true, /The game stopped.*RuntimeError: memory access out of bounds/],
+    ['a stop with no error', () => window.__fakeTrap(undefined), true, /The game stopped.*ended without an error message/],
+    ['an abort', () => window.__fakeAbort('no more room'), true, /The game stopped.*no more room/],
+    ['Exit Game', () => window.__fakeExit(), false, /The game ended/],
+    ['a stop after the page let the engine go', () => { window.dispatchEvent(new Event('pagehide')); window.__fakeTrap(new TypeError('gone')); }, false, null],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    await ctx.addInitScript(() => { window.__asyncify = true; });
+    const p = await ctx.newPage();
+    const reports = [];
+    p.on('request', (r) => { if (r.url().endsWith('/api/report') && r.method() === 'POST') reports.push(r.postData() ?? ''); });
+    await p.goto(site.BASE);
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fakeTrap, null, { timeout: 30000 });
+    await p.evaluate(end);
+    await p.waitForTimeout(2500);                          // past the store that ends with "The game ended"
+    const text = (await p.textContent('#overlay')).replace(/\s+/g, ' ');
+    const told = reports.filter((r) => /The game stopped/.test(r)).length;
+    if (said) check(`Asyncify: ${name}: the page says so`, said.test(text) && /The game (stopped|ended)/.exec(text)[1] === (stop ? 'stopped' : 'ended'), text.slice(0, 200));
+    check(`Asyncify: ${name}: ${stop ? 'one report goes, Send to the developer there' : 'no report goes'}`,
+      told === (stop ? 1 : 0) && await p.locator('#fail-report').count() === (stop ? 1 : 0), `${told} reports`);
     await ctx.close();
   }
   // A guest who allowed the statistics (the vault's names, 8 December 2026): the automatic report of an error carries no

@@ -253,7 +253,8 @@ static int next_round_day(uint32_t rec, uint32_t fix, int *y, int *d)
     if (!readable(stages) || count < 1 || count > 16) return 0;
     for (int i = 0; i < count; i++) {
         uint32_t st = rd32(g_mem, stages + 4u * (uint32_t)i);
-        if (readable(st) && rd32(g_mem, st) == CUP_STAGE_VTABLE && rd32(g_mem, st + 4u) == rd32(g_mem, obj + 4u) &&
+        /* The slots after the stage being built hold what the memory held before (F154): a stage is a block of the heap. */
+        if (st >= RT_HEAP_BASE && readable(st) && rd32(g_mem, st) == CUP_STAGE_VTABLE && rd32(g_mem, st + 4u) == rd32(g_mem, obj + 4u) &&
             rd16(g_mem, st + 0x40u) == rd16(g_mem, obj + 0x40u) && cup_next_round(st, home, away, 1, y, d))
             return 2;
     }
