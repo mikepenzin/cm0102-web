@@ -517,7 +517,11 @@ static int act(int kind, uint32_t manager, uint32_t club)
     }
     switch (kind) {
     case A_SQUAD: case A_FINANCES: {
-        if (!club) return 0;        /* sacked: the bar offers no club screens, and 0x454900 stops without a club */
+        /* Sacked: 0x454900 stops without a club (club_screens..cpp 1046), and no person gets there. Four of the game's six calls
+         * of 0x4542f0 (0x5cdf86, 0x5ce006, 0x6b49ab, 0x763da2) open the news 0x788010 instead when the manager has neither club
+         * (+0x39) nor national team (+0x24); the two of the match day (0x6b458c, 0x6b45f8) are for a club of the match that he
+         * controls (0x600a50). */
+        if (!club) return 0;
         uint32_t a[5] = {manager, 0, 0, kind == A_FINANCES, 0};
         call(OPEN_MANAGER_CLUB, 5, a);
         break;
