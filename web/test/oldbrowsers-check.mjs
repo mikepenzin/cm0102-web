@@ -28,11 +28,10 @@ const SHOTS = args[1] ? resolve(args[1]) : null;
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
-const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs');
+const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs');
 const sites = { careers: await careers.startSite(), install: await installs.startSite() };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
-// Firefox asks the player whether the site may keep its storage, and the start waits for the answer: answered here.
-const context = async (b, says = {}) => { const c = await b.newContext({ ...LAPTOP, ...says }); await c.addInitScript(() => { if (navigator.storage?.persist) navigator.storage.persist = async () => false; }); return c; };
+const context = (b, says = {}) => b.newContext({ ...LAPTOP, ...says });
 
 // Per screen of screens.ts: opens it on a page of its own and uses it. → { p, errors, seen: what must be true }.
 const CASES = {
@@ -59,6 +58,18 @@ const CASES = {
     await installs.toGame(o.p);
     await installs.openSteps(o.p);
     return { ...o, seen: await o.p.locator('#install li').count() > 0 };
+  },
+  // A season with its table and facts, and the picture drawn.
+  async review(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await careerSave() } });
+    await o.p.click('#saves-open');
+    await o.p.click('#saves-list tr:has-text("Leeds.sav") button[data-review]');
+    await o.p.click('#review [data-review-year="2001"]');
+    await o.p.waitForSelector('#review .rv-facts');
+    const said = await o.p.locator('#review .rv-table tr.me').count() === 1 && await o.p.locator('#review .rv-fact').count() > 5;
+    await o.p.click('#review [data-review-picture]');
+    await o.p.waitForSelector('#review-text');
+    return { ...o, seen: said && await o.p.evaluate(() => { const c = document.querySelector('#review canvas'); return c.width === 1200 && c.getContext('2d').getImageData(600, 300, 1, 1).data[3] === 255; }) };
   },
 };
 

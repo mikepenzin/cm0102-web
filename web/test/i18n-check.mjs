@@ -1,8 +1,10 @@
 // The page's language (web/i18n.js, web/README.md "Languages") on the stand-in site (demo-site.mjs): ?lang= and the
 // browser's language choose it, Settings' Language choice changes it at once with no reload (an open dialog too), and the
 // choice is kept. A stand-in German table is served in place of i18n-de.js, so the check does not hang on the wording.
+// Needs the checks' build (the sweep opens Angular screens) and Playwright:
 //   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs
 import { createRequire } from 'node:module';
+import { careerSave } from './career-fake.mjs';
 import { startDemoSite } from './demo-site.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,7 +129,7 @@ try {
           for (const s of outside(n.textContent, depthAt(n))) if (!ALLOW.test(s)) out.push(s.slice(0, 80));
         }
         for (const el of root.querySelectorAll('[title],[aria-label],[placeholder]')) {
-          if (!visible(el)) continue;
+          if (!visible(el) || el.matches('[data-raw]')) continue;      // named by the save's own names
           for (const a of ['title', 'aria-label', 'placeholder']) { const v = el.getAttribute(a); for (const x of outside(v ?? '')) if (!ALLOW.test(x)) out.push(`@${a}: ${x.slice(0, 60)}`); }
         }
       };
@@ -175,6 +177,22 @@ try {
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(scoutSave));
     await p.locator('#saves-open').click();
     await p.locator('#saves .tabs [data-tab="saves"]').click();
+    // Season review: the seasons, one of them, its picture, and a save that cannot be read.
+    await p.evaluate((b) => { window.Module.FS.writeFile('/user/Career 2002-05-30.sav', new Uint8Array(b)); }, Array.from(await careerSave()));
+    await p.locator('#saves-close').click();
+    await p.locator('#saves-open').click();
+    await p.locator('#saves-list tr:has-text("Career 2002-05-30.sav") button[data-review]').click();
+    await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+    const review = await english();
+    await p.locator('#review [data-review-year="2001"]').click();
+    await p.waitForSelector('#review .rv-facts');
+    review.push(...await english());
+    const facts = await p.locator('#review .rv-fact').count();
+    await p.locator('#review [data-review-picture]').click();
+    await p.waitForSelector('#review-text');
+    review.push(...await english());
+    await p.locator('#review-close').click();
+    await p.locator('#saves-open').click();
     await p.locator('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]').click();   // Edit is in the row's ⋯ menu
     await p.locator('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]').click();
     await p.waitForSelector('#editor[open] .ed-row');
@@ -196,15 +214,16 @@ try {
     await p.waitForSelector('#editor-planner cm-hub-unavailable tbody tr', { timeout: 15000 }).catch(() => {});
     const hurt = await english(), hurtRows = await p.locator('#editor-planner cm-hub-unavailable tbody tr').count();
     const log = await p.evaluate(() => document.getElementById('log').textContent);
-    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, scout, hurt };
+    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, review, scout, hurt };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
-    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, the Scout and Injuries and bans', n === 0,
+    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, Season review, the Scout and Injuries and bans', n === 0,
       Object.entries(left).filter(([, x]) => x.length).map(([k, x]) => `${k}: ${x.slice(0, 12).join(' | ')}`).join(' || '));
     check('the toasts and the refusal were seen: saved, the cloud hint, and junk.sav refused in Saved games', toastsSeen >= 2 && /junk\.sav/.test(refusal),
       `${await p.evaluate(() => window.__toasts.join(' | '))} || ${refusal}`);
     check('Settings was swept with the game\'s options showing', optionRows > 10, String(optionRows));
     check('Injuries and bans was swept with its players', hurtRows === 6, String(hurtRows));
     check('the Scout was swept as a free player (its invitation showed)', invited);
+    check('Season review was swept with its facts', facts >= 6, String(facts));
     check('an early database was swept locked (its day and links)', lockedSeen === 1, String(lockedSeen));
     check('the engine log stays English', !/DE:/.test(log));
     await ctx.close();

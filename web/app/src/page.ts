@@ -6,6 +6,7 @@ import type { CareersPart } from './careers/types';
 import type { HubPart } from './hub/types';
 import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
+import type { ReviewPart } from './review/types';
 import { language } from './texts';
 
 // What /api/me answers, as far as a screen reads it (web/account.js).
@@ -30,6 +31,7 @@ export interface Page {
   readonly hub: HubPart;                          // Squad Hub: what is open, for its Angular tabs (hub/hub.ts; web/hub.js)
   readonly planner: PlannerPart;                  // Squad Hub's Planner: who has it, and what it may show
   readonly install: InstallPart;                  // Install the game: the steps, and the saves to bring (web/install.js)
+  readonly review: ReviewPart;                    // Season review: a save's career, and Share (web/review.js)
 }
 
 export const PAGE = new InjectionToken<Page>('page');

@@ -779,7 +779,8 @@ const featureAccess = (key) => {
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
 let hub = null;                                        // what is open in Squad Hub (hub.js), then too
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get planner() { return plannerPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+let reviewPart = null;                                 // Season review (review.js), then too
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 // Squad Hub's Planner. member: it is a part of Membership, as the Scout; for every player it would be () => true, here alone.
 // ability: not with the game's option Show attributes as: Hidden (the running game's, else the one kept).
@@ -2581,10 +2582,10 @@ function runEngine(files, info) {
       setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
-      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
-        onCareer: (career) => yearLedger?.fillFrom(career),     // the year ledger's facts of its seasons (yearbook.js)
-        signIn: () => account.open(), joining: () => account.waitForLegend() });
-      account.onAccountChange(() => review.redraw());
+      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'),
+        onCareer: (career) => yearLedger?.fillFrom(career), });     // the year ledger's facts of its seasons (yearbook.js)
+      reviewPart = review.part;
+      account.onAccountChange(review.accountChanged);
       // The Career diary (diarybook.js) and its screen, the tab Careers of Saved games (web/app/src/careers/): early access
       // 'career-diary'. While it is locked nothing is looked at, asked or kept.
       diary = createDiary({ FS, dir: SAVE_DIR, log, saving: () => crumbs.saving(), phone: () => appleMobile() !== null, running: () => running,

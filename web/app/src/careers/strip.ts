@@ -1,8 +1,8 @@
 // A career at a glance: a box a season with the place in it, the league's trophy for champions, a dash for a year with no
-// season finished, a space where the club changes. The mouse or a tap shows a box's season, league and place (web/tips.js). A
+// season finished, a space where the club changes. The mouse or a tap shows a box's season, league and place (tips.ts). A
 // screen reader gets one sentence with all of it.
 import { Component, ElementRef, afterNextRender, inject, input } from '@angular/core';
-import { tipsOf } from '/tips.js';
+import { tipsOf } from '../tips';
 import { awaited, drawn, fetchTrophies, pictureOf } from './trophies';
 import type { Box, Row } from './types';
 import * as w from './words';
