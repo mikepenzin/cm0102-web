@@ -284,9 +284,11 @@ test('while a save is written another one opens at once, and one closed during i
   const again = hub.openSave('One.sav');
   await soon();
   assert.equal(await hub.openSave('Two.sav'), true);
+  raise(hub, 0, 99);
   storage.let();
   await writing;
   assert.equal(await again, null);
+  assert.equal(hub.changes(), 1, 'the change in the other save still counts');
   assert.deepEqual([hub.name, hub.said().text], ['Two.sav', '']);
 });
 
