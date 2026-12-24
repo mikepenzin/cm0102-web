@@ -23,6 +23,12 @@
 - How sure: run on both, three sizes.
 - Fix: keep the place beside the filters (`kept`), with the file's name, and set it once the first rows are drawn. A new file starts at the top. Not tried here.
 
+### Fix agent answer
+
+Fixed in 22160a53. `Place` (web/app/src/hub/place.ts) keeps where the player scrolled, for the list and, on a phone, the whole tab; it goes with the open file, and
+is set once the first rows are drawn. scout-check "the Scout, another tab and back": on a computer and on a phone, both red before (60, then 0).
+Staff and the list of players (step 8) do not need it: on main their lists start at the top after another tab.
+
 ## Small points (no answer needed)
 
 - The first rows of this career come after 0.37 s in place of 0.25 s, on this machine.
