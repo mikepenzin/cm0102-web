@@ -288,7 +288,7 @@ test('a month in which no run was right for a nation is refused before any work'
 });
 
 test('Turkey is found in the 2026 data too, which call it Türkiye', () => {
-  const file = { read: () => { const b = Buffer.alloc(290); b.writeInt32LE(192, 0); b.write('Türkiye', 4, 'latin1'); return new Uint8Array(b); } };
+  const file = { ready: () => false, read: () => { const b = Buffer.alloc(290); b.writeInt32LE(192, 0); b.write('Türkiye', 4, 'latin1'); return new Uint8Array(b); } };
   assert.deepEqual([...nationsOf(file)].map(([name, n]) => [name, n.id]), [['Turkey', 192]]);
 });
 
@@ -334,6 +334,19 @@ test('why nothing can be added to a career is a sentence for the player', async 
   const named = (n) => { const b = Buffer.from(c.database['club.dat']); for (let k = 0; k < n; k++) b[581 * k + 4] ^= 1; return { ...c.database, 'club.dat': b }; };
   assert.match(await said({}, named(2)), /another database/);
   assert.equal(await said({}, named(1)), null, 'one name changed with another program');
+});
+
+// C530: a save holds the names of the game's language; the English ones are in its eng.lng, by row.
+test('a career in another language can take the same countries as in English', async () => {
+  const day = { today: [325, 2001] }, english = inPage(day), said = await careerIn(english.blob, english.database);
+  for (const language of ['eng', 'ger', 'fra', 'nor']) {
+    const c = inPage({ ...day, language }), r = await careerIn(c.blob, c.database);
+    assert.equal(r.no, null, language);
+    assert.deepEqual(r, said, language);
+    assert.deepEqual([...nationsOf(new SaveFile(c.bytes)).keys()], Object.keys(NATION), language);
+    const other = Buffer.from(c.database['club.dat']); for (let k = 0; k < 2; k++) other[581 * k + 4] ^= 1;
+    assert.match((await careerIn(c.blob, { ...c.database, 'club.dat': other })).no.key, /another database/, `${language}: another database is still refused`);
+  }
 });
 
 // The engine and the worker, played: each call is noted with what it was given.

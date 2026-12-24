@@ -20,9 +20,16 @@ export const historyRow = (comp, year, winner, second = -1) => {
 };
 export const rows = (b, n) => Array.from({ length: b.length / n }, (_, i) => Buffer.from(b.subarray(i * n, (i + 1) * n)));
 
+// A language file of the game (season_lng.c: eight counts, then a row for each record of the database): the clubs and the nations by row, nothing of the rest.
+export function languageFile(clubs, nations) {
+  const b = Buffer.alloc(32 + 0x4f * clubs.length + 0x6d * nations.length); b.writeInt32LE(clubs.length, 0); b.writeInt32LE(nations.length, 12);
+  clubs.forEach((n, i) => text(b, 32 + 0x4f * i, n)); nations.forEach((n, i) => text(b, 32 + 0x4f * clubs.length + 0x6d * i, n));
+  return b;
+}
+
 // The database: the clubs of the leagues, and one old Korean club (id 900) that no career holds. The career: England is
 // selected, the clubs of the others lost last season (a new game does that), club ids run from 0 in another order.
-export function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001], first = [194, 2001], season = null, managers = [0], nationalTeam = -1, rules = null } = {}) {
+export function career({ squads = 11, active = ['England'], missing = [900], version = 4, today = [194, 2001], first = [194, 2001], season = null, managers = [0], nationalTeam = -1, rules = null, language = null } = {}) {
   const db = [];
   for (const [nation, { leagues }] of Object.entries(NATIONS)) {
     if (!NATION[nation]) continue;
@@ -76,7 +83,15 @@ export function career({ squads = 11, active = ['England'], missing = [900], ver
   index.writeInt32LE(count, map); here.forEach((c, i) => index.writeInt32LE(c[0], map + 4 + 4 * i));
   const people = staff.length / 110, general = Buffer.alloc(4007 + 79 * people + 10 * count); general.writeInt32LE(people, 4003); general.writeInt16LE(today[0], 3944); general.writeInt16LE(today[1], 3946); general.writeInt16LE(first[0], 3965); general.writeInt16LE(first[1], 3967);
   const bosman = Buffer.alloc(16); if (season) { bosman.writeInt32LE(1, 0); bosman.writeInt32LE(16, 4); bosman.writeInt32LE(season[0], 8); bosman.writeInt32LE(season[1], 12); }
-  const members = { ...(season && { 'bosman_season.dat': bosman }), ...(rules && { 'bosman_rules.dat': Buffer.from(Array.from({ length: 136 }, (_, k) => rules[k - 8] ?? 0)) }), 'general.dat': general, 'club.dat': club, 'continent.dat': continent, 'nation.dat': nation, 'staff.dat': staff, 'club_comp_history.dat': history, 'index.dat': index,
+  // The language files, and with language ('ger') the names of that one in the records, as a game in it saves them: a name that its file leaves empty stays English. The Norwegian file
+  // leaves most empty, and the Danish one has the English name there: so it is in the game's own files.
+  const english = Array.from({ length: 901 }, () => ''); for (const c of db) english[c[0]] = c[1];
+  const empty = { nor: (i) => i % 7 > 2 }, said = (code, n, i) => (code === 'eng' || code === 'dan' ? n : (empty[code]?.(i) ?? i % 7 === 3) || !n ? '' : `${code} ${n}`), files = Object.fromEntries(['eng', 'fra', 'ger', 'dan', 'nor'].map((code) => [`${code}.lng`, languageFile(english.map((n, i) => said(code, n, i)), names.map((n, i) => said(code, n, i)))]));
+  if (language) {
+    const write = (b, o, n) => { if (n) { b.fill(0, o, o + 51); text(b, o, n); } };
+    here.forEach((c, i) => write(club, 581 * i + 4, said(language, c[1], c[0]))); names.forEach((n, i) => write(nation, 290 * i + 4, said(language, n, i)));
+  }
+  const members = { ...(language && files), ...(season && { 'bosman_season.dat': bosman }), ...(rules && { 'bosman_rules.dat': Buffer.from(Array.from({ length: 136 }, (_, k) => rules[k - 8] ?? 0)) }), 'general.dat': general, 'club.dat': club, 'continent.dat': continent, 'nation.dat': nation, 'staff.dat': staff, 'club_comp_history.dat': history, 'index.dat': index,
     'awards.dat': awards, 'discipline.dat': discipline, 'finance.dat': Buffer.from('money stays as it is') };
   return { bytes: pack(members, version), database, here };
 }

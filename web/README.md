@@ -2625,7 +2625,8 @@ and gets a **new** save beside it, "<name> more leagues.sav"; the save picked is
 - **What can be added** (`careerIn`): the countries of `addleaguesmonths.js`, the months in which test careers were right
   (docs/research/2026-12-24-add-leagues-by-month.md). The others say from which month, or "Not possible yet". Only careers
   with the leagues of England, with changing rules, without Load every player, from the game's own database, with one manager
-  who has a club and no national team.
+  who has a club and no national team. A save holds the club and country names of the game's language: they are read back to
+  English by row, from the save's own language files (`englishNames` in `addleagues.js`), so the language makes no difference.
 - **The work** (`addTo`), three runs of the engine one after another, each in a worker of its own that ends after it
   (`leaguesrun.js`, `leaguesworker.js`): the career once more with a map of its parts; a second game with the added leagues in
   the career's season; then `leaguesmerge.js` puts the two together, and the engine loads the result for the first time and
