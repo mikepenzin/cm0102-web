@@ -2,10 +2,12 @@
 import { ErrorHandler, type Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { CareersPart } from './careers/types';
-import type { HubPart } from './hub/types';
+import type { HubPart, MembershipPart } from './hub/types';
 import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
+import type { ReviewPart } from './review/types';
 import { MATERIAL } from './in-screen';
+import type { ProgressPart } from './hub/progress/types';
 import { PAGE, type FeatureAccess, type Me, type Page } from './page';
 
 export interface FakePage extends Page {
@@ -31,8 +33,11 @@ export function fakePage(): FakePage {
     joining: () => { page.calls.push('joining'); },
     get careers(): CareersPart { throw new Error('a test of the Careers screen gives its own'); },
     get hub(): HubPart { throw new Error('a test of a tab of Squad Hub gives its own'); },
+    get membership(): MembershipPart { throw new Error('a test of a part of Membership gives its own'); },
     get planner(): PlannerPart { throw new Error('a test of the Squad planner gives its own'); },
     get install(): InstallPart { throw new Error('a test of the Install screen gives its own'); },
+    get review(): ReviewPart { throw new Error('a test of Season review gives its own'); },
+    get progress(): ProgressPart { throw new Error('a test of the Progress tab gives its own'); },
   };
   return page;
 }

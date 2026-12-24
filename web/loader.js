@@ -9,13 +9,14 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readBlob, storedBlob, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
+import { createSquadBook } from './squadbook.js';
 import './unavailable.js';                            // read by Squad Hub's tab Planner (web/app/src/hub/): of this release
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
@@ -43,7 +44,8 @@ import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
-import { createLastNote, mountVisitMark, newGameStops } from './lastvisit.js';
+import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
+import { createMidSave, engineSaves, useMidSave } from './midsave.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -170,6 +172,9 @@ document.addEventListener('freeze', () => { log(lifecycleLine('freeze', performa
 // engine's flag, createCrumbTracker), and the save being written comes from the engine's opens of a .sav (the hook in
 // the start, below). The mark is written on a change of phase and every 5 s, not at each of a save's opens.
 const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null, log: (text) => log(text), tab: () => tabBytes });
+// The save the game is writing, which a write of the user folder leaves as it is stored (midsave.js; no vault).
+const midSave = createMidSave({ saving: engineSaves });
+useMidSave(midSave);
 // The whole tab's memory where the browser measures it (breadcrumb.js tabMemory: a cross-origin-isolated page in
 // Chromium, which this site is not), once a minute: a measure waits for a collection. Elsewhere nothing runs.
 let tabBytes;
@@ -778,13 +783,19 @@ const featureAccess = (key) => {
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
-let hub = null;                                        // what is open in Squad Hub (hub.js), then too
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get planner() { return plannerPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+let hub = null, progressPart = null;                   // what is open in Squad Hub (hub.js) and its tab Progress (squadbook.js), then too
+let reviewPart = null;                                 // Season review (review.js), then too
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
-// Squad Hub's Planner. member: it is a part of Membership, as the Scout; for every player it would be () => true, here alone.
-// ability: not with the game's option Show attributes as: Hidden (the running game's, else the one kept).
-const plannerPart = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open(),
-  ability: () => featureAccess('attribute-display').state === 'locked' || (settings.value('attribute_display') ?? optionStore.current().attribute_display) !== 'hidden' };
+// What Membership holds in Squad Hub, as the Scout; for every player member would be () => true, here alone.
+const membership = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open() };
+// Whether an option of the game stands at this value: the running game's, else the one kept. One still locked for this player
+// (its line in features.js) runs at its default, and so it does not.
+const gameHas = (feature, option, value) => featureAccess(feature).state !== 'locked' && (settings.value(option) ?? optionStore.current()[option]) === value;
+// Squad Hub's Planner.
+// ability: not with the game's option Show attributes as: Hidden.
+const plannerPart = { ...membership,
+  ability: () => !gameHas('attribute-display', 'attribute_display', 'hidden') };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
 const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, get: (url) => getAppFile(url), onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`),
@@ -1782,11 +1793,28 @@ function storeAll(FS) {
   return Promise.all([vaultDone, folderDone]);
 }
 // One write of the user folder into IndexedDB: null, or its error. The saves as they were when it began are then in the
-// storage (folderHas), a save written meanwhile is not.
+// storage (folderHas), a save written meanwhile is not. folderLeft: for each write on its way (sync's, and
+// storeEverything's beside it: review C343) the saves it left as they were stored, for the game is writing them
+// (midsave.js): the storage has the version before, or none.
 let folderHas = new Map();
+const folderLeft = new Set();
 function storeFolder(FS) {
   const was = new Map(listSaves(FS).saves.map((f) => [f.name, `${f.size}:${+f.mtime}`]));
-  return new Promise((done) => FS.syncfs(false, (err) => { if (!err) folderHas = was; done(err || null); }));
+  const left = new Set();
+  folderLeft.add(left);
+  return new Promise((done) => {
+    FS.syncfs(false, (err) => {
+      folderLeft.delete(left);
+      if (!err) {
+        for (const path of left) {
+          const name = path.slice(SAVE_DIR.length + 1), before = folderHas.get(name);
+          if (before) was.set(name, before); else was.delete(name);
+        }
+        folderHas = was;
+      }
+      done(err || null);
+    });
+  });
 }
 
 // The browser's promise to keep the storage (notkept.js keepAsk), and what Help and Saved games say of it.
@@ -1801,7 +1829,7 @@ const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefus
 const keeper = createKeeper({
   saves: () => (window.Module?.FS ? listSaves(window.Module.FS).saves : []),
   stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
-  older: (f) => Boolean(vault?.active && vault.hasOlder(f.path)),
+  older: (f) => (vault?.active ? vault.hasOlder(f.path) : folderHas.has(f.name) && folderHas.get(f.name) !== `${f.size}:${+f.mtime}`),
   inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
   onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); },
   onChange: () => drawNotKept(),
@@ -2433,14 +2461,14 @@ function runEngine(files, info) {
       }
       FS.mkdirTree('/user');
       const idbfs = M.IDBFS || FS.filesystems.IDBFS;           // newer Emscripten has no FS.filesystems
-      if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)))) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
+      if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)), (p, here) => { if (vault?.owns(p) || !midSave.holds(p, here)) return false; for (const left of folderLeft) left.add(p); return true; })) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
       FS.mount(idbfs, {}, '/user');
       // The breadcrumb's save being written (crumbSaves, above): the engine's opens of a .sav for writing, until its
       // close. The save loaded the engine tells itself (rt_web_save_loaded).
       const openFile = FS.open, closeFile = FS.close;
       FS.open = function (path, flags, ...rest) {
         const stream = openFile.call(this, path, flags, ...rest);
-        try { crumbs.opened(stream?.path ?? path, flags); } catch { /* the hook never stops an open */ }
+        try { crumbs.opened(stream?.path ?? path, flags); midSave.opened(stream?.path ?? path, flags); } catch { /* the hook never stops an open */ }
         return stream;
       };
       FS.close = function (stream, ...rest) {
@@ -2581,10 +2609,10 @@ function runEngine(files, info) {
       setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
-      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
-        onCareer: (career) => yearLedger?.fillFrom(career),     // the year ledger's facts of its seasons (yearbook.js)
-        signIn: () => account.open(), joining: () => account.waitForLegend() });
-      account.onAccountChange(() => review.redraw());
+      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'),
+        onCareer: (career) => yearLedger?.fillFrom(career), });     // the year ledger's facts of its seasons (yearbook.js)
+      reviewPart = review.part;
+      account.onAccountChange(review.accountChanged);
       // The Career diary (diarybook.js) and its screen, the tab Careers of Saved games (web/app/src/careers/): early access
       // 'career-diary'. While it is locked nothing is looked at, asked or kept.
       diary = createDiary({ FS, dir: SAVE_DIR, log, saving: () => crumbs.saving(), phone: () => appleMobile() !== null, running: () => running,
@@ -2596,19 +2624,23 @@ function runEngine(files, info) {
       account.onAccountChange(diaryFollows);
       // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
-        onSetChange: () => setSync?.run(), onShowPlayer: (row) => editor.showPlayer(row) });
+        onSetChange: () => setSync?.run(), onShowPlayer: (row, how) => editor.showPlayer(row, how) });
+      // Its tab Progress (squadbook.js): two saves compared, each read from the browser's stored copy, one at a time. On an iPhone
+      // a save that is in the game's memory only is not copied for it.
+      progressPart = {
+        book: createSquadBook({ files: () => hub.saves(), saving: () => crumbs.saving(), log,
+          blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readBlob(FS, path)) }),
+        // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
+        attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
+      };
       const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
-        access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
+        access: () => scoutAccess(account.me, keptMember()), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
-        exportAccess: () => featureAccess('scout-export'),     // the Scout's rows as a spreadsheet
-        worthAccess: () => featureAccess('value-for-money'),   // the Scout's order Value for money
         leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
-        managerAccess: () => featureAccess('manager-attributes'),
-        clubAccess: () => featureAccess('club-finances'),
         playerAccess: () => featureAccess('player-details'),
         ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
         coloursAccess: () => featureAccess('attribute-colours'),
@@ -3301,8 +3333,8 @@ async function start() {
     log('page: the last visit was in the background when it stopped: the phone probably closed the game to free memory (Android)');
     warnings.unshift(() => t('Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.'));
   }
-  if (lastStop?.away && !lastStop.cloudFile) {
-    log(`page: the last visit was closed in the background, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
+  if (lastStop && !isSuddenStop(lastStop)) {
+    log(`page: the last visit was closed${lastStop.away ? ' in the background' : ''}, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
   } else if (lastStop) {
     log(`page: the last visit stopped without the page closing, while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine)`);
     // What the last visit did last (lastvisit.js, alive): when it was last alive, how long it had run, the device's
@@ -3311,22 +3343,22 @@ async function start() {
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
     for (const line of [...activityLines(lastStop), ...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
-    // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
-    // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an
-    // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
-    // save looks lost.
-    const name = lastStop.cloudFile;
-    if (name) {
-      keepInCloud(name);
-      log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
-      warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
-    }
-    // The one exception (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
+    // The one exception to that silence (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
     // one line in the start box, for every player (no early access: the owner's choice, 6 December 2026).
     if (newGameCount.after(lastStop, appleMobile())) {
       iphoneHint = true;
       log('page: a second sudden stop in a row while a new game was made, on an iPhone');
     }
+  }
+  // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
+  // that came when the tab closed stays in the cloud on this device, however the tab ended, or each start would close the tab again on it (an
+  // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
+  // save looks lost.
+  if (lastStop?.cloudFile) {
+    const name = lastStop.cloudFile;
+    keepInCloud(name);
+    log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
+    warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
   }
   if (problems.length) {
     const said = problems.map(english).join(' ');

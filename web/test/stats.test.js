@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { browserGroups, browserOf, createStats } from '../stats.mjs';
+import { browserGroups, browserOf, createStats, mergeStats } from '../stats.mjs';
 import { createApp } from '../server.mjs';
 
 const A = '11111111-2222-4333-8444-555555555555', B = '99999999-2222-4333-8444-555555555555';
@@ -638,4 +638,54 @@ test('an automatic report keeps no name of a save or a data set, even from a pag
   assert.deepEqual(r.log, ['page: the vault: [a save] (77 MB)', 'page: the vault: Databases/[a data set]: 20 files (20 MB)', 'recomp: progress: x']);
   assert.equal(r.message, 'The game stopped: /user/[a save]');
   assert.ok(!JSON.stringify((await s.summary()).reports).includes('Leeds'), 'nor the list');
+});
+
+test('the counts of a version (the first hours after a deploy): its visits, those that reached the game, its reports and sudden stops, beside the 7 days before', async () => {
+  let t = Date.parse('2027-01-04T10:00:00Z');
+  const OLD = { release: '0123456789ab', game: '0.8.1', engines: { jspi: 'mold1', asyncify: 'mold2' } }, NEW = { release: 'ba9876543210', game: '0.8.1', engines: { jspi: 'mnew1', asyncify: 'mnew2' } };
+  const store = memoryStore(), log = () => {};
+  const id = (n) => `${String(n).padStart(8, '0')}-2222-4333-8444-555555555555`;
+  const visit = (s, n, engine, more = {}) => s.beat({ anon: id(n), session: `s${n}-${t}`, seconds: 60, engine, ...more }, null);
+  const old = createStats({ store, log, now: () => t, version: OLD });
+  await old.noteVersion();
+  for (let n = 1; n <= 4; n++) await visit(old, n, 'jspi mold1', { game: true });
+  await old.report({ anon: id(1), message: 'The game stopped: x', engine: 'jspi mold1', where: 'fail' }, null);
+  await old.flush();
+  t += 86400e3;                                                      // the next day the new version goes live
+  const s = createStats({ store, log, now: () => t, version: NEW });
+  await s.noteVersion();
+  await visit(s, 1, 'jspi mold1', { game: true });                    // a tab still open from before
+  await visit(s, 2, 'jspi mnew1');
+  await s.beat({ anon: id(2), session: `s2-${t}`, seconds: 60, engine: 'jspi mnew1', game: true }, null);
+  await s.beat({ anon: id(2), session: `s2-${t}`, seconds: 60, engine: 'jspi mnew1', game: true }, null);       // once a visit
+  await visit(s, 3, 'asyncify mnew2');                                // did not reach the game
+  await s.beat({ anon: id(4), session: 'x', seconds: 60, engine: 'something else' }, null);                       // no engine of ours
+  await s.report({ anon: id(3), message: 'The engine did not load', engine: 'asyncify mnew2', where: 'fail' }, null);
+  await s.report({ anon: id(2), message: 'sudden stop: the last visit stopped while in the game', engine: 'jspi mnew1', where: 'sudden stop' }, null);
+  const { byVersion } = await s.summary();
+  assert.deepEqual(byVersion.versions.map(({ live, ...v }) => v), [
+    { release: NEW.release, game: '0.8.1', visits: 2, games: 1, reports: 2, stops: 1, people: 2 },
+    { release: OLD.release, game: '0.8.1', visits: 5, games: 5, reports: 1, stops: 0, people: 1 }]);
+  assert.deepEqual(byVersion.before, { days: 1, visits: 4, reports: 1 }, 'the days before the newest version went live, of every version');
+  // Stored in between: the next visit of the same player is counted as well.
+  await s.flush(); t += 600e3;
+  await visit(s, 2, 'jspi mnew1', { game: true }); await s.flush();
+  t += 600e3; await visit(s, 2, 'jspi mnew1'); await s.flush();
+  await s.beat({ anon: id(2), session: `s2-${t}`, seconds: 60, engine: 'jspi mnew1', game: true }, null);
+  assert.deepEqual([(await s.summary()).byVersion.versions[0]].map((v) => [v.visits, v.games]), [[4, 3]]);
+  // A report that a player sent counts too, as it does in the days before (review C514).
+  const had = (await s.summary()).byVersion.versions[0].reports;
+  await s.send({ anon: id(2), message: 'The game stopped: y', engine: 'jspi mnew1', where: 'the error box', log: [] }, null, '');
+  assert.equal((await s.summary()).byVersion.versions[0].reports, had + 1, 'a sent report is counted with its version');
+  // Many versions on the preview in between: the live one before keeps its line (review C516).
+  for (let n = 0; n < 25; n++) { t += 60e3; await createStats({ store, log, now: () => t, version: { release: `c${String(n).padStart(11, '0')}`, engines: { jspi: `mpre${n}` } }, tag: { channel: 'preview' } }).noteVersion(); }
+  t += 3600e3;
+  assert.deepEqual((await createStats({ store, log, now: () => t, version: NEW }).summary()).byVersion.versions.map((v) => v.release), [NEW.release, OLD.release]);
+  // The preview's players are not the main site's.
+  const p = createStats({ store: memoryStore(), log, now: () => t, version: NEW, tag: { channel: 'preview' } });
+  await visit(p, 5, 'jspi mnew1', { game: true });
+  assert.equal(p.data.days['2027-01-05'].by, undefined);
+  // Two machines: both counts stay.
+  const base = { people: {}, days: { d: { by: { 'jspi m1': { visits: 1 } } } } }, side = (n) => ({ people: {}, today: { day: 'd', ids: [] }, days: { d: { by: { 'jspi m1': { visits: 1 + n, reports: n }, [`jspi x${n}`]: { visits: n } } } } });
+  assert.deepEqual(mergeStats(base, side(2), side(3)).days.d.by, { 'jspi m1': { visits: 6, reports: 5 }, 'jspi x3': { visits: 3 }, 'jspi x2': { visits: 2 } });
 });

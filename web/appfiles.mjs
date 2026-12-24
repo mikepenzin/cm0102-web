@@ -7,7 +7,7 @@ import { join } from 'node:path';
 // The screens (web/app/src/screens.ts) of windows the page had before as plain ones. A player had them without a connection
 // from the first start, so the page keeps their files with data saving on too (loader.js keepAppFiles). A window that moves
 // gets its screens' names here; a new screen does not.
-export const MOVED = [];
+export const MOVED = ['review', 'hub-clubs', 'hub-scout', 'hub-staff'];
 
 // code: the build's scripts, { name: text }, main: the entry. names: the screens there must
 // be (screens.ts); one that is not found throws, or its limits would go unchecked. start: the entry with what it imports;

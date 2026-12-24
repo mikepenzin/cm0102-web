@@ -526,7 +526,7 @@
   #saves .uf-note:empty { display: none; }
   #saves .uf .row { margin-top: 10px; }
   /* The chosen tab of a row is bold. Every tab has the size of its bold text from the start, so that no tab moves when another is
-     chosen (test/tabs-check.mjs): an invisible bold copy (data-label: i18n.js apply, editor.js tabsHtml) gives the size, and
+     chosen (test/tabs-check.mjs): an invisible bold copy (data-label: i18n.js apply, editor.js tabsHtml, career.ts) gives the size, and
      the text, in a row of no height under it, stands up over it. */
   [role="tab"][data-label] { display: inline-grid; grid-template-rows: auto 0; gap: 0; align-content: center; align-items: end; justify-content: center; justify-items: center; }
   [role="tab"][data-label]::before { content: attr(data-label); visibility: hidden; font-weight: 600; }
@@ -758,7 +758,7 @@
   td.acts button.dim { opacity: .45; cursor: default; }
   @media (hover: hover) and (pointer: fine) { td.acts button.dim:hover { background-color: var(--raised); border-color: var(--line); } }
   td.acts button.dim:active { transform: none; }
-  /* Season review (review.js): the seasons, a season's page, its picture. */
+  /* Season review: its window. What is in it: web/app/src/review/review.scss. */
   dialog#review { width: min(760px, calc(100vw - 24px)); }
   #review h2 .early-badge, #install h2 .early-badge { font-size: 11px; }
   /* An info tag after a setting's choice (settings.js infoTag) and the lines it opens under the row. */
@@ -766,53 +766,7 @@
     background: none; border: 1px solid var(--muted); color: var(--muted); cursor: pointer; }
   .info-tag[aria-expanded="true"] { color: inherit; border-color: currentColor; }
   .info-text { margin: 2px 0 8px; } .info-text p { margin: 2px 0; }
-  #review .rv-manager { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
-  #review select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px 6px; max-width: 100%; }
-  #review .rv-seasons { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
-  #review .rv-seasons li { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; align-items: center;
-    background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; min-height: 48px; }
-  #review .rv-year { font-weight: 650; font-variant-numeric: tabular-nums; }
-  #review .rv-what { color: var(--muted); font-size: 13px; min-width: 0; }
-  #review .rv-what.gold { color: var(--warn); }
-  #review .rv-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
-  #review .rv-big { font-size: 24px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
-  #review .rv-trophies { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
-  #review .rv-trophies:has(.rv-cup) { gap: 4px; margin: 6px 0 0 -6px; }
-  #review .rv-trophies:has(.rv-cup) .lost { margin-left: 6px; }
-  /* A trophy won, as a season's in Careers (.cup, careers.scss): a picture, its name in a bubble (tips.js). */
-  #review .rv-cup { height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center; }
-  #review .rv-cup img { display: block; width: 32px; height: 32px; }
-  @media (pointer: coarse) { #review .rv-cup { height: 44px; min-width: 44px; } }
-  #review .rv-trophy { font-size: 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 3px 10px; }
-  #review .rv-trophy.lost { border-color: var(--line); color: var(--muted); }
-  #review .rv-table { overflow-x: auto; margin-top: 12px; font-size: 13px; container-type: inline-size; }
-  #review .rv-table table { width: 100%; border-collapse: collapse; font-size: inherit; font-variant-numeric: tabular-nums; }
-  #review .rv-table th, #review .rv-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  /* The club's name gives way to the numbers: a second line, then cut. On a small phone, or with large letters, it has a line of its
-     own over them. */
-  #review .rv-table :is(th, td):nth-child(2) { text-align: left; width: 100%; min-width: 48px; max-width: 48px; }
-  #review .rv-table td span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  @media (max-width: 560px) { #review .rv-table th, #review .rv-table td { padding: 4px 2px; } }
-  #review .rv-table th { color: var(--muted); font-weight: 500; }
-  #review .rv-table tr.me td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
-  #review .rv-table tr.gap td { color: var(--muted); text-align: center; }
-  @container (max-width: 20em) {
-    #review .rv-table :is(table, thead, tbody) { display: block; }
-    #review .rv-table tr { display: grid; grid-template-columns: 1fr 1fr .6fr 1fr 1.3fr 1.3fr 1.3fr; padding: 3px 0; border-bottom: 1px solid var(--line); }
-    #review .rv-table :is(th, td) { border: 0; padding: 1px 2px; }
-    #review .rv-table :is(th, td):first-child { text-align: left; }
-    #review .rv-table :is(th, td):nth-child(2) { grid-column: 2 / -1; width: auto; max-width: none; }
-    #review .rv-table tr.gap td { grid-column: 1 / -1; }
-  }
-  #review .rv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-  @media (max-width: 560px) { #review .rv-facts { grid-template-columns: minmax(0, 1fr); } }
-  #review [data-unsure-players], #review [data-halves] { margin: 10px 0 0; }
-  #review .rv-fact { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 12px; min-width: 0; }
-  #review .rv-fact .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-  #review .rv-fact .v { font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; }
-  #review .rv-fact .s { font-size: 12px; color: var(--muted); }
   #review .row { margin-top: 12px; flex-wrap: wrap; }
-  #review .rv-text { white-space: pre-line; margin-top: 8px; }
   /* Christmas 2026 (snow.js): the snow over the start screen (never over the game), the hat on the badge. */
   #snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
   .brand { position: relative; }
@@ -991,7 +945,6 @@
   #yearcard .yc-social:focus-visible, #yearcard .yc-share:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   #yearcard .yc-post-facebook { background: #1877F2; } #yearcard .yc-post-x { background: #000; border: 1px solid #444; }
   #yearcard .yc-post-whatsapp { background: #25D366; } #yearcard .yc-download { background: #1f2630; }
-  #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }
   td.acts .btns button + button { margin-left: 0; }   /* the wrapper's gap spaces them */
 
@@ -1029,7 +982,8 @@
   .oc-style { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
-  .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab: no panel beside it */
+  #editor-progress:not([hidden]) { flex: 1; overscroll-behavior: contain; }
+  .ed-body.wide { grid-template-columns: 1fr; } .ed-body.wide .ed-form { display: none; }   /* an Angular tab with no panel beside it */
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
   .ed-form .ed-title h3 { margin: 0; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 650; }
   .ed-form h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted);
@@ -1094,6 +1048,9 @@
   .ed-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
   #editor-tabs { grid-column: 1 / -1; margin-bottom: 8px; overflow-x: auto; scrollbar-width: thin; }     /* Squad Hub's own row; a player's form has tabs too */
   #editor-tabs button { flex: none; white-space: nowrap; }
+  /* Wider than its window, on a phone: the side with more fades (editor.js moreTabs), and the tab beside the chosen one stays in sight. */
+  #editor-tabs { --from: 0px; --to: 0px; scroll-padding: 0 56px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--from), #000 calc(100% - var(--to)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--from), #000 calc(100% - var(--to)), transparent); }
+  #editor-tabs[data-more~="start"] { --from: 28px; } #editor-tabs[data-more~="end"] { --to: 28px; }
   #editor-tabs button:focus-visible { outline-offset: -2px; }                     /* inside: the row cuts what stands out of it */
   .ed-list > [data-app] { overflow: auto; min-height: 0; }
   .ed-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 34px; padding: 0 12px; color: var(--muted); }
@@ -1108,7 +1065,8 @@
   #settings-tabs::-webkit-scrollbar { display: none; }
   #settings-tabs button { flex: none; white-space: nowrap; }
   @media (max-width: 480px) { #settings-tabs { gap: 0; } #settings-tabs button { padding: 0 9px; } }
-  #editor-scout:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+  #editor-scout:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; overflow: visible; }
+  #editor-scout > .cm-app { display: contents; }     /* the filters and the results are the column's own */
   .scout-filters { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; color: var(--muted); font-size: 13px; }
   .scout-filters .pair { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .scout-filters input, .scout-filters select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
@@ -1166,7 +1124,6 @@
   .ed-grid input[data-band="good"] { color: var(--band-good); }
   .ed-grid input[data-band="high"] { color: var(--band-high); font-weight: 650; }
   .ed-grid input[data-band="none"] { color: var(--muted); }
-  #editor-clubs { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   #clubs-search, #managers-search { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }
   #clubs-results, #managers-results { display: flex; flex-direction: column; gap: 4px; }
   .fin table { width: 100%; border-collapse: collapse; } .fin td, .fin th { padding: 3px 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -1475,8 +1432,8 @@
   </dialog>
 
   <dialog id="review" aria-labelledby="review-title">
-    <h2 id="review-title" data-t>Season review</h2>
-    <div class="dlg-body" id="review-body"></div>
+    <h2 id="review-title"><span data-t>Season review</span><span id="review-badge"></span></h2>
+    <div class="dlg-body" id="review-body" data-app></div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="review-close" data-t>Close</button></div>
   </dialog>
 
@@ -1503,10 +1460,11 @@
     <div class="ed-body" hidden>
       <div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
         <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
-        <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
+        <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" data-screen="hub-scout" data-beside aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
         <button type="button" role="tab" id="editor-tab-planner" data-pane="planner" data-screen="hub-planner-tab" aria-selected="false" aria-controls="editor-planner" tabindex="-1" data-t>Planner</button>
-        <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
-        <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
+        <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" data-screen="hub-staff" data-beside aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
+        <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" data-screen="hub-clubs" data-beside aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
+        <button type="button" role="tab" id="editor-tab-progress" data-pane="progress" data-screen="hub-progress" aria-selected="false" aria-controls="editor-progress" tabindex="-1" data-t>Progress</button>
         <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
         <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
       <div class="ed-list">
@@ -1518,10 +1476,11 @@
           <select id="editor-club" hidden aria-label="Club" data-t-attr="aria-label"></select><span id="editor-league-badge"></span></div>
         <div id="editor-league-locked" class="small" hidden></div>
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
-        <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
+        <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" data-app hidden></div>
         <div id="editor-planner" role="tabpanel" aria-labelledby="editor-tab-planner" data-app hidden></div>
-        <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>
-        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div>
+        <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" data-app hidden></div>
+        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" data-app hidden></div>
+        <div id="editor-progress" role="tabpanel" aria-labelledby="editor-tab-progress" data-app hidden></div>
         <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div>
         <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>
       <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>

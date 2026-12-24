@@ -22,6 +22,9 @@ const site = await startDemoSite({ adminToken: TOKEN, admins: ['boss@example.com
 const { BASE, google } = site;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
+// Closes a context whose route fetches and then reads the answer: the page asks for files.json once more, late, for its kept
+// copy (loader.js), and a close between the two stopped the whole check ("Response has been disposed").
+const closeQuietly = async (c) => { await c.unrouteAll({ behavior: 'ignoreErrors' }); await c.close(); };
 const auth = { authorization: `Bearer ${TOKEN}` };
 const hook = async (e) => { const raw = JSON.stringify(e); return (await fetch(`${BASE}/api/coffee/webhook`, { method: 'POST', body: raw, headers: { 'x-signature-sha256': signCoffee(raw, 'video') } })).status; };
 
@@ -167,6 +170,26 @@ try {
   check('Overview: the browsers by version, small groups without their number', /Chrome, Edge119 and later/.test(versions) && /Safari on iPhone/.test(versions)
     && /Not known/.test(versions) && !/ [12] (·|[A-Z])/.test(versions), versions.slice(0, 500));
   await shot(a, 'overview-browsers');
+  // Overview: how the newest version does beside the ones before (stats.mjs byVersion), on a computer and a phone.
+  {
+    const live = Date.parse('2027-01-04T10:00:00Z');
+    await a.route('**/api/admin/stats', async (r) => { const res = await r.fetch(), j = await res.json(); await r.fulfill({ response: res, json: { ...j, byVersion: { before: { days: 7, visits: 1400, reports: 210 }, versions: [
+      { release: 'ba9876543210', game: '0.8.1', live, visits: 40, games: 34, reports: 9, stops: 3, people: 31 }, { release: '0123456789ab', game: '0.8.1', live: live - 86400e3, visits: 180, games: 170, reports: 25, stops: 11, people: 120 }] } } }); });
+    for (const [size, width] of [['a computer', 1280], ['a phone', 390]]) {
+      await a.setViewportSize({ width, height: 900 });
+      await a.reload();
+      await a.waitForSelector('#by-version', { timeout: 10000 }).catch(() => {});
+      const got = await a.evaluate(() => { const p = document.getElementById('by-version'), cells = (q) => [...(p?.querySelectorAll(`${q} td`) ?? [])].slice(1).map((x) => x.textContent.trim()).join('|');
+        return { newest: cells('[data-newest]'), before: cells('[data-before]'), note: p?.querySelector('p')?.textContent ?? '', wide: document.documentElement.scrollWidth > innerWidth }; });
+      check(`Overview on ${size}: the newest version, per 100 visits, beside the week before; few visits are said to be few`,
+        got.newest === '40|85%|9|22.5|3|7.5|31' && got.before === '1,400|–|210|15|–|–|–' && /Only 40 visits so far/.test(got.note) && !got.wide, JSON.stringify(got));
+      await shot(a, `overview-versions-${width}`);
+    }
+    await a.unroute('**/api/admin/stats');
+    await a.setViewportSize({ width: 1280, height: 900 });
+    await a.reload();
+    await a.waitForSelector('#view-overview .cards');
+  }
   // Error reports: the developer's answer to a report (web/README.md, "Answers to reports"). A report with no id can't
   // be answered.
   {
@@ -223,8 +246,16 @@ try {
     await file(71, 'g:7100002'); await file(70.5, 'g:7100001', { note: 'of someone else', sent: true });
     const asked = [];
     p.on('request', (r) => { if (/person-reports/.test(r.url())) asked.push(r.url()); });
+    // No row in 30 s, twice in CI (23 December 2026): the test site had lost its admins in a merge (review C340), and the log did not
+    // say so. So: what the server answered, and what the page shows.
+    const answered = [];
+    p.on('response', (r) => { if (/\/(admin|api\/admin\/)/.test(new URL(r.url()).pathname)) answered.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+    p.on('requestfailed', (r) => answered.push(`${r.failure()?.errorText} ${new URL(r.url()).pathname}`));
     await p.goto(`${BASE}/admin#people`);
-    await p.waitForSelector('#people tr.person');
+    await p.waitForSelector('#people tr.person').catch(async (e) => {
+      console.log(`FAIL All reports: no row of People. Answers: ${answered.join(', ') || 'none'}. The page: ${(await p.evaluate(() => `${document.visibilityState}, ${location.hash}, ${document.body.innerText}`)).replace(/\s+/g, ' ').slice(0, 500)}`);
+      throw e;
+    });
     await p.locator('#people tr.person', { hasText: 'free@example.com' }).click();
     await p.locator('#people [data-all-reports="g:7100002"]').click();
     await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });
@@ -913,21 +944,21 @@ try {
       /^Bosman Edition 0\.8\.1$/.test(mainText.replace(/^.*?(Bosman Edition)/, '$1')) && /Bosman Edition 0\.8\.1/.test(mainText), mainText);
     check('the main site: no Beta in the bar', !(await v.beta()) && await v.pg.locator('#beta').count() <= 1);
     await shot(v.pg, 'release-help');
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page((j) => ({ ...j, game: '0.9.0' }));
     check('Help follows files.json: another release, its number', /Bosman Edition 0\.9\.0/.test(await v.help()));
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page((j) => ({ ...j, game: null }));
     check('no release known: Help says nothing of it', (await v.help()) === '' && await v.pg.locator('#help-version').isHidden());
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page((j) => ({ ...j, channel: 'preview', game: '0.9.0' }));
     check('the preview site: Beta in the bar', await v.beta(), await v.pg.textContent('#bar'));
     check('the preview site: Help names its release', /Bosman Edition 0\.9\.0/.test(await v.help()));
     await shot(v.pg, 'release-beta');
-    await v.c.close();
+    await closeQuietly(v.c);
     v = await page(() => ({ error: 'the preview is for Club Legends', preview: true, for: 'legends', signedIn: false, main: 'https://cm0102.app' }), { status: 403 });
     check('the preview site\'s box for a player it is not for: Beta in the bar too', await v.beta());
-    await v.c.close();
+    await closeQuietly(v.c);
   }
 
   // ---- Replay the start (the owner's beta): on the preview, for an admin only, Help replays the first start as a
@@ -966,7 +997,7 @@ try {
     for (const [what, opts] of [['the main site, an admin', { admin: true, preview: false }], ['the preview, not an admin', { admin: false, preview: true }]]) {
       const r = await replayPage(opts);
       check(`replay the start: none on ${what}`, !(await r.control()) && await r.pg.locator('#replay-returning').isHidden());
-      await r.c.close();
+      await closeQuietly(r.c);
     }
     const r = await replayPage({ admin: true, preview: true });
     check('replay the start: the preview, an admin: in Help, with both ways', await r.control()
@@ -1004,7 +1035,7 @@ try {
     await r.pg.waitForTimeout(1500);
     check('replay the start: one visit only; the next is as usual (no panel: the account saw the latest)',
       !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
-    await r.c.close();
+    await closeQuietly(r.c);
   }
 
   // ---- Answers by email, at the end: its reports stay in the list. ----

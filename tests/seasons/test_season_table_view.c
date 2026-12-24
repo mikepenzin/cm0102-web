@@ -1,7 +1,7 @@
 /* A look at the Home or Away table (src/recomp_rt/win/season_table_view.c), on a small league in memory. The checks:
  * - after the build of a table screen that sorted for a view, the rows are as before it, whole rows, and the view is overall;
  *   with a head-to-head rule too, whose sort writes over the places;
- * - the base game, the overall view and a table that the build replaced stay as they are.
+ * - the overall view and a table that the build replaced stay as they are; with changing rules off all is the same.
  * - a loaded league or group: the save has the rows in the view's order and not the view (+0xad 0). They go back; rows that
  *   are in order are not written, nor a league whose places no sort has written.
  * - a league with a head-to-head rule: the sort of a view writes the head-to-head ranks (n down to 1) over the places, so the
@@ -34,7 +34,7 @@ static int failures;
 #define N 10
 
 static int season_game = 1;
-int season_game_changes(void) { return season_game; }
+int season_game_changes(void) { return season_game; }          /* nothing here may ask it */
 
 static int sorts;
 uint32_t rt_callback(uint32_t fn, int nargs, const uint32_t *args)      /* the game's own overall sort 0x6827d0 (0) */
@@ -162,14 +162,18 @@ int main(void)
     g_mem[LEAGUE + 0xc5] = 6;
     CHECK(!season_table_view_loaded_group(LEAGUE) && sorts == 1, "a split league is sorted by its ranks");
 
+    /* The same with changing rules off (no season game): a look changes no game. */
     season_game = 0;
+    for (int view = 0; view <= 2; view++)
+        for (int ranks = 0; ranks < 2; ranks++) {
+            screen(view, ranks);
+            CHECK(view ? in_order(g_mem + TABLE) : same_as_view(), "rules off, view %d, ranks %d: the rows after the screen", view, ranks);
+            CHECK(rd32(g_mem, LEAGUE + 0xad) == 0, "rules off: view %d stays", view);
+        }
     make(0);
-    CHECK(!season_table_view_loaded(LEAGUE) && same_as_view(), "the base game changes at a load");
-    league_order();
-    season_table_view_before(LEAGUE);
-    make(2);
-    season_table_view_after();
-    CHECK(same_as_view() && rd32(g_mem, LEAGUE + 0xad) == 2, "the base game changes");
+    CHECK(season_table_view_loaded(LEAGUE) == 1 && in_order(g_mem + TABLE), "rules off: a loaded league keeps the view of the save");
+    make(0);
+    CHECK(season_table_view_loaded_group(LEAGUE) == 1 && in_order(g_mem + TABLE), "rules off: a loaded group keeps the view");
 
     if (failures) return fprintf(stderr, "season_table_view: %d failures\n", failures), 1;
     printf("season_table_view: ok\n");

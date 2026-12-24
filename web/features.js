@@ -25,7 +25,7 @@ export const FEATURES = [
     line: 'The Scout puts first the players who cost least for their ability.' },     // Squad Hub, Scout: Sort by, Value for money, and Value up to (scout.js scoutPrices)
   { key: 'scout-export', name: 'Scout: export to a spreadsheet',
     title: 'Export to a spreadsheet', where: 'squad-hub',
-    line: "The Scout's list as a file for Excel and other spreadsheets." },     // Squad Hub, Scout: the button over the rows (editor.js exportShown, scout.js sheetFile)
+    line: "The Scout's list as a file for Excel and other spreadsheets." },     // Squad Hub, Scout: the button over the rows (app/src/hub/hub-scout.ts, scout.js sheetFile)
   { key: 'manager-attributes', name: 'Manager attributes',
     title: 'Manager attributes', where: 'squad-hub',
     line: "Change any manager's or coach's attributes, on the Staff tab." }, // Squad Hub, Managers tab: any manager's or coach's attributes, changed
@@ -56,6 +56,9 @@ export const FEATURES = [
   { key: 'career-diary', name: 'Career diary',
     title: 'Careers', where: 'careers',
     line: 'Every career you play here, kept also when its save is gone.' },   // Saved games, the tab Careers (web/app/src/careers/, diarybook.js)
+  { key: 'squad-progress', name: 'Progress between saves',
+    title: 'Progress', where: 'squad-hub',
+    line: 'Who grew and who faded between two saves of your career, and who came and went.' },   // Squad Hub of a saved game, the tab Progress (web/app/src/hub/hub-progress.ts, squadbook.js)
   { key: 'plain-pc-download', name: 'Download for the PC game (without the Bosman Edition)',
     title: 'Download for the PC game', where: 'saves',
     line: 'A copy of a save that the PC game without the Bosman Edition loads with its fixtures and results.' },   // Saved games, a save's ⋯ menu: the copy for CM 01/02 3.9.68 (pcsave.js)

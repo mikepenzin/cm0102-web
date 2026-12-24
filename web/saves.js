@@ -13,6 +13,7 @@ import { sortUpload } from './upload.js';
 import { TACTICS_DIR, listTactics, tacticName } from './tactics.js';
 import { KINDS, listUserFiles, userFileName } from './userfiles.js';
 import { isAway } from './vault.js';
+import { pageRemoved, pageWrites } from './midsave.js';
 import { plainName, plainSave } from './pcsave.js';
 
 export const SAVE_DIR = '/user';
@@ -265,7 +266,7 @@ export function removeOrphanCopies(FS, { inCloud = () => false, log = () => {}, 
   for (const f of backups) {
     const owner = ownerOfCopy(f.name);
     if (!owner || (!all && (here.has(owner.toLowerCase()) || inCloud(owner, f)))) continue;
-    try { FS.unlink(f.path); n++; bytes += f.size; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); }
+    try { FS.unlink(f.path); pageRemoved(f.path); n++; bytes += f.size; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); }
   }
   return { n, bytes };
 }
@@ -280,16 +281,23 @@ export const isWorkFile = (path) => /\.tmp$/i.test(path);
 // them and removes the ones an earlier page stored; a read from IndexedDB does not bring them back. The rest is
 // IDBFS.syncfs as Emscripten has it (getLocalSet, getRemoteSet, reconcile). An IDBFS without those parts is left as it
 // is. Returns true when the sync was changed.
-// skip(path): more paths to leave out (the vault's files, vault.js); called at each sync.
-export function skipWorkFiles(IDBFS, skip = () => false) {
+// skip(path): more paths to leave out (the vault's files, vault.js); called at each sync. holds(path, here): a sync to
+// IndexedDB keeps what is stored of this path (midsave.js); here: the folder has the file.
+export function skipWorkFiles(IDBFS, skip = () => false, holds = () => false) {
   if (!IDBFS || typeof IDBFS.getLocalSet !== 'function' || typeof IDBFS.getRemoteSet !== 'function'
     || typeof IDBFS.reconcile !== 'function') return false;
   const drop = (set) => { for (const path of Object.keys(set.entries)) if (isWorkFile(path) || skip(path)) delete set.entries[path]; };
   IDBFS.syncfs = (mount, populate, callback) => {
-    IDBFS.getLocalSet(mount, (err, local) => {
+    // The stored files first, for that takes time: the folder is then listed, compared and read in one go, so no save of
+    // the game begins or ends between its list and the write.
+    IDBFS.getRemoteSet(mount, (err, remote) => {
       if (err) return callback(err);
-      IDBFS.getRemoteSet(mount, (err2, remote) => {
+      IDBFS.getLocalSet(mount, (err2, local) => {
         if (err2) return callback(err2);
+        if (!populate) {
+          const both = new Set([...Object.keys(local.entries), ...Object.keys(remote.entries)]);
+          for (const path of both) if (holds(path, path in local.entries)) { delete local.entries[path]; delete remote.entries[path]; }
+        }
         drop(local);                    // never stored, never removed here
         if (populate) drop(remote);     // not read back; a sync to IndexedDB removes them there (not in the local set)
         IDBFS.reconcile(populate ? remote : local, populate ? local : remote, callback);
@@ -356,7 +364,8 @@ export async function storeSaveProblem(FS, name, blob, { mtime = Date.now(), own
     }
   } else {
     onWay('into the user folder, in memory (no vault)');
-    FS.writeFile(path, new Uint8Array(await blob.arrayBuffer()), { canOwn: true });   // the file system takes the array, no copy
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    pageWrites(path, () => FS.writeFile(path, bytes, { canOwn: true }));              // the file system takes the array, no copy
     try { FS.utime(path, mtime, mtime); } catch { /* an older file system: the time of the copy */ }
   }
   return null;
@@ -404,7 +413,8 @@ export async function storeSaveStream(FS, name, stream, { mtime = Date.now() } =
 // name all the while.
 export async function copyFile(FS, from, to) {
   if (vaultRef?.active && await vaultRef.copy(from, to)) return;
-  FS.writeFile(to, await readBytes(FS, from));
+  const bytes = await readBytes(FS, from);
+  pageWrites(to, () => FS.writeFile(to, bytes));
 }
 
 // The name an uploaded file gets in the save folder, or null when it is not a .sav file.
@@ -481,6 +491,7 @@ export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
 // A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
 export async function dropSave(FS, path) {
   FS.unlink(path);
+  pageRemoved(path);
   vaultRef?.dropped?.(path);
   if (vaultRef?.active) await vaultRef.persist().catch(() => {});
 }
@@ -813,7 +824,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const old = shown.backups, bytes = old.reduce((a, f) => a + f.size, 0);
       if (!confirm(tx({ key: 'Remove all {n} older copies ({size})? The saves themselves stay. This cannot be undone.', vars: { n: old.length, size: size(bytes) } }))) return;
       let gone = 0;
-      for (const f of old) { try { FS.unlink(f.path); gone++; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); } }
+      for (const f of old) { try { FS.unlink(f.path); pageRemoved(f.path); gone++; } catch (err) { log(`page: ${f.path} was not removed: ${err.message}`); } }
       sync();
       say({ key: 'Removed {n} older copies: {size} free again.', vars: { n: gone, size: size(bytes) } });
       log(`page: removed ${gone} older copies (${size(bytes)})`);
@@ -950,8 +961,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         if (inCloud) await cloud().remove(x.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         else if (others) await cloud().forgetReplaced(x.name);            // only here: another device's save under that name stays in the cloud (review C428)
         FS.unlink(x.path);
+        pageRemoved(x.path);
         vaultRef?.dropped?.(x.path);                           // it goes, whatever the game is doing (vault.js)
-        for (const c of copies) { try { FS.unlink(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
+        for (const c of copies) { try { FS.unlink(c.path); pageRemoved(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
         log(`page: deleted the ${backup ? 'older copy' : 'save'} ${x.name}`);
       };
       let now = f;

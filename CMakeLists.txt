@@ -654,6 +654,7 @@ if(NOT WIN32)
     add_test(NAME smoke_match_steps COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/match_steps_test.py")
     add_test(NAME season_future_history_check COMMAND python3 -I
         "${CMAKE_SOURCE_DIR}/tests/seasons/future/history_check_test.py")
+    add_test(NAME season_club_names_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_club_names.py" --check)
     add_test(NAME season_clubs_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_clubs.py" --check)
     # 0.8.0 H6a: the top-division lists of the clubs table against tests/reference, and a list for each start that
     # the season database gets wrong.
@@ -753,6 +754,15 @@ if(NOT WIN32)
         src/recomp_rt/win/season_uefa_league_draw.c)
     target_include_directories(season_uefa_league_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_uefa_league COMMAND season_uefa_league_test)
+    # The fate text of a group in a cup that takes Comp's own text (F151).
+    add_executable(news_text_test tests/seasons/test_news_text.c src/recomp_rt/win/news_text.c
+        tests/recomp/heap_top_stub.c)
+    target_include_directories(news_text_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME news_text COMMAND news_text_test)
+    add_executable(round_name_news_test tests/seasons/test_round_name_news.c
+        src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
+    target_include_directories(round_name_news_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME round_name_news COMMAND round_name_news_test)
     # Country protection in the UEFA qualifying and play-off rounds (0.7.4 slice 33, issue 68).
     add_executable(season_uefa_protect_test tests/seasons/test_season_uefa_protect.c
         src/recomp_rt/win/season_uefa_protect.c)
@@ -881,7 +891,8 @@ if(NOT WIN32)
     target_include_directories(game_marks_test PRIVATE src/recomp_rt/win)
     add_test(NAME game_marks COMMAND game_marks_test)
     # The club moves leave no class and no cup short (ire_prm..cpp 82, bel_third..cpp 758, por_cup..cpp 74).
-    add_executable(season_clubs_short_test tests/seasons/test_season_clubs_short.c src/recomp_rt/win/season_clubs.c)
+    add_executable(season_clubs_short_test tests/seasons/test_season_clubs_short.c src/recomp_rt/win/season_clubs.c
+        src/recomp_rt/win/season_club_names_table.c)
     target_include_directories(season_clubs_short_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_clubs_short COMMAND season_clubs_short_test)
     # The whole season part of a save (0.6.1 items 4 and 10): its write keeps inside its size.

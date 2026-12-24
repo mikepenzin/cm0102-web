@@ -26,7 +26,7 @@ async function screen({ prepare = (_: FakePage) => {}, managers = async (): Prom
 }
 
 describe('the Squad planner', () => {
-  afterEach(() => setLanguage('en'));
+  beforeEach(() => setLanguage('en', { keep: false }));
 
   it('shows the squad and says which player was pressed', async () => {
     const { el, opened } = await screen();

@@ -7,8 +7,8 @@
 // contents never stand under another file's name.
 //
 // on(fn) tells what changed: 'file' (another one is opened or none, or its reading ended), 'changes' (their number, or a
-// value written), 'managers' (the one chosen, his Short List, his scouts' requests) and 'said' (the line). It gives back the
-// call that ends it.
+// value written), 'managers' (the one chosen, his name, his Short List, his scouts' requests), 'players' (one was written: the Scout has
+// him anew), 'player' (whose form shows) and 'said' (the line). It gives back the call that ends it.
 import { SaveGame, clubNationName, nonPlayers } from './savedit.js';
 import { DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
 import { copyFile, listSaves, readBlob, readBytes, storeSave } from './saves.js';
@@ -26,7 +26,7 @@ export const playerName = (x) => (x.name === '(no name)' ? t('(no name)') : x.na
 const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
 
 // FS, dir, sync, log, gameData: the user folder and the game's own data. onActivity(state): what Squad Hub is at, for the
-// page's log of a visit. onSetChange(name, 'saved'): a data set was written. onShowPlayer(row).
+// page's log of a visit. onSetChange(name, 'saved'): a data set was written. onShowPlayer(row, { beside }).
 export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActivity = () => {}, isRunning = () => false, onSetChange = () => {},
   onShowPlayer = () => {}, storage = (() => { try { return localStorage; } catch { return null; } })() }) {
   const SETS = `${dir}/Databases`;
@@ -39,6 +39,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
   let clubs = null, nations = null;                              // a data set's, for its players' form
   let lists, manager = null, reading = null;                     // lists: undefined until read, null when the save has none
   let index = null, indexing = null, more = null;
+  let shown = null;                                              // the row of the player whose form shows
 
   function begin(kind_, name_) {
     kind = kind_; name = name_; model = null; opening++;
@@ -46,7 +47,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     edited = new Set(); since = null; backedUp = false; count = 0;
     clubs = nations = null;
     lists = kind === 'save' ? undefined : null; manager = null; reading = null;
-    index = null; indexing = null; more = null;
+    index = null; indexing = null; more = null; shown = null;
     tell('file');
     return opening;
   }
@@ -296,7 +297,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     });
   }
   // A player's row was written: the Scout reads him again, not the whole save.
-  function playerWritten(row) { if (index) scoutUpdate(index, model, row); }
+  function playerWritten(row) { if (index) { scoutUpdate(index, model, row); tell('players'); } }
 
   // The members the player's and staff's forms need beyond the list's tables, read once (SaveGame.loadMore). now: read
   // already, or a file without them. A save whose tables do not come counts as read: the forms go without. true: they are there.
@@ -351,13 +352,18 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     readLists, get lists() { return lists ?? null; }, get listsRead() { return lists !== undefined; }, manager: () => manager, setManager, managerName,
     // The save's human managers: [{ id, name, club }], club its id or null.
     async managers() { const l = await readLists(); return l ? l.managers.map((x) => ({ id: x.id, name: x.name, club: l.clubOf(x.id) })) : []; },
+    // A human manager has another name (savedit.js writeManagerName): the lists of managers here follow.
+    managerRenamed(id, name) { const m = lists?.managers.find((x) => x.id === id); if (m) { m.name = name; tell('managers'); } },
     listed, toggleListed, asked, canAsk, toggleAsked,
 
     players, get index() { return index; }, playerWritten, more: readMore, get hasMore() { return kind !== 'save' || !model || Boolean(more?.now); },
     personLabel, clubLabel, offers,
 
-    // Goes to the tab Players with that player's form.
-    showPlayer: (row) => onShowPlayer(row),
+    // Goes to the tab Players with that player's form. beside: his form in the panel beside the list of the tab shown.
+    showPlayer: (row, { beside = false } = {}) => onShowPlayer(row, { beside }),
+    // The player whose form shows, null for none; editor.js, which draws the form, says so.
+    player: () => shown,
+    playerShown(row) { if (shown === row) return; shown = row; tell('player'); },
 
     // The other saves of this browser and the older copies, the newest first in each: [{ name, path, size, mtime, older }].
     saves() {

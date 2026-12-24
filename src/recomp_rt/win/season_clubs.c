@@ -179,6 +179,7 @@ typedef struct {
     uint32_t at, nation, db_div, div;
     int id, national;
     int kept;                       /* 1 when a list keeps it in its division */
+    int renamed;                    /* 1 for a listed club found by its name of another season (by_other_season) */
 } Club;
 
 /* The clubs of the moves that run (items 121, 122: season_esp_barred reads the planned division of a club). */
@@ -560,6 +561,35 @@ static int by_exception(const Club *club, int count, uint32_t nation, const char
         if (hits == 1) return hit;
     }
     return -1;
+}
+
+/* The club that a row of season_club_names gives to a listed club that no other rule finds, or finds by a like name: the
+ * one club of the nation with one of the row's names that no list row of the season has (used), else -1. "Zenith St. Petersburg" of the 2004
+ * list is "Zenit St. Petersburg" in the data from September 2008. */
+static int by_other_season(const Club *club, int count, uint32_t nation, const ClubRow *row, const char *used)
+{
+    size_t word = strcspn(row->division, " ");
+    int hits = 0, hit = -1;
+    for (int x = 0; x < season_club_names_count; x++) {
+        const SeasonClubNames *s = &season_club_names[x];
+        if (strlen(s->word) != word || strncmp(s->word, row->division, word) || strcmp(s->real, row->real)) continue;
+        for (int i = 0; i < count; i++) {
+            if (club[i].national || club[i].nation != nation || used[i]) continue;
+            const char *have = win_str(club[i].at + CLUB_NAME);
+            size_t n = strnlen(have, 52);
+            for (const char *p = s->names;; p++) {
+                size_t m = strcspn(p, "\t");
+                if (n && n == m && !strncmp(p, have, n)) {
+                    hits++, hit = i;
+                    break;
+                }
+                p += m;
+                if (!*p) break;
+            }
+        }
+        break;
+    }
+    return hits == 1 ? hit : -1;
 }
 
 /* 1 when the two lists of words (space between) have a word in common. */
@@ -950,6 +980,14 @@ static void move_clubs(int season)
 
     /* The lists: find each club and mark the target divisions. by_list holds the club index or -1. */
     int unknown_division = 0, unmatched = 0, by_plain = 0;
+    char *named = calloc((size_t)count, 1);             /* the clubs that a row of the season names as the data does */
+    for (int r = first; named && r <= last; r++) {
+        if (rows[r].season != season_clubs_list_season(rows[r].division, season)) continue;
+        int t = find_division(div, ncomps, rows[r].division);
+        for (int i = 0; i < count && t >= 0; i++)
+            if (!club[i].national && club[i].nation == div[t].nation && same_name(club[i].at + CLUB_NAME, rows[r].club))
+                named[i] = 1;
+    }
     for (int r = first; r <= last; r++) {
         by_list[r - first] = -1;
         to_div[r - first] = -1;
@@ -976,6 +1014,7 @@ static void move_clubs(int season)
         for (int i = 0; i < count && k < 0; i++)
             if (!club[i].national && club[i].nation == div[t].nation && same_name(club[i].at + CLUB_NAME, rows[r].club))
                 k = i;
+        int exact = k >= 0;                 /* 0: the rules by like names come now, by_exception to the initials */
         if (k < 0) {
             /* 0.7.4 slice j1: an exception row with a short name, before the plain form: "Santa Cruz Futebol Clube" of the
              * 2018 list is "Santa Cruz Futebol Clube (PE)", and the plain form finds "Futebol Clube Santa Cruz" (RS). */
@@ -1046,6 +1085,20 @@ static void move_clubs(int season)
                                  club[k].id);
             }
         }
+        /* C440: a like name can be another club's, when the club itself is there under a name of season_club_names:
+         * "Feyenoord" of the 2006 list is "Feyenoord Rotterdam", and the plain form finds "SC Feyenoord" in the data of
+         * 2019 to 2022. The table's club counts, when no row of the season has its name. */
+        if (!exact && k >= 0 && named) {
+            int own = by_other_season(club, count, div[t].nation, &rows[r], named);
+            if (own >= 0 && own != k) {
+                if (log) fprintf(stderr, "recomp: club moves: not the like name: %d/%02d\t%s\t%s\t%s (%d), not %s (%d)\n",
+                                 season, (season + 1) % 100, rows[r].division, rows[r].real,
+                                 win_str(club[own].at + CLUB_NAME), club[own].id, win_str(club[k].at + CLUB_NAME),
+                                 club[k].id);
+                k = own;
+                club[k].renamed = 1;
+            }
+        }
         if (k < 0) {
             /* Open item 123b: the exception rows (NAME_EXCEPTIONS), when one club of the nation has the other name. */
             k = by_exception(club, count, div[t].nation, rows[r].club, 0);
@@ -1071,7 +1124,25 @@ static void move_clubs(int season)
                         same_name(club[i].at + CLUB_NAME, rows[j].club))
                         k = i, by_plain++;
             }
-        if (k < 0) {
+        if (k >= 0) div[t].found++, by_list[r - first] = k;
+    }
+    /* A listed club that no rule above finds, by its names in the lists of the other seasons and in the reviewed name
+     * tables (season_club_names), when no row of the season has the club. */
+    char *placed = calloc((size_t)count, 1);
+    for (int r = first; placed && r <= last; r++)
+        if (by_list[r - first] >= 0) placed[by_list[r - first]] = 1;
+    for (int r = first; r <= last; r++) {
+        int t = to_div[r - first], k = by_list[r - first];
+        if (t < 0 || k >= 0) continue;
+        if (placed) k = by_other_season(club, count, div[t].nation, &rows[r], placed);
+        if (k >= 0) {
+            placed[k] = 1;
+            club[k].renamed = 1;
+            by_plain++;
+            if (log) fprintf(stderr, "recomp: club moves: by another season: %d/%02d\t%s\t%s\t%s (%d)\n", season,
+                             (season + 1) % 100, rows[r].division, rows[r].real, win_str(club[k].at + CLUB_NAME),
+                             club[k].id);
+        } else {
             unmatched++;
             div[t].missing++;
             if (season_clubs_reserve_name(rows[r].real) || season_clubs_reserve_name(rows[r].club))
@@ -1092,13 +1163,17 @@ static void move_clubs(int season)
         div[t].found++;
         by_list[r - first] = k;
     }
+    free(placed);
+    free(named);
     /* Keep: in each target, the listed clubs that the database has there first, then the others, up to the
-     * count of the division. A club in two lists keeps the first. */
-    for (int pass = 0; pass < 2; pass++)
+     * count of the division. A club in two lists keeps the first. The clubs of by_other_season come last, in
+     * the same order: with more listed clubs than places they put out no club that the list finds by its own name, and
+     * none that the database has there (C442). */
+    for (int pass = 0; pass < 4; pass++)
         for (int r = first; r <= last; r++) {
             int k = by_list[r - first], t = to_div[r - first];
             if (k < 0 || t < 0 || club[k].kept) continue;
-            if ((pass == 0) != (club[k].db_div == div[t].at)) continue;
+            if (pass != 2 * club[k].renamed + (club[k].db_div != div[t].at)) continue;
             if (div[t].kept >= div[t].want) continue;
             club[k].kept = 1;
             club[k].div = div[t].at;

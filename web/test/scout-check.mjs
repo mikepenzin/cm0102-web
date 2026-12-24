@@ -1,5 +1,5 @@
 // The browser check of the Scout (scout.js, editor.js; web/README.md, "The Scout"): a saved game of ten players in
-// the Editor, its Scout tab for a free player (3 rows, the rest held back and not in the page, the invitation), a
+// the Editor, its Scout tab (web/app/src/hub/hub-scout.ts) for a free player (3 rows, the rest held back and not in the page, the invitation), a
 // filter, a result opened (and Back on a phone), a member (every row, offline too), signed out (Sign in), and no
 // Scout tab on a data set. /api/me is played by Playwright routes.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/scout-check.mjs [screenshot folder]
@@ -38,7 +38,7 @@ for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(
 copyFileSync(join(HERE, 'fake-emscripten.js'), join(build, 'cm0102_recomp.js'));
 writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
 writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
-const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv') });
+const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), appDir: join(HERE, '../app/dist-check') });     // the Angular tabs: node web/build-app.mjs --check
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 
@@ -97,6 +97,8 @@ async function scoutWhileOpening(ctx, me) {
   return p;
 }
 const scoutTab = async (p) => { await p.click('#editor-tabs [data-pane="scout"]'); await p.waitForSelector('#scout-results .ed-row'); };
+// Pressed, and drawn so: an Angular tab draws a moment after the press.
+const press = async (b, on) => { await b.click(); await b.and(b.page().locator(`[aria-pressed="${on}"]`)).waitFor({ timeout: 5000 }).catch(() => {}); };
 const rowNames = (p) => p.$$eval('#scout-results .ed-row b', (b) => b.map((x) => x.textContent));
 const pageHtml = (p) => p.evaluate(() => document.documentElement.outerHTML);
 
@@ -104,7 +106,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.free);
-    check('a saved game in the Editor: tabs Players, Scout, Planner, Managers and Clubs', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,planner,managers,clubs');
+    check('a saved game in the Editor: tabs Players, Scout, Planner, Managers, Clubs and Progress', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,planner,managers,clubs,progress');
     await scoutTab(p);
     const shown = await rowNames(p), html = await pageHtml(p);
     check('free: the first 3 by potential, in full', shown.join() === NAMES.slice(0, 3).join(), shown.join());
@@ -217,6 +219,27 @@ try {
       && (await p.inputValue('#scout-filters [data-min="0"]')) === String(MIN) && await p.isVisible('#scout-results'));
     await ctx.close();
   }
+  // A list keeps its place after another tab (code review C345): the list itself scrolls on a computer, the Scout's whole tab on a phone.
+  const twelve = await fakeSaveGame(undefined, { managers: Array.from({ length: 12 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) });
+  for (const [where, what, tab, sel, row, bytes] of [['Scout, another tab and back, on a computer', { viewport: { width: 1280, height: 420 } }, 'scout', '#scout-results', '#scout-results .ed-row', saveBytes],
+    ['Scout, another tab and back, on a phone', devices['iPhone 13'], 'scout', '#editor-scout', '#scout-results .ed-row', saveBytes],
+    ['Staff, another tab and back', { viewport: { width: 1280, height: 420 } }, 'managers', '#editor-managers', '#managers-results .ed-row', twelve]]) {
+    const ctx = await browser.newContext(what);
+    const p = await editorOn(ctx, ME.member, bytes);
+    const down = () => p.$eval(sel, (el) => Math.round(el.scrollTop));
+    await p.click(`#editor-tab-${tab}`);
+    await p.waitForSelector(row);
+    await p.$eval(sel, (el) => { el.scrollTop = 60; });
+    const was = await down();
+    await p.waitForTimeout(100);
+    await p.click('#editor-tab-planner');
+    await p.waitForSelector('#editor-planner .cm-app');
+    await p.click(`#editor-tab-${tab}`);
+    await p.waitForSelector(row);
+    await p.waitForTimeout(100);
+    check(`${where}: the list is where it was`, was > 20 && await down() === was, `${was}, ${await down()}`);
+    await ctx.close();
+  }
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     let p = await editorOn(ctx, ME.member);
@@ -261,14 +284,14 @@ try {
     const options = await p.$$eval('#scout-filters [data-sl-manager] option', (o) => o.map((x) => x.textContent));
     check('two managers: "Shortlist for" names them both', options.join() === 'Klaus Kastelmann,Mike Penzin', options.join());
     const star = (i) => p.locator('#scout-results .scout-item').nth(i).locator('.sl-star');
-    await star(0).click();
+    await press(star(0), true);
     check('a star puts the player on Klaus\'s shortlist, a change to save', await star(0).getAttribute('aria-pressed') === 'true'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')), `${await star(0).getAttribute('aria-pressed')} ${await p.textContent('#editor-save')}`);
     await p.selectOption('#scout-filters [data-sl-manager]', { label: 'Mike Penzin' });
     await p.waitForTimeout(300);
     check('Mike\'s shortlist is his own: the star is off', await star(0).getAttribute('aria-pressed') === 'false');
-    await star(1).click();
-    await star(1).click();
+    await press(star(1), true);
+    await press(star(1), false);
     check('a second click takes him off again: no change left for Mike', await star(1).getAttribute('aria-pressed') === 'false'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     // The player's panel says it too.
@@ -363,7 +386,7 @@ try {
     await ctx.close();
   }
 
-  // ---- Clubs (savedit.js clubFinances): a club's finances, a member's ----
+  // ---- Clubs (web/app/src/hub/hub-clubs.ts, savedit.js clubFinances): a club's finances, a member's ----
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.member);
@@ -405,6 +428,7 @@ try {
     await p.fill('#editor-form [data-cf="capacity"]', '70000');
     await p.locator('#editor-form [data-cf="capacity"]').dispatchEvent('change');
     await p.fill('#editor-form [data-pick="rivals:0"]', 'ital');
+    await p.waitForSelector('#club-picks option', { state: 'attached', timeout: 10000 }).catch(() => {});
     check('Clubs: a rival\'s box offers the clubs that match', (await p.$$eval('#club-picks option', (o) => o.map((x) => x.value))).join() === 'Italy (Italy)',
       await p.$$eval('#club-picks option', (o) => o.map((x) => x.value).join()));
     await p.fill('#editor-form [data-pick="rivals:0"]', 'Italy (Italy)');
@@ -421,6 +445,66 @@ try {
     check('Clubs: saved, the file has the new balance, reputation, match day, kit, rival and capacity', clubFinances(saved, 0)?.balance === 90000000
       && j?.reputation === 9900 && j.matchDay === 3 && j.kit.awayBack === 0 && j.rivals[0] === 1 && j.stadium.capacity === 70000,
       JSON.stringify([clubFinances(saved, 0)?.balance, j?.reputation, j?.matchDay, j?.kit, j?.rivals, j?.stadium?.capacity]));
+    // Typed by keys, one box after another: what is typed replaces what a box had, also in a box that got the focus before the
+    // change of the one before it was drawn (review C341: it was added to the old amount).
+    const cf = (k) => `#editor-form [data-cf="${k}"]`, reads = (k) => p.inputValue(cf(k));
+    await p.waitForTimeout(300);
+    for (const pause of [0, 300]) {
+      await p.click(cf('balance'));
+      await p.keyboard.type('5000000');
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('80000');
+      await p.click(cf('balance'));
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('7000000');
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('8000000');
+      await p.click(cf('wageLimit'));
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('90000');
+      await p.click(cf('reputation'), { clickCount: 3 });
+      await p.keyboard.type('4321');
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(pause);
+      await p.keyboard.type('5000');
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(300);
+      check(`Clubs: typed by keys, box after box, ${pause} ms between: each has what was typed`, [await reads('balance'), await reads('wageLimit'), await reads('reputation')].join() === '8,000,000,90,000,5000'
+        && (await p.textContent('#editor-form [data-fin="balance"]')).trim() === '8,000,000', [await reads('balance'), await reads('wageLimit'), await reads('reputation')].join(' | '));
+    }
+    // An amount, Enter and a click into the same box: what is typed then replaces it too (C341, by mouse).
+    await p.click(cf('balance'));
+    await p.keyboard.type('7000000');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(300);
+    await p.click(cf('balance'));
+    await p.keyboard.type('8100000');
+    await p.keyboard.press('Tab');
+    await p.waitForTimeout(300);
+    check('Clubs: an amount, Enter, a click into the box, another amount: that one', await reads('balance') === '8,100,000', await reads('balance'));
+    // Another club chosen while a box has the focus (Safari and a screen reader can leave it there): the number typed is never the
+    // next one's (C346).
+    const found = await p.inputValue('#clubs-search');
+    await p.fill('#clubs-search', 't');
+    await p.waitForFunction(() => document.querySelectorAll('#clubs-results [data-club]').length > 1);
+    const [first, second] = await p.$$eval('#clubs-results [data-club]', (b) => b.map((x) => x.dataset.club));
+    const openClub = async (id) => { await p.click(`#clubs-results [data-club="${id}"]`); await p.waitForTimeout(200); };
+    await openClub(second);
+    const itsOwn = await reads('reputation');
+    await openClub(first);
+    await p.click(cf('reputation'));
+    await p.keyboard.type('1234');
+    await p.$eval(`#clubs-results [data-club="${second}"]`, (b) => b.click());
+    await p.waitForTimeout(200);
+    const shows = await reads('reputation');
+    await p.keyboard.press('Tab');
+    await p.waitForTimeout(200);
+    check('Clubs: another club chosen with the focus still in a box: its own number, not the one typed', itsOwn !== '1234' && shows === itsOwn && await reads('reputation') === itsOwn, `${itsOwn}: ${shows}, ${await reads('reputation')}`);
+    await p.fill('#clubs-search', found);
+    await p.waitForTimeout(200);
+    await openClub(second);
     // A negative balance in Swedish (written with U+2212, the minus sign): a click into the box and out again, with no
     // edit, keeps it negative; saved and the save opened again, the file and the box are -1,234,567.
     const minus = '\u22121\u00a0234\u00a0567';
@@ -475,14 +559,14 @@ try {
     const names = await p.$$eval('#editor-managers [data-mgr] b', (h) => h.map((x) => x.textContent.trim()));
     check('Managers: a row for each human manager on the left', names.join() === 'Klaus Kastelmann,Mike Penzin', names.join());
     await p.locator('#editor-managers [data-mgr]').first().click();
-    await p.waitForSelector('#editor-form [data-attr]', { timeout: 10000 }).catch(() => {});
+    await p.waitForSelector('#editor-form [data-cf="Motivating"]', { timeout: 10000 }).catch(() => {});
     check('Managers: his attributes open in the right-hand panel', /Klaus Kastelmann/.test(await p.textContent('#editor-form h3')));
     await p.evaluate(async () => { const m = await import('/i18n.js'); await m.setLanguage('de', { keep: false }); });
     check('a language chosen with a manager open: his panel in it', await p.waitForFunction(() => /Klaus Kastelmann/.test(document.querySelector('#editor-form h3')?.textContent)
       && /Taktik/.test(document.getElementById('editor-form').textContent), null, { timeout: 5000 }).then(() => true, () => false), (await p.textContent('#editor-form')).slice(0, 60));
     await p.evaluate(async () => { const m = await import('/i18n.js'); await m.setLanguage('en', { keep: false }); });
-    await p.waitForFunction(() => document.querySelector('#editor-form [data-attr]') && /Tactical/.test(document.getElementById('editor-form').textContent));
-    const klaus = await p.$$eval('#editor-form [data-attr]', (v) => Object.fromEntries(v.map((x) => [x.dataset.attr, x.value])));
+    await p.waitForFunction(() => document.querySelector('#editor-form [data-cf="Motivating"]') && /Tactical/.test(document.getElementById('editor-form').textContent));
+    const klaus = await p.$$eval('#editor-form .ed-attrs:not(:last-child) [data-cf]', (v) => Object.fromEntries(v.map((x) => [x.dataset.cf, x.value])));
     check('Managers: the twelve attributes, Adaptability and Determination from the staff row, a relative one rated',
       Object.keys(klaus).length === 12 && klaus.Adaptability === '12' && klaus.Determination === '14' && klaus['Tactical Knowledge'] === '20', JSON.stringify(klaus));
     check('Managers: the search and the Players list are hidden', !(await p.isVisible('#editor-search')) && !(await p.isVisible('#editor-results')));
@@ -492,33 +576,59 @@ try {
     check('Staff: a job lists its staff best first, with club and job', (await p.$$eval('#managers-results [data-mgr] b', (b) => b.length)) === 2
       && /Manager$/.test((await p.textContent('#managers-results [data-mgr] span')).trim()), await p.textContent('#managers-results'));
     await p.selectOption('#managers-job', '');
+    // Another one chosen while a box has the focus (Safari and a screen reader can leave it there): the number typed is never his (C346).
+    {
+      await p.selectOption('#managers-job', '');
+      await p.waitForFunction(() => document.querySelectorAll('#managers-results [data-mgr]').length > 1);
+      const box = '#editor-form [data-cf="Motivating"]', [one, two] = await p.$$eval('#managers-results [data-mgr]', (b) => b.map((x) => x.dataset.mgr));
+      const choose = async (id, by = (b) => b.click()) => { await p.$eval(`#managers-results [data-mgr="${id}"]`, by); await p.waitForTimeout(200); };
+      await choose(two);
+      const his = await p.inputValue(box), typed = his === '11' ? '12' : '11';
+      await choose(one);
+      const was = await p.inputValue(box);
+      await p.click(box);
+      await p.keyboard.press('ControlOrMeta+a');
+      await p.keyboard.type(typed);
+      await choose(two);
+      const shows = await p.inputValue(box);
+      await p.keyboard.press('Tab');
+      await p.waitForTimeout(200);
+      check('Staff: another one chosen with the focus still in a box: his own number, not the one typed', shows === his && await p.inputValue(box) === his, `${his}: ${shows}, ${await p.inputValue(box)}`);
+      await choose(one);
+      if (await p.inputValue(box) !== was) { await p.fill(box, was); await p.press(box, 'Tab'); await p.waitForTimeout(200); }
+    }
     await p.fill('#managers-search', 'penzin');
     await p.waitForTimeout(300);
     check('Managers: a search finds any manager', (await p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent))).join() === 'Mike Penzin');
     await p.click('#managers-results [data-mgr]');
-    await p.waitForSelector('#editor-form [data-attr="Motivating"]');
-    check('Managers: his details and personality below the attributes, no player fields', await p.locator('#editor-form [data-f="m:nation"]').count() === 1
-      && await p.locator('#editor-form [data-f="p:Ambition"]').count() === 1 && await p.locator('#editor-form [data-f="m:morale"]').count() === 0);
-    await p.fill('#editor-form [data-attr="Motivating"]', '7');
-    await p.locator('#editor-form [data-attr="Motivating"]').dispatchEvent('change');
-    await p.fill('#editor-form [data-hid="Attacking"]', '18');
-    await p.locator('#editor-form [data-hid="Attacking"]').dispatchEvent('change');
-    await p.selectOption('#editor-form [data-mf="formation"]', '6');
+    await p.waitForSelector('#editor-form [data-cf="Motivating"]');
+    const his = async (tab) => { const b = `#editor-form [data-form-tab="${tab}"]`; await p.click(b); await p.waitForSelector(`${b}[aria-selected="true"]`); };
+    await his('details');
+    const noPlayer = await p.locator('#editor-form [data-cf="nation"]').count() === 1 && await p.locator('#editor-form [data-cf="value"], #editor-form .ticks').count() === 0;
+    await his('personality');
+    check('Managers: his details and personality in tabs of their own, no player fields', noPlayer && await p.locator('#editor-form [data-cf="Ambition"]').count() === 1
+      && await p.locator('#editor-form [data-cf="Adaptability"]').count() === 0);
+    await his('attributes');
+    await p.fill('#editor-form [data-cf="Motivating"]', '7');
+    await p.locator('#editor-form [data-cf="Motivating"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="Attacking"]', '18');
+    await p.locator('#editor-form [data-cf="Attacking"]').dispatchEvent('change');
+    await p.selectOption('#editor-form [data-cf="formation"]', '6');
     // A human manager's name (savedit.js writeManagerName): his own name rows; a blank one is refused.
-    const mn = (k) => p.inputValue(`#editor-form [data-mn="${k}"]`);
+    const mn = (k) => p.inputValue(`#editor-form [data-cf="${k}"]`);
     check('Managers: a human manager\'s name, first name and surname', (await mn('first')) === 'Mike' && (await mn('second')) === 'Penzin', `${await mn('first')} ${await mn('second')}`);
-    await p.fill('#editor-form [data-mn="second"]', '  ');
-    await p.locator('#editor-form [data-mn="second"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="second"]', '  ');
+    await p.locator('#editor-form [data-cf="second"]').dispatchEvent('change');
     check('Managers: a blank surname is refused, the name as it was', (await mn('second')) === 'Penzin' && /first name and a surname/.test(await p.textContent('#editor-note')),
       await p.textContent('#editor-note'));
-    await p.fill('#editor-form [data-mn="first"]', 'Jamie');
-    await p.locator('#editor-form [data-mn="first"]').dispatchEvent('change');
-    await p.fill('#editor-form [data-mn="second"]', 'Example');
-    await p.locator('#editor-form [data-mn="second"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="first"]', 'Jamie');
+    await p.locator('#editor-form [data-cf="first"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="second"]', 'Example');
+    await p.locator('#editor-form [data-cf="second"]').dispatchEvent('change');
     check('Managers: renamed, the heading and his row say so', (await p.textContent('#editor-form h3')).trim() === 'Jamie Example'
       && (await p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent))).join() === 'Jamie Example', await p.textContent('#editor-form h3'));
     await p.click('#managers-results [data-mgr]');
-    await p.waitForSelector('#editor-form [data-mn="first"]');
+    await p.waitForSelector('#editor-form [data-cf="first"]');
     check('Managers: opened again, the new name', (await mn('first')) === 'Jamie' && (await mn('second')) === 'Example');
     // The staff search follows the rename at once, the save not read again (owner's review, 8 December 2026).
     const staffFound = async (text) => { await p.fill('#managers-search', text); return p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent)); };
@@ -549,8 +659,8 @@ try {
     await free.click('#editor-tabs [data-pane="managers"]');
     await free.waitForSelector('#editor-managers', { state: 'visible' });
     await free.waitForTimeout(400);
-    check('Managers, a free player: no values, no name field, the Membership invitation', await free.locator('#editor-managers [data-attr]').count() === 0
-      && await free.locator('[data-mn]').count() === 0
+    check('Managers, a free player: no values, no name field, the Membership invitation', await free.locator('#editor [data-cf]').count() === 0
+      && await free.locator('[data-cf="first"]').count() === 0
       && await free.locator('#managers-invite').count() === 1);
     await c2.close();
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
@@ -559,7 +669,7 @@ try {
     await early.click('#editor-tabs [data-pane="managers"]');
     await early.waitForTimeout(600);
     check('Managers, early for a member who is no Club Legend: the locked line, no values', await early.locator('#editor-managers .early-locked').count() === 1
-      && await early.locator('#editor-managers [data-attr]').count() === 0 && await early.locator('[data-mn]').count() === 0);
+      && await early.locator('#editor [data-cf]').count() === 0 && await early.locator('[data-cf="first"]').count() === 0);
     await c3.close();
   }
   // ---- Nationality (savedit.js nationNames, search; scout.js nation): in the Players list and in the Scout ----
@@ -658,6 +768,7 @@ try {
     await scoutTab(p);
     check('value for money, a Club Legend: the choice with the badge, potential first as before', await p.inputValue(ORDER) === '' && await p.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 1
       && (await rowNames(p)).join() === NAMES.join() && await p.locator('#scout-worth-note').count() === 0);
+    await p.focus(ORDER);                               // as a player who chooses in it
     await p.selectOption(ORDER, 'worth');
     check('value for money: the cheapest for their ability first', await firstIs(p, 'Gaspard Scoutson') && (await rowNames(p))[1] === 'Dorotheus Scoutson', (await rowNames(p)).join());
     check('value for money: a retired player is not among them', (await rowNames(p)).length === 9 && !(await rowNames(p)).includes('Jovanni Scoutson'), (await rowNames(p)).join());
@@ -763,7 +874,7 @@ try {
     const at = async (key) => { await p.keyboard.press(key); return p.evaluate(() => document.querySelector('#editor-tabs [aria-selected="true"]')?.dataset.pane); };
     await p.focus('#editor-tabs [data-pane="players"]');
     const went = [await at('End'), await at('ArrowRight'), await at('ArrowLeft'), await at('Home')].join();
-    check('the tabs of a save by the keys: End and Left from the first go to Clubs, the last one shown', went === 'clubs,players,clubs,players', went);
+    check('the tabs of a save by the keys: End and Left from the first go to Progress, the last one shown', went === 'progress,players,progress,players', went);
     await ctx.close();
   }
   // ---- The game's attribute colours (gamecolours.js, Settings, Options: Colours): one choice with Squad Hub's, in early access. ----
@@ -822,20 +933,21 @@ try {
     const eye = (i) => p.locator('#scout-results .scout-item').nth(i).locator('.sr-eye');
     check('each row has a Scout button after the star', await p.locator('#scout-results .sr-eye').count() === await p.locator('#scout-results .sl-star').count()
       && await p.locator('#scout-results .sr-eye').count() > 0);
-    await eye(0).click();
+    await press(eye(0), true);
     check('Scout asks Klaus\'s club, a change to save', await eye(0).getAttribute('aria-pressed') === 'true'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')) && /scouts? of|scouting/i.test(await p.textContent('#editor-note')), await p.textContent('#editor-note'));
     await p.selectOption('#scout-filters [data-sl-manager]', { label: 'Mike Penzin' });
     await p.waitForTimeout(300);
     check('Mike\'s club has not asked: the button is off', await eye(0).getAttribute('aria-pressed') === 'false');
-    await eye(1).click();
-    await eye(1).click();
+    await press(eye(1), true);
+    await press(eye(1), false);
     check('a second tap takes the request back: no change left for Mike', await eye(1).getAttribute('aria-pressed') === 'false'
       && /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     await p.locator('#scout-results .scout-item').nth(0).locator('.ed-row').click();
     await p.waitForSelector('#editor-scoutreq:not([hidden])');
     check('the panel, for Mike: + Scout', (await p.textContent('#editor-scoutreq')).trim() === '+ Scout', await p.textContent('#editor-scoutreq'));
     await p.click('#editor-scoutreq');
+    await p.waitForSelector('#scout-results .scout-item:first-child .sr-eye[aria-pressed="true"]', { timeout: 5000 }).catch(() => {});
     check('the panel\'s button asks, and says so', (await p.textContent('#editor-scoutreq')).trim() === 'Scouting ✓' && await eye(0).getAttribute('aria-pressed') === 'true');
     await p.click('#editor-scoutreq');
     await p.click('#editor-save');

@@ -24,8 +24,8 @@
  * writes the places again (C289). The best row then has n, which no place is, so this case shows itself. Its rows go back by
  * their place after the last match (+9, written by the overall view only, 0x682b0f); without those, by the game's own sort.
  *
- * Only in a season game (season_game_changes): the base game stays as the original (Q152). A game in which nobody looks
- * at a Home or Away table has +0xad 0 everywhere, and nothing is put back. */
+ * In every game, with changing rules off too: the original's own tie-break match (0x7ebc40) stops at "league..cpp 1868" there
+ * as well. A game in which nobody looks at a Home or Away table has +0xad 0 everywhere, and nothing is put back (Q152). */
 #include "win.h"
 #include "../rt_host.h"
 #include "season_names.h"
@@ -88,7 +88,6 @@ static int own_sort(uint32_t league)
 
 static int rows_back(uint32_t league)
 {
-    if (!season_game_changes()) return 0;
     uint32_t table = rd32(g_mem, league + COMP_TABLE);
     int n = (int16_t)rd16(g_mem, league + COMP_CLUBS);
     if (!readable(table) || n < 2 || n > MAX_ROWS) return 0;
@@ -153,7 +152,7 @@ static struct {
 void season_table_view_before(uint32_t league)
 {
     kept.league = 0;
-    if (!season_game_changes() || !readable(league)) return;
+    if (!readable(league)) return;
     uint32_t table = rd32(g_mem, league + COMP_TABLE);
     int n = (int16_t)rd16(g_mem, league + COMP_CLUBS);
     if (!readable(table) || n < 2 || n > MAX_ROWS) return;

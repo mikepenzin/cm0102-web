@@ -3,9 +3,11 @@
 // is a function. A screen that needs more adds a part of its own here, named after it (page.diary), and loader.js fills it.
 import { ErrorHandler, Injectable, InjectionToken, inject, signal } from '@angular/core';
 import type { CareersPart } from './careers/types';
-import type { HubPart } from './hub/types';
+import type { HubPart, MembershipPart } from './hub/types';
 import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
+import type { ReviewPart } from './review/types';
+import type { ProgressPart } from './hub/progress/types';
 import { language } from './texts';
 
 // What /api/me answers, as far as a screen reads it (web/account.js).
@@ -28,8 +30,11 @@ export interface Page {
   joining(): void;                                // the player went to the membership page: the page watches for the change
   readonly careers: CareersPart;                  // the Careers tab of Saved games: the diary, its picture, Season review
   readonly hub: HubPart;                          // Squad Hub: what is open, for its Angular tabs (hub/hub.ts; web/hub.js)
+  readonly membership: MembershipPart;            // whether this player has what Membership holds in Squad Hub, and the invitation
   readonly planner: PlannerPart;                  // Squad Hub's Planner: who has it, and what it may show
   readonly install: InstallPart;                  // Install the game: the steps, and the saves to bring (web/install.js)
+  readonly review: ReviewPart;                    // Season review: a save's career, and Share (web/review.js)
+  readonly progress: ProgressPart;                // the Progress tab of Squad Hub: the comparison of two saves (web/squadbook.js)
 }
 
 export const PAGE = new InjectionToken<Page>('page');

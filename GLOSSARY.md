@@ -450,6 +450,10 @@ _Avoid_: search (for the Scout), player finder, Genie Scout
 The second view of Squad Hub's tab Planner: who can't play for the manager's club and for its next opponent, why, and how long it still takes, in the game's own words for time.
 _Avoid_: unavailable list, suspensions (for bans)
 
+**Progress between saves**:
+What the page shows of how a career's players changed between two of its saves: attributes, value, wage, age, position, and who joined, left and retired. On screen it is the tab **Progress** of Squad Hub.
+_Avoid_: development, history, diff
+
 **Settings file**:
 The file settings.txt in the save folder. Each line sets one option, such as `display = classic`. The options screen writes to the same file.
 _Avoid_: config, preferences file, ini

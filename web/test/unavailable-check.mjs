@@ -138,7 +138,7 @@ const phone = (lang) => visit(`Phone ${lang}`, PHONE, { lang, save: two }, async
 // A data set has no managers and no matches: no such tab.
 const dataSet = () => visit('A data set', LAPTOP, {}, async (p) => {
   const shown = () => p.locator('#editor-tabs button:not([hidden])').evaluateAll((all) => all.map((b) => b.dataset.pane).join(' '));
-  check('a saved game has the tab', (await shown()) === 'players scout planner managers clubs', await shown());
+  check('a saved game has the tab', (await shown()) === 'players scout planner managers clubs progress', await shown());
   await p.click('#editor-home-button');
   await p.fill('#editor-new-name', 'Test set');
   await p.click('#editor-new');

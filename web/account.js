@@ -18,6 +18,7 @@ import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
 import { toDisk } from './disk.js';
+import { pageRemoved, pageWrote } from './midsave.js';
 import { writeZip } from './zip.js';
 import { language, onLanguage, priceText, t, tn } from './i18n.js';
 
@@ -556,6 +557,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNow.keys()].map((n) => n.toLowerCase()));
     const aside = mainSiteName(name, taken);
     FS.rename(`${SAVE_DIR}/${name}`, `${SAVE_DIR}/${aside}`);
+    pageRemoved(`${SAVE_DIR}/${name}`);
+    pageWrote(`${SAVE_DIR}/${aside}`);
     delete state.saves[name];
     keep();
     onWrote();
