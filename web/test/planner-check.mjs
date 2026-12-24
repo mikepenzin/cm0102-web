@@ -11,6 +11,7 @@ import { chromium, devices, LATER } from './careers-site.mjs';
 import { startDemoSite } from './demo-site.mjs';
 import { pagePlurals, pageStrings } from './i18n-strings.mjs';
 import { squadSave } from './planner-fake.mjs';
+import { widerBold } from './tabs.mjs';
 
 const shots = process.argv[2];
 let ok = true;
@@ -111,17 +112,17 @@ const legend = () => visit('Club Legend', LAPTOP, me('legend', true), async (p) 
 });
 
 // The first opening, picture by picture: the frame with its reading line, the gaps, the positions; nothing on screen moves.
-// The row of tabs is Squad Hub's own: the chosen tab is bold, so where the font has a true bold its neighbours move a little.
+// The tabs above it are in a font whose bold is wider (tabs.mjs): the chosen one is bold, and they may not move either.
 const opening = (dev, label) => visit(label, dev, me('legend', false), async (p) => {
   await there(p, SQUAD);
+  check(`${label}: the font of the check has a wider bold`, await widerBold(p));
   await p.click('#editor-tab-players');
   const { steps, moved } = await p.evaluate(() => new Promise((done) => {
     const steps = [], moved = [], el = document.getElementById('editor-planner');
     let left = 90;
     const at = (r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(' ');
     const name = (n) => { const e = n?.nodeType === 3 ? n.parentElement : n; return e ? `${e.nodeName.toLowerCase()}${e.id ? `#${e.id}` : ''} "${e.textContent.trim().slice(0, 30)}"` : 'gone'; };
-    const tabs = document.getElementById('editor-tabs').getBoundingClientRect(), inTabs = (r) => r.top >= tabs.top - 1 && r.bottom <= tabs.bottom + 1;
-    new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.sources.length || !e.sources.every((x) => inTabs(x.previousRect) && inTabs(x.currentRect))) moved.push(`${steps.at(-1) ?? 'before'}, ${e.value.toFixed(6)}: ${e.sources.map((x) => `${name(x.node)} from ${at(x.previousRect)} to ${at(x.currentRect)}`).join('; ')}`); }).observe({ type: 'layout-shift' });
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) moved.push(`${steps.at(-1) ?? 'before'}, ${e.value.toFixed(6)}: ${e.sources.map((x) => `${name(x.node)} from ${at(x.previousRect)} to ${at(x.currentRect)}`).join('; ')}`); }).observe({ type: 'layout-shift' });
     const look = () => {
       const now = el.querySelector('.player') ? 'positions' : el.querySelector('#planner-gaps') ? 'gaps' : el.querySelector('header') && el.querySelector('[role=status]') ? 'reading' : '';
       if (now && now !== steps.at(-1)) steps.push(now);
