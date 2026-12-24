@@ -92,29 +92,32 @@ export const countries = (save) => { const b = save.get('nation.dat'); return ra
 // physios (3): docs/research/2026-10-19-club-table-users.md.
 const TOP = 0xbf, SQUAD = 0xd7, SQUAD_END = 0x19f;
 
-// Gives each of these players a free place in the squad of the club at c (its row's first byte), unless he has one. Answers those who found none.
+// Gives each of these players a free place in the squad of the club at c (its row's first byte), unless he has one. No place for one: the merge ends there, with the
+// club and the number in the log. noRoom sees to it that there is room.
 export function seat(club, c, men) {
-  const places = range(SQUAD, SQUAD_END, 4).map((o) => c + o), has = new Set(places.map((o) => club.i4(o))), out = [];
+  const places = range(SQUAD, SQUAD_END, 4).map((o) => c + o), has = new Set(places.map((o) => club.i4(o)));
+  let without = 0;
   for (const v of men) {
     if (has.has(v)) continue;
     const free = places.find((o) => club.i4(o) < 0);
-    if (free === undefined) out.push(v); else { club.put4(free, v); has.add(v); }
+    if (free === undefined) without += 1; else { club.put4(free, v); has.add(v); }
   }
-  return out;
+  if (without) throw new Error(`no place in the squad of club ${c / CLUB} for ${without} players`);
 }
 
 // Does this person (his row at o in staff.dat) play? A player's row, and job 11 to 15: player, or player and manager, assistant or coach. In every save looked at these stand
 // in their club's squad; a coach (8) or manager (5) who only played once has a player's row too, and stands in none.
 export const playsStill = (staff, o) => staff.i4(o + PLAYER) >= 0 && staff.u1(o + JOB) >= 11 && staff.u1(o + JOB) <= 15;
 
-// The players with a club who have no place in its squad, and the plain players (job 11) who stand as a chairman, director, manager or assistant.
+// The players who have no place in the squad of their own club (+0x39; another club's squad is not enough), and the plain players (job 11) who stand as a chairman, director,
+// manager or assistant. A lent player's row names the club he plays for, and he stands there; that he stands in his own club's squad too is leagueschecks.js clubs, and seat here.
 export function unseated(save) {
-  const club = view(save, 'club.dat'), staff = view(save, 'staff.dat'), squads = new Set(), wrong = new Set(), people = Math.floor(staff.length / STAFF), plays = (v) => v >= 0 && v < people && playsStill(staff, STAFF * v);
+  const club = view(save, 'club.dat'), staff = view(save, 'staff.dat'), squads = [], wrong = new Set(), people = Math.floor(staff.length / STAFF), plays = (v) => v >= 0 && v < people && playsStill(staff, STAFF * v);
   for (let c = 0; c < Math.floor(club.length / CLUB); c++) {
-    for (let o = SQUAD; o < SQUAD_END; o += 4) squads.add(club.i4(CLUB * c + o));
+    squads.push(new Set(range(SQUAD, SQUAD_END, 4).map((o) => club.i4(CLUB * c + o))));
     for (let o = TOP; o < SQUAD; o += 4) { const v = club.i4(CLUB * c + o); if (plays(v) && staff.u1(STAFF * v + JOB) === 11) wrong.add(v); }
   }
-  return range(0, people).filter((v) => plays(v) && (wrong.has(v) || (staff.i4(STAFF * v + OWN) >= 0 && !squads.has(v))));
+  return range(0, people).filter((v) => { const c = staff.i4(STAFF * v + OWN); return plays(v) && (wrong.has(v) || (c >= 0 && !squads[c]?.has(v))); });
 }
 
 // Map(club: its players who play for another club now): such a man stands in both clubs' lists, and his +0x39 is the other club.
@@ -123,6 +126,22 @@ export function lent(save) {
   for (let c = 0; c < Math.floor(club.length / CLUB); c++) for (let o = SQUAD; o < SQUAD_END; o += 4) {
     const v = club.i4(CLUB * c + o);
     if (v >= 0 && v < people && staff.i4(STAFF * v + PLAYER) >= 0 && ![-1, c].includes(staff.i4(STAFF * v + OWN))) push(out, c, v);
+  }
+  return out;
+}
+
+// Which of the second game's players stay out. A squad has 50 places: the career's own players keep theirs, and so do those it has out on loan, who come back one day
+// (C445). The best of the newcomers get the rest. One whom the second game has lent to another club needs a place in both squads.
+// theirs: the second game's clubs of the added nations; club: their numbers in the career; same: its people whom the career has.
+export function noRoom(career, donor, theirs, club, same) {
+  const as = view(career, 'staff.dat'), ds = view(donor, 'staff.dat'), dc = view(donor, 'club.dat'), dp = view(donor, 'player.dat'), away = lent(career), ownAt = new Map(), comers = new Map(), out = new Set();
+  const ability = (i) => dp.i2(70 * ds.i4(STAFF * i + PLAYER) + 5), people = ds.length / STAFF, comes = (i) => theirs.has(ds.i4(STAFF * i + OWN)) && playsStill(ds, STAFF * i) && !same.has(i);
+  for (let v = 0; v < as.length / STAFF - HUMANS; v++) if (playsStill(as, STAFF * v)) { const c = as.i4(STAFF * v + OWN); ownAt.set(c, (ownAt.get(c) ?? 0) + 1); }
+  for (let i = 0; i < people; i++) if (comes(i)) push(comers, ds.i4(STAFF * i + OWN), i);
+  for (const c of theirs) for (const o of range(SQUAD, SQUAD_END, 4)) { const v = dc.i4(CLUB * c + o); if (v >= 0 && v < people && comes(v) && ds.i4(STAFF * v + OWN) !== c) push(comers, c, v); }
+  for (const [c, men] of comers) {
+    const room = Math.max(0, 50 - (ownAt.get(club(c)) ?? 0) - (away.get(club(c))?.length ?? 0));
+    for (const v of men.sort((a, b) => ability(b) - ability(a)).slice(room)) out.add(v);
   }
   return out;
 }
@@ -299,17 +318,7 @@ export function addPeople(career, donor, ids) {
   const SH = SA - HUMANS;                   // the last 16 rows are the human managers' (0x7654a7, 0x5ff5e0): the new people go in before them
   const same = samePeople(D, A, club), staffOf = new Map(same), theirs = new Set(range(0, CD).filter((i) => nations.has(dc.i4(i * CLUB + NATION))));
 
-  // A club's squad has 50 places: the career's own players keep theirs, and the best of the newcomers get the rest.
-  const dp = view(D, 'player.dat'), ability = (i) => dp.i2(70 * ds.i4(STAFF * i + PLAYER) + 5), ownAt = new Map(), comers = new Map(), away = lent(A), leftOut = new Set();
-  for (let v = 0; v < SH; v++) if (playsStill(as, STAFF * v)) { const c = as.i4(STAFF * v + OWN); ownAt.set(c, (ownAt.get(c) ?? 0) + 1); }
-  for (let i = 0; i < SD; i++) { const c = ds.i4(STAFF * i + OWN); if (theirs.has(c) && playsStill(ds, STAFF * i) && !same.has(i)) push(comers, c, i); }
-  for (const [i, men] of comers) {
-    // others: the players it has lent to another club
-    const others = range(SQUAD, SQUAD_END, 4).filter((o) => { const v = dc.i4(CLUB * i + o); return v >= 0 && v < SD && (ds.i4(STAFF * v + PLAYER) < 0 || ds.i4(STAFF * v + OWN) !== i); }).length;
-    // the lent ones come back one day, and have to stand in their own club's list then (C445)
-    const places = 50 - others - (ownAt.get(club(i)) ?? 0) - (away.get(club(i))?.length ?? 0);
-    for (const v of men.sort((a, b) => ability(b) - ability(a)).slice(Math.max(0, places))) leftOut.add(v);
-  }
+  const away = lent(A), leftOut = noRoom(A, D, theirs, club, same), before = new Set(unseated(A));
   const fresh = [];
   for (let i = 0; i < SD - HUMANS; i++) if (!leftOut.has(i) && !same.has(i) && theirs.has(ds.i4(STAFF * i + OWN))) { staffOf.set(i, SH + fresh.length); fresh.push(i); }
   const staff = (v) => staffOf.get(v) ?? -1, K = fresh.length;
@@ -388,9 +397,9 @@ export function addPeople(career, donor, ids) {
     if (n < 0) continue;
     for (const o of [...range(0x9b, 0xb3, 4), ...range(0xbf, 0x1db, 4)]) {
       const v = staff(dc.i4(i * CLUB + o));
-      ac.put4(c + o, v >= 0 && v < SH && o >= 0xbf && atClub(v) !== n && !out.includes(v) ? -1 : v);
+      ac.put4(c + o, v >= 0 && v < SH && o >= TOP && ((atClub(v) !== n && !out.includes(v)) || (o >= SQUAD && o < SQUAD_END && !plays(v))) ? -1 : v);
     }
-    seat(ac, c, [...men.get(n) ?? [], ...out].filter(plays));          // who finds no place is a fault of the save (unseated), and it is never offered
+    seat(ac, c, [...men.get(n) ?? [], ...out].filter((v) => plays(v) && !before.has(v)));          // one whom the career has in no squad stays as he is
   }
   // A club that is in a European cup of the career: the best of its squad are registered (+0x6d = 2), or it has fewer than 11 for its
   // match (box at 0x6b8973). Always, also before the game's own day for it (leagueschecks.js shortSquads says why).

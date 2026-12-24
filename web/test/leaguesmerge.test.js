@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { fogMaps, lent, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
-import { added, compareLeagues, divisions } from '../leagueschecks.js';
+import { fogMaps, lent, noRoom, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
+import { added, compareLeagues, divisions, squads } from '../leagueschecks.js';
 import { clubRow } from './addleagues-career.mjs';
 import { bytesOf, joined } from '../leaguesparts.js';
 import { joinMerged, splitMerged } from '../pcsave.js';
@@ -92,9 +92,10 @@ const nationRow = (n) => { const b = Buffer.alloc(290 * n); for (let k = 0; k < 
 
 // club.dat of one club: +0xbf chairman, +0xc3 directors (3), +0xcf manager, +0xd3 assistant, +0xd7 squad (50), +0x19f coaches (5), scouts (7), physios (3).
 // staff.dat: people of [club, a player?, job].
+// places: of the first club, or a list with one for each club.
 const people2 = (places, men) => {
-  const club = Buffer.alloc(581, 0xff), staff = Buffer.alloc(110 * men.length, 0xff);
-  for (const [o, v] of Object.entries(places)) club.writeInt32LE(v, +o);
+  const all = Array.isArray(places) ? places : [places], club = Buffer.alloc(581 * all.length, 0xff), staff = Buffer.alloc(110 * men.length, 0xff);
+  all.forEach((p, c) => { for (const [o, v] of Object.entries(p)) club.writeInt32LE(v, 581 * c + +o); });
   men.forEach(([c, plays, job], v) => { staff.writeInt32LE(c, 110 * v + 0x39); staff.writeInt32LE(plays ? v : -1, 110 * v + 0x61); staff[110 * v + 0x3d] = job; });
   return saved({ 'club.dat': club, 'staff.dat': staff });
 };
@@ -102,11 +103,13 @@ const player = [0, true, 11];
 
 test('C460: a player gets one of the 50 places of the squad, never the empty place of the manager', () => {
   const club = bytesOf(people2({ 0xd7: 0 }, [player, player]).get('club.dat')), read = (o) => club.i4(o);
-  assert.deepEqual(seat(club, 0, [0, 1]), []);
+  seat(club, 0, [0, 1]);
   assert.deepEqual([0xbf, 0xcf, 0xd3, 0xd7, 0xdb].map(read), [-1, -1, -1, 0, 1]);
   const full = Object.fromEntries(Array.from({ length: 49 }, (_, i) => [0xd7 + 4 * i, 100 + i]));                    // the last place of the squad is one of the 50
   const last = bytesOf(people2(full, []).get('club.dat'));
-  assert.deepEqual([seat(last, 0, [1, 2]), last.i4(0x19b), last.i4(0x19f)], [[2], 1, -1]);
+  seat(last, 0, [1]);
+  assert.deepEqual([last.i4(0x19b), last.i4(0x19f)], [1, -1]);
+  assert.throws(() => seat(last, 0, [1, 2, 3]), /no place in the squad of club 0 for 2 players/, 'the merge ends, and no save is offered');
 });
 
 test('C460: a player who stands in no squad, or in the chairman\'s place, is a fault', () => {
@@ -114,6 +117,39 @@ test('C460: a player who stands in no squad, or in the chairman\'s place, is a f
   assert.deepEqual(unseated(people2({ 0xbf: 0, 0x19f: 1 }, [player, player])), [0, 1]);
   assert.deepEqual(unseated(people2({ 0xbf: 0, 0xd7: 0 }, [player])), [0], 'a player is no chairman');
   assert.deepEqual(unseated(people2({ 0x19f: 0 }, [[0, true, 8]])), [], 'a coach who played once keeps his player row (1860 München 2005)');
+});
+
+test('a player who stands only in another club\'s squad is a fault; one on loan stands in both', () => {
+  const here = [0, true, 11], there = [1, true, 11];
+  assert.deepEqual(unseated(people2([{ 0xd7: 0 }, { 0xd7: 1 }], [here, here])), [1], 'a player of club 0 in the squad of club 1 alone');
+  assert.deepEqual(unseated(people2([{ 0xd7: 0 }, { 0xd7: 0 }], [there])), [], 'lent by club 0 to club 1, which his row names');
+  assert.deepEqual(unseated(people2([{ 0xd7: 0 }, {}], [there])), [0], 'lent, and not in the squad of the club he plays for');
+  assert.deepEqual(unseated(people2([{ 0xd7: 0, 0xcf: 0 }, {}], [[0, true, 12]])), [], 'a player-manager');
+});
+
+// The career: club 0 with these many of its own and of its players out on loan at club 1. The second game: men of [club, ability], and who stands in club 0's squad.
+const squads2 = (own, out, men, listed) => {
+  const place = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [0xd7 + 4 * i, i]));
+  const career = people2([place(own + out), {}], [...Array.from({ length: own }, () => [0, true, 11]), ...Array.from({ length: out }, () => [1, true, 11]), ...Array.from({ length: 16 }, () => [-1, false, 0])]);
+  const donor = people2([Object.fromEntries(listed.map((v, i) => [0xd7 + 4 * i, v])), {}], men.map(([c]) => [c, true, 11])), abilities = Buffer.alloc(70 * men.length);
+  men.forEach(([, x], i) => abilities.writeInt16LE(x, 70 * i + 5));
+  return [...noRoom(career, saved({ 'club.dat': donor.get('club.dat'), 'staff.dat': donor.get('staff.dat'), 'player.dat': abilities }), new Set([0, 1]), (c) => c, new Map())].sort();
+};
+test('C460: the career\'s own players and those it has out on loan keep their place, and the weakest newcomers stay out', () => {
+  const three = [[0, 120], [0, 90], [0, 100]];
+  assert.deepEqual(squads2(40, 5, three, [0, 1, 2]), []);
+  assert.deepEqual(squads2(47, 1, three, [0, 1, 2]), [1]);
+  assert.deepEqual(squads2(48, 2, three, [0, 1, 2]), [0, 1, 2]);
+  assert.deepEqual(squads2(48, 0, [[0, 120], [0, 90], [1, 100]], [0, 1, 2]), [1], 'the second game has lent the third to club 1: he needs a place here too');
+  assert.deepEqual(squads2(49, 1, [[1, 100]], [0]), [0], 'and is left out altogether where there is none');
+});
+
+test('the engine\'s own save is asked again: each player in his club\'s squad, and each of the merge\'s lent players in his own club\'s too', () => {
+  const men = [[0, true, 11], [1, true, 11]], good = people2([{ 0xd7: 0, 0xdb: 1 }, { 0xd7: 1 }], men);      // the second game brought player 1, lent by club 0 to club 1: the career knows nothing of him
+  const career = people2([{ 0xd7: 0 }, {}], [men[0]]);
+  assert.deepEqual(squads(career, good, good), []);
+  assert.match(squads(career, good, people2([{ 0xd7: 0 }, { 0xd7: 1 }], men)).join(), /lent.*club 0: 1/);
+  assert.match(squads(career, good, people2([{ 0xdb: 1 }, { 0xd7: 1 }], men)).join(), /person 0: a player of club 0, not in its squad/);
 });
 
 test('a player out on loan is found in the last places of the squad too', () => {

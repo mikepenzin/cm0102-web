@@ -100,7 +100,7 @@ class Run:
         code, text = self.do("run.py", self.program, self.game, new, self.at("load"), 0, "--stall", 5, env={"RECOMP_ADD_LEAGUES": "1", "RECOMP_SAVE_MAP": "1"})
         if code: return {"lot": "load: " + (text.splitlines() or ["?"])[-1]}
         loaded, others = self.at("load/samesave.sav"), []
-        for step in (("check_people.py", "--career", plain, new), ("check_clubs.py", plain, new, *ids), ("check_lists.py", new), ("check_masking.py", new), ("check_places.py", plain, donor, new),
+        for step in (("check_people.py", "--career", plain, new), ("check_squads.py", plain, new, loaded), ("check_clubs.py", plain, new, *ids), ("check_lists.py", new), ("check_masking.py", new), ("check_places.py", plain, donor, new),
                      ("check_winners.py", donor, new, *ids), ("check_round.py", new, loaded, donor), ("national_ids.py", plain, plain + ".map", loaded, loaded + ".map"),
                      ("check_divisions.py", loaded, donor, *ids)):
             code, text = self.do(*step)

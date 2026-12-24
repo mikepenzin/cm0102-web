@@ -207,14 +207,15 @@ SQUAD = range(0xd7, 0x19f, 4)
 
 
 def seat(club, c, men):
-    """Gives each of these players a free place in the squad of the club at c (its row's first byte), unless he has one. Answers those who found none."""
-    has, out = {_i4(club, c + o) for o in SQUAD}, []
+    """Gives each of these players a free place in the squad of the club at c (its row's first byte), unless he has one. No place for one: the merge ends there.
+    no_room sees to it that there is room."""
+    has, without = {_i4(club, c + o) for o in SQUAD}, 0
     for v in men:
         if v in has: continue
         free = next((o for o in SQUAD if _i4(club, c + o) < 0), None)
-        if free is None: out.append(v)
+        if free is None: without += 1
         else: struct.pack_into("<i", club, c + free, v); has.add(v)
-    return out
+    if without: raise ValueError(f"no place in the squad of club {c // 581} for {without} players")
 
 
 def plays(staff, v):
@@ -224,11 +225,34 @@ def plays(staff, v):
 
 
 def unseated(s):
-    """The players with a club who have no place in its squad, and the plain players (job 11) who stand as a chairman, director, manager or assistant."""
+    """The players who have no place in the squad of their own club (+0x39; another club's squad is not enough), and the plain players (job 11) who stand as a
+    chairman, director, manager or assistant. A lent player's row names the club he plays for, and he stands there."""
     club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); n = len(staff) // 110; rows = range(0, len(club), 581)
-    squads = {_i4(club, c + o) for c in rows for o in SQUAD}
+    squads = [{_i4(club, c + o) for o in SQUAD} for c in rows]
     wrong = {v for c in rows for v in struct.unpack_from("<6i", club, c + 0xbf) if 0 <= v < n and plays(staff, v) and staff[110 * v + 0x3d] == 11}
-    return [v for v in range(n) if plays(staff, v) and (v in wrong or _i4(staff, 110 * v + 0x39) >= 0 and v not in squads)]
+    at = lambda v: _i4(staff, 110 * v + 0x39)
+    return [v for v in range(n) if plays(staff, v) and (v in wrong or at(v) >= 0 and (at(v) >= len(squads) or v not in squads[at(v)]))]
+
+
+def no_room(career, donor, theirs, club, same):
+    """Which of the donor's players stay out. A squad has 50 places: the career's own players keep theirs, and so do those it has out on loan, who come back one
+    day (C445). The best of the newcomers get the rest. One whom the donor has lent to another club needs a place in both squads."""
+    staff, ds, dc, dp = bytes(career.get("staff.dat")), bytes(donor.get("staff.dat")), bytes(donor.get("club.dat")), bytes(donor.get("player.dat"))
+    away, own, comers, out = lent(career), collections.Counter(), {}, set()
+    at = lambda i: _i4(ds, 110 * i + 0x39); comes = lambda i: at(i) in theirs and plays(ds, i) and i not in same
+    ability = lambda i: struct.unpack_from("<h", dp, 70 * _i4(ds, 110 * i + 0x61) + 5)[0]
+    for v in range(len(staff) // 110 - 16):
+        if plays(staff, v): own[_i4(staff, 110 * v + 0x39)] += 1
+    for i in range(len(ds) // 110):
+        if comes(i): comers.setdefault(at(i), []).append(i)
+    for c in sorted(theirs):
+        for o in SQUAD:
+            v = _i4(dc, 581 * c + o)
+            if 0 <= v < len(ds) // 110 and comes(v) and at(v) != c: comers.setdefault(c, []).append(v)
+    for c, men in comers.items():
+        room = max(0, 50 - own[club(c)] - len(away.get(club(c), [])))
+        out |= set(sorted(men, key=lambda m: -ability(m))[room:])
+    return out
 
 
 def lent(s):

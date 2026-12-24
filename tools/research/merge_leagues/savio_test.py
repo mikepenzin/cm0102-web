@@ -26,9 +26,11 @@ class Renumber(unittest.TestCase):
         self.assertEqual(renumber(DB + ["Adelaide", "Lions", "Coast"], DB + ["Adelaide", "A", "B", "Coast"], same=yes)[60:], [60, None, 63], "one of two")
         self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Brisbane", "Coast"])[60:], [60, None, 62], "the place alone says nothing")
 
-def one_club(places, men):                                                       # club.dat of one club, staff.dat of [club, a player?, job]
-    club, staff = bytearray(b"\xff" * 581), bytearray(b"\xff" * 110 * len(men))
-    for o, v in places.items(): struct.pack_into("<i", club, o, v)
+def one_club(places, men):                                                       # club.dat of one club (or a list), staff.dat of [club, a player?, job]
+    places = places if isinstance(places, list) else [places]
+    club, staff = bytearray(b"\xff" * 581 * len(places)), bytearray(b"\xff" * 110 * len(men))
+    for c, p in enumerate(places):
+        for o, v in p.items(): struct.pack_into("<i", club, 581 * c + o, v)
     for v, (c, plays, job) in enumerate(men): struct.pack_into("<i", staff, 110 * v + 0x39, c); struct.pack_into("<i", staff, 110 * v + 0x61, v if plays else -1); staff[110 * v + 0x3d] = job
     return {"club.dat": club, "staff.dat": staff}
 
@@ -36,9 +38,15 @@ class Squad(unittest.TestCase):                                                 
     PLAYER = (0, True, 11)
     def test_a_player_gets_a_place_of_the_squad(self):
         club = one_club({0xd7: 0}, [])["club.dat"]
-        self.assertEqual(seat(club, 0, [0, 1]), []); self.assertEqual(struct.unpack_from("<2i", club, 0xd7), (0, 1)); self.assertEqual(club[0xbf:0xd7], b"\xff" * 24)
+        seat(club, 0, [0, 1]); self.assertEqual(struct.unpack_from("<2i", club, 0xd7), (0, 1)); self.assertEqual(club[0xbf:0xd7], b"\xff" * 24)
         club = one_club({0xd7 + 4 * i: 100 + i for i in range(49)}, [])["club.dat"]
-        self.assertEqual(seat(club, 0, [1, 2]), [2]); self.assertEqual(struct.unpack_from("<2i", club, 0x19b), (1, -1))
+        seat(club, 0, [1]); self.assertEqual(struct.unpack_from("<2i", club, 0x19b), (1, -1))
+        with self.assertRaisesRegex(ValueError, "no place in the squad of club 0 for 2 players"): seat(club, 0, [1, 2, 3])
+    def test_in_the_squad_of_another_club_alone(self):
+        here, there = self.PLAYER, (1, True, 11)
+        self.assertEqual(unseated(one_club([{0xd7: 0}, {0xd7: 1}], [here, here])), [1])
+        self.assertEqual(unseated(one_club([{0xd7: 0}, {0xd7: 0}], [there])), [], "lent by club 0 to club 1, which his row names")
+        self.assertEqual(unseated(one_club([{0xd7: 0}, {}], [there])), [0], "lent, and not in the squad of the club he plays for")
     def test_a_player_without_one(self):
         self.assertEqual(unseated(one_club({0xd7: 0, 0xcf: 1, 0xdb: 1, 0x19f: 2}, [self.PLAYER, (0, True, 12), (0, False, 6)])), [])
         self.assertEqual(unseated(one_club({0xbf: 0, 0x19f: 1}, [self.PLAYER] * 2)), [0, 1])

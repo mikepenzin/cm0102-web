@@ -49,9 +49,18 @@ export function people(career, save) {
     }
     if (hurt.i4(31 * i + 14) >= injuries) out.push(`person ${i}: injury ${hurt.i4(31 * i + 14)} of ${injuries}`);
   }
+  return [...out, ...withoutSquad(career, save), ...shortSquads(career, save)];
+}
+
+function withoutSquad(career, save) {
   const before = new Set(unseated(career)), staff = view(save, 'staff.dat');
-  for (const i of unseated(save)) if (!before.has(i)) out.push(`person ${i}: a player of club ${staff.i4(STAFF * i + OWN)}, not in its squad`);
-  return [...out, ...shortSquads(career, save)];
+  return unseated(save).filter((i) => !before.has(i)).map((i) => `person ${i}: a player of club ${staff.i4(STAFF * i + OWN)}, not in its squad`);
+}
+
+// The same of the save that the engine wrote; and the players whom the merged save has as lent, those that the second game brought too, still stand in their own club's squad.
+export function squads(career, merged, done) {
+  const now = lent(done);
+  return [...withoutSquad(career, done), ...[...lent(merged)].flatMap(([c, men]) => { const gone = men.filter((v) => !now.get(c)?.includes(v)); return gone.length ? [`players lent, and no longer in the squad of club ${c}: ${some(gone)}`] : []; })];
 }
 
 // Is every club of the career still as it was? A club outside the added nations may differ only by the human manager's new number and the
@@ -338,7 +347,7 @@ export function added(save, donor, ids) {
 export function faultsOf({ plain, map, merged, done, doneMap, donor }, ids, saves = [plain, merged, done, donor].map((b) => new Parts(b))) {
   const [a, m, s, d] = saves, out = [];
   for (const [name, check] of Object.entries({
-    people: () => people(a, m), clubs: () => clubs(a, m, ids), lists: () => lists(m), masking: () => masking(m), places: () => places(a, d, m), winners: () => winners(d, m, ids), round: () => round(m, s, d),
+    people: () => people(a, m), squads: () => squads(a, m, s), clubs: () => clubs(a, m, ids), lists: () => lists(m), masking: () => masking(m), places: () => places(a, d, m), winners: () => winners(d, m, ids), round: () => round(m, s, d),
     teams: () => teams(a, saveMap(map, a), s, saveMap(doneMap, s)), divisions: () => divisions(s, d, ids), fixtures: () => fixtures(m, s, d, ids),
   })) { try { out.push(...check().map((t) => `${name}: ${t}`)); } catch (e) { out.push(`${name}: ${e.message}`); } }
   return out;
