@@ -28,6 +28,22 @@ def cfg_word(user):
         return struct.unpack_from("<I", f.read(8), 4)[0]
 
 
+def light_pixels(path):
+    """The light pixels of the strip under the rows of the Game Settings box, where the line about Maximum goes."""
+    with open(path, "rb") as f:
+        data = f.read()
+    start, = struct.unpack_from("<I", data, 10)
+    w, h, _, bits = struct.unpack_from("<iiHH", data, 18)
+    step, line = bits // 8, (w * (bits // 8) + 3) // 4 * 4
+    count = 0
+    for y in range(492, 508):
+        at = start + (h - 1 - y if h > 0 else y) * line
+        for x in range(165, 734):
+            b, g, r = data[at + x * step:at + x * step + 3]
+            count += b > 120 and g > 120 and r > 120
+    return count
+
+
 def play(a, name, steps, size=None, cfg=None):
     run = os.path.join(a.out, name)
     user = os.path.join(run, "user")
@@ -73,6 +89,7 @@ def main():
     first = {"pc": (None, [], 2), "browser": ("normal", [], 1),
              "browser, Minimum chosen": ("normal", [f"2000 click {ROW[2]}"], 2),
              "browser, Maximum chosen": ("normal", [f"2000 click {ROW[4]}"], 4),
+             "browser, a device with Maximum": ("maximum", [], 4),
              "browser, Reset": ("normal", [f"1500 click {ROW[4]}", f"2500 click {RESET}"], 1)}
     words, cfgs = {}, {}
     for name, (size, clicks, want) in first.items():
@@ -80,6 +97,9 @@ def main():
         words[name] = cfg_word(user)
         cfgs[name] = open(os.path.join(user, "game.cfg"), "rb").read()
         check(f"first start, {name}", words[name] & 7 == want, NAMES.get(words[name] & 7, hex(words[name])))
+    shows = {n: light_pixels(os.path.join(a.out, n.replace(", ", "-").replace(" ", "-"), "box.bmp")) for n in first}
+    check("the line about Maximum is in the box of a browser's first start, not on a PC",
+          shows["pc"] == 0 and all(v > 300 for n, v in shows.items() if n != "pc"), shows)
     check("only the size differs", words["pc"] ^ words["browser"] == 3, f"{words['pc']:#x} and {words['browser']:#x}")
 
     # A later start with the browser's default: the size of game.cfg stays (the menu's Game Settings, Ok).
@@ -89,6 +109,8 @@ def main():
                        "normal", cfgs[name])
         check(f"a later start with {NAMES[words[name] & 7]} saved", cfg_word(user) == words[name],
               NAMES.get(cfg_word(user) & 7, "?"))
+        light = light_pixels(os.path.join(a.out, "later-" + name.replace(", ", "-").replace(" ", "-"), "box.bmp"))
+        check("  and its box has no line: this player started before", light == 0, light)
     print("pictures and logs in", a.out)
     print("first database check:", f"{fails} failed" if fails else "all ok")
     return 1 if fails else 0

@@ -88,8 +88,8 @@ It prints `game files: 764 (461 MB)`, `every SHA-256 matches the clean files`, t
 http://127.0.0.1:8080 in Chrome`. Open that address in Chrome and press Start the game. The first start loads about
 460 MB of game files into the browser (seconds from your own computer; later starts read them from the browser), the
 browser compiles the engine, and the game starts as on the desktop: the settings screen of a first start, then Setup
-Game. One default differs from the desktop: Database is Normal, not Minimum (`src/recomp_rt/win/first_database.c`,
-`docs/research/2026-12-24-first-start-database.md`: why, and what it costs). A size that `game.cfg` holds stays.
+Game. One default differs from the desktop: Database is Normal, not Minimum (Settings, "The
+Database size of a first start").
 
 ## Other systems
 
@@ -2200,9 +2200,15 @@ Maximum 31,900 and 35; every player 143,200 and 89 (the whole run 147 s against 
 not tried on a phone. Refused that much it asks for less (1,065, 986, 969 MB); 905 is the least that such a game needs. Refused
 that too while a new game is made, the box names the option and says to turn it off, not that the browser cannot run the game
 (`memoryRefused`; `cm0102-every-player` in localStorage keeps whether it is on), and so does the start box's line on an iPhone after
-two stops in a row (`iphone-newgame-hint`); `test/page-check.cjs` has both, with the option on and off. A first start has Database at
-Minimum: the original's defaults (`0x5d7bc0`) ask for the speed of the processor (`0x7a1750`), and without `cpuinf32.dll`, which
-is not shipped, it counts as 150 MHz, the slowest class.
+two stops in a row (`iphone-newgame-hint`); `test/page-check.cjs` has both, with the option on and off.
+
+**The Database size of a first start** is Normal (`firstsize.js`, one value for a computer, a phone or tablet, and a weak computer: 4 GB
+of memory or less, or one that has refused the engine its memory). The page tells the engine (`RECOMP_FIRST_DATABASE`), which takes it
+where the original takes Minimum (`src/recomp_rt/win/first_database.c`: why Minimum), also for Reset in Game Settings. A player with a
+`game.cfg`, which is everyone who has started before in this browser, keeps the size in it and sees no change. The box of a first start has a
+line on what Maximum gives and costs. A change of a value changes Help's Missing a player? too. The numbers behind Normal, and against
+Maximum: `docs/research/2026-12-24-first-start-database.md`. Checks: `test/firstsize.test.js`, `test/settings-check.mjs`, and with the
+game `tests/smoke/first_database_run.py`.
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
