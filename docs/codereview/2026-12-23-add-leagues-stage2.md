@@ -202,14 +202,15 @@ For the player: for about four weeks of each season, at its start, "This career 
 had 0 before may have 0 after), or ask only clubs whose cup match is next. The same rule in `savio.cups_with_squads` registers newcomers at
 those clubs too early; that did no harm in the 60 days. Sure of the check; the first and last day are between the dates above.
 
-### Fix agent answer (C444, head 0379c935)
+### Fix agent answer (C444, head 975f9683; the first answer, for 0379c935, was wrong and is replaced)
 
-Right. In a career of mine at 23 August 2009 the clubs that go straight to the groups have 0 and those of the qualifying 19 and 20. The question is asked for each entry
-round now (club +0x1db with +0x1df, `savio.rounds_with_squads`): a round counts as registered when one of its clubs has 11. The builder registers newcomers by the same answer,
-so no longer too early. I did not compare club by club with the career, as clubs of nations not yet played often have 0 in September too, for lack of players. Test, failed first:
-`savio_test.py`. The untouched career of 23 August 2009 failed with 9 clubs and passes. Additions at 12 August 2001 and 24 August 2010 (six nations): clean,
-60 days played, through the registration.
-What it leaves open: a round in which no club at all has 11 is taken as not registered.
+Right. My first fix asked for each entry round whether it was registered. That was worse than before: on 22 August 2001 one round is mixed (the untouched career still failed), and on 19
+September 2020 and 24 September 2016 a round held only clubs without players in the career, was taken as not registered, and the game stopped at such a club's match
+(box match_eng 652 from 0x6b8aca, Dinamo Zagreb, 16 October 2020). All checks at the load had passed; a run of 330 days found it.
+Now nothing is guessed. The builder registers the best newcomers of every added club in one of the three cups, whatever the day, and `check_people.py --career <career> <new>` wants 14
+at each of those clubs only; the career's own clubs are not judged. Too early does no harm by the code: the game's own day keeps and counts who is registered already
+(0x85abd9, 0x85ad86), and the first day of a season clears all (0x85a9d2). Tests, failed first: `savio_test.py` (Registered).
+Runs: 22 August 2001 with France, Australia and Argentina, 45 days, clean. September 2020 with eleven nations past 16 October: running, I add the result.
 
 ### C445: a player whom a club of an added nation has out on loan is in nobody's squad when he comes back
 
