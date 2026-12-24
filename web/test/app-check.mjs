@@ -5,7 +5,7 @@
 // and what ten openings leave; a file that does not come, another release on the server, and the files in the background
 // for a start without a connection.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
-// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub>]
+// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub, ahead>]
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -602,9 +602,89 @@ async function squadHub() {
   await ctx.close();
 }
 
+// ---- Squad Hub's screens before they are asked for (appscreens.js ahead): what is fetched when, each file once; a save chosen
+// at once; no connection; data saving. ----
+async function ahead() {
+  const all = ['hub-players', 'hub-player', 'hub-scout', 'hub-staff', 'hub-clubs', 'hub-planner-tab'], bytes = Array.from(await fakeSaveGame());
+  const hub = async (init) => {
+    const at = await front(), { p, ctx } = await visit(at, { init }), errors = [];
+    p.on('pageerror', (e) => errors.push(String(e)));
+    await toGame(p);
+    await p.waitForSelector('#editor-open:not([hidden])', { timeout: 30000 });
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(b)), bytes);
+    return { at, p, ctx, errors, asked: at.asked, open: () => p.evaluate(() => document.getElementById('editor-open').click()), choose: () => p.click('#editor-home [data-open-save="Career.sav"]'),
+      rows: () => p.waitForSelector('#editor-results .ed-row', { timeout: 8000 }).then(() => true, () => false),
+      // Until as many files came as that, and none more in a while.
+      came: async (files) => { for (let i = 0; i < 80 && at.asked.length < files.size; i++) await p.waitForTimeout(100); await p.waitForTimeout(700); return eachOnce(at.asked, files); } };
+  };
+  await Promise.all([
+    (async () => {
+      const { p, ctx, asked, errors, open, choose, rows, came } = await hub();
+      await p.waitForTimeout(2000);
+      check('ahead: the page and the game are there, and nothing of a screen was fetched', asked.length === 0, namesOf(asked));
+      await open();
+      check('ahead: Squad Hub opened: the list of players and what every screen needs, nothing more', await came(filesFor('hub-players')), namesOf(asked));
+      check('ahead: nothing of it shows yet, and no line of a failure', await p.isVisible('#editor-home') && await p.locator('#editor .cm-app, #editor .app-fail').count() === 0);
+      await choose();
+      check('ahead: the save opens', await rows());
+      check('ahead: then the other tabs, each file once', await came(filesFor(...all)), namesOf(asked));
+      const n = asked.length;
+      for (const [tab, there] of [['scout', '#scout-filters'], ['managers', '#editor-managers .cm-app'], ['clubs', '#editor-clubs .cm-app'], ['planner', '#editor-planner .cm-app']]) { await p.click(`#editor-tab-${tab}`); await p.waitForSelector(there); }
+      await p.click('#editor-home-button');
+      await choose();
+      await rows();
+      check('ahead: each tab opened, and the save again: nothing is fetched a second time', asked.length === n, namesOf(asked.slice(n)));
+      check('ahead: no error on the page', errors.length === 0, errors.join(' | '));
+      await ctx.close();
+    })(),
+    (async () => {
+      const { p, ctx, errors, rows, came, asked } = await hub();
+      await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); });
+      check('ahead: a save chosen at once, before any file came: its players', await rows());
+      check('ahead: and each file was fetched once', await came(filesFor(...all)), namesOf(asked));
+      check('ahead: with no error', errors.length === 0, errors.join(' | '));
+      await ctx.close();
+    })(),
+    (async () => {
+      const { at, p, ctx, errors, open, choose, rows } = await hub();
+      at.gone = /^\/app\//;
+      await open();
+      await p.waitForTimeout(1000);
+      check('ahead: the files do not come: Squad Hub\'s start is as ever, and nothing is told', await p.isVisible('#editor-home') && await p.locator('#editor .app-fail').count() === 0 && !/did not load/.test(await logOf(p)));
+      await choose();
+      await p.waitForSelector('#editor-players [role="alert"]');
+      check('ahead: the save opened without them: the line in the list\'s place', LOST.test(await p.locator('#editor-players [role="alert"]').textContent()));
+      at.gone = null;
+      await p.click('#editor-players .app-again');
+      check('ahead: they are there again: Try again brings the players', await rows());
+      check('ahead: no error of the page\'s own', errors.length === 0, errors.join(' | '));
+      await ctx.close();
+    })(),
+    (async () => {
+      const { at, p, ctx, open, choose, rows } = await hub();
+      at.down = true;
+      await open();
+      await p.waitForTimeout(1000);
+      at.down = false;
+      await choose();
+      check('ahead: no connection when Squad Hub opened, and there when the save is chosen: its players', await rows());
+      await ctx.close();
+    })(),
+    (async () => {
+      const { p, ctx, asked, open, choose, rows, came } = await hub(() => { Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ saveData: true }) }); });
+      await open();
+      await p.waitForTimeout(1500);
+      check('ahead: with data saving on nothing is fetched until a save is opened', asked.length === 0, namesOf(asked));
+      await choose();
+      check('ahead: then the list of players alone', await rows() && await came(filesFor('hub-players')), namesOf(asked));
+      await ctx.close();
+    })(),
+  ]);
+}
+
 try {
   // The parts side by side, each on an address and in a browser context of its own.
-  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
+  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub, ahead].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
 } finally {
   await browser.close();
   await closeSite();

@@ -31,7 +31,7 @@ export function dataSetNameProblem(name, taken) {
   return null;
 }
 
-// hub: what is open (hub.js, createHub). screens: { open, close }, the Angular screens (appscreens.js).
+// hub: what is open (hub.js, createHub). screens: { open, close, ahead }, the Angular screens (appscreens.js).
 // onSetChange(name, 'made' | 'deleted'): a data set came or went (the cloud sync of datasets.js follows; hub.js tells of a saved one).
 // invite: opens the Account dialog.
 // onPageKey: keyboard.js's, for the tabs' arrow keys (its guard keeps the page's keys from the elements' own listeners).
@@ -210,26 +210,29 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   async function openSave(file) {
     const opened = hub.openSave(file);
     openModal(dialog);
+    screens?.ahead('hub-players');                    // while the file is read
     showEditing(file);
     opening(t('Opening the saved game…'));
-    await shown(opened);
+    if (await shown(opened)) screens?.ahead('hub-player', 'hub-scout', 'hub-staff', 'hub-clubs', 'hub-planner-tab');
   }
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await hub.playersOf(n) })) return;
     ownClub.reset(); ownPlayer.reset();
     const opened = hub.openSet(n);
     openModal(dialog);
+    screens?.ahead('hub-players');
     showEditing(n);
     opening(t('Opening the data set…'));
-    await shown(opened);
+    if (await shown(opened)) screens?.ahead('hub-player');
   }
   // Said where the players will be.
   function opening(line) { panelOf('players').innerHTML = line && `<p class="small">${esc(line)}</p>`; }
   // The file is read: the tab chosen, which may be another one by now. Not read: hub.js has said why.
   async function shown(opened) {
     const ok = await opened;
-    if (ok === null) return;                          // another file is on its way
+    if (ok === null) return false;                    // another file is on its way
     if (ok) { fillClubs(); setPane(pane); } else opening('');
+    return ok;
   }
 
   // The list of the tab shown.
@@ -387,6 +390,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       if (!beside && pane !== 'players') setPane('players');
       show(row, from && row !== null ? { toTab: true, back: { text: () => `← ${buttonOf(from).textContent}`, go: () => setPane(from) } } : {});
     },
-    open() { openModal(dialog); say(''); showHome(); },
+    open() { openModal(dialog); say(''); showHome(); screens?.ahead('hub-players'); },       // while the player chooses a file
   };
 }
