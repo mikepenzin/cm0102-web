@@ -81,6 +81,11 @@ Checks: editor-check.mjs, scout-check.mjs (#editor-nation/league/club), savedit.
 | Phone ≤760px: list and form shown one at a time | narrow | index.html:1141-1146 |
 | Right panel empty text "Pick a player from the list to change him." (same attribute on every tab) | nothing picked | index.html:1466, .ed-form:empty CSS |
 
+**Moved (step 8, first merge, `claude/angular-players`):** the list with its search and filters is `web/app/src/hub/hub-players.ts` now; the Code
+column names the plain page before it. The player's form beside it is still editor.js's. DUMP Small differences: the choices "Any
+nationality", "Any league" and "Any club" follow a change of language (before, they stayed as they were when the file was opened); the row
+pressed keeps the focus.
+
 ### A player's form (all tabs)
 Code: draws: editor.js templates 860-878, label lists 871-901, moreHtml 909-965, tabsHtml 967-982, show 1038-1137, refresh 1159-1193, colours 89-100, money focus 447-450. Logic: editor.js moreOf 984-1027, apply 1195-1241, newPlayer/clubByLabel/band 1138-1157; savedit.js read/readMore/write/writeMore/loadMore; dataset.js read/write/add/addMade, layoutProblem 156-160.
 Shares: form element with Staff/Clubs/Create club/player; `current`, `edited`, `formTabs`, `picks`, `index` (scoutUpdate); features `player-details`, `attribute-colours` (localStorage cm0102-attribute-colours, also gamecolours.js/Settings), `own-club` (format-2 add), Shortlist buttons (part below), scoutAccess (Membership).
