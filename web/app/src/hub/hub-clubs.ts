@@ -27,7 +27,8 @@ const MEMBERS = ['finance.dat', 'stadium.dat', 'city.dat', 'colour.dat', 'nonpla
         @for (c of found(); track c[0]) { <button type="button" class="ed-row" [class.on]="c[0] === shown()" [attr.data-club]="c[0]" (click)="show(c[0])"><b data-raw>{{ c[1] }}</b></button> }
         @empty { @if (words().length) { <p class="small">{{ t('No club of that name.') }}</p> } }
       </div>
-      @if (beside() && shown() !== null) { <hub-club [id]="shown()!" (left)="beside.set(false)" /> }
+      <!-- A form of its own for each: what is typed for one club is never the next one's. -->
+      @if (beside()) { @for (id of [shown()]; track id) { @if (id !== null) { <hub-club [id]="id" (left)="beside.set(false)" /> } } }
     }
   `,
 })

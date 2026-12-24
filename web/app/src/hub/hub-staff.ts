@@ -38,7 +38,8 @@ const MOST = 60;
         }
         @empty { @if (asked()) { <p class="small">{{ t('No member of staff found.') }}</p> } }
       </div>
-      @if (beside() && shown() !== null) { <hub-member [id]="shown()!" (left)="beside.set(false)" /> }
+      <!-- A form of its own for each: what is typed for one is never the next one's. -->
+      @if (beside()) { @for (id of [shown()]; track id) { @if (id !== null) { <hub-member [id]="id" (left)="beside.set(false)" /> } } }
     }
   `,
 })
