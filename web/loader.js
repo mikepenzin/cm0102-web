@@ -44,7 +44,7 @@ import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
-import { createLastNote, mountVisitMark, newGameStops } from './lastvisit.js';
+import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -3314,8 +3314,8 @@ async function start() {
     log('page: the last visit was in the background when it stopped: the phone probably closed the game to free memory (Android)');
     warnings.unshift(() => t('Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.'));
   }
-  if (lastStop?.away && !lastStop.cloudFile) {
-    log(`page: the last visit was closed in the background, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
+  if (lastStop && !isSuddenStop(lastStop)) {
+    log(`page: the last visit was closed${lastStop.away ? ' in the background' : ''}, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
   } else if (lastStop) {
     log(`page: the last visit stopped without the page closing, while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine)`);
     // What the last visit did last (lastvisit.js, alive): when it was last alive, how long it had run, the device's
@@ -3324,22 +3324,22 @@ async function start() {
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
     for (const line of [...activityLines(lastStop), ...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
-    // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
-    // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an
-    // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
-    // save looks lost.
-    const name = lastStop.cloudFile;
-    if (name) {
-      keepInCloud(name);
-      log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
-      warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
-    }
-    // The one exception (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
+    // The one exception to that silence (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
     // one line in the start box, for every player (no early access: the owner's choice, 6 December 2026).
     if (newGameCount.after(lastStop, appleMobile())) {
       iphoneHint = true;
       log('page: a second sudden stop in a row while a new game was made, on an iPhone');
     }
+  }
+  // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
+  // that came when the tab closed stays in the cloud on this device, however the tab ended, or each start would close the tab again on it (an
+  // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
+  // save looks lost.
+  if (lastStop?.cloudFile) {
+    const name = lastStop.cloudFile;
+    keepInCloud(name);
+    log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
+    warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
   }
   if (problems.length) {
     const said = problems.map(english).join(' ');
