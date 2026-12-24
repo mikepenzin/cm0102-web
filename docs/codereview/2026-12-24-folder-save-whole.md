@@ -26,7 +26,7 @@
 - On main that write stored the finished Career.sav.
 - Severity: P3. It needs no vault, Save Safely off, and two saves of different names within seconds.
 - How sure: run, as a unit test with the author's `visit`: after two writes the storage has Career.sav "old", the folder "new, whole".
-- Fix: the game writes one save at a time, so a save opened to write means that the ones before it are done: `writing.clear()` before `writing.add(path)` in `opened`. Tried: that case is right, and the author's tests pass.
+- Fix: the game writes one save at a time, so a save it opens to write means that the ones before it are done. A plain `writing.clear()` in `opened` is not enough: the page's own writes come through the same hook, so an upload would let go of the cut save of an engine that has stopped (the author's third test fails then). Tried, and all of the author's tests and this case pass: `opened` remembers what `writing` had, empties it and adds the new path; `pageWrote` takes its path out and puts the remembered ones back.
 
 ## C343: two writes at once share folderLeft, and a cut save counts as stored
 
