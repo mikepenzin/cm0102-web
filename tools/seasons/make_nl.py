@@ -99,6 +99,7 @@ NAMES = {
     "United States Virgin Islands": "US Virgin Islands",
     "U.S. Virgin Islands": "US Virgin Islands",
 }
+PLACE = {"Yugoslavia/Serbia": "Serbia"}
 LEAGUES = "ABCD"
 
 # The best runners-up of a league that go up too, by league (the up column of the row: "best League C
@@ -292,8 +293,9 @@ def tiers(known):
             out.append({"confed": r["confed"], "edition": r["edition"], "league": LEAGUES.index(r["league"]),
                         "group": group, "pos": pos, "nation": NAMES.get(name, name),
                         "out": 1 if "disqualified" in r.get("note", "").lower() else 0})
+    # The order of a group's rows decides its fixtures, so a nation that gets the name of the data too keeps its place.
     out.sort(key=lambda t: (t["confed"] != "UEFA", t["confed"], t["edition"], t["league"], t["group"],
-                            t["nation"]))
+                            PLACE.get(t["nation"], t["nation"])))
     return out
 
 
