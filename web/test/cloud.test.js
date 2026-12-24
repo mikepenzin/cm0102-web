@@ -229,6 +229,9 @@ test('the game options of an account: changes are merged, two at once both stay'
   s3fake.objects.set(at, { ...had, body: Buffer.from(JSON.stringify({ ...rec, options: { ...rec.options, an_option_of_tomorrow: 'on' } })) });
   assert.equal((await change({ changes: { sound: 'off' } })).status, 200);
   assert.deepEqual(JSON.parse(s3fake.objects.get(at).body).options, { sound: 'off', uncapped_attributes: 'on', school_wonderkids: 'on', an_option_of_tomorrow: 'on' });
+  assert.equal((await change({ changes: {}, fill: { sound: 'on', goal_difference: 'on', an_option_of_tomorrow: 'off', evil: 'x' } })).status, 200);
+  assert.deepEqual(JSON.parse(s3fake.objects.get(at).body).options, { goal_difference: 'on', sound: 'off', uncapped_attributes: 'on', school_wonderkids: 'on', an_option_of_tomorrow: 'on' },
+    'fill: only where the record has nothing');
   assert.ok(!('an_option_of_tomorrow' in (await (await b.get('/api/me')).json()).user.options), 'the page gets only what it knows');
 });
 

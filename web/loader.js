@@ -926,7 +926,7 @@ function diaryFollows() {
 // Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
 // there are a feature in early access (features.js 'game-options').
 // The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
-const optionStore = createOptionStore({ me: () => account.me, save: (o) => account.setOptions(o), log });
+const optionStore = createOptionStore({ me: () => account.me, save: (o, fill) => account.setOptions(o, fill), log });
 // Backgrounds (backgrounds.js): the game's, a set of the admin's, or a Club Legend's own pictures; written before the start.
 const backgrounds = mountBackgrounds({ me: () => account.me, access: () => featureAccess('backgrounds'), log,
   signIn: () => account.open(), joining: () => account.waitForLegend(), onApplied: restartForPictures });
@@ -946,7 +946,7 @@ function restartForPictures() {
 }
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onPageKey, onAccount: () => account.refresh(),
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
-  onOption: (name, value) => optionStore.keep({ [name]: value }), onBackgrounds: () => backgrounds.show() });
+  onOption: (name, value) => optionStore.chosen(name, value), onBackgrounds: () => backgrounds.show() });
 let onlineUi = null;                                  // the Online panel (onlineui.js), once the server names a lobby
 account.onAccountChange(() => { optionStore.signedIn(); settings.refresh(); });
 // Help's row of the pinch (index.html #help-pinch) and its option in Settings, Options (#pinch-option, a touch screen
@@ -2576,9 +2576,8 @@ function runEngine(files, info) {
           // The game's options the player chose (gameoptions.js), from the account or this browser, before the engine
           // reads the file: the same game on every device of the account.
           await account.ready;
-          optionStore.start(off.text);
+          optionStore.start(off.text);                       // and the changes the account did not take last time, again
           const mine = optionStore.current(), text = withOptions(off.text, mine);
-          optionStore.flush();                               // the changes the account did not take last time, again
           if (off.changed || text !== off.text) {
             try {
               FS.writeFile('/user/settings.txt', text); sync();

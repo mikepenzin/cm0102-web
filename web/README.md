@@ -2169,7 +2169,7 @@ Options has two groups:
   the box writes it. The row says "Applies when the game next waits for you" until Settings opens again.
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
   Every option of that box a browser has a use for has a row here (`test/gameoptions.test.js` compares the two), also the thirteen that were in the box alone
-  until 24 December 2026 (Goal difference, Star players, Side bar text and the rest: `BOX_DEFAULTS`); everyone's, as in the box.
+  until 24 December 2026 (Goal difference, Star players, Side bar text and the rest); everyone's, as in the box.
 
 **Find an option** (`#settings-find`): one field above Options and Patches while the game runs. Typing shows the rows of both tabs that have
 every word in the label, the note or the option's English name, under their groups, and the page's own settings by their label; accents
@@ -2213,16 +2213,19 @@ of account, and the engine makes the change when the game next waits for the pla
 
 **The choices follow the player** (`gameoptions.js`): a change in Settings, or in the game's own Options box (the page
 sees settings.txt change, every 2 s), is kept in the account when signed in and in this browser's localStorage (`cm0102-game-options`) when not. Signed in,
-the page sends only the options that changed (`POST /api/account/options { changes }`); the server merges them into the
+the page sends only the options that changed (`POST /api/account/options { changes, fill }`); the server merges them into the
 account record's `options` (`/api/me` says `user.options`), one read-change-write at a time per account
 (`cloud.mjs changeRecord`, which the statistics answer uses too), so two quick changes both stay. A change the server
 did not take waits in that account's queue in this browser (`cm0102-game-options-pending:<email>`): the next start
 counts it (over the account's) and sends it again. (Two server machines writing one account at the same instant are not
 ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
-other lines stay), so a reload or another device of the account starts the game with them. Before that, options that this browser's file has and
-that are kept nowhere yet are taken over (`start`), but never at the engine's default (`BOX_DEFAULTS`): every file has those lines, and the first
-device to start would turn off what is on elsewhere. What a player changes while signed out goes to the account that signs in in the same tab,
+other lines stay), so a reload or another device of the account starts the game with them. The running game goes on as it started, and Settings
+shows what it does; what another device chose counts at the next start. **Only what the player changed here is sent**: the lines of
+settings.txt that differ from before, a line that was not there against the engine's default (`changed`; `DEFAULTS`), never the
+whole file, or this device's old values would go over a newer choice of another one. What a browser has from before (other than a default,
+and kept nowhere yet) is taken over at the start (`start`), and the browser's signed-out choices go to an account with none: both as
+`fill`, which the server uses only where the account has nothing. What a player changes while signed out goes to the account that signs in in the same tab,
 over an older value there (`changed`, `signedIn`). The main site and the preview share the accounts, so the server leaves options it does not
 know in the record (`storedOptions`); a server from before 24 December 2026 drops them at a write, and the next start in a browser that has them puts them back. Only the Settings rows go
 (`KEPT_OPTIONS`); Display mode, Text size and Load every player stay with the device. A signed-in account with none yet starts from the browser's.

@@ -15,12 +15,11 @@ export const KEPT_OPTIONS = ['sharp_picture', 'sound', 'attribute_colours', 'con
   'quick_result_button', 'auto_save_own_file', 'substitutes', 'european_squad_30', 'bigger_national_squads', 'basque_clubs_any_player', 'no_foreign_limits_in', 'loans_end_any_time', 'restricted_tactics', 'manager_potential_200', 'marking_limit', 'compare_without_asking', 'attribute_display', 'clear_future_line', 'more_offer_amounts', 'tactics_positions', 'middle_scores', 'no_price_complaints', 'any_squad_status', 'facilities_number',
   'side_bar_text', 'rating_colours', 'card_icons', 'assist_icons', 'star_players', 'position_colours', 'key_attributes', 'clean_sheets',
   'scout_rating', 'plan_injured', 'hide_grey', 'squad_columns', 'goal_difference'];
-// Options that players had in the game's own box alone until 24 December 2026, with the engine's default in the browser
-// (options.c). Every browser's settings.txt has a line for each, and most of those are only the default. So a default is no choice of
-// the player's while nothing is kept: it is not sent, or the first device to start would turn off what the player has on elsewhere.
-export const BOX_DEFAULTS = { side_bar_text: 'normal', rating_colours: 'off', card_icons: 'normal', assist_icons: 'off', star_players: 'off',
-  position_colours: 'off', key_attributes: 'off', clean_sheets: 'off', scout_rating: 'off', plan_injured: 'off', hide_grey: 'off',
-  squad_columns: 'two', goal_difference: 'off' };
+// The engine's defaults of these in the browser (options.c, rules_list.h: a rule is off). Every browser's settings.txt has a line for
+// each option, which the game writes itself at its start: such a line is no choice of the player's.
+const DEFAULT_ON = ['sharp_picture', 'sound', 'condition_colours', 'foreign_colours', 'match_columns', 'attribute_groups', 'space_to_continue', 'shortcuts', 'clickable_names', 'squad_views', 'faster_days', 'save_backups', 'changing_rules', 'quick_result_button'];
+export const DEFAULTS = Object.fromEntries(KEPT_OPTIONS.map((k) => [k, DEFAULT_ON.includes(k) ? 'on' : 'off']));
+Object.assign(DEFAULTS, { attribute_colours: 'bosman', history_appearances: 'split', attribute_display: 'numbers', side_bar_text: 'normal', card_icons: 'normal', squad_columns: 'two' });
 const VALUE = /^[a-z0-9_.]{1,20}$/;
 
 // Only kept options, with values of the engine's words (on, off, …); anything else is dropped.
@@ -69,11 +68,13 @@ const readTab = () => { try { return cleanOptions(JSON.parse(sessionStorage.getI
 // another account signed in here does not get them. Read at the start (current) and sent again (flush).
 const pendingKey = (who) => `${LOCAL}-pending:${who}`;
 
-// me(): the account as /api/me told it (account.js); save(changes): the account's write of these changes only, merged
-// on the server (account.js setOptions, cloud.mjs setOptions), true when the server took them.
+// me(): the account as /api/me told it (account.js), which may be older than what another device wrote since; so only what the player
+// changed here is sent as a change. save(changes, fill): the account's write of these changes only, merged on the server
+// (account.js setOptions, cloud.mjs setOptions), true when the server took them; fill counts only where the account has nothing.
 export function createOptionStore({ me, save, log = () => {} }) {
   const who = () => { const e = me()?.user?.email; return e ? String(e).toLowerCase() : null; };
   const ownOf = () => cleanOptions(me()?.user?.options);
+  const told = {};                                 // Settings' changes that settings.txt does not have yet
   let chain = Promise.resolve();
   const store = {
     // The player's choices: signed out this browser's; signed in the account's (the browser's while it has none), with
@@ -84,30 +85,36 @@ export function createOptionStore({ me, save, log = () => {} }) {
       const own = ownOf();
       return { ...(Object.keys(own).length ? own : readLocal()), ...readJson(pendingKey(w)) };
     },
-    // Keep these choices (only those that differ from the current ones): signed out here, signed in in the account,
-    // through this account's queue.
+    // Keep what the player chose (only what differs from the current choices), never a whole file: signed out here, signed in in the
+    // account, through this account's queue.
     keep(changes) {
-      const now = store.current();
-      const add = Object.fromEntries(Object.entries(cleanOptions(changes)).filter(([k, v]) => now[k] !== v && !(now[k] === undefined && BOX_DEFAULTS[k] === v)));
+      const now = store.current(), chose = cleanOptions(changes), w = who();
+      if (!w && Object.keys(chose).length) { try { sessionStorage.setItem(TAB, JSON.stringify({ ...readTab(), ...chose })); } catch { /* not kept */ } }
+      const add = Object.fromEntries(Object.entries(chose).filter(([k, v]) => now[k] !== v));
       if (!Object.keys(add).length) return chain;
-      const w = who();
       if (!w) { writeJson(LOCAL, { ...readLocal(), ...add }); return chain; }
       writeJson(pendingKey(w), { ...readJson(pendingKey(w)), ...add });
       return store.flush();
     },
-    // At the start, before the engine reads settings.txt: what this browser's file has of BOX_DEFAULTS' options and is kept
-    // nowhere yet is taken over, so it stays and follows the player from now on.
+    // A row of Settings: kept at once. The engine writes settings.txt later, when the game next waits (changed): not sent again then,
+    // over what another device may have chosen meanwhile.
+    chosen(name, value) { told[name] = value; return store.keep({ [name]: value }); },
+    // settings.txt changed from before to after while the game runs: the lines that differ are the player's changes. A line that was
+    // not there counts against the engine's default, which the game writes itself.
+    changed(before, after) {
+      const had = { ...DEFAULTS, ...optionsOfText(before) };
+      const made = Object.entries(optionsOfText(after)).filter(([k, v]) => had[k] !== v).filter(([k, v]) => { const same = told[k] === v; delete told[k]; return !same; });
+      return store.keep(Object.fromEntries(made));
+    },
+    // At the start, before the engine reads settings.txt: what this browser's file has other than the engine's defaults, and is kept
+    // nowhere yet, is taken over: from before these options were kept, or dropped from the account by an older server. In the account
+    // only where it still has nothing. Not save_backups: the page itself turns it off once in every browser (saves.js backupsOffOnce).
     start(text) {
       store.signedIn();
-      const file = optionsOfText(text), now = store.current();
-      return store.keep(Object.fromEntries(Object.entries(file).filter(([k]) => k in BOX_DEFAULTS && now[k] === undefined)));
-    },
-    // settings.txt changed from before to after while the game runs (its own box, or Settings).
-    changed(before, after) {
-      const had = optionsOfText(before), has = optionsOfText(after);
-      const made = Object.entries(has).filter(([k, v]) => had[k] !== undefined && had[k] !== v);
-      if (!who() && made.length) { try { sessionStorage.setItem(TAB, JSON.stringify({ ...readTab(), ...Object.fromEntries(made) })); } catch { /* not kept */ } }
-      return store.keep(has);
+      const now = store.current();
+      const mine = Object.fromEntries(Object.entries(optionsOfText(text)).filter(([k, v]) => now[k] === undefined && DEFAULTS[k] !== v && k !== 'save_backups'));
+      if (!who()) { if (Object.keys(mine).length) writeJson(LOCAL, { ...readLocal(), ...mine }); return chain; }
+      return store.flush(mine);
     },
     // An account is signed in now: the changes of this tab while signed out go to it.
     signedIn() {
@@ -118,15 +125,16 @@ export function createOptionStore({ me, save, log = () => {} }) {
       return store.flush();
     },
     // Send this account's queue, one write at a time; what the server took leaves the queue (a newer change of the same
-    // option made meanwhile stays). An account with none yet gets the browser's choices with it.
-    flush() {
+    // option made meanwhile stays). An account with none yet gets the browser's choices too, and fill (start) goes with it: both only where the
+    // account has nothing, for another device may have written since /api/me.
+    flush(fill = {}) {
       chain = chain.then(async () => {
         const w = who();
         if (!w) return;
         const queued = readJson(pendingKey(w));
-        const send = { ...(Object.keys(ownOf()).length ? {} : readLocal()), ...queued };
+        const first = { ...fill, ...(Object.keys(ownOf()).length ? {} : readLocal()) }, send = { ...first, ...queued };
         if (!Object.keys(send).length) return;
-        if (!(await save(send).catch(() => false))) { log(`page: game options: the account did not take ${Object.keys(queued).join(', ')}; sent again at the next start`); return; }
+        if (!(await save(queued, first).catch(() => false))) { log(`page: game options: the account did not take ${Object.keys(send).join(', ')}; sent again at the next start`); return; }
         const left = readJson(pendingKey(w));
         for (const [k, v] of Object.entries(queued)) if (left[k] === v) delete left[k];
         writeJson(pendingKey(w), left);

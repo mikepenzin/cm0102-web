@@ -1,7 +1,7 @@
 // The game's options a player chose (gameoptions.js): the settings file's lines, and where they are kept.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOX_DEFAULTS, cleanOptions, createOptionStore, optionsOfText, storedOptions, withOptions } from '../gameoptions.js';
+import { DEFAULTS, cleanOptions, createOptionStore, optionsOfText, storedOptions, withOptions } from '../gameoptions.js';
 
 const memory = () => {
   const m = new Map();
@@ -52,11 +52,11 @@ test('signed out: kept in this browser', async () => {
 const server = (start = {}) => {
   const acc = { user: { email: 'M@Example.com', options: { ...start } } }, sent = [];
   const box = { acc, sent, up: true };
-  box.save = async (changes) => {
+  box.save = async (changes, fill = {}) => {
     sent.push(changes);
     await new Promise((r) => setTimeout(r, 5));
     if (!box.up) return false;
-    acc.user.options = { ...acc.user.options, ...changes };
+    acc.user.options = { ...fill, ...acc.user.options, ...changes };
     return true;
   };
   return box;
@@ -124,15 +124,18 @@ test('every option of the game\'s own box is in Settings, but the ones a browser
   assert.deepEqual(rows.filter((r) => !settings.includes(`['${r}',`)), ['remember_window', 'save_folder', 'online_play']);
 });
 
-test('the defaults of the options that were in the box alone are the engine\'s in the browser', async () => {
+test('the defaults are the engine\'s in the browser', async () => {
   const { readFileSync } = await import('node:fs');
   const c = readFileSync(new URL('../../src/recomp_rt/win/options.c', import.meta.url), 'utf8');
-  for (const [name, value] of Object.entries(BOX_DEFAULTS)) {
-    assert.equal(new RegExp(`"${name}", KIND_\\w+, "(\\w+)"`).exec(c)?.[1], value, name);      // the browser's line stands first
+  const rules = readFileSync(new URL('../../src/recomp_rt/win/rules_list.h', import.meta.url), 'utf8');
+  assert.match(c, /#define X\(.*\{key, KIND_ENUM, "off", values/, 'a rule is off');
+  for (const [name, value] of Object.entries(DEFAULTS)) {
+    const own = new RegExp(`"${name}", KIND_\\w+, "([\\w.]+)"`).exec(c)?.[1];      // of two, the browser's line stands first
+    assert.equal(own ?? (rules.includes(`"${name}"`) ? 'off' : undefined), value, name);
   }
 });
 
-const file = (o) => Object.entries({ ...BOX_DEFAULTS, ...o }).map(([k, v]) => `${k} = ${v}\n`).join('');
+const file = (o) => Object.entries({ ...DEFAULTS, ...o }).map(([k, v]) => `${k} = ${v}\n`).join('');
 // A start as loader.js does it: the file after it.
 const starts = async (store, text) => { await store.start(text); return optionsOfText(withOptions(text, store.current())); };
 
@@ -193,4 +196,112 @@ test('an option that the main site\'s older server dropped from the account come
   const store = createOptionStore({ me: () => srv.acc, save: srv.save });
   await starts(store, file({ goal_difference: 'on' }));
   assert.equal(srv.acc.user.options.goal_difference, 'on');
+});
+
+// Two devices of one account, each with its own browser storage and its own copy of the account: what /api/me said at its last
+// look (looks), or a write's answer. The server merges as cloud.mjs setOptions does.
+const twoDevices = (start = {}) => {
+  const srv = { options: { ...start }, up: true };
+  const device = (lines = {}) => {
+    const m = new Map(), tab = new Map(), of = (x) => ({ getItem: (k) => (x.has(k) ? x.get(k) : null), setItem: (k, v) => x.set(k, String(v)), removeItem: (k) => x.delete(k) });
+    const d = { text: file(lines), me: { user: { email: 'm@example.com', options: { ...srv.options } } }, storage: m,
+      looks: () => { d.me.user.options = { ...srv.options }; },
+      // What runs on this device sees its own storage.
+      on: async (f) => { globalThis.localStorage = of(m); globalThis.sessionStorage = of(tab); return f(d.store); },
+      // The game's box or Settings: these lines of settings.txt change, and the page sees the file.
+      box: (o) => d.on((st) => { const before = d.text; for (const [k, v] of Object.entries(o)) d.text = new RegExp(`^${k} =`, 'm').test(d.text) ? d.text.replace(new RegExp(`^${k} = .*$`, 'm'), `${k} = ${v}`) : `${d.text}${k} = ${v}\n`; return st.changed(before, d.text); }),
+      starts: () => d.on(async (st) => { d.looks(); const p = st.start(d.text); d.text = withOptions(d.text, st.current()); await p; await st.flush(); return optionsOfText(d.text); }) };
+    d.store = createOptionStore({ me: () => d.me, save: async (changes, fill = {}) => {
+      if (!srv.up) return false;
+      srv.options = { ...fill, ...srv.options, ...changes };
+      d.looks();
+      return true;
+    } });
+    return d;
+  };
+  return { srv, device };
+};
+
+test('a phone turns Goal difference on; a laptop started earlier changes the sound: Goal difference stays on, and the laptop has it at its next start', async () => {
+  const { srv, device } = twoDevices({ sound: 'on', goal_difference: 'off' });
+  const laptop = device({ sound: 'on' }), phone = device({ sound: 'on' });
+  await laptop.starts();
+  await phone.starts();
+  await phone.box({ goal_difference: 'on' });
+  assert.equal(srv.options.goal_difference, 'on');
+  laptop.looks();
+  await laptop.box({ sound: 'off' });
+  assert.deepEqual(srv.options, { sound: 'off', goal_difference: 'on' }, 'only the sound went up');
+  assert.equal(optionsOfText(laptop.text).goal_difference, 'off', 'the game that runs on the laptop goes on as it started');
+  assert.equal((await laptop.starts()).goal_difference, 'on', 'its next start has the phone\'s choice');
+});
+
+test('the other way round: turned off on the phone, the laptop\'s old on does not come back; also with an option from before', async () => {
+  const { srv, device } = twoDevices({ sound: 'on', goal_difference: 'on', faster_days: 'on' });
+  const laptop = device({ sound: 'on', faster_days: 'on' }), phone = device({ sound: 'on', faster_days: 'on' });
+  await laptop.starts();
+  await phone.starts();
+  await phone.box({ goal_difference: 'off', faster_days: 'off' });
+  laptop.looks();
+  await laptop.box({ sound: 'off' });
+  assert.deepEqual(srv.options, { sound: 'off', goal_difference: 'off', faster_days: 'off' });
+  assert.equal((await laptop.starts()).goal_difference, 'off');
+});
+
+test('the laptop\'s change waits (the server did not answer): its queue has the sound alone, and what the phone chose meanwhile stays', async () => {
+  const { srv, device } = twoDevices({ sound: 'on', goal_difference: 'off' });
+  const laptop = device({ sound: 'on' }), phone = device({ sound: 'on' });
+  await laptop.starts();
+  await phone.starts();
+  await phone.box({ goal_difference: 'on' });
+  laptop.looks();
+  srv.up = false;
+  await laptop.box({ sound: 'off' });
+  assert.deepEqual(JSON.parse(laptop.storage.get('cm0102-game-options-pending:m@example.com')), { sound: 'off' });
+  srv.up = true;
+  const started = await laptop.starts();
+  assert.deepEqual([started.sound, started.goal_difference], ['off', 'on']);
+  assert.deepEqual(srv.options, { sound: 'off', goal_difference: 'on' });
+});
+
+test('a change made in Settings goes once: the file that follows later does not send it again over another device\'s newer choice', async () => {
+  const { srv, device } = twoDevices({ goal_difference: 'off' });
+  const laptop = device(), phone = device();
+  await laptop.starts();
+  await phone.starts();
+  await laptop.on((st) => st.chosen('goal_difference', 'on'));        // Settings; the engine writes the file when the game next waits
+  phone.looks();
+  await phone.box({ goal_difference: 'on' });
+  await phone.box({ goal_difference: 'off' });
+  laptop.looks();
+  await laptop.box({ goal_difference: 'on' });
+  assert.equal(srv.options.goal_difference, 'off');
+  // Then the box: a change of its own again.
+  await laptop.box({ goal_difference: 'off' });
+  await laptop.box({ goal_difference: 'on' });
+  assert.equal(srv.options.goal_difference, 'on');
+});
+
+test('the lines that the game writes at its start are no choices; a first change of an option without a line is one', async () => {
+  const { srv, device } = twoDevices({ sound: 'off' });
+  const laptop = device();
+  laptop.text = 'sound = off\n';                                      // the file before the game wrote its own lines
+  await laptop.starts();
+  await laptop.box({ ...DEFAULTS, sound: 'off' });
+  assert.deepEqual(srv.options, { sound: 'off' }, 'the defaults are not sent');
+  const other = device();
+  other.text = 'sound = off\n';
+  await other.starts();
+  await other.box({ ...DEFAULTS, sound: 'off', goal_difference: 'on', faster_days: 'off' });
+  assert.deepEqual(srv.options, { sound: 'off', goal_difference: 'on', faster_days: 'off' }, 'a value that is not the game\'s own is the player\'s');
+});
+
+test('what a browser has from before goes only where the account has nothing, also when this page\'s copy of the account is old', async () => {
+  const { srv, device } = twoDevices({});
+  const laptop = device({ squad_columns: 'three' });
+  laptop.storage.set('cm0102-game-options', JSON.stringify({ sound: 'off', goal_difference: 'off' }));    // chosen signed out, long ago
+  // The phone gives the new account its first choice after the laptop's page asked for the account.
+  const start = laptop.on(async (st) => { srv.options = { goal_difference: 'on' }; await st.start(laptop.text); await st.flush(); });
+  await start;
+  assert.deepEqual(srv.options, { goal_difference: 'on', sound: 'off', squad_columns: 'three' });
 });

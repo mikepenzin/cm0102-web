@@ -383,10 +383,10 @@ try {
     await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
     let serverUp = true;
     await inside.route('**/api/account/options', (r) => {
-      const c = JSON.parse(r.request().postData()).changes;
+      const { changes: c, fill = {} } = JSON.parse(r.request().postData());
       posted.push(c);
       if (!serverUp) { r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); return; }
-      kept = { ...kept, ...c };
+      kept = { ...fill, ...kept, ...c };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify({ options: kept }) });
     });
     const w = await inside.newPage();
@@ -410,6 +410,19 @@ try {
     await w.click('#account-close');
     check('signed in: the pause level goes to the account', JSON.stringify(posted.at(-1)) === JSON.stringify({ pause_minor_injury: 'every_knock' })
       && kept.pause_minor_injury === 'every_knock', `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
+    // Another device turned Goal difference on since; this game's file still says off. A change of another option here, in the game's box
+    // (the page sees the whole file), sends that one alone.
+    const boxLine = (from, to) => w.evaluate(([a, b]) => { const { FS } = window.Module, f = '/user/settings.txt'; const t = String(FS.readFile(f, { encoding: 'utf8' }));
+      FS.writeFile(f, a && t.includes(a) ? t.replace(a, b) : `${t}${b}`); FS.utime(f, new Date(), new Date()); }, [from, to]);
+    await boxLine('', 'goal_difference = off\nassist_icons = off\n');
+    await w.waitForTimeout(2600);
+    kept = { ...kept, goal_difference: 'on' };
+    await w.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+    await w.waitForTimeout(600);
+    await boxLine('assist_icons = off', 'assist_icons = on');
+    await w.waitForTimeout(2800);
+    check('another device\'s newer Goal difference stays when this one changes another option in the game\'s box', JSON.stringify(posted.at(-1)) === '{"assist_icons":"on"}'
+      && kept.goal_difference === 'on', `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
     // The server does not answer: the change waits in this account's queue; the reload starts with it and sends it again.
     serverUp = false;
     await w.click('#settings-open');
@@ -424,6 +437,7 @@ try {
     await startIn(w);
     await w.waitForTimeout(500);
     check('the reload starts the game with it', await w.evaluate(() => /^faster_days = off$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
+    check('and with the Goal difference of the other device', await w.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
     check('and with the account\'s pause level', await w.evaluate(() => /^pause_minor_injury = every_knock$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
     check('and sends it to the account again, which takes it now', posted.length > sentBefore && kept.faster_days === 'off'
       && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
