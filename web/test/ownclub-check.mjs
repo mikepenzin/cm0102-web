@@ -122,7 +122,7 @@ try {
     await p.selectOption('#oc-nation', { label: 'Italy' });
     await p.selectOption('#oc-league', { label: 'A Lower Division' });
     await p.click('#editor-ownclub [data-oc-club]:has-text("Pro Test")');
-    await p.waitForSelector('#oc-next');
+    await p.waitForSelector('#editor-form h4:has-text("Pro Test")');
     check(`${label}: a division of many nations warns that a club made there plays no league fixtures`,
       /plays in no league/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
     // Roma Test, the other Italian club there, has no players in this data: Italy's clubs anywhere (Juventus).
@@ -132,14 +132,14 @@ try {
     // C63: Rio Test is Brazil's only club anywhere: the squad fits the whole division, and the panel says so.
     await p.selectOption('#oc-nation', { label: 'Brazil' });
     await p.click('#editor-ownclub [data-oc-club]:has-text("Rio Test")');
-    await p.waitForSelector('#oc-next');
+    await p.waitForSelector('#editor-form h4:has-text("Rio Test")');
     check(`${label}: a club alone for its nation there: its squad fits the whole division, and the panel says so (C63)`,
       /Brazil has no other club with players in the game: its squad is made to fit the whole of A Lower Division/.test(await p.textContent('#editor-form')) && !/clubs of Brazil in it/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
     if (touch) await p.click('#editor-form .ed-back');
     await p.selectOption('#oc-nation', { label: 'Italy' });
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });
     await p.click('#editor-ownclub [data-oc-club]:has-text("AC Milan")');
-    await p.waitForSelector('#oc-next');
+    await p.waitForSelector('#editor-form h4:has-text("AC Milan")');
     check(`${label}: a league of one nation has no such warning`, !/plays in no league/.test(await p.textContent('#editor-form')));
     check(`${label}: a Club Legend: the Early access badge on the panel`, await visible(p, '#editor-form .early-badge'));
     await shot(p, `own-club-1-${label}`);
@@ -161,33 +161,33 @@ try {
       && titleBox.length === 1 && wrapped[0].top < titleBox[0].top + 48, JSON.stringify([wrapped, titleBox]));
     await p.evaluate(() => { for (const st of [...document.querySelectorAll('style')]) if (/oc-head h3 \{ font-size: 40px/.test(st.textContent)) st.remove(); });
     await p.check('[name="oc-style"][value="semi"]');
-    await p.fill('#oc-size', '16');
-    await p.press('#oc-size', 'Tab');
+    await p.fill('[data-cf="size"]', '16');
+    await p.press('[data-cf="size"]', 'Tab');
     await shot(p, `own-club-2-style-${label}`);
     await p.click('#oc-next');
-    await p.waitForSelector('[data-oc="name"]');
+    await p.waitForSelector('[data-cf="name"]');
     const makeAt = await boxes(p, '#oc-make');
     check(`${label}: the details' button in the same place as Next`, same(makeAt, nextAt), JSON.stringify([makeAt, nextAt]));
-    check(`${label}: the details start from the style: Semi-Professional`, (await p.inputValue('[data-oc="status"]')) === '2');
-    await p.fill('[data-oc="name"]', 'Harbour Rovers');
-    await p.fill('[data-oc="stadium"]', 'The Quay');
-    await p.fill('[data-oc="reputation"]', '100');
-    await p.fill('[data-oc="cash"]', '5000000');
-    await p.press('[data-oc="cash"]', 'Tab');
-    const cash = [await p.inputValue('[data-oc="cash"]')];
-    await p.click('[data-oc="cash"]');
-    cash.push(await p.inputValue('[data-oc="cash"]'));
+    check(`${label}: the details start from the style: Semi-Professional`, (await p.inputValue('[data-cf="status"]')) === '2');
+    await p.fill('[data-cf="name"]', 'Harbour Rovers');
+    await p.fill('[data-cf="stadium"]', 'The Quay');
+    await p.fill('[data-cf="reputation"]', '100');
+    await p.fill('[data-cf="cash"]', '5000000');
+    await p.press('[data-cf="cash"]', 'Tab');
+    const cash = [await p.inputValue('[data-cf="cash"]')];
+    await p.click('[data-cf="cash"]');
+    cash.push(await p.inputValue('[data-cf="cash"]'));
     await p.keyboard.type('5000000');
-    cash.push(await p.inputValue('[data-oc="cash"]'));
+    cash.push(await p.inputValue('[data-cf="cash"]'));
     await p.keyboard.press('Tab');
     check(`${label}: the cash is written with separators; a click makes it plain digits, all chosen, so that what is typed replaces it`,
-      cash.join() === '5,000,000,5000000,5000000' && await p.inputValue('[data-oc="cash"]') === '5,000,000', JSON.stringify(cash));
+      cash.join() === '5,000,000,5000000,5000000' && await p.inputValue('[data-cf="cash"]') === '5,000,000', JSON.stringify(cash));
     check(`${label}: the cash the game uses at the reputation is shown`, /at most 14,999/.test(await p.textContent('#oc-limit')), await p.textContent('#oc-limit'));
     await p.click('#oc-make');
     check(`${label}: too much cash for the reputation is refused, nothing made`, /at most 14,999/.test(await p.textContent('#editor-note')) && !(await visible(p, '.oc-squad-row')));
-    await p.fill('[data-oc="reputation"]', '3000');
-    await p.fill('[data-oc="cash"]', '5000000');
-    await p.press('[data-oc="cash"]', 'Tab');
+    await p.fill('[data-cf="reputation"]', '3000');
+    await p.fill('[data-cf="cash"]', '5000000');
+    await p.press('[data-cf="cash"]', 'Tab');
     await shot(p, `own-club-3-details-${label}`);
     await p.click('#oc-make');
     await p.waitForSelector('.oc-squad-row', { timeout: 8000 }).catch(async () => { console.log('NOTE', await p.textContent('#editor-note')); });
@@ -224,11 +224,10 @@ try {
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#oc-again-all');
     await p.click('#oc-again-all');
-    await p.waitForFunction((was) => document.querySelector('.oc-squad-row .ed-row b')?.textContent !== was || true, after[0]);
+    await p.waitForFunction((was) => [...document.querySelectorAll('.oc-squad-row .ed-row b')].map((b) => b.textContent).join() !== was, after.join());
     const again = await p.$$eval('.oc-squad-row .ed-row b', (b) => b.map((x) => x.textContent));
     check(`${label}: Make the whole squad again: 16 players again`, again.length === 16 && again.join() !== after.join());
-    check(`${label}: … also after a player was made with Create player, who stays (C62)`, !/only the last/.test(await p.textContent('#editor-note'))
-      && (await p.evaluate(() => /Lee Hand/.test(document.getElementById('editor-ownplayer').textContent))), await p.textContent('#editor-note'));
+    check(`${label}: … also after a player was made with Create player (C62; that he stays is seen below, in the list of those made)`, /^A new squad/.test(await p.textContent('#editor-note')), await p.textContent('#editor-note'));
     // The details applied again with Lee Hand in the made club: he stays in it (its squad is not released again).
     // The way back to Details (C66): a computer clicks the step line's "3 Details", a phone its back link. Going there
     // changes nothing; Squad in the step line goes back with nothing changed.
@@ -239,8 +238,8 @@ try {
         await visible(p, '#editor-form .oc-steps [data-oc-step="club"]') && await visible(p, '#editor-form .oc-steps [data-oc-step="style"]') && await visible(p, '#editor-form .oc-steps [data-oc-step="details"]'));
       await p.click('#editor-form .oc-steps [data-oc-step="details"]');
     }
-    await p.waitForSelector('[data-oc="cash"]');
-    check(`${label}: Details shows the club as made, and going there changed nothing`, (await p.inputValue('[data-oc="name"]')) === 'Harbour Rovers'
+    await p.waitForSelector('[data-cf="cash"]');
+    check(`${label}: Details shows the club as made, and going there changed nothing`, (await p.inputValue('[data-cf="name"]')) === 'Harbour Rovers'
       && (await p.textContent('#editor-save')) === savedBefore && (await p.textContent('#oc-make')) === 'Apply the details');
     if (!touch) {
       await p.click('#editor-form .oc-steps [data-oc-step="squad"]');
@@ -249,9 +248,9 @@ try {
         && (await p.$$('.oc-squad-row')).length === 16);
       await p.click('#editor-form .oc-steps [data-oc-step="details"]');
     }
-    await p.waitForSelector('[data-oc="cash"]');
-    await p.fill('[data-oc="cash"]', '4000000');
-    await p.press('[data-oc="cash"]', 'Tab');
+    await p.waitForSelector('[data-cf="cash"]');
+    await p.fill('[data-cf="cash"]', '4000000');
+    await p.press('[data-cf="cash"]', 'Tab');
     await p.click('#oc-make');
     await p.waitForSelector('.oc-squad-row');
     await p.click('#editor-tab-ownplayer');                                     // the list drawn again, as the data set is now
@@ -268,10 +267,10 @@ try {
     await p.waitForSelector('[name="oc-style"]');
     await p.check('[name="oc-style"][value="amateur"]');
     await p.click('#editor-form .oc-steps [data-oc-step="details"]');
-    await p.waitForSelector('[data-oc="cash"]');
-    check(`${label}: another style on a made club keeps the Details as typed`, (await p.inputValue('[data-oc="name"]')) === 'Harbour Rovers'
-      && (await p.inputValue('[data-oc="stadium"]')) === 'The Quay' && /4,000,000/.test(await p.inputValue('[data-oc="cash"]'))
-      && (await p.inputValue('[data-oc="status"]')) === '2', JSON.stringify([await p.inputValue('[data-oc="name"]'), await p.inputValue('[data-oc="cash"]'), await p.inputValue('[data-oc="status"]')]));
+    await p.waitForSelector('[data-cf="cash"]');
+    check(`${label}: another style on a made club keeps the Details as typed`, (await p.inputValue('[data-cf="name"]')) === 'Harbour Rovers'
+      && (await p.inputValue('[data-cf="stadium"]')) === 'The Quay' && /4,000,000/.test(await p.inputValue('[data-cf="cash"]'))
+      && (await p.inputValue('[data-cf="status"]')) === '2', JSON.stringify([await p.inputValue('[data-cf="name"]'), await p.inputValue('[data-cf="cash"]'), await p.inputValue('[data-cf="status"]')]));
     await p.click('#editor-form .oc-steps [data-oc-step="squad"]');
     await p.waitForSelector('.oc-squad-row');
     // A made player in the player editor, with the line and Make him again.

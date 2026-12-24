@@ -24,7 +24,7 @@
             "optimization": true,
             "inlineStyleLanguage": "scss",
             "define": { "CM_BUILD": "'dev'" },
-            "externalDependencies": ["/career.js", "/dataset.js", "/gamecolours.js", "/hub.js", "/i18n.js", "/planner.js", "/playerwords.js", "/review.js", "/savedit.js", "/saves.js", "/scout.js", "/unavailable.js"]
+            "externalDependencies": ["/career.js", "/dataset.js", "/gamecolours.js", "/hub.js", "/i18n.js", "/ownclub.js", "/planner.js", "/playerwords.js", "/review.js", "/savedit.js", "/saves.js", "/scout.js", "/unavailable.js"]
           },
           "configurations": {
             "check": {

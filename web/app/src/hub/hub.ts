@@ -8,7 +8,7 @@ import type { HubManager, HubPart, OpenFile, SaveGame, Told } from './types';
 @Injectable({ providedIn: 'root' })
 export class Hub {
   readonly part: HubPart = inject(PAGE).hub;
-  private readonly told = { file: signal(0), changes: signal(0), managers: signal(0), players: signal(0), player: signal(0), said: signal(0) };
+  private readonly told = { file: signal(0), changes: signal(0), managers: signal(0), players: signal(0), player: signal(0), clubs: signal(0), said: signal(0) };
 
   constructor() {
     this.part.on((what: Told) => this.told[what].update((n) => n + 1));

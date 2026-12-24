@@ -21,7 +21,7 @@ export interface MembershipPart {
   inviteKind(): 'signin' | 'member' | 'free' | 'none';      // the invitation's button for who has not (scout.js)
   invite(): void;
 }
-export type Told = 'file' | 'changes' | 'managers' | 'players' | 'player' | 'said';
+export type Told = 'file' | 'changes' | 'managers' | 'players' | 'player' | 'clubs' | 'said';
 export type ScoutIndex = ReturnType<typeof scoutIndex>;
 
 // One file is open at a time, and these calls are for the one open now. So a tab that waited (more(), read(), a worker) asks
@@ -54,7 +54,16 @@ export interface HubPart {
   personLabel(id: number): string;             // a player or a member of staff, with the club; '' for none
   clubLabel(id: number): string;               // a club with its nation
   offers(what: 'person' | 'club', text: string): Map<string, number>;      // the first 20 that hold every word typed: label → id
-  showPlayer(row: number | null, how?: { beside: boolean }): void;      // goes to the tab Players, with his form; beside: next to this tab's list; null: a new one, of a data set
+  // Goes to the tab Players, with his form; beside: next to this tab's list; null: a new one, of a data set. The rest of how is the form's.
+  showPlayer(row: number | null, how?: { beside: boolean } & Partial<Omit<PlayerForm, 'row'>>): void;
+  closePlayer(): void;                         // the panel beside the list empty again
+  clubsChanged(): void;                        // a data set's clubs have other names
+  keyClubs(): Promise<ReadonlySet<string> | null>;               // the names the game looks for (web/keyclubs.js); null: its program cannot be read
+  show(kind: 'save' | 'set', name: string): void;                // opens it, as from the home
+  sets(): string[];                            // the data sets of this browser
+  makeSet(name: string): Promise<void>;        // a copy of the game's own data; it opens, or the line under the head says why not
+  removeSet(name: string): void;
+  readonly openDatabases: (() => void) | null; // to the tab Databases of Saved games, where a data set is deleted; null: Squad Hub on its own
   saves(): SaveFile[];                         // of this browser, then the older copies
   read(file: SaveFile): Promise<SaveGame>;     // another save beside the open one: keep one at a time
 }

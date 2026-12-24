@@ -1097,15 +1097,15 @@
      the buttons stay in view; the whole start scrolls when even short lists leave it too little room. The sections are
      no boxes, so that the lists are what shrinks. (flex: dialog > * has none, and the start then ran out of the window.) */
   #editor-home:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
-  #editor-home > section { display: contents; }
-  #editor-home > section > * { flex: none; }
+  #editor-home section { display: contents; }
+  #editor-home section > * { flex: none; }
   #editor-home .ed-files { margin-top: 0; }
   #editor-home .ed-files > * { flex: none; }
   #editor-home .ed-files:has(> :nth-child(4)) { flex: 0 1 auto; min-height: 150px; overflow: auto; }   /* at its end the finger moves the start on */
   /* Too low for that (a phone sideways): the saves and the databases side by side, each scrolls. */
   @media (max-height: 480px) and (min-width: 560px) {
     #editor-home:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; overflow: hidden; }
-    #editor-home > section { display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #editor-home section { display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
     #editor-home .ed-files:has(> :nth-child(4)) { min-height: 0; overflow: visible; }
   }
   #editor-home .row { flex-wrap: wrap; }
@@ -1458,7 +1458,7 @@
       <h2 id="editor-title">Squad Hub</h2><span id="editor-file" class="small"></span>
       <span class="spacer"></span><button id="editor-back-game" type="button" hidden data-t>Back to the game</button><button id="editor-review" type="button" hidden data-t>Season review</button><button class="primary" id="editor-save" hidden disabled>Save</button><button id="editor-close" data-t>Close</button></div>
     <p id="editor-note" class="small" role="status"></p>
-    <div id="editor-home"></div>
+    <div id="editor-home" data-app></div>
     <div class="ed-body" hidden>
       <div id="editor-tabs" class="ed-tabs" role="tablist" hidden>
         <button type="button" role="tab" id="editor-tab-players" data-pane="players" data-screen="hub-players" data-beside aria-selected="true" aria-controls="editor-players" data-t>Players</button>
@@ -1467,8 +1467,8 @@
         <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" data-screen="hub-staff" data-beside aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
         <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" data-screen="hub-clubs" data-beside aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
         <button type="button" role="tab" id="editor-tab-progress" data-pane="progress" data-screen="hub-progress" aria-selected="false" aria-controls="editor-progress" tabindex="-1" data-t>Progress</button>
-        <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
-        <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
+        <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" data-screen="hub-ownclub" data-beside aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
+        <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" data-screen="hub-ownplayer" data-beside aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
       <div class="ed-list">
         <div id="editor-players" role="tabpanel" aria-labelledby="editor-tab-players" data-app></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" data-app hidden></div>
@@ -1476,8 +1476,8 @@
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" data-app hidden></div>
         <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" data-app hidden></div>
         <div id="editor-progress" role="tabpanel" aria-labelledby="editor-tab-progress" data-app hidden></div>
-        <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div>
-        <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>
+        <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" data-app hidden></div>
+        <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" data-app hidden></div></div>
       <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
     </div>
     <datalist id="editor-club-names"></datalist>

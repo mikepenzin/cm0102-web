@@ -149,7 +149,7 @@ const WINDOWS = {
       ['Squad Hub', (p) => p.evaluate(() => document.getElementById('editor-open').click())],
       ...[['no name', ''], ['a name with a slash', 'a/b'], ['a season for a name', 'May 2026']].map(([what, name]) => [what, async (p, box) => { await p.locator(box).getByRole('textbox', { name: 'Name of the new data set' }).fill(name); await button(p, box, 'New data set'); }]),
       ['in German, the home', (p) => say(p, 'de')], ['in English, the home', (p) => say(p, 'en')],
-      ['a save opened', (p, box) => button(p, box, 'Edit')],
+      ['a save opened', (p, box) => button(p, box, 'Edit', 1)],
       ['the home again', (p, box) => button(p, box, '← Squad Hub')],
       ['a new data set', async (p, box) => { await p.locator(box).getByRole('textbox', { name: 'Name of the new data set' }).fill('Mine'); await button(p, box, 'New data set'); }],
       ['the home with a data set', (p, box) => button(p, box, '← Squad Hub')],
@@ -359,7 +359,7 @@ async function one({ who, day, device, game, name }) {
     await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake);
     if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
     await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent);
-    await p.evaluate((all) => { for (const [f, b] of Object.entries(all)) window.Module.FS.writeFile(`/user/${f}`, new Uint8Array(b)); }, Object.fromEntries(Object.entries(saves).map(([f, b]) => [f, [...b]])));
+    await p.evaluate((all) => { for (const [i, [f, b]] of Object.entries(all).entries()) { window.Module.FS.writeFile(`/user/${f}`, new Uint8Array(b)); window.Module.FS.utime(`/user/${f}`, Date.UTC(2026, 11, 1 + i), Date.UTC(2026, 11, 1 + i)); } }, Object.fromEntries(Object.entries(saves).map(([f, b]) => [f, [...b]])));
     if (w.game) await p.evaluate((all) => { for (const [f, b] of all) window.Module.FS.writeFile(`/game/${f}`, Uint8Array.from(atob(b), (c) => c.charCodeAt(0))); }, Object.entries(w.game()).map(([f, b]) => [f, Buffer.from(b).toString('base64')]));
     let last = '';
     for (const [step, act] of w.steps) {

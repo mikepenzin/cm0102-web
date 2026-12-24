@@ -16,8 +16,7 @@ test('area 2: one cloud note in the bar, not three; Saved games has a line for e
 });
 
 test('area 3: data sets are managed in Saved games, Databases; Squad Hub leads there', () => {
-  const ed = read('editor.js');
-  assert.ok(ed.includes('editor-databases'));
+  assert.ok(read('app/src/hub/hub-home.ts').includes('id="editor-databases"'));
 });
 
 test('area 4: the Account tab is not in Settings\' tab strip (CSS) and Account has its own title', () => {
@@ -30,9 +29,9 @@ test('area 5: Help\'s Membership is a link to Account, not a second description'
 });
 
 test('owner answers of 16 December 2026: Delete stays in the editor-alone mode, Privacy stays in Help', () => {
-  const ed = read('editor.js');
-  assert.ok(ed.includes('data-delete-set') && ed.includes('function deleteSet'), 'Squad Hub alone keeps Delete');
-  assert.ok(/openDatabases \? '' : /.test(ed), 'only where Databases is not reachable');
+  const home = read('app/src/hub/hub-home.ts');
+  assert.ok(home.includes('data-delete-set') && home.includes('removeSet('), 'Squad Hub alone keeps Delete');
+  assert.ok(/@if \(!part\.openDatabases\) \{ <button[^\n]*data-delete-set/.test(home), 'only where Databases is not reachable');
   assert.ok(/<div id="help-cloud"[\s\S]*?href="\/privacy"[\s\S]*?<h3 data-t>As an app/.test(html), 'Help keeps a Privacy link');
   assert.ok(read('loader.js').includes("cloudBar.paused ? reloadForSync() : $('saves-open').click()") || /cloud-status'\)\.addEventListener\('click'[^\n]*reloadForSync/.test(read('loader.js')), 'the Cloud button reloads while paused');
 });

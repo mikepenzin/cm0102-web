@@ -4,46 +4,25 @@
 //   backups/ first, so Load Game lists the edited save and Saved games the old one.
 // - A data set (dataset.js): a folder of Databases in the user folder with the 20 database files, which the game lists
 //   under Database when a new game starts (src/recomp_rt/win/dbfolders.h). A new one is a copy of the game's own data.
-// What is open, its changes and the writing are hub.js's; this file draws them. A tab whose button has data-screen is an
-// Angular screen of that name (web/app/src/hub/), in its panel, for as long as the tab is shown and the file is open.
+// This file is the window: its head with Save, the row of tabs, the panel beside a tab's list, what is asked before unsaved changes
+// go. What is open, its changes, the writing and the data sets are hub.js's. The home, the tabs (each button's data-screen) and a
+// player's form are Angular screens (web/app/src/hub/), there for as long as they show and the file is open.
 import { openModal } from './modal.js';
-import { DATA_SET_FILES } from './dataset.js';
-import { listSaves, readBytes } from './saves.js';
-import { afterPress, reason } from './hub.js';
-import { noteSeason } from './datasets.js';
+import { afterPress } from './hub.js';
 import { onLanguage, t, tn } from './i18n.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
-import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// A name for a data set folder: what dbfolders_path takes (no path part), and no month and year, which would make
-// the game list it as a season.
-export function dataSetNameProblem(name, taken) {
-  const n = String(name ?? '').trim();
-  if (!n) return t('Give the data set a name.');
-  if (n.length > 60) return t('The name is too long: 60 letters at most.');
-  if (/[\\/:*?"<>|]/.test(n) || n.startsWith('.')) return t('The name cannot have \\ / : * ? " < > | or start with a dot.');
-  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|spring|autumn)\b.*\b\d{4}\b/i.test(n))
-    return t('Leave the month and year out of the name: the game would take it for a season.');
-  if (taken.has(n.toLowerCase())) return t('A data set of that name exists.');
-  return null;
-}
-
 // hub: what is open (hub.js, createHub). screens: { open, close }, the Angular screens (appscreens.js).
-// onSetChange(name, 'made' | 'deleted'): a data set came or went (the cloud sync of datasets.js follows; hub.js tells of a saved one).
-// invite: opens the Account dialog.
 // onPageKey: keyboard.js's, for the tabs' arrow keys (its guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
 // opensAlone({ name, players }): resolves true when the page takes a data set's opening over (bigset.js: a large one on
 // an iPhone or iPad while the game runs: the player chose the editor on its own, or Cancel), false to open it here; backToGame(): the editor runs on its own (no game), and
 // its head's Back to the game loads the game again; or null.
-export function mountEditor({ openDatabases = null, opensAlone = () => false, backToGame = null, hub, screens = null, FS, sync, log, dir, onActivity = () => {}, gameData = '/game/Data', onSetChange = () => {}, review = null,
-  invite = () => {}, onPageKey = null,
-  ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
-  joining = () => {} }) {
+export function mountEditor({ hub, screens, opensAlone = () => false, backToGame = null, onActivity = () => {}, review = null, onPageKey = null,
+  coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {} }) {
   const dialog = $('editor'), form = $('editor-form'), note = $('editor-note');
   // The colours of the 1-20 values (features.js 'attribute-colours'): green for the best (the page's own), or red for
   // the best with the low end grey (a player asked: too much green). The viewer's choice, kept in this browser.
@@ -66,7 +45,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const moreTabs = () => { const from = tabs.scrollLeft, to = tabs.scrollWidth - tabs.clientWidth - from; tabs.dataset.more = [from > 1 && 'start', to > 1 && 'end'].filter(Boolean).join(' '); };
   tabs.addEventListener('scroll', moreTabs, { passive: true });
   if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(moreTabs); for (const el of [tabs, ...tabs.children]) sizes.observe(el); }
-  const DB_DIR = `${dir}/Databases`;
   let pane = 'players';                               // the tab shown ('players', 'scout' and so on: the tabs' data-pane)
   const say = hub.say;
   const drawSaid = () => {
@@ -92,100 +70,29 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // The phone layout of the head (index.html, max-width 760px): its Save label follows the width.
   const narrow = window.matchMedia('(max-width: 760px)');
   narrow.addEventListener?.('change', () => dirty());
-  const drawChanges = () => { dirty(); if (hub.form()) redrawList(); };
-  hub.on((what) => { if (what === 'said') afterPress(drawSaid); else if (what === 'file') dirty(); else if (what === 'changes') afterPress(drawChanges); });
+  hub.on((what) => {
+    if (what === 'said') afterPress(drawSaid);
+    else if (what === 'changes') afterPress(dirty);
+    else if (what === 'file') dirty();
+    else if (what === 'clubs') fillClubs();
+  });
   // The clubs for the club field of a data set (13,000 names), once it is open.
   const clubLabel = (c) => { const nation = c.nation >= 0 ? hub.model.nationName(c.nation) : ''; return nation ? `${c.name} (${nation})` : c.name; };
   const fillClubs = () => { $('editor-club-names').innerHTML = hub.clubs ? hub.clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
-  const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
-
-  // ---- The data sets in the user folder ----
-
-  function dataSets() {
-    let names = [];
-    try { names = FS.readdir(DB_DIR).filter((n) => n !== '.' && n !== '..'); } catch { return []; }
-    return names.filter((n) => {
-      try { const have = new Set(FS.readdir(`${DB_DIR}/${n}`).map((f) => f.toLowerCase())); return DATA_SET_FILES.every((f) => have.has(f)); }
-      catch { return false; }
-    }).sort((a, b) => a.localeCompare(b));
-  }
-
-  function gameFiles() {
-    const out = {};
-    const have = new Map(FS.readdir(gameData).map((f) => [f.toLowerCase(), f]));
-    for (const f of DATA_SET_FILES) {
-      if (!have.has(f)) throw Object.assign(new Error(`the game's data has no ${f}`), { key: 'the game\'s data has no {file}', vars: { file: f } });
-      out[have.get(f)] = `${gameData}/${have.get(f)}`;
-    }
-    return out;
-  }
-
   // ---- The home: what can be edited ----
 
-  // The file closed: what the plain tabs hold of it goes too, or the save stays in memory beside the game. So does the line
-  // under the head, made from it (say('') where it is not to stay).
-  function letGo() {
-    closeForm();
-  }
   function showHome() {
     onActivity(null);
     closeScreen();
     hub.close();
-    letGo();
+    closeForm();
     title.textContent = t('Squad Hub');
     fileLabel.textContent = '';
     body.hidden = true;
     home.hidden = false;
     $('editor-home-button').hidden = true;            // the start itself: no way back to it
     $('editor-review').hidden = true;
-    const saves = listSaves(FS).saves, sets = dataSets();
-    const edit = esc(t('Edit'));
-    home.innerHTML = `<section><h4>${esc(t('A saved game'))}</h4><p class="small">${esc(t('Change the players of a career: ability, attributes, positions, age. Load the save in the game afterwards.'))}</p>
-      ${saves.length ? `<div class="ed-files">${saves.map((f) => `<div class="ed-file"><span>${esc(f.name)}</span>
-        <button data-open-save="${esc(f.name)}">${edit}</button></div>`).join('')}</div>` : `<p class="small">${esc(t('No saved games yet.'))}</p>`}</section>
-      <section><h4>${esc(t('A data set, for new games'))}</h4><p class="small">${esc(t('Your own copy of the game\'s database: change players or add new ones. To play with one: Saved games, Databases, Use, then start a new game (or choose it under Database on the game\'s new-game screen). Each data set takes about 60 MB of this browser\'s storage.'))}</p>
-      ${sets.length ? `<div class="ed-files">${sets.map((n) => `<div class="ed-file"><span>${esc(n)}</span>
-        <button data-open-set="${esc(n)}">${edit}</button>${openDatabases ? '' : `<button class="link danger" data-delete-set="${esc(n)}">${esc(t('Delete'))}</button>`}</div>`).join('')}</div>` : ''}
-      <div class="row"><input id="editor-new-name" type="text" placeholder="${esc(t('Name, for example My data set'))}" aria-label="${esc(t('Name of the new data set'))}" maxlength="60" autocomplete="off">
-        <button class="primary" id="editor-new">${esc(t('New data set'))}</button></div>
-        ${openDatabases ? `<p class="small">${esc(t('Use, download, upload, delete: Saved games, Databases.'))} <button class="link" id="editor-databases">${esc(t('Open Databases'))}</button></p>` : ''}</section>`;
-    $('editor-databases')?.addEventListener('click', openDatabases);
-    $('editor-new').onclick = () => createSet($('editor-new-name').value);
-  }
-
-  async function createSet(raw) {
-    const n = String(raw ?? '').trim();
-    const taken = new Set(dataSets().map((x) => x.toLowerCase()));
-    if (dataSetNameProblem(n, taken)) { say(() => dataSetNameProblem(n, taken), true); return; }
-    say(() => t('Copying the game\'s database…'));
-    await later();
-    try {
-      const files = gameFiles();
-      try { FS.mkdir(DB_DIR); } catch { /* there already */ }
-      FS.mkdir(`${DB_DIR}/${n}`);
-      for (const [f, path] of Object.entries(files)) FS.writeFile(`${DB_DIR}/${n}/${f}`, await readBytes(FS, path));
-      noteSeason(FS, dir, n, 2001);                   // the game's own data is the 2001/02 data
-      sync();
-      log(`page: data set ${n} made from the game's data`);
-      onSetChange(n, 'made');
-      await openSet(n);
-      say(() => t('{name} is ready. Change players or add new ones, then save it.', { name: n }));
-    } catch (e) {
-      say(() => t('The data set was not made: {why}', { why: reason(e) }), true);
-    }
-  }
-
-
-  function deleteSet(n) {
-    if (!confirm(t('Delete the data set {name}? Games started with it keep running; their saves hold their own data.', { name: n }))) return;
-    try {
-      for (const f of FS.readdir(`${DB_DIR}/${n}`)) if (f !== '.' && f !== '..') FS.unlink(`${DB_DIR}/${n}/${f}`);
-      FS.rmdir(`${DB_DIR}/${n}`);
-      sync();
-      onSetChange(n, 'deleted');
-      say(() => t('{name} is deleted.', { name: n }));
-    } catch (e) { say(() => t('{name} was not deleted: {why}', { name: n, why: reason(e) }), true); }
-    showHome();
+    openScreen('hub-home', home);
   }
 
   // ---- Opening ----
@@ -201,7 +108,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     body.classList.remove('detail');
     title.textContent = label;
     fileLabel.textContent = '';
-    // A saved game's tabs: Players, Scout, Staff, Clubs; a data set's: Players and Create club (ownclub.js).
+    // A saved game's tabs: Players, Scout, Planner, Staff, Clubs, Progress; a data set's: Players, Create club and Create player.
     for (const b of tabs.querySelectorAll('[data-pane]')) b.hidden = ['ownclub', 'ownplayer'].includes(b.dataset.pane) !== (kind === 'set') && b.dataset.pane !== 'players';
     tabs.hidden = false;
     setPane('players', false);
@@ -216,7 +123,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   }
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await hub.playersOf(n) })) return;
-    ownClub.reset(); ownPlayer.reset();
     const opened = hub.openSet(n);
     openModal(dialog);
     showEditing(n);
@@ -232,43 +138,22 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     if (ok) { fillClubs(); setPane(pane); } else opening('');
   }
 
-  // The list of the tab shown.
-  const redrawList = () => {
-    if (!hub.model || screenOf(pane)) return;
-    (pane === 'ownclub' ? ownClub : ownPlayer).drawList();
-  };
-  // The list, and the panel of a tab that has its own.
-  const drawPane = () => (pane === 'ownclub' ? ownClub.draw() : pane === 'ownplayer' ? ownPlayer.draw() : redrawList());
-
-  // Create club (ownclub.js; features.js 'own-club'): a data set's tab.
-  const ownBox = $('editor-ownclub');
-  const ownClub = mountOwnClub({ box: ownBox, form, body, model: () => (hub.kind === 'set' ? hub.model : null), access: ownClubAccess,
-    exe: () => readBytes(FS, `${gameData.replace(/\/[^/]*$/, '')}/cm0102.exe`), say, log, invite, joining,
-    changed: hub.change,
-    clubsChanged: () => { hub.clubsChanged(); fillClubs(); },
-    closeForm, showPlayer: (row, how) => show(row, how) });
-  // Create player (ownclub.js; the same key): a data set's tab, the new-player form.
-  const playerBox = $('editor-ownplayer');
-  const ownPlayer = mountOwnPlayer({ box: playerBox, form, body, model: () => (hub.kind === 'set' ? hub.model : null), access: ownClubAccess,
-    closeForm, showPlayer: (row, how) => show(row, how), invite, joining });
   // ---- A player's form ----
 
   // In the right-hand panel, an Angular screen (web/app/src/hub/hub-player.ts): opened with the first player and kept from one to
   // the next. hub.js holds whose it is. row null: a new player, in a data set. how: web/app/src/hub/player-types.ts, PlayerForm.
   function show(row, how = {}) {
-    form.onchange = form.oninput = null;              // Create club's steps set them
     const open = hub.form() !== null;
-    hub.showForm({ row, back: { text: () => t('← Players'), go: () => { body.classList.remove('detail'); closeForm(); } },
+    hub.showForm({ row, back: { text: () => t('← Players'), go: closePlayer },
       toTab: false, creating: false, added: (r) => show(r), again: null, ...how });
     if (!open) screens.open('hub-player', { host: form });
     body.classList.add('detail');
     form.scrollTop = 0;
-    redrawList();
   }
+  function closePlayer() { if (hub.form()) { body.classList.remove('detail'); closeForm(); } }
   // The panel empty again, whatever was in it.
   function closeForm() {
-    form.onchange = form.oninput = null;
-    screens?.close(form);
+    screens.close(form);
     form.replaceChildren();
     hub.showForm(null);
   }
@@ -277,9 +162,9 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   // show: draw the pane now (false while a save is still opening).
   const buttonOf = (which) => tabs.querySelector(`[data-pane="${which}"]`);
-  const screenOf = (which) => buttonOf(which)?.dataset.screen ?? null;       // the Angular screen of a tab; null: drawn here
   const panelOf = (which) => $(buttonOf(which).getAttribute('aria-controls'));
-  let screenOn = null;                                // the panel with an Angular screen in it
+  let screenOn = null;                                // where an Angular screen is, a tab's or the home's
+  function openScreen(name, host) { screenOn = host; screens.open(name, { host }); }
   function closeScreen() { if (screenOn) screens.close(screenOn); screenOn = null; }
   function setPane(which, show = true) {
     closeScreen();
@@ -292,12 +177,10 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     pane = which;
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
     buttonOf(pane).scrollIntoView({ block: 'nearest', inline: 'nearest' });   // on a phone the row scrolls
-    const screen = screenOf(pane);
     for (const b of tabs.querySelectorAll('[data-pane]')) panelOf(b.dataset.pane).hidden = b.dataset.pane !== pane;
-    body.classList.toggle('wide', Boolean(screen) && buttonOf(pane).dataset.beside === undefined);   // an Angular tab has the whole width, or a panel beside its list
+    body.classList.toggle('wide', buttonOf(pane).dataset.beside === undefined);   // a tab has the whole width, or a panel beside its list
     if (!show || !hub.model) return;
-    if (screen) { screenOn = panelOf(pane); screens.open(screen, { host: screenOn }); return; }
-    drawPane();
+    openScreen(buttonOf(pane).dataset.screen, panelOf(pane));
   }
 
   // ---- Saving (hub.js) ----
@@ -331,12 +214,6 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const dialogKey = (e) => { tabKey(e); typeKey(e); };
   dialog.addEventListener('keydown', dialogKey);
   if (onPageKey) onPageKey((e) => { if (!tabs.contains(e.target) && e.target !== dialog) return; tabKey(e); typeKey(e); }); else tabs.addEventListener('keydown', tabKey);
-  home.onclick = (e) => {
-    const s = e.target.closest('[data-open-save]'), d = e.target.closest('[data-open-set]'), x = e.target.closest('[data-delete-set]');
-    if (s) openSave(s.dataset.openSave);
-    else if (d) openSet(d.dataset.openSet);
-    else if (x) deleteSet(x.dataset.deleteSet);
-  };
   $('editor-review').onclick = () => { if (review && hub.kind === 'save' && hub.name) review(hub.name); };
   $('editor-home-button').onclick = () => {
     if (hub.changes() && !confirm(tn(hub.changes(), { one: '{n} player changed and not saved. Leave without saving?', other: '{n} players changed and not saved. Leave without saving?' }))) return;
@@ -355,38 +232,32 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     closeScreen();
     hub.close();
     say('');
-    letGo();
+    closeForm();
     backToGame?.();
   };
   // Escape and the Close button alike: nothing stays open behind the dialog, its memory neither. The event comes late, when
   // another file may be open already.
-  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); say(''); letGo(); });
+  dialog.addEventListener('close', () => { if (dialog.open) return; onActivity(null); closeScreen(); hub.close(); say(''); closeForm(); });
   dialog.addEventListener('cancel', (e) => { if (hub.changes()) { e.preventDefault(); $('editor-close').click(); } });
-  // A new language: what the open editor shows, drawn again. An Angular tab does it itself.
+  // A new language: the head and the line under it; the screens do it themselves.
   onLanguage(() => {
     if (!dialog.open) return;
-    if (!home.hidden) {
-      const typed = $('editor-new-name')?.value ?? '';
-      showHome();
-      $('editor-new-name').value = typed;
-    } else {
-      dirty();
-      if (hub.model && !screenOf(pane)) { if (hub.form() || !body.classList.contains('detail')) redrawList(); else drawPane(); }    // a player's form is a screen
-    }
+    if (home.hidden) dirty(); else title.textContent = t('Squad Hub');
     drawSaid();
   });
   return {
     openSave,
     openSet,
-    // The account changed (account.js): the tab for the account as it is now.
-    redraw() { paintColours(); if (dialog.open && hub.model && !screenOf(pane)) drawPane(); },
+    // The account changed (account.js): the colours are for who has them; the screens follow themselves.
+    redraw: paintColours,
     // A player's form (null: a new one's, in a data set), in the tab Players or beside the list of the tab shown (hub.showPlayer).
-    showPlayer(row, { beside = false } = {}) {
+    showPlayer(row, { beside = false, ...how } = {}) {
       if (!hub.model) return;
-      const from = !beside && pane !== 'players' && screenOf(pane) ? pane : null;
+      const from = !beside && pane !== 'players' ? pane : null;
       if (!beside && pane !== 'players') setPane('players');
-      show(row, from && row !== null ? { toTab: true, back: { text: () => `← ${buttonOf(from).textContent}`, go: () => setPane(from) } } : {});
+      show(row, { ...(from && row !== null ? { toTab: true, back: { text: () => `← ${buttonOf(from).textContent}`, go: () => setPane(from) } } : {}), ...how });
     },
+    closePlayer,
     open() { openModal(dialog); say(''); showHome(); },
   };
 }

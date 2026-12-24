@@ -29,6 +29,10 @@ export interface SetModel extends PlayerModel {
   shift: number; format: number;
   nationName(id: number): string;
   layoutProblem(): { key: string; vars?: Record<string, string | number> } | null;
+  // Of Create club:
+  club(id: number): { id: number; name: string; league: string; reputation: number; squad: number[]; stadium: { name: string; capacity: number } | null; nation: number } | null;
+  leagueOf(club: number): string;
+  colours(): { id: number; name: string }[];
   add(f: PlayerValues): number;
   addMade(f: PlayerValues & { names: { first: string; second: string; common: string } }): number;
 }

@@ -75,9 +75,9 @@ try {
     await p.waitForSelector('[name="oc-style"]');
     await shot('2-style');
     await p.click('#oc-next');
-    await p.waitForSelector('[data-oc="name"]');
-    await p.fill('[data-oc="name"]', 'Harbour Rovers');
-    await p.fill('[data-oc="stadium"]', 'The Quay');
+    await p.waitForSelector('[data-cf="name"]');
+    await p.fill('[data-cf="name"]', 'Harbour Rovers');
+    await p.fill('[data-cf="stadium"]', 'The Quay');
     await shot('3-details');
     await p.click('#oc-make');
     await p.waitForSelector('.oc-squad-row', { timeout: 60000 });
