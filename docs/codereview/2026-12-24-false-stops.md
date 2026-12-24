@@ -2,7 +2,9 @@
 
 Date: 24 December 2026 (UTC). One commit on main 3bb419eb: `takeLastStop` in `web/lastvisit.js`, README, two tests.
 
-**Verdict: right in what it is for. One finding, C513, P3, one condition to add. Ready to merge with it, once CI is green.**
+**Verdict after the second look (c63df3d0): C513 is Fixed, nothing open. Ready to merge once CI is green.**
+
+**Verdict of the first look: right in what it is for. One finding, C513, P3, one condition to add. Ready to merge with it, once CI is green.**
 
 **Read:** the change, `lastvisit.js`, and the start in `loader.js` that asks for the lock, begins the mark and tells of the last visit.
 
@@ -25,6 +27,14 @@ Date: 24 December 2026 (UTC). One commit on main 3bb419eb: `takeLastStop` in `we
 **How sure:** sure of the function; that such a browser still runs the game I did not check.
 
 **Fix:** the time counts here too: `last.how === 'told' && !(lastSeen(found) > last.at)`. A mark that comes back from the disk is never newer than its "told".
+
+### Fix agent answer
+
+Fixed with the review's condition: "told" is believed only when the mark was not alive after it. The unit test has the two tabs and failed first. The small point is in too: closedInBackground (breadcrumb.js) looks at closed, so the phone's line comes once for a visit; same test.
+
+### Reviewer verdict (24 December 2026): Fixed (c63df3d0)
+
+My two orders again: the crash of the first tab is reported, and the phone's line comes once, while the save still stays in the cloud. lastclose-check all ok, and the unit tests of the visit and the breadcrumb.
 
 ## Can a real stop be hidden otherwise?
 
