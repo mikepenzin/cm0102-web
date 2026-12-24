@@ -219,6 +219,25 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
     const second = await p.evaluate(() => window.shared_.filter((x) => !x.startsWith('Your ')));
     check(`${kind}, and the second press does it`, kind === 'phone' ? second[0] === (link ? 'link' : 'picture') : second[0] === 'clipboard' && saved === (link ? 0 : 1), { second, saved });
   });
+  // The pictures there, but the upload for the link fails only after the phone stopped counting the press (C474): asked once, then shared.
+  if (kind === 'phone') await visit('phone, an upload that fails late', dev, (r) => r.continue(), async (p, made) => {
+    let uploads = 0;
+    await p.context().route('**/api/shares*', async (r) => { uploads++; await new Promise((f) => { setTimeout(f, 6000); }); await r.abort(); });
+    await p.evaluate(() => {
+      window.shared_ = [];
+      Object.defineProperty(navigator, 'canShare', { value: () => true });
+      Object.defineProperty(navigator, 'share', { value: async (d) => { const ok = navigator.userActivation.isActive; window.shared_.push(`${d.files ? 'picture' : 'link'}${ok ? '' : ' refused'}`); if (!ok) throw new DOMException('no press', 'NotAllowedError'); } });
+    });
+    await openTab(p); await openCareer(p, made.tom.rec.id); await p.click('#cd-share');
+    await p.waitForSelector('cd-picture .drawing:not([aria-busy])');
+    const share = p.locator('cd-picture .share button').first();
+    await share.click();
+    await p.waitForTimeout(7000);
+    await share.click();
+    await p.waitForTimeout(1000);
+    const did = await p.evaluate(() => window.shared_);
+    check('phone, an upload that fails late: the second press opens the share sheet at once, with the picture', did.join() === 'picture refused,picture' && uploads === 1, { did, uploads });
+  });
   // Nothing won: its picture needs no drawing of a trophy, and waits for none.
   await visit(`${kind}, a career without a trophy`, dev, () => {}, async (p, made) => {
     const none = made.careers.at(-1);
