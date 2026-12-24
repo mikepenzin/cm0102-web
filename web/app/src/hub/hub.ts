@@ -2,6 +2,7 @@
 // page.hub itself (types.ts). A tab lives within one open file, so file() stays the same as long as it is there.
 import { Injectable, inject, signal } from '@angular/core';
 import { PAGE } from '../page';
+import type { PlayerForm } from './player-types';
 import type { HubManager, HubPart, OpenFile, SaveGame, Told } from './types';
 
 @Injectable({ providedIn: 'root' })
@@ -37,5 +38,6 @@ export class Hub {
   asked(row: number): boolean { this.told.managers(); return this.part.asked(row); }
   canAsk(row: number): boolean { this.told.managers(); return this.part.canAsk(row); }
   player(): number | null { this.told.player(); return this.part.player(); }
+  form(): PlayerForm | null { this.told.player(); return this.part.form(); }
   playersWritten(): number { return this.told.players(); }                 // another number: a player was written
 }

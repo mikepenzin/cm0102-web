@@ -39,7 +39,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
   let clubs = null, nations = null;                              // a data set's, for its players' form
   let lists, manager = null, reading = null;                     // lists: undefined until read, null when the save has none
   let index = null, indexing = null, more = null;
-  let shown = null;                                              // the row of the player whose form shows
+  let form = null;                                               // the player's form that shows (web/app/src/hub/player-types.ts, PlayerForm)
 
   function begin(kind_, name_) {
     kind = kind_; name = name_; model = null; opening++;
@@ -47,7 +47,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     edited = new Set(); since = null; backedUp = false; count = 0;
     clubs = nations = null;
     lists = kind === 'save' ? undefined : null; manager = null; reading = null;
-    index = null; indexing = null; more = null; shown = null;
+    index = null; indexing = null; more = null; form = null;
     tell('file');
     return opening;
   }
@@ -361,9 +361,9 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
 
     // Goes to the tab Players with that player's form. beside: his form in the panel beside the list of the tab shown.
     showPlayer: (row, { beside = false } = {}) => onShowPlayer(row, { beside }),
-    // The player whose form shows, null for none; editor.js, which draws the form, says so.
-    player: () => shown,
-    playerShown(row) { if (shown === row) return; shown = row; tell('player'); },
+    // The player's form that shows, null for none, and his row (null for a new one too). editor.js opens and closes it.
+    form: () => form, player: () => form?.row ?? null,
+    showForm(f) { if (form === f) return; form = f; tell('player'); },
 
     // The other saves of this browser and the older copies, the newest first in each: [{ name, path, size, mtime, older }].
     saves() {

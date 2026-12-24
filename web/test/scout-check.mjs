@@ -148,13 +148,13 @@ try {
     }
     check(`a filter (Finishing ${MIN} or more) narrows the matches to ${fifteenPlus}`, new RegExp(`${fifteenPlus - 3} more player`).test(await p.textContent('#scout-results')), await p.textContent('#scout-results'));
     await p.click('#scout-results .ed-row');
-    await p.waitForSelector('#editor-form [data-f="Pace"]');
+    await p.waitForSelector('#editor-form [data-cf="Pace"]');
     check('a result opens the player\'s form', (await p.textContent('#editor-form h3')).includes('Scoutson'));
     // Apply in the Scout: the player read again in place, not the whole save (no "Reading the players").
     await p.evaluate(() => { window.__reread = false; new MutationObserver(() => { if (/Reading the players/.test(document.getElementById('scout-results').textContent)) window.__reread = true; })
       .observe(document.getElementById('scout-results'), { childList: true, subtree: true }); });
-    await p.fill('[data-f="pa"]', '199');
-    await p.press('[data-f="pa"]', 'Tab');
+    await p.fill('[data-cf="pa"]', '199');
+    await p.press('[data-cf="pa"]', 'Tab');
     await p.waitForTimeout(400);
     const after = await rowNames(p);
     check('Apply in the Scout: the matches follow at once, the save not read again', !(await p.evaluate(() => window.__reread)) && after.length > 0,
@@ -212,7 +212,7 @@ try {
     await p.waitForTimeout(600);
     await shot(p, 'free-phone');
     await p.click('#scout-results .ed-row');
-    await p.waitForSelector('#editor-form [data-f="Pace"]');
+    await p.waitForSelector('#editor-form [data-cf="Pace"]');
     await p.click('.ed-back');
     await p.waitForSelector('#scout-results .ed-row');
     check('phone: Back returns to the results, the filter kept', (await p.inputValue('#scout-filters [data-attr="0"]')) === 'Finishing'
@@ -321,9 +321,9 @@ try {
     // The list follows the search: the row clicked is his once it is the only one.
     await p.waitForFunction((n) => [...document.querySelectorAll('#editor-results .ed-row b')].map((b) => b.textContent).join() === n, him.name, { timeout: 10000 });
     await p.locator('#editor-results .ed-row').first().click();
-    await p.waitForSelector('#editor-form [data-f="c:wage"]', { state: 'attached', timeout: 10000 }).catch(() => {});
+    await p.waitForSelector('#editor-form [data-form-tab="contract"]', { timeout: 10000 }).catch(() => {});
     check('a player: the row clicked opens his form', (await p.textContent('#editor-player')).trim() === him.name, await p.textContent('#editor-player'));
-    const tab = (k) => p.click(`#editor-form [data-ftab="${k}"]`);
+    const tab = async (k) => { const b = `#editor-form [data-form-tab="${k}"]`; await p.click(b); await p.waitForSelector(`${b}[aria-selected="true"]`); };
     // Whose shortlist and scouts the two buttons are: a line under them; with two human managers, a choice of them.
     await p.waitForSelector('#editor-for-manager', { timeout: 10000 }).catch(() => {});
     check('a player: under his buttons, the manager they are for, a choice of the two', (await p.$$eval('#editor-for-manager option', (o) => o.map((x) => x.textContent))).join() === 'Klaus Kastelmann,Mike Penzin'
@@ -333,11 +333,14 @@ try {
       && await p.getAttribute('#editor-scoutreq', 'title') === 'The scouts of Mike Penzin'
       && await p.evaluate(() => localStorage.getItem('cm0102-shortlist-manager:Scouting 2001-07-29.sav')) === String(g.players().length + 2));
     await p.selectOption('#editor-for-manager', { label: 'Klaus Kastelmann' });
-    check('a player: his form in GK\'s tabs, Details first, one tab shown', (await p.$$eval('#editor-form [data-ftab]', (b) => b.map((x) => x.dataset.ftab))).join() === 'details,attributes,personality,contract,unhappiness,loan'
-      && await p.isVisible('#editor-form [data-f="m:nation"]') && !(await p.isVisible('#editor-form [data-f="c:wage"]')));
-    check('a player: his contract, personality and details in the form', await p.inputValue('#editor-form [data-f="c:wage"]') === g.read(him.row).more.contract.wage.toLocaleString('en')
-      && await p.inputValue('#editor-form [data-f="p:Ambition"]') === String(g.read(him.row).more.personality.Ambition)
-      && await p.inputValue('#editor-form [data-f="m:caps"]') === '5');
+    check('a player: his form in GK\'s tabs, Details first, one tab shown', (await p.$$eval('#editor-form [data-form-tab]', (b) => b.map((x) => x.dataset.formTab))).join() === 'details,attributes,personality,contract,unhappiness,loan'
+      && await p.isVisible('#editor-form [data-cf="nation"]') && !(await p.isVisible('#editor-form [data-cf="wage"]')));
+    const caps = await p.inputValue('#editor-form [data-cf="caps"]');
+    await tab('contract');
+    const wage = await p.inputValue('#editor-form [data-cf="wage"]');
+    await tab('personality');
+    check('a player: his contract, personality and details in the form', wage === g.read(him.row).more.contract.wage.toLocaleString('en')
+      && await p.inputValue('#editor-form [data-cf="Ambition"]') === String(g.read(him.row).more.personality.Ambition) && caps === '5', `${wage}, ${caps}`);
     await tab('attributes');
     const highColour = () => p.$eval('#editor-form .ed-attrs input[data-band="high"]', (i) => getComputedStyle(i).color);
     const green = await highColour();
@@ -346,31 +349,32 @@ try {
       && await p.evaluate(() => localStorage.getItem('cm0102-attribute-colours')) === 'red', `${green} -> ${await highColour()}`);
     await p.selectOption('#ed-colours', 'green');
     await tab('details');
-    await p.selectOption('#editor-form [data-f="m:nation"]', '1');
-    await p.fill('#editor-form [data-f="k:percent"]', '100');
-    await p.locator('#editor-form [data-f="k:percent"]').dispatchEvent('change');
-    await p.selectOption('#editor-form [data-f="k:state"]', 'exhausted');
+    await p.selectOption('#editor-form [data-cf="nation"]', '1');
+    await p.fill('#editor-form [data-cf="k:percent"]', '100');
+    await p.locator('#editor-form [data-cf="k:percent"]').dispatchEvent('change');
+    await p.selectOption('#editor-form [data-cf="k:state"]', { label: 'Exhausted' });
     await tab('personality');
-    await p.fill('#editor-form [data-f="p:Ambition"]', '20');
-    await p.locator('#editor-form [data-f="p:Ambition"]').dispatchEvent('change');
-    await p.fill('#editor-form [data-f="pref:favClubs:1"]', 'ital');
+    await p.fill('#editor-form [data-cf="Ambition"]', '20');
+    await p.locator('#editor-form [data-cf="Ambition"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-pick="favClubs:1"]', 'ital');
+    await p.waitForSelector('#club-picks option', { state: 'attached' });
     check('a player: a preference box offers the clubs that match', (await p.$$eval('#club-picks option', (o) => o.map((x) => x.value))).join() === 'Italy (Italy)');
-    await p.fill('#editor-form [data-f="pref:favClubs:1"]', 'Italy (Italy)');
-    await p.locator('#editor-form [data-f="pref:favClubs:1"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-pick="favClubs:1"]', 'Italy (Italy)');
+    await p.locator('#editor-form [data-pick="favClubs:1"]').dispatchEvent('change');
     await tab('unhappiness');
-    await p.check('#editor-form [data-f="g:256"]');
+    await p.check('#editor-form [data-cf="g:256"]');
     await tab('contract');
-    await p.fill('#editor-form [data-f="c:wage"]', '75000');
-    await p.locator('#editor-form [data-f="c:wage"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-cf="wage"]', '75000');
+    await p.locator('#editor-form [data-cf="wage"]').dispatchEvent('change');
     // Money as a person types it: a click selects the plain digits, the typing replaces them, Tab shows 5,000,000.
-    await p.click('#editor-form [data-f="c:fee"]');
+    await p.click('#editor-form [data-cf="fee"]');
     await p.keyboard.type('5000000');
     await p.keyboard.press('Tab');
-    check('a player: money typed in a box replaces it, and shows with separators', await p.inputValue('#editor-form [data-f="c:fee"]') === '5,000,000',
-      await p.inputValue('#editor-form [data-f="c:fee"]'));
-    await p.check('#editor-form [data-f="c:listed"]');
-    await p.fill('#editor-form [data-f="c:goalBonus"]', '3000');
-    await p.locator('#editor-form [data-f="c:goalBonus"]').dispatchEvent('change');
+    check('a player: money typed in a box replaces it, and shows with separators', await p.inputValue('#editor-form [data-cf="fee"]') === '5,000,000',
+      await p.inputValue('#editor-form [data-cf="fee"]'));
+    await p.check('#editor-form [data-cf="listed"]');
+    await p.fill('#editor-form [data-cf="goalBonus"]', '3000');
+    await p.locator('#editor-form [data-cf="goalBonus"]').dispatchEvent('change');
     check('a player: the changes count as one changed player', /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     await p.click('#editor-save');
     await p.waitForFunction(() => /Saved/.test(document.getElementById('editor-note').textContent), null, { timeout: 15000 });
@@ -897,7 +901,7 @@ try {
     await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
     await p.click('#editor-results .ed-row');                  // a player's form holds Squad Hub's choice
-    await p.click('#editor-form [data-ftab="attributes"]');
+    await p.click('#editor-form [data-form-tab="attributes"]');
     await p.waitForSelector('#ed-colours');
     check('colours: Squad Hub has the same choice', await p.inputValue('#ed-colours') === 'red');
     await p.selectOption('#ed-colours', 'green');

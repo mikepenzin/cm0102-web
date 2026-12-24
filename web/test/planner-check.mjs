@@ -85,9 +85,9 @@ const legend = () => visit('Club Legend', LAPTOP, me('legend', true), async (p) 
 
   // A player's form, a change in it that is not saved, and back.
   await player(p, 'Gus Goal').click();
-  check('a player opens his form in Squad Hub', await there(p, '#editor-form [data-f="ca"]') && await p.inputValue('#editor-form [data-f="ca"]') === '147' && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
-  await p.fill('#editor-form [data-f="ca"]', '148');
-  await p.locator('#editor-form [data-f="ca"]').blur();
+  check('a player opens his form in Squad Hub', await there(p, '#editor-form [data-cf="ca"]') && await p.inputValue('#editor-form [data-cf="ca"]') === '147' && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
+  await p.fill('#editor-form [data-cf="ca"]', '148');
+  await p.locator('#editor-form [data-cf="ca"]').blur();
   await until(p, () => /\(1\b/.test(document.getElementById('editor-save').textContent));
   const way = await text(p, '#editor-form .ed-back');
   await p.click('#editor-form .ed-back');
@@ -108,7 +108,7 @@ const legend = () => visit('Club Legend', LAPTOP, me('legend', true), async (p) 
   for (let i = 0; i < 3 && await p.evaluate(() => !document.activeElement?.matches('.player')); i++) await p.keyboard.press('Tab');
   const name = await p.evaluate(() => document.activeElement?.querySelector('b')?.textContent);
   await p.keyboard.press('Enter');
-  check('Tab goes on to the players, Enter opens one', name === 'Tom Middle' && await there(p, '#editor-form [data-f="ca"]') && /Tom Middle/.test(await text(p, '#editor-form')), name);
+  check('Tab goes on to the players, Enter opens one', name === 'Tom Middle' && await there(p, '#editor-form [data-cf="ca"]') && /Tom Middle/.test(await text(p, '#editor-form')), name);
 });
 
 // The first opening, picture by picture: the frame with its reading line, the gaps, the positions; nothing on screen moves.
@@ -225,7 +225,7 @@ const phone = () => visit('a phone', devices['iPhone 15'], me('legend', true), a
   check('a jump goes to its position, under the row of jumps', at.head >= at.row - 1 && at.head < at.low && Math.abs(at.top) <= 1, at);
   if (shots) await p.screenshot({ path: join(shots, 'planner-phone-2.png') });
   await player(p, 'Alessandro Fury').tap();
-  check('a tap opens his form', await there(p, '#editor-form [data-f="ca"]') && await p.isVisible('#editor-form'));
+  check('a tap opens his form', await there(p, '#editor-form [data-cf="ca"]') && await p.isVisible('#editor-form'));
 });
 
 await Promise.all([legend(), others(), membership(), hidden(), two(), phone(), marked(), opening(LAPTOP, 'the first opening'), opening(devices['iPhone 15'], 'the first opening on a phone')]);

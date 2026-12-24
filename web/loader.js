@@ -27,6 +27,7 @@ import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
+import './playerwords.js';                              // for the player's and the staff's forms (web/app/src/hub/)
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
@@ -2613,12 +2614,7 @@ function runEngine(files, info) {
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
       const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
-        access: () => scoutAccess(account.me, keptMember()), invite: () => account.open(), onPageKey,
-        // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
-        // Scout a player: the same, 'scout-request'.
-        shortlistAccess: () => featureAccess('shortlist'),
-        requestAccess: () => featureAccess('scout-request'),
-        playerAccess: () => featureAccess('player-details'),
+        invite: () => account.open(), onPageKey,
         ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
         coloursAccess: () => featureAccess('attribute-colours'),
         onColoursChange: () => gameColours.refresh(),

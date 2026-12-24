@@ -1,4 +1,5 @@
 // What the page hands to the Angular tabs of Squad Hub (web/hub.js, which says more of each).
+import type { PlayerForm, SetClub, SetModel } from './player-types';
 import type { SaveGame } from '/savedit.js';
 import type { scoutIndex } from '/scout.js';
 
@@ -11,7 +12,7 @@ export interface PlayerList {
   leagueNames(): string[];
   clubsOf(league: string): { id: number; name: string }[];
 }
-export type OpenFile = { kind: 'save'; name: string; model: SaveGame & PlayerList } | { kind: 'set'; name: string; model: PlayerList };
+export type OpenFile = { kind: 'save'; name: string; model: SaveGame & PlayerList } | { kind: 'set'; name: string; model: SetModel };
 export interface HubManager { id: number; name: string; club: number | null }                     // club: its id; null: none
 export interface SaveFile { name: string; path: string; size: number; mtime: Date; older: boolean }
 // Who has what is a part of Membership (loader.js, membership): the switch is there alone.
@@ -45,6 +46,10 @@ export interface HubPart {
   toggleAsked(row: number): void;
   players(): Promise<ScoutIndex | null>;       // every player, read once for a search (web/scout.js); null: another file came in between
   player(): number | null;                     // the row of the player whose form shows
+  form(): PlayerForm | null;                   // that form, a new player's too; the page opens and closes it ('player' tells)
+  readonly clubs: SetClub[] | null;            // of a data set, for its players' form
+  readonly nations: { id: number; name: string }[] | null;
+  readonly hasMore: boolean;                   // they are read already (a data set has none)
   more(): Promise<boolean>;                    // reads the save's tables beyond the player list (model.readMore); false: they did not come
   personLabel(id: number): string;             // a player or a member of staff, with the club; '' for none
   clubLabel(id: number): string;               // a club with its nation

@@ -83,7 +83,7 @@ try {
     await p.waitForSelector('.oc-squad-row', { timeout: 60000 });
     await shot('4-squad');
     await p.click('.oc-squad-row:nth-child(4) .ed-row');
-    await p.waitForSelector('#editor-form [data-f="ca"]');
+    await p.waitForSelector('#editor-form [data-cf="ca"]');
     await shot('5-player');
     await ctx.close();
   }

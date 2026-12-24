@@ -122,16 +122,16 @@ try {
         && !(await p.$('#editor-ownclub [data-oc-club]')) && (await p.$$('#editor-ownclub p')).length === 1);
       await p.click('#editor-tab-ownplayer');
       await p.waitForSelector('#op-layout');
-      check(`unknown layout, ${label}: Create player: the one line, no form`, LAYOUT.test(await p.textContent('#editor-ownplayer')) && !(await p.$('#editor-form [data-f="first"]')));
+      check(`unknown layout, ${label}: Create player: the one line, no form`, LAYOUT.test(await p.textContent('#editor-ownplayer')) && !(await p.$('#editor-form [data-cf="first"]')));
       await p.click('#editor-tab-players');
       await p.click('#editor-add');
       await p.waitForSelector('#editor-layout');
-      check(`unknown layout, ${label}: Add a player: the one line, no form`, LAYOUT.test(await p.textContent('#editor-form')) && !(await p.$('#editor-form [data-f="first"]')));
+      check(`unknown layout, ${label}: Add a player: the one line, no form`, LAYOUT.test(await p.textContent('#editor-form')) && !(await p.$('#editor-form [data-cf="first"]')));
       if (touch) await p.click('#editor-form .ed-back');
       // Editing a player stays as it was.
       await p.click('#editor-results .ed-row');
-      await p.waitForSelector('#editor-form [data-f="ca"]');
-      check(`unknown layout, ${label}: a player still opens to be edited`, await visible(p, '#editor-form [data-f="ca"]'));
+      await p.waitForSelector('#editor-form [data-cf="ca"]');
+      check(`unknown layout, ${label}: a player still opens to be edited`, await visible(p, '#editor-form [data-cf="ca"]'));
       check(`unknown layout, ${label}: no line saying "format of the game's own data only"`, !/own data only/.test(await p.textContent('#editor')));
       await shot(p, `own-club-unknown-${label}`);
       await ctx.close();
@@ -236,10 +236,10 @@ try {
     check(`${label}: ↻ makes that player again, the others stay`, after[4] !== rows[4] && after.filter((n, k) => k !== 4 && n === rows[k]).length === 15);
     // C62: a player made with Create player after the squad (the spec's own example), then the whole squad again.
     await p.click('#editor-tab-ownplayer');
-    await p.waitForSelector('#editor-form [data-f="first"]');
-    await p.fill('[data-f="first"]', 'Lee');
-    await p.fill('[data-f="second"]', 'Hand');
-    await p.fill('[data-f="club"]', 'Harbour Rovers (Italy)');
+    await p.waitForSelector('#editor-form [data-cf="first"]');
+    await p.fill('[data-cf="first"]', 'Lee');
+    await p.fill('[data-cf="second"]', 'Hand');
+    await p.fill('[data-cf="club"]', 'Harbour Rovers (Italy)');
     await p.click('#editor-apply');
     await p.waitForFunction(() => /Lee Hand/.test(document.getElementById('editor-ownplayer').textContent));
     if (touch) await p.click('#editor-form .ed-back');
@@ -298,10 +298,10 @@ try {
     await p.waitForSelector('.oc-squad-row');
     // A made player in the player editor, with the line and Make him again.
     await p.click('.oc-squad-row:nth-child(2) .ed-row');
-    await p.waitForSelector('#editor-form [data-f="ca"]');
+    await p.waitForSelector('#editor-form [data-cf="ca"]');
     check(`${label}: a made player opens in the player editor, with the line on CA and Make him again`, /A made player of your club/.test(await p.textContent('#editor-form'))
       && /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form'))
-      && await visible(p, '[data-oc-again-open]') && (await p.inputValue('[data-f="club"]')).startsWith('Harbour Rovers'));
+      && await visible(p, '#editor-again') && (await p.inputValue('[data-cf="club"]')).startsWith('Harbour Rovers'));
     await shot(p, `own-club-5-player-${label}`);
     if (touch) {                                       // the back link is a phone's (the list is beside the panel on a computer)
       await p.click('#editor-form .ed-back');
@@ -320,17 +320,17 @@ try {
     check(`${label}: the tab starts again; the made club is in its league under its name`, /Harbour Rovers/.test(await p.textContent('#editor-ownclub')));
     // Create player: the new-player form as Create player; a 16-year-old with potential 200 for the made club.
     await p.click('#editor-tab-ownplayer');
-    await p.waitForSelector('#editor-form [data-f="first"]');
+    await p.waitForSelector('#editor-form [data-cf="first"]');
     check(`${label}: Create player: the form, its title and the Early access badge`, (await p.textContent('#editor-form .ed-name h3')) === 'Create player'
       && await visible(p, '#editor-form .early-badge') && (await p.textContent('#editor-apply')) === 'Create the player');
     const applyAt = await boxes(p, '#editor-apply');
     check(`${label}: Create the player has the height of the other steps' buttons`, applyAt.length === 1 && Math.abs(applyAt[0].height - nextAt[0].height) < 1, JSON.stringify([applyAt, nextAt]));
-    await p.fill('[data-f="first"]', 'Sam');
-    await p.fill('[data-f="second"]', 'Taylor');
-    await p.fill('[data-f="born"]', '1985-03-14');
-    await p.fill('[data-f="ca"]', '60');
-    await p.fill('[data-f="pa"]', '200');
-    await p.fill('[data-f="club"]', 'Harbour Rovers (Italy)');
+    await p.fill('[data-cf="first"]', 'Sam');
+    await p.fill('[data-cf="second"]', 'Taylor');
+    await p.fill('[data-cf="born"]', '1985-03-14');
+    await p.fill('[data-cf="ca"]', '60');
+    await p.fill('[data-cf="pa"]', '200');
+    await p.fill('[data-cf="club"]', 'Harbour Rovers (Italy)');
     await shot(p, `own-club-6-create-player-${label}`);
     await p.click('#editor-apply');
     await p.waitForFunction(() => /Sam Taylor/.test(document.getElementById('editor-ownplayer').textContent));
@@ -348,16 +348,16 @@ try {
     check(`${who}: the locked line in the tab, no club list`, !(await p.$('#editor-ownclub [data-oc-club]')) && (who !== 'signed out' || await visible(p, '#editor-ownclub [data-early-signin]')));
     await p.click('#editor-tab-ownplayer');
     await p.waitForSelector('#editor-ownplayer .early-locked');
-    check(`${who}: Create player: the locked line, no form`, !(await p.$('#editor-form [data-f="first"]')));
+    check(`${who}: Create player: the locked line, no form`, !(await p.$('#editor-form [data-cf="first"]')));
     // The Players tab's Add a player: in format 2 it shares Create club's writer and its gate; in the game's own layout
     // it is open to everyone, as before.
     await p.click('#editor-tab-players');
     await p.click('#editor-add');
     if (fmt === 2) {
       await p.waitForSelector('#editor-form .early-locked');
-      check(`${who}, format 2: Add a player: the locked line, no form`, !(await p.$('#editor-form [data-f="first"]')));
+      check(`${who}, format 2: Add a player: the locked line, no form`, !(await p.$('#editor-form [data-cf="first"]')));
     } else {
-      await p.waitForSelector('#editor-form [data-f="first"]');
+      await p.waitForSelector('#editor-form [data-cf="first"]');
       check(`${who}, format 1: Add a player: the form, as before`, await visible(p, '#editor-apply'));
     }
     await ctx.close();

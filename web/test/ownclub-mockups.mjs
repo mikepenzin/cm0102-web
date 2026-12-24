@@ -125,11 +125,11 @@ const fill = (p, list, form, detail) => p.evaluate(([list, form, detail]) => {
 async function playerForm(p, title, values, note, { add = false, from = '' } = {}) {
   await p.evaluate(() => { document.querySelector('.ed-body').classList.remove('detail'); document.querySelector('.ed-search').hidden = false; document.getElementById('editor-results').hidden = false; });
   await p.click(add ? '#editor-add' : '#editor-results .ed-row');
-  await p.waitForSelector('#editor-form [data-f="first"]');
+  await p.waitForSelector('#editor-form [data-cf="first"]');
   await p.evaluate(([title, values, note, badge, from, add]) => {
-    const nat = document.querySelector('#editor-form [data-f="nation"]');
+    const nat = document.querySelector('#editor-form [data-cf="nation"]');
     if (nat) { const o = document.createElement('option'); o.textContent = 'England'; o.value = '99'; nat.prepend(o); nat.value = '99'; }
-    for (const [k, v] of Object.entries(values)) { const i = document.querySelector(`#editor-form [data-f="${k}"]`); if (i) { i.value = v; if (i.dataset.band !== undefined) i.dataset.band = v >= 15 ? 'high' : v >= 10 ? 'mid' : 'low'; } }
+    for (const [k, v] of Object.entries(values)) { const i = document.querySelector(`#editor-form [data-cf="${k}"]`); if (i) { i.value = v; if (i.dataset.band !== undefined) i.dataset.band = v >= 15 ? 'high' : v >= 10 ? 'mid' : 'low'; } }
     const h = document.querySelector('#editor-form .ed-title h3'); if (h) { h.textContent = title; h.insertAdjacentHTML('afterend', badge); }
     const sub = document.getElementById('editor-player-from'); if (sub && from) sub.textContent = from;
     const apply = document.getElementById('editor-apply'); if (apply) apply.textContent = 'Create the player';

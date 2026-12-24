@@ -553,7 +553,7 @@ async function squadHub() {
   await toGame(p);
   const text = (s) => p.locator(s).innerText(), tab = (name) => p.locator(`#editor-tabs [data-pane="${name}"]`).click();
   const says = (re) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('hub-sample-of')?.textContent), re, { timeout: 8000 }).then(() => true, () => false);
-  const gone = () => p.waitForFunction(() => !document.querySelector('#editor .cm-app'), null, { timeout: 5000 }).then(() => true, () => false);
+  const gone = () => p.waitForFunction(() => !document.querySelector('#editor #editor-sample .cm-app'), null, { timeout: 5000 }).then(() => true, () => false);
   await p.waitForSelector('#editor-open:not([hidden])', { timeout: 30000 });
   const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
   await p.evaluate((b) => window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(b)), Array.from(bytes));
@@ -566,14 +566,14 @@ async function squadHub() {
   await p.click('#hub-sample-other');
   check('Squad Hub: another save read beside the open one', await p.waitForFunction(() => /\.sav: \d+$/.test(document.getElementById('hub-sample-read').textContent), null, { timeout: 8000 }).then(() => true, () => false), await text('#hub-sample-read'));
   await p.click('#hub-sample-player');
-  check('Squad Hub: showPlayer goes to Players with his form, and the tab\'s screen is gone', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false)
+  check('Squad Hub: showPlayer goes to Players with his form, and the tab\'s screen is gone', await p.waitForSelector('#editor-form [data-cf="ca"]').then(() => true, () => false)
     && await gone() && await p.isVisible('#editor-results') && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
   await p.click('#editor-form .ed-back');
   check('Squad Hub: Back in his form, on a wide window too, leads to the tab he was opened from: made again, the change still counted',
     await says(' 1 changed') && await p.getAttribute('#editor-tab-sample', 'aria-selected') === 'true' && !(await p.isVisible('#editor-form')));
   await tab('players');
   await p.locator('#editor-results [data-row="1"]').click();
-  check('Squad Hub: chosen from the list himself, no way back to it', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-form .ed-back')));
+  check('Squad Hub: chosen from the list himself, no way back to it', await p.waitForSelector('#editor-form [data-cf="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-form .ed-back')));
   await tab('sample');
   await says(' 1 changed');
   await p.keyboard.press('ArrowRight');
@@ -598,7 +598,7 @@ async function squadHub() {
     return { scrolls: row.scrollWidth > row.clientWidth, seen: b.left >= r.left - 1 && b.right <= r.right + 1, page: document.getElementById('editor').scrollWidth <= document.getElementById('editor').clientWidth }; });
   check('Squad Hub: on a phone the row of tabs scrolls to the chosen one', seen.scrolls && seen.seen && seen.page, JSON.stringify(seen));
   await p.click('#hub-sample-player');
-  check('Squad Hub: on a phone the form is alone, with the way back to the tab', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-tabs')) && await p.innerText('#editor-form .ed-back') === '← A tab with quite a long name');
+  check('Squad Hub: on a phone the form is alone, with the way back to the tab', await p.waitForSelector('#editor-form [data-cf="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-tabs')) && await p.innerText('#editor-form .ed-back') === '← A tab with quite a long name');
   await ctx.close();
 }
 

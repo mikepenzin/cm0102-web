@@ -77,33 +77,34 @@ async function dataSets(p, label) {
   await p.fill('#editor-search', 'del piero');
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
-  await p.waitForSelector('#editor-form [data-f="first"]');
+  await p.waitForSelector('#editor-form [data-cf="first"]');
   // The spec's point 3 (Create your own club): the editor says how a data set's player gets his level.
   check(`${label}: a data set player's form says CA sets his level, the attributes his shape`,
     /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form')));
-  check(`${label}: a data set player has his names, nation, club and contract too`, (await p.inputValue('[data-f="first"]')) === 'Alessandro'
-    && (await p.inputValue('[data-f="club"]')) === 'Juventus (Italy)' && (await p.inputValue('[data-f="Pace"]')) === '12');
-  check(`${label}: the Club field suggests the data set's clubs`, await p.$eval('[data-f="club"]', (i) => [...(i.list?.options ?? [])].some((o) => o.value === 'AC Milan (Italy)')));
-  await p.fill('[data-f="Finishing"]', '20');
-  await p.fill('[data-f="club"]', 'AC Milan (Italy)');
-  await p.fill('[data-f="common"]', 'Pinturicchio');
-  await p.press('[data-f="common"]', 'Tab');
+  check(`${label}: a data set player has his names, nation, club and contract too`, (await p.inputValue('[data-cf="first"]')) === 'Alessandro'
+    && (await p.inputValue('[data-cf="club"]')) === 'Juventus (Italy)' && (await p.inputValue('[data-cf="Pace"]')) === '12');
+  check(`${label}: the Club field suggests the data set's clubs`, await p.$eval('[data-cf="club"]', (i) => [...(i.list?.options ?? [])].some((o) => o.value === 'AC Milan (Italy)')));
+  await p.fill('[data-cf="Finishing"]', '20');
+  await p.fill('[data-cf="club"]', 'AC Milan (Italy)');
+  await p.fill('[data-cf="common"]', 'Pinturicchio');
+  await p.press('[data-cf="common"]', 'Tab');
+  await p.waitForSelector('#editor-save', { state: 'visible' });
   check(`${label}: a change counts when the field is left, with no Apply`, /^Applied/.test(await p.textContent('#editor-note')) && !(await p.$('#editor-apply')),
     await p.textContent('#editor-note'));
   check(`${label}: the Save button shows once there is a change`, await p.isVisible('#editor-save'));
   await p.click('#editor-add');
-  await p.waitForSelector('#editor-form [data-f="first"]');
-  await p.fill('[data-f="first"]', 'Marco');
-  await p.fill('[data-f="second"]', 'Testa');
-  await p.fill('[data-f="club"]', 'Juventus (Italy)');
-  await p.fill('[data-f="Pace"]', '19');
-  await p.fill('[data-f="ca"]', '150');
+  await p.waitForSelector('#editor-form #editor-apply');
+  await p.fill('[data-cf="first"]', 'Marco');
+  await p.fill('[data-cf="second"]', 'Testa');
+  await p.fill('[data-cf="club"]', 'Juventus (Italy)');
+  await p.fill('[data-cf="Pace"]', '19');
+  await p.fill('[data-cf="ca"]', '150');
   await shot(p, 'new-player');
   await p.click('#editor-apply');
   check(`${label}: Add this player`, /^Added/.test(await p.textContent('#editor-note')), await p.textContent('#editor-note'));
   check(`${label}: two players changed`, (await p.textContent('#editor-save')) === 'Save the data set (2 changed)');
-  await p.fill('[data-f="club"]', 'Atletico Nowhere');
-  await p.press('[data-f="club"]', 'Tab');
+  await p.fill('[data-cf="club"]', 'Atletico Nowhere');
+  await p.press('[data-cf="club"]', 'Tab');
   check(`${label}: a club that does not exist is refused`, /no club called/.test(await p.textContent('#editor-note')));
   await p.click('#editor-save');
   await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent), null, { timeout: 30000 });
@@ -428,32 +429,38 @@ try {
     await p.fill('#editor-search', 'del pie');
     await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
     await p.click('.ed-row');
-    await p.waitForSelector('#editor-form [data-f="ca"]');
-    check(`${label}: a saved game's player in GK's tabs: Details, Attributes, Personality`, (await p.$$eval('#editor-form [data-ftab]', (b) => b.map((x) => x.dataset.ftab))).join() === 'details,attributes,personality'
-      && await p.isVisible('[data-f="ca"]') && !(await p.isVisible('[data-f="Pace"]')));
+    await p.waitForSelector('#editor-form [data-cf="ca"]');
+    check(`${label}: a saved game's player in GK's tabs: Details, Attributes, Personality`, (await p.$$eval('#editor-form [data-form-tab]', (b) => b.map((x) => x.dataset.formTab))).join() === 'details,attributes,personality'
+      && await p.isVisible('[data-cf="ca"]') && !(await p.isVisible('[data-cf="Pace"]')));
+    const onTab = async (k) => { const b = `#editor-form [data-form-tab="${k}"]`; await p.click(b); await p.waitForSelector(`${b}[aria-selected="true"]`); };
+    const his = [await p.inputValue('[data-cf="ca"]'), await p.inputValue('[data-cf="born"]')], parts = [(await p.$$('#editor-form section')).length];
+    await onTab('attributes');
+    his.push(await p.inputValue('[data-cf="Pace"]'), await p.inputValue('[data-cf="Determination"]'));
+    parts.push((await p.$$('#editor-form section')).length);
+    await onTab('personality');
+    parts.push((await p.$$('#editor-form section')).length);
+    await onTab('details');
     check(`${label}: the player's fields: ability, positions, the attributes in groups, the hidden ones, details, reputation, personality`,
-      (await p.inputValue('[data-f="ca"]')) === '181' && (await p.inputValue('[data-f="Pace"]')) === '15'
-        && (await p.inputValue('[data-f="Determination"]')) === '16' && (await p.inputValue('[data-f="born"]')) === '1974-11-09'
-        && (await p.$$('#editor-form section')).length === 10);
+      his.join() === '181,1974-11-09,15,16' && parts.join() === '2,7,1', `${his}; ${parts}`);
     if (touch) check('phone: the list gives way to the player, with a way back', !(await p.isVisible('#editor-search')) && await p.isVisible('.ed-back'));
     check(`${label}: no Save button before a change`, !(await p.isVisible('#editor-save')));
-    await p.fill('[data-f="ca"]', '195');
-    await p.fill('[data-f="born"]', '1982-03-01');
-    await p.click('#editor-form [data-ftab="attributes"]');
-    await p.fill('[data-f="Pace"]', '20');
-    await p.fill('[data-f="Heading"]', '1');
-    await p.press('[data-f="Heading"]', 'Tab');
-    check(`${label}: a changed field is marked, and the focus moves on as in any form`, await p.$eval('[data-f="Pace"]', (i) => i.classList.contains('changed'))
-      && await p.evaluate(() => document.activeElement?.closest?.('#editor-form') !== null && document.activeElement?.dataset?.f !== 'Heading'));
-    check(`${label}: a value is coloured by its rating (Pace 20: high)`, await p.$eval('[data-f="Pace"]', (i) => i.dataset.band === 'high'));
+    await p.fill('[data-cf="ca"]', '195');
+    await p.fill('[data-cf="born"]', '1982-03-01');
+    await onTab('attributes');
+    await p.fill('[data-cf="Pace"]', '20');
+    await p.fill('[data-cf="Heading"]', '1');
+    await p.press('[data-cf="Heading"]', 'Tab');
+    check(`${label}: a changed field is marked, and the focus moves on as in any form`, await p.$eval('[data-cf="Pace"]', (i) => i.classList.contains('changed'))
+      && await p.evaluate(() => document.activeElement?.closest?.('#editor-form') !== null && document.activeElement?.dataset?.cf !== 'Heading'));
+    check(`${label}: a value is coloured by its rating (Pace 20: high)`, await p.$eval('[data-cf="Pace"]', (i) => i.dataset.band === 'high'));
     await shot(p, `${label}-form`);
     if (!touch) {      // a wheel or a trackpad over a number field scrolls the form; it never runs the value to 1 or 20
-      await p.focus('[data-f="Pace"]');
-      const at = await p.locator('[data-f="Pace"]').boundingBox();
+      await p.focus('[data-cf="Pace"]');
+      const at = await p.locator('[data-cf="Pace"]').boundingBox();
       await p.mouse.move(at.x + at.width - 8, at.y + at.height / 2);
       for (let i = 0; i < 30; i++) await p.mouse.wheel(0, 40);
       await p.waitForTimeout(200);
-      check(`${label}: the wheel over a number field leaves its value`, await p.inputValue('[data-f="Pace"]') === '20', await p.inputValue('[data-f="Pace"]'));
+      check(`${label}: the wheel over a number field leaves its value`, await p.inputValue('[data-cf="Pace"]') === '20', await p.inputValue('[data-cf="Pace"]'));
     }
     const note = await p.textContent('#editor-note');
     check(`${label}: a change tells what the game cannot show as asked`, /Heading shows \d+: with this ability the game cannot show it as asked/.test(note), note);
@@ -503,7 +510,7 @@ try {
       await p.evaluate((b) => window.Module.FS.writeFile('/user/Held.sav', new Uint8Array(b)), Array.from(bytes));
       const typed = async (field, value) => { await p.fill(field, value); await p.press(field, 'Tab'); };
       for (const [pane, act] of [
-        ['players', async () => { await p.click('#editor-results .ed-row'); await p.click('#editor-form [data-ftab="attributes"]'); await typed('[data-f="Pace"]', '3'); await p.click('#editor-reset'); }],
+        ['players', async () => { await p.click('#editor-results .ed-row'); await p.click('#editor-form [data-form-tab="attributes"]'); await typed('[data-cf="Pace"]', '3'); await p.click('#editor-reset'); }],
         ['clubs', async () => { await p.fill('#clubs-search', 'juv'); await p.click('#clubs-results [data-club]'); await typed('[data-cf="reputation"]', '4321'); }],
         ['managers', async () => { await p.click('#editor-managers [data-mgr]'); await typed('[data-cf="ca"]', '77'); }],
         ['managers', async () => { await p.waitForSelector('#editor-managers [data-mgr]'); }],

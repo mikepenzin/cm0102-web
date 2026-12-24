@@ -149,7 +149,7 @@ async function walk(kind, options) {
   await shot('editor-scout');
   await tap('#editor-tabs [data-pane="players"]');
   await tap('.ed-row');
-  await p.waitForSelector('#editor-form [data-f="Pace"]');
+  await p.waitForSelector('#editor-form [data-cf="Pace"]');
   await shot('editor-player');
   await tap('#editor-close');
   await tap('#editor-open');

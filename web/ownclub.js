@@ -20,9 +20,9 @@ const BANDS = { pro: [75, 40], semi: [50, 20], amateur: [25, 10] };
 // box: the tab's panel in the list column; form: the right-hand panel; body: .ed-body (its class detail shows the form
 // on a phone). model(): the open DataSet or null. access(): { state, badge, locked } of 'own-club'. exe(): the bytes
 // of cm0102.exe (a promise). say(text, bad): the editor's note. changed(key): a change for Save. clubsChanged(): the
-// clubs' names changed (the player form's list). showPlayer(row): the player editor on a row. invite(), joining(): the
+// clubs' names changed (the player form's list). showPlayer(row, how): the player's form; closeForm(): none (editor.js). invite(), joining(): the
 // locked line's links. log: the page's log.
-export function mountOwnClub({ box, form, body, model, access, exe, say, changed, clubsChanged, showPlayer, invite = () => {}, joining = () => {}, log = () => {} }) {
+export function mountOwnClub({ box, form, body, model, access, exe, say, changed, clubsChanged, closeForm, showPlayer, invite = () => {}, joining = () => {}, log = () => {} }) {
   let keys = null, keysError = null, reading = null;
   let s = fresh();
   function fresh() {
@@ -132,7 +132,7 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
   function drawForm() {
     const ds = model();
     if (!ds || access().state === 'locked') return;
-    form.onchange = null; form.oninput = null;
+    closeForm();
     if (ds.layoutProblem()) { form.innerHTML = head(null, t('Create your own club')); return; }   // the line is in the list
     if (s.made && s.step === 'squad') { formSquad(ds); return; }
     if (s.step === 'style' && s.club !== null) { formStyle(ds); return; }
@@ -297,16 +297,11 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     if (then) then(s.rows[k]);
   }
 
-  // A made player in the player editor: his back link returns to the squad, with a line and Make him again.
+  // A made player's form: its back link returns to the squad, with a line and Make him again.
   function openPlayer(row) {
-    showPlayer(row);
-    const back = form.querySelector('.ed-back');
-    if (back) { back.textContent = t('← Squad'); back.onclick = () => { body.classList.remove('detail'); s.step = 'squad'; drawForm(); }; }
-    const k = s.rows.indexOf(row), title = form.querySelector('.ed-title');
-    if (title && k >= 0) {
-      title.insertAdjacentHTML('afterend', `<p class="small oc-made">${esc(t('A made player of your club.'))}
-        <button type="button" class="link" data-oc-again-open="${k}">${esc(t('Make him again'))}</button></p>`);
-    }
+    const k = s.rows.indexOf(row);
+    showPlayer(row, { back: { text: () => t('← Squad'), go: () => { body.classList.remove('detail'); s.step = 'squad'; drawForm(); } },
+      again: k >= 0 ? () => againOne(k, openPlayer) : null });
   }
 
   box.addEventListener('click', (e) => {
@@ -333,8 +328,6 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     }
     if (e.target.closest('#oc-next')) { s.step = s.step === 'club' ? 'style' : 'details'; drawForm(); return; }
     if (e.target.closest('#oc-make')) { make(); return; }
-    const one = e.target.closest('[data-oc-again-open]');
-    if (one) againOne(Number(one.dataset.ocAgainOpen), (row) => openPlayer(row));
   });
 
   // The list column at its top (a computer scrolls the panel, a phone the column).
@@ -358,14 +351,14 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
 // 200, attributes, any club or none), written by DataSet.addMade as the made squad is (no name count moves). The list
 // column says what it is
 // and lists the players made here since the data set was opened; each opens in the player editor.
-// showNew(): the new-player form; showPlayer(row): a player's form. model(): the open DataSet or null.
-export function mountOwnPlayer({ box, form, body, model, access, showNew, showPlayer, invite = () => {}, joining = () => {} }) {
+// showPlayer(row, how): a player's form (row null: a new one's); closeForm(): none (editor.js). model(): the open DataSet or null.
+export function mountOwnPlayer({ box, form, body, model, access, closeForm, showPlayer, invite = () => {}, joining = () => {} }) {
   let made = [];
   function drawList() {
     const ds = model();
     if (!ds) { box.innerHTML = ''; return; }
     const acc = access();
-    if (acc.state === 'locked') { box.innerHTML = acc.locked; form.innerHTML = ''; return; }
+    if (acc.state === 'locked') { box.innerHTML = acc.locked; closeForm(); return; }
     // A layout the page does not know (dataset.js layoutProblem): one line in place of the list and of the form.
     const layout = ds.layoutProblem();
     if (layout) { box.innerHTML = `<p class="small" id="op-layout">${esc(t(layout.key, layout.vars))}</p>`; return; }
@@ -375,36 +368,23 @@ export function mountOwnPlayer({ box, form, body, model, access, showNew, showPl
       ${made.length ? `<h4 class="small">${esc(t('Made here'))}</h4><div class="oc-list">${made.map((r) => byRow.get(r)).filter(Boolean).map((p) => `<button type="button" class="ed-row" data-row="${p.row}"><b data-raw>${esc(p.name)}</b>
         <span><span data-raw>${esc(p.pos)}</span> · <span data-raw>${esc(p.club || t('No club'))}</span></span><i>${p.ca}/${p.pa}</i></button>`).join('')}</div>` : ''}`;
   }
-  // The new-player form as Create player: its title, the badge, its button and a line.
+  // A phone: the back link of a form goes to this tab's list.
+  const back = { text: () => t('← Create player'), go: () => body.classList.remove('detail') };
   function drawForm() {
     if (!model() || access().state === 'locked') return;
-    if (model().layoutProblem()) { form.innerHTML = ''; return; }
-    showNew();
-    const h = form.querySelector('.ed-name h3');
-    if (h) { h.textContent = t('Create player'); h.insertAdjacentHTML('afterend', access().badge); }
-    const apply = form.querySelector('#editor-apply');
-    if (apply) apply.textContent = t('Create the player');
-    const name = form.querySelector('.ed-name');
-    if (name) name.insertAdjacentHTML('afterend', `<p class="small">${esc(t('Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.'))}</p>`);
-    backToList();
-  }
-  // A phone: the back link of the form goes to this tab's list.
-  function backToList() {
-    const back = form.querySelector('.ed-back');
-    if (back) { back.textContent = t('← Create player'); back.onclick = () => body.classList.remove('detail'); }
+    if (model().layoutProblem()) { closeForm(); return; }
+    showPlayer(null, { creating: true, back, added: (row) => { if (!made.includes(row)) made.push(row); showPlayer(row, { back }); } });
   }
   box.addEventListener('click', (e) => {
     if (e.target.closest('#op-new')) { drawForm(); return; }
     const r = e.target.closest('[data-row]');
-    if (r) { showPlayer(Number(r.dataset.row)); backToList(); return; }
+    if (r) { showPlayer(Number(r.dataset.row), { back }); return; }
     if (e.target.closest('[data-early-signin]')) invite();
     else if (e.target.closest('.early-join')) joining();
   });
   return {
     draw() { drawList(); drawForm(); },
     drawList,
-    // A player was made with the form: listed here, his form open.
-    added(row) { if (!made.includes(row)) made.push(row); drawList(); backToList(); },
     reset() { made = []; },
   };
 }
