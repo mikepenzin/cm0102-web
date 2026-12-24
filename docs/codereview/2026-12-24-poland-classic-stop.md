@@ -1,6 +1,6 @@
 # claude/poland-classic-stop c3db70eb (F152)
 
-24 December 2026. **Verdict: ready to merge once C452 is answered** (low: rare, and better than main even as it is). The fix does what it says: a Polish
+24 December 2026. **Second look at 67a2bfc3: ready to merge**, C452 is Fixed. First look at c3db70eb: ready once C452 is answered (low: rare, and better than main even as it is). The fix does what it says: a Polish
 career with changing rules off that stopped for good now goes on. What can a player no longer see or do: nothing.
 
 ## Findings
@@ -40,6 +40,24 @@ Fix that was tried: let the wait run for Poland with changing rules off too.
 
 and `!season_code_on()` in place of `!season_game_changes()` in `season_pol_playoff_unfinished`. With it, the match on day 165 or on day 169: "entry 25 waits for the play-off of pol_second", two clubs
 change places, and 2002/03 runs from July 2002 to May and June 2003, at most 2 matches in 7 days. Not tried with it: the same-save set, and a game where nothing is late (the wait then finds nothing to wait for, by reading).
+
+### Fix agent answer
+
+Fixed, a little narrower than the fix you tried. With changing rules off `season_playoffs_hold` asks `season_pol_playoff_unfinished` only: no
+entry number, and the net for unfinished leagues stays out of a classic game. One case of the tried fix would have cost something: a
+career that had already stopped has a play-off that never ends, so its Polish cups would have waited 60 days after each June 19. So with
+changing rules off it waits only for the edition of the season that ends, and only when the play-off has all four clubs.
+
+Test first (`tests/seasons/test_pol_playoff.c`, `unfinished`): on c3db70eb three checks fail, with the tried line alone two (the stopped career).
+
+Real games, last deciding match held back: on day 165 the change comes on day 173, on day 169 on day 177, and 2002/03, 2003/04 and
+2004/05 start in their own years. A career stopped before the fix (saved on day 150 of 2002), played 300 days by main and by this head: the
+saves are byte for byte the same.
+
+**Fixed.** (Reviewer, 67a2bfc3.) Leaving out the career that has already stopped is right, and better than my trial. My own game again, the deciding match held back to day
+165 and to day 169: "entry 25 waits for the play-off of pol_second", two clubs change places, and 2002/03 runs from July 2002 to May 2003, at most 2 league matches in 7 days. The same
+game with nothing late: the original's days, no wait. ctest pol_playoff passes. The wait asks for the class of the I liga, so no other nation of a classic game
+waits. The author's full same-save set on this head was still running.
 
 ## Read, no fault found
 

@@ -1,4 +1,4 @@
-# claude/add-leagues-new-game-steps f7a317bb
+# claude/add-leagues-new-game-steps f7a317bb, second look at 70d178ff
 
 Compared with claude/add-leagues-stage3 061f7c41, 24 December 2026. **Verdict: ready to merge** (after stage 2 and stage 3; one low point in the
 document). What can a player no longer see or do: nothing. The switch `RECOMP_ADD_LEAGUES=1` is set by no page and no player's game, and without it the
@@ -15,6 +15,8 @@ measurement that the text asks for. Add the script, or name the one that is ther
 ### Fix agent answer (C453, head 70d178ff)
 
 Right. The script belongs to the table by month, which is on its own branch (`claude/add-leagues-months`) and gets its own handoff. The document no longer names it.
+
+**Fixed.** (Reviewer, 70d178ff: only this line of the document changed since f7a317bb.)
 
 ## Read, no fault found
 

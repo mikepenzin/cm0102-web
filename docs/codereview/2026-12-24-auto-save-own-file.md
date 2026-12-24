@@ -5,6 +5,8 @@
 - Reviewer: the third code reviewer, 24 December 2026
 - **Second look, 24 December 2026, at f1b320a7 and then 0f64f338 (Delete offers the auto file): ready to merge once C451 is answered.** C447,
   C448 and C449 are Fixed, C450 is Accepted. C451 is new, low, with a two-line fix that I tried.
+- **Third look, 24 December 2026, at abfe5a57 (main 8f75228a merged in): not ready, C455 first.** C451 is Fixed. C455 is new with that fix and can cost a player
+  the save just made; a small fix was tried. C456 is an old fault of main, beside it.
 - Verdict of the first look (a2800009): **not ready**. C447 loses a save of the player's own, so it comes before the merge. C448 and C449 are in the
   option's own promise and should be fixed too. C450 is small.
 
@@ -144,6 +146,40 @@ ended behind it. The first failed before the fix; the box was not reached in tha
 
 `accent` in auto_save_run.py now takes any number of auto saves: each line of the list names the file, the last one is the file on the disk.
 
+**C451: Fixed.** (Reviewer, b2c6337e and abfe5a57.) The author's cloud-check passes here, and both of its cases do what the text says. `pageRemoved` sits right in the merge.
+
+## C455 (medium, fix before the merge): a save made while Delete waits is deleted
+
+`web/saves.js`, `remove` (abfe5a57). Delete now waits while the save is on its way to the cloud. That can take minutes with a large save on a slow line, and the game stays open. When the upload
+ends, `FS.unlink(x.path)` takes whatever has that name **then**, also a save that the player made meanwhile.
+
+Shown in `cloud-check`'s own setup (the upload held back, the file written again while Delete waits, then let go):
+
+| | main | abfe5a57 |
+|---|---|---|
+| A new save on its first way up, saved again meanwhile | the new save stays | **the new save is gone; the older version is in the cloud and comes back at the next start** |
+| A save with an older version in the cloud, saved again meanwhile | the new save stays | **gone from here and from the cloud** |
+
+The player did press Delete, but for the save of that moment; the last word is the later Save Game. On main nothing is lost here, so this is new. Certain; how often: seldom, but it costs a career its last save.
+
+Fix that was tried, after the wait:
+
+    const cur = listSaves(FS).saves.find((s) => s.name === x.name);
+    if (!backup && cur && (cur.size !== x.size || +cur.mtime !== +x.mtime)) throw new Error('it was saved again meanwhile');
+
+With it the new save stays in both cases, and the note says "... was not deleted: it was saved again meanwhile" (the reason needs its ten languages, and no "Send to the developer" beside it).
+
+## C456 (low, main has it too): "deleted", and the cloud brings the older version back
+
+The upload that Delete waits for fails (no connection for a moment). The status is then "waiting", not "cloud", so only the file here goes; the note says "is deleted", and the older version in the cloud
+comes back at the next start. The same on main, and by reading also for any save that was changed here and not sent yet. Not a reason to hold this branch, but it is the promise of C451.
+
+Fix that was tried: ask whether the cloud holds a version, not whether it holds the last one. In `account.js`, beside `status`:
+
+    holds: (name) => Boolean(state.saves[name]?.etag && !state.saves[name].removed),
+
+and `inCloud = !backup && cloud()?.holds(x.name)` in `remove`. The save is then gone from both places, also after a reload.
+
 ## What can a player no longer see or do?
 
 Nothing with the option off: that is the default, and the file written is the same. With it on: C447.
@@ -167,6 +203,9 @@ Second look, f1b320a7:
 - `auto_save_run.py` on my own save (`--away`): all ok but one line of `accent`. That line wants exactly one auto save, and my save has two in 16 days. The
   list is right in both; only the check depends on the save it gets.
 - Unit tests 1732 pass, 0 fail, 7 skipped. `settings-check.mjs` all ok. Web CI is green on f1b320a7.
+
+Third look, abfe5a57: `cloud-check.mjs` of b2c6337e all ok; my own three cases (C455, C456) on main 8f75228a, b2c6337e, abfe5a57 and with the tried fixes. A save written by the test is not kept
+by the stand-in engine's storage, so for the tried fix only the state before the reload counts. The author's CI on abfe5a57 is green by their word, not looked at.
 
 ## Not tested
 
