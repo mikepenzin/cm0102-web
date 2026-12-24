@@ -30,6 +30,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // location: what GET ?location says (Tigris: 'global' for the usual kind of bucket).
   const faults = { loseAnswers: 0, loseMatch: /./, location: 'global', rename: 'yes', failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
   let cors = null;                            // the bucket's CORS rules: { origins }
+  const copies = [];                          // each copy made: { key, over, body: the ETag and bytes of what it went over, or null }
   const server = http.createServer(async (req, res) => {
     const data = await body(req);
     const url = new URL(req.url, 'http://x');
@@ -120,6 +121,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       const src = objects.get(decodeURIComponent(req.headers['x-amz-copy-source'].split('/').slice(2).join('/')));
       if (!src) return error(404, 'NoSuchKey');
       const replace = req.headers['x-amz-metadata-directive'] === 'REPLACE';
+      copies.push({ key, over: o?.etag ?? null, body: o?.body ?? null });
       objects.set(key, { ...src, modified: new Date().toISOString(),
         ...(replace ? { type: req.headers['content-type'], meta: Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-'))) } : {}) });
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
@@ -154,7 +156,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   }
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
-  return { server, objects, requests, endpoint, bucket, faults, close: () => server.close(),
+  return { server, objects, requests, copies, endpoint, bucket, faults, close: () => server.close(),
     conflictDeletes: (n = 1) => { deleteConflicts = n; },
     env: { AWS_ENDPOINT_URL_S3: endpoint, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey, AWS_REGION: region,
       BUCKET_NAME: bucket, CM_S3_PATH_STYLE: '1' } };

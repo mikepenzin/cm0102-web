@@ -29,6 +29,8 @@ Closed on 23 December 2026 by a condition on the write of step 3 (`cloud.mjs` wr
 - A store that does not move on a condition (the server asks once, `renameHonours`): the copy of a direct upload, one server's look and write against another's.
 - Regions. Tigris: "When clients in more than one region send conditional writes to the same object, a precondition can evaluate against a stale state" (a global or dual-region bucket, /docs/buckets/locations). The main site runs in Frankfurt, the preview in Amsterdam. Both in one region, or a single-region or multi-region bucket, closes it.
 - While one of the two servers still runs the code of before (the preview has this first, the main site later): that server's own look and write stay open (reviewer 4 ran the two side by side).
-- Data sets: the turn only.
+- Data sets: the turn only. Closed on 24 December 2026, with the tactics (which had no turn either): both are written with If-Match or If-None-Match. The last step of a direct data set upload now writes the bytes that the server read for its check, for a copy takes no condition.
+
+**The live site has two machines in Frankfurt** (seen on 24 December 2026: one started, one stopped, which Fly starts when the first is busy), so this is not only about the preview. They are in one region, where Tigris keeps its word on conditions. The branch the live site ran on that day had none of the conditions yet: there a save, a data set or the tactics written on one machine between the other's look and its write is lost. That takes both machines awake and two devices of one account that send the same file within a few requests to the store.
 
 **Not known:** whether a player ever lost a save this way. Nothing in the server's log tells it.
