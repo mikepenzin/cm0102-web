@@ -2101,3 +2101,104 @@ England	2017-03-22	Turkey	ok
 England	2017-03-22	Wales	ok
 England	2015-01-21	France	ok
 England	2015-01-21	Australia	ok
+England	2017-03-22	France	ok
+England	2017-03-22	Australia	ok
+England	2025-04-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'FC Nieuwkerken', b'K Bocholter VV', b'K Lyra TSV']; division 430: 18 and 16 clubs, [b'KFC Mer
+England	2025-04-22	Croatia	ok
+England	2025-04-22	Denmark	ok
+England	2025-04-22	Germany	ok
+England	2025-04-22	Greece	ok
+England	2025-04-22	Holland	ok
+England	2025-04-22	Italy	ok
+England	2025-04-22	Northern Ireland	ok
+England	2025-04-22	Poland	ok
+England	2025-04-22	Portugal	ok
+England	2025-04-22	Scotland	ok
+England	2025-04-22	Spain	ok
+England	2025-04-22	Turkey	ok
+England	2025-04-22	Wales	ok
+England	2015-07-22	France	ok
+England	2015-07-22	Australia	ok
+England	2017-04-22	Belgium	ok
+England	2017-04-22	Croatia	ok
+England	2017-04-22	Denmark	ok
+England	2017-04-22	Germany	ok
+England	2017-04-22	Greece	ok
+England	2017-04-22	Holland	ok
+England	2017-04-22	Italy	ok
+England	2017-04-22	Northern Ireland	ok
+England	2017-04-22	Poland	ok
+England	2017-04-22	Portugal	ok
+England	2017-04-22	Scotland	ok
+England	2017-04-22	Spain	ok
+England	2017-04-22	Turkey	ok
+England	2017-04-22	Wales	ok
+England	2025-04-22	France	ok
+England	2025-04-22	Australia	ok
+England	2015-02-22	Belgium	check_round.py: club.dat: 16 bytes, first at [353925, 900646, 1410764, 1444462, 1630382], of 3017133 | nation 19: clubs changed at the load | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2015-02-22	Croatia	ok
+England	2015-02-22	Denmark	ok
+England	2015-02-22	Germany	ok
+England	2015-02-22	Greece	ok
+England	2015-02-22	Holland	ok
+England	2015-02-22	Italy	ok
+England	2015-02-22	Northern Ireland	ok
+England	2015-02-22	Poland	ok
+England	2015-02-22	Portugal	ok
+England	2015-02-22	Scotland	ok
+England	2015-02-22	Spain	ok
+England	2015-02-22	Turkey	ok
+England	2015-02-22	Wales	ok
+England	2017-04-22	France	ok
+England	2017-04-22	Australia	ok
+England	2015-02-22	France	ok
+England	2015-02-22	Australia	ok
+England	2017-05-22	Belgium	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Croatia	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Denmark	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Germany	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Greece	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Holland	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Italy	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Northern Ireland	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Poland	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Portugal	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Scotland	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Spain	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Turkey	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Wales	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	France	refused: leagues can be added only while the manager of the career has a club
+England	2017-05-22	Australia	refused: leagues can be added only while the manager of the career has a club
+England	2015-11-22	France	refused: the leagues of France cannot be added in November and December
+England	2017-06-22	Belgium	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Croatia	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Denmark	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Germany	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Greece	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Holland	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Italy	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Northern Ireland	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Poland	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Portugal	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Scotland	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Spain	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Turkey	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Wales	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	France	refused: leagues can be added only while the manager of the career has a club
+England	2017-06-22	Australia	refused: leagues can be added only while the manager of the career has a club
+England	2015-11-22	Australia	ok
+England	2025-05-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'FC Nieuwkerken', b'K Bocholter VV', b'K Lyra TSV']; division 430: 18 and 16 clubs, [b'KFC Mer
+England	2025-05-22	Croatia	ok
+England	2025-05-22	Denmark	ok
+England	2025-05-22	Germany	ok
+England	2025-05-22	Greece	ok
+England	2025-05-22	Holland	ok
+England	2025-05-22	Italy	ok
+England	2025-05-22	Northern Ireland	ok
+England	2025-05-22	Poland	ok
+England	2025-05-22	Portugal	ok
+England	2025-05-22	Scotland	ok
+England	2025-05-22	Spain	ok
+England	2025-05-22	Turkey	ok
+England	2025-05-22	Wales	ok
+England	2015-12-22	France	refused: the leagues of France cannot be added in November and December
