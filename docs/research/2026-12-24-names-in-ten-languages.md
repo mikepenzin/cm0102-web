@@ -47,8 +47,9 @@ All of them work in the ten languages now. "Before" says what they found in anot
 | `season_sizes_arg.c`, `season_sizes_arg_second.c`, `season_arg_stages.c`, `season_divisions.c` 816 to 825 | zones and places of Argentina, clubs of the Portuguese series | same names only |
 | `season_bel_second.c`, `season_bel_third.c`, `season_cro_second.c`, `season_den_groups.c`, `season_den_second.c`, `season_esp_second.c`, `season_fin_second.c`, `season_fra_second.c`, `season_ger_second.c`, `season_gre_second.c`, `season_ire_second.c`, `season_ita_second.c`, `season_ned_second.c`, `season_nor_second.c`, `season_pol_second.c`, `season_rus_second.c`, `season_sco_pyramid.c`, `season_swe_second.c`, `swe_second_groups.c` | reserve sides ("Bayern Munich Amateure") and their first teams | a side whose own name is translated in one of the two only |
 | `season_closed_step.c` 67, `season_sizes.c` 1544 to 1715, 2155 | closed clubs, clubs of a division | same names only |
-| `real_players.c` 314 | the club of a real new player | same names only |
 | `season_nl_table.c` | Serbia of the Nations League: the row of `eng.lng` is "Yugoslavia" (C466) | not found in French, German, Danish, Dutch, Portuguese, Swedish |
+
+The nation and the club of a real new player (`real_players.c`) are the work of F158, with the names of the nations.
 
 Places that need nothing: the nations have functions of their own (`season_lng.c`, F156); `season_records.c`, `season_dates.c` and `season_careers.c` read the files of the data, which are English; the key records are the original's own look-up.
 
