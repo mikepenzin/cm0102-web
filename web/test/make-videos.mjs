@@ -576,7 +576,7 @@ async function squadhubVideo(site) {
   await v.click('#editor-tab-managers');
   await p.waitForSelector('#managers-results [data-mgr]');
   await v.click('#managers-results [data-mgr]');
-  await p.waitForSelector('#editor-form [data-attr]');
+  await p.waitForSelector('#editor-form .ed-attrs [data-cf]');
   await v.say('Staff: the attributes the game keeps hidden', 'Members only · here your own manager, Sam Demo', 3600);
   await v.point('#managers-job');
   await p.selectOption('#managers-job', { label: 'Scout' });

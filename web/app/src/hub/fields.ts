@@ -45,8 +45,13 @@ export class Shows {
     if (el instanceof HTMLInputElement) {
       el.addEventListener('input', () => { typing = true; entered = false; });
       // A change with the focus still here is Enter's (the box that is left has none by then; the page's keys do not come here). But
-      // a date tells one at each digit that makes a date, also of the year 2 on the way to 2004: it is typed in until it is left.
-      el.addEventListener('change', () => { typing = el.type === 'date'; entered = el === document.activeElement; if (entered && el.type !== 'checkbox') el.select(); });
+      // a date tells one at each digit that makes a date, also of the year 2 on the way to 2004: it is typed in until it is left (and
+      // select() would take the player back to its first part, in Chrome 109).
+      el.addEventListener('change', () => {
+        typing = el.type === 'date';
+        entered = !typing && el === document.activeElement;
+        if (entered && el.type !== 'checkbox') el.select();
+      });
       el.addEventListener('mousedown', () => { if (entered && el.dataset['money'] !== undefined) el.blur(); });
       el.addEventListener('blur', () => { typing = entered = false; if (waits) draw(this.shows()); });
     }

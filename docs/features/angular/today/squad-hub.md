@@ -204,6 +204,12 @@ Checks: scout-check.mjs ("Managers:"/"Staff:" checks), savedit.test.js.
 | Written at once; "{name} changed. Save the game file to keep the changes." / "{name} was not changed: {why}" | change | editor.js:680-726 |
 | Search and job kept when the list is redrawn; cleared on tab switch | | editor.js:647-650, 779 |
 
+**Moved (step 6, `claude/angular-staff`):** the tab is `web/app/src/hub/hub-staff.ts`, `member.ts` and `more.ts` now; the Code column names the plain
+page before it. Every row is there; DUMP Small differences: Sign in on the locked line works here too; the row
+chosen stays marked and gets its dot at once; the cursor stays in the form after a change; a number over the most the save holds shows as
+it was cut (before, in Details and Contract, the text typed stayed); a nationality or squad status the lists do not have is no longer
+written as the first of the list when something else is changed.
+
 ### Clubs
 Code: draws: editor.js drawClubs 461-483, listClubs 484-491, labels 494-496, showClub 523-592; num/cash helpers. Logic: savedit.js clubFinances 386, clubInfo 432, writeClub 464-515, clubNationName; editor.js people/offer 498-521.
 Shares: right form, `clubShown`/`typedClubs`, offer()/picks, datalist #club-picks; features `club-finances`; Membership.

@@ -28,7 +28,7 @@ const SHOTS = args[1] ? resolve(args[1]) : null;
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
-const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs'), { fakeSaveGame } = await import('./fakes.mjs');
+const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs'), { fakeSaveGame, withPlayerManager } = await import('./fakes.mjs');
 const sites = { careers: await careers.startSite(), install: await installs.startSite() };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
 const context = (b, says = {}) => b.newContext({ ...LAPTOP, ...says });
@@ -59,6 +59,29 @@ const CASES = {
     await o.p.waitForSelector('#editor-save:not([hidden])');
     await o.p.waitForTimeout(300);
     return { ...o, seen: await o.p.inputValue('#editor-form [data-cf="balance"]') === '8,000,000' && await o.p.inputValue('#editor-form [data-cf="wageLimit"]') === '80,000' && await o.p.locator('#editor-form [data-fin]').count() === 21 };
+  },
+  // A player/manager found by his job, a value and a contract's end typed in, date part by part.
+  async 'hub-staff'(b) {
+    const save = await withPlayerManager(await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] }), 1);
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': save } });
+    await o.p.click('#editor-open');
+    await o.p.click('#editor-home [data-open-save="Leeds.sav"]');
+    await o.p.click('#editor-tab-managers');
+    await o.p.selectOption('#managers-job', '12');
+    await o.p.click('#managers-results [data-mgr="1"]');
+    await o.p.fill('#editor-form [data-cf="Motivating"]', '7');
+    await o.p.press('#editor-form [data-cf="Motivating"]', 'Tab');
+    await o.p.click('#editor-form [data-form-tab="contract"]');
+    const end = o.p.locator('#editor-form [data-cf="end"]');
+    await end.click({ position: { x: 14, y: 12 } });             // its first part, the month
+    for (const part of ['06', '30', '2007']) await o.p.keyboard.type(part, { delay: 60 });
+    await o.p.keyboard.press('Tab');
+    await o.p.waitForSelector('#editor-save:not([hidden])');
+    const day = await end.inputValue();
+    await o.p.click('#editor-form [data-form-tab="attributes"]');
+    const seven = await o.p.inputValue('#editor-form [data-cf="Motivating"]');
+    if (day !== '2007-06-30' || seven !== '7') console.log(`     hub-staff: ${day} ${seven}`);
+    return { ...o, seen: day === '2007-06-30' && seven === '7' };
   },
   // The players found by an attribute, a star, and one of them beside the list.
   async 'hub-scout'(b) {
