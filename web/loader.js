@@ -2565,8 +2565,8 @@ function runEngine(files, info) {
         data: (file) => readBytes(FS, `/game/Data/${file}`), engine: async () => ({ info, chosen: info.chosen }),
         store: async (name, bytes) => { const why = await storeUploadedSave(FS, name, { size: bytes.length, blob: () => new Blob([bytes]) }, { log }); if (!why) { sync(); savesRedraw?.(); } return why; },
         said: (e) => (e.key ? t(e.key, e.vars) : e.message), show: () => { $('leagues').close(); $('editor').close(); $('saves-open').click(); } });
-      $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge;
-      account.onAccountChange(() => { $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge; });
+      const leaguesBadge = () => { $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge; };
+      leaguesBadge(); onLanguage(leaguesBadge); account.onAccountChange(leaguesBadge);
       const editor = mountEditor({ openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { FEATURES } from '../features.js';
 import { career } from './addleagues-career.mjs';
 import { startDemoSite } from './demo-site.mjs';
+import { pagePlurals, pageStrings } from './i18n-strings.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2] ? resolve(process.argv[2]) : null, KEY = 'add-leagues';
@@ -29,14 +30,18 @@ const ENGINE = `onmessage = ({ data }) => { new BroadcastChannel('ran').postMess
   setTimeout(() => postMessage({ files: Object.fromEntries(data.want.map((n) => [n, made])), memory: 1, seconds: 1, code: 0 }), WAIT); };`;
 const MAKER = `onmessage = ({ data }) => postMessage(data.merge ? { answer: { bytes: new Uint8Array(9), made: { clubs: 5, people: 99 } } } : { answer: FAULTS });`;
 
-async function scene(label, { who = 'legend', saves = {}, database, faults = [], wait = 30, agent = CHROME } = {}, fn) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: shots ? 2 : 1, serviceWorkers: 'block', userAgent: agent });
+// A table whose every text is the English between DE: and :ED, so what stands beside it did not go through t().
+const MARKED = () => { const plurals = pagePlurals(), as = (s) => `DE:${s}:ED`; return `export default ${JSON.stringify(Object.fromEntries([...pageStrings().keys()].map((s) => [s, plurals.has(s) ? { one: as(s), other: as(plurals.get(s)) } : as(s)])))};`; };
+
+async function scene(label, { who = 'legend', saves = {}, database, faults = [], wait = 30, agent = CHROME, lang = 'en', marked = false, size = { width: 1280, height: 860 } } = {}, fn) {
+  const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: shots ? 2 : 1, serviceWorkers: 'block', userAgent: agent });
   try {
     ctx.setDefaultTimeout(15000);
     await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me(who)) }));
     for (const [name, body] of [['leaguesworker', ENGINE.replace('WAIT', wait)], ['leaguesmaker', MAKER.replace('FAULTS', JSON.stringify(faults))]]) await ctx.route(`**/${name}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body }));
-    await ctx.addInitScript(() => { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1'], ['cm0102-lang', 'en']]) localStorage.setItem(k, v);
-      window.ran = []; new BroadcastChannel('ran').onmessage = (e) => window.ran.push(e.data); });
+    if (marked) await ctx.route(`**/i18n-${lang}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body: MARKED() }));
+    await ctx.addInitScript((l) => { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1'], ['cm0102-lang', l]]) localStorage.setItem(k, v);
+      window.ran = []; new BroadcastChannel('ran').onmessage = (e) => window.ran.push(e.data); }, lang);
     const p = await ctx.newPage(), errors = [], asked = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('request', (r) => asked.push(new URL(r.url()).pathname));
@@ -136,6 +141,29 @@ await scene('Safari on a Mac', { ...base, agent: 'Mozilla/5.0 (Macintosh; Intel 
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-browser').waitFor();
   check('a browser it was not measured in: one line, no choice', /Chrome, Edge and Firefox/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+});
+
+await scene('another language', { ...base, lang: 'de', marked: true }, async ({ p }) => {
+  const left = () => p.evaluate(() => ['editor-leagues-part', 'leagues'].flatMap((id) => {
+    const out = [], w = document.createTreeWalker(document.getElementById(id), NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement.closest('[data-raw]') && n.data.replace(/DE:[^]*?:ED/g, '').trim()) out.push(n.data.trim());
+    return out;
+  })), found = [];
+  const look = async () => { for (const x of await left()) if (!/^\d+\. \p{L}+ \d{4}$/u.test(x)) found.push(x); };
+  await p.locator('#editor-leagues').click(); await p.locator('#leagues-go').waitFor(); await look();
+  await p.locator('#leagues-save').selectOption('Rules off.sav'); await p.locator('#leagues-no').waitFor(); await look();
+  await p.locator('#leagues-save').selectOption('Leeds.sav'); await p.locator('#leagues-open input[value="Holland"]').check();
+  await p.locator('#leagues-go').click(); await p.locator('#leagues-steps').waitFor(); await look();
+  await p.locator('#leagues-done').waitFor(); await look();
+  check('no English beside the table, in each state of the window', !found.length, found);
+});
+
+for (const lang of ['de', 'fr', 'nl', 'es']) await scene(`in ${lang}, in a small window`, { ...base, lang, size: { width: 420, height: 800 } }, async ({ p, shot }) => {
+  await p.locator('#editor-leagues').click();
+  await p.locator('#leagues-go').waitFor();
+  const wide = await p.evaluate(() => { const d = document.getElementById('leagues'), edge = d.getBoundingClientRect().right + 1; return [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge).map((e) => `${e.tagName} ${e.textContent.trim().slice(0, 40)}`); });
+  check(`${lang}: nothing sticks out of the window`, !wide.length, wide);
+  await shot(lang);
 });
 
 await browser.close();
