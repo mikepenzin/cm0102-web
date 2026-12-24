@@ -14,7 +14,8 @@ export const KNOWN = [
   [/cup engine: pol_lge_cup \S+: not applied: the phases do not fit the class's dates$/, 'the Polish league cup of 2006 to 2009 keeps the form of the original'],
   [/ladder: ita_ser_b \d+: (?:no tie with the division above|the division above does not relegate)/, 'Italian play-offs that the season does not have'],
   [/cup places: ire_\w+ \d+: \d+ of \d+ places empty, \d+ from its senior league$/, 'Irish provincial cups with fewer clubs in the database'],
-  [/new cups: new_(?:bra_nordeste|fin_lge_cup) \d+ not made, its first match is past$/, 'a cup whose first day has passed'],
+  [/new cups: new_\w+ \d+ not made, its first match is past$/, 'a cup whose first day has passed: it is not played this season'],
+  [/new cups: new_por_lge_cup 2020 not made, its clubs are not in the game$/, 'its clubs come from the league table of the day, which is not made yet at the load that adds Portugal: not played this season'],
   [/super cups: (?:spa|new_tur)_super \d+: four clubs not found, two clubs play$/, 'a supercup of four that starts in its old form of two'],
   [/new cups: new_\w+_super \d+(?:: no clubs \((?:one club won both titles|the first source has no winner in the game)\)| not made, its (?:clubs are not in the game|first match is past))$/, 'a supercup without two winners yet, or whose day has passed'],
   [/(?:national qualifying: \S+|season gold cup) \d+: the data cannot field [^,]+, its place stays empty/, 'a country that the database does not have'],
@@ -28,6 +29,9 @@ export const KNOWN = [
   [/club moves: Danish Second Division plays with \d+ clubs: \d+ of the list's \d+ are in this database \(missing: /, 'small Danish clubs that the database does not have'],
   [/uefa: (?:Champions|Europa|Conference) League \S+: \d+ free places \(entry code \d+\) stay empty$/, 'places of countries whose league is not in the game'],
 ];
+
+/** A box of the engine that nobody answers in a run without a player: the run would wait in its menu until the script's end. */
+export const stopsTheRun = (line) => /^recomp: message box from /.test(line) && !KNOWN.some(([known]) => known.test(line));
 
 /** The lines of a log (an array or one text) that say something is wrong, and are not known. */
 export function wrongLines(log) {

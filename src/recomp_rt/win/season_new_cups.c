@@ -337,6 +337,7 @@ static uint32_t new_make(const SeasonCompDef *d, uint32_t rec, int year, int loa
 {
     if (!loading) year = hook_edition(d, year);
     const SeasonNewCup *f = season_new_cup(d->file, year);
+    if (season_comps_first_made(rec)) loading = 0;      /* leagues added to a career: no saved file, so a new cup's tests */
     if (!loading && (!f || first_match(f, d->file, year, 32) <= game_day())) {
         fprintf(stderr, "recomp: new cups: %s %d not made, its first match is past\n", d->file, year);
         return 0;

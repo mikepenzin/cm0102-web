@@ -28,6 +28,7 @@ rv-review, rv-seasons, rv-season, rv-picture { display: flex; flex-direction: co
 #review .rv-table :is(th, td):nth-child(2) { text-align: left; width: 100%; min-width: 48px; max-width: 48px; }
 #review .rv-table td span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 @media (max-width: 560px) { #review .rv-table th, #review .rv-table td { padding: 4px 2px; } }
+@media (min-width: 561px) { #review .rv-table :is(th, td):nth-child(n + 3) { min-width: 42px; } }   // a computer has the room
 #review .rv-table th { color: var(--muted); font-weight: 500; }
 #review .rv-table tr.me td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
 #review .rv-table tr.gap td { color: var(--muted); text-align: center; }
