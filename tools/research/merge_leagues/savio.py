@@ -201,11 +201,36 @@ def short_squads(career, new):
             and now[n] and not before[n] and marked[c] < min(14, squad[c])]
 
 
+# The 50 places of a club's squad (0x90d2f0 counts them). Before them stand its chairman, directors (3), manager and assistant, after them its coaches (5),
+# scouts (7) and physios (3): docs/research/2026-10-19-club-table-users.md.
+SQUAD = range(0xd7, 0x19f, 4)
+
+
+def seat(club, c, men):
+    """Gives each of these players a free place in the squad of the club at c (its row's first byte), unless he has one. Answers those who found none."""
+    has, out = {_i4(club, c + o) for o in SQUAD}, []
+    for v in men:
+        if v in has: continue
+        free = next((o for o in SQUAD if _i4(club, c + o) < 0), None)
+        if free is None: out.append(v)
+        else: struct.pack_into("<i", club, c + free, v); has.add(v)
+    return out
+
+
+def unseated(s):
+    """The players with a club who have no place in its squad, and the plain players (job 11) who stand as a chairman, director, manager or assistant."""
+    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); n = len(staff) // 110; rows = range(0, len(club), 581)
+    plays = lambda v: 0 <= v < n and _i4(staff, 110 * v + 0x61) >= 0
+    squads = {_i4(club, c + o) for c in rows for o in SQUAD}
+    wrong = {v for c in rows for v in struct.unpack_from("<6i", club, c + 0xbf) if plays(v) and staff[110 * v + 0x3d] == 11}
+    return [v for v in range(n) if plays(v) and (v in wrong or _i4(staff, 110 * v + 0x39) >= 0 and v not in squads)]
+
+
 def lent(s):
     """{club: its players who play for another club now}: such a man stands in both clubs' lists, and his +0x39 is the other club."""
     club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat")); out = {}
     for c in range(len(club) // 581):
-        men = [_i4(club, 581 * c + o) for o in range(0xbf, 0x187, 4)]
+        men = [_i4(club, 581 * c + o) for o in SQUAD]
         men = [v for v in men if 0 <= v < len(staff) // 110 and _i4(staff, 110 * v + 0x61) >= 0 and _i4(staff, 110 * v + 0x39) not in (-1, c)]
         if men: out[c] = men
     return out

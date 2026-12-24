@@ -4,7 +4,7 @@ import os
 import re
 import struct
 import unittest
-from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, short_squads, to_register
+from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, seat, short_squads, to_register, unseated
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
@@ -25,6 +25,25 @@ class Renumber(unittest.TestCase):
         self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Coast"], same=yes)[60:], [60, None, 61])
         self.assertEqual(renumber(DB + ["Adelaide", "Lions", "Coast"], DB + ["Adelaide", "A", "B", "Coast"], same=yes)[60:], [60, None, 63], "one of two")
         self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Brisbane", "Coast"])[60:], [60, None, 62], "the place alone says nothing")
+
+def one_club(places, men):                                                       # club.dat of one club, staff.dat of [club, a player?, job]
+    club, staff = bytearray(b"\xff" * 581), bytearray(b"\xff" * 110 * len(men))
+    for o, v in places.items(): struct.pack_into("<i", club, o, v)
+    for v, (c, plays, job) in enumerate(men): struct.pack_into("<i", staff, 110 * v + 0x39, c); struct.pack_into("<i", staff, 110 * v + 0x61, v if plays else -1); staff[110 * v + 0x3d] = job
+    return {"club.dat": club, "staff.dat": staff}
+
+class Squad(unittest.TestCase):                                                  # C460: the 50 places are +0xd7..+0x19f; +0xbf.. are chairman, directors, manager, assistant
+    PLAYER = (0, True, 11)
+    def test_a_player_gets_a_place_of_the_squad(self):
+        club = one_club({0xd7: 0}, [])["club.dat"]
+        self.assertEqual(seat(club, 0, [0, 1]), []); self.assertEqual(struct.unpack_from("<2i", club, 0xd7), (0, 1)); self.assertEqual(club[0xbf:0xd7], b"\xff" * 24)
+        club = one_club({0xd7 + 4 * i: 100 + i for i in range(49)}, [])["club.dat"]
+        self.assertEqual(seat(club, 0, [1, 2]), [2]); self.assertEqual(struct.unpack_from("<2i", club, 0x19b), (1, -1))
+    def test_a_player_without_one(self):
+        self.assertEqual(unseated(one_club({0xd7: 0, 0xcf: 1, 0xdb: 1, 0x19f: 2}, [self.PLAYER, (0, True, 12), (0, False, 6)])), [])
+        self.assertEqual(unseated(one_club({0xbf: 0, 0x19f: 1}, [self.PLAYER] * 2)), [0, 1])
+        self.assertEqual(unseated(one_club({0xbf: 0, 0xd7: 0}, [self.PLAYER])), [0], "a player is no chairman")
+    def test_out_on_loan(self): self.assertEqual(lent(one_club({0x19b: 0, 0xbf: 1}, [(7, True, 11)] * 2)), {0: [0]})
 
 class Save(dict):                                                               # as much of a save as the names need
     put = dict.__setitem__
@@ -125,7 +144,7 @@ class Registered(unittest.TestCase):                                            
 def squads(*lists):                                                               # club rows with these people in their lists
     b = bytearray(b"\xff" * 581 * len(lists))
     for c, men in enumerate(lists):
-        for k, v in enumerate(men): struct.pack_into("<i", b, 581 * c + 0xbf + 4 * k, v)
+        for k, v in enumerate(men): struct.pack_into("<i", b, 581 * c + 0xd7 + 4 * k, v)
     return bytes(b)
 
 class Loans(unittest.TestCase):                                                   # C445

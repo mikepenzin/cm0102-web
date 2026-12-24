@@ -26,7 +26,7 @@ away = savio.lent(A)                                      # they come back one d
 left_out = set()
 for i, men in comers.items():
     # others: its coaches, and the players it has on loan from another club
-    others = sum(0 <= v < SD and (I(ds, 110 * v + 0x61) < 0 or I(ds, 110 * v + 0x39) != i) for v in (I(dc, 581 * i + o) for o in range(0xbf, 0x187, 4)))
+    others = sum(0 <= v < SD and (I(ds, 110 * v + 0x61) < 0 or I(ds, 110 * v + 0x39) != i) for v in (I(dc, 581 * i + o) for o in savio.SQUAD))
     left_out |= set(sorted(men, key=lambda m: -ability(m))[max(0, 50 - others - own_at[club(i)] - len(away.get(club(i), []))):])
 for i in range(SD):
     if i in left_out or i in same: continue
@@ -125,12 +125,9 @@ for i in theirs:
         v = staff(I(dc, i * 581 + o))
         if 0 <= v < SH and o >= 0xbf and at_club(v) != n and v not in away.get(n, []): v = -1; gone += 1
         P(ac, c + o, v)
-    listed = {I(ac, c + o) for o in range(0xbf, 0x1db, 4)}
-    for v in own_men[n] + away.get(n, []):
-        if v in listed or not plays(v): continue
-        free = next((o for o in range(0xbf, 0x187, 4) if I(ac, c + o) < 0), None)
-        if free is None: print('  no free place at club', n, 'for person', v); continue
-        P(ac, c + free, v); placed += 1
+    before = sum(I(ac, c + o) >= 0 for o in savio.SQUAD); left = savio.seat(ac, c, [v for v in own_men[n] + away.get(n, []) if plays(v)])
+    placed += sum(I(ac, c + o) >= 0 for o in savio.SQUAD) - before
+    if left: print('  no free place at club', n, 'for', left)
 # A club that is in a European cup of the career: the best of its squad are registered (+0x6d = 2), or it has fewer than 11 for its
 # match (box at 0x6b8973). Always, also before the game's own day for it (savio.short_squads says why).
 ap = get(A, 'player.dat'); squads = collections.defaultdict(list); entered = 0

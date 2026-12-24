@@ -3,7 +3,7 @@
 // tried on every measured month (docs/research/2026-12-24-add-leagues-by-month.md). Each check answers a list of faults, in English: they
 // go into the page's log, not on the screen.
 import { CLUB, Parts, STAFF, nationalTeams, range, saveMap, teamNumbers, text } from './leaguesparts.js';
-import { SQUAD_CUPS, TODAY, clubNumbers, fogMaps, lent, managersOf, namesOf, transferTables, view, yearAt } from './leaguesmerge.js';
+import { SQUAD_CUPS, TODAY, clubNumbers, fogMaps, lent, managersOf, namesOf, transferTables, unseated, view, yearAt } from './leaguesmerge.js';
 
 const PLAYER = 0x61, OWN = 0x39, NATION = 0x53, DIVISION = 0x57, CUP = 0x1db, NATION_ROW = 290, SELECTED = 0x11c;
 const rowsIn = (save, name, size) => Math.floor(save.get(name).length / size);
@@ -23,7 +23,8 @@ export function shortSquads(career, save) {
 }
 
 // Do the numbers that a person's row holds in discipline.dat and injury.dat point to rows that are there, and to rows of that person? The match engine
-// stops on one that does not (box at 0x7e8651). And does each player with a club stand in that club's list?
+// stops on one that does not (box at 0x7e8651). And does each player with a club stand in
+// that club's squad, and none in the place of its chairman or manager (C460)?
 export function people(career, save) {
   const ban = view(save, 'discipline.dat'), hurt = view(save, 'injury.dat'), n = rowsIn(save, 'staff.dat', STAFF), out = [], bodies = [], seen = new Map();
   const size = (f) => (save.has(f) ? save.get(f).length : 0);
@@ -34,8 +35,7 @@ export function people(career, save) {
     if (end + 2 + 0x70 * m > ban.length || men.some((r) => r < -1 || r >= n)) break;
     bodies.push(men); at = end + 2 + 0x70 * m;
   }
-  const injuries = hurt.i4(31 * n), club = view(save, 'club.dat'), staff = view(save, 'staff.dat'), listed = new Set();
-  for (let c = 0; c < club.length; c += CLUB) for (let o = 0xbf; o < 0x1db; o += 4) listed.add(club.i4(c + o));
+  const injuries = hurt.i4(31 * n);
   for (let i = 0; i < n; i++) {
     for (let slot = 0; slot < 4; slot++) {
       const body = ban.u1(29 * i + 5 * slot), row = ban.i4(29 * i + 5 * slot + 1);
@@ -48,8 +48,9 @@ export function people(career, save) {
       if (seen.has(key)) out.push(`person ${i}: ${key} is person ${seen.get(key)}'s`); else seen.set(key, i);
     }
     if (hurt.i4(31 * i + 14) >= injuries) out.push(`person ${i}: injury ${hurt.i4(31 * i + 14)} of ${injuries}`);
-    if (staff.i4(STAFF * i + OWN) >= 0 && staff.i4(STAFF * i + PLAYER) >= 0 && !listed.has(i)) out.push(`person ${i}: a player of club ${staff.i4(STAFF * i + OWN)}, not in its list`);
   }
+  const before = new Set(unseated(career)), staff = view(save, 'staff.dat');
+  for (const i of unseated(save)) if (!before.has(i)) out.push(`person ${i}: a player of club ${staff.i4(STAFF * i + OWN)}, not in its squad`);
   return [...out, ...shortSquads(career, save)];
 }
 

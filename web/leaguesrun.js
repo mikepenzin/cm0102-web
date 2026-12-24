@@ -7,6 +7,8 @@ const OPEN = ['wait screen:0x823950', '300 click 522 272', '600 click 662 524', 
 const NEW = ['200 click 277 177', 'wait leagues', '200 click 705 572'];
 const LOAD = ['200 click 277 242', '600 click 445 257', '1000 click 705 573'];
 
+// Every run starts as those that measured the months did (docs/research/2026-12-24-add-leagues-by-month.md), whatever the engine and the player choose: the Worker's
+// user folder holds only this settings.txt, no game.cfg, and the size of the new game's database is named (first_database.c would give Normal).
 // One run. info: files.json; chosen: the engine (engine.js pickEngine). run: { steps, env, options, save, want }.
 // stop: an AbortSignal, whose abort ends the Worker at once. Answers { files, memory, seconds, started, log }.
 export function engineRun(info, chosen, { steps, env = {}, options = {}, save = null, want }, { stop = null, onLog = () => {} } = {}) {
@@ -34,7 +36,7 @@ export function engineRun(info, chosen, { steps, env = {}, options = {}, save = 
     const files = info.files.map((f) => ({ path: f.path, size: f.size, url: new URL(`/game/${f.path.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(f.v ?? '')}`, location.href).href }));
     const settings = Object.entries({ display: 'classic', database: '3.9.68', ...options }).map(([k, v]) => `${k} = ${v}\n`).join('');
     worker.postMessage({ engine: { js: url('cm0102_recomp.js'), wasm: url('cm0102_recomp.wasm') }, files, settings, save, want,
-      env: { RECOMP_FIXED_CLOCK: '1', RECOMP_SCRIPT: [...steps, '900000 quit'].join('; '), ...env } });
+      env: { RECOMP_FIXED_CLOCK: '1', RECOMP_FIRST_DATABASE: 'minimum', RECOMP_SCRIPT: [...steps, '900000 quit'].join('; '), ...env } });
   });
 }
 

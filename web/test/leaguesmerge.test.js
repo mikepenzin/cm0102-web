@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { fogMaps, renumber, toRegister, transferTables } from '../leaguesmerge.js';
+import { fogMaps, lent, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
 import { added, compareLeagues, divisions } from '../leagueschecks.js';
 import { clubRow } from './addleagues-career.mjs';
 import { bytesOf, joined } from '../leaguesparts.js';
@@ -89,6 +89,35 @@ test('each thing wrong with a league\'s season is named', () => {
 
 const saved = (files) => ({ names: Object.keys(files), has: (n) => n in files, get: (n) => files[n] });
 const nationRow = (n) => { const b = Buffer.alloc(290 * n); for (let k = 0; k < n; k++) b[290 * k + 0x11c] = 2; return b; };
+
+// club.dat of one club: +0xbf chairman, +0xc3 directors (3), +0xcf manager, +0xd3 assistant, +0xd7 squad (50), +0x19f coaches (5), scouts (7), physios (3).
+// staff.dat: people of [club, a player?, job].
+const people2 = (places, men) => {
+  const club = Buffer.alloc(581, 0xff), staff = Buffer.alloc(110 * men.length, 0xff);
+  for (const [o, v] of Object.entries(places)) club.writeInt32LE(v, +o);
+  men.forEach(([c, plays, job], v) => { staff.writeInt32LE(c, 110 * v + 0x39); staff.writeInt32LE(plays ? v : -1, 110 * v + 0x61); staff[110 * v + 0x3d] = job; });
+  return saved({ 'club.dat': club, 'staff.dat': staff });
+};
+const player = [0, true, 11];
+
+test('C460: a player gets one of the 50 places of the squad, never the empty place of the manager', () => {
+  const club = bytesOf(people2({ 0xd7: 0 }, [player, player]).get('club.dat')), read = (o) => club.i4(o);
+  assert.deepEqual(seat(club, 0, [0, 1]), []);
+  assert.deepEqual([0xbf, 0xcf, 0xd3, 0xd7, 0xdb].map(read), [-1, -1, -1, 0, 1]);
+  const full = Object.fromEntries(Array.from({ length: 49 }, (_, i) => [0xd7 + 4 * i, 100 + i]));                    // the last place of the squad is one of the 50
+  const last = bytesOf(people2(full, []).get('club.dat'));
+  assert.deepEqual([seat(last, 0, [1, 2]), last.i4(0x19b), last.i4(0x19f)], [[2], 1, -1]);
+});
+
+test('C460: a player who stands in no squad, or in the chairman\'s place, is a fault', () => {
+  assert.deepEqual(unseated(people2({ 0xd7: 0, 0xcf: 1, 0xdb: 1, 0x19f: 2 }, [player, [0, true, 12], [0, false, 6]])), []);          // a player-manager stands in both
+  assert.deepEqual(unseated(people2({ 0xbf: 0, 0x19f: 1 }, [player, player])), [0, 1]);
+  assert.deepEqual(unseated(people2({ 0xbf: 0, 0xd7: 0 }, [player])), [0], 'a player is no chairman');
+});
+
+test('a player out on loan is found in the last places of the squad too', () => {
+  assert.deepEqual([...lent(people2({ 0x19b: 0, 0xbf: 1 }, [[7, true, 11], [7, true, 11]]))], [[0, [0]]]);
+});
 
 // The three saves of C458: open months whose career was of another kind. The page runs this check on every new save.
 test('C458: a fixture list more crowded than the donor\'s, and a ninth club in a league of eight', () => {
