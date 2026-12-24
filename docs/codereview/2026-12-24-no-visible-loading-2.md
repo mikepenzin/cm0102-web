@@ -1,6 +1,8 @@
-# Review: claude/no-visible-loading-2 @ 202e1569, then 6616cb4c, then 93e5bd0d
+# Review: claude/no-visible-loading-2 @ 202e1569, then 6616cb4c, then 93e5bd0d, then f03ab6a8
 
 Date: 24 December 2026 (UTC). Read as the diff against a merge of its two parts, claude/no-visible-loading 489000e9 (reviewed) and claude/hub-early-with-create 974e3bf6: 32 files.
+
+**Verdict after the fourth look (f03ab6a8, main 20dd2ba9 merged in): nothing open. Ready to merge once CI on this head is green (page check, app, review to language and Firefox were still running; the other jobs are green).** The fix of C364 is in. The merge is what git makes of the two by itself, and the game code is main's. 925782dd changes two lines of `unavailable-check.mjs`: it waits for the Scout, which is a screen of its own now, and still sees that the Planner's screen goes. Run here on this head: `settings-check.mjs` and `unavailable-check.mjs`, all ok; 142 unit tests, all pass.
 
 **Verdict after the third look (93e5bd0d, the join): C473 and C474 are Fixed, and nothing is open in this branch's own work. The join is right. Two things before a merge: C364 (medium, reviewer 3's, in claude/options-and-info) came in with cd8739fc and is still there, so its fix has to come in too; and CI on this head has two browser groups still running, the other jobs are green.**
 
