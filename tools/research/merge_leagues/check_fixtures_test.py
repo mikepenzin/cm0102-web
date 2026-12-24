@@ -15,6 +15,10 @@ class Compare(unittest.TestCase):
 
     def test_the_same(self): self.assertEqual(self.faults(league()), [])
     def test_no_matches(self): self.assertEqual(compare({1070: league()}, {}, TODAY)[0], ["league 1: no matches"])
+    def test_a_cup_of_the_leagues_clubs_is_not_the_league(self):                          # Australia, July 2015: its cup is drawn, the donor's is not yet
+        cup = {c: [(TODAY + datetime.timedelta(7), 2003, c ^ 1)] for c in range(32)}
+        self.assertEqual(compare({10: league(10, 18)}, {1020: cup, 1010: league(10, 18)}, TODAY)[0], [])
+        self.assertEqual(compare({20: cup, 10: league(10, 18)}, {1010: league(10, 18)}, TODAY)[0], [], "nor the other way round")
     def test_nothing_at_all(self): self.assertEqual(compare({}, {}, TODAY)[0], ["no matches"])
 
     def test_other_form(self):
