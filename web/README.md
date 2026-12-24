@@ -939,7 +939,8 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   days (`HIDDEN_DAYS`): the same version left again stays hidden, a newer one is told again, and a newer note than the one shown is not
   hidden. It has no `deviceName`, so a page or a server from before this shows nothing for it (such a server forgets it after 14
   days, or when the device leaves the note again there). A device that deletes a save in Saved games takes its own note of it away
-  (`deletedHere`, `?unsent=gone`), without a connection at its next sync (`unnote` in the sync's file); other devices' notes stay, they may
+  (`deletedHere`, `?unsent=gone`), without a connection at its next sync (`unnote` in the sync's file), which does not wait for it, and it
+  gives up after 15 seconds (review C365: it held the start of the game); other devices' notes stay, they may
   still have the save. All are POSTs: a server from before answers 400, where a DELETE would have deleted the save.
 - The tactics of the folder tactics go too (`tacticsync.js`, `/api/tactics`): the cloud keeps one record per account
   (at most 200 tactics, 1.5 KB each), and a sync at the start, after an upload or a delete in Saved games, and each

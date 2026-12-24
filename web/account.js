@@ -599,24 +599,33 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
 
   // A change of a note of a save not in the cloud (leaveNotes, hideNote, deletedHere): no sync, so it goes while the sync is paused,
   // and it outlives the page.
-  const sendNote = (name, how, body) => fetch(`${at(name)}?unsent${how}`, { method: 'POST', keepalive: true, headers: { ...CHANGE, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  // This device's notes of the saves deleted here (state.unnote) go; one that does not reach the server goes with the next sync.
-  async function takeNotesBack() {
-    for (const name of Object.keys(state.unnote ?? {})) {
-      await Promise.all([...noting].map(([id, sent]) => (id.startsWith(`${name} `) ? sent : null)));
-      if (!listSaves(FS).saves.some((f) => f.name === name)) {      // made again meanwhile: its upload ends the note
-        const r = await sendNote(name, '=gone', { device: device.id }).catch(() => null);
-        if (!r || (!r.ok && r.status !== 400)) continue;         // 400: a server that does not know this yet
+  // limit: for the X and a note taken back; one left as the page closes has none.
+  const sendNote = (name, how, body, limit) => fetch(`${at(name)}?unsent${how}`, { method: 'POST', keepalive: true, headers: { ...CHANGE, 'content-type': 'application/json' }, body: JSON.stringify(body),
+    ...(limit ? { signal: AbortSignal.timeout(limit) } : {}) });
+  // This device's notes of the saves deleted here (state.unnote: the name, how many deletes) go. Each by itself, and no sync waits for
+  // one (review C365: a request with no answer held the start of the game). One that did not go is tried again with the next sync.
+  const NOTE_WAIT = 15000, taking = new Set();
+  async function takeNoteBack(name) {
+    if (taking.has(name)) return;                                 // its own loop sees a delete made meanwhile
+    taking.add(name);
+    try {
+      while (!stopped && state.unnote?.[name]) {
+        const deletes = state.unnote[name], sent = [...noting].filter(([id]) => id.startsWith(`${name} `)).map(([, p]) => p);
+        if (sent.length) await Promise.race([Promise.allSettled(sent), new Promise((ok) => setTimeout(ok, NOTE_WAIT))]);
+        if (!listSaves(FS).saves.some((f) => f.name === name)) {    // made again meanwhile: its upload ends the note
+          const r = await sendNote(name, '=gone', { device: device.id }, NOTE_WAIT).catch(() => null);
+          if (!r || (!r.ok && r.status !== 400)) return;           // 400: a server that does not know this yet
+        }
+        if (stopped) return;                                      // the file is the next sync's, which asks again
+        if (state.unnote?.[name] !== deletes) continue;           // deleted once more: that note goes too
+        delete state.unnote[name];
+        if (!Object.keys(state.unnote).length) delete state.unnote;
+        keep();
       }
-      if (!state.unnote?.[name]) continue;                        // another call was first
-      delete state.unnote[name];
-      if (!Object.keys(state.unnote).length) delete state.unnote;
-      keep();
-    }
+    } finally { taking.delete(name); }
   }
+  const takeNotesBack = () => Promise.all(Object.keys(state.unnote ?? {}).map(takeNoteBack));
 
-  // One sync with the cloud. replace: a save of the user folder may be replaced by a newer one of the cloud (not
-  // while the game runs). onStep(text) tells what it does.
   async function once({ replace, signal, force = false, onStep = () => {} }) {
     if (stopped || paused) return;
     const r = await call('/api/saves', { cache: 'no-store', signal });
@@ -625,7 +634,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [], deleted = [], replaced = [] } = await r.json();
     replacedOnes = Array.isArray(replaced) ? replaced : [];
     notes = Array.isArray(unsent) ? unsent : [];
-    await takeNotesBack();
+    takeNotesBack().catch((err) => log(`page: cloud saves: a note not taken back: ${err.message}`));      // not awaited
     newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game, ...(s.withdrawn ? { withdrawn: true } : {}) }));
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
@@ -806,7 +815,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // The player's X on one of them: it is told no more, on every device of the account, until that device leaves one for a newer
     // version. No save is touched. Throws when the server did not take it.
     async hideNote({ name, device: from, saved }) {
-      const r = await sendNote(name, '=hide', { device: from, saved });
+      const r = await sendNote(name, '=hide', { device: from, saved }, NOTE_WAIT);
       if (!r.ok) throw fail(`${name} note`, r);
       notes = notes.filter((n) => !(n.name === name && n.device === from && n.saved <= saved));
       changed();
@@ -815,7 +824,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     async deletedHere(name) {
       if (stopped || !device.id) return;
       for (const id of noted) if (id.startsWith(`${name} `)) noted.delete(id);
-      (state.unnote ??= {})[name] = 1;
+      state.unnote = { ...state.unnote, [name]: (state.unnote?.[name] ?? 0) + 1 };
       keep();
       await takeNotesBack();
     },

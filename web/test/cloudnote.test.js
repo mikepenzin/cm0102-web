@@ -47,6 +47,7 @@ before(async () => {
 
 after(() => { globalThis.fetch = realFetch; server.close(); s3fake.close(); google.close(); rmSync(tmp, { recursive: true, force: true }); });
 
+const until = async (is, ms = 5000) => { for (const end = Date.now() + ms; Date.now() < end && !is();) await new Promise((ok) => setTimeout(ok, 20)); };
 const deviceOf = (FS, id, name) => createCloudSync({ FS, sync: () => {}, log: process.env.NOTE_LOG ? console.log : () => {}, toast: () => {}, account: 'player@example.com',
   device: { id, name } });
 
@@ -215,6 +216,7 @@ test('a device that deletes a save takes its own note away, not another device\'
   globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
   try { await phone.deletedHere('Del.sav'); } finally { globalThis.fetch = real; }
   await deviceOf(FS, 'delphone-0123456789', 'iPhone (Safari)').run({ replace: false });        // also after the page started again
+  await until(() => ![...s3fake.objects.keys()].some((k) => k.includes('delphone')));          // the sync does not wait for it
   await laptop.run({ replace: true });
   assert.deepEqual(del(), [`Del.sav delpad-0123456789 ${T}`]);
 });
@@ -233,6 +235,52 @@ test('a note still on its way when the save is deleted goes too', async () => {
   } finally { globalThis.fetch = real; }
   await laptop.run({ replace: true });
   assert.deepEqual(told(laptop, 'Way'), []);
+});
+
+test('taking a note back that never gets an answer holds nothing up: this sync, the next one, a save (review C365)', async () => {
+  const FS = written('Stall.sav', 80, 1765700000000), phone = deviceOf(FS, 'stallphone-0123456789', 'iPhone (Safari)');
+  const real = globalThis.fetch, ends = (p) => Promise.race([p.then(() => 'ended'), new Promise((ok) => setTimeout(ok, 3000, 'still waits'))]);
+  let asked = 0, gaveUp = 0;
+  await phone.leaveNotes();
+  FS.unlink('/user/Stall.sav');
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  try { await phone.deletedHere('Stall.sav'); } finally { globalThis.fetch = real; }
+  const limit = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => limit.call(AbortSignal, ms / 100);                     // the time limit, a hundred times shorter
+  globalThis.fetch = (url, o) => (String(url).includes('unsent=gone') ? new Promise((ok, no) => { asked++; o.signal?.addEventListener('abort', () => { gaveUp++; no(o.signal.reason); }); }) : real(url, o));
+  try {
+    const again = deviceOf(FS, 'stallphone-0123456789', 'iPhone (Safari)');            // the page started again
+    assert.equal(await ends(again.run({ replace: true })), 'ended', 'the start of the game');
+    FS.writeFile('/user/After.sav', fakeSaveBytes(81));
+    assert.equal(await ends(again.run({ replace: false })), 'ended', 'the sync after a save');
+    assert.ok(again.holds('After.sav'));
+    assert.ok(asked >= 1);
+    await until(() => gaveUp >= 1);
+    assert.ok(gaveUp >= 1, 'it gives up by itself');
+    globalThis.fetch = real;
+    await again.run({ replace: false });                                               // and it goes with a later sync
+    await until(() => ![...s3fake.objects.keys()].some((k) => k.includes('stallphone')));
+    assert.ok(![...s3fake.objects.keys()].some((k) => k.includes('stallphone')));
+  } finally { globalThis.fetch = real; AbortSignal.timeout = limit; }
+});
+
+test('deleted, made again and deleted again while the first request is on its way: no note is left', async () => {
+  const T = 1765800000000, FS = written('Twice.sav', 82, T), phone = deviceOf(FS, 'twicephone-0123456789', 'iPhone (Safari)'), real = globalThis.fetch;
+  await phone.leaveNotes();
+  FS.unlink('/user/Twice.sav');
+  let go, first = true;
+  globalThis.fetch = async (url, o) => { const r = await real(url, o); if (String(url).includes('unsent=gone') && first) { first = false; await new Promise((ok) => { go = ok; }); } return r; };
+  try {
+    const one = phone.deletedHere('Twice.sav');
+    await until(() => go);
+    FS.writeFile('/user/Twice.sav', fakeSaveBytes(83)); FS.utime('/user/Twice.sav', T + 60000, T + 60000);
+    await phone.leaveNotes();
+    FS.unlink('/user/Twice.sav');
+    const two = phone.deletedHere('Twice.sav');
+    go();
+    await Promise.all([one, two]);
+  } finally { globalThis.fetch = real; }
+  assert.ok(![...s3fake.objects.keys()].some((k) => k.includes('twicephone')));
 });
 
 test('a note of another device holds nothing back: this device\'s own saves still go up', async () => {
