@@ -31,8 +31,12 @@ async function round(t, way, n, rename) {
   // goes meanwhile depends on how busy the computer is.
   const looked = {}, unseen = [];
   const note = (op, key, arg, { server, r }) => {
-    if (op === 'head' && key.startsWith('saves/')) looked[server] = r?.etag ?? null;
-    if (op === 'copy' && arg.startsWith('saves/')) { const c = store.copies.findLast((x) => x.key === arg); if (c.body && c.over !== looked[server]) unseen.push(gunzipSync(c.body)); }
+    if (op === 'copy' && arg.startsWith('saves/')) {
+      const c = store.copies.findLast((x) => x.key === arg);
+      if (c.body && looked[server] !== undefined && c.over !== looked[server]) unseen.push(gunzipSync(c.body));
+    }
+    // The look counts only while it is the last thing this server asked for before the copy (a list may come between).
+    if (op === 'head' && key.startsWith('saves/')) looked[server] = r?.etag ?? null; else if (op !== 'list') looked[server] = undefined;
   };
   watch.seen = async (op, key, arg, more) => {
     note(op, key, arg, more);
