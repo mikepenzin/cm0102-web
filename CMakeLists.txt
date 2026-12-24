@@ -850,6 +850,12 @@ if(NOT WIN32)
     target_link_options(season_key_nation_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_key_nation COMMAND season_key_nation_test)
+    # A cup's round table at the end of the heap, as after a load (F155). Linked as season_key_nation.
+    add_executable(season_cup_phases_top_test tests/seasons/test_season_cup_phases_top.c)
+    target_include_directories(season_cup_phases_top_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_cup_phases_top_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_cup_phases_top COMMAND season_cup_phases_top_test)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
