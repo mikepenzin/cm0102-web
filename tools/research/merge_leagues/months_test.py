@@ -28,6 +28,16 @@ class Months(unittest.TestCase):
         got = faults("nation 19 today 2025-08-22; faults none\nnation 74 today 2025-08-22; faults none\n", [other], {19: "Belgium", 74: "Germany"})
         self.assertEqual({k: v[:16] for k, v in got.items()}, {"Belgium": "check_divisions.", "Germany": "check_divisions.", "lot": "check_divisions."})
 
+    def test_a_nation_named_by_the_round_trip(self):
+        got = faults("nation 19 today 2015-09-19; faults none\nnation 74 today 2015-09-19; faults none\n", ["check_round.py: club.dat: 16 bytes | nation 19: clubs changed"], {19: "Belgium", 74: "Germany"})
+        self.assertEqual((got["Germany"], got["Belgium"][:14]), ("ok", "check_round.py"))
+
+    def test_only_the_last_month_is_kept(self):
+        with tempfile.TemporaryDirectory() as t:
+            run = Run("p", "g", t, os.path.join(t, "r.tsv")); a, b = run.at("E-07-HOLIDAY.sav"), run.at("E-08-HOLIDAY.sav")
+            open(a, "w").close(); run.drop(b, a); self.assertTrue(os.path.exists(a))       # the next one does not stand yet
+            open(b, "w").write("x"); run.drop(b, a); self.assertFalse(os.path.exists(a))
+
     def test_what_is_written_is_not_measured_again(self):
         with tempfile.TemporaryDirectory() as t:
             run = Run("p", "g", t, os.path.join(t, "r.tsv")); self.assertEqual(run.done(), set())

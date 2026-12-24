@@ -4,8 +4,9 @@ Which nations can be added in which month? For each start year: a new game with 
 saved around the 22nd of every month to the next June. To each of those saves the other nations' leagues are added in lots, as the page does it, with
 every check, and the first load on the engine with the new-game steps (RECOMP_ADD_LEAGUES=1). One line a nation goes into the results at
 once: career, day of the save, nation, "ok" or what is wrong. When a nation is at fault the others are measured once more without it. A line for "lot" is
-a fault that no single nation could be named for: it counts for all of that lot. What is in the results is not measured again, so a stopped run goes on where it was."""
+a fault that no single nation could be named for: it counts for all of that lot. What is in the results is not measured again, so a stopped run goes on where it was. The work folder keeps the newest career only."""
 import datetime
+import glob
 import os
 import re
 import struct
@@ -69,6 +70,10 @@ class Run:
     def say(self, career, day, found):
         with open(self.results, "a", encoding="utf-8") as f: f.writelines(f"{career}\t{day}\t{n}\t{' '.join(t.split())[:300]}\n" for n, t in found.items())
 
+    def drop(self, new, old):
+        """A career of a month is some 25 MB: it goes when the next one stands."""
+        if os.path.exists(new) and os.path.getsize(new) and os.path.exists(old): os.remove(old)
+
     def play(self, save, days, out):
         """The save after so many days, or an error. A save made on holiday goes on by itself: its name says so."""
         code, text = self.do("run.py", self.program, self.game, save, self.at("play"), days, "--stall", 8)
@@ -98,15 +103,20 @@ class Run:
         return faults(self.do("check_fixtures.py", new, loaded, donor, *ids)[1], others, dict(zip(ids, names)))
 
     def year(self, career, year):
-        first = self.at(f"{career}-{year}.sav")
+        first, end = self.at(f"{career}-{year}.sav"), self.at(f"{career}-{year}.done")
+        if os.path.exists(end): return
         if not os.path.exists(first):
             code, text = self.do("make_game.py", self.program, self.game, first, "--set", "changing_rules=on", "--season", year, *([] if career == "England" else HOLLAND), env={} if career == "England" else {"ONE": "1"})
             if code or not os.path.exists(first): raise RuntimeError("make_game: " + text[-250:])
         save, day = first, today(first); number = numbers(first)
         lots = [[n for n in lot if n != career] for lot in (LOTS if career == "England" else [["England"]])]
+        kept = sorted(glob.glob(self.at(f"{career}-{year}-*-HOLIDAY.sav")), key=today)      # a stopped run goes on from its newest career
         while day < datetime.date(year + 1, 6, 10):
-            goal = next_day(day); out = self.at(f"{career}-{year}-{goal:%m}-HOLIDAY.sav")
-            if not os.path.exists(out): self.play(save, (goal - day).days, out)
+            if kept: out, kept = kept[-1], []
+            else:
+                goal = next_day(day); out = self.at(f"{career}-{year}-{goal:%m}-HOLIDAY.sav")
+                self.play(save, (goal - day).days, out)
+            if save != first: self.drop(out, save)
             save, day, done, ready = out, today(out), self.done(), False
             for lot in lots:
                 lot = [n for n in lot if n != "Argentina" or day.year <= ARGENTINA_TO]
@@ -123,6 +133,7 @@ class Run:
                     again = self.add(save, day, [n for n in rest if n not in named], number)
                     found = {n: found[n] for n in named} | again
                 self.say(career, day, found)
+        self.drop(save, first); open(end, "w").close(); os.remove(save)
 
 
 if __name__ == "__main__":
