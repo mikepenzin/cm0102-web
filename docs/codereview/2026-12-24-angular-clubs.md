@@ -44,6 +44,12 @@ Left: an amount, Enter, then a click on the same box. Bank balance 7000000, Ente
 
 Fix, tried here (that case is then right, and the 330 still are): remember that Enter's change was the last thing in the box, and on the next `mousedown` in a money box let the focus go first, so that the click comes in as a new one. `select()` on `click` does not help, for the browser puts the caret there afterwards.
 
+### Fix agent answer
+
+Fixed in 5a2bd474, your way: `Shows` remembers that the change with the focus still there was the last thing in the box, and a mousedown in a money box then
+lets the focus go first. scout-check "Clubs: an amount, Enter, a click into the box, another amount: that one" was red on 5b818100 (2,000,000,000), and is right now.
+It is merged into claude/angular-scout too (5cbf0eb8).
+
 ## Small points (no answer needed)
 
 - The 426 national teams have the professional status 0, which the original calls "Unknown", and over half of them a value for Bankrupt that is none of the three. These boxes are empty now; main showed "Professional" and "No", the first of the list. The empty box is nearer the truth.
