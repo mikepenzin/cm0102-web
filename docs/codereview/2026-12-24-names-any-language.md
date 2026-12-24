@@ -1,0 +1,56 @@
+# Review: claude/names-any-language (F158 Real new players, F159 the renamed nations)
+
+- Commit: `7193b498` against `d133e29e`
+- Reviewer: the third code reviewer, 24 December 2026
+- **Verdict: right in what it does and ready to merge, with the preview first as for all game code. C464 to C466 are small and may follow. C463 is much bigger than this branch and older; it is the same fault for the names of competitions.**
+
+## C463 (HIGH, on main too, not made here): in the nine other languages a new career gets neither the real clubs of its season nor many competitions
+
+F156 to F159 are about nations. The names of **competitions** have the same fault. The tables name them in English, and the memory holds the player's language:
+- `find_division` (`src/recomp_rt/win/season_clubs.c`, the club moves of a start season) compares with `div[t].at + COMP_NAME`;
+- `season_comps_record` (`src/recomp_rt/win/season_comps.c`, 25 callers) compares with `season_change_data_name`, which is the name in memory when the record was not renamed.
+
+Run: start 2024 with its database, every league, changing rules on, 80 days, the same build, English and German.
+
+| | English | German |
+|---|---|---|
+| divisions with a list of clubs | 45 | 1 ("905 divisions not in it") |
+| clubs moved | 497 | 25 |
+| Serie A | 20 clubs | 18 |
+| Brazil, first and second division | 20 and 20 | 28 and 28 |
+| Argentina, first division | 30 | 20 |
+| Japan's J1 | 20 | 16 |
+| MLS | 29 | 12 |
+| Sweden, Norway, first division | 16 and 16 | 14 and 14 |
+| UEFA Nations League, Copa Sudamericana, Recopa, AFC Champions League Two, Serie C2/A, National League Cup, 11 state championships of Brazil | there | not there |
+
+46 rows of the start report differ. Main `d20980c4` gives the same German numbers (1 division, 25 clubs, the same competitions missing). The German careers of 2018 and 2021 and a Danish one of 2025 have no UEFA Nations League either.
+There is no box and no lost save. The player plays the wrong leagues, and a career begun so keeps them. Certain for German; the other eight languages have translated names for the same records in their `.lng` files, so the same follows (read, not run).
+Suggestion: `season_lng_comp_english`, as for nations and clubs, used in both places, and a run that compares the start report of a language with the English one. That run finds every place at once.
+
+## C464 (low): the longest new names do not fit the header of a match
+
+The title of a match gives a side about 290 pixels. German shows "Serbien und" (the last word is dropped), Spanish "Serbia y Montenegr", Italian "Macedonia del Nor", Portuguese "Macedónia do Nort", each under the score. English has the same with "Serbia & Montenegro", so this is no new kind of fault. Everywhere else I looked the names are whole.
+`local_names` uses one text for the long and the short name. A shorter short name for the longest ones would do, most of all in German.
+
+## C465 (low): in the season databases the same nations keep their English names
+
+The database of 2022 in German: "Serbia" with "Serbian", "North Macedonia" with "Macedonian", "eSwatini", "Kosovo" with "Kosovar", "Montenegro" with "Montenegrin". These are records of their own that no `.lng` file knows, so no rename reaches them. A career on the 3.9.68 data shows "Serbien", one on a database "Serbia". It was so before. The table of this branch could name the records that it already knows.
+
+## C466 (low, waits behind C463): Serbia would be missing from the Nations League
+
+`season_nl_table.c` says "Serbia" alone, where the other renamed nations have both names. On the 3.9.68 data the row is "Yugoslavia" in `eng.lng` and "Serbien" in memory, so `season_nl.c` nation_by_name finds neither in French, German, Danish, Dutch, Portuguese and Swedish. Today nobody sees it, because the Nations League itself is not made (C463). Read, not run.
+
+## Run (native engine, own careers, changing rules on, stops at a wrong read)
+
+| Career | Result |
+|---|---|
+| Spanish, 2001 start, and German, 2003 start, **made by the version before** | load and play on 330 and 430 days; the nation and its side take the new name at the next season, no box |
+| Italian, 2005 start, 400 days, loaded, 20 days | "Serbia e Montenegro", from July 2006 "Serbia" |
+| French, German, Italian, Portuguese, Spanish, 2018 start | the five renames each, on nation and side |
+| German, 2021 start with its database, saved and loaded | the dead record Yugoslavia stays out |
+| German, 2022 start with its database, Real new players on, all due | 161 joined in 25 days, 135 at their own club, none without a nation; saved and loaded |
+
+**On screen** (search, squad, player, match, fixtures): Italian "Serbia", "Serbo (46 pres/10 gol)"; German "Serbien und Montenegro", "Serbisch"; Spanish "Serbia y Montenegro", "Serbio"; French, Portuguese and Italian North Macedonia, with the right article in "Dados da Macedónia do Norte". Codes, articles and word forms follow the way of the game's own `.lng` files.
+
+What a player can no longer see or do: nothing. The author ran Real new players in ten languages; not repeated.
