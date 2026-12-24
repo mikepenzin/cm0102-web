@@ -59,6 +59,7 @@ static int rules_season(uint32_t obj)
 }
 
 void o_004b4850(void);
+void o_004b4590(void);
 
 /* The round name function. */
 RT_WRAP(004b4850, round_name)
@@ -185,6 +186,9 @@ RT_WRAP(007d8120, printout_round_name) { with_comp(rt_arg(0), o_007d8120); }
 RT_WRAP(0048cab0, progress_round_name) { with_comp(cpu.ecx, o_0048cab0); }
 /* EuropeanCup::write_progress_text, thiscall (calls 0x4bffc0) */
 RT_WRAP(00586fa0, cl_progress_round_name) { with_comp(cpu.ecx, o_00586fa0); }
+/* The group text of a news item, cdecl (club, stage, comp record, fate, full, out): from Comp's own fate text
+ * (news_text.c, F151) and the Champions League's (0x584550, at 0x584707 and 0x584837) */
+RT_WRAP(004b4590, group_news_round_name) { with_comp(rt_arg(2), o_004b4590); }
 
 /* The rules report (season_uefa.c): the label of a round of a competition through the label function 0x4bfa30
  * (a wrap above sets the competition), style 1 (long names) or 3 (abbreviated names, 0x4bfc14). Test runs
