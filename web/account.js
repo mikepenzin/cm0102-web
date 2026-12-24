@@ -532,8 +532,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // version goes up under the name.
   // The cloud's save in place of the version before it (planSync, instead). Where there is no room for both, the one here
   // goes first: the cloud has the later one. On any other failure of the storage it stays, and the next sync gets the cloud's.
-  // The storage's error often does not say which it is: the save is asked for a second time, which is the try of the room it
-  // needs (outOfRoom). A disk that was full gives the room back only a while after (Chromium: up to 13 s), so it is asked for
+  // The download is the try of the room the save needs; when its error does not say which it is, it runs a second time
+  // (outOfRoom). A disk that was full gives the room back only a while after (Chromium: up to 13 s), so the save is asked for
   // again; if it still does not fit, or the tab closes, the next sync gets it.
   async function downInstead(name, signal, was) {
     const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));

@@ -541,8 +541,8 @@ const cut = async (error, { canBeRoom, times = Infinity } = {}) => {
 for (const [what, error, more] of [
   ['an UnknownError of IndexedDB', new DOMException('Internal error committing transaction.', 'UnknownError')],
   ['a connection that closed', new DOMException('The database connection is closing.', 'InvalidStateError')],
-  ['a Blob that was not written, in a storage that takes nothing else either', new DOMException('Failed to write blobs (IOError)', 'DataError'), { canBeRoom: async () => false }],
-  ['a Blob that was not written, and the question fails too', new DOMException('Failed to write blobs (IOError)', 'DataError'), { canBeRoom: async () => { throw new Error('closed'); } }],
+  ['a nameless failure, in a storage that takes nothing else either', new DOMException('Unable to store record in object store', 'UnknownError'), { canBeRoom: async () => false }],
+  ['a nameless failure, and the question fails too', new DOMException('Unable to store record in object store', 'UnknownError'), { canBeRoom: async () => { throw new Error('closed'); } }],
 ]) test(`the cloud's newer version is cut by ${what}: the older one here stays, and the next sync brings the newer`, async () => {
   const r = await cut(error, more);
   assert.deepEqual([r.dropped, r.failed, r.stays], [[], ['Career.sav'], true], r.lines.join('\n'));
@@ -554,19 +554,17 @@ for (const [what, error, more] of [
   ['it in the message of another error', new Error('AbortError: QuotaExceededError')],
   ['Chromium\'s connection closed by a full disk', new DOMException('Connection is closing because of: IO error: 000003.log: FILE_ERROR_NO_SPACE (ChromeMethodBFE: 3::WritableFileAppend::8)', 'UnknownError')],
   ['a nameless failure of the storage (Safari), twice, while it takes a small record', new DOMException('Unable to store record in object store', 'UnknownError'), { canBeRoom: async () => true }],
-  ['a Blob that was not written (Chromium), twice, while it takes a small record', new DOMException('Failed to write blobs (IOError)', 'DataError'), { canBeRoom: async () => true }],
+  ['a Blob that was not written (Chromium), which counts at once', new DOMException('Failed to write blobs (IOError)', 'DataError'), { canBeRoom: async () => { throw new Error('asked'); } }],
 ]) test(`no room for the cloud's newer version (${what}): the older one goes, and the newer comes`, async () => {
   const r = await cut(error, more);
   assert.deepEqual([r.dropped, r.failed, r.came], [['/user/Career.sav'], [], true], r.lines.join('\n'));
 });
 
 // The second try is of the save itself, so of the room it needs (review C356).
-for (const error of [new DOMException('Internal error committing transaction.', 'UnknownError'), new DOMException('Failed to write blobs (IOError)', 'DataError')]) {
-  test(`a ${error.name} that passes, with room for both: the cloud's newer version comes at the second try, and the older one did not go for it`, async () => {
-    const r = await cut(error, { canBeRoom: async () => true, times: 1 });
-    assert.deepEqual([r.dropped, r.failed, r.tries, r.came], [[], [], 2, true], r.lines.join('\n'));
-  });
-}
+test('an UnknownError that passes, with room for both: the cloud\'s newer version comes at the second try, and the older one did not go for it', async () => {
+  const r = await cut(new DOMException('Internal error committing transaction.', 'UnknownError'), { canBeRoom: async () => true, times: 1 });
+  assert.deepEqual([r.dropped, r.failed, r.tries, r.came], [[], [], 2, true], r.lines.join('\n'));
+});
 
 // What goes for the room is the version from before the download, not what the game wrote meanwhile (review C360).
 test('no room for the cloud\'s newer version, and the game saves during that download: the game\'s save stays, and the next sync finds both', async () => {

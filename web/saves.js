@@ -535,10 +535,12 @@ export function whileWritten(path, work) {
 // Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
 export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
 // Whether the browser's storage had no room for a file, after it refused it with err. again: it was the second time in a row. An
-// error that names room is enough; one that names nothing (Safari's, and Chromium's for a Blob, on a full disk: notkept.js)
-// counts the second time, in a storage that works otherwise.
+// error that names room is enough, and so is what Chromium says of a Blob on a full disk. One that names nothing (Safari's,
+// notkept.js) counts the second time, in a storage that works otherwise. No second time for Chromium's: each write more on a disk
+// that is full to the last KB can cost its whole storage (test/smalldisk-check.cjs: 14 of 112 runs with it, 10 of 140 without).
 export async function outOfRoom(err, again) {
-  return whyNot(err) === 'full' || Boolean(again && vaultRef?.active && await vaultRef.canBeRoom?.().catch(() => false));
+  if (whyNot(err) === 'full' || /Failed to write blobs \(IOError\)/.test(err?.message)) return true;
+  return Boolean(again && vaultRef?.active && await vaultRef.canBeRoom?.().catch(() => false));
 }
 // A save taken out of the folder and the browser's storage, for the later one of the cloud (account.js downInstead).
 export async function dropSave(FS, path) {

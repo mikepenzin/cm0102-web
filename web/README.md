@@ -328,10 +328,11 @@ memory all the same. The sync then notes which version the storage still had (`o
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
-after any other failure of the storage the older one stays and the next sync tries again. The error decides (`whyNot`). On a
-full disk it often names nothing (Chromium's `DataError: Failed to write blobs (IOError)`, Safari's `UnknownError`): the
-download then runs a second time after 2 s, which is the try of the room the save needs, and it is for room when that fails as well
-while the storage takes a small record (`outOfRoom`, the vault's `canBeRoom`; review C356). There is no try with a file of
+after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
+the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
+blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
+`UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
+small record (the vault's `canBeRoom`). There is no try with a file of
 its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then started an empty
 storage, without any save. The download itself can meet that too, by chance, and with 0 bytes left it is certain
 (Chromium's own, on the page before this as well). A save
