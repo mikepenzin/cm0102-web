@@ -23,6 +23,14 @@ static void name(const char *game, const char *online, const char *career)
     else printf("ok   names of \"%s\": \"%s\" beside \"%s\"\n", game, o, c);
 }
 
+static void autoname(const char *path, int nth, unsigned room, const char *want)
+{
+    char out[300] = "";
+    int ok = auto_save_path(path, nth, out, room);
+    if (want ? !ok || strcmp(out, want) : ok) { printf("FAIL the auto file of \"%s\": %d \"%s\"\n", path, ok, out); fails++; }
+    else printf("ok   the auto file of \"%s\": %s\n", path, want ? out : "no room");
+}
+
 int main(void)
 {
     check(leave_save_may(1, 3, 1, 1), 1, "the host at its human turn saves");
@@ -56,6 +64,43 @@ int main(void)
     mem[0xa801bc] = 0;                                   /* load_game_data clears it (0x82cd74) */
     exit_ask_after_online_load(mem);
     check(mem[0xa801bc], 1, "C180: after a load of the online save, Exit Game asks (0xa801bc = 1)");
+    /* The option auto_save_own_file (auto_save.c): the Auto Save's file beside the save in play, never the save itself. */
+    autoname("C:\\CM\\Leeds.sav", 1, 300, "C:\\CM\\Leeds (auto).sav");
+    autoname("C:\\CM\\Leeds.sav", 2, 300, "C:\\CM\\Leeds (auto 2).sav");
+    autoname("C:\\CM\\Mine (auto).sav", 1, 300, "C:\\CM\\Mine (auto) (auto).sav");   /* C447: the player's own name */
+    autoname("C:\\CM (auto).sav\\Leeds 2.SAV", 1, 300, "C:\\CM (auto).sav\\Leeds 2 (auto).sav");
+    autoname("C:\\CM\\Leeds.sav", 1, 22, NULL);
+    autoname("C:\\CM\\Leeds", 1, 300, NULL);
+    char loaded[64] = "Leeds (auto)";
+    check(auto_save_career(loaded) && !strcmp(loaded, "Leeds"), 1, "a loaded auto file: the career's name again");
+    check(!auto_save_career(loaded) && !strcmp(loaded, "Leeds"), 1, "any other name stays");
+    strcpy(loaded, "Leeds (auto 12)");
+    check(auto_save_career(loaded) && !strcmp(loaded, "Leeds"), 1, "a loaded auto file with a number: the career's name again");
+    strcpy(loaded, "Leeds (auto x)");
+    check(auto_save_career(loaded), 0, "(auto x) is a name of the player's");
+    strcpy(loaded, " (auto)");
+    check(auto_save_career(loaded), 0, "a file named only (auto) keeps its name");
+    /* The list of the files that the Auto Save wrote (C447): by size, time and name; the last three of a name stay. */
+    char list[200] = "", next[200];
+    for (int i = 1; i <= 4; i++) {
+        auto_save_list_add(list, "K\xc3\xb6ln (auto).sav", 100 + i, 1000 + i, next, sizeof next);
+        auto_save_list_add(next, "Leeds (auto).sav", 200, 2000, list, sizeof list);
+    }
+    check(auto_save_list_has(list, "K\xc3\xb6ln (auto).sav", 104, 1004), 1, "the list has the last auto file");
+    check(auto_save_list_has(list, "K\xc3\xb6ln (auto).sav", 102, 1002), 1, "and the two before it (a browser may have stored an older one)");
+    check(auto_save_list_has(list, "K\xc3\xb6ln (auto).sav", 101, 1001), 0, "no older one");
+    check(auto_save_list_has(list, "Leeds (auto).sav", 200, 2000), 1, "another career's");
+    check(auto_save_list_has(list, "Leeds (auto).sav", 200, 2001), 0, "another time: saved again by the player");
+    check(auto_save_list_has(list, "eeds (auto).sav", 200, 2000), 0, "only the whole name");
+    check(auto_save_list_has("", "Leeds (auto).sav", 200, 2000), 0, "an empty list");
+    char tight[64];
+    auto_save_list_add(list, "Leeds (auto).sav", 201, 2001, tight, sizeof tight);
+    check(auto_save_list_has(tight, "Leeds (auto).sav", 201, 2001) && tight[strlen(tight) - 1] == '\n', 1, "little room: the newest, whole lines");
+    /* The own file must not count as the career's save: a failed one leaves the date of today behind (0x7617f6), and
+     * Exit Game would then not ask. */
+    mem[0xa801bc] = 0;
+    exit_ask_must(mem);
+    check(mem[0xa801bc], 1, "after an auto save that failed, Exit Game asks");
     free(mem);
     return fails ? 1 : 0;
 }

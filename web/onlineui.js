@@ -39,6 +39,7 @@ import { KEY as PHONE_KEY, createPhoneHost } from './phonehost.js';
 import { KEY as RELOAD_KEY, RESUME_MS, createReloadPause, restoreNetworkGame } from './reloadpause.js';
 import { openModal } from './modal.js';
 import { browserStorage } from './online.js';
+import { newestAuto } from './saves.js';
 
 export const KEY = 'online-play';
 export const GAMES_KEY = 'online-open-games';
@@ -1036,8 +1037,9 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     if (!r || !dlg) return;
     resumeAsked = true;
     $('online-resume-badge').innerHTML = reloadState() === 'early' ? badgeHtml() : '';
+    const files = { online: `${r.career} (online).sav`, career: `${r.career}.sav` }, auto = newestAuto(globalThis.Module?.FS, files.career);
     $('online-resume-text').textContent = `${t('Your online game {game} waits for you: your friends join again when it is back.', { game: r.game })} ${
-      t('The game opens the newest of {online} and {career}.', { online: `${r.career} (online).sav`, career: `${r.career}.sav` })}`;
+      auto ? t('The game opens the newest of {online}, {auto} and {career}.', { ...files, auto }) : t('The game opens the newest of {online} and {career}.', files)}`;
     $('online-resume-no').onclick = () => { reloadPause.clear(); dlg.close(); log('page: online: the host did not resume its online game'); };
     $('online-resume-go').onclick = () => {
       dlg.close();
