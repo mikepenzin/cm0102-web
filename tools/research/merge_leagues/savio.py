@@ -8,6 +8,7 @@ import collections, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "save"))
 import savfile  # noqa: E402
 
+SQUAD_CUPS = (326, 328, 330)                                 # the cups that register squads (0x85a9b0): Champions League, UEFA Cup, Intertoto Cup
 _i4 = lambda b, o: struct.unpack_from("<i", b, o)[0]
 
 
@@ -173,13 +174,24 @@ def countries(s):
     return out
 
 
-def rounds_with_squads(s):
-    """The (competition, entry round) of clubs whose players are registered now (staff +0x6d = 2; club +0x1db and +0x1df): the game
-    registers squads for its first three European cups only (0x85a9b0: the numbers at 0x9cf6e8, 0x9cf6f0 and 0x9cf6f8), not for the
-    Conference League, and the clubs of the qualifying weeks before those that go straight to the groups (C444)."""
-    club, staff = bytes(s.get("club.dat")), bytes(s.get("staff.dat"))
-    marked = collections.Counter(_i4(staff, o + 0x39) for o in range(0, len(staff), 110) if staff[o + 0x6d] == 2)
-    return {(_i4(club, 581 * c + 0x1db), club[581 * c + 0x1df]) for c, n in marked.items() if n >= 11 and 0 <= c < len(club) // 581 and _i4(club, 581 * c + 0x1db) >= 0}
+def to_register(men):
+    """Who of a club's players (person, ability, keeper or not, staff +0x6d) gets registered for Europe too: the best up to 25 with those who
+    are already, three keepers among them. One with another mark is left alone (0x18: not allowed this season, 0x85aba1)."""
+    free = 25 - sum(m[3] == 2 for m in men); goal = 3 - sum(m[2] and m[3] == 2 for m in men)
+    best = sorted((m for m in men if not m[3]), key=lambda m: -m[1]); first = [m for m in best if m[2]][:max(0, goal)]
+    return [m[0] for m in first + [m for m in best if m not in first]][:max(0, free)]
+
+
+def short_squads(career, new):
+    """[(club, registered players)]: clubs of the nations added to this career, in a European cup, with fewer than 14 players registered for
+    it (staff +0x6d = 2): the game stops at such a match (0x6b8973, 0x6b8aca). The game registers clubs on several days from July on,
+    the career's own ones too (C444), so nothing in a save says for sure whether a club's day has passed. It need not: a player who is
+    registered already is kept and counted on that day (0x85abd9, 0x85ad86), and the first day of a season clears them all (0x85a9d2)."""
+    club, staff = bytes(new.get("club.dat")), bytes(new.get("staff.dat")); on = lambda s: bytes(s.get("nation.dat"))[0x11c::290]
+    before, now = on(career), on(new)
+    marked = collections.Counter(_i4(staff, o + 0x39) for o in range(0, len(staff), 110) if staff[o + 0x6d] == 2 and _i4(staff, o + 0x61) >= 0)
+    return [(c, marked[c]) for c in range(len(club) // 581) if _i4(club, 581 * c + 0x1db) in SQUAD_CUPS and (n := _i4(club, 581 * c + 0x53)) >= 0
+            and now[n] and not before[n] and marked[c] < 14]
 
 
 def lent(s):

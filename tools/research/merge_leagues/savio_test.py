@@ -4,7 +4,7 @@ import os
 import re
 import struct
 import unittest
-from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, rounds_with_squads, same_people
+from savio import RENAMED, Names, add_names, club_numbers, countries, lent, lost_loans, lost_winners, renumber, same_people, short_squads, to_register
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = [f"club {i}" for i in range(60)]
@@ -82,16 +82,31 @@ class People(unittest.TestCase):                                                
     def test_nobody_is_taken_twice(self):
         one = person((1, 2, -1), (10, 1980), 61, 3)
         self.assertEqual(same_people(crew(one, one), crew(one)), {0: 0})
-    def test_the_cups_that_register_players(self):                                # not the Conference League, though its clubs are in a cup
-        clubs = bytearray(581 * 3)
-        for c, cup in enumerate((326, 456, -1)): clubs[581 * c + 0x1db:581 * c + 0x1df] = struct.pack("<i", cup)
-        staff = [person((k, 0, 0), (1, 1980), 1, 0, mark=2) for k in range(25)] + [person((k, 1, 0), (1, 1980), 1, 1) for k in range(25)]
-        self.assertEqual(rounds_with_squads({"club.dat": bytes(clubs), **crew(*staff)}), {(326, 0)})
-    def test_in_august_only_the_qualifying_rounds_are_registered(self):           # C444: club 1 goes straight to the groups and registers weeks later
-        clubs = bytearray(581 * 2)
-        for c, entry in enumerate((2, 1)): clubs[581 * c + 0x1db:581 * c + 0x1e0] = struct.pack("<ib", 326, entry)
-        staff = [person((k, 0, 0), (1, 1980), 1, 0, mark=2) for k in range(20)] + [person((k, 1, 0), (1, 1980), 1, 1) for k in range(25)]
-        self.assertEqual(rounds_with_squads({"club.dat": bytes(clubs), **crew(*staff)}), {(326, 2)})
+
+class Registered(unittest.TestCase):                                              # C444
+    @staticmethod
+    def save(played, *clubs):                                                     # clubs of (nation, competition, registered players), nations played
+        rows, nations, staff = bytearray(581 * len(clubs)), bytearray(290 * 4), []
+        for n in played: nations[290 * n + 0x11c] = 2
+        for c, (nation, comp, marked) in enumerate(clubs):
+            struct.pack_into("<i", rows, 581 * c + 0x53, nation); struct.pack_into("<i", rows, 581 * c + 0x1db, comp)
+            staff += [person((k, c, 0), (1, 1980), 1, c, mark=2 if k < marked else 0) for k in range(25)]
+        return {"club.dat": bytes(rows), "nation.dat": bytes(nations), **crew(*staff)}
+    def test_the_careers_own_clubs_may_wait_for_their_day(self):                  # Arsenal in August
+        career = self.save([1], (1, 326, 0), (2, 326, 1)); self.assertEqual(short_squads(career, career), [])
+    def test_every_added_club_in_a_cup_has_its_players_registered(self):          # Dinamo Zagreb in September 2020, alone in its round and not known in the career
+        career = self.save([1], (1, 326, 0), (2, 326, 0), (3, 328, 0))
+        self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 13), (3, 328, 0))), [(1, 13)])
+        self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 25), (3, 328, 0))), [])
+    def test_the_whole_squad_is_asked_not_only_the_newcomers(self):               # Barcelona on 22 July 2001: 17 players in the career, none registered, 11 newcomers
+        men = [(k, 100 + k, k in (0, 1, 2, 3), 0) for k in range(28)]
+        self.assertEqual(sorted(to_register(men)), [1, 2, 3] + list(range(6, 28)))
+    def test_who_is_registered_stays_and_counts(self):
+        self.assertEqual(to_register([(0, 1, True, 2), (1, 1, True, 2), (2, 50, True, 0), (3, 40, True, 0), (4, 60, False, 0)]), [2, 4, 3])
+        self.assertEqual(to_register([(k, 1, False, 2) for k in range(25)] + [(30, 200, True, 0)]), [])
+        self.assertEqual(to_register([(0, 200, False, 0x10)]), [])               # played for another club in Europe this season (0x85aba1)
+    def test_the_conference_league_registers_nobody(self):
+        self.assertEqual(short_squads(self.save([1], (2, 456, 0)), self.save([1, 2], (2, 456, 0))), [])
 
 def squads(*lists):                                                               # club rows with these people in their lists
     b = bytearray(b"\xff" * 581 * len(lists))
