@@ -13,8 +13,8 @@ the owner decides. From the code and git; what was tried and what was only read 
    they open. **The owner's choice** (part 3, A).
 2. For everyone at once: saves are safer (a full disk, two devices, a browser that keeps nothing), and the game's own rules are nearer to real life.
 3. The privacy page needs the owner's yes (part 2).
-4. The way back works, with one exception that can lose a newer save: **go back to `2a32f9fb`, not to `ba81dd92`** (part 4). Best is to put
-   `2a32f9fb` on the main site first.
+4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `83c8f3e8` loses nothing**
+   (part 4). So best is to put `83c8f3e8` on the main site first.
 
 ## 1. What changes for a player
 
@@ -161,7 +161,7 @@ means that two machines can still, rarely, write over each other's direct upload
   main site has no such screens yet, so Careers, Planner, Progress and Season review would not open.
 - Early access days that others wait for, from the live site: online play and four more on 28 December, `online-phone-host` on the 29th, three on the 30th,
   `online-pc-address` on the 31st, `user-files`, `contract-back` and `quick-result-button` on 1 January. The deploy does not move them.
-- **Before it: write down the image that runs now** (part 4).
+- **After it: `cloud-deploy.sh --back --dry-run` at once** (part 4), so that the way back is known.
 
 ## 4. The way back
 
@@ -170,21 +170,22 @@ means that two machines can still, rarely, write over each other's direct upload
 One browser profile (Chromium 158 on Linux; a second one for the whole page), one address and one store, with the real server and page of each version: today's version, then main,
 then the older one again, then main again. The engine was a stand-in, and the store and the sign-in too. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.mjs`).
 
-| What main left | Back on `ba81dd92` | Back on `2a32f9fb` |
-|---|---|---|
-| Saves in the browser (the vault) | open, byte for byte | the same |
-| Saves in the cloud, on another device too | come down, byte for byte | the same |
-| Data sets, here and in the cloud | open, the same files | the same |
-| Tactics | there, both | the same |
-| The page, its settings and its kept offline copy | starts, no error; Careers is not shown | the same |
-| The diary in the browser | stays, not shown; there again on main | the same |
-| Versions kept for 30 days | stay in the store, not offered; offered again on main | the same |
-| Statistics | load | the same |
-| Early access days | stay; main does not start the 14 days again | the same |
-| **A save made on main with a full disk, the tab then closed** | **the older save goes up over the newer one in the cloud** | the cloud's newer one comes down |
-| **The same with a data set** | **the older one goes over the newer one** | **the same loss** |
+| What main left | Back on `ba81dd92` | Back on `2a32f9fb` | Back on `83c8f3e8` |
+|---|---|---|---|
+| Saves in the browser (the vault) | open, byte for byte | the same | the same |
+| Saves in the cloud, on another device too | come down, byte for byte | the same | the same |
+| Data sets, here and in the cloud | open, the same files | the same | the same |
+| Tactics | there, both | the same | the same |
+| The page, its settings and its kept offline copy | starts, no error; Careers is not shown | the same | the same |
+| The diary in the browser | stays, not shown; there again on main | the same | the same |
+| Versions kept for 30 days | stay in the store, not offered; offered again on main | the same | the same |
+| Statistics | load | the same | the same |
+| Early access days | stay; main does not start the 14 days again | the same | the same |
+| **A save made on main with a full disk, the tab then closed** | **the older save goes up over the newer one in the cloud** | the cloud's newer one comes down | the same |
+| **The same with a data set** | **the older one goes over the newer one** | **the same loss** | the cloud's newer one stays |
 
-- The save case is the live version's own fault (reviews C292, C295). `2a32f9fb` has the fix and nothing else. The data set's fix (f038e6da, ee9f6b01) is only on main; with it main itself kept the newer one in the same case.
+- Both cases are the live version's own faults. `2a32f9fb` is the live version with the save's fix (reviews C292, C295); `83c8f3e8` is that with the data
+  set's fix too (claude/set-sync-keeps-live).
 - Both need Cloud Saves, a disk with no room, and a tab closed before room was made: rare, but then the newest version is gone from the cloud.
 
 ### What was only read in the code
@@ -208,14 +209,25 @@ then the older one again, then main again. The engine was a stand-in, and the st
 
 ### How to go back
 
-1. **The fast way:** deploy the image that ran before. Today it is release 289, `registry.fly.io/cm0102-web:deployment-01MAHMG2T3Q9P6MFNPZYW3AY1V`:
-   `fly deploy --image <that image> -a cm0102-web`. It builds nothing. Not tried.
-2. `cloud-deploy.sh --from ba81dd92` (or `2a32f9fb`) **stops at the engine guard** once main's engine is live: "is not an ancestor". Tried with the guard alone. It
-   then needs `--build-engine`, which builds the old engine again.
-3. The branches deploy/main and deploy/engine must then name what runs. The fast way does not move them.
+Two commands, once `claude/deploy-way-back` is in main (`web/deploy/README.md`, Going back):
 
-**Advice: put `2a32f9fb` on the main site before the big version.** It is the live version and the save fix only, and the guard says that no engine is built for it. It closes the live
-fault now, and its image is then the safe one to go back to. It does not have the fix for two machines (C424); that comes only with main.
+```bash
+web/deploy/cloud-deploy.sh --back --dry-run
+web/deploy/cloud-deploy.sh --back
+```
+
+- Each main deploy first notes what the site runs, so nobody has to look for an image. Nothing is built.
+- **Tried:** the note and the dry run with the real app and the real registry, read only; the whole `--back` with a stand-in for `fly`, up to the site check and
+  the branches. **Not tried:** the real `fly deploy --image` on the main app (`--promote` has used the same command there).
+- `cloud-deploy.sh --from <an older commit>` is no way back: the engine guard refuses it once main's engine is live ("is not an ancestor").
+- By hand, if all else fails, the image of today (release 289): `registry.fly.io/cm0102-web@sha256:6778b8bf0ec53fa888ef292bf2d18e8a024894455a468f3df25cd11dca390900`.
+  It was in the registry on 24 December.
+
+**Advice, in this order:**
+1. `claude/deploy-way-back` into main, so that the next deploys are noted.
+2. `83c8f3e8` on the main site: `cloud-deploy.sh --from 83c8f3e8`. It is the live version with the two fixes, and the guard says that no engine is built for it. It closes
+   the live faults now, and `--back` then returns to it from the big version. It has no fix for two machines (C424); that comes only with main.
+3. The big version on the owner's day, and `--back --dry-run` at once after it.
 
 ## 5. The What's new note: a draft, English only
 

@@ -1,8 +1,8 @@
 // The way back, tried (docs/live-readiness.md, part 4). A tool of that day, not a check of CI.
 // Beside it: old/web, fix/web and new/web, the folder web of ba81dd92, 2a32f9fb and main (git archive <commit> web | tar x -C old), each with
 // web/node_modules, and new/web/app/dist (node web/build-app.mjs). Run it in a folder outside the repository. NODE_PATH=$(npm root -g).
-// The two "full disk" cases are expected to fail for old, and the data set's for fix: that is the finding.
-// node back.mjs <back tree: old|fix>: one browser profile, one address, one store: main, then the version before, then main again.
+// The two "full disk" cases are expected to fail for old, and the data set's for fix: that is the finding. A tree of 83c8f3e8 passes all.
+// node back.mjs <back tree: old, fix, or another one>: one browser profile, one address, one store: main, then the version before, then main again.
 import { spawn } from 'node:child_process'; import { mkdtempSync, readFileSync } from 'node:fs'; import { join } from 'node:path'; import { createRequire } from 'node:module'; import net from 'node:net'; import { gunzipSync } from 'node:zlib';
 const { chromium } = createRequire(import.meta.url)('playwright'), H = import.meta.dirname, BACK = process.argv[2] ?? 'old';
 const { fakeS3, fakeGoogle } = await import('./new/web/test/fakes.mjs');
