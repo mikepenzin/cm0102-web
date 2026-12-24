@@ -681,7 +681,10 @@ static int days_of(int year) { return (year % 4 == 0 && year % 100 != 0) || year
 /* The Eerste Divisie with its play-off built after six periods, or 0; *first gets the play-off's first stage. */
 static uint32_t six_period_playoff(int *first)
 {
-    uint32_t self = st_league_of(KEY_FIRST);
+    /* A build that drops the results (test switch, season_load.c stage_at) has none of this either. */
+    static int drop = -1;
+    if (drop < 0) drop = getenv("RECOMP_TEST_NED_DROP") && !strcmp(getenv("RECOMP_TEST_NED_DROP"), "1");
+    uint32_t self = drop ? 0 : st_league_of(KEY_FIRST);
     if (!st_readable(self)) return 0;
     *first = (int)rt_hol_playoff_stage(self, 4u);
     return *first == 6 && (int32_t)rd32(g_mem, self + COMP_STAGE_NOW) >= *first &&
