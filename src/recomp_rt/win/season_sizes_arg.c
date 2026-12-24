@@ -1,5 +1,6 @@
 /* The Argentine Primera at its real size (season_sizes_arg.h). */
 #include "win.h"
+#include "season_english.h"
 #include "season_bel_third.h"
 #include "season_sizes_arg.h"
 #include "season_arg_po.h"
@@ -313,7 +314,7 @@ void season_arg_schedule(uint32_t self, int stage, uint32_t count_at)
 
 static int same_name(uint32_t club, const char *name)
 {
-    return readable(club) && !strncmp(win_str(club + CLUB_NAME), name, 52);
+    return readable(club) && !strncmp(season_english(club + CLUB_NAME), name, 52);
 }
 
 /* The newest row up to season that the table holds for a kind (zones: 'Z'), or -1. */
@@ -537,7 +538,7 @@ static int zones_plan(const Form *f, const uint32_t *club, int n, int round[][SE
         for (int c = 0; c < z; c++) fprintf(stderr, " %u", rd32(g_mem, club[b[c]]));
         fprintf(stderr, "; rivals");
         for (int c = 0; c < z; c++)
-            fprintf(stderr, " %.30s~%.30s,", win_str(club[a[order[c]]] + CLUB_NAME), win_str(club[b[rival[c]]] + CLUB_NAME));
+            fprintf(stderr, " %.30s~%.30s,", season_english(club[a[order[c]]] + CLUB_NAME), season_english(club[b[rival[c]]] + CLUB_NAME));
         fprintf(stderr, "; not in the division:");
         for (int k = 0; s >= 0 && k < season_arg_prm_zone_count; k++)
             if (season_arg_prm_zones[k].season == s && index_of(club, n, season_arg_prm_zones[k].club) < 0)
@@ -609,7 +610,7 @@ static int derby_plan(const Form *f, const uint32_t *club, int n, int year, int 
         fprintf(stderr, ";");
         for (int i = 0; i < n; i++)
             if (i < derby[i])
-                fprintf(stderr, " %.30s~%.30s,", win_str(club[i] + CLUB_NAME), win_str(club[derby[i]] + CLUB_NAME));
+                fprintf(stderr, " %.30s~%.30s,", season_english(club[i] + CLUB_NAME), season_english(club[derby[i]] + CLUB_NAME));
         fprintf(stderr, "\n");
     }
     return season_arg_derby_plan(n, pd, derby_at, round);
@@ -1225,8 +1226,8 @@ RT_WRAP(00405ca0, arg_record_honours)
         if (np)
             for (int i = 0; i < np; i++)
                 fprintf(stderr, "recomp: league sizes: arg_prm promocion %d: %u %.30s goes down, %u %.30s goes up\n",
-                        (int16_t)rd16(g_mem, self + COMP_YEAR), rd32(g_mem, pd[i]), win_str(pd[i] + CLUB_NAME),
-                        rd32(g_mem, pu[i]), win_str(pu[i] + CLUB_NAME));
+                        (int16_t)rd16(g_mem, self + COMP_YEAR), rd32(g_mem, pd[i]), season_english(pd[i] + CLUB_NAME),
+                        rd32(g_mem, pu[i]), season_english(pu[i] + CLUB_NAME));
         fprintf(stderr, "recomp: league sizes: arg_prm averages %d, the worst 4 last:", (int16_t)rd16(g_mem, self + COMP_YEAR));
         int shown = 0, at[4];
         for (int k = have - 1; readable(recs) && k >= 0 && shown < 4; k--) {
@@ -1303,7 +1304,7 @@ void season_arg_step_order(uint32_t obj, uint32_t *club, int n)
     if (logging()) {
         fprintf(stderr, "recomp: league sizes: arg_prm step order %d by the averages:", year);
         for (int i = 0; i < n; i++)
-            fprintf(stderr, " %u:%.50s:%s%.4f|", rd32(g_mem, club[i]), win_str(club[i] + CLUB_NAME), has[i] ? "" : "none ",
+            fprintf(stderr, " %u:%.50s:%s%.4f|", rd32(g_mem, club[i]), season_english(club[i] + CLUB_NAME), has[i] ? "" : "none ",
                     (double)key[i]);
         fprintf(stderr, "\n");
     }

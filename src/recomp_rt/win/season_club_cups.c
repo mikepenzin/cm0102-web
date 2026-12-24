@@ -34,6 +34,7 @@
  * plays every year in the format and on the days of that edition (0.6.2 slice 9a, season_club_editions.h). Never in
  * the base game (season_comps_on). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_afc_clubs.h"
 #include "season_change.h"
@@ -526,7 +527,7 @@ static uint32_t afc_named(uint32_t nation, const char *code, const char *club)
     for (int32_t i = 0; clubs && nation && club && i < count; i++) {
         uint32_t c = clubs + (uint32_t)i * CLUB_ROW;
         if (rd32(g_mem, c + 0x53) != nation) continue;
-        if (!season_afc_match(code, club, win_str(c + 4), win_str(c + 0x38))) continue;
+        if (!season_afc_match(code, club, season_english(c + 4), season_english(c + 0x38))) continue;
         if (!best || (int16_t)rd16(g_mem, c + 0x80) > (int16_t)rd16(g_mem, best + 0x80)) best = c;
     }
     return best;
@@ -793,7 +794,7 @@ static uint32_t holder_by_name(int year)
             if (rd32(g_mem, c + 0x53) != nation) continue;
             for (int k = 0; k < 2; k++)
                 for (int at = 4; at <= 0x38; at += 0x34) {      /* long name +4, short name +0x38 */
-                    const char *n = win_str(c + (uint32_t)at), *p = holders[h].name[k];
+                    const char *n = season_english(c + (uint32_t)at), *p = holders[h].name[k];
                     while (*p && *n && (*p == '?' || *p == *n)) p++, n++;
                     hit |= !*p;
                 }
@@ -845,11 +846,11 @@ static void place_log(const char *cup, int year, uint32_t nation, const char *ot
 {
     if (!season_shape_on()) return;
     uint32_t of = club_nation(club);
-    fprintf(stderr, "recomp: conmebol place: %s %d [%.50s] %.50s [%.50s]\n", cup, year, nation ? win_str(nation + 4) : other,
-            club ? win_str(club + 4) : "empty", of ? win_str(of + 4) : "-");
+    fprintf(stderr, "recomp: conmebol place: %s %d [%.50s] %.50s [%.50s]\n", cup, year, nation ? season_english(nation + 4) : other,
+            club ? season_english(club + 4) : "empty", of ? season_english(of + 4) : "-");
     /* A club outside the leagues of a nation that is in the game (+0x11c) has no place by them. */
     if (nation && of == nation && g_mem[nation + 0x11cu] && !rd32(g_mem, club + 0x57u))
-        fprintf(stderr, "recomp: conmebol no division: %s %d %.50s\n", cup, year, win_str(club + 4));
+        fprintf(stderr, "recomp: conmebol no division: %s %d %.50s\n", cup, year, season_english(club + 4));
 }
 
 /* The nation record of a nation id. */
@@ -1074,7 +1075,7 @@ static void liber_qual_results(uint32_t obj)
             g_mem[win[i] + CLUB_ROUND] = 2;
             moved++;
             fprintf(stderr, "recomp: libertadores qualifying %d: %.50s enters the groups\n", (int16_t)rd16(g_mem, obj + YEAR_AT),
-                    win_str(win[i] + 4));
+                    season_english(win[i] + 4));
         }
     if (!moved) return;
     uint32_t clubs = rd32(g_mem, CLUBS);
@@ -1149,7 +1150,7 @@ int season_chain_outside(uint32_t cup, char kind, uint32_t *out, int max)
     }
     for (int i = 0; i < n; i++)
         fprintf(stderr, "recomp: club chain: %s %d: %.50s joins (source %c)\n", season_change_file(cup), year,
-                win_str(out[i] + 4), kind);
+                season_english(out[i] + 4), kind);
     return n;
 }
 
@@ -1566,7 +1567,7 @@ static void libertadores_top_up(uint32_t seeding, uint32_t list, uint32_t count,
         if (!special[i] || (int32_t)rd32(g_mem, special[i] + CLUB_CONTINENTAL) != -1) continue;
         wr32(g_mem, special[i] + CLUB_CONTINENTAL, id);
         g_mem[special[i] + CLUB_ROUND] = 2;
-        if (i >= holders) fprintf(stderr, "recomp: libertadores %d: %.50s enters from the Pre-Libertadores\n", y, win_str(special[i] + 4));
+        if (i >= holders) fprintf(stderr, "recomp: libertadores %d: %.50s enters from the Pre-Libertadores\n", y, season_english(special[i] + 4));
     }
     for (int i = 0; i < rows && i < 11; i++) {
         uint32_t nation = rd32(g_mem, seeding + 10u * (uint32_t)i);
@@ -1601,7 +1602,7 @@ static void libertadores_top_up(uint32_t seeding, uint32_t list, uint32_t count,
             break;
         }
         wr32(g_mem, last + CLUB_CONTINENTAL, 0xffffffffu);
-        fprintf(stderr, "recomp: libertadores %d: %.50s gives its place up (one too many)\n", y, win_str(last + 4));
+        fprintf(stderr, "recomp: libertadores %d: %.50s gives its place up (one too many)\n", y, season_english(last + 4));
     }
     if (rt_unwinding) return;
     if (qual) {
@@ -1913,7 +1914,7 @@ static void closed_places(const uint32_t *keys, int n)
         call_this(rd32(g_mem, rd32(g_mem, obj) + 0xa4u), obj, 0, NULL);
         if (rt_unwinding) return;
         fprintf(stderr, "recomp: the final places of %.50s %d come before the continental places\n",
-                win_str(rd32(g_mem, obj + 4u) + 4), (int16_t)rd16(g_mem, obj + YEAR_AT));
+                season_english(rd32(g_mem, obj + 4u) + 4), (int16_t)rd16(g_mem, obj + YEAR_AT));
     }
 }
 
@@ -2061,7 +2062,7 @@ static void cups_before(const SeasonChange *c)
                         i < MAX_CLUBS; i++) {
             uint32_t club = rd32(g_mem, list + 6u * (uint32_t)i);
             if (club && g_mem[list + 6u * (uint32_t)i + 5] == 1)
-                fprintf(stderr, "recomp: concacaf champions %d: winner %.50s\n", year, win_str(club + 4));
+                fprintf(stderr, "recomp: concacaf champions %d: winner %.50s\n", year, season_english(club + 4));
         }
         if (!c->start && season_chain_on() && season_chain_waits(c->comp, "con_champ")) {
             season_change_skip();                               /* 0.7.4 slice 28: it starts on its own day */
@@ -2082,7 +2083,7 @@ static void cups_before(const SeasonChange *c)
         for (uint32_t i = 0; clubs && i < 2; i++)               /* test log: the winner of the edition that ends */
             if (g_mem[clubs + 6u * i + 5] == 1)
                 fprintf(stderr, "recomp: asian champions %d: winner %.50s\n", (int16_t)rd16(g_mem, c->comp + YEAR_AT),
-                        win_str(rd32(g_mem, clubs + 6u * i) + 4));
+                        season_english(rd32(g_mem, clubs + 6u * i) + 4));
     }
     if (season_chain_on() && is_acl(c->comp) && c->started && !c->start && season_chain_waits(c->comp, "asia_club_champ")) {
         season_change_skip();                                   /* 0.7.4 slice 27: it starts on its own day */
@@ -2102,7 +2103,7 @@ static void cups_before(const SeasonChange *c)
     for (int i = 0; list && i < (int16_t)rd16(g_mem, from_obj + CLUB_COUNT_AT) && i < MAX_CLUBS; i++) {
         uint32_t club = rd32(g_mem, list + 6u * (uint32_t)i);
         if (club && g_mem[list + 6u * (uint32_t)i + 5] == 1)
-            fprintf(stderr, "recomp: club cup %s %d: winner %.50s\n", k->def->file, next - 1, win_str(club + 4));
+            fprintf(stderr, "recomp: club cup %s %d: winner %.50s\n", k->def->file, next - 1, season_english(club + 4));
     }
     /* The next edition from the year after: after the table every year for a cup that continues (Q2), none ever for
      * one that ended (the Suruga Bank Championship, Q7). Up to 0.6.1 the search stopped at 2101 (fault 7). With

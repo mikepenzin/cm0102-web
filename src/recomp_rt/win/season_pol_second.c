@@ -69,6 +69,7 @@
  * of the real one), RECOMP_TEST_POL_SECOND_PLACE=1 (before the call, the reserve sides of the Lower Division swap
  * divisions with the weakest clubs of the Second Division above the zone, as a game of an older build). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_clubs.h"
 #include "season_names.h"
@@ -150,7 +151,7 @@ static int reserve_name(const char *name)
 /* 1 for a Polish reserve side. */
 static int reserve_side(uint32_t club)
 {
-    return st_readable(club) && polish(club) && reserve_name(win_str(club + ST_CLUB_NAME));
+    return st_readable(club) && polish(club) && reserve_name(season_english(club + ST_CLUB_NAME));
 }
 
 /* The Polish club (not a reserve side) of this exact name, case aside (0 when none). */
@@ -161,7 +162,7 @@ static uint32_t club_named(const char *want, uint32_t not_this)
     for (int i = 0; table && i < count; i++) {
         uint32_t c = table + (uint32_t)i * ST_CLUB_SIZE;
         if (c == not_this || !polish(c)) continue;
-        const char *n = win_str(c + ST_CLUB_NAME);
+        const char *n = season_english(c + ST_CLUB_NAME);
         if (!strncasecmp(n, want, 52) && !reserve_name(n)) return c;
     }
     return 0;
@@ -170,7 +171,7 @@ static uint32_t club_named(const char *want, uint32_t not_this)
 /* The first team of a reserve side: the name less its last word, else the names of PARENTS (0 when none). */
 static uint32_t first_team(uint32_t club)
 {
-    const char *name = win_str(club + ST_CLUB_NAME);
+    const char *name = season_english(club + ST_CLUB_NAME);
     size_t at = strnlen(name, 51);
     while (at && name[at - 1] == ' ') at--;
     while (at && name[at - 1] != ' ') at--;
@@ -284,7 +285,7 @@ static void test_place(uint32_t second_league, uint32_t second, uint32_t lower)
         wr32(g_mem, other + ST_CLUB_DIVISION, lower);
         done++;
         fprintf(stderr, "recomp: " TAG ": test: %.51s takes the place of %.51s in the Second Division\n",
-                win_str(club + ST_CLUB_NAME), win_str(other + ST_CLUB_NAME));
+                season_english(club + ST_CLUB_NAME), season_english(other + ST_CLUB_NAME));
     }
 }
 
@@ -338,14 +339,14 @@ RT_WRAP(007ca030, pol_second_lower)
             if (rd32(g_mem, club + ST_CLUB_DIVISION) != top || !reserve_side(club)) continue;
             move(F_MOVE_DOWN, self, club, lower);
             if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s goes down from the Ekstraklasa (rule of %d)\n",
-                                  win_str(club + ST_CLUB_NAME), y);
+                                  season_english(club + ST_CLUB_NAME), y);
             for (int r = 0; r < n; r++) {
                 uint32_t up = rd32(g_mem, rows + (uint32_t)r * ST_ROW_SIZE);
                 if (!st_readable(up) || rd32(g_mem, up + ST_CLUB_DIVISION) != second || reserve_side(up)) continue;
                 move(F_MOVE_UP, self, up, top);
                 keep++;
                 if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s goes up to the Ekstraklasa in its place\n",
-                                      win_str(up + ST_CLUB_NAME));
+                                      season_english(up + ST_CLUB_NAME));
                 break;
             }
         }
@@ -376,7 +377,7 @@ RT_WRAP(007ca030, pol_second_lower)
             held[nheld++] = i;
             wr32(g_mem, club + ST_CLUB_DIVISION, 0);
             if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s stays in the Polish Lower Division (rule of %d: %s)\n",
-                                  win_str(club + ST_CLUB_NAME), y, why);
+                                  season_english(club + ST_CLUB_NAME), y, why);
         }
         g_mem[second_league + LEAGUE_DOWN] = (uint8_t)(keep < down ? down - keep : 0);
     }
@@ -394,7 +395,7 @@ RT_WRAP(007ca030, pol_second_lower)
                 continue;
             move(F_MOVE_DOWN, self, club, lower);
             if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s goes down from the Second Division (rule of %d: %s)\n",
-                                  win_str(club + ST_CLUB_NAME), y, why);
+                                  season_english(club + ST_CLUB_NAME), y, why);
         }
         /* Places left with no club of the zone: the clubs of the Lower Division with the highest reputation. */
         for (int extra = keep - down; extra > 0 && !rt_unwinding; extra--) {
@@ -411,7 +412,7 @@ RT_WRAP(007ca030, pol_second_lower)
             if (best < 0) break;
             move(F_MOVE_UP, self, table + (uint32_t)best * ST_CLUB_SIZE, second);
             if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s goes up to the Second Division (a place left)\n",
-                                  win_str(table + (uint32_t)best * ST_CLUB_SIZE + ST_CLUB_NAME));
+                                  season_english(table + (uint32_t)best * ST_CLUB_SIZE + ST_CLUB_NAME));
         }
     }
     if (!rt_unwinding && log_on() && was_second)
@@ -421,8 +422,8 @@ RT_WRAP(007ca030, pol_second_lower)
                 uint32_t p = reserve_side(club) ? first_team(club) : 0;
                 uint32_t d = p ? rd32(g_mem, p + ST_CLUB_DIVISION) : 0;
                 fprintf(stderr, "recomp: " TAG ": %.51s goes up to the Second Division%s%.51s%s\n",
-                        win_str(club + ST_CLUB_NAME), reserve_side(club) ? " (a reserve side; first team " : "",
-                        reserve_side(club) ? (p ? win_str(p + ST_CLUB_NAME) : "none") : "",
+                        season_english(club + ST_CLUB_NAME), reserve_side(club) ? " (a reserve side; first team " : "",
+                        reserve_side(club) ? (p ? season_english(p + ST_CLUB_NAME) : "none") : "",
                         reserve_side(club) ? (d == top ? ", Ekstraklasa)" : ", below the Ekstraklasa)") : "");
             }
         }

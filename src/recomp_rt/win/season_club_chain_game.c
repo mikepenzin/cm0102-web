@@ -7,6 +7,7 @@
  * complete and +0x30 < +0x2c - 1 (0x51f8da..0x51f8f5). A league stage takes its matches from the fixed list at +0xea
  * (season_uefa_league.c). A save keeps +0x2c, +0x30 and the stages (Cup::save_cup_to_disk 0x5210f0). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_afc_clubs.h"
 #include "season_change.h"
@@ -319,7 +320,7 @@ char season_chain_zone(uint32_t club, int y)
     if (id < 0) return 0;
     if (y >= 2010 && y <= 2012) {                       /* slice i1: a West club in the East */
         const char *code = nation == season_chain_nation("UAE") ? "UAE" : nation == season_chain_nation("UZB") ? "UZB" : NULL;
-        char moved = code ? season_afc_moved(code, win_str(club + 4), win_str(club + 0x38), y) : 0;
+        char moved = code ? season_afc_moved(code, season_english(club + 4), season_english(club + 0x38), y) : 0;
         if (moved) return moved;
     }
     if (in_keys(id, zone_west, sizeof zone_west / sizeof zone_west[0])) return 'W';
@@ -359,7 +360,7 @@ static uint32_t nation_of(uint32_t club) { return readable(club) ? rd32(g_mem, c
 
 static int reputation(uint32_t club) { return (int16_t)rd16(g_mem, club + CLUB_REPUTATION); }
 
-static const char *club_name(uint32_t club) { return readable(club) ? win_str(club + 4) : "-"; }
+static const char *club_name(uint32_t club) { return readable(club) ? season_english(club + 4) : "-"; }
 
 /* ---- The entrants of a step ---- */
 
@@ -1342,7 +1343,7 @@ RT_WRAP(00442e80, chain_record_comp_season)
         }
         if (n)
             fprintf(stderr, "recomp: club chain: %s %d: %d empty places have no history row\n",
-                    win_str(rd32(g_mem, comp + 4u) + 4u), object_year(comp), n);
+                    season_english(rd32(g_mem, comp + 4u) + 4u), object_year(comp), n);
     }
     o_00442e80();
 }
