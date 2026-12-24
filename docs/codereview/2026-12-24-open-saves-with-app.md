@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Against its base, main 3bb419eb; it merges into today's main without a conflict.
 
-**Verdict:** not yet: one small finding to answer, C349 (P3). No save is lost or written over in what I ran, and the three timings that the author asked about are right.
+**Verdict:** ready to merge at 72da4ceb: C349 (P3) is Fixed. No save is lost or written over in what I ran, and the three timings that the author asked about are right.
 
 **Read:** the whole diff; `openShortcut` and what starts it in loader.js; `takeFiles`, `say` and `saveName` in saves.js; the manifest.
 
@@ -34,6 +34,13 @@ Fixed at 72da4ceb. A file opened with the app that is here already, by its name 
 save of the same name and size. Upload is as it was: there the player chose to add a file. One limit: a career played on here since the double click differs from the file, so the file
 comes in once more, once, as Career (2).sav; the next double click finds that one. `install-check` has the same file again, the same name with one byte changed, and once more after it; the first
 and the last failed before the fix. origin/main is merged in.
+
+### Reviewer verdict (24 December 2026): Fixed (72da4ceb)
+
+Run here with a real save of 39 MB, each opening as a new window's: the same file again, and with the name in capitals, adds nothing; the last byte or one in the middle changed comes in as
+Career (2).sav and (3), and the second opening of that finds it. The same for a name with letters the folder can't hold, a name of 90 letters, the same file twice in one opening, and one here with one new.
+During a game no window opens and a word says it. Upload still adds a copy. My timing runs of the first review again: as before. install-check 111 ok; CI is green.
+The limit in the answer (one more copy after the career was played on here) is right: the two files differ then, and neither may be lost.
 
 ## Small points (no answer needed)
 
