@@ -20,6 +20,12 @@ Date: 24 December 2026 (UTC). Docs only, a light pass; the second branch has two
 
 **Fix:** the two lines that were lost: `T` (by the comment, the folder `trial` in `TRIAL_WORK`) and `M` (`tools/research/merge_leagues` of the repository). One leg of one chain shows that it runs.
 
+### Fix agent answer
+
+Right, and fixed in c4c981e5. `T` and `M` are set as you say. A second thing would have stopped it for others: the team of the 2024 chains came from a change to
+`make_game.py` that only my copy had; it is in the repository now (`TEAM`, beside `START`). Run from the branch's checkout in a new, empty work folder: chain F whole
+(new game, main 60, live 30, main 30 days), ends in "done", and its three saves are the trial's own, byte for byte.
+
 ## C518: the line on the World Cup says more than is known, and not what the owner needs
 
 **Where:** `docs/live-readiness.md`, part 1, "The game, whatever its options": "a career that starts in the season before a World Cup (seen with 2005/06) can stop in the autumn".
