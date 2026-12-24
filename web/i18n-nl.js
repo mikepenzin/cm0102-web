@@ -2191,7 +2191,7 @@ export default {
   "From {month}:": "Vanaf {month}:",
   "Not possible yet:": "Nog niet mogelijk:",
   "A cup of an added country that has already begun this season is not played until next season.": "Een beker van een toegevoegd land die dit seizoen al is begonnen, wordt pas volgend seizoen gespeeld.",
-  "Takes two or three minutes.": "Duurt twee of drie minuten.",
+  "Takes a few minutes, longer with many countries.": "Duurt een paar minuten, langer met veel landen.",
   "Make the new save": "Nieuwe save maken",
   "Keep this window open: closing it stops the work. The save you picked is not touched.": "Houd dit venster open: als je het sluit, stopt het werk. De gekozen save wordt niet aangeraakt.",
   "Your new save is ready:": "Je nieuwe save is klaar:",

@@ -2191,7 +2191,7 @@ export default {
   "From {month}:": "Fra {month}:",
   "Not possible yet:": "Ikke muligt endnu:",
   "A cup of an added country that has already begun this season is not played until next season.": "En pokalturnering i et tilføjet land, der allerede er begyndt i denne sæson, spilles først i næste sæson.",
-  "Takes two or three minutes.": "Tager to-tre minutter.",
+  "Takes a few minutes, longer with many countries.": "Tager et par minutter, længere med mange lande.",
   "Make the new save": "Lav det nye gemte spil",
   "Keep this window open: closing it stops the work. The save you picked is not touched.": "Hold dette vindue åbent: Lukker du det, stopper arbejdet. Det gemte spil, du valgte, røres ikke.",
   "Your new save is ready:": "Dit nye gemte spil er klar:",

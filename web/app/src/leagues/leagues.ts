@@ -39,7 +39,7 @@ import type { Look, Month, Step, Why } from './types';
               </section>
             }
             <p class="small" id="leagues-cups">{{ t('A cup of an added country that has already begun this season is not played until next season.') }}</p>
-            <div class="row"><span class="small grow">{{ t('Takes two or three minutes.') }}</span>
+            <div class="row"><span class="small grow">{{ t('Takes a few minutes, longer with many countries.') }}</span>
               <button type="button" class="primary" id="leagues-go" [disabled]="!chosen().size" (click)="go()">{{ t('Make the new save') }}</button></div>
           }
         }

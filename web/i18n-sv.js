@@ -2191,7 +2191,7 @@ export default {
   "From {month}:": "Från {month}:",
   "Not possible yet:": "Inte möjligt än:",
   "A cup of an added country that has already begun this season is not played until next season.": "En cup i ett tillagt land som redan har börjat den här säsongen spelas inte förrän nästa säsong.",
-  "Takes two or three minutes.": "Tar två–tre minuter.",
+  "Takes a few minutes, longer with many countries.": "Tar några minuter, längre med många länder.",
   "Make the new save": "Skapa den nya sparfilen",
   "Keep this window open: closing it stops the work. The save you picked is not touched.": "Håll det här fönstret öppet: stänger du det avbryts arbetet. Sparfilen du valde rörs inte.",
   "Your new save is ready:": "Din nya sparfil är klar:",

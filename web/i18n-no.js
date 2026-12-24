@@ -2191,7 +2191,7 @@ export default {
   "From {month}:": "Fra {month}:",
   "Not possible yet:": "Ikke mulig ennå:",
   "A cup of an added country that has already begun this season is not played until next season.": "En cup i et nytt land som allerede har begynt denne sesongen, spilles ikke før neste sesong.",
-  "Takes two or three minutes.": "Tar to–tre minutter.",
+  "Takes a few minutes, longer with many countries.": "Tar noen minutter, lenger med mange land.",
   "Make the new save": "Lag det nye lagrede spillet",
   "Keep this window open: closing it stops the work. The save you picked is not touched.": "Hold dette vinduet åpent: Lukker du det, stopper arbeidet. Det lagrede spillet du valgte, røres ikke.",
   "Your new save is ready:": "Det nye lagrede spillet ditt er klart:",

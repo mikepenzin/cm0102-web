@@ -2191,7 +2191,7 @@ export default {
   "From {month}:": "Desde {month}:",
   "Not possible yet:": "Todavía no es posible:",
   "A cup of an added country that has already begun this season is not played until next season.": "Una copa de un país añadido que ya ha empezado esta temporada no se juega hasta la próxima.",
-  "Takes two or three minutes.": "Tarda dos o tres minutos.",
+  "Takes a few minutes, longer with many countries.": "Tarda unos minutos, más si son muchos países.",
   "Make the new save": "Crear la partida nueva",
   "Keep this window open: closing it stops the work. The save you picked is not touched.": "Deja esta ventana abierta: si la cierras, el trabajo se detiene. La partida que elegiste no se toca.",
   "Your new save is ready:": "Tu partida nueva está lista:",

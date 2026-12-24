@@ -2191,7 +2191,7 @@ export default {
   "From {month}:": "Ab {month}:",
   "Not possible yet:": "Noch nicht möglich:",
   "A cup of an added country that has already begun this season is not played until next season.": "Ein Pokal eines neuen Landes, der diese Saison schon begonnen hat, wird erst nächste Saison gespielt.",
-  "Takes two or three minutes.": "Dauert zwei bis drei Minuten.",
+  "Takes a few minutes, longer with many countries.": "Dauert ein paar Minuten, mit vielen Ländern länger.",
   "Make the new save": "Neuen Spielstand erstellen",
   "Keep this window open: closing it stops the work. The save you picked is not touched.": "Lass dieses Fenster offen: Wenn du es schließt, bricht die Arbeit ab. Der gewählte Spielstand wird nicht verändert.",
   "Your new save is ready:": "Dein neuer Spielstand ist fertig:",
