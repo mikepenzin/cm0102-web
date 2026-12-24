@@ -20,7 +20,9 @@
  * row number first, then the first row with that name that no record took. A record with no such row gets its own
  * names (it stays English in every language): a club that the club records add, for example. The new files then go into the save and come back at its load, so
  * every later read (a language change during a career, a load in another language, the key ids) reads rows that
- * fit the records. When the files fit (the 3.9.68 game, the data sets) nothing is written: the base game reads
+ * fit the records. eng.lng gets the names of the records themselves: a set can keep a long name and change the short
+ * one, and the season code reads both there (season_english.c). A club record that a set gives to a newer club by its
+ * short name alone ("Tampa Bay Mutiny" with "Seattle") has that short name in every language (F163). When the files fit (the 3.9.68 game, the data sets) nothing is written: the base game reads
  * the original files.
  *
  * The layout (found from the 3.9.68 data: each eng.lng entry equals fields of its record; sizes from the reads
@@ -36,6 +38,7 @@
  * The comp counts leave out the records that the new competitions module adds (season_comps_added_records): the
  * three readers run with them hidden (season_comps.c), and they have no translation in any file. */
 #include "win.h"
+#include "season_closed.h"
 #include "season_comps.h"
 #include "../host.h"
 
@@ -284,9 +287,23 @@ static int match_rows(const Lng *eng, const Rows *rows)
     return matched;
 }
 
-/* The fitted copy of one file: the source rows of the file, a record's own names for a record with no row, and
+/* 1 when the database gives the record of a retired club to a newer one: the short name is that club's, so the
+ * translation of the old one is not its name. */
+static int newer_club(uint32_t rec)
+{
+    static const char *const LEAGUES[] = {"usa_mls", "aus_nsl"};
+    char name[52], brief[27];
+    name_of(g_mem + rec + 4, name);
+    memcpy(brief, g_mem + rec + 0x38, 26);
+    brief[26] = 0;
+    for (size_t k = 0; k < sizeof LEAGUES / sizeof LEAGUES[0]; k++)
+        if (season_closed_club(LEAGUES[k], name, brief) != season_closed_row(LEAGUES[k], name)) return 1;
+    return 0;
+}
+
+/* The fitted copy of one file (english: eng.lng): the source rows of the file, a record's own names for a record with no row, and
  * for a row with no record the file's own entry of that row (it is never read). */
-static uint8_t *fitted_file(const Lng *file, const Lng *eng, const Rows *rows, size_t *size)
+static uint8_t *fitted_file(const Lng *file, const Lng *eng, int english, const Rows *rows, size_t *size)
 {
     size_t n = LNG_HEADER;
     for (int s = 0; s < SECTIONS; s++) n += (size_t)rows[s].rows * sections[s].entry;
@@ -303,7 +320,13 @@ static uint8_t *fitted_file(const Lng *file, const Lng *eng, const Rows *rows, s
             uint32_t rec = rows[s].record[i];
             int j = source_rows[s][i];
             uint8_t *e = out + at;
-            if (j >= 0) memcpy(e, file->data + file->at[s] + (size_t)j * sec->entry, sec->entry);
+            if (j >= 0 && !(english && s != S_CONTINENTS)) {
+                memcpy(e, file->data + file->at[s] + (size_t)j * sec->entry, sec->entry);
+                if (s == S_CLUBS && newer_club(rec)) {
+                    memcpy(e + 52, g_mem + rec + 0x38, 26);
+                    e[78] = g_mem[rec + 0x52];
+                }
+            }
             else if (!rec) { if (i < have) memcpy(e, file->data + file->at[s] + (size_t)i * sec->entry, sec->entry); }
             else if (s == S_CONTINENTS) {
                 if (i < eng->count[sec->header]) memcpy(e, eng->data + eng->at[s] + (size_t)i * sec->entry, sec->entry);
@@ -395,7 +418,7 @@ void season_lng_fit_temp(void)
             int same = 1;
             for (int i = 0; i < 8; i++) same &= file.count[i] == eng.count[i];
             size_t size = 0;
-            uint8_t *out = same ? fitted_file(&file, &eng, rows, &size) : NULL;
+            uint8_t *out = same ? fitted_file(&file, &eng, k == 0, rows, &size) : NULL;
             lng_free(&file);
             if (!out) continue;
             /* A temporary file first, then the rename: a full disk cannot leave a cut-off file for the save. */
