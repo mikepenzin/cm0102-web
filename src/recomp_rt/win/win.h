@@ -69,9 +69,11 @@ int win_is_file_handle(uint32_t h);
 int win_close_file(uint32_t h);
 /* A save of the game (season.c): between the two calls, a write that would take a file past 4 GB makes the save
  * fail. win_save_end gives 0 for a good save, 1 when the save failed and the earlier save stays, 2 when the save
- * failed after the game deleted the earlier save of the name. */
+ * failed after the game deleted the earlier save of the name, 3 when a save with win_save_replaces had no room. */
 void win_save_begin(void);
 int win_save_end(void);
+void win_save_replaces(int on);     /* the next save's file replaces the old one in one step (files.c) */
+void win_save_no_room(const char *path);    /* such a save fails: this file, not whole, goes at its end */
 /* Memory files (season_records.c, 0.6.0 slice 15b): a read-only open of the host path gives these bytes in place
  * of the file on disk. The caller keeps the buffer until win_memory_files_clear. */
 void win_memory_file(const char *host_path, const uint8_t *data, size_t size);

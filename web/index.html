@@ -406,6 +406,7 @@
   dialog .dlg-list td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 9em; }
   dialog .dlg-list td.when { white-space: nowrap; line-height: 1.25; }     /* two lines no taller than the buttons */
   dialog .dlg-list td.when .small { color: var(--muted); font-size: 12px; }
+  dialog .dlg-list .auto-newer { color: var(--accent); }
   dialog .dlg-list td.acts .btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
   /* A row's text and its buttons on one line, and the buttons at the right edge of every list, so the lists of a tab
      line up (the Databases tab: your data sets, then the library's). */
@@ -736,6 +737,7 @@
   .more .menu[hidden] { display: none; }
   .more .menu button { background: none; border: 0; justify-content: flex-start; width: 100%; border-radius: var(--r-sm); }
   @media (hover: hover) and (pointer: fine) { .more .menu button:hover:not(:disabled) { background: var(--raised-hi); } }
+  #delete-save .auto-note { display: block; } #delete-save-go { color: var(--bad); border-color: var(--bad); }
   .delete-member button.danger { color: var(--bad); border-color: var(--bad); }
   .more .menu button.danger { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
   /* Download for the PC game (saves.js pcItem): a long label wraps in a narrow menu; locked, its name dimmed over the line */
@@ -1613,8 +1615,9 @@
     <p class="small"><span data-t>Save in the game as usual. The saves stay in this browser.</span><span id="help-storage"></span> <span data-t>Saved games
     downloads them as files and uploads them again, also to and from the desktop game, and its Edit button changes the
     players of a save: ability, attributes, positions, age.</span></p>
-    <p class="small" data-t>The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the
-    game. It is off until you choose one, and it saves over the save you play.</p>
+    <p class="small"><span data-t>The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the
+    game. It is off until you choose one, and it saves over the save you play.</span> <span data-t>With "Auto Save keeps its own file" on
+    (Settings, Patches), it saves to a file of its own instead.</span></p>
     <h3 data-t>Squad Hub</h3>
     <p class="small" data-t>Squad Hub shows, scouts and changes the players of a saved game, or makes a data set for new games: your own copy
     of the database, where you change players and add new ones. Saved games lists the data sets: Use one for your next
@@ -1666,6 +1669,14 @@
   </dialog>
 
   <!-- A large data set on an iPhone or iPad while the game runs (bigset.js, loader.js opensAlone): three ways. -->
+  <!-- Delete of a save whose career has a file of the game's Auto Save (saves.js askDelete). -->
+  <dialog id="delete-save" aria-labelledby="delete-save-title">
+    <h2 id="delete-save-title" data-t>Delete a save</h2>
+    <div class="dlg-body" id="delete-save-body"></div>
+    <div class="row dlg-foot"><button id="delete-save-no" type="button" data-t>Cancel</button><span class="spacer"></span>
+      <button id="delete-save-go" class="danger" type="button" data-t>Delete</button></div>
+  </dialog>
+
   <dialog id="bigset-ask" aria-labelledby="bigset-ask-title">
     <h2 id="bigset-ask-title" data-t>A large data set</h2>
     <div class="dlg-body"><p id="bigset-ask-text"></p></div>

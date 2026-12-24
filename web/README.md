@@ -417,6 +417,19 @@ save of a visit and not over the game in full screen, the others at the start, w
 Safari after 7 days without a visit unless the page is on the home screen. Saved games and Help say so
 (`storageWarning`, `saves.js`), with the advice to download the saves to keep or to use Cloud Saves.
 
+**Auto Save.** The game's own Auto Save (Game Options, Game Settings; off until the player chooses how often) saves over the save
+in play. With the option `auto_save_own_file` (off by default; features.js `auto-save-own-file`, Club Legends first;
+`src/recomp_rt/win/auto_save.c`) it writes `<save> (auto).sav` instead, one file a career. Saved games says under that file's name
+whether it is newer than the player's own save, and when that one was saved (`ownerOfAuto`, `autoNote`, `saves.js`). It stays in this
+browser: the cloud sync leaves it out (`staysHere`, `account.js`), unless the cloud has a save of that name already. Only a file
+that the game's Auto Save wrote: the engine lists them by size, time and name in `/user/auto_saves.txt`, and the page reads the list
+(`madeByAuto`). A save that the player gave such a name is a save like any other: the Auto Save does not write over it either, but takes
+`<save> (auto 2).sav`. Resume your online game opens the newest of the online save, the auto file and the career's own (`play.c`). The vault
+keeps the last version until the new one is stored, as of any save (`vault.js` persist), and the engine replaces the file in
+one step, so a crash or a full disk leaves the last auto save whole. Loaded, it is the career again: Save Game offers the
+career's own name. Delete of the career's save names its auto
+file and offers it with a tick, off by default (`askDelete`, `saves.js`); a save with no auto file has the browser's own question, as before.
+
 Saved games says what the saves and older copies take and what the browser allows more (`spaceState` in `saves.js`,
 `navigator.storage.estimate`; a nearly full disk can still refuse what the browser allows). When that is less than two
 saves of the largest size, or than 300 MB, the line says so, the bar's Saved games button gets a mark and the player is
@@ -1292,6 +1305,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `facilities-number` | Settings, Patches row (group Squads); the game: a club's General Info has its training facilities out of 20 after the words | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_facilities_run.py` ("on: each club has its number after the words", start.sav); `test/squad-facilities-check.mjs` ("on: the club has its number", the real engine in the page) |
 | `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
+| `auto-save-own-file` | Settings, Patches row (group Game); the game: its Auto Save writes "<name> (auto).sav"; Saved games says so under the name of that file | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); ("Saved games: the Auto Save's file says that it is the newer one, and when the own save was made"); `tests/smoke/auto_save_run.py` ("on: the player's own save is as it was", "on: one auto save a week") |
 | `tactics-positions` | Settings, Patches row (group Game); the game: the tactics screen shows each player's position in every entry of its View menu | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/tactics_positions_run.py` ("the first eleven's positions on, none off"; start.sav) |
 | `middle-scores` | Settings, Patches row (group Game); the game: the two scores of a match screen side by side in the middle | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/middle_scores_run.py` ("the save after the match is the same on and off", and the away score's place in pictures; start.sav, to the first match) |
 | `squad-size-limit` | Settings, Patches row; the game: the Rules tab's row, and a squad of more than 50 at a human's club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_size_run.py` ("the squad screen lists every player, those of the extra slots too"; a new game at 75, filled to 70 by its test switch) |
