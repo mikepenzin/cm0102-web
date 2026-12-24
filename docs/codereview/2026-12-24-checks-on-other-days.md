@@ -15,7 +15,7 @@
 
 ## Small points (no answer needed)
 
-- The check asks whether the gaps are in the page, not whether they can be seen: with `visibility: hidden` on them it passes. It was so before.
+- The first-opening lines ask whether the gaps are in the page, not whether they can be seen. With `visibility: hidden` on them those lines pass, as before, but the check still fails: its later lines read the gaps' text and click on one.
 - Other checks hand a save over as a list of numbers too (tabs-check). If one of them runs out of time beside others, this is the first thing to try.
 
 ## What can a player no longer see or do after it?
