@@ -127,6 +127,9 @@
 #define BID_CONFIRM 0x008ef9f0u
 #define LIST_INPUT 0x008f8450u
 #define APPLY_INPUT 0x006b1c30u
+#define LOAN_INPUT 0x008fac30u      /* the loan bid screen: 5 Cancel (-9, 0x8fad05), 6 Offer (0x8fad6d); an offer to answer:
+                                     * 0xa Negotiate (0x8fb161), 0xb Accept (0x8fb1e2), 0xc Reject (0x8fb2a7) */
+#define LOAN_CONFIRM 0x008fb9e0u    /* 1 No (-9, 0x8fba4d), 2 Yes (0x8fba97) */
 #define CHANGED_INPUT 0x008f2800u   /* transfer_screens_handle_offer_changed_action: 3 is Ok (-10) */
 #define BACK_INPUT 0x008f16c0u      /* transfer_screens_handle_back_dialog_action: 1 is Ok (-9) */
 
@@ -395,9 +398,14 @@ static void follow(void)
             int id = shown_id(BID_IDS, 4);
             if (!id) return;
             r = press(id);
+        } else if (input == LOAN_INPUT) {
+            static const int LOAN_IDS[] = {6, 0xa, 0xb, 0xb, 0xc};
+            int id = shown_id(LOAN_IDS, 5);
+            if (!id) return;
+            r = press(id);
         } else if (input == BID_CONFIRM) {
             r = press(monkey_below(&rng, 5) ? 3 : 2);      /* Yes, now and then No */
-        } else if (input == LIST_INPUT || input == APPLY_INPUT) {
+        } else if (input == LIST_INPUT || input == APPLY_INPUT || input == LOAN_CONFIRM) {
             r = press(2);
         } else if (input == CHANGED_INPUT) {
             r = press(3);
