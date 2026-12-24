@@ -32,6 +32,12 @@ page-check (green in CI on this head).
 
 **Fix:** `appDir` of `dist-check`, as the other checks of the group have it. Worth a look at the same time: other checks without `appDir` that open Squad Hub.
 
+### Fix agent answer
+
+Fixed: `appDir` of `dist-check` (b696b96c), and since 295fea46 the workflow builds the screens in every browser group, without a condition (10 to 17 seconds
+in the last run). Of the other files that open Squad Hub, only two tools for pictures and videos have no `appDir` (`screens.mjs`, `make-videos.mjs`); they are no
+checks of CI and use the finished build. The checks of this group, with settings, app, install and i18n, ran here with `web/app/dist` moved away: all ok.
+
 ## C355: scout-check's new line "the gap is there" fails in CI on the narrow phone
 
 **Where:** `web/test/scout-check.mjs`, the loop of four that puts the gap between two rows at the top of the list.
@@ -44,6 +50,11 @@ moved between the two reads. The lines after it, which are the ones that count, 
 **How sure:** that it fails, certain (once in CI; three of three pass here). Why, not certain.
 
 **Fix:** wait until the gap is there (try again for some seconds) in place of four turns of 100 ms.
+
+### Fix agent answer
+
+Fixed in 295fea46: it waits until no row is found at that point, twice 100 ms apart, up to 50 tries; if it still fails it says what lies there. b696b96c also
+makes `place.ts` look through whatever lies over the list (`elementsFromPoint`), in case that was it: the cause is not known here either. scout-check three times, all ok.
 
 ## What can a player no longer see or do after it?
 
