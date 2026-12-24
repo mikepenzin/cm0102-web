@@ -338,7 +338,7 @@ function careerOf(file, database) {
   return { nations, count, fromDatabase, squad, ...calendarOf(file), clubs: clubRows(file, all, database, fromDatabase) };
 }
 
-const calendarOf = (file) => {
+export const calendarOf = (file) => {
   const general = dvOf(file.read('general.dat')), date = (at) => ({ day: general.getInt16(at, true), year: general.getInt16(at + 2, true) });
   const bosman = file.has(SEASON) ? dvOf(file.read(SEASON)) : null;
   return { today: date(TODAY), first: date(FIRST_DAY), season: { start: bosman?.getInt32(8, true) ?? DATA_SEASON, rules: !!bosman?.getInt32(12, true) } };
@@ -378,6 +378,18 @@ export function monthAgainst(nation, { day, year }, rules, table = rules ? MONTH
   const date = new Date(Date.UTC(year, 0, 1 + day));
   return table[nation]?.[year]?.[date.getUTCMonth()] === '+' ? null
     : fail('the leagues of {nation} cannot be added in {month} yet', { nation, month: date.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }) });
+}
+
+// The first month from this day on in which the nation can be added, { month (0 January), year }, or null: none that was measured.
+export function openMonth(nation, { day, year }, table = MONTHS) {
+  const now = new Date(Date.UTC(year, 0, 1 + day)).getUTCMonth();
+  for (let k = now; k < now + 24; k++) if (table[nation]?.[year + Math.floor(k / 12)]?.[k % 12] === '+') return { month: k % 12, year: year + Math.floor(k / 12) };
+  return null;
+}
+
+// Was the career made from another data set than this database? An Error with key and vars, or null.
+export function dataSetAgainst(file, database) {
+  try { const tables = tablesOf(file.read('index.dat')); databaseFits(file.read('club.dat'), databaseClubs(file.read('index.dat'), tables[0].count, tables[1].count), database['club.dat']); return null; } catch (e) { if (e.key) return e; throw e; }
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.

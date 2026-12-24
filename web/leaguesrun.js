@@ -48,3 +48,9 @@ export const donorRun = (info, chosen, { nations, season, rules }, more) => engi
 export const careerRun = (info, chosen, bytes, more) => engineRun(info, chosen, { steps: [...OPEN, ...LOAD], want: ['samesave.sav', 'samesave.sav.map', 'raised.sav'],
   save: { name: 'a.sav', bytes }, env: { RECOMP_SAVE_AFTER_DAYS: '0', RECOMP_SAVE_RAISED: '1000', RECOMP_SAVE_MAP: '1' } }, more)
   .then((r) => ({ ...r, plain: r.files['samesave.sav'], map: r.files['samesave.sav.map'], raised: r.files['raised.sav'] }));
+
+// The first load of the save with the added leagues, on an engine that then plays a new game's steps for the added nations (src/recomp_rt/win/
+// leagues_run.c): it makes their season, and the save it writes is the player's.
+export const firstRun = (info, chosen, bytes, more) => engineRun(info, chosen, { steps: [...OPEN, ...LOAD], want: ['samesave.sav', 'samesave.sav.map'],
+  save: { name: 'a.sav', bytes }, env: { RECOMP_SAVE_AFTER_DAYS: '0', RECOMP_ADD_LEAGUES: '1', RECOMP_SAVE_MAP: '1' } }, more)
+  .then((r) => ({ ...r, done: r.files['samesave.sav'], map: r.files['samesave.sav.map'] }));

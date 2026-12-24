@@ -1,0 +1,86 @@
+// Add leagues to a career, for the page: what can be added to a save now, and the work itself (features.js 'add-leagues'; the screen is
+// web/app/src/leagues). The career's save is only read. The work makes a new save: the engine writes the career once more with a map, makes a
+// second game with the added leagues in the career's season, the two are put together, the engine loads the result for the first time, and
+// every check goes over what it writes (docs/research/2026-12-23-add-leagues-stage3.md). A save that fails one check is not given out.
+import { SaveFile } from './savedit.js';
+import { DATABASE_PARTS, MAX_NATIONS, NATIONS, PARTS, calendarOf, careerAgainst, dataSetAgainst, nationsOf, openMonth } from './addleagues.js';
+import { careerRun, donorRun, firstRun } from './leaguesrun.js';
+
+export { DATABASE_PARTS };
+export const KEY = 'add-leagues';
+const HOME = 'England';                                  // the careers that were measured
+
+// The browsers it was measured in: Chrome, Edge and Firefox on a computer. Any other gets one line in the screen's place.
+export function fits(nav = navigator) {
+  const ua = nav.userAgent ?? '', computer = !/Android|iPhone|iPad|iPod|Mobile/.test(ua) && !(/Macintosh/.test(ua) && nav.maxTouchPoints > 1);
+  return computer && /\b(Chrome|Chromium|Edg|Firefox)\//.test(ua);
+}
+
+const bad = (key, vars = {}) => Object.assign(new Error(key.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m)), { key, vars });
+
+// Why nothing can be added to this career, or null.
+function against(file, database) {
+  if (!calendarOf(file).season.rules) return bad('leagues can be added only to a career with changing rules');
+  const no = careerAgainst(file, []) ?? dataSetAgainst(file, database);
+  return no ?? (nationsOf(file).get(HOME)?.byte ? null : bad('for now, leagues can be added only to a career that has the leagues of England'));
+}
+
+// What a save (a Blob) can take. { day: { day, year }, no: why nothing can be added (an Error with key and vars) or null, countries: [{ name, state, from }],
+// room: how many more }. state: 'in' (in the career), 'open', 'later' (from: the first month it can be added, { month (0 January), year }), 'no'.
+// database: the original's DATABASE_PARTS.
+export async function careerIn(blob, database) {
+  const file = await SaveFile.open(blob);
+  await file.load(PARTS);
+  const nations = nationsOf(file), names = Object.keys(NATIONS).filter((n) => nations.has(n)), day = calendarOf(file).today, count = [...nations.values()].filter((n) => n.byte).length;
+  const countries = names.map((name) => {
+    if (nations.get(name).byte) return { name, state: 'in', from: null };
+    if (!careerAgainst(file, [name])) return { name, state: 'open', from: null };
+    const from = openMonth(name, day);
+    return { name, state: from ? 'later' : 'no', from };
+  });
+  return { day, no: against(file, database), countries, room: MAX_NATIONS - count };
+}
+
+// The worker that merges and checks, as two calls.
+function maker(stop) {
+  const worker = new Worker(new URL('./leaguesmaker.js', import.meta.url), { type: 'module' });
+  const ask = (message, transfer = []) => new Promise((ok, no) => {
+    const stopped = () => no(new Error('stopped'));
+    if (stop?.aborted) { stopped(); return; }
+    stop?.addEventListener('abort', stopped, { once: true });
+    worker.onerror = (e) => no(new Error(e.message || 'the worker did not start'));
+    worker.onmessage = ({ data }) => { stop?.removeEventListener('abort', stopped); if ('answer' in data) ok(data.answer); else no(Object.assign(new Error(data.error), { key: data.key, vars: data.vars })); };
+    worker.postMessage(message, transfer);
+  });
+  return { merge: (merge) => ask({ merge }), check: (check) => ask({ check }), end: () => worker.terminate() };
+}
+
+export const STEPS = ['read', 'season', 'merge', 'load', 'check'];
+// The save (a Blob) with these nations' leagues, as bytes: { bytes, made }. onStep(step): as each of STEPS begins; stop: an AbortSignal. An error of the
+// engine or of a check has log: its lines, for the page's log.
+export async function addTo({ blob, names, database, info, chosen, onStep = () => {}, onLog = () => {}, stop = null, runs = { careerRun, donorRun, firstRun }, make = maker }) {
+  const bytes = new Uint8Array(await blob.arrayBuffer()), file = new SaveFile(bytes), no = against(file, database) ?? careerAgainst(file, names);
+  if (no) throw no;
+  const table = nationsOf(file), ids = names.map((n) => table.get(n).id), season = calendarOf(file).today.year, more = { stop, onLog };
+  onStep('read');
+  const { plain, map, raised } = await runs.careerRun(info, chosen, bytes, more);
+  onStep('season');
+  const { donor } = await runs.donorRun(info, chosen, { nations: ids, season, rules: true }, more);
+  const work = make(stop);
+  try {
+    onStep('merge');
+    const merged = await work.merge({ plain, map, raised, donor, names, database });
+    onStep('load');
+    const first = await runs.firstRun(info, chosen, merged.bytes, more);
+    onStep('check');
+    const faults = await work.check({ done: first.done, doneMap: first.map });
+    if (faults.length) throw Object.assign(new Error(`the new save has ${faults.length} faults: ${faults[0]}`), { log: faults });
+    return { bytes: first.done, made: merged.made };
+  } finally { work.end(); }
+}
+
+// The name of the new save beside the old one: "Arsenal.sav" gives "Arsenal more leagues.sav", then "Arsenal more leagues 2.sav".
+export function newName(name, taken) {
+  const base = name.replace(/\.sav$/i, ''), used = new Set(taken.map((n) => n.toLowerCase()));
+  for (let k = 1; ; k++) { const n = `${base} more leagues${k > 1 ? ` ${k}` : ''}.sav`; if (!used.has(n.toLowerCase())) return n; }
+}
