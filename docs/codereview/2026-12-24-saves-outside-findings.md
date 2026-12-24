@@ -1,0 +1,66 @@
+# Review: claude/saves-outside-findings @ 069cf03a, and claude/saves-outside-findings-live @ 99fff722
+
+24 December 2026 (UTC), by the second reviewer. The first from fd7b6046, the second (two commits, for the live site) from c15a1278.
+
+**Verdict:** neither is ready to merge or deploy: C356 is in both. The rest of the first is good but for C357, which is small.
+
+**Read:** the whole difference of both, and around it `downInstead`, `planSync`, the sync's loop, `remove` of saves and data sets, `writeSave` and `isSent` of `cloud.mjs`, the vault's `request`,
+`adopt`, `adoptStream` and `copy`, `hub.js` save and open, Play, Delete and the uploads in `saves.js`, `play.js`, `takeFiles` of `loader.js`.
+
+**Run here:**
+- The vault in Chromium with its profile on a small disk of its own (ext4, and tmpfs), filled to 0, 1, 6, 20 and 25 MB free: C356.
+- Delete of a save three times, the game writing a new version during each DELETE: the store quick, the store late, the answer lost, each with and without a sync meanwhile. In all six the last version is here and in the cloud.
+- During a held write of Squad Hub: Play, then Saved games closed and opened (C357); Delete, Play, Delete (one question, then deleted, no Play); two uploads of which the first never ends.
+- The unit tests of cloudsync, cloudrace, datasets, hub, notkept and saves; vault-keep-check 15 ok, editor-check 130, install-check 115, setsync-check 24.
+
+**Not run:** Safari and an iPhone; Firefox on a full disk; Windows; the real cloud. The Web workflow has not run on this head.
+
+## C356: On a full disk the "is there room?" try says that there is, so the cloud's newer save never comes
+
+**Where:** `web/vault.js` `noRoom`, `web/saves.js` `outOfRoom`, `web/account.js` `downInstead`; the same in the live branch.
+
+**What goes wrong:** this device has the version before the cloud's (it sent the later one from memory), and its disk has no room for both. The download fails in Chromium with `DataError: Failed to write blobs (IOError)`, which names no
+reason, so `noRoom` is asked. It answers "there is room" in every case I made:
+- 0 or 1 MB free: its own 4 MB part is a Blob too and fails with the very same `DataError: Failed to write blobs (IOError)`; `whyNot` gives 'other', so false. Four tries over 11 seconds, four times false.
+- 6, 20 or 25 MB free, a save of 40 MB: the 4 MB part fits, so false. The save still does not.
+
+The older one then stays, the newer one is asked for again at each start, and it never comes until the player makes room. Before this branch the older one went and the newer came: with 6 and with 25 MB free the whole 40 MB was stored at the
+first try after it. The page says "Not downloaded: … The browser's storage did not take it." A player who opens the career all the same is in the older version; saved, it goes up over the later one in the cloud (`over`; the server keeps that one 30 days).
+
+The tests pass because the stand-in storage says `QuotaExceededError` for a full disk.
+
+**Severity:** P2. No save is destroyed at once, but a player on a full disk loses what worked: the later career on this device.
+
+**How sure:** certain for Chromium on Linux, on two kinds of disk. Not tried on Safari; the comment there says its error names nothing either, so the try cannot say 'full' there.
+
+**Fix:** let the try answer the question that matters, whether *this save* fits. For one: when the failed write was of a Blob, (a) a small record with no Blob is stored, so the storage works, and (b) as many 4 MB parts as the save has do not all go in: then it is room. Or:
+the older one stays always, and the page says that the later version needs room, with the button "Make room" that the page has already. That is a choice for the owner, for it changes what happens today.
+A check with a small real disk would hold it (a loop mount, as here; the script is short and I can send it).
+
+## C357: Play pressed during a write starts the game later, from a window closed meanwhile
+
+**Where:** `web/saves.js`, `afterWrite`: after the wait it looks only at whether Saved games is open now.
+
+**What goes wrong:** Squad Hub writes a big save. The player presses Play in Saved games, thinks again, closes the window and opens it anew before the write ends (the line "Writing the game file…" is gone then). When the write ends the save is
+opened in the game all the same. Shown in the browser: played 1, the window closed by itself. With Delete the question comes up in the same way.
+
+**Severity:** P3. Over a game in play it still asks first, so nothing is lost.
+
+**How sure:** certain.
+
+**Fix:** a number for each opening of the window; after the wait it must be the same one.
+
+## Small points (no answer needed)
+
+- An upload that never ends holds every later one, with no word: the second file is neither stored nor named. Only a reload helps. A line that it waits would do. The author named this one.
+- A write that hangs does the same to Play and Delete of that save. The vault's queue is stuck then as well, so a reload was needed before too.
+- The two waits cannot hold each other: a write waits for the vault alone, and nothing there waits for Play, Delete or the uploads.
+- `hub.js` and `test/hub.test.js` conflict with claude/angular-create 31753921, as expected.
+
+## What can a player no longer see or do after it?
+
+C356: get the later version of a career on a device whose disk is full. Nothing else found.
+
+## The old code beside the new
+
+The fingerprint of a data set's zip is one more field in the store, which the old server does not read. A set sent again over one without it counts as another at first; the page then compares the files and finds them the same.
