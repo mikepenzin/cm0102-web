@@ -915,7 +915,8 @@ void season_change_new_game(void)
 
 void season_change_loaded(void)
 {
-    if (!season_code_on()) return;
+    season_playoffs_loaded();
+    if (rt_unwinding || !season_code_on()) return;
     if (season_point < season_start_year()) season_point = season_start_year();   /* a version 1 part */
     if (!kinds_on()) return;
     for (int k = 0; k < KIND_COUNT && !rt_unwinding; k++)
