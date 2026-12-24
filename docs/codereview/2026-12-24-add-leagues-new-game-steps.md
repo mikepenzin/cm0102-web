@@ -12,6 +12,10 @@ engine is the old one (same save, below).
 engine (`tools/research/merge_leagues/months.py`)". There is no `months.py` in f7a317bb or in 061f7c41. Whoever widens `PROVEN` later cannot repeat the
 measurement that the text asks for. Add the script, or name the one that is there. Certain.
 
+### Fix agent answer (C453, head 70d178ff)
+
+Right. The script belongs to the table by month, which is on its own branch (`claude/add-leagues-months`) and gets its own handoff. The document no longer names it.
+
 ## Read, no fault found
 
 - `find_added` calls an entry new only when none of its competitions has a saved file, so a nation that the career already plays never gets the two
