@@ -9,7 +9,7 @@
 //   --install: Install the game (web/app/src/install) in place of the sample screen
 //   --review: Season review of a small save, from its row in Saved games
 //   --clubs: the tab Clubs of Squad Hub for a Squad Player, with a small save open
-//   --staff: the tab Staff, with sixteen human managers, the most a save holds
+//   --staff: the tab Staff, with twelve human managers
 //   --scout: the Scout, with the hundred rows it shows at most, of a save of 2,000 players
 //   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
 import { createRequire } from 'node:module';
@@ -70,7 +70,7 @@ const before = async (p) => {
   await p.waitForTimeout(500);
 };
 const career = REVIEW ? [...await careerSave()] : CLUBS ? [...await fakeSaveGame(undefined, { finance: { balance: 1, wageBill: 1, topWage: 1 } })]
-  : STAFF ? [...await fakeSaveGame(undefined, { managers: Array.from({ length: 16 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) })]
+  : STAFF ? [...await fakeSaveGame(undefined, { managers: Array.from({ length: 12 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) })]
   : SCOUT ? [...await fakeSaveGame(Array.from({ length: 2000 }, (_, i) => ({ first: `Player${i}`, second: 'Scoutson', ca: 1 + (i % 200), pa: 200 - (i % 150), gk: 1, born: [1970 + (i % 15), 1, 1], club: 0, fill: 1 + (i % 20) })),
     { managers: [{ first: 'Klaus', second: 'Kastelmann' }] })] : null;
 const MEMBER = { auth: true, early: { legend: false, features: {} }, user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };

@@ -205,7 +205,9 @@ Checks: scout-check.mjs ("Managers:"/"Staff:" checks), savedit.test.js.
 | Search and job kept when the list is redrawn; cleared on tab switch | | editor.js:647-650, 779 |
 
 **Moved (step 6, `claude/angular-staff`):** the tab is `web/app/src/hub/hub-staff.ts`, `member.ts` and `more.ts` now; the Code column names the plain
-page before it. Every row is there; DUMP Small differences: Sign in on the locked line works here too; the row
+page before it. Every row is there: `test/screen-dump.mjs hub`, with some 35 steps in this tab, gave the same in 2494 of 2656 steps; the other 162 have one cause:
+a name typed in Preferences that is none of those offered stopped every later change of the form too ("pick a name from the list"), and
+now only that box is refused. Small differences: Sign in on the locked line works here too; the row
 chosen stays marked and gets its dot at once; the cursor stays in the form after a change; a number over the most the save holds shows as
 it was cut (before, in Details and Contract, the text typed stayed); a nationality or squad status the lists do not have is no longer
 written as the first of the list when something else is changed.
