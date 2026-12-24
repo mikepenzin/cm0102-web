@@ -9,7 +9,7 @@
 **Run here,** on main's Staff (f3fdc9ef) and on this one after the other, with a real career of 37 MB:
 
 - 52 people of every job, each with all his tabs, and 26 lists by name, club and job: every text, value, limit, colour and mark is the same.
-- About 130 edits, typed by keys, on three people, the player's own manager among them: every number of the first tab, details, personality, contract, clauses, listings, grievances, and names with ë, ', a letter the game cannot show, too long, empty and with blanks. The saved file is the same byte for byte.
+- 109 edits, typed by keys, on three people, the player's own manager among them (two of the three have no contract): the numbers of the first tab, details, personality, contract, clauses, listings, grievances, and names with ë, ', a letter the game cannot show, too long, empty and with blanks. The saved file is the same byte for byte.
 - On the screen only what the author lists differs: a number over the most is shown as it was cut, a value's colour follows at once, and the changed one gets his dot.
 - A date typed key by key, slowly and at once, left by Tab and by a click on another person; a part of it deleted. A name in Preferences typed and not picked, picked, emptied. Red colours; Portuguese while a person is open. On a laptop, a phone and a 320 px phone: the same as on main but for C346. After Close nothing holds the save. No page error.
 - scout, editor, ownclub, i18n and app-size checks, oldbrowsers-check in the real Chrome 109 and Firefox 115, npm test (1730 pass, none fails): all ok.
