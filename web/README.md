@@ -870,11 +870,20 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   finish uploading it." It asks nothing and blocks nothing; "newer replaces older" is unchanged. A note goes when that
   version or a newer one reaches the cloud (an upload through the server or straight clears it; the list drops one the
   cloud has caught up with) and 14 days after it was left (`cloud.mjs` `NOTE_DAYS`). An account keeps `maxSaves * 4`
-  notes at most: one more is refused (507), and a list reads no more than that. A device's name is its kind and
+  notes at most: one more is refused (507), and a list reads no more than that. Under the warnings stands "This does not stop your
+  other saves from uploading": a note is only shown, the sync never reads it. A device's name is its kind and
   browser from the user agent ("iPhone (Safari)", `deviceName`); its id is kept in the browser's storage
   (`cm-device`), so a device never sees its own notes. Notes are left, and the warning shown, for every account with
   Cloud Saves: not early access (the owner's choice, 6 December 2026). Tests: `test/cloudnote.test.js` (two devices against the server), `cloud.test.js`
   (the notes on the server), cloud-check.mjs (the bar, Saved games).
+- The X of such a warning (a player's saves were gone from the phone, and nothing ended its notes; 24 December 2026) hides that one
+  note, of that save and device, on all devices of the account (`account.js` `hideNote`, `POST /api/saves/<name>?unsent=hide` with the
+  device and the time of the version shown). No save is touched. The store keeps the note as `{ name, device, saved, at, hidden }` for 90
+  days (`HIDDEN_DAYS`): the same version left again stays hidden, a newer one is told again, and a newer note than the one shown is not
+  hidden. It has no `deviceName`, so a page or a server from before this shows nothing for it (such a server forgets it after 14
+  days, or when the device leaves the note again there). A device that deletes a save in Saved games takes its own note of it away
+  (`deletedHere`, `?unsent=gone`), without a connection at its next sync (`unnote` in the sync's file); other devices' notes stay, they may
+  still have the save. All are POSTs: a server from before answers 400, where a DELETE would have deleted the save.
 - The tactics of the folder tactics go too (`tacticsync.js`, `/api/tactics`): the cloud keeps one record per account
   (at most 200 tactics, 1.5 KB each), and a sync at the start, after an upload or a delete in Saved games, and each
   minute when the folder changed merges it with the folder, per name the newest wins (a file's time, or the time it was

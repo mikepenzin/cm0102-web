@@ -728,6 +728,12 @@
   #saves-behind p { margin: 0.2em 0; color: var(--warn); }
   #saves-reload p { margin: 0.2em 0; color: var(--warn); }
   #saves-elsewhere p { margin: 0.2em 0; color: var(--warn); }
+  /* A note of another device's save, with its X (loader.js drawElsewhere). On a finger's screen a line is as high as the X's 44 px. */
+  #saves-elsewhere .note { display: flex; align-items: flex-start; gap: 8px; } #saves-elsewhere .note span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #saves-elsewhere .note-x { flex: none; width: 22px; height: 22px; margin: -2px 0; padding: 0; border: 0; background: none; color: var(--muted); }
+  #saves-elsewhere .note-x svg { width: 14px; height: 14px; }
+  #saves-elsewhere .note-rest { color: var(--muted); }
+  @media (pointer: coarse) { #saves-elsewhere .note { min-height: 44px; align-items: center; gap: 15px; padding-right: 11px; } }     /* the X's 44 px whole, inside the scroll box */
   #saves-open.low::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 2px; }
   /* A row's ⋯ menu (saves.js moreHtml): Edit in Squad Hub and Delete, last and in red. Fixed to its button. */
   .more { display: inline-flex; }

@@ -229,9 +229,37 @@ try {
     await a.isVisible('#cloud-status') && (await a.getAttribute('#cloud-status', 'title')) === awayText, await a.getAttribute('#cloud-status', 'title'));
   await a.click('#cloud-status');
   await a.waitForSelector('#saves[open]');
-  check('Saved games shows the same warning, asks nothing, and has no Early access badge', (await a.isVisible('#saves-elsewhere')) && (await a.textContent('#saves-elsewhere')).trim() === awayText
-    && !(await a.$('#saves-elsewhere button')) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
+  const lines = () => a.$$eval('#saves-elsewhere p', (l) => l.map((x) => x.textContent.trim()));
+  check('Saved games shows the same warning, says that other saves still upload, and has no Early access badge', (await a.isVisible('#saves-elsewhere'))
+    && JSON.stringify(await lines()) === JSON.stringify([awayText, 'This does not stop your other saves from uploading.']) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
   await shot(a, 'unsent-note');
+  // Its X: only an icon, which says what it does; it hides that one message for the account.
+  const second = 'Second 2001-09-04.sav', noteAgain = (n, saved) => a.evaluate(([name, at]) => fetch(`/api/saves/${encodeURIComponent(name)}?unsent`, { method: 'POST',
+    headers: { 'x-cm': '1', 'content-type': 'application/json' }, body: JSON.stringify({ device: 'otherphone-0123456789', deviceName: 'iPhone (Safari)', saved: at }) }).then((r) => r.status), [n, saved]);
+  await noteAgain(second, awaySaved);
+  await a.click('#saves-close');
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(69));
+  await waitFor('the second note', async () => (await lines()).length === 3, 20000);
+  await a.click('#saves-open');
+  const X = `#saves-elsewhere button[aria-label="Hide this message. ${second} on iPhone (Safari) stays as it is."]`;
+  check('each warning has an X, an icon with a name and a tooltip', (await a.$$('#saves-elsewhere [data-note-hide]')).length === 2 && (await a.innerText(X)) === '' && (await a.getAttribute(X, 'title')) === (await a.getAttribute(X, 'aria-label')));
+  await shot(a, 'unsent-notes');
+  await a.route(/unsent=hide/, (r) => r.fulfill({ status: 503, body: '{}' }));
+  await a.click(X);
+  await a.waitForFunction(() => /The message was not hidden\. Try again\./.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
+  check('the server did not take it: a message says so, and the warning stays', /The message was not hidden\. Try again\./.test(await a.evaluate(() => document.body.innerText)) && (await lines()).length === 3 && await a.isEnabled(X));
+  await a.unroute(/unsent=hide/);
+  await a.click(X);
+  await waitFor('the warning hidden', async () => (await lines()).length === 2, 5000);
+  check('the X hides that one, at once, also from the bar; the focus stays in the window', (await lines())[0] === awayText && (await a.getAttribute('#cloud-status', 'title')) === awayText
+    && await a.evaluate(() => document.activeElement?.matches('#saves-elsewhere [data-note-hide]')), await lines());
+  await noteAgain(second, awaySaved);                                          // that device's page starts again
+  await a.click('#saves-close');
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(70));
+  await waitFor('the save up while a warning stands', () => cloudBytes('Nudge 2001-09-05.sav')?.equals(fakeSaveBytes(70)), 20000);
+  await a.waitForTimeout(1500);
+  check('left again for the same version: still hidden; a save of this device goes up meanwhile', (await lines()).length === 2, await lines());
+  await a.click('#saves-open');
   await a.click('#saves-close');
   // The other device's upload lands (that version, as its page would send it): the next sync's list has no note.
   await putFromElsewhere(away, fakeSaveBytes(67), awaySaved);
@@ -380,6 +408,33 @@ try {
   check('a tactic deleted here leaves the cloud, with the time of its removal',
     !cloudTactics()?.tactics?.some((t) => t.name === 'Cloud 4-4-2.tct') && cloudTactics()?.removed?.['Cloud 4-4-2.tct'] > 0, JSON.stringify(cloudTactics()));
   await b.tap('#saves-close');
+  // The X of the warnings about other devices' saves under a finger, on a small phone's width; then a save deleted here takes this
+  // device's own note of it away.
+  {
+    const post = (n, device) => b.evaluate(([name, dev]) => fetch(`/api/saves/${encodeURIComponent(name)}?unsent`, { method: 'POST', headers: { 'x-cm': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ device: dev ?? localStorage.getItem('cm-device'), deviceName: 'iPhone (Safari)', saved: Date.now() + 600000 }) }).then((r) => r.status), [n, device]);
+    const noteKeys = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('unsent/')).map((k) => Buffer.from(k.split('/').pop().split('.')[0], 'base64url').toString());
+    const xs = () => b.$$eval('#saves-elsewhere [data-note-hide]', (l) => l.length), mine = 'Only on this iPad.sav';
+    await post('Old phone 1.sav', 'oldphone-0123456789'); await post('Old phone 2.sav', 'oldphone-0123456789');
+    check('this device leaves a note of its own', await post(mine) === 204 && noteKeys().includes(mine), noteKeys().join(', '));
+    await b.evaluate(([n, bytes]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(bytes)), [mine, [...fakeSaveBytes(90)]]);
+    await waitFor('the two warnings', async () => (await xs()) === 2, 30000);
+    await b.setViewportSize({ width: 360, height: 740 });
+    await b.tap('#saves-open');
+    const finger = await b.$$eval('#saves-elsewhere [data-note-hide]', (l) => l.map((x) => { const r = x.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      return [[0, 0], [-21, 0], [21, 0], [0, -21], [0, 21]].every(([dx, dy]) => document.elementFromPoint(cx + dx, cy + dy) === x); }));
+    check('on a phone each X takes a finger over 44 px, and none lies on the other\'s', finger.length === 2 && finger.every(Boolean), finger);
+    check('and the window is no wider than the phone', await b.evaluate(() => document.getElementById('saves').scrollWidth <= document.getElementById('saves').clientWidth));
+    await shot(b, 'unsent-notes-phone');
+    await b.tap('#saves-elsewhere [data-note-hide="0"]');
+    await waitFor('one warning hidden', async () => (await xs()) === 1, 5000);
+    await b.tap('#saves-elsewhere [data-note-hide="0"]');
+    check('both hidden: nothing is left of the box, nor in the bar', await waitFor('the box gone', async () => !(await b.isVisible('#saves-elsewhere')), 5000).then(() => true, () => false) && (await b.getAttribute('#cloud-status', 'data-state')) !== 'elsewhere' || !(await b.isVisible('#cloud-status')));
+    await b.evaluate((n) => { const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes(n)); row.querySelector('button[data-delete="save"]').click(); }, mine);
+    check('a save deleted here takes this device\'s own note away', await waitFor('the note gone', () => !noteKeys().includes(mine), 20000).then(() => !noteKeys().includes(mine)), noteKeys().join(', '));
+    await b.tap('#saves-close');
+    await b.setViewportSize({ width: 1180, height: 820 });
+  }
   // Sign out: the saves stay, the cloud column goes.
   await b.tap('#account-open');
   await b.tap('#account-signout');

@@ -1203,7 +1203,7 @@ const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open 
 const newerText = (n) => (n.withdrawn
   ? t('{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.', { name: n.name, release: n.game })
   : t('{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.', { name: n.name, release: n.game }));
-let newerShown = [];                                 // the held saves drawn in Saved games, for their Download
+let newerShown = [], notesShown = [];                // the held saves drawn in Saved games, for their Download, and the notes, for their X
 function drawElsewhere() {
   const newer = cloud && !cloud.stopped ? cloud.newer() : [];
   const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
@@ -1211,11 +1211,30 @@ function drawElsewhere() {
   cloudBar.elsewhere = notes;
   drawCloudBar();
   box.hidden = !notes.length && !newer.length;
-  box.innerHTML = [...notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`), ...newer.map((n, i) => `<p data-newer>${esc(newerText(n))} <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`)].join('');
+  const hide = (n) => esc(t('Hide this message. {name} on {device} stays as it is.', { name: n.name, device: n.deviceName }));
+  box.innerHTML = [...notes.map((n, i) => `<p class="note"><span>${esc(elsewhereText(n))}</span><button type="button" class="note-x" data-note-hide="${i}" aria-label="${hide(n)}" title="${hide(n)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></p>`),
+    ...(notes.length ? [`<p class="note-rest">${esc(t('This does not stop your other saves from uploading.'))}</p>`] : []), ...newer.map((n, i) => `<p data-newer>${esc(newerText(n))} <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`)].join('');
   newerShown = newer;
+  notesShown = notes;
 }
 $('saves-open').addEventListener('click', () => { drawElsewhere(); drawBehind(); });
 $('saves-elsewhere').addEventListener('click', async (e) => {
+  const x = e.target.closest('[data-note-hide]'), note = x && notesShown[Number(x.dataset.noteHide)];
+  if (note) {
+    const at = Number(x.dataset.noteHide);
+    x.disabled = true;
+    try {
+      await cloud.hideNote(note);
+      log(`page: cloud saves: the message about ${note.name} on another device hidden`);
+      const left = document.querySelectorAll('#saves-elsewhere [data-note-hide]');
+      (left[Math.min(at, left.length - 1)] ?? $('saves-close')).focus({ focusVisible: false });
+    } catch (err) {
+      log(`page: cloud saves: the message about ${note.name} not hidden: ${err.message}`);
+      toast(t('The message was not hidden. Try again.'), { kind: 'bad' });
+      x.disabled = false;
+    }
+    return;
+  }
   const b = e.target.closest('[data-newer-download]');
   const n = b && newerShown[Number(b.dataset.newerDownload)];
   if (!n) return;

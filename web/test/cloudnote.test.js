@@ -142,3 +142,107 @@ test('a note the server did not take is sent again at the next hide or close; wh
     assert.equal(posts.length, 4, 'after the failure, the next event sends it again');
   } finally { globalThis.fetch = pageFetch; }
 });
+
+// The X of the warning (hideNote), and a save deleted on the device that left the note (deletedHere).
+const told = (d, of = '') => d.elsewhere().map((n) => `${n.name} ${n.device} ${n.saved}`).filter((x) => x.startsWith(of));
+const written = (name, seed, at) => { const FS = memFS(); FS.writeFile(`/user/${name}`, fakeSaveBytes(seed)); FS.utime(`/user/${name}`, at, at); return FS; };
+
+test('the X hides one note, for every device of the account: the same version stays hidden, a newer one is told again; no save is touched', async () => {
+  const T = 1765100000000, FS = written('Hide.sav', 70, T), PHONE = 'hidephone-0123456789', APP = 'hideapp-0123456789';
+  const phone = deviceOf(FS, PHONE, 'iPhone (Safari)'), app = deviceOf(written('Hide.sav', 71, T + 1000), APP, 'iPhone (Safari)');   // one phone, two devices
+  const laptop = deviceOf(memFS(), 'hidelaptop-0123456789', 'Windows (Chrome)'), tablet = deviceOf(memFS(), 'hidetablet-0123456789', 'iPad (Safari)');
+  await phone.leaveNotes(); await app.leaveNotes();
+  await laptop.run({ replace: true });
+  assert.deepEqual(told(laptop, 'Hide').sort(), [`Hide.sav ${APP} ${T + 1000}`, `Hide.sav ${PHONE} ${T}`]);
+  const kept = () => [...s3fake.objects.keys()].filter((k) => /^(saves|deleted)\//.test(k)).sort();
+  const before = kept();
+  await laptop.hideNote(laptop.elsewhere().find((n) => n.device === PHONE));
+  assert.deepEqual(told(laptop, 'Hide'), [`Hide.sav ${APP} ${T + 1000}`], 'at once, and only that one');
+  await laptop.run({ replace: true });
+  await tablet.run({ replace: true });
+  for (const d of [laptop, tablet]) assert.deepEqual(told(d, 'Hide'), [`Hide.sav ${APP} ${T + 1000}`]);
+  assert.deepEqual(kept(), before, 'no save goes, and none is marked deleted');
+  assert.ok(FS.files.has('/user/Hide.sav'));
+  // The phone's page starts again and leaves the same note.
+  await deviceOf(FS, PHONE, 'iPhone (Safari)').leaveNotes();
+  await laptop.run({ replace: true });
+  assert.deepEqual(told(laptop, 'Hide'), [`Hide.sav ${APP} ${T + 1000}`], 'the same version: still hidden');
+  FS.utime('/user/Hide.sav', T + 5000, T + 5000);
+  await deviceOf(FS, PHONE, 'iPhone (Safari)').leaveNotes();
+  await laptop.run({ replace: true });
+  assert.ok(told(laptop, 'Hide').includes(`Hide.sav ${PHONE} ${T + 5000}`), 'a newer version: told again');
+});
+
+test('the X of a list from before a newer note leaves the newer one', async () => {
+  const T = 1765200000000, FS = written('Race.sav', 72, T), phone = deviceOf(FS, 'racephone-0123456789', 'iPhone (Safari)');
+  const laptop = deviceOf(memFS(), 'racelaptop-0123456789', 'Windows (Chrome)');
+  await phone.leaveNotes();
+  await laptop.run({ replace: true });
+  const old = laptop.elsewhere().find((n) => n.name === 'Race.sav');
+  FS.utime('/user/Race.sav', T + 5000, T + 5000);
+  await phone.leaveNotes();
+  await laptop.hideNote(old);
+  await laptop.run({ replace: true });
+  assert.deepEqual(told(laptop, 'Race'), [`Race.sav racephone-0123456789 ${T + 5000}`]);
+});
+
+test('the X that the server did not take: an error, and the note stays', async () => {
+  const phone = deviceOf(written('Err.sav', 73, 1765300000000), 'errphone-0123456789', 'iPhone (Safari)'), laptop = deviceOf(memFS(), 'errlaptop-0123456789', 'Windows (Chrome)');
+  await phone.leaveNotes();
+  await laptop.run({ replace: true });
+  const n = laptop.elsewhere().find((x) => x.name === 'Err.sav'), real = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{"error":"a note names its device"}', { status: 400 });      // a server from before this change
+  try { await assert.rejects(laptop.hideNote(n)); } finally { globalThis.fetch = real; }
+  assert.ok(laptop.elsewhere().some((x) => x.name === 'Err.sav'));
+});
+
+test('a device that deletes a save takes its own note away, not another device\'s; without a connection, at its next sync', async () => {
+  const T = 1765400000000, FS = written('Del.sav', 74, T), phone = deviceOf(FS, 'delphone-0123456789', 'iPhone (Safari)');
+  const pad = deviceOf(written('Del.sav', 75, T), 'delpad-0123456789', 'iPad (Safari)'), laptop = deviceOf(memFS(), 'dellaptop-0123456789', 'Windows (Chrome)');
+  const del = () => told(laptop, 'Del');
+  await phone.leaveNotes(); await pad.leaveNotes();
+  FS.unlink('/user/Del.sav');                                    // Saved games' Delete, before the upload went
+  await phone.deletedHere('Del.sav');
+  await laptop.run({ replace: true });
+  assert.deepEqual(del(), [`Del.sav delpad-0123456789 ${T}`]);
+  // Made again and left again (the same time: an upload keeps the file's), then deleted without a connection.
+  FS.writeFile('/user/Del.sav', fakeSaveBytes(74)); FS.utime('/user/Del.sav', T, T);
+  await phone.leaveNotes();
+  await laptop.run({ replace: true });
+  assert.equal(del().length, 2, 'a note for the save made again');
+  const real = globalThis.fetch;
+  FS.unlink('/user/Del.sav');
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  try { await phone.deletedHere('Del.sav'); } finally { globalThis.fetch = real; }
+  await deviceOf(FS, 'delphone-0123456789', 'iPhone (Safari)').run({ replace: false });        // also after the page started again
+  await laptop.run({ replace: true });
+  assert.deepEqual(del(), [`Del.sav delpad-0123456789 ${T}`]);
+});
+
+test('a note still on its way when the save is deleted goes too', async () => {
+  const FS = written('Way.sav', 76, 1765500000000), phone = deviceOf(FS, 'wayphone-0123456789', 'iPhone (Safari)'), laptop = deviceOf(memFS(), 'waylaptop-0123456789', 'Windows (Chrome)');
+  const real = globalThis.fetch;
+  let go;
+  globalThis.fetch = (url, o) => (String(url).endsWith('?unsent') ? new Promise((ok) => { go = ok; }).then(() => real(url, o)) : real(url, o));
+  try {
+    const leaving = phone.leaveNotes();
+    FS.unlink('/user/Way.sav');
+    const gone = phone.deletedHere('Way.sav');
+    go();
+    await Promise.all([leaving, gone]);
+  } finally { globalThis.fetch = real; }
+  await laptop.run({ replace: true });
+  assert.deepEqual(told(laptop, 'Way'), []);
+});
+
+test('a note of another device holds nothing back: this device\'s own saves still go up', async () => {
+  await deviceOf(written('Held.sav', 77, 1765600000000), 'heldphone-0123456789', 'iPhone (Safari)').leaveNotes();
+  const FS = written('Mine.sav', 78, 1765600000000), laptop = deviceOf(FS, 'heldlaptop-0123456789', 'Windows (Chrome)');
+  await laptop.run({ replace: true });
+  assert.ok(laptop.elsewhere().some((n) => n.name === 'Held.sav'), 'the note stands');
+  FS.writeFile('/user/Later.sav', fakeSaveBytes(79));
+  await laptop.run({ replace: false });
+  assert.ok(laptop.elsewhere().some((n) => n.name === 'Held.sav'));
+  assert.equal(laptop.status('Mine.sav', { size: FS.stat('/user/Mine.sav').size, mtime: FS.stat('/user/Mine.sav').mtime }), 'cloud');
+  assert.ok(laptop.holds('Later.sav'));
+});
