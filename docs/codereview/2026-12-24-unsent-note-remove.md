@@ -1,0 +1,44 @@
+# Review: claude/unsent-note-remove @ 4fa0aa18
+
+24 December 2026 (UTC), by the second reviewer. Two commits on claude/nifty-mendel-llnd8p 9a9be878: an X that hides the message about another device's save, and a device's own note taken away when it deletes the save. The look of the lines (index.html, `drawElsewhere`) changes once more, so it is left for the next head, as the orchestrator asked.
+
+**Verdict: not yet.** One finding, C365. The rest of the store part is right.
+
+**Read:** the whole diff but the look: `writeNote`, `endNote`, `listNotes` (cloud.mjs), `sendNote`, `takeNotesBack`, `hideNote`, `deletedHere` (account.js), the delete in saves.js, the click in loader.js, the start of the game around `cloud.run`; the same functions on main.
+
+**Run here:** cloudnote.test.js (10) and cloud.test.js (44) pass; cloud-check: all ok (178). CI on this head is green. Own scenes:
+
+- main's server and page beside the new ones on one store: a note left on the live site is hidden on the preview, and the live page shows nothing for it; the new page against the live server: the X is refused with 400 and the save is not touched, and a note is not taken away there, also without harm; an upload ends the note, hidden or not.
+- The start of the game with a request held open: C365.
+
+**Not run:** Safari, a real iPhone, the real store, the X and a new note at the same moment on two servers.
+
+## C365: "Start without them" does nothing while a note's request hangs
+
+**Where:** web/account.js, `once()`: `await takeNotesBack();`, and `sendNote` in it, which has no signal.
+
+**What goes wrong:** a player deletes a save with a bad connection, so the note stays to be taken away (`state.unnote`). At the next start the sync gets the cloud's list, then waits for `?unsent=gone` before anything else. If that request stalls, the game's start waits with it. The button "Start without them" only aborts the sync's signal, and this request does not have it. The page stays at "Getting your cloud saves" until the browser gives the request up. The wait for `noting` in `takeNotesBack` has no end of its own either. In a running game the same wait holds the whole chain of syncs, so later saves do not go up meanwhile.
+
+**Seen:** in the page (cloud-check's servers, Chromium, service worker off, the deleted name given to the page as kept from the visit before): with the note's request held, 12 seconds after "Start without them" the box is still there and the engine is not up. With the list's request held in its place, the button starts the game, as before this branch. The same in `createCloudSync` alone: aborted after 1 second, the sync still waits after 6; without a note to take away it ends at 1.
+
+**Severity:** medium. It needs a delete that did not reach the server and then a stalled connection, but then the game cannot be started, and the button made for that does not help. No save is lost.
+
+**How sure:** sure, by the runs above.
+
+**Fix:** the sync need not wait for it: start `takeNotesBack()` without `await`, or give its request and its wait for `noting` the sync's signal and a time limit of a few seconds; what did not go stays in `state.unnote` for the next sync. A test: the list answered, `=gone` never, the signal aborted: `run()` ends.
+
+### Fix agent answer
+
+## Small points (no answer needed)
+
+- A hidden note counts among the account's `maxSaves * 4` notes for 90 days, where a note counted for 14. Only an account with very many deleted saves on several devices would come near it, and it then loses a warning, no save.
+- While the live site runs the older code, a device that leaves the same note again there brings the message back on both. The README says so.
+- The X is for every account with Cloud Saves at once, as the notes are. Whether it goes to Club Legends first is the owner's to say (CLAUDE.md, every new feature).
+
+## What can a player no longer see or do after it?
+
+The message that they hide, for that version of that save, and nothing else. In the case of C365: start the game without the cloud.
+
+## The old code beside the new
+
+Right, as run above: the older server answers 400 to both new requests, and the older page shows no hidden note.
