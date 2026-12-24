@@ -686,7 +686,8 @@ try {
     await p.waitForSelector('#editor-form [data-cf="first"]');
     check('Managers: opened again, the new name', (await mn('first')) === 'Jamie' && (await mn('second')) === 'Example');
     // The staff search follows the rename at once, the save not read again (owner's review, 8 December 2026).
-    const staffFound = async (text) => { await p.fill('#managers-search', text); return p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent)); };
+    // The list is drawn in the frame after the typing.
+    const staffFound = async (text) => { await p.fill('#managers-search', text); await p.evaluate(() => new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); })); return p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent)); };
     const byNew = await staffFound('jamie'), byOld = await staffFound('penzin'), other = await staffFound('kastelmann');
     check('Managers: the staff search finds the new name, not the old one; the other manager as he was',
       byNew.join() === 'Jamie Example' && byOld.length === 0 && other.join() === 'Klaus Kastelmann', JSON.stringify({ byNew, byOld, other }));

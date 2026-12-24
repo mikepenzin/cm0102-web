@@ -5,6 +5,7 @@
 // stays: web/test/README of the change, and web/README.md "Focus".
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/focus-check.mjs
 import { createRequire } from 'node:module';
+import { fakeSaveGame } from './fakes.mjs';
 import { startDemoSite } from './demo-site.mjs';
 
 const require = createRequire(import.meta.url);
@@ -94,6 +95,29 @@ try {
       const back = await focused(p);
       check(`${name}: closed, the keys are the game's again (the canvas has the focus)`, back.startsWith('canvas#canvas'), back);
     }
+    // Squad Hub by the keyboard: the button pressed goes with the start (or the file), and the dialog has the keys then, not the page
+    // behind it. A player opened from the list: his row keeps the focus, beside his form.
+    const bytes = [...await fakeSaveGame()];
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/Keys.sav', new Uint8Array(b)), bytes);
+    await p.locator('#editor-open').click();
+    await p.locator('#editor-home [data-open-save="Keys.sav"]').focus();
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#editor-results .ed-row');
+    check(`Squad Hub by the keyboard: a save opened by Enter: the dialog has the keys`, await focused(p) === 'the dialog #editor', await focused(p));
+    await p.keyboard.press('ArrowRight');
+    check(`… and the arrows go on to the next tab`, await p.getAttribute('#editor-tab-scout', 'aria-selected') === 'true');
+    await p.keyboard.press('ArrowLeft');
+    await p.locator('#editor-results .ed-row').first().focus();
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#editor-form [data-cf]');
+    const row = await focused(p), wide = await p.isVisible('#editor-results');
+    check(`Squad Hub by the keyboard: a player opened by Enter: the focus is not lost`, wide ? /ed-row|^button/.test(row) : row === 'the dialog #editor', row);
+    if (!wide) await p.locator('#editor-form .ed-back').click();
+    await p.locator('#editor-home-button').focus();
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#editor-home [data-open-save]');
+    check(`Squad Hub by the keyboard: back at its start by Enter: the dialog has the keys`, await focused(p) === 'the dialog #editor', await focused(p));
+    await p.keyboard.press('Escape');
     // The tour (Help, Show the tour): its card has the focus, no button of it, and its keys still work.
     await p.locator('#help-open').click();
     await p.waitForSelector('#help[open]');

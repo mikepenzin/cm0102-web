@@ -81,6 +81,12 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
   const fillClubs = () => { $('editor-club-names').innerHTML = hub.clubs ? hub.clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
   // ---- The home: what can be edited ----
 
+  // The button pressed is gone with what it was in: the dialog has the keys then (modal.js), not the page behind it.
+  function keepKeys() {
+    const at = document.activeElement;
+    if (dialog.open && (!at || at === document.body || !at.getClientRects().length)) dialog.focus({ preventScroll: true });
+  }
+
   function showHome() {
     onActivity(null);
     closeScreen();
@@ -93,6 +99,7 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     $('editor-home-button').hidden = true;            // the start itself: no way back to it
     $('editor-review').hidden = true;
     openScreen('hub-home', home);
+    keepKeys();
   }
 
   // ---- Opening ----
@@ -112,6 +119,7 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     for (const b of tabs.querySelectorAll('[data-pane]')) b.hidden = ['ownclub', 'ownplayer'].includes(b.dataset.pane) !== (kind === 'set') && b.dataset.pane !== 'players';
     tabs.hidden = false;
     setPane('players', false);
+    keepKeys();
   }
 
   async function openSave(file) {
