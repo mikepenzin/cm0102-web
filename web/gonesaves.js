@@ -10,7 +10,7 @@ const KEY = 'cm0102-saves-here';
 const isRow = (x) => x && typeof x.name === 'string';
 const rowOf = ({ name, size, mtime, cloud }) => ({ name, size, mtime: +mtime, cloud: Boolean(cloud) });
 
-// A save is { name, size, mtime, cloud }; cloud: the account's Cloud Saves had it.
+// A save is { name, size, mtime, cloud }; cloud: the account's Cloud Saves had it. One of gone() that the cloud gave back has back: true.
 export function createSavesNote({ storage } = {}) {
   let saves = [], gone = [], written = '';
   try {
@@ -34,10 +34,27 @@ export function createSavesNote({ storage } = {}) {
   };
   return {
     list: () => saves,
-    // The saves this browser keeps now.
-    note(now) { saves = now.map(rowOf); write(); },
-    // The start: the names in the storage. The browser deletes all of a site or nothing: gone only when none is there.
-    atStart: (names) => names.length === 0 && lose(saves),
+    // The saves this browser keeps now. cloud: null when this visit cannot say (signed out, no connection): as it was known of the same
+    // version. A save that is here again is gone no more (review C361); one that the cloud gave back is told so while it is here. True
+    // when gone() has changed.
+    note(now) {
+      const before = new Map(saves.map((x) => [x.name, x]));
+      saves = now.map((f) => {
+        const r = rowOf(f), was = before.get(f.name);
+        return f.cloud == null && was?.size === r.size && was.mtime === r.mtime ? { ...r, cloud: was.cloud } : r;
+      });
+      const here = new Map(saves.map((x) => [x.name, x])), was = gone;
+      gone = gone.filter((x) => (x.back ? here.has(x.name) : !here.has(x.name) || (x.cloud && here.get(x.name).cloud)))
+        .map((x) => (!x.back && here.has(x.name) ? { ...x, back: true } : x));
+      write();
+      return gone.length !== was.length || gone.some((x, i) => x !== was[i]);
+    },
+    // The start: the names in the storage. The browser deletes all of a site or nothing: gone only when none is there. What is there
+    // again, or was already told as back, is gone no more.
+    atStart(names) {
+      gone = gone.filter((x) => !x.back && !names.includes(x.name));
+      return lose(names.length ? [] : saves);
+    },
     // The storage lost these while the page was open.
     lost: (names) => lose(saves.filter((x) => names.includes(x.name))),
     gone: () => gone,
@@ -47,11 +64,11 @@ export function createSavesNote({ storage } = {}) {
 }
 
 // What the browser's storage has before the game runs: { names }; { full: true } when the disk is too full for the browser to
-// open it (the saves are most likely still in it); null when it does not say. Makes nothing that is not there.
-export function storageNow({ idb = globalThis.indexedDB, saves = savesInStorage, ms = 3000 } = {}) {
+// open it (the saves are most likely still in it); null when it does not say, or one of its databases does not open. Makes nothing that is not there.
+export function storageNow({ idb = globalThis.indexedDB, saves = (from) => savesInStorage(from, { whole: true }), ms = 3000 } = {}) {
   return new Promise((ok) => {
     setTimeout(() => ok(null), ms);
-    const read = () => Promise.resolve(saves(idb)).then((l) => ok({ names: l.map((x) => x.name) })).catch(() => ok(null));
+    const read = () => Promise.resolve(saves(idb)).then((l) => ok({ names: l.map((x) => x.name) })).catch((e) => ok(whyNot(e) === 'full' ? { full: true } : null));
     try {
       const r = idb.open('cm0102-vault');
       r.onupgradeneeded = () => r.transaction.abort();
@@ -69,13 +86,12 @@ export function storageNow({ idb = globalThis.indexedDB, saves = savesInStorage,
 export const DELETED = { key: "Your browser deleted this site's saves, probably because the disk was almost full." };
 export const DISK_FULL = { key: "The disk is full, so the browser cannot open its storage: saves kept in this browser cannot be read now. Free some room on the disk, then load the page again." };
 
-// '' when none is missing. here: the names of the saves that this browser has again (one that the cloud did not have: the player's own
-// copy, or a new one; nothing to tell). cloud: this account has Cloud Saves now. plays: a game runs.
-export function goneHtml({ gone, here, cloud, plays, t, esc }) {
-  const back = gone.filter((x) => x.cloud && here.includes(x.name)), away = gone.filter((x) => !here.includes(x.name));
+// '' when none is missing. gone: createSavesNote's. cloud: this account has Cloud Saves now. plays: a game runs.
+export function goneHtml({ gone, cloud, plays, t, esc }) {
+  const back = gone.filter((x) => x.back), away = gone.filter((x) => !x.back);
   const names = (l) => l.map((x) => x.name).join(', ');
   const inCloud = away.filter((x) => x.cloud), lost = away.filter((x) => !x.cloud);
-  return !back.length && !away.length ? '' : `<p><b>${esc(t(DELETED.key))}</b></p><div class="notkept-list">${[
+  return !gone.length ? '' : `<p><b>${esc(t(DELETED.key))}</b></p><div class="notkept-list">${[
     inCloud.length ? (cloud ? t('Still in your cloud, coming back: {names}', { names: names(inCloud) }) : t('In your cloud, see Account: {names}', { names: names(inCloud) })) : '',
     back.length ? t('Back from your cloud: {names}', { names: names(back) }) : '',
     lost.length ? t('Gone from this browser: {names}', { names: names(lost) }) : '',

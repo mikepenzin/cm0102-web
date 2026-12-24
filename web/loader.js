@@ -1905,13 +1905,16 @@ const savesHere = () => (window.Module?.FS ? listSaves(window.Module.FS).saves.f
 // Only from a folder that was read whole: an empty one that was not says nothing about the storage.
 function noteSaves() {
   if (!noting || handedOver || !folderWhole()) return;
-  savesNote.note([...savesHere().filter((f) => (vault?.active ? vault.stores(f.path) || vault.hasOlder(f.path) : folderHas.has(f.name)))
-    .map((f) => ({ ...f, cloud: Boolean(cloud && !cloud.stopped && cloud.status(f.name, f) === 'cloud') })),
+  const told = savesNote.note([...savesHere().filter((f) => (vault?.active ? vault.stores(f.path) || vault.hasOlder(f.path) : folderHas.has(f.name)))
+    .map((f) => ({ ...f, cloud: cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null })),
   ...[...unreadableSaves()].map(([name, f]) => ({ name, ...f }))]);
+  if (told) drawNotKept();
 }
-function savesLost(paths) {
-  const names = paths.map((p) => /^\/user\/([^/]+\.sav)$/i.exec(p)?.[1]).filter(Boolean);
-  log(`page: the browser deleted the storage of this site while the page was open: ${paths.length} files, ${names.length} of them saves`);
+// held: still in memory, so not gone: the keeper says it when they cannot be stored again.
+function savesLost(paths, held = []) {
+  const saves = (l) => l.map((p) => /^\/user\/([^/]+\.sav)$/i.exec(p)?.[1]).filter(Boolean), names = saves(paths);
+  keeper.lost(saves(held));
+  log(`page: the browser deleted the storage of this site while the page was open: ${paths.length} files, ${names.length} of them saves; ${held.length} more are still in memory`);
   if (savesNote.lost(names)) drawNotKept();
 }
 // Before the start box: the browser deletes the game's files too, and the page took such a player for a new one.
@@ -1924,13 +1927,13 @@ async function lookForSaves() {
 }
 // The folder is read, before the cloud's saves come: a storage that did not say before (or opens now, or no more).
 function folderSays(err) {
-  const was = diskFull;
+  const was = diskFull, told = savesNote.gone().length;
   diskFull = err ? whyNot(err) === 'full' : diskFull && !folderWhole();
   const gone = !looked && folderWhole() && savesNote.atStart([...savesHere().map((f) => f.name), ...unreadableSaves().keys()]);
-  if (gone || diskFull !== was) drawNotKept();
+  if (gone || diskFull !== was || savesNote.gone().length !== told) drawNotKept();
 }
 const goneCard = () => {
-  const gone = goneHtml({ gone: savesNote.gone(), here: savesHere().map((f) => f.name), cloud: Boolean(account.me?.user?.cloud), plays: Boolean(running && window.Module?._rt_web_in_game?.()), t, esc });
+  const gone = goneHtml({ gone: savesNote.gone(), cloud: Boolean(account.me?.user?.cloud), plays: Boolean(running && window.Module?._rt_web_in_game?.()), t, esc });
   if (gone) {
     return `${gone}${
       storagePromise.kept() || !decidesByUse() ? '' : `<p class="small">${esc(keepTip(t))}</p>`}<div class="row"><button data-gone-close>${esc(t('Close'))}</button></div>`;

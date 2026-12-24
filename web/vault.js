@@ -173,7 +173,8 @@ export function asyncifyImport(A, fn, failed) {
   };
 }
 
-// onLost(paths): the browser's storage no longer has these files, though the page removed none of them (gonesaves.js).
+// onLost(paths, held): the browser's storage no longer has these files, though the page removed none of them (gonesaves.js). held: those
+// still in memory; the round stores them again, where there is room.
 // log(text): the engine log. idb: indexedDB (a test can pass another). saving(): engineSaves.
 export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, onLost = () => {}, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
@@ -801,16 +802,17 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       for (const node of [...managed]) if (!alive(node)) managed.delete(node);
       await moveRenamed();
       const wanted = new Set([...managed].map((n) => n.vaultKey));
-      const there = new Set(await keys()), lostNow = [];
+      const there = new Set(await keys()), lostNow = [], held = [];
       for (const node of managed) {
         if (there.has(node.vaultKey)) lost.delete(node);
-        else if (node.vault === 'in') node.vault = undefined;           // its bytes are still in memory: stored again below
+        else if (node.vault === 'in') { node.vault = undefined; held.push(node.vaultKey); }      // its bytes are still in memory: stored again below
         else if (isAway(node) && !lost.has(node)) { lost.add(node); lostNow.push(node.vaultKey); }
       }
-      if (lostNow.length) onLost(lostNow);
+      for (const k of [...mine]) if (!there.has(k)) mine.delete(k);          // no version before is there either (hasOlder)
+      if (lostNow.length || held.length) onLost(lostNow, held);
       for (const k of [...mine]) {
         if (wanted.has(k) || !unwanted(k)) continue;
-        if (there.has(k)) { await del(k); removed++; }
+        await del(k); removed++;
         mine.delete(k);
       }
       for (const p of [...deleted]) if (!mine.has(p) || lookup(p)) deleted.delete(p);
@@ -972,18 +974,19 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 // The saves this browser keeps, read before the game runs (the year story's invite and its story, yearcard.js): the
 // vault's records of saves (*.sav at the top of the user folder), then those an older engine's IDBFS keeps. [{ name,
 // blob() }], read only: nothing is written, and a storage that is not there yet is not made (its creation is aborted).
-export async function savesInStorage(idb = globalThis.indexedDB) {
+export async function savesInStorage(idb = globalThis.indexedDB, { whole = false } = {}) {
   if (!idb) return [];
   const names = typeof idb.databases === 'function' ? await idb.databases().then((l) => l.map((d) => d.name), () => null) : null;
   const SAVE = /^\/user\/([^/]+\.sav)$/i;
   const out = [], seen = new Set();
+  let shut = null;                                               // why one of them did not open
   const openAs = (name) => new Promise((ok) => {
     let r;
-    try { r = idb.open(name); } catch { ok(null); return; }
+    try { r = idb.open(name); } catch (e) { shut = e; ok(null); return; }
     r.onupgradeneeded = () => r.transaction.abort();               // not there: make nothing
     r.onsuccess = () => ok(r.result);
-    r.onerror = () => ok(null);
-    r.onblocked = () => ok(null);
+    r.onerror = () => { if (r.error?.name !== 'AbortError') shut = r.error ?? new Error('the storage did not open'); ok(null); };
+    r.onblocked = () => { shut = new Error('the storage is blocked'); ok(null); };
   });
   for (const [db, store, blobOf] of [
     [VAULT_DB, STORE, (rec, get) => (rec?.blob ? rec.blob : rec?.partsId
@@ -1012,5 +1015,6 @@ export async function savesInStorage(idb = globalThis.indexedDB) {
       }
     } finally { d.close(); }
   }
+  if (whole && shut) throw shut;
   return out;
 }

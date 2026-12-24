@@ -42,6 +42,8 @@ export function createKeeper({ saves, stored, older = () => false, inCloud = () 
     start() { for (const f of saves()) kept.set(f.name, version(f)); on = true; },
     // The cloud sync wrote saves into the folder: they are no saves of the game, and come back from the cloud.
     fromCloud() { for (const f of unkept()) if (!failed.has(f.name) && inCloud(f)) kept.set(f.name, version(f)); },
+    // The browser deleted these from its storage, and they are still in memory: only in this tab until a write has them again (review C363).
+    lost(names) { for (const n of names) kept.delete(n); },
     // After a write ended (error: null), or failed. true: a save is not in the storage, and list() names it.
     wrote(error = null) {
       if (!on) return false;

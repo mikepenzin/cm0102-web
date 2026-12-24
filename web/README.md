@@ -395,8 +395,10 @@ copy to make in the browser: it goes too.
   (`cm0102-saves-here`). It never leaves the browser: not in the log, a report, the statistics or a move to another address.
   At the start, before the start box (the game's files go too, so the page took such a player for a new one), `storageNow`
   asks the storage which saves it has. None, and the list has some: the card says that the browser deleted them, which
-  the cloud still has, which are gone, and how to keep the next ones, until the player closes it. In the open page the vault's round sees that its records are
-  gone (`onLost`): the card comes at once and says to save in the game now; a file still in memory is stored again.
+  the cloud still has, which are gone, and how to keep the next ones, until the player closes it or the save is here again (C361). One
+  database that does not open is no answer, not an empty one (C362). In the open page the vault's round sees that its records are
+  gone (`onLost`): the card comes at once and says to save in the game now. A file still in memory is stored again; where that fails it is
+  only in this tab, so it gets the card with the download (C363).
 - *A full disk.* With no room at all Chromium does not open the storage, though the saves may well be there. The card and Saved games then
   say so, instead of an empty list, and the list stays as it is.
 

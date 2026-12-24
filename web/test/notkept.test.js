@@ -165,6 +165,21 @@ test('keepAsk: a browser that asks the player is not asked again by itself; one 
   await bad.start();
   assert.equal(await bad.again(), false);
 });
+test('the browser deleted the record of a save that is still in memory: only in this tab until it is stored again (review C363)', () => {
+  let there = true;
+  const f = { name: 'C.sav', path: '/user/C.sav', size: 5, mtime: 1000 };
+  const k = createKeeper({ saves: () => [f], stored: () => there });
+  k.start();
+  assert.deepEqual(k.atRisk(), []);
+  there = false;
+  k.lost(['C.sav']);
+  assert.deepEqual(k.atRisk().map((x) => x.name), ['C.sav']);
+  k.wrote(new DOMException('no room', 'QuotaExceededError'));
+  assert.deepEqual(k.list().map((x) => [x.name, x.why]), [['C.sav', 'full']]);
+  there = true;
+  k.wrote();
+  assert.deepEqual([k.list(), k.atRisk()], [[], []]);
+});
 test('keepAsk: the start does not wait for an answer that never comes', async () => {
   assert.equal(await promise({ answer: 'never' }).ask.start(), 'unknown');
   assert.equal(await keepAsk({ asks: true, ms: 20, storage: { persisted: () => new Promise(() => {}) } }).start(), 'unknown');

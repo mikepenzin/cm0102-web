@@ -67,6 +67,9 @@ try {
     await shot(p, 'gone-start');
     await start(p);
     await p.waitForTimeout(3000);
+    await noted(p, [GAME]);
+    const told = await p.innerText(CARD);
+    check('the game made its save again: the card names only the other (review C361)', !told.includes(GAME) && /Gone from this browser: My Career\.sav/.test(told), told);
     await p.evaluate(() => window.Module.FS.writeFile('/user/Second.sav', new Uint8Array(70000).fill(8)));
     await noted(p, [GAME, 'Second.sav']);
     check('the card stays until the player closes it', await p.locator(CARD).isVisible());
@@ -108,6 +111,13 @@ try {
     const now = await card(p);
     check('deleted while a game runs: the card at once, with what to do now', now?.includes(`Gone from this browser: ${GAME}`) && /save it now in the game, then download the save/.test(now), now);
     await shot(p, 'gone-ingame');
+    await p.evaluate((g) => { window.__vault.isLost = () => false; window.Module.FS.writeFile(`/user/${g}`, new Uint8Array(80000).fill(9)); }, GAME);
+    check('the player saves it again in the game: the card goes by itself (review C361)', await p.waitForSelector(CARD, { state: 'hidden', timeout: 20000 }).then(() => true, () => false), await p.innerText(CARD));
+    check('and the list names it as here, not as gone', /Harbour/.test(await list(p)) && !/gone/.test(await list(p)), await list(p));
+    // Deleted while it is still in memory, and the vault cannot store it again.
+    await p.evaluate((g) => { window.__vault.persist = async () => { throw new DOMException('no room', 'QuotaExceededError'); }; window.__vault.stores = () => false; window.__vault.active = true; window.__onLost([], [`/user/${g}`]); }, GAME);
+    const held = await card(p, 20000);
+    check('one still in memory that cannot be stored again: the card offers its download (review C363)', /NOT saved in this browser/.test(held ?? '') && held.includes(GAME) && !/Gone from/.test(held), held);
     await ctx.close();
   }
   // 3. A disk so full that Chromium does not open the storage: not an empty list.
