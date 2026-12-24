@@ -30,7 +30,6 @@
 2019	idle	oceania_nations (OFC Nations Cup), row int-continental-208: the game waits for 2024, the table holds it
 2019	name	new_concacaf_gold_cup (2019 CONCACAF Gold Cup), row int-continental-203: game '2019 CONCACAF Gold Cup', table 'CONCACAF Gold Cup'
 2019	name	new_concacaf_nations_league (2019-20 CONCACAF Nations League qualifying), row int-continental-204: game '2019-20 CONCACAF Nations League qualifying', table '2019-20 CONCACAF Nations League'
-2019	name	new_suruga_bank (J.League YBC Levain Cup / CONMEBOL Sudamericana Ch), row club-world-531: game 'J.League YBC Levain Cup / CONMEBOL Sudamericana Ch', table 'J.League YBC Levain Cup / CONMEBOL Sudamericana Championship Final'
 2019	name	new_uefa_nations_league (2018-19 UEFA Nations League), row int-continental-201: game '2018-19 UEFA Nations League', table 'UEFA Nations League'
 2019	no_row	friendly (Friendly): no table row
 2019	no_row	record_utils ('B' International): no table row

@@ -58,7 +58,6 @@
 2021	idle	olympics (Football at the Summer Olympics), row int-world-251: the game waits for 2024, the table holds it
 2021	meetings	ire_first (League of Ireland First Division), row wal-nir-irl-517: game 3, table 4
 2021	meetings	sco_prm (Scottish Premiership), row sco-162: game 3/4, table 3
-2021	name	new_uefa_nations_league (2020-21 Finals; 2022-23 UEFA Nations League (start), row int-continental-223: game '2020-21 Finals; 2022-23 UEFA Nations League (start', table '2020-21 Finals; 2022-23 UEFA Nations League (start)'
 2021	no_row	friendly (Friendly): no table row
 2021	no_row	record_utils ('B' International): no table row
 2021	no_row	record_utils (Reserve): no table row
@@ -125,7 +124,7 @@
 2022	clubs	new_concacaf_gold_cup (2021 CONCACAF Gold Cup), row int-continental-236: game 0/4, table 16 (16)
 2022	clubs	new_concacaf_nations_league (2022-23 CONCACAF Nations League), row int-continental-237: game 2, table 41 (41)
 2022	clubs	new_conference_league (UEFA Europa Conference League), row uefa-174: game 155/181, table 177 (177 (134 entered + 43 from the Champions League and Europa League); 32 in the gr)
-2022	clubs	new_uefa_nations_league (2020-21 Finals; 2022-23 UEFA Nations League (start), row int-continental-234: game 4, table 55 (55 entered, 54 played)
+2022	clubs	new_uefa_nations_league (UEFA Nations League), row int-continental-234: game 4, table 55 (55 entered, 54 played)
 2022	clubs	pol_first (Ekstraklasa), row gre-pol-cro-211: game 8, table 18 (18)
 2022	clubs	por_cup (Taça de Portugal), row por-195: game 164, table 152 (152)
 2022	clubs	por_second_b (Liga 3), row por-193: game 12, table 24 (24 (2 series of 12))
@@ -155,7 +154,7 @@
 2022	meetings	sco_prm (Scottish Premiership), row sco-170: game 3/4, table 3
 2022	name	new_concacaf_gold_cup (2021 CONCACAF Gold Cup), row int-continental-236: game '2021 CONCACAF Gold Cup', table '2023 CONCACAF Gold Cup'
 2022	name	new_finalissima (2022 Finalissima), row int-continental-235: game '2022 Finalissima', table 'Finalissima'
-2022	name	new_uefa_nations_league (2020-21 Finals; 2022-23 UEFA Nations League (start), row int-continental-234: game '2020-21 Finals; 2022-23 UEFA Nations League (start', table '2022-23 UEFA Nations League'
+2022	name	new_uefa_nations_league (UEFA Nations League), row int-continental-234: game 'UEFA Nations League', table '2022-23 UEFA Nations League'
 2022	name	rus_first (Football National League), row rus-tur-49: game 'Football National League', table 'Russian First League'
 2022	name	spa_second_b (Primera División RFEF), row spa-172: game 'Primera División RFEF', table 'Primera Federación'
 2022	no_row	friendly (Friendly): no table row

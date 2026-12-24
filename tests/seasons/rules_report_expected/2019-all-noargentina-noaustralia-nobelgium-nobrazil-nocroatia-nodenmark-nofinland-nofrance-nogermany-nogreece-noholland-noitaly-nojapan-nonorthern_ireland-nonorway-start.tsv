@@ -5,7 +5,7 @@
 2019	bench	eng_cc_cup (EFL Cup), row eng-407: game 5, table 7 (7)
 2019	bench	eng_fa_cup (FA Cup), row eng-406: game 5, table 9 (9)
 2019	bench	eur_super_cup (UEFA Super Cup), row uefa-152: game 9, table 12 (12)
-2019	bench	new_suruga_bank (J.League YBC Levain Cup / CONMEBOL Sudamericana Ch), row club-world-531: game 7, table 9 (9)
+2019	bench	new_suruga_bank (J.League Cup / Copa Sudamericana Championship), row club-world-531: game 7, table 9 (9)
 2019	bench	rus_first (Football National League), row rus-tur-46: game 9, table 12 (12)
 2019	bench	sco_fa_cup (Scottish Cup), row sco-150: game 5, table 7 (up to 7)
 2019	bench	tur_first (Süper Lig), row rus-tur-181: game 9, table 10 (10 (21-man matchday list from 2017–18))
@@ -42,7 +42,6 @@
 2019	down	wel_first (Cymru Premier), row wal-nir-irl-454: game 0 (+0 play-off places), table 2 (2 (pos 11,12))
 2019	idle	oceania_nations (OFC Nations Cup), row int-continental-208: the game waits for 2024, the table holds it
 2019	meetings	kor_league (K League 1), row aus-jap-kor-343: game 3, table 2
-2019	name	new_suruga_bank (J.League YBC Levain Cup / CONMEBOL Sudamericana Ch), row club-world-531: game 'J.League YBC Levain Cup / CONMEBOL Sudamericana Ch', table 'J.League YBC Levain Cup / CONMEBOL Sudamericana Championship Final'
 2019	no_row	friendly (Friendly): no table row
 2019	no_row	record_utils ('B' International): no table row
 2019	no_row	record_utils (Reserve): no table row
@@ -78,7 +77,7 @@
 2019	subs_used	con_champ (CONCACAF Champions League), row club-world-351: game 3, table 5 (5, a sixth in extra time)
 2019	subs_used	eng_fa_cup (FA Cup), row eng-406: game 3, table 5 (5 (+1 in extra time))
 2019	subs_used	euro_champ (UEFA European Championship), row int-continental-199: game 3, table 5 (5 (a sixth in extra time), three stoppages)
-2019	subs_used	new_suruga_bank (J.League YBC Levain Cup / CONMEBOL Sudamericana Ch), row club-world-531: game 3, table 6 (6)
+2019	subs_used	new_suruga_bank (J.League Cup / Copa Sudamericana Championship), row club-world-531: game 3, table 6 (6)
 2019	subs_used	swe_cup (Svenska Cupen), row den-swe-275: game 3, table 5 (5)
 2019	subs_used	usa_mls (Major League Soccer), row arg-usa-235: game 3, table 5 (5 (sixth in extra time); three stoppages)
 2019	up	tur_second_b (TFF 2. Lig), row rus-tur-235: game 0 (+2 play-off places), table 3 (3)
