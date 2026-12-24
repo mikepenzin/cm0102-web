@@ -247,16 +247,16 @@
   .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
     animation: spin .8s linear infinite; will-change: transform; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  #busy.rest .spin { animation-play-state: paused; }   /* nothing happens: the sign rests (ui.js mountBusy) */
-
-  /* A screen on its way (appscreens.js): the page's ring in the middle of its place, after 300 ms only, as <cm-loading> in the
-     screens. Where a line says what is on its way (data-opening), the line is the sign, and stays until the screen is there. */
-  [data-app][aria-busy] { position: relative; }
-  [data-app][aria-busy]:empty { min-height: 72px; }
-  [data-app][aria-busy]:not([data-opening])::after { content: ''; position: absolute; top: calc(50% - 7px); left: calc(50% - 7px); width: 14px; height: 14px;
-    border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); pointer-events: none; animation: spin .8s linear infinite, late .15s .3s backwards; }
-  [data-app][data-opening]::before { content: attr(data-opening); font-size: 13px; color: var(--muted); animation: late .15s .3s backwards; }
+  /* What is on its way (the owner, 24 December 2026: the loading is not to be seen): the ring in the middle of its place, with words
+     where there is something to say, and nothing at all for the first 300 ms. In the page by ui.js waitingHtml, in the Angular screens by
+     app/src/loading.ts, and by itself in the empty place of a screen whose files are coming (appscreens.js). */
+  .cm-wait, [data-coming]:empty:not([hidden]) { display: grid; place-items: center; align-content: center; gap: 10px; margin: 0; padding: 24px 0; text-align: center; }
+  .cm-wait.over { position: absolute; inset: 0; padding: 0; pointer-events: none; }
+  .cm-wait, .late { animation: late .15s .3s backwards; }
+  [data-coming]:empty::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
+    animation: spin .8s linear infinite, late .15s .3s backwards; }
   @keyframes late { from { opacity: 0; } }
+  #busy.rest .spin { animation-play-state: paused; }   /* nothing happens: the sign rests (ui.js mountBusy) */
 
   #toasts { position: absolute; left: 0; right: 0; bottom: calc(14px + var(--covered, 0px)); z-index: 4; display: flex; flex-direction: column;
     align-items: center; gap: 6px; pointer-events: none; padding: 0 12px; }
@@ -1127,8 +1127,8 @@
   /* No player picked yet: say what the pane is for, not an empty half of the dialog. */
   .ed-form:empty { display: grid; place-items: center; }
   /* Nobody chosen (editor.js). Nothing is said beside a tab that has no list to choose from: Staff and Clubs without Membership. */
-  .ed-body:not(:has(.ed-list > :not([hidden]) :is(input[type=search], #scout-filters))) .ed-form:empty::before { display: none; }
-  .ed-form:empty::before { content: attr(data-empty); color: var(--muted); padding: 24px; text-align: center; }
+  .ed-body:not(:has(.ed-list > :not([hidden]) :is(input[type=search], #scout-filters))) .ed-form:empty:not([data-coming])::before { display: none; }
+  .ed-form:empty:not([data-coming])::before { content: attr(data-empty); color: var(--muted); padding: 24px; text-align: center; }
   #editor-home h4 { margin: 12px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .ed-files { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
   .ed-file { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r); }
@@ -1274,7 +1274,7 @@
     .ping:not(.hold) { opacity: 0; }
     button:active:not(:disabled) { transform: none; }
     .spin { animation-duration: 1.6s; }
-    [data-app][aria-busy]:not([data-opening])::after { animation-duration: 1.6s, .15s; }
+    [data-coming]:empty::before { animation-duration: 1.6s, .15s; }
   }
 </style>
 </head>

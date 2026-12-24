@@ -1,6 +1,9 @@
 // Small parts of the page around the game (web/README.md, "The page"): messages, the sign that the game is busy, the
 // question before the page is left, and the screen kept awake.
 
+// The line for something that is on its way (index.html, .cm-wait): the ring and the words, after 300 ms. text: already escaped.
+export const waitingHtml = (text = '') => `<p class="small cm-wait" role="status"><i class="spin"></i>${text}</p>`;
+
 // A short message at the bottom of the game, one at a time: a message that comes while another shows waits for it, and
 // each shows for its own time (an error 8-12 s); none is dropped unseen. The same text again only moves its time on.
 const waiting = [];

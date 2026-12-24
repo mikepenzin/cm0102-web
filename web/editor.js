@@ -10,6 +10,7 @@
 import { openModal } from './modal.js';
 import { afterPress } from './hub.js';
 import { onLanguage, t, tn } from './i18n.js';
+import { waitingHtml } from './ui.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 
 const $ = (id) => document.getElementById(id);
@@ -144,7 +145,8 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     openModal(dialog);
     screens?.ahead('hub-players');                    // while the file is read
     showEditing(file);
-    if (await shown(opened, opening(t('Opening the saved game…')))) screens?.ahead('hub-player', 'hub-scout', 'hub-staff', 'hub-clubs', 'hub-planner-tab');
+    opening(t('Opening the saved game…'));
+    if (await shown(opened)) screens?.ahead('hub-player', 'hub-scout', 'hub-staff', 'hub-clubs', 'hub-planner-tab');
   }
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await hub.playersOf(n) })) return;
@@ -152,23 +154,16 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     openModal(dialog);
     screens?.ahead('hub-players');
     showEditing(n);
-    if (await shown(opened, opening(t('Opening the data set…')))) screens?.ahead('hub-player', 'hub-ownclub', 'hub-ownplayer');
+    opening(t('Opening the data set…'));
+    if (await shown(opened)) screens?.ahead('hub-player', 'hub-ownclub', 'hub-ownplayer');
   }
-  // Said where the players will be, until they are there (index.html, data-opening). It gives back the call that takes it away, which
-  // leaves a later file's line alone.
-  let openings = 0;
-  function opening(line) {
-    const at = panelOf('players'), mine = ++openings;
-    at.replaceChildren();
-    at.dataset.opening = line;
-    return () => { if (mine === openings) delete at.dataset.opening; };
-  }
+  // Said where the players will be.
+  function opening(line) { panelOf('players').innerHTML = line && waitingHtml(esc(line)); }
   // The file is read: the tab chosen, which may be another one by now. Not read: hub.js has said why.
-  async function shown(opened, there) {
+  async function shown(opened) {
     const ok = await opened;
     if (ok === null) return false;                    // another file is on its way
-    if (ok) { fillClubs(); await setPane(pane); }
-    there();
+    if (ok) { fillClubs(); setPane(pane); } else opening('');
     return ok;
   }
 
@@ -220,7 +215,7 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     for (const b of tabs.querySelectorAll('[data-pane]')) panelOf(b.dataset.pane).hidden = b.dataset.pane !== pane;
     body.classList.toggle('wide', buttonOf(pane).dataset.beside === undefined);   // a tab has the whole width, or a panel beside its list
     if (!show || !hub.model) return;
-    return openScreen(buttonOf(pane).dataset.screen, panelOf(pane));      // kept once it is drawn, or has failed
+    openScreen(buttonOf(pane).dataset.screen, panelOf(pane));
   }
 
   // ---- Saving (hub.js) ----

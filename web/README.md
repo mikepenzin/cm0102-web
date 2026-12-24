@@ -2011,7 +2011,7 @@ Angular is fetched before the game runs.
   (`hubStartWhenQuiet`). Its list of players comes when it opens, while the player chooses a file; a player's form and the other tabs once
   a save or a data set is open. `web/test/app-check.mjs --only=ahead`; the times: `app-measure.mjs --home` and `--save`.
 - **While a screen is on its way** its place shows nothing for 300 ms, then one quiet ring in its middle (`index.html`,
-  `[data-app][aria-busy]`), or the line that says what is on its way (`data-opening`: a saved game, a data set), until the screen is drawn.
+  `[data-coming]`), or the page's line that says what is on its way (`ui.js` `waitingHtml`: a saved game, a data set), until the screen is drawn.
   Squad Hub's window comes with its start in it: until that is drawn it is not seen, for a tenth of a second at most.
 - **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
   tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a

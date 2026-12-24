@@ -625,8 +625,8 @@ async function ahead() {
       // The screens' files wait until the call it gives back.
       hold: () => { let go; at.held = new Promise((r) => { go = r; }); return go; },
       // What the window shows of its start: seen at all, the sign, a failure's line, the start.
-      looks: () => p.evaluate(() => { const h = document.getElementById('editor-home'), ring = getComputedStyle(h, '::after');
-        return { window: Number(getComputedStyle(document.getElementById('editor')).opacity), sign: ring.content !== 'none' && ring.borderTopStyle === 'solid' ? Number(Number(ring.opacity) > 0.5) : 0, line: Boolean(h.querySelector('[role="alert"]')), start: Boolean(h.querySelector('.cm-app')) }; }),
+      looks: () => p.evaluate(() => { const h = document.getElementById('editor-home'), ring = getComputedStyle(h, '::before');
+        return { window: Number(getComputedStyle(document.getElementById('editor')).opacity), sign: h.matches('[data-coming]:empty') && ring.borderTopStyle === 'solid' ? Number(Number(ring.opacity) > 0.5) : 0, line: Boolean(h.querySelector('[role="alert"]')), start: Boolean(h.querySelector('.cm-app')) }; }),
       // Until as many files came as that, and none more in a while.
       came: async (files) => { for (let i = 0; i < 80 && at.asked.length < files.size; i++) await p.waitForTimeout(100); await p.waitForTimeout(700); return eachOnce(at.asked, files); } };
   };
@@ -684,11 +684,11 @@ async function ahead() {
       await p.click('#saves-list button[data-more]');
       await p.click('#saves-list button[data-edit]');
       await p.waitForTimeout(700);
-      check('ahead: a save chosen elsewhere while the start is still on its way: one line says so, and no sign beside it',
-        await p.evaluate(() => { const h = document.getElementById('editor-players'); return getComputedStyle(h, '::before').content === '"Opening the saved game…"' && getComputedStyle(h, '::after').content === 'none'; }));
+      check('ahead: a save chosen elsewhere while the start is still on its way: one line says so, with one ring',
+        await p.evaluate(() => { const h = document.getElementById('editor-players'); return h.textContent.trim() === 'Opening the saved game…' && h.querySelectorAll('.spin').length === 1 && h.children.length === 1; }));
       go();
       check('ahead: its players come', await rows());
-      check('ahead: the start does not, and the line is gone', await p.locator('#editor-home .cm-app').count() === 0 && await p.locator('#editor .cm-app').count() === 1 && await p.locator('#editor [data-opening]').count() === 0);
+      check('ahead: the start does not, and the line is gone', await p.locator('#editor-home .cm-app').count() === 0 && await p.locator('#editor .cm-app').count() === 1 && await p.locator('#editor .cm-wait').count() === 0);
       check('ahead: and each file was fetched once', await came(filesFor(...all)), namesOf(asked));
       check('ahead: with no error', errors.length === 0, errors.join(' | '));
       await ctx.close();
@@ -707,7 +707,7 @@ async function ahead() {
       check('ahead: they are there again: Try again brings the start', await start() && is(await looks(), { start: true }));
       await choose();
       await p.waitForSelector('#editor-players [role="alert"]');
-      check('ahead: the save opened without the list: the line in its place', LOST.test(await p.locator('#editor-players [role="alert"]').textContent()) && await p.locator('#editor [data-opening]').count() === 0);
+      check('ahead: the save opened without the list: the line in its place', LOST.test(await p.locator('#editor-players [role="alert"]').textContent()) && await p.locator('#editor .cm-wait').count() === 0);
       at.gone = null;
       await p.click('#editor-players .app-again');
       check('ahead: Try again brings the players', await rows());
