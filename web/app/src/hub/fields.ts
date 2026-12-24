@@ -24,14 +24,15 @@ export class Form {
 // The model's value in a box. The one with the focus is drawn with care (review C341: an amount typed was added to the old one):
 // - while the player types in it, nothing is written into it;
 // - money stays in plain digits there, as HubMoney's focus made it;
-// - after Enter, and wherever its text is written anew, all of it is chosen: what is typed next replaces it.
+// - after Enter, and wherever its text is written anew, all of it is chosen: what is typed next replaces it. A click into
+//   money after Enter chooses it all again, as the first click did: the box is left before it, so that it gets the focus anew.
 @Directive({ selector: '[shows]' })
 export class Shows {
   readonly shows = input.required<string | number | boolean>();
 
   constructor() {
     const el = inject<ElementRef<HTMLInputElement | HTMLSelectElement>>(ElementRef).nativeElement, form = inject(Form);
-    let typing = false, waits = false;
+    let typing = false, waits = false, entered = false;
     const draw = (v: string | number | boolean): void => {
       if (typeof v === 'boolean') { (el as HTMLInputElement).checked = v; return; }
       waits = typing;
@@ -42,11 +43,12 @@ export class Shows {
       if (has && el instanceof HTMLInputElement) el.select();
     };
     if (el instanceof HTMLInputElement) {
-      el.addEventListener('input', () => { typing = true; });
+      el.addEventListener('input', () => { typing = true; entered = false; });
       // A change with the focus still here is Enter's (the box that is left has none by then; the page's keys do not come here). But
       // a date tells one at each digit that makes a date, also of the year 2 on the way to 2004: it is typed in until it is left.
-      el.addEventListener('change', () => { typing = el.type === 'date'; if (el === document.activeElement && el.type !== 'checkbox') el.select(); });
-      el.addEventListener('blur', () => { typing = false; if (waits) draw(this.shows()); });
+      el.addEventListener('change', () => { typing = el.type === 'date'; entered = el === document.activeElement; if (entered && el.type !== 'checkbox') el.select(); });
+      el.addEventListener('mousedown', () => { if (entered && el.dataset['money'] !== undefined) el.blur(); });
+      el.addEventListener('blur', () => { typing = entered = false; if (waits) draw(this.shows()); });
     }
     afterRenderEffect(() => {                              // after the choices of a select are there
       const v = this.shows();
