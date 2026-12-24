@@ -1806,7 +1806,8 @@ band in six leagues, three seeds each).
     "closed", written only at a change): Chrome writes localStorage to disk 5 s after a change and at most 60 times an
     hour, so a player who swiped Chrome away on a phone left a mark that still said "on screen", or one that had been
     taken off, and a close was reported as a sudden stop (`docs/research/2026-12-23-android-stops.md`). A mark whose
-    note says closed is dropped (one with a cloud save coming is told as before); one whose note says away is the log
+    note says closed is dropped; one with a cloud save coming is a log line only, no report, whether the note says closed or
+    away (`isSuddenStop`), and the save still stays in the cloud with its line; one whose note says away is the log
     line only, without the start box's "Your phone closed the game" (`byNote`). A mark that was alive after the note, or
     that itself says away, is told as if there were no note: browsers close a page's database by themselves in the
     background, and then a word is lost until the next one opens it again. Players see no change.
