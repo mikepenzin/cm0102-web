@@ -64,6 +64,7 @@
  * row before 2002 and every entry tests season_code_on(). RECOMP_CUPS=off turns it off (the test switch of slice 21). */
 #include "win.h"
 #include "season.h"
+#include "game_marks.h"
 #include "season_change.h"
 #include "season_cups.h"
 #include "season_rules.h"
@@ -191,11 +192,45 @@ const SeasonCupRow *season_cup_engine_lookup(const char *file, int season)
     return season_cup_engine_row(row) && !season_rules_count() ? NULL : row;
 }
 
+/* The stage objects of a row's phases as a League class builds them, all of them. */
+static int row_stages(const SeasonCupRow *row)
+{
+    SeasonCupPhase ph[SEASON_CUP_PHASE_MAX];
+    int n = season_cup_phases(row, ph), stages = 0;
+    for (int i = 0; i < n; i++) stages += ph[i].stages;
+    return stages;
+}
+
+static uint32_t league_phase_mark(const char *file) { return !strcmp(file, "tur_cup") ? GAME_MARK_TUR_LEAGUE_PHASE : GAME_MARK_GRE_LEAGUE_PHASE; }
+
+/* The form of a row that has two (row->before): the league phase only with changing rules on, and only from the first season
+ * that the game sets up with it (season_cup_engine_begin marks the game), so a season that began with the groups in which
+ * everybody meets ends with them. A game whose mark is gone (saved by a version without marks) shows the form by its
+ * stages when they differ (the Greek Cup: 3 against 6). */
+static const SeasonCupRow *form_of(uint32_t cup, const char *file, const SeasonCupRow *row)
+{
+    const SeasonCupRow *before = season_cup_row_before(row);
+    if (!before) return row;
+    if (!season_changing_rules()) return before;
+    if (game_mark(league_phase_mark(file))) return row;
+    int now = row_stages(row);
+    return now != row_stages(before) && (int32_t)rd32(g_mem, cup + COMP_STAGE_COUNT) == now ? row : before;
+}
+
+/* A season of the cup is being set up: from now on it takes the league phase of its row. */
+static void season_cup_engine_begin(uint32_t cup)
+{
+    const char *file = season_change_file(cup);
+    const SeasonCupRow *row = season_cup_engine_lookup(file, cup_season(cup));
+    if (season_changing_rules() && season_cup_row_before(row)) game_marks_add(league_phase_mark(file));
+}
+
 static const SeasonCupRow *engine_row_of(uint32_t cup)
 {
     if (!engine_on() || !readable(cup)) return NULL;
-    const SeasonCupRow *row = season_cup_engine_lookup(season_change_file(cup), cup_season(cup));
-    return season_cup_engine_row(row) ? row : NULL;
+    const char *file = season_change_file(cup);
+    const SeasonCupRow *row = season_cup_engine_lookup(file, cup_season(cup));
+    return season_cup_engine_row(row) ? form_of(cup, file, row) : NULL;
 }
 
 /* ---- Clubs ---- */
@@ -604,7 +639,10 @@ static int follow_row(uint32_t cup, const SeasonCupRow *row, int16_t *layout)
 int season_cup_engine_table(uint32_t cup, uint32_t count_ptr, const SeasonCupRow *row)
 {
     if (!engine_on() || !season_cup_engine_row(row) || !readable(count_ptr) || season_cup_engine_template) return 0;
-    if (season_cup_engine_groups_row(row)) return season_cup_phases_table(cup, count_ptr, row);  /* slice 23 */
+    if (season_cup_engine_groups_row(row)) {                                                    /* slice 23 */
+        if (count_ptr == cup + CUP_ROUND_COUNT) season_cup_engine_begin(cup);
+        return season_cup_phases_table(cup, count_ptr, engine_row_of(cup));
+    }
     uint32_t tmpl = cpu.eax;
     int c = (int16_t)rd16(g_mem, count_ptr), want = season_cup_engine_clubs(row->entry, row->rounds), n = 0;
     int setup = count_ptr == cup + CUP_ROUND_COUNT;
@@ -845,6 +883,7 @@ int season_cup_engine_no_fixtures(uint32_t league)
 
 static int build_ko(uint32_t self, const LeagueCup *k)
 {
+    season_cup_engine_begin(self);
     const SeasonCupRow *row = engine_row_of(self);
     if (!row) return 0;
     if (season_cup_engine_groups_row(row)) return season_cup_phases_league_start(self, k);     /* slice 23 */
