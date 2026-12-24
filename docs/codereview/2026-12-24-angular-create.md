@@ -3,10 +3,10 @@
 24 December 2026 (UTC), by the second reviewer. Step 9 of the Angular screens: Squad Hub's home, Create club and Create player. Read as the
 diff against claude/angular-player-form (ad890a7a).
 
-**Verdict:** the page is right, and I found nothing for a player in it. Not yet to merge: one group of CI is red. At 295fea46 (main merged in; `place.ts` looks through what lies over the list, which is right) C354 is Fixed and C355 is not.
+**Verdict:** ready to merge at c2afd428: C354 and C355 are Fixed, CI is green in every group, no conflict with main fb98d46b. Nothing found for a player.
 
 **Read:** `hub-home.ts`, `hub-ownclub.ts`, `own-*.ts`, `hub-ownplayer.ts`, `beside.ts`, `place.ts`; the diffs of `hub.js`, `editor.js`, `loader.js`, `index.html`; the old and the new `ownclub.js`
-beside each other. Against main fb98d46b it has one conflict: `.github/workflows/web.yml`; the author merges main in.
+beside each other. (31753921 had one conflict with main, in `.github/workflows/web.yml`; main is merged in since 295fea46.)
 
 **Run here,** old (ad890a7a) beside new, on the same stand-in game data, on a computer and a phone, with the same random numbers while a squad is made:
 - A club made and changed in 60 steps: a style, the squad's size, 25 values of the details (a cash of "abc", empty and -5; a capacity of 0, 999,999 and 1,234.6; a reputation of 0 and 20,000;
@@ -73,6 +73,10 @@ The page itself is right in CI: `spotOf` asks the same question, gets a row, and
 Fixed in c2afd428, as you suggest: each try stops at another place, the next row 1.5 to 3.5 px under the top, the middle of the gap first. The gap itself is no
 check any more: the log says that it is there, or that a row is named at every stop and what it is, and the lines after it are the check. With the second look taken out of
 `place.ts` those lines are red (316 to 315, 314 to 312); with it scout-check is all ok, twice.
+
+### Reviewer verdict (24 December 2026): Fixed (c2afd428)
+
+Each try stops at another place, and the line that asserted the gap is a note now; the lines on the row stay checks. CI is green in every group on this head and found the gap at both sizes; scout-check passes here (168 ok).
 
 ## What can a player no longer see or do after it?
 
