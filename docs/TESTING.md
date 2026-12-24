@@ -53,6 +53,20 @@ Each soak saves near each 1 July. A new copy of the program loads that save and 
 
 Each tile plays the database that the start screen gives it: 3.9.60 for 2001, our own Summer 2002, 2004 and 2006 databases, and the season databases for the other years.
 
+## Which season runs go with which code
+
+The runs of `tests/seasons/` are not in CI (they need the game files and the season databases), so a change runs those of
+its row, and says which in the handoff. The stage check of 10 December 2026 did not, and a run that was already there would
+have shown its fault (F160: the Dutch leagues stopped for good after 2005/06). `--list` prints a script's runs.
+
+| Code | Runs |
+|---|---|
+| The stage check: `season_load.c` (`season_stage_fixture_missing`), any count of a league's stages (+0x2c) | `ned_playoff_run.py --only n2005,f2005,n2008,r2005,n2012`, `cup_phases_run.py`, one soak of all nations with changing rules on |
+| `season_ned_playoff*.c`, `season_ned_second.c`, the periods in `season_sizes_periods.c` | all of `ned_playoff_run.py`, `ned_second_run.py` |
+| `season_cup_phases.c`, `season_cup_engine.c` | `cup_phases_run.py`, with its runs over a save and a load |
+| The season change: `season_change.c`, `season_playoffs.c` (`season_playoffs_hold`) | `season_change_run.py`, `ned_playoff_run.py --only n2005,f2005`, a soak of two seasons |
+| A load: any `*_loaded` step, the season part of a save | the after-load sweeps (below), the runs above that load a save (`r2005`, `r2012`) |
+
 ## Full play
 
 Full play uses the match engine, as a player sees it. It runs five starts across the eras: 2002, 2006, 2013, 2021 and 2025, with all nations. Each goes to the same end point as the soaks, with the same save and load near each 1 July.
