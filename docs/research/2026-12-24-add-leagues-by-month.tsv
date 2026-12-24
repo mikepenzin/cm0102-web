@@ -313,3 +313,68 @@ England	2026-02-22	Australia	ok
 England	2002-05-22	France	ok
 England	2002-05-22	Australia	ok
 England	2002-05-22	Argentina	ok
+England	2026-03-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'K Lyra TSV', b'K Stade Leuven', b'KFC Merelbeke']; division 430: 18 and 16 clubs, [b'FC Nieuw
+England	2026-03-22	Croatia	ok
+England	2026-03-22	Denmark	ok
+England	2026-03-22	Germany	ok
+England	2026-03-22	Greece	ok
+England	2026-03-22	Holland	ok
+England	2026-03-22	Italy	ok
+England	2026-03-22	Northern Ireland	ok
+England	2026-03-22	Poland	ok
+England	2026-03-22	Portugal	ok
+England	2026-03-22	Scotland	ok
+England	2026-03-22	Spain	ok
+England	2026-03-22	Turkey	ok
+England	2026-03-22	Wales	ok
+England	2002-06-22	Denmark	check_people.py: new-HOLIDAY.sav 1 faults ['nation 53: club 1420 is in a European cup with 0 registered players']
+England	2002-06-22	Belgium	ok
+England	2002-06-22	Croatia	ok
+England	2002-06-22	Germany	ok
+England	2002-06-22	Greece	ok
+England	2002-06-22	Holland	ok
+England	2002-06-22	Italy	ok
+England	2002-06-22	Northern Ireland	ok
+England	2002-06-22	Poland	ok
+England	2002-06-22	Portugal	ok
+England	2002-06-22	Scotland	ok
+England	2002-06-22	Spain	ok
+England	2002-06-22	Turkey	ok
+England	2002-06-22	Wales	ok
+England	2026-03-22	France	ok
+England	2026-03-22	Australia	ok
+England	2002-06-22	France	ok
+England	2002-06-22	Australia	ok
+England	2002-06-22	Argentina	ok
+England	2012-07-22	Belgium	ok
+England	2012-07-22	Croatia	ok
+England	2012-07-22	Denmark	ok
+England	2012-07-22	Germany	ok
+England	2012-07-22	Greece	ok
+England	2012-07-22	Holland	ok
+England	2012-07-22	Italy	ok
+England	2012-07-22	Northern Ireland	ok
+England	2012-07-22	Poland	ok
+England	2012-07-22	Portugal	ok
+England	2012-07-22	Scotland	ok
+England	2012-07-22	Spain	ok
+England	2012-07-22	Turkey	ok
+England	2012-07-22	Wales	ok
+England	2026-04-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'AC Olen', b'K Lyra TSV', b'K Stade Leuven', b'KFC Merelbeke']; division 430: 18 and 16 clubs, [b'FC Nieuw
+England	2026-04-22	Croatia	ok
+England	2026-04-22	Denmark	ok
+England	2026-04-22	Germany	ok
+England	2026-04-22	Greece	ok
+England	2026-04-22	Holland	ok
+England	2026-04-22	Italy	ok
+England	2026-04-22	Northern Ireland	ok
+England	2026-04-22	Poland	ok
+England	2026-04-22	Portugal	ok
+England	2026-04-22	Scotland	ok
+England	2026-04-22	Spain	ok
+England	2026-04-22	Turkey	ok
+England	2026-04-22	Wales	ok
+England	2012-07-22	France	ok
+England	2012-07-22	Australia	ok
+England	2026-04-22	France	ok
+England	2026-04-22	Australia	ok
