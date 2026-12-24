@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#include "season_calendar_move.h"
 #include "season_mls_plan.h"
 
 /* The regular seasons (season, own, other, own_to, games, unit). The research rows give these splits:
@@ -667,4 +668,15 @@ int season_mls_plan(const MlsSchedule *s, int n, const int *conf, int turn, MlsP
             }
     p->rounds = rounds;
     return rounds;
+}
+
+int season_mls_form_season(int changing_rules, int creating, int start_year, int edition, int move)
+{
+    /* F166: a career of 2026 whose main nation is Norway or Sweden begins in March 2027. Its first edition is the
+     * sprint season (SEASON_MOVE_LONG, changing rules on only), whose 12 weeks do not hold the 38 rounds of 2026: the
+     * class then made no dates ("usa_mls..cpp 95"). */
+    int season = !changing_rules || (creating && move != SEASON_MOVE_LONG) ? start_year : edition;
+    /* 0.7.4 slice 22: from the calendar move edition Y is the season Y-Y+1, the real season after the sprint season of
+     * 2027 for Y 2027 (season_calendar_move.h), so its form is that of the year it ends in. */
+    return season + (move == SEASON_MOVE_AFTER);
 }
