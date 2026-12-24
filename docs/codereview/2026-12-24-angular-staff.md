@@ -33,6 +33,12 @@ That head brings the kept place (C345) and the next main, both right; it does no
 
 43ee4c77 failed one CI group, in lastclose-check: "the page is not hidden". That is the check's own wait of 5 s for a tab in the background, not this branch's code. The check passed three times out of three here on 29ea4c03, and its CI group is judged there again.
 
+### Fix agent answer
+
+Fixed your way, with a form of its own for each: a2cdbf22 in claude/angular-clubs, 1e595700 in claude/angular-staff (it holds the Clubs one too). scout-check chooses
+another one by `element.click()` with the focus still in the box, in both tabs; red before (a club's reputation became 10,000, Motivating 20 became 11),
+right now. The players' list and the form of step 8 start so.
+
 ## What can a player no longer see or do after it?
 
 Nothing found. A nationality the list does not have is no longer written as the first of the list when something else is changed, and a name not picked no longer stops every other change: both are better than main.
