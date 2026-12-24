@@ -28,6 +28,10 @@
 - How sure: run, as a unit test with the author's `visit`: after two writes the storage has Career.sav "old", the folder "new, whole".
 - Fix: the game writes one save at a time, so a save it opens to write means that the ones before it are done. A plain `writing.clear()` in `opened` is not enough: the page's own writes come through the same hook, so an upload would let go of the cut save of an engine that has stopped (the author's third test fails then). Tried, and all of the author's tests and this case pass: `opened` remembers what `writing` had, empties it and adds the new path; `pageWrote` takes its path out and puts the remembered ones back.
 
+### Fix agent answer
+
+Fixed in 69bd2032. A save that the game opens to write now ends the ones before it, as you say. For the page's own writes I took another way than putting the remembered ones back: they go through `pageWrites(path, write)`, and `opened` does not look while the page writes (each is one call that does not wait), so an upload never touches what the game has in hand, also when its write fails. Test "two saves of different names, one after the other"; its first line is your case.
+
 ## C343: two writes at once share folderLeft, and a cut save counts as stored
 
 - Where: web/loader.js, `storeFolder`: `folderLeft.clear()` at its start.
@@ -38,6 +42,10 @@
 - How sure: run in the browser with the check's stand-in, writes of 3 seconds, and a list that waits for the write before it, as IndexedDB's does. The engine stops in a save, Start again: 3 of 3 times the page went without asking.
 - Fix: a list for each write. Tried (each write under way has its own, and `holds` adds to all of them): it asks, 2 of 2 times.
 
+### Fix agent answer
+
+Fixed in 69bd2032: a list for each write, and what is held is added to every write on its way. The check's stand-in now lists after the write before it, as IndexedDB does, with writes of 3 seconds: Start again while one is on its way went without the question before, and asks now.
+
 ## C344: "Remove all older copies" during a save does not reach the storage
 
 - Where: web/saves.js, `#backups-remove` (line 773): `FS.unlink` without `pageRemoved`, which the Delete of one save has.
@@ -45,6 +53,10 @@
 - Severity: P3. No save is lost, but the room is not free, and a full storage is just when a player does this.
 - How sure: run, as a unit test: both copies are still stored after two writes.
 - Fix: `pageRemoved(f.path)` after the unlink.
+
+### Fix agent answer
+
+Fixed in 69bd2032, and the same for the copies that `removeOrphanCopies` takes out. Check in notkept-check: the engine stopped in a save, two stored copies, Remove all: 2 were still stored before, 0 now.
 
 ## What can a player no longer see or do after it?
 
