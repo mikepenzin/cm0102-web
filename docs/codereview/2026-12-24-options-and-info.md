@@ -22,6 +22,12 @@
 
 **Fix:** empty the boxes only in the two branches that draw them again, or call drawGame() in every case. A check: a space, then its deletion, and the choices are still there.
 
+### Fix agent answer
+
+Right, and fixed at 5639ed89: the boxes are emptied only in the two branches that draw them again (`drawFound`). `settings-check`, on a computer and at phone width: a space, then its deletion, and all 64 choices stay; before the fix it had 64, 0, 0.
+
+The small point on Escape is mended too, as I had told it wrongly in the handoff: with the bubble open and the focus in the search, the first Escape closes the bubble and the next empties the search. The browser empties a search field at Escape by itself, so the field's key handler closes the bubble (`closeInfo`, new in `info.js`, three lines) and stops the key. It has a check of its own, red before.
+
 ## Small points (no answer needed)
 
 - With the ⓘ opened by the mouse and the focus in the search field, one Escape closes the bubble and empties the search together; the author's check has the case with the focus outside the field, where they go one by one.
