@@ -1013,6 +1013,7 @@
   .ed-grid input[type=text], .ed-grid select { width: 100%; max-width: 260px; text-align: left; font: inherit; font-size: 16px;
     color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 4px 6px; }
   .ed-grid label.choice select { flex: 0 1 180px; width: 180px; min-width: 0; }
+  .ed-grid label.choice select[data-cf="k:state"] { flex: none; width: auto; min-width: 180px; }   /* as wide as its longest word */
   .ed-grid label.wide { grid-column: span 2; }
   .ed-form h5 { margin: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 28px; margin-top: 4px; }
@@ -1115,6 +1116,8 @@
   #editor-new-name { min-width: 0; flex: 1 1 12em; }
   /* No player picked yet: say what the pane is for, not an empty half of the dialog. */
   .ed-form:empty { display: grid; place-items: center; }
+  /* Nobody chosen (editor.js). Nothing is said beside a tab that has no list to choose from: Staff and Clubs without Membership. */
+  .ed-body:not(:has(.ed-list > :not([hidden]) :is(input[type=search], #scout-filters))) .ed-form:empty::before { display: none; }
   .ed-form:empty::before { content: attr(data-empty); color: var(--muted); padding: 24px; text-align: center; }
   #editor-home h4 { margin: 12px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .ed-files { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
@@ -1167,6 +1170,10 @@
     .ed-head .spacer { display: none; }
     .ed-head button { height: 36px; padding: 0 12px; flex: none; }
     dialog#editor:has(.ed-body.detail) #editor-home-button { display: none; }
+    /* A label keeps its words out of its box: names have boxes of one width, and in the two columns of attributes a word too long
+       for its place breaks. */
+    .ed-grid label:not(.big) > input[type=text]:not([data-money]) { flex: 0 0 60%; width: 60%; }
+    .ed-attrs .ed-grid label > span { overflow-wrap: anywhere; hyphens: auto; }
     .ed-attrs { grid-template-columns: 1fr; }
     .ed-attrs .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
     /* The Scout on a phone: the filters and the matches scroll as one, so the matches have the height. */
@@ -1178,8 +1185,13 @@
     #editor:has(.ed-body:not([hidden])) .ed-head { flex-wrap: wrap; row-gap: 4px; }
     #editor:has(.ed-body:not([hidden])) .ed-head::before { content: ''; order: 1; flex: 0 0 100%; }   /* the line break */
     #editor:has(.ed-body:not([hidden])) .ed-head h2 { order: 2; flex: 1 1 45%; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
-    #editor:has(.ed-body:not([hidden])) .ed-head :is(#editor-review, #editor-back-game) { order: 2; margin-left: auto; }
+    /* A long label takes two lines in its button, so the button stays beside the name. */
+    #editor:has(.ed-body:not([hidden])) .ed-head :is(#editor-review, #editor-back-game) { order: 2; margin-left: auto; max-width: 38%; min-width: min-content; white-space: normal; line-height: 1.15; text-wrap: balance; }
     #editor:has(.ed-body:not([hidden])) .ed-head .spacer { display: block; }
+    /* A name with room on the first line, and no button that needs the second: one line (editor.js, nameBeside). */
+    #editor:has(.ed-body:not([hidden])) .ed-head.one-line { flex-wrap: nowrap; }
+    #editor:has(.ed-body:not([hidden])) .ed-head.one-line::before { display: none; }
+    #editor:has(.ed-body:not([hidden])) .ed-head.one-line h2 { order: 0; flex: none; white-space: nowrap; }
   }
   .promo .link { color: var(--accent); }
   details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
@@ -1481,7 +1493,7 @@
         <div id="editor-progress" role="tabpanel" aria-labelledby="editor-tab-progress" data-app hidden></div>
         <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" data-app hidden></div>
         <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" data-app hidden></div></div>
-      <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
+      <div class="ed-form" id="editor-form"></div>
     </div>
     <datalist id="editor-club-names"></datalist>
   </dialog>
