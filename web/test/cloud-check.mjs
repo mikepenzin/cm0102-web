@@ -1324,8 +1324,12 @@ try {
   // answered while the row says "Saving…", and in the box of a save with an Auto Save file, whose upload ended behind it. ----
   {
     const hctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-    let held = [], hold = true;
-    await hctx.route('**/api/saves**', async (r) => { if (hold && r.request().method() === 'PUT') await new Promise((go) => held.push(go)); await r.continue().catch(() => {}); });
+    let held = [], hold = true, lose = false;
+    await hctx.route('**/api/saves**', async (r) => {
+      const put = r.request().method() === 'PUT';
+      if (hold && put) await new Promise((go) => held.push(go));
+      if (lose && put) await r.abort().catch(() => {}); else await r.continue().catch(() => {});
+    });
     const letGo = () => { hold = false; for (const go of held.splice(0)) go(); };
     const p = await hctx.newPage();
     p.on('pageerror', (e) => errors.push(`C451: ${e.message}`));
@@ -1366,6 +1370,35 @@ try {
         JSON.stringify({ here: await localNames(p), asked }));
     }
     check('C451: the Auto Save file, not ticked, stays', (await localNames(p)).includes('C451box (auto).sav'));
+    // Review C455: the game saves again under the name while Delete waits: that save stays, a first one and one with an older
+    // version in the cloud. C456: the upload fails: the older version in the cloud goes too.
+    const inCloud = (name) => [...s3fake.objects.keys()].some((k) => k.startsWith('saves/') && k.endsWith(`/${Buffer.from(name).toString('base64url')}.gz`));
+    const write = (name, n) => p.evaluate(([name, bytes]) => window.Module.FS.writeFile(`/user/${name}`, Uint8Array.from(bytes)), [name, [...fakeSaveBytes(n, 4000 + n)]]);
+    const wake = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    for (const [name, older] of [['C455.sav', false], ['C455older.sav', true], ['C456.sav', true]]) {
+      const fails = name === 'C456.sav';
+      hold = !older;
+      await p.setInputFiles('#saves-file', { name, mimeType: 'application/octet-stream', buffer: Buffer.from(fakeSaveBytes(30)) });
+      if (older) {
+        await waitFor(`${name} in the cloud`, async () => { await wake(); return /^In the cloud/.test(await state(name)); }, 60000);
+        hold = true; lose = fails;
+        await write(name, 31);
+        for (let i = 0; i < 20 && await state(name) !== 'Saving…'; i++) { await p.click('#saves-close').catch(() => {}); await p.click('#saves-open'); await wake(); await p.waitForTimeout(500); }
+      }
+      await waitFor(`${name} on its way`, async () => await state(name) === 'Saving…' && held.length > 0);
+      await del(name);
+      await waitFor(`${name}: Delete waits`, async () => /is on its way to the cloud/.test(await p.textContent('#saves-note')));
+      if (!fails) await write(name, 32);
+      letGo();
+      await waitFor(`${name}: the answer`, async () => /was not deleted|sav is deleted\./.test(await p.textContent('#saves-note')), 120000);   // a failed upload has its tries
+      const said = await p.textContent('#saves-note');
+      if (fails) check('C456: the upload that Delete waited for failed: the save goes, and the older version in the cloud too', !(await localNames(p)).includes(name) && !inCloud(name) && /here and in the cloud/.test(asked.at(-1)) && /sav is deleted\./.test(said), `${said}; ${asked.at(-1)}`);
+      else check(`C455: ${older ? 'with an older version in the cloud' : 'a first upload'}: saved again while Delete waits, the new save stays, and the page says why, with nothing to send`,
+        (await localNames(p)).includes(name) && await p.evaluate((n) => window.Module.FS.stat(`/user/${n}`).size, name) === fakeSaveBytes(32, 4032).length && inCloud(name)
+        && new RegExp(`${name.replace('.', '\\.')} was not deleted: it was saved again meanwhile`).test(said) && await p.locator('#saves-report').count() === 0, said);
+      lose = false;
+      if (!fails) { await waitFor(`${name} in the cloud`, async () => { await wake(); return /^In the cloud/.test(await state(name)); }); await del(name); await waitFor(`${name} deleted`, async () => !inCloud(name)); }   // room for the next (10 saves at most)
+    }
     await hctx.close();
   }
 

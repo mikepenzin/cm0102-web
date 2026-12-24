@@ -204,6 +204,7 @@ export default {
   "Delete {name} too, here and in the cloud": "Auch {name} löschen, hier und in der Cloud",
   "Deleted: {names}.": "Gelöscht: {names}.",
   "{name} was not deleted: {why}": "{name} wurde nicht gelöscht: {why}",
+  "it was saved again meanwhile": "er wurde inzwischen erneut gespeichert",
   "Opening the saved game…": "Spielstand wird geöffnet…",
   "This file cannot be edited: {why}": "Diese Datei kann nicht bearbeitet werden: {why}",
   "Opening the data set…": "Datenbank wird geöffnet…",

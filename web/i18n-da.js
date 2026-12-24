@@ -204,6 +204,7 @@ export default {
   "Delete {name} too, here and in the cloud": "Slet også {name}, her og i skyen",
   "Deleted: {names}.": "Slettet: {names}.",
   "{name} was not deleted: {why}": "{name} blev ikke slettet: {why}",
+  "it was saved again meanwhile": "det er blevet gemt igen imens",
   "Opening the saved game…": "Åbner det gemte spil…",
   "This file cannot be edited: {why}": "Denne fil kan ikke redigeres: {why}",
   "Opening the data set…": "Åbner datasættet…",

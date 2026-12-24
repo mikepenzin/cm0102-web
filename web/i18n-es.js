@@ -191,6 +191,7 @@ export default {
   "Delete {name} too, here and in the cloud": "Borrar también {name}, aquí y en la nube",
   "Deleted: {names}.": "Borrado: {names}.",
   "{name} was not deleted: {why}": "{name} no se borró: {why}",
+  "it was saved again meanwhile": "se volvió a guardar mientras tanto",
   "Opening the saved game…": "Abriendo la partida guardada…",
   "This file cannot be edited: {why}": "Este archivo no se puede editar: {why}",
   "Opening the data set…": "Abriendo la base de datos…",

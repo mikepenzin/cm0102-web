@@ -903,7 +903,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (d) {
       const backup = d.dataset.delete === 'backup', f = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
       if (going.has(f.path)) return;                             // its delete waits for the cloud
-      const inCloud = !backup && cloud()?.status(f.name, f) === 'cloud';
+      // In the cloud: any version of it, also when the last one has not gone up (it would come back, review C456).
+      const inCloud = !backup && Boolean(cloud()?.holds(f.name));
       // The versions of it from another device that the cloud keeps (30 days) go with it, also when the save itself is only here.
       const others = !backup && Boolean(cloud()?.replaced?.(f.name)?.length);
       if ((inCloud || others) && cloud().paused) { pausedSay(f.name, true); return; }
@@ -916,7 +917,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
               : { key: 'Delete {name}? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } };
       // The files of the game's Auto Save of this career: offered with it, never gone unasked.
       const autos = backup ? [] : shown.saves.filter((x) => x !== f && ownerOfAuto(x.name)?.toLowerCase() === f.name.toLowerCase() && madeByAuto(FS, x));
-      const about = (x) => ({ x, inCloud: cloud()?.status(x.name, x) === 'cloud', others: Boolean(cloud()?.replaced?.(x.name)?.length) });
+      const about = (x) => ({ x, inCloud: Boolean(cloud()?.holds(x.name)), others: Boolean(cloud()?.replaced?.(x.name)?.length) });
       // keepCareer(name): the Career diary reads the save's career whole first, and says what would still go (diarybook.js
       // keepWhole); null without a diary. false: closed meanwhile, so no question out of nowhere.
       const careerOf = async (x) => {
@@ -931,6 +932,13 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         if (said?.m?.key === 'Reading the career of {name} into Careers first…') say('');
         if (document.activeElement === document.body) d.focus();
         return dialog.open ? career : false;
+      };
+      // The save as it is at the click: one that the game writes under its name after it is a newer one, and stays (review C455).
+      const nowOf = (x) => listSaves(FS).saves.find((s) => s.path === x.path);
+      const seen = new Map(backup ? [] : [f, ...autos].map((x) => [x, nowOf(x)]));
+      const still = (x) => {
+        const was = seen.get(x), cur = was && nowOf(x);
+        if (cur && (cur.size !== was.size || +cur.mtime !== +was.mtime)) throw Object.assign(new Error('it was saved again meanwhile'), { key: 'it was saved again meanwhile', newer: true });
       };
       const linesOf = (kept, career) => [kept ? { key: 'What is kept from another device goes too.' } : null, ...career].filter(Boolean).map(tx).join(' ');
       const career = backup ? [] : await careerOf(f);
@@ -957,9 +965,11 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
           say({ key: '{name} is on its way to the cloud: it is deleted as soon as it is there.', vars: { name: x.name } });
           while (upNow()) await new Promise((r) => setTimeout(r, 200));
         }
-        const { inCloud, others } = backup ? {} : about(listSaves(FS).saves.find((s) => s.name === x.name) ?? x);
+        still(x);
+        const { inCloud, others } = backup ? {} : about(x);
         if (inCloud) await cloud().remove(x.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         else if (others) await cloud().forgetReplaced(x.name);            // only here: another device's save under that name stays in the cloud (review C428)
+        still(x);                                              // the cloud's answer took its time
         FS.unlink(x.path);
         pageRemoved(x.path);
         vaultRef?.dropped?.(x.path);                           // it goes, whatever the game is doing (vault.js)
@@ -977,7 +987,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       } catch (err) {
         if (now !== f) sync();                                 // the save itself went
         if (err?.paused) pausedSay(now.name, true);
-        else say({ key: '{name} was not deleted: {why}', vars: { name: now.name, why: errText(err) } }, true);
+        else say({ key: '{name} was not deleted: {why}', vars: { name: now.name, why: errText(err) } }, !err?.newer);
       } finally { going.delete(f.path); }
       render();
       return;

@@ -204,6 +204,7 @@ export default {
   "Delete {name} too, here and in the cloud": "Radera även {name}, här och i molnet",
   "Deleted: {names}.": "Raderat: {names}.",
   "{name} was not deleted: {why}": "{name} raderades inte: {why}",
+  "it was saved again meanwhile": "den har sparats igen under tiden",
   "Opening the saved game…": "Öppnar det sparade spelet…",
   "This file cannot be edited: {why}": "Den här filen kan inte redigeras: {why}",
   "Opening the data set…": "Öppnar datasetet…",
