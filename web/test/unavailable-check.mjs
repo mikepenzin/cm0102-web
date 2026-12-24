@@ -91,7 +91,8 @@ const legend = () => visit('Club Legend', LAPTOP, {}, async (p) => {
   // The keyboard: the arrows go through the tabs, and to this one and on from it.
   await p.focus(TAB);
   await p.keyboard.press('ArrowLeft');
-  check('the arrows leave the tab, and its screen goes', await p.getAttribute('#editor-tab-scout', 'aria-selected') === 'true' && await p.locator('#editor .cm-app').count() === 0);
+  await p.waitForSelector('#editor-scout .cm-app');              // the Scout is a screen too, mostly there at once
+  check('the arrows leave the tab, and its screen goes', await p.getAttribute('#editor-tab-scout', 'aria-selected') === 'true' && await p.locator('#editor-planner .cm-app').count() === 0);
   await p.keyboard.press('ArrowRight'); await ready(p);
   check('and come back to it, to the same view, the focus on the tab', await p.evaluate(() => document.activeElement.id) === 'editor-tab-planner' && (await rows(p, 0)).length === 4);
 });
