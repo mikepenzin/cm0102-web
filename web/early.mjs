@@ -3,13 +3,16 @@
 //
 // A day is a calendar day, YYYY-MM-DD, and opens at its 00:00 UTC. The store holds the features' days in two files:
 //   early/release.json    { <key>: 'YYYY-MM-DD' | null }   the day it is released to Club Legends; null: not released
-//   early/features.json   { <key>: 'YYYY-MM-DD' }          the day it opens to everyone (NO_DAY: none yet)
+//   early/features.json   { <key>: 'YYYY-MM-DD' }          the day it opens to everyone; released and not in it: no day yet
 // features.json is the file of before 25 December 2026, and its form stays: the site can be put back to a build that reads
 // only it (web/deploy/README.md, --back). What such a build does not know it does not show.
 // On the main site a new key is not released (hidden: admins only) until the owner says so; nothing is released by itself.
 // The first run with this file writes release.json once: a key with a day, or of RELEASED_BEFORE (features.js), was out
 // already and is released, its day as it stands; every other key is null. One of RELEASED_BEFORE with no day (a new store)
 // gets today + 14 days for everyone, as before.
+// NO_DAY stands for "no day yet" inside this file and the page only: it is in no file and no answer. An answer to a page has the
+// key in noday, and beside it a day 14 days on in features, for a page of before in an open tab: without a day it would show the
+// feature as open. A build of before gives such a key 14 days itself; that day then holds.
 // The preview (starts: false) shares the store, hides nothing and changes nothing: its admin page only shows the days.
 // A store that does not answer: the last answer read, however old; with none, the features of RELEASED_BEFORE count as open
 // (as before) and every other one as not released.
@@ -63,7 +66,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     if (!fresh && now() - readAt < FRESH) return cache;
     try {
       let days = (await load(DAYS)).value ?? {}, release = (await load(RELEASE)).value;
-      const dayless = features.filter((f) => !oneDay(f) && wasOut.has(f.key) && !validDay(days[f.key]));
+      const dayless = release ? [] : features.filter((f) => !oneDay(f) && wasOut.has(f.key) && !validDay(days[f.key]));
       if (starts && dayless.length) {
         const day = addDays(today(), EARLY_DAYS);
         days = await edit(DAYS, (d) => { for (const f of dayless) if (!validDay(d[f.key])) d[f.key] = day; });
@@ -102,11 +105,26 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
   const all = (at) => features.map((f) => [f, at ? stand(f, at) : unread(f)]);
   const map = (list, value) => Object.fromEntries(list.map(([f, s]) => [f.key, value(s)]));
 
-  const openDays = (at) => map(all(at).filter(([f, s]) => !oneDay(f) && (s.everyone || s.state === 'hidden')), (s) => (s.state === 'hidden' ? NO_DAY : s.everyone));
+  const dayOf = (s) => (s.state === 'hidden' || s.everyone === NO_DAY ? null : s.everyone);
+  const openDays = (at) => map(all(at).filter(([f, s]) => !oneDay(f) && (s.everyone || s.state === 'hidden')), dayOf);
 
   // What the admin page shows of a feature. everyone: null is no day yet.
   const shown = ([f, s]) => ({ key: f.key, name: f.name, ...(f.line ?? f.about ? { line: f.line ?? f.about } : {}), ...(oneDay(f) ? { only: f.everyone ? 'everyone' : 'legends' } : {}),
     ...(needsOf(f).length ? { needs: needsOf(f) } : {}), state: s.state, legends: s.legends, everyone: s.everyone === NO_DAY ? null : s.everyone });
+
+  // What the store holds after a change, read again: it may take a write whatever version was named, so another admin's or
+  // server's may lie over this one.
+  async function readBack(wanted) {
+    let days, release;
+    try { days = (await load(DAYS)).value ?? {}; release = (await load(RELEASE)).value ?? {}; } catch (err) {
+      readAt = -Infinity;
+      throw fail(503, `written, but it could not be read back (${err.message}): look at the days again`);
+    }
+    cache = { days, release };
+    readAt = now();
+    const other = [...wanted.values()].filter(({ f, legends, everyone }) => (release[f.key] ?? null) !== legends || (!oneDay(f) && (days[f.key] ?? null) !== everyone));
+    if (other.length) throw fail(409, `${other.map(({ f }) => f.name).join(', ')}: something else is in the store now, for another change came at the same time: look at the days again`);
+  }
 
   let turn = Promise.resolve();            // this server's changes, one after another
   const inTurn = (fn) => { const run = turn.then(fn); turn = run.catch(() => {}); return run; };
@@ -137,13 +155,12 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     const dated = [...wanted.values()].filter(({ f }) => !oneDay(f));
     const days = dated.length ? await edit(DAYS, (d) => {
       let any = false;
-      for (const { f, everyone } of dated) if (d[f.key] !== (everyone ?? NO_DAY)) { d[f.key] = everyone ?? NO_DAY; any = true; }
+      for (const { f, everyone } of dated) if ((d[f.key] ?? null) !== everyone) { if (everyone) d[f.key] = everyone; else delete d[f.key]; any = true; }
       return any;
     }) : at.days;
     cache = { days, release: at.release };
-    const release = await edit(RELEASE, (r) => { for (const { f, legends } of wanted.values()) r[f.key] = legends; });
-    cache = { days, release };
-    readAt = now();
+    await edit(RELEASE, (r) => { for (const { f, legends } of wanted.values()) r[f.key] = legends; });
+    await readBack(wanted);
     log(`early access: ${[...wanted.values()].map(({ f, legends, everyone }) => `${f.key} ${legends ? `Club Legends ${legends}, everyone ${f.legends ? 'never' : f.everyone ? legends : everyone ?? 'no day'}` : 'not released'}`).join('; ')}`);
     return all(cache).map(shown);
   }
@@ -151,9 +168,9 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
   return {
     features,
     preview: !starts,
-    // The day each feature opens to everyone; a feature not released, or with no day yet, has NO_DAY.
+    // The day each feature opens to everyone, null for one not released or with no day yet.
     async dates(fresh = false) { return openDays(await read(fresh)); },
-    async early(fresh = false) { return map(all(await read(fresh)).filter(([f, s]) => !oneDay(f) && s.state === 'legends'), (s) => s.everyone); },
+    async early(fresh = false) { return map(all(await read(fresh)).filter(([f, s]) => !oneDay(f) && s.state === 'legends'), dayOf); },
     // Those open to everyone since a day of the last `days` (What's new, whatsnew.js: new for a player since a release).
     async opened(days = OPENED_DAYS, fresh = false) {
       const from = addDays(today(), -days);
@@ -175,7 +192,8 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     async page({ level = 'free', admin = false } = {}) {
       const at = await read(false), list = all(at), legend = level === 'legend', from = addDays(today(), -OPENED_DAYS);
       const hidden = list.filter(([, s]) => s.state === 'hidden').map(([f]) => f.key);
-      return { legend, features: await this.early(), opened: await this.opened(), ...(admin ? { hidden: [], unreleased: hidden } : { hidden }),
+      const early = await this.early(), noday = Object.keys(early).filter((k) => !early[k]), far = addDays(today(), EARLY_DAYS);
+      return { legend, features: Object.fromEntries(Object.entries(early).map(([k, d]) => [k, d ?? far])), ...(noday.length ? { noday } : {}), opened: await this.opened(), ...(admin ? { hidden: [], unreleased: hidden } : { hidden }),
         ...(legend && starts ? { released: map(list.filter(([f, s]) => !oneDay(f) && s.state !== 'hidden' && s.legends >= from), (s) => s.legends) } : {}),
         ...(at ? {} : { unknown: true }) };
     },

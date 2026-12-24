@@ -143,6 +143,18 @@ The terms, refunds, pricing and draw rules pages do not change.
 - A wave before 2 January goes to every signed-in player, for the Christmas week makes each a Club Legend (`christmas.js`, until 2 January 00:00
   UTC); those below Club Legend then lose it until its day for everyone. From 2 January on nobody loses anything.
 - An option on Settings, Patches needs Game options, and some parts of online play need Online play: the page asks before releasing half a feature.
+- **A proposal for the waves** (a suggestion, by judgement and not by any count of what players ask for; the owner changes it as they like). A week apart, each for everyone
+  14 days after Club Legends. The 27 keys, each once:
+
+  | Wave | Club Legends | Everyone | What | Why together |
+  |---|---|---|---|---|
+  | 1. Your career | 2 January | 16 January | `career-diary`, `squad-planner`, `injuries-bans`, `install-app` | The biggest new screens. Injuries and bans is on the Planner tab, so the tab comes whole |
+  | 2. Know your players | 9 January | 23 January | `squad-progress`, `value-for-money`, `scout-export`, `my-reports` | Squad Hub and the Scout; Your reports is small and goes along |
+  | 3. Rules for a new game | 16 January | 30 January | `substitutes`, `european-squad-30`, `national-squads`, `basque-any-player`, `foreign-limits-in`, `loans-end` | All chosen when a new game starts: one reason to start one |
+  | 4. What you see in the game | 23 January | 6 February | `attribute-display`, `middle-scores`, `tactics-positions`, `clear-future-line`, `facilities-number`, `any-squad-status`, `auto-save-own-file`, `compare-without-asking` | Small options for a career that already runs |
+  | 5. Money and a harder game | 30 January | 13 February | `more-offer-amounts`, `no-price-complaints`, `restricted-tactics`, `manager-potential-200`, `marking-limit` | They change how hard the game is |
+
+  All the options need `game-options`, which the site has already. If the version goes live later than 2 January, every day moves with it.
 - **Right after the deploy**, look that the list Not released holds what it should: a day that somebody saved on the preview's admin page for a new
   feature before then counts as released.
 
@@ -282,8 +294,8 @@ engine, unnoticed by the guard (review C508); `--back` sets them itself.
 
 Written in ten languages on `claude/live-next-texts`, "Your careers now have a home"; not to be merged before the owner agrees to the text.
 **As written it no longer fits, and must change before it is merged:** it names Careers, Planner, Progress and the 18 game options, which no player sees
-until the owner releases them, and it takes its date and its last line from "14 days after the deploy", which is no longer so (a feature with
-no day yet has 9999-12-31). Two ways: the note comes with the wave that releases those features, or it says only what is for everyone at once (safer saving). The
+until the owner releases them, and it takes its date and its last line from "14 days after the deploy", which is no longer so (a feature may
+have no day yet). Two ways: the note comes with the wave that releases those features, or it says only what is for everyone at once (safer saving). The
 new features list themselves in What's new when they are released, without a note.
 
 ## 6. The first hours after the deploy

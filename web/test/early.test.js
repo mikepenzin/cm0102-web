@@ -120,8 +120,9 @@ test('one wave is one change; no day for everyone; the features of one day', asy
   assert.deepEqual(Object.fromEntries(got.map((f) => [f.key, [f.state, f.legends, f.everyone]])), { old: ['legends', '2026-12-16', '2026-12-30'], gone: ['open', '2026-11-17', '2026-12-01'],
     diary: ['legends', '2026-12-25', null], book: ['legends', '2026-12-25', '2027-01-08'], gift: ['open', '2026-12-25', '2026-12-25'], party: ['open', '2026-12-25', '2026-12-25'],
     club: ['legends', '2026-12-25', null], den: ['legends', '2026-12-25', null] });
-  assert.deepEqual(store.days(), { ...DAYS, diary: NO_DAY, book: '2027-01-08' }, 'other keys stay; no day is still a day for an older server');
-  assert.deepEqual((await e.page({})).features, { old: '2026-12-30', diary: NO_DAY, book: '2027-01-08' });
+  assert.deepEqual(store.days(), { ...DAYS, book: '2027-01-08' }, 'other keys stay; no day yet: nothing in the older file');
+  const p = await e.page({});
+  assert.deepEqual([p.features, p.noday], [{ old: '2026-12-30', diary: '2027-01-08', book: '2027-01-08' }, ['diary']], 'an older page, which does not know noday, reads a day 14 days on');
   assert.deepEqual(got.find((f) => f.key === 'book').needs, ['diary']);
   assert.deepEqual([got[0].line, got.find((f) => f.key === 'gift').only, got.find((f) => f.key === 'club').only], ['It is old.', 'everyone', 'legends']);
 });
@@ -211,7 +212,8 @@ test('a new store gives what was out before its 14 days, as ever', async () => {
 test('the preview hides nothing, changes nothing, and writes nothing', async () => {
   const store = memStore({ 'early/features.json': DAYS }), preview = make(store, '2026-12-25', { starts: false });
   const p = await preview.page({});
-  assert.deepEqual([p.hidden, p.features], [[], { old: '2026-12-30', diary: NO_DAY, book: NO_DAY }], 'a feature not released yet: early, with no day');
+  assert.deepEqual([p.hidden, p.features], [[], { old: '2026-12-30', diary: '2027-01-08', book: '2027-01-08' }], 'a feature not released yet: early');
+  assert.deepEqual(p.noday, ['diary', 'book']);
   assert.deepEqual([await preview.allows('party', {}), await preview.allows('diary', {}), await preview.allows('diary', { level: 'legend' })], [true, false, true]);
   await assert.rejects(preview.change([{ key: 'diary', legends: '2026-12-25' }]), (err) => err.status === 409 && /main site/.test(err.message));
   await assert.rejects(preview.set('old', null), (err) => err.status === 409);
@@ -228,6 +230,37 @@ test('the server of before (dfa70246) reads the file as it did, and what it writ
   assert.equal(store.days().old, '2027-01-05');
   store.write('early/features.json', { ...store.days(), old: '2026-12-20' });      // its admin page opened it
   assert.deepEqual((await make(store).opened()).old, '2026-12-20');
+});
+
+test('no day yet: 9999 is in no file and no answer, a feature the live site had included', async () => {
+  const store = memStore({ 'early/features.json': DAYS }), e = make(store);
+  await e.change([{ key: 'old', legends: '2026-12-16', everyone: null }, { key: 'diary', legends: '2026-12-25', everyone: null }]);
+  assert.equal('old' in store.days(), false);
+  const again = make(store, '2027-03-01'), p = await again.page({});
+  assert.deepEqual([p.noday, p.features.old, 'old' in store.days()], [['old', 'diary'], '2027-03-15', false], 'a restart gives it no day by itself');
+  const said = JSON.stringify([store.days(), store.release(), p, await again.page({ level: 'legend' }), await again.page({ level: 'legend', admin: true }), await again.plan(),
+    await again.dates(), await again.early(), await again.opened(), await make(store, '2026-12-25', { starts: false }).page({})]);
+  assert.ok(!said.includes('9999'), said);
+  // A build of before gives it 14 days, which players then read: that day holds.
+  store.write('early/features.json', { ...store.days(), old: '2027-03-15' });
+  assert.deepEqual([(await make(store, '2027-03-02').page({})).noday, (await make(store, '2027-03-16').hidden()).includes('old')], [['diary'], false]);
+});
+
+test('a store that takes every write, whatever version is named: what is there afterwards is read, and said', async () => {
+  const store = memStore({ 'early/features.json': DAYS }), put = store.put;
+  store.put = (k, body) => put.call(store, k, body);
+  const e = make(store);
+  await e.hidden();
+  let n = 0;
+  const get = store.getWithEtag;
+  // Another admin's write lands right after this one's.
+  store.put = async (k, body) => { const got = await put.call(store, k, body); if (k === 'early/release.json' && !n++) store.write(k, { ...store.release(), diary: null }); return got; };
+  await assert.rejects(e.change([{ key: 'diary', legends: '2026-12-25', everyone: null }]), (err) => err.status === 409 && /Diary/.test(err.message) && /look/.test(err.message));
+  assert.ok((await e.hidden()).includes('diary'), 'and this server goes by what is there');
+  // Written, and then the store is silent: said too, not taken as saved.
+  store.put = async (k, body) => { const got = await put.call(store, k, body); if (k === 'early/release.json') store.getWithEtag = async () => { throw new Error('store down'); }; return got; };
+  await assert.rejects(e.change([{ key: 'diary', legends: '2026-12-25', everyone: null }]), (err) => err.status === 503 && /read back/.test(err.message));
+  store.getWithEtag = get;
 });
 
 test('set: the day for everyone alone', async () => {
@@ -360,4 +393,11 @@ test('the page helper: the gates name what is hidden, and "a b" stays while one 
   assert.equal(made.length, 1, 'one rule, written again');
   assert.ok(made[0].textContent.startsWith('[data-gate]') && !made[0].textContent.includes('"squad-planner"') && made[0].textContent.includes(':not([data-gate~="injuries-bans"])'));
   assert.equal(made[0].textContent.match(/:not/g).length, FEATURES.length - 1);
+});
+
+test('the page takes noday from the answer: its own line, never the day an older page is given', async () => {
+  const { withNoDays } = await import('../early.js'), { NO_DAY } = await import('../features.js');
+  const me = withNoDays({ early: { legend: false, features: { x: '2027-01-08', y: '2027-01-08' }, noday: ['x'] } });
+  assert.deepEqual(me.early.features, { x: NO_DAY, y: '2027-01-08' });
+  assert.deepEqual([withNoDays(null), withNoDays({ auth: false })], [null, { auth: false }]);
 });

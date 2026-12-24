@@ -365,8 +365,8 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
       // The reports this account, or this browser, sent (stats.mjs sentBy): Club Legends first (features.js my-reports).
       const may = !early || await early.allows('my-reports', { level: user ? (await cloud.planOf(user).catch(() => null))?.level : 'free', admin: Boolean(user) && admins.has(String(user.email).toLowerCase()) });
       if (!may) {
-        const day = (await early.early())['my-reports'];
-        json(res, 403, day ? { error: 'Your reports are for Club Legends for now', day } : { error: 'not found' });
+        const days = await early.early(), day = days['my-reports'];          // null: no day for everyone yet
+        json(res, 403, 'my-reports' in days ? { error: 'Your reports are for Club Legends for now', ...(day ? { day } : {}) } : { error: 'not found' });
         return;
       }
       res.setHeader('Cache-Control', 'no-store');

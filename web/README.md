@@ -1256,7 +1256,7 @@ main site a feature is in one of three states:
   game's own options box (`rt_web_option_lock`). What a player set before (on the preview, or before it was taken back) is
   kept and not used until it is released.
 - **The files** in the store: `early/release.json` (`{ key: day for Club Legends, or null: not released }`) and `early/features.json`
-  (`{ key: day for everyone }`; `9999-12-31` is "no day yet"). The second is the older one and keeps its form, because a build from
+  (`{ key: day for everyone }`; a released key that is not in it has "no day yet"). The second is the older one and keeps its form, because a build from
   before reads it. The first run of the main site writes `release.json` once: a key with a day in the store, or of `RELEASED_BEFORE`
   (`features.js`: the 41 the live site had), is released, its day for everyone as it stands; every other key is null.
   A day that someone saved for a new key on the preview's admin page before then counts too: look at the list after the first run.
@@ -1267,7 +1267,8 @@ main site a feature is in one of three states:
 - **The page** asks `earlyState(account.me, key)` (`early.js`): `open`, `early` (draw `badgeHtml(account.me, key)` beside it) or
   `locked` (draw `lockedHtml(day, { signedIn, offer })` in its place, which is empty for a feature not released). What stands around
   the gate (a tab, a heading, a line of Help) has `data-gate="<key>"` (more keys: there while one of them is); `applyGates` takes those off the page with
-  one rule, in the Angular screens too. `/api/me` says `early: { legend, features: { key: day }, opened, hidden: [key] }`, and for
+  one rule, in the Angular screens too. `noday: [key]` in the answer: no day for everyone yet. Such a key also has a day 14 days on in `features`, only
+  for a page from before this in an open tab, which would otherwise show the feature as open; the page itself never shows it (`withNoDays`). `/api/me` says `early: { legend, features: { key: day }, opened, hidden: [key] }`, and for
   a Club Legend `released: { key: day }`; an admin gets `unreleased` in place of `hidden`. `features.js` itself is a public file of the page, so somebody who
   reads the code can see the names of what is to come.
 - **A route of the server** asks `early.allows(key, { level, admin })`.
@@ -1280,6 +1281,8 @@ main site a feature is in one of three states:
   everyone, each feature with its line and its two days; Release to Club Legends now, Open to everyone now, Take back (it says that
   players lose it, and asks); several selected and changed as one wave. A day for Club Legends fills in the one for everyone 14 days later, to change or to empty.
   Another admin's change of the same feature meanwhile is refused (409) and the list is read again; of another feature, it stays.
+  That rests on the store's conditional writes; as it is not proven that the real store keeps them, each save is also read back and compared, and
+  the page says when something else is there. Without them one case stays unseen: two admins who save within the same second or so.
   The routes: `GET /api/admin/early`, `PUT /api/admin/early { changes: [{ key, legends, everyone, was }] }`. A change reaches the players within
   about a minute (each server reads the store every 60 seconds), and an open page at its next `/api/me`.
 - **The preview** shares the store, hides nothing (a feature not released is there as early access, for the preview's own audience) and
@@ -1288,7 +1291,7 @@ main site a feature is in one of three states:
   for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
-  does not have, so nothing that waits comes out. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
+  does not have, so nothing that waits comes out. A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
 - Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
   not released, all there once released), `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
 

@@ -10,8 +10,7 @@
 // of what it does) and where (where Show me takes the player: squad-hub, saves, options, patches, colours, backgrounds, online,
 // online-games, pinch). title and line are English texts of the page, translated in the tables (web-languages skill).
 // about: the one line of a feature that What's new does not list, for the admin page alone (English).
-// The day for everyone of a feature that has none yet: a day like any other in early/features.json, so a server from before
-// the two days reads it too and opens nothing by itself. The page shows it as no day.
+// The day for everyone of a feature that has none yet, inside the page and the server: never in the store, an answer, or shown.
 export const NO_DAY = '9999-12-31';
 // The features the live site had when each new one began to wait for its release (dfa70246, 24 December 2026). They are released,
 // also when the store cannot be read (early.mjs, early.js), unless the owner takes one back. Never add a key here.

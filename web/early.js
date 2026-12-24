@@ -29,6 +29,12 @@ export function rememberFeatures(me) {
   had = now;
   try { globalThis.localStorage?.setItem(HAD_KEY, JSON.stringify(now)); } catch { /* not kept */ }
 }
+// An answer of /api/me as the page reads it: a feature with no day for everyone yet (early.noday) has NO_DAY. The day beside it in
+// the answer is for a page of before, which does not know noday (early.mjs).
+export function withNoDays(me) {
+  if (!me?.early?.noday) return me;
+  return { ...me, early: { ...me.early, features: { ...me.early.features, ...Object.fromEntries(me.early.noday.map((k) => [k, NO_DAY])) } } };
+}
 // Whether nothing of the feature shows to this player: not released. me: /api/me's answer, null while there is none.
 export function isHidden(me, key) {
   if (!me) return WAITS.includes(key) && !hadBefore(key);

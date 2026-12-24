@@ -17,7 +17,7 @@ import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, m
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
-import { hiddenKeys, rememberFeatures } from './early.js';
+import { hiddenKeys, rememberFeatures, withNoDays } from './early.js';
 import { toDisk } from './disk.js';
 import { pageRemoved, pageWrote } from './midsave.js';
 import { writeZip } from './zip.js';
@@ -38,7 +38,7 @@ const when = (time) => new Date(time).toLocaleString(dateLocale(), { dateStyle: 
 export async function fetchMe(timeoutMs = 8000) {
   try {
     const r = await fetch('/api/me', { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
-    return r.ok ? await r.json() : null;
+    return r.ok ? withNoDays(await r.json()) : null;
   } catch {
     return null;
   }

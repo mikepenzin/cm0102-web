@@ -157,10 +157,10 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
       for (const key of changes.keys()) { typed.delete(key); picked.delete(key); }
       data = r.body;
       tell(`Saved: ${names([...changes.keys()].map(feature))}. Players see it within about a minute.`);
-    } else if (r.status === 409) {                    // another admin changed one meanwhile: the days as they are now
+    } else if (r.status === 409 || r.status === 503) {      // another change meanwhile, or not known what the store has: the days as they are now
       const fresh = await send('/api/admin/early', 'GET');
       if (fresh.ok) data = fresh.body;
-      tell(`Not saved: ${r.body?.error ?? 'changed meanwhile'}. The days here are the new ones.`, true);
+      tell(`${r.status === 409 ? 'Not saved' : 'Not sure it is saved'}: ${r.body?.error ?? 'the store did not answer'}. ${fresh.ok ? 'The days here are those in the store now' : 'The days could not be read again: press Refresh'}.`, true);
     } else tell(`Not saved: ${r.body?.error ?? (r.status ? `HTTP ${r.status}` : 'the server did not answer')}.`, true);
   }
   function tell(text, bad = false) { said = { text, bad }; draw(); el.querySelector('#early-said')?.scrollIntoView({ block: 'nearest' }); }
