@@ -403,6 +403,29 @@ try {
     check('Saved games: an older one says that the own save is newer', /before your own save Leeds\.sav \(Dec 22, 2026, 9:40 PM\): that one is the newer\.$/.test(earlier.note.replace(/\s/g, ' ')) && !earlier.newer, JSON.stringify(earlier));
     const named = await list('2026-12-22T21:40:00', '2026-12-21T10:00:00', false);
     check('Saved games: a save that the player named so is not called the Auto Save\'s', named.names.includes('Leeds (auto).sav') && !named.note, JSON.stringify(named));
+    // Delete of the career's save names the file of the game's Auto Save and offers it: a tick, off by default.
+    const said = [];
+    s.on('dialog', (d) => { said.push(d.message()); d.dismiss(); });
+    const del = async () => { await s.locator('#saves-list tr', { hasText: 'Leeds.sav' }).filter({ hasNotText: '(auto).sav' }).locator('button[data-more]').click();
+      await s.locator('#saves-list tr', { hasText: 'Leeds.sav' }).filter({ hasNotText: '(auto).sav' }).locator('button[data-delete]').click(); await s.waitForTimeout(400); };
+    const left = () => s.evaluate(() => window.Module.FS.readdir('/user').filter((n) => /^Leeds.*sav$/.test(n)).sort().join());
+    await del();
+    check('Delete: a save the player named so is not offered with it (the browser\'s own question)', said.length === 1 && !/auto/.test(said[0]) && !(await s.locator('#delete-save[open]').count()) && await left() === 'Leeds (auto).sav,Leeds.sav', said.join(' | '));
+    await list('2026-12-20T18:05:00', '2026-12-22T21:40:00');
+    await del();
+    const q = (await s.locator('#delete-save[open]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    check('Delete: the question names the Auto Save\'s file, with a tick that is off', /Delete Leeds\.sav\? This cannot be undone/.test(q) && /Delete Leeds \(auto\)\.sav too/.test(q) && /this one is the newer/.test(q)
+      && !(await s.locator('#delete-save input').isChecked().catch(() => true)) && said.length === 1, q);
+    if (await s.locator('#delete-save[open]').count()) {
+      if (SHOTS) await shot(s, 'delete-auto-phone');
+      await s.keyboard.press('Escape'); await s.waitForTimeout(200);
+      check('Delete: Escape deletes nothing', await left() === 'Leeds (auto).sav,Leeds.sav' && await s.locator('#saves[open]').count() === 1, await left());
+      await del(); await s.click('#delete-save-go'); await s.waitForTimeout(400);
+      check('Delete without the tick: the Auto Save\'s file stays', await left() === 'Leeds (auto).sav', await left());
+      await list('2026-12-20T18:05:00', '2026-12-22T21:40:00');
+      await del(); await s.locator('#delete-save input').check(); await s.click('#delete-save-go'); await s.waitForTimeout(400);
+      check('Delete with the tick: both go, and the panel says so', await left() === '' && /Deleted: Leeds\.sav, Leeds \(auto\)\.sav\./.test(await s.locator('#saves').innerText()), await left());
+    }
     await hand.close();
   }
   check('no page errors', errors.length === 0, errors.join('; '));

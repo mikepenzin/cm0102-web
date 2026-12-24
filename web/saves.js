@@ -621,6 +621,21 @@ export function careerGoes({ state, n, seasons } = {}) {
 // The seasons that go with it, as the game has not written their final table yet (Argentina from December to May).
 export const careerWaits = ({ waits = [] } = {}) => (waits.length ? { key: 'The game has not written the final table of {season} yet, so that season is not in Careers and goes with the save.', vars: { season: waits.join(', ') } } : null);
 
+// Delete's question for a save that has files of the game's Auto Save: the browser's own box has no tick. texts: its
+// sentences; offers: [{ text, note }], each a tick, off. The ticked ones, or null when the player does not delete.
+function askDelete(texts, offers) {
+  const box = document.getElementById('delete-save'), body = document.getElementById('delete-save-body');
+  body.innerHTML = texts.filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('') + offers.map((o, i) =>
+    `<label class="check"><input type="checkbox" data-i="${i}"> <span>${esc(o.text)}<span class="small auto-note">${esc(o.note)}</span></span></label>`).join('');
+  return new Promise((done) => {
+    let answer = null;
+    document.getElementById('delete-save-no').onclick = () => box.close();
+    document.getElementById('delete-save-go').onclick = () => { answer = offers.filter((_, i) => body.querySelector(`[data-i="${i}"]`).checked); box.close(); };
+    box.addEventListener('close', () => done(answer), { once: true });
+    openModal(box);
+  });
+}
+
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
   review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, keepCareer = () => null,
   where = () => null, whole = () => true }) {
@@ -886,34 +901,60 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
           : inCloud ? { key: 'Delete {name} here and in the cloud? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } }
             : n ? { key: 'Delete {name} with its older copies ({n})? This cannot be undone; Download keeps a copy first.', vars: { name: f.name, n } }
               : { key: 'Delete {name}? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } };
+      // The files of the game's Auto Save of this career: offered with it, never gone unasked.
+      const autos = backup ? [] : shown.saves.filter((x) => x !== f && ownerOfAuto(x.name)?.toLowerCase() === f.name.toLowerCase() && madeByAuto(FS, x));
+      const about = (x) => ({ x, inCloud: cloud()?.status(x.name, x) === 'cloud', others: Boolean(cloud()?.replaced?.(x.name)?.length) });
       // keepCareer(name): the Career diary reads the save's career whole first, and says what would still go (diarybook.js
-      // keepWhole); null without a diary.
-      const kept = backup ? null : keepCareer(f.name);
-      let career = null;
-      if (kept) {
+      // keepWhole); null without a diary. false: closed meanwhile, so no question out of nowhere.
+      const careerOf = async (x) => {
+        const kept = keepCareer(x.name);
+        if (!kept) return [];
+        let career = [];
         d.disabled = true;
-        const slow = setTimeout(() => say({ key: 'Reading the career of {name} into Careers first…', vars: { name: f.name } }), 300);
-        try { const c = await kept; career = [careerGoes(c), careerWaits(c)].filter(Boolean); } catch (err) { log(`page: the career of ${f.name} before its delete: ${err.message}`); }
+        const slow = setTimeout(() => say({ key: 'Reading the career of {name} into Careers first…', vars: { name: x.name } }), 300);
+        try { const c = await kept; career = [careerGoes(c), careerWaits(c)].filter(Boolean); } catch (err) { log(`page: the career of ${x.name} before its delete: ${err.message}`); }
         clearTimeout(slow);
         d.disabled = false;
         if (said?.m?.key === 'Reading the career of {name} into Careers first…') say('');
         if (document.activeElement === document.body) d.focus();
-        if (!dialog.open) return;                              // closed meanwhile: no question out of nowhere
-      }
-      const more = [others ? { key: 'What is kept from another device goes too.' } : null, ...(career ?? [])].filter(Boolean);
-      if (!confirm(tx(ask) + (more.length ? `\n\n${more.map(tx).join(' ')}` : ''))) return;
-      try {
-        if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
-        else if (others) await cloud().forgetReplaced(f.name);            // only here: another device's save under that name stays in the cloud (review C428)
-        FS.unlink(f.path);
-        vaultRef?.dropped?.(f.path);                           // it goes, whatever the game is doing (vault.js)
+        return dialog.open ? career : false;
+      };
+      const linesOf = (kept, career) => [kept ? { key: 'What is kept from another device goes too.' } : null, ...career].filter(Boolean).map(tx).join(' ');
+      const career = backup ? [] : await careerOf(f);
+      if (!career) return;
+      const more = linesOf(others, career);
+      let also = [];
+      if (autos.length) {
+        const offers = [];
+        for (const x of autos) {
+          const one = about(x), its = await careerOf(x);
+          if (!its) return;
+          const note = autoNote(x, f), lines = linesOf(one.others, its);
+          offers.push({ ...one, text: tx(one.inCloud ? { key: 'Delete {name} too, here and in the cloud', vars: { name: x.name } } : { key: 'Delete {name} too', vars: { name: x.name } }),
+            note: `${tx({ key: note.key, vars: { name: f.name, when: f.mtime.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) } })}${lines ? ` ${lines}` : ''}` });
+        }
+        also = await askDelete([tx(ask), more], offers);
+        if (!also) return;
+      } else if (!confirm(tx(ask) + (more ? `\n\n${more}` : ''))) return;
+      const remove = async ({ x, inCloud, others }, copies) => {
+        if (inCloud) await cloud().remove(x.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
+        else if (others) await cloud().forgetReplaced(x.name);            // only here: another device's save under that name stays in the cloud (review C428)
+        FS.unlink(x.path);
+        vaultRef?.dropped?.(x.path);                           // it goes, whatever the game is doing (vault.js)
         for (const c of copies) { try { FS.unlink(c.path); } catch (err) { log(`page: ${c.path} was not removed: ${err.message}`); } }
+        log(`page: deleted the ${backup ? 'older copy' : 'save'} ${x.name}`);
+      };
+      let now = f;
+      try {
+        await remove({ x: f, inCloud, others }, copies);
+        for (const one of also) { now = one.x; await remove(one, copiesOf(FS, one.x.name)); }
         sync();
-        say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : { key: '{name} is deleted.', vars: { name: f.name } });
-        log(`page: deleted the ${backup ? 'older copy' : 'save'} ${f.name}`);
+        say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : also.length ? { key: 'Deleted: {names}.', vars: { names: [f, ...also.map((o) => o.x)].map((x) => x.name).join(', ') } }
+          : { key: '{name} is deleted.', vars: { name: f.name } });
       } catch (err) {
-        if (err?.paused) pausedSay(f.name, true);
-        else say({ key: '{name} was not deleted: {why}', vars: { name: f.name, why: errText(err) } }, true);
+        if (now !== f) sync();                                 // the save itself went
+        if (err?.paused) pausedSay(now.name, true);
+        else say({ key: '{name} was not deleted: {why}', vars: { name: now.name, why: errText(err) } }, true);
       }
       render();
       return;

@@ -737,6 +737,7 @@
   .more .menu[hidden] { display: none; }
   .more .menu button { background: none; border: 0; justify-content: flex-start; width: 100%; border-radius: var(--r-sm); }
   @media (hover: hover) and (pointer: fine) { .more .menu button:hover:not(:disabled) { background: var(--raised-hi); } }
+  #delete-save .auto-note { display: block; } #delete-save-go { color: var(--bad); border-color: var(--bad); }
   .delete-member button.danger { color: var(--bad); border-color: var(--bad); }
   .more .menu button.danger { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
   /* Download for the PC game (saves.js pcItem): a long label wraps in a narrow menu; locked, its name dimmed over the line */
@@ -1709,6 +1710,14 @@
   </dialog>
 
   <!-- A large data set on an iPhone or iPad while the game runs (bigset.js, loader.js opensAlone): three ways. -->
+  <!-- Delete of a save whose career has a file of the game's Auto Save (saves.js askDelete). -->
+  <dialog id="delete-save" aria-labelledby="delete-save-title">
+    <h2 id="delete-save-title" data-t>Delete a save</h2>
+    <div class="dlg-body" id="delete-save-body"></div>
+    <div class="row dlg-foot"><button id="delete-save-no" type="button" data-t>Cancel</button><span class="spacer"></span>
+      <button id="delete-save-go" class="danger" type="button" data-t>Delete</button></div>
+  </dialog>
+
   <dialog id="bigset-ask" aria-labelledby="bigset-ask-title">
     <h2 id="bigset-ask-title" data-t>A large data set</h2>
     <div class="dlg-body"><p id="bigset-ask-text"></p></div>

@@ -416,7 +416,8 @@ that the game's Auto Save wrote: the engine lists them by size, time and name in
 `<save> (auto 2).sav`. Resume your online game opens the newest of the online save, the auto file and the career's own (`play.c`). The vault
 keeps the last version until the new one is stored, as of any save (`vault.js` persist), and the engine replaces the file in
 one step, so a crash or a full disk leaves the last auto save whole. Loaded, it is the career again: Save Game offers the
-career's own name. Delete of the career's save leaves its auto file.
+career's own name. Delete of the career's save names its auto
+file and offers it with a tick, off by default (`askDelete`, `saves.js`); a save with no auto file has the browser's own question, as before.
 
 Saved games says what the saves and older copies take and what the browser allows more (`spaceState` in `saves.js`,
 `navigator.storage.estimate`; a nearly full disk can still refuse what the browser allows). When that is less than two
