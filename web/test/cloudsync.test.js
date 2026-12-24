@@ -538,3 +538,29 @@ for (const [what, error, more] of [
 
 // The save as it was when the player pressed Remove (or Delete) is the one that was removed. A version that the game wrote
 // while the cloud's answer was on its way was marked removed as well, and never went up.
+test('a save saved again while its removal from the cloud is on its way goes up at the next sync', async () => {
+  for (const deleted of [false, true]) {
+    const v1 = fakeSaveBytes(50), v2 = fakeSaveBytes(51), FS = memFS(), list = [{ name: 'Career.sav', etag: '"E1"', rawSize: v1.length, saved: 1000 }];
+    FS.writeFile('/user/Career.sav', v1); FS.utime('/user/Career.sav', 1000, 1000);
+    FS.writeFile('/user/.cloud-sync.json', JSON.stringify({ account: 'a@example.com', store: 's1', saves: { 'Career.sav': { etag: '"E1"', size: v1.length, mtime: 1000 } } }));
+    standIn(list, { bytes: v1, saved: 1000 });
+    const server = globalThis.fetch;
+    let answer;
+    globalThis.fetch = (url, opts = {}) => (opts.method === 'DELETE' ? new Promise((ok) => { answer = () => { list.length = 0; ok(new Response(null, { status: 204 })); }; }) : server(url, opts));
+    const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+    const removing = sync.remove('Career.sav', { deleted });
+    await new Promise((r) => setTimeout(r, 5));
+    FS.writeFile('/user/Career.sav', v2); FS.utime('/user/Career.sav', 9000, 9000);
+    answer();
+    await removing;
+    assert.deepEqual((await sync.run({ replace: false })).map((j) => `${j.do} ${j.name}`), ['up Career.sav']);
+    // Not saved again: it stays here only.
+    list.push({ name: 'Career.sav', etag: '"E9"', rawSize: v2.length, saved: 9000 });
+    const again = sync.remove('Career.sav', { deleted });
+    await new Promise((r) => setTimeout(r, 5));
+    answer();
+    await again;
+    assert.deepEqual([...await sync.run({ replace: false })], []);
+    assert.equal(sync.status('Career.sav', { size: v2.length, mtime: 9000 }), 'here');
+  }
+});

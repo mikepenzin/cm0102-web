@@ -762,9 +762,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // deleted: the player deletes the save (Saved games' Delete), not only takes it out of the cloud: the server keeps a
     // marker, and the account's other browsers remove its older copies made before it (review C142).
     async remove(name, { deleted = false } = {}) {
+      const f = listSaves(FS).saves.find((s) => s.name === name);   // the version removed: one saved while the cloud answers is another, and goes up
       const r = await call(`${at(name)}${deleted ? '?deleted=1' : ''}`, { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
-      const f = listSaves(FS).saves.find((s) => s.name === name);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;
       if (!f) delete state.saves[name];
       if (state.lost) for (const n of Object.keys(state.lost)) if (n.toLowerCase() === name.toLowerCase()) delete state.lost[n];   // the player's own removal: its older copies may go
