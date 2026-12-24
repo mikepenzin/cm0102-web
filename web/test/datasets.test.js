@@ -6,11 +6,13 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, writeZip, zipEntries, zipRead } from '../zip.js';
-import { lookOf, chooseForNextGame, cleanName, dataSetsInZip, uniqueName } from '../datasets.js';
+import { lookOf, chooseForNextGame, cleanName, createSetSync, dataSetsInZip, listDataSets, uniqueName, writeDataSet } from '../datasets.js';
+import { planSync } from '../account.js';
 import { createCloud, inspectSetZip } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { fakeDataSet, fakeGoogle, fakeS3 } from './fakes.mjs';
+import { memFS } from './memfs.mjs';
 
 const setZip = (name, files = fakeDataSet()) => writeZip(Object.entries(files).map(([f, data]) => ({ name: `${name}/${f}`, data })));
 
@@ -144,4 +146,21 @@ test('lookOf: what a visit finds of a set whose last version was not stored, by 
   assert.equal(lookOf({ a: 9, b: 7, c: 1 }, mark), 'mix, edited');
   assert.equal(lookOf({ a: 1, b: 1, c: 1, d: 3 }, mark), 'edited', 'a file more');
   assert.equal(lookOf({ a: 9 }, { was: {}, last: { a: 9 }, parts: { a: [9] } }), 'whole', 'nothing stored before');
+});
+
+test('a data set changed while its removal from the cloud is on its way still goes up', async (t) => {
+  const FS = Object.assign(memFS(), { mkdir() {} }), root = '/user', files = FS.readdir;
+  FS.readdir = (dir) => (dir === '/user/Databases' ? ['Mine'] : files(dir));
+  writeDataSet(FS, root, 'Mine', fakeDataSet(), { time: 1000 });
+  const server = globalThis.fetch;
+  t.after(() => { globalThis.fetch = server; });
+  let answer;
+  globalThis.fetch = () => new Promise((ok) => { answer = () => ok(new Response(null, { status: 204 })); });
+  const sync = createSetSync({ FS, root, sync: () => {}, log: () => {}, toast: () => {}, account: 'a' });
+  const removing = sync.remove('Mine');
+  FS.utime('/user/Databases/Mine/staff.dat', 9000, 9000);
+  answer();
+  await removing;
+  const { sets } = JSON.parse(FS.readFile('/user/.cloud-sets.json', { encoding: 'utf8' })), here = new Map(listDataSets(FS, root).map((s) => [s.name, { size: s.size, mtime: s.mtime }]));
+  assert.deepEqual(planSync(here, new Map(), sets).jobs.map((j) => j.do), ['up']);
 });

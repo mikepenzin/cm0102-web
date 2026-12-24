@@ -81,7 +81,7 @@ the same career since the review, more than 300 days, the chain in a browser wit
 
 ## Nations
 
-**The page allows only what is + here, and Argentina to 2003 only** (`PROVEN` in `web/addleagues.js`, made from the logs of these runs, 24 December 2026). The year is that of the
+**The page allows only what is + here, and Argentina to 2003 only** (`PROVEN` in `web/addleagues.js`; since 24 December by month, `web/addleaguesmonths.js`, made from the logs of these runs, 24 December 2026). The year is that of the
 career's date; x is a fault. The seasons after 2025/26 are refused too: only 2030 was tried.
 
 ```

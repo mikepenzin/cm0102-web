@@ -218,6 +218,8 @@ void leagues_run_wrote(void);
 void holiday_next_turn(void);                  /* at each human turn, before the original */
 /* The Bosman Edition Options box (options_screen.c). */
 uint32_t options_screen_build_fn(void);        /* the build function of the box, for the wait state "options" */
+void options_screen_line(int x1, int y1, int x2, int y2, const char *s);   /* a line on the screen being built */
+void first_database_line(void);        /* first_database.c: what Maximum costs, in the box of a first start (browser) */
 int options_screen_open(int from);             /* pushes the box (from: 1 start screen, 2 game); 0 when it fails */
 int options_screen_open_rules(void);            /* the same from Setup Game, on the Rules tab */
 void options_screen_after_poll(uint32_t ret, uint32_t display, uint32_t widget);   /* after each input poll */

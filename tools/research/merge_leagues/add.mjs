@@ -1,4 +1,5 @@
 // node add.mjs <in.sav> <out.sav> <data folder> <nation>...: web/addleagues.js on a saved game file.
+// MEASURING=1: also where the table of measured months says no (months.py makes that table).
 // DONOR=<save>: a new game started in the career's own season; the nations' clubs and past winners come from it (stage 2).
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -42,5 +43,5 @@ if (process.env.DONOR) {
   }
   database['club_comp_history.dat'] = new Uint8Array(Buffer.concat(used));
 }
-console.log(JSON.stringify(addLeagues(file, nations, database, { source })));
+console.log(JSON.stringify(addLeagues(file, nations, database, { source, measuring: !!process.env.MEASURING })));
 writeFileSync(to, file.toBytes());

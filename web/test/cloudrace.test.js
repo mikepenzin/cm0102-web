@@ -107,6 +107,41 @@ for (const [what, prefix, send, make] of [['a data set through the server', 'set
       assert.equal(r.status, 409);
     });
 
+// Two different sets of one size, their files of one time: the version that went in first was taken for the one refused, and
+// its page told "in the cloud". The zip's own SHA-256 tells them apart. A set that is there without one is another version.
+for (const [what, way, send] of [['through the server', 'servers', putSet], ['straight to the store', 'machines', directSet]])
+  for (const from of ['nothing', 'a version', 'a version from before the fingerprints'])
+    test(`two machines: two sets of one size and time, over ${from}, ${what}: the one that is not in is refused`, async (t) => {
+      const { watch, store } = await site(t, way), now = Date.now();
+      const stored = () => [...store.objects].find(([k]) => k.startsWith('sets/'))?.[1];
+      const base = from === 'nothing' ? 'none' : (await (await send('A', 'none', await setZip(100), now)).json()).etag;
+      if (from.endsWith('fingerprints')) delete stored().meta['x-amz-meta-sha256'];
+      const files = fakeDataSet({ history: 110 }), zipOf = async (n) => Buffer.from(await writeZip(Object.entries(files).map(([name, data]) => {
+        const d = Uint8Array.from(data);
+        if (name === 'second_names.dat') d[0] = 64 + n;
+        return { name: `Test/${name}`, data: d };
+      })));
+      const mine = await zipOf(1), theirs = await zipOf(2);
+      assert.equal(mine.length, theirs.length);
+      assert.ok(!mine.equals(theirs));
+      let other = null;
+      watch.before = async (op, key, arg, server) => {
+        if (server !== 'A' || other || op !== 'put' || !key.startsWith('sets/')) return;
+        other = await send('B', base, theirs, now + 1);
+      };
+      const r = await send('A', base, mine, now + 1);
+      assert.equal(other?.status, 200);
+      assert.deepEqual([r.status, stored().body.equals(theirs)], [409, true]);
+      // The very same set again, whose answer was lost, is still told as in.
+      other = null;
+      const same = await zipOf(3), etag = stored().etag;
+      watch.before = async (op, key, arg, server) => {
+        if (server !== 'A' || other || op !== 'put' || !key.startsWith('sets/')) return;
+        other = await send('B', etag, same, now + 2);
+      };
+      assert.equal((await send('A', etag, same, now + 2)).status, 200);
+    });
+
 // A phone that lost its connection: the head of the request and a part of its body came, and no more. The same file sent
 // again must not wait behind it (review C419).
 for (const [what, way, method, path, type] of [

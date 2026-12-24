@@ -1446,7 +1446,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (why) { await s3.delete(upload); send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
       const { no, current } = await conflict(body.base ?? undefined);
       if (no) { await s3.delete(upload); return; }
-      const metadata = { 'raw-size': String(rawSize), saved: String(saved) };
+      const metadata = { 'raw-size': String(rawSize), saved: String(saved), sha256: sha256Of(bytes) };
       // The bytes are here for the check: written, not copied, for the store takes a condition on a write (writeSave).
       const now = await writeSave(key, { size: bytes.length, metadata }, current, (cond) => s3.put(key, bytes, { type: 'application/zip', metadata, ...cond }));
       await s3.delete(upload);
@@ -1471,7 +1471,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     r.pipe(res);
   }
 
-  // The data sets of an account: zips of the 20 database files (datasets.js), metadata raw-size and saved.
+  // The data sets of an account: zips of the 20 database files (datasets.js), metadata raw-size, saved and, since December
+  // 2026, sha256: of the zip, worked out here on both ways in, for two sets may have one size and time (isSent).
+  const sha256Of = (bytes) => createHash('sha256').update(bytes).digest('hex');
   async function dataSets(req, res, user, path, method, url) {
     if (path === '/api/datasets') {
       if (method !== 'GET') { send(res, 405, { error: 'GET only' }); return; }
@@ -1518,7 +1520,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     const savedAt = Number(req.headers['x-save-time']);
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
-    const metadata = { 'raw-size': rawSize, saved };
+    const metadata = { 'raw-size': rawSize, saved, sha256: sha256Of(body) };
     const now = await writeSave(key, { size: body.length, metadata }, current, (cond) => s3.put(key, body, { type: 'application/zip', metadata, ...cond }));
     if (!now) { send(res, 409, { error: 'changed' }); return; }
     send(res, 200, { name, etag: now.etag, size: body.length, rawSize, saved });
