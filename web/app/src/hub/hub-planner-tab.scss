@@ -1,0 +1,5 @@
+:host { display: block; }
+.views { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+button { height: 34px; }
+button[aria-pressed='true'] { border-color: var(--accent); font-weight: 600; }
+@media (pointer: coarse) { button { height: 44px; } }

@@ -109,10 +109,12 @@ export function watchSaveInPlay(FS) {
 
 // Wires the dialog of index.html (#report). FS(): the engine's FS or null; lines(): the engine log; who(): what the
 // statistics may add ({ anon, session, engine, vault, cloud }); inPlay(): the path of the save in play, or null.
+// answerBy(): how the developer's answer to a report sent now would come: { signedIn, anon (the report carries this browser's
+// id), mail (this site sends answers by email) }.
 // open({ message, where, files, shown }): files are Files the player gave the page that it refused (an upload): they are
 // offered first, so the file that did not load can go to the developer as it is. message goes in the report as it is
 // (English); shown(), when given, is the same in the page's language, for the dialog.
-export function mountReport({ release = () => '', FS = () => null, lines = () => [], who = () => ({}), inPlay = () => null, log = () => {} }) {
+export function mountReport({ release = () => '', FS = () => null, lines = () => [], who = () => ({}), inPlay = () => null, answerBy = () => ({}), log = () => {} }) {
   const dialog = $('report'), note = $('report-note'), choice = $('report-save'), state = $('report-state');
   const sendBtn = $('report-send');
   let context = { message: '', where: '' }, sending = false, offered = [];
@@ -126,6 +128,13 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
   const BUTTON = { send: () => t('Send'), sent: () => t('Sent'), again: () => t('Send the save again') };
   let button = 'send';
   const setButton = (b) => { button = b; sendBtn.textContent = BUTTON[b](); };
+
+  function answerWords() {
+    const { signedIn = false, anon = false, mail = false } = answerBy();
+    if (signedIn) return mail ? t('If the developer answers, you find the answer in Help, and it can come by email to the address of your account.') : t('If the developer answers, you find the answer in Help when you are signed in.');
+    if (!anon) return t('This report does not say who sent it, so the developer cannot answer you. Sign in first to get an answer.');
+    return mail ? t('If the developer answers, you find the answer in Help, in this browser. Sign in first, and it can come by email too.') : t('If the developer answers, you find the answer in Help, in this browser.');
+  }
 
   function open({ message = '', where = '', files = [], shown = null } = {}) {
     if (sending) { openModal(dialog); return; }
@@ -142,6 +151,7 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
         saves.map((f) => `<option value="${esc(f.path)}"${f.path === pick ? ' selected' : ''}>${f.path === playing ? t('{name} ({size}), in play', { name: esc(f.name), size: size(f.size) })
           : `${esc(f.name)} (${size(f.size)})`}</option>`).join('')}`;
       if (chosen !== undefined) choice.value = chosen;
+      $('report-answer').textContent = answerWords();
       $('report-error').textContent = message ? t('The error: {message}', { message: typeof shown === 'function' ? shown() : message }) : '';
     };
     render();

@@ -43,7 +43,7 @@ const CASES = {
     return { ...o, seen: listed === 3 && await o.p.locator('#careers .sea').count() > 0 };
   },
   // The squad, and a gap pressed.
-  async 'hub-planner'(b) {
+  async 'hub-planner-tab'(b) {
     const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Turin.sav': await squadSave() } });
     await o.p.click('#editor-open');
     await o.p.click('#editor-home [data-open-save="Turin.sav"]');
