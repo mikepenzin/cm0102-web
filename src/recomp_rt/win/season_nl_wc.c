@@ -297,7 +297,7 @@ static int playoff_built(uint32_t self)
 
 /* get_asia_play_off_team, thiscall (), returns a team (ret at 0x91df6c, 0x91df8d), from slice 27's site at
  * 0x913e42: no European team for the 2020 campaign (the real 2022 cycle had none; slice 27's partner code
- * takes the CONMEBOL team or its fallback), and none while Europe has no play-off stage (F152). A game that starts in
+ * takes the CONMEBOL team or its fallback), and none while Europe has no play-off stage (F153). A game that starts in
  * the year before a World Cup is made on 1 January, after Europe's draw day in March of the year before (0x9191e0) and
  * before Asia's (0x912f51, a year later), so Europe is never drawn and Asia plays. The original then follows
  * stage[+0x100] and stage[+0x101] (0x91df03, 0x91df07), two slots of an array that malloc gives uncleared (0x91838c). */

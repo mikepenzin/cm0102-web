@@ -152,7 +152,7 @@ static uint32_t comp_of(uint32_t key)
 }
 
 /* Stage i of a competition, or 0 when it does not exist yet. The slots past the current stage +0x30 hold whatever the
- * memory held before (F152): each section puts +0x30 on a stage as it builds it (Oceania 0x91f175, CONCACAF 0x9170dc). */
+ * memory held before (F153): each section puts +0x30 on a stage as it builds it (Oceania 0x91f175, CONCACAF 0x9170dc). */
 static uint32_t stage_of(uint32_t comp, uint32_t i)
 {
     if (!comp || rd32(g_mem, comp + STAGE_COUNT) <= i || (int32_t)rd32(g_mem, comp + 0x30u) < (int32_t)i) return 0;

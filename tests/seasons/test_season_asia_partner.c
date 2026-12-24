@@ -1,5 +1,5 @@
 /* The European partner of Asia's World Cup play-off (get_asia_play_off_team 0x91def0) while Europe has no play-off
- * (docs/faults/faults.tsv F152). A game that starts in the year before a World Cup is made after Europe's draw day, so
+ * (docs/faults/faults.tsv F153). A game that starts in the year before a World Cup is made after Europe's draw day, so
  * Europe never draws: its stage array is memory that nothing has written, and Asia, drawn a year later, plays. The
  * original follows the array's bytes. The first cases stand on such an array. The last one is its twin in our own code:
  * the partner from another section (rt_wcq_asia_partner) whose stage is not built yet. */

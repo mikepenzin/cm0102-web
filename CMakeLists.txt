@@ -763,6 +763,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
     target_include_directories(round_name_news_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME round_name_news COMMAND round_name_news_test)
+    # The Polish play-off with a place still open, changing rules off (F152).
+    add_executable(pol_playoff_test tests/seasons/test_pol_playoff.c src/recomp_rt/win/season_pol_playoff.c
+        tests/recomp/heap_top_stub.c)
+    target_include_directories(pol_playoff_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME pol_playoff COMMAND pol_playoff_test)
     # Country protection in the UEFA qualifying and play-off rounds (0.7.4 slice 33, issue 68).
     add_executable(season_uefa_protect_test tests/seasons/test_season_uefa_protect.c
         src/recomp_rt/win/season_uefa_protect.c)
@@ -849,7 +854,7 @@ if(NOT WIN32)
         tests/seasons/season_wcq26_stubs.c src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
     target_include_directories(season_wcq26_groups_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_wcq26_groups COMMAND season_wcq26_groups_test)
-    # Asia's World Cup play-off asks for a European partner while Europe has no play-off (F152).
+    # Asia's World Cup play-off asks for a European partner while Europe has no play-off (F153).
     add_executable(season_asia_partner_test tests/recomp/heap_top_stub.c tests/seasons/test_season_asia_partner.c
         tests/seasons/season_asia_partner_stubs.c src/recomp_rt/win/season_nl_wc.c
         src/recomp_rt/win/season_intl_qual.c)

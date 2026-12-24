@@ -1,4 +1,4 @@
-# The stop in Asia's World Cup play-off (F152), and three older stops
+# The stop in Asia's World Cup play-off (F153), and three older stops
 
 24 December 2026. Branch `claude/world-cup-play-off-stop`. The brief gave four call stacks of "memory access out of
 bounds". No player's save or report was opened: all careers here are our own, with the game's own data, played by the

@@ -198,4 +198,11 @@ void season_comps_reset(void);
  * of 0x8386f0 is in season_names.c and calls this before the original. */
 void season_comps_before_comp_table(void);
 
+/* 1 when this load has met the nation of league table entry `entry` for the first time (RECOMP_ADD_LEAGUES=1 only). */
+int season_comps_entry_added(int entry);
+
+/* 1 while such a load makes the competition of record `rec` for the first time (it has no saved file): the division above may
+ * not exist yet, and the second pass comes later. */
+int season_comps_first_made(uint32_t rec);
+
 #endif
