@@ -131,6 +131,12 @@ let progress = null;                                   // the game's long jobs i
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
 // The sudden stops in a row while a new game is made (lastvisit.js, newGameStops): the count starts again once a new
 // game is made.
+// Whether settings.txt has Load every player on, kept for the next start too: the start box is drawn before the user folder is read.
+const everyPlayer = {
+  on() { try { return localStorage.getItem('cm0102-every-player') === '1'; } catch { return false; } },
+  note(text) { try { if (/^[ \t]*load_all_players[ \t]*=[ \t]*on\b/m.test(text ?? '')) localStorage.setItem('cm0102-every-player', '1'); else localStorage.removeItem('cm0102-every-player'); } catch { /* not kept */ } },
+};
+let makingNew = false;                                // a new game is being made
 const newGameCount = newGameStops({ storage: (() => { try { return localStorage; } catch { return null; } })() });
 const lastNote = createLastNote();                      // where the last visit was last, kept through a kill of the browser
 const visit = mountVisitMark({ note: lastNote, storage: (() => { try { return localStorage; } catch { return null; } })(),
@@ -235,8 +241,8 @@ function log(text) {
   // has the game's last long job even when the tab died before the next heartbeat (research of 18 December 2026).
   visit.batch(() => {
     const making = NEW_GAME_STEP.exec(stage[1]);
-    if (making && !making[2]) visit.newGame();
-    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); keepAppFilesSoon(); }
+    if (making && !making[2]) { visit.newGame(); makingNew = true; }
+    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); makingNew = false; keepAppFilesSoon(); }
     visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
     dlEnd();                                           // the game runs: the download breadcrumb has done its work
     // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
@@ -969,6 +975,7 @@ onLanguage(drawPinchHelp);
 $('settings-open').onclick = () => settings.open('options');
 $('help-account').onclick = () => { $('help').close(); account.open(); };
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
+$('help-everyone').onclick = () => { $('help').close(); settings.openOption('load_all_players'); };
 $('help-colours-go').onclick = () => { $('help').close(); settings.openColours(); };
 mountDraw({ account, toast, log });                     // the monthly draw (drawui.js)
 account.ready.then((me) => { $('help-cloud').hidden = !me?.auth; });
@@ -2564,6 +2571,7 @@ function runEngine(files, info) {
               if (text !== off.text) log(`page: the game options kept for the player into settings.txt (${Object.keys(mine).join(', ')})`);
             } catch (e) { log(`page: settings.txt not written (${e?.message ?? e})`); }
           }
+          everyPlayer.note(text);
           off.text = text;
           const all = !backupsOn(off.text);
           // A save the cloud had (kept in the sync file, or lost from the cloud since: its files were dropped) keeps its older
@@ -2613,7 +2621,7 @@ function runEngine(files, info) {
         if (now === lastSettings || handedOver) return;
         lastSettings = now;
         sync();
-        try { optionStore.keep(optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' }))); } catch { /* none */ }
+        try { const text = FS.readFile('/user/settings.txt', { encoding: 'utf8' }); everyPlayer.note(text); optionStore.keep(optionsOfText(text)); } catch { /* none */ }
       }, 2000);
       let lastSaves = savesSignature(FS), seen = lastSaves;
       watcher = { rebase() { lastSaves = seen = savesSignature(FS); keeper.fromCloud(); } };
@@ -2907,9 +2915,15 @@ const memoryProblem = (error) => ({ key: MEMORY_KEY,
   vars: { size: Number(/the game needs (\d+) MB/.exec(error)?.[1]) || ENGINE_NEED_MB, error } });
 // The engine was refused its memory when it was made or grown (host/web.c ensure: "the browser gave no more memory"):
 // the error box with the title and words of a blocked browser (its report, and Send to the developer, as any stop).
+// A new game with Load every player (settings.js) needs up to 170 MB more than others: there the option is the cause, not the browser (review C350).
 function memoryRefused(error) {
   const p = memoryProblem(error);
   log(`page: blocked late: ${english(p)}`);
+  if (makingNew && everyPlayer.on()) {
+    fail({ key: 'Not enough memory for every player' },
+      { key: 'Load every player is on, and this browser does not give a page the {size} MB of memory that the new game needs with it ({error}). Turn off Load every player in Settings, then start the new game again.', vars: p.vars });
+    return;
+  }
   fail({ key: 'This browser cannot run the game' }, p);
 }
 
@@ -3413,7 +3427,8 @@ async function start() {
   onLanguage(drawStorageLine);
   const toGet = info.totalBytes - have;
   const hintItem = () => (iphoneHint
-    ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
+    ? `<li id="iphone-newgame-hint">${esc(everyPlayer.on() ? t('Load every player is on, and an iPhone may not have the memory to make a new game with it. Turn it off in Settings, then start the new game again.')
+      : t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
   if (toGet > 0 || warnings.length || iphoneHint) {
     // The first visit, or part of the files: one click before a large download.
     status(() => t('Ready'));

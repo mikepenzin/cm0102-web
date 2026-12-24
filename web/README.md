@@ -2189,7 +2189,19 @@ counts it (over the account's) and sends it again. (Two server machines writing 
 ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
 other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
-(`KEPT_OPTIONS`); Display mode and Text size stay with the device. A signed-in account with none yet starts from the browser's.
+(`KEPT_OPTIONS`); Display mode, Text size and Load every player stay with the device. A signed-in account with none yet starts from the browser's.
+
+**Load every player** (`load_all_players`, group Rules of a new game; everyone's: the game's own Options box has it, Rules tab).
+Help, Missing a player?, leads to its row (`openOption`) and names the smaller step, Game Settings, Database: Maximum. Measured on
+24 December 2026 with a new England game on the 3.9.68 data, native: Minimum 7,200 players, a save of 17 MB; Normal 13,500 and 22;
+Maximum 31,900 and 35; every player 143,200 and 89 (the whole run 147 s against 37). In the browser
+(3.9.60 data) the engine's memory grows from 896 MB to 1,064 with every player, and the game is made in two minutes, not in 30 s;
+not tried on a phone. Refused that much it asks for less (1,065, 986, 969 MB); 905 is the least that such a game needs. Refused
+that too while a new game is made, the box names the option and says to turn it off, not that the browser cannot run the game
+(`memoryRefused`; `cm0102-every-player` in localStorage keeps whether it is on), and so does the start box's line on an iPhone after
+two stops in a row (`iphone-newgame-hint`); `test/page-check.cjs` has both, with the option on and off. A first start has Database at
+Minimum: the original's defaults (`0x5d7bc0`) ask for the speed of the processor (`0x7a1750`), and without `cpuinf32.dll`, which
+is not shipped, it counts as 150 MHz, the slowest class.
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
