@@ -887,9 +887,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     catch (err) { say({ key: '{name} could not be read: {why}', vars: { name: f.name, why: errText(err) } }, true); }
   });
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
-  input.onchange = async () => {
+  const takeFiles = async (files) => {
     const done = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
-    for (const file of input.files) {
+    for (const file of files) {
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
       notes.push(...sorted.notes.map((n, i) => sorted.noteKeys?.[i] ?? { key: n }));
@@ -941,7 +941,6 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const parts = KINDS.filter((k) => restored[k.tab]).map((k) => `${restored[k.tab]} ${k.noun[restored[k.tab] === 1 ? 0 : 1]}`);
       if (parts.length) log(`zip import: ${parts.join(', ')} restored`);
     }
-    input.value = '';
     if (done.length || tacticsDone.length || trainingDone.length || searchesDone.length) sync();
     render();
     if (tacticsDone.length) document.dispatchEvent(new CustomEvent('cm-tactics-changed'));   // tactics.js: the list, the cloud
@@ -957,6 +956,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     ...notes, ...refused],
     refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
   };
+  input.onchange = async () => { await takeFiles([...input.files]); input.value = ''; };
   // Another language: what is shown again in it.
   onLanguage(() => {
     allLabel();
@@ -964,5 +964,6 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (dialog.open) render();
   });
   document.getElementById('saves-open').hidden = false;
-  return { redraw: () => { if (dialog.open) render(); } };
+  // take(files): files that came another way than Upload (loader.js, a save opened with the installed app); what it said.
+  return { redraw: () => { if (dialog.open) render(); }, take: async (files) => { await takeFiles(files); return note.textContent; } };
 }
