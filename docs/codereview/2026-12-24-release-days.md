@@ -1,8 +1,10 @@
-# Review: claude/release-days @ f14bb982
+# Review: claude/release-days @ f14bb982, then 6acc2881
 
 24 December 2026 (UTC). A feature is released in two steps, to Club Legends and then to everyone, on Admin, Early access; a new one is not released until the owner says so. Against origin/main 643f9743.
 
-**Verdict: ready to merge once CI on this head is green** (when I looked, one browser group, review to language, was still running; the other nine jobs were green). No finding that needs an answer. Vault did not run on this head.
+**Verdict after the second look (6acc2881): ready to merge.** Only two checks and the README changed since f14bb982, no code of the page or the server, so what is below holds; no CI has run on this head. `careers-account-check` taps on a phone now, and passes here. `locks-check` has a new case, for options not released with the real engine: read, and its log line is the engine's own; **not run, by the author or by me, for it needs the game files.** The orchestrator is asked to run it before the deploy.
+
+**Verdict of the first look (f14bb982): ready to merge once CI on this head is green** (when I looked, one browser group, review to language, was still running; the other nine jobs were green). No finding that needs an answer. Vault did not run on this head.
 
 **Read:** early.mjs, early.js and admin-early.js whole; the diff of the server (cloud, careers, shares, onlinepass, server, admin connector), of the page (loader, onlineui, saves, settings, whatsnew, tour, preview, index.html, the Squad Hub screens), of features.js, and the new texts; README, live-readiness and the skills for what they promise. Compared with the live site's own code, dfa70246: early.mjs, features.js, settings.js, index.html, the manifest.
 
@@ -24,7 +26,6 @@
 
 - **After a way back, a tab that was open.** The live site's older server sends no `hidden`, and `isHidden` then says no for every key. Run: a page of this build that gets such an answer shows Careers, and `earlyState` is open for `substitutes` too, for any player. A page asks again only at a sign-in, a sign-out or a change of the statistics choice, so it is rare, and a reload ends it. The README says "nothing that waits comes out". One line in early.js would hold it: an answer whose `early` has no `hidden` counts as no answer (`WAITS`, `hadBefore`).
 - **Taken back while its tab is open:** Saved games or Squad Hub stays on the tab that went, empty or with its one line, until the player chooses another. The same rare moments.
-- **careers-account-check** fails for the author here and on main, but its group is green in CI on this head: a matter of time on the machine, it seems, not of this branch.
 
 ## What can a player no longer see or do after it?
 
