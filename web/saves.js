@@ -429,6 +429,15 @@ export async function storedFirst(FS, path) {
   return (await vaultRef.older?.(path).catch(() => null)) ?? null;
 }
 
+// The files that Squad Hub is writing (editor.js), by path: a big save takes seconds, and until then a reader gets the version
+// from before the change. writtenNow(path): a promise of the write's end (it never fails), or null when none is on.
+const beingWritten = new Map();
+export const writtenNow = (path) => beingWritten.get(path) ?? null;
+export function whileWritten(path, work) {
+  const done = work(), end = done.catch(() => {}).then(() => { beingWritten.delete(path); });
+  beingWritten.set(path, end);
+  return done;
+}
 // Whether the file as it is now is in the browser's storage; without the vault the folder's own write says so later: true.
 export const isStored = (path) => !vaultRef?.active || vaultRef.stores(path);
 // Whether the browser's storage has no room, after it did not take a file (err): the error says so, or the storage does when asked.
@@ -704,6 +713,21 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     allLabel();
     b.disabled = false;
   };
+  // Play and Delete of a save that Squad Hub is still writing: once it is written. false: Saved games was closed meanwhile.
+  // One press at a time: another during the wait does nothing.
+  let waitsForWrite = false;
+  const afterWrite = async (path) => {
+    const end = writtenNow(path);
+    if (!end) return true;
+    if (waitsForWrite) return false;
+    waitsForWrite = true;
+    say({ key: 'Writing the game file…' });
+    await end;
+    waitsForWrite = false;
+    if (said?.m?.key === 'Writing the game file…') say('');
+    if (dialog.open) render();
+    return dialog.open;
+  };
   list.addEventListener('click', async (e) => {
     const gone = e.target.closest('button[data-forget]');
     if (gone) {
@@ -737,7 +761,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     const pl = e.target.closest('button[data-play]');
     if (pl && play) {
       const f = shown.saves[Number(pl.dataset.play)];
-      if (f && play.play(f.name)) dialog.close();
+      if (f && await afterWrite(f.path) && play.play(f.name)) dialog.close();
       return;
     }
     const rv = e.target.closest('button[data-review]');
@@ -784,7 +808,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     }
     const d = e.target.closest('button[data-delete]');
     if (d) {
-      const backup = d.dataset.delete === 'backup', f = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
+      const backup = d.dataset.delete === 'backup', row = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
+      const waits = Boolean(writtenNow(row.path));
+      if (!await afterWrite(row.path)) return;
+      const f = (waits && listSaves(FS).saves.find((x) => x.path === row.path)) || row;   // as it is written now
       const inCloud = !backup && cloud()?.status(f.name, f) === 'cloud';
       if (inCloud && cloud().paused) { pausedSay(f.name, true); return; }
       // A save goes with its older copies: nothing else would ever use them.

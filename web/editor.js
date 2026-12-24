@@ -7,7 +7,7 @@
 import { openModal } from './modal.js';
 import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, SaveGame, clubFinances, clubInfo, clubNationName, managerAttributes, managerName as ownManagerName, nonPlayers, writeClub, writeManagerAttributes, writeManagerName } from './savedit.js';
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
-import { copyFile, listSaves, readBlob, readBytes, storeSave } from './saves.js';
+import { copyFile, listSaves, readBlob, readBytes, storeSave, whileWritten, writtenNow } from './saves.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
 import { freeCut, presetFilters, scout, scoutIndex, scoutUpdate } from './scout.js';
@@ -102,6 +102,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const home = $('editor-home'), title = $('editor-title'), fileLabel = $('editor-file');
   const tabs = $('editor-tabs'), scoutBox = $('editor-scout'), filtersBox = $('scout-filters'), found = $('scout-results');
   const DB_DIR = `${dir}/Databases`;
+  let opening = 0, writing = null;                       // opening: of the file that counts; writing: the model whose save is being written
   let model = null, kind = null, name = null, edited = new Set(), current = null, backedUp = false, clubs = null, nations = null;
   // The Scout of a saved game: the pane shown ('players' or 'scout'), the players read once (scoutIndex), the filters
   // as typed (kept from one save to the next).
@@ -216,7 +217,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   };
   const dirty = () => {
     saveButton.hidden = !model || edited.size === 0;       // shown once there is a change to save
-    saveButton.disabled = edited.size === 0;
+    saveButton.disabled = edited.size === 0 || (model !== null && writing === model);
     const n = edited.size;
     const full = kind === 'set' ? (n ? tn(n, { one: 'Save the data set ({n} changed)', other: 'Save the data set ({n} changed)' }) : t('Save the data set'))
       : (n ? tn(n, { one: 'Save the game file ({n} changed)', other: 'Save the game file ({n} changed)' }) : t('Save the game file'));
@@ -257,6 +258,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   function showHome() {
     onActivity(null);
+    opening++;
     model = null; kind = null; edited = new Set(); current = null; index = null; lists = undefined;
     title.textContent = t('Squad Hub');
     fileLabel.textContent = '';
@@ -340,15 +342,23 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   }
 
   async function openSave(file) {
+    const mine = ++opening, path = `${dir}/${file}`;
     kind = 'save'; name = file; edited = new Set(); backedUp = false; current = null; lists = undefined;
     openModal(dialog);
     showEditing(file);
     list.innerHTML = `<p class="small">${esc(t('Opening the saved game…'))}</p>`;
+    // Closed while it was written: opened before that is done it would be the version without the last changes (its next
+    // Save then took them out of the file).
+    if (writtenNow(path)) {
+      say(() => t('Writing the game file…'));
+      await writtenNow(path);
+      if (mine !== opening || !dialog.open) return;
+    }
     say(isRunning() ? () => t('Loaded in the game now? Save here, then load it again in the game: saving in the game first would undo these changes.') : '');
     await later();
     try {
       // From a Blob: the header and the tables the editor uses are read, not the whole save (690 MB for some players).
-      model = await SaveGame.open(await readBlob(FS, `${dir}/${file}`));
+      model = await SaveGame.open(await readBlob(FS, path));
       log(`page: ${file} opened in the editor: ${model.players().length} players`);
       playerCount = model.players().length;
       onActivity({ phase: 'editor open', players: playerCount });
@@ -383,6 +393,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await playersOf(n) })) return;
+    opening++;
     kind = 'set'; name = n; edited = new Set(); current = null; clubs = null; nations = null; lists = null;
     ownClub.reset(); ownPlayer.reset();
     openModal(dialog);
@@ -1243,9 +1254,12 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   // ---- Saving ----
 
   async function save() {
+    const m = model;
+    if (!m || writing === m) return;
     saveButton.disabled = true;
     say(kind === 'set' ? () => t('Writing the data set…') : () => t('Writing the game file…'));
     await later();
+    if (model !== m) return;                            // left without saving
     try {
       if (kind === 'set') {
         onActivity({ phase: 'editor writing', players: playerCount });
@@ -1268,37 +1282,52 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
         return;
       }
-      const path = `${dir}/${name}`;
+      await whileWritten(`${dir}/${name}`, () => writeSave(model, name));
+    } catch (e) {
+      if (model) onActivity({ phase: 'editor open', players: playerCount });
+      say(() => t('Nothing was written: {why}', { why: reason(e) }), true);
+      dirty();
+    }
+  }
+
+  // A save, of the model and the name it had at the press. Closed meanwhile, with another one open or none, it is still
+  // written, and nothing of the one open now changes.
+  async function writeSave(m, file) {
+    const path = `${dir}/${file}`;
+    writing = m;
+    try {
       // The save as it was is copied to the older copy (in the browser's storage, a copy of its record: nothing is
       // read), and the edited one is stored over it as a Blob of the members as they were and the changed tables. The
       // save keeps its name all the while: when it was renamed away first, a cloud sync in between found it missing
       // and brought the cloud's version back over the edit.
       if (!backedUp) {
         try { FS.mkdir(`${dir}/backups`); } catch { /* there already */ }
-        await copyFile(FS, path, `${dir}/backups/${name.replace(/\.sav$/i, '')} (before edit).sav`);
+        await copyFile(FS, path, `${dir}/backups/${file.replace(/\.sav$/i, '')} (before edit).sav`);
+        if (model !== m) return;                        // left without saving
         backedUp = true;
       }
-      const blob = model.toBlob();
+      const blob = m.toBlob(), changed = edited.size;
       onActivity({ phase: 'editor writing', players: playerCount, bytes: blob.size });
-      const why = await storeSave(FS, name, blob);
+      const why = await storeSave(FS, file, blob);
       if (why) throw new Error(why);
       sync();
-      log(`page: ${name}: ${edited.size} player(s) edited`);
-      const changed = edited.size, file = name, running = isRunning();
+      log(`page: ${file}: ${changed} player(s) edited`);
+      onSaved(file);
+      if (model !== m) return;
+      const running = isRunning();
       say(() => tn(changed, {
         one: 'Saved: {n} player changed in {name}. The file as it was is in Saved games, Older copies.',
         other: 'Saved: {n} players changed in {name}. The file as it was is in Saved games, Older copies.',
       }, { name: file }) + (running ? ` ${t('Load the save in the game to play with the changes.')}` : ''));
       edited = new Set();
       onActivity({ phase: 'editor open', players: playerCount });   // written: open again
+      writing = null;
       dirty();
       redrawList();
-      onSaved(name);
     } catch (e) {
-      if (model) onActivity({ phase: 'editor open', players: playerCount });
-      say(() => t('Nothing was written: {why}', { why: reason(e) }), true);
-      dirty();
-    }
+      if (model === m) throw e;                         // save() says it
+      log(`page: ${file} was not written from the editor: ${e.message}`);
+    } finally { if (writing === m) writing = null; }
   }
 
   // ---- Wiring ----

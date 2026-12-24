@@ -340,6 +340,11 @@ a full disk Chromium gave its room free only about 13 s later, with neither vers
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
 and WebKit in `.github/workflows/vault-browsers.yml`.
 
+**A save that Squad Hub is writing is waited for (`editor.js` writeSave, `saves.js` whileWritten, writtenNow).** A big one takes
+seconds, also after Squad Hub is closed. Opening it again, and Play and Delete in Saved games, wait and say "Writing the game
+file…"; the end of the write changes nothing of another save opened meanwhile. The game's own Restore Saved Game does not
+wait: until then it reads the version before, whole.
+
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
 transaction commits, and the commit can still fail: a full disk, or the room the browser gives the site
 (QuotaExceededError). The vault once took the request's success as stored and dropped the save from memory; after a
