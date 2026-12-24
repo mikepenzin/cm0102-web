@@ -7,7 +7,7 @@
 
 **Proposed: go for a computer, on the preview, for the nations and careers of the tables below, with the checks of "What the page
 checks" built in: a new save that fails one is not written. Phones: not decided**, because memory and time on an iPhone are
-not measured; until they are, a phone gets one line that says so. **No-go today for 9 nations.**
+not measured; until they are, a phone gets one line that says so. The first version is for Chrome, Edge and Firefox on a computer; Safari on a Mac gets that line too. **No-go today for 9 nations.**
 
 Two earlier versions of this answer were withdrawn. The first copied numbers that meant something in the second game only. In the second
 the review found national teams' numbers that my table lacked (C429 to C434). A list made by looking for such places was the fault, so
@@ -40,56 +40,90 @@ About 4 who had retired come back in a late career. People with no place left at
 
 ## What was run
 
-**Corrected on 23 December, evening.** The second games of the first version were made without the seasons' rules table, so
-their clubs stood in the database's divisions and not in those of the season; the engine said so in its log ("FAULT") and my
-checks did not read it. Everything below was made again with right ones, and three guards were added: a second game without
-the table is refused, a FAULT line of the engine is a failure, and the matches are compared with the second game's own calendar.
+Night of 23 to 24 December 2026, all of it after the review: the second game made as the page makes it, with the rules table, a complaint in the
+engine's log counted as a fault, and the matches of each club compared with the second game's own calendar. Own test games only;
+the computer played on holiday, on an engine built to stop on a write past the end of a block. The runs of the first version are not counted.
 
-Own test games only; the computer played on holiday, nobody at the keys, on an engine built to stop loudly on a write past the
-end of a block. "Clean" is every check of the last section, on the save as it is made and as the engine writes it back.
-
-| Into an England career of | Nations | Result |
+| Career | Nations added | Result |
 |---|---|---|
-| June 2002 | 14 at once | clean, 500 days |
-| September 2003 | 14 at once; Argentina, France and Australia; four of them for 800 days and 320 with the full match engine | clean |
-| October, November, December 2003 | 14 at once; in October also Argentina and Australia; France on 30 September | clean, 300 days |
-| March 2004 | 14 at once; the other three | clean, 500 days |
-| November 2005 | 14 at once; Australia | clean, 300 days Australia; **Turkey's third tier crammed**, so refused now |
-| September 2008 | 14 at once; the other three | clean, 300 days |
-| 2002, 2003, 2008, no changing rules | Holland and France | clean, 300 days |
+| England, first day of 2001 | 14, and Argentina, France, Australia | clean, 300 days each |
+| England, June 2002 and September 2003 | the same | clean, 300 days each |
+| England, Italy and Spain, September 2005, November 2006, July 2007 (European qualifying under way) | 12, 11, 12; Holland and Scotland | clean, 300 days (60 for the two) |
+| England, November 2005 | 13, without Turkey | clean, 60 days |
+| England, September 2008 | 14; Argentina, France, Australia | clean, 300 days; **with Argentina the next Copa Libertadores fails** |
+| Data of 2012, 2021 and 2026, England, September of that year | 14; Argentina, France and Australia (not with 2012); Holland and Scotland | the same nations fail as with the standard data; no stop in 300 days |
+| England, started in each year of the table below, 20 September | 17 in two lots | the table |
+| Holland, started in each year, 20 September | England | the table |
+| England from 2001 without changing rules | Holland and France | September 2003: clean, 300 days. **Only that season is allowed**: my careers of other years had lost their manager's club, or France's clubs lacked players in the second game |
 
-The 14: Belgium, Croatia, Denmark, Germany, Greece, Holland, Italy, Northern Ireland, Poland, Portugal, Scotland, Spain,
-Turkey, Wales. England went into a Holland career (June 2002: 500 days, November 2003: 300). Leagues were also added again to
-careers that had been given some before. As a control, the old wrecks of Norway and Sweden still fail the matches check.
+"300 days" is without the full match engine. **Not tested:** a person playing the new save (transfers, a change of club), a second addition to
+the same career since the review, more than 300 days, the chain in a browser with the numbers map.
 
 | Fault found | Check that failed first |
 |---|---|
 | Brazil: the game stops on a history list | `check_lists.py` |
 | Belgium, Croatia: an error box; in every other save, added players silently shared season figures with the career's own | `check_lists.py`, bad-write engine |
-| National teams in the job lists not moved (seen in one career of 14; the builder now stops on any mismatch) | `national_ids.py` |
+| National teams' numbers that my table lacked (C429, C430) | the engine's map with `save_sites.py`; `national_ids.py --left` |
 | **Nine nations with a wrecked season** (up to 44 matches of a club in a week) | `check_fixtures.py` |
 | The second game had no rules table: other divisions, Turkey with 20 clubs instead of 18 | the engine's log |
 | A second game without a manager has no scouting knowledge, and the new save stopped at the load | `check_masking.py` |
-| Clubs that the season rules add have another number in each game: every A-League club would have got its neighbour's name and ground | `check_places.py` |
-| Some clubs exist only in a game that starts in one season (Croatia 2002, Poland 2005, Northern Ireland 2008): the build stopped. They get a name row of their own now; their ground stays empty, as for 640 clubs of the original | `savio_test.py` |
-| Australia from 2006: it has moved to Asia, but such a career keeps Oceania's list of bans; the load stopped | `web/test/addleagues.test.js` |
+| Clubs that the season rules add have another number in each game | `check_places.py` |
+| Some clubs exist only in a game that starts in one season: they get a name row of their own; their ground stays empty, as for 640 clubs of the original | `savio_test.py` |
+| Australia from 2006 has moved to Asia, but such a career keeps Oceania's list of bans; the load stopped | `web/test/addleagues.test.js` |
 | Turkey from October, in the seasons whose third tier ends in December: a club twice on a day | `check_fixtures.py` |
-
-Not tested: a person playing the new save (transfers, a change of club), which comes before the page opens to anyone.
+| Leagues that a load makes otherwise than a new game does: the marks x below | `check_fixtures.py`, the engine's log, `check_round.py` |
+| A career without changing rules was refused because the game had renamed Yugoslavia in the second game | `savio_test.py` |
 
 ## Nations
 
-- **Can be added (18, less the career's own; 15 nations in a career at most, the game's limit):** Argentina, Australia,
-  Belgium, Croatia, Denmark, England, France, Germany, Greece, Holland, Italy, Northern Ireland, Poland, Portugal, Scotland,
-  Spain, Turkey, Wales. **Argentina and France not in November and December**: too few days are left, and clubs would play
-  twice on a day. "Add them from 1 January."
+**The page allows only what is + here, and Argentina to 2003 only** (`PROVEN` in `web/addleagues.js`, made from the logs of these runs, 24 December 2026). The year is that of the
+career's date; x is a fault. The seasons after 2025/26 are refused too: only 2030 was tried.
+
+```
+                  01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25  30
+Argentina          +  +  +  +  +  +  +  +  +  +  +  +  +  +  x  +  +  +  +  x  x  x  x  x  x   x
+Australia          +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Belgium            +  +  +  +  +  +  +  +  +  +  +  +  +  +  x  +  +  +  +  +  +  +  +  x  x   x
+Croatia            +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Denmark            +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+England            +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+France             +  x  +  x  +  +  +  +  +  x  +  +  x  +  +  +  +  +  +  +  +  x  +  +  +   x
+Germany            +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Greece             +  +  +  +  +  +  +  +  +  +  +  +  x  x  +  +  +  +  +  +  x  x  x  x  x   +
+Holland            +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Italy              +  +  +  +  +  +  +  +  +  +  +  +  +  x  x  x  x  x  x  x  x  x  x  x  x   x
+Northern Ireland   +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Poland             +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Portugal           +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Scotland           +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+Spain              +  +  +  +  +  +  +  +  +  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x   x
+Turkey             +  +  +  +  +  +  +  +  +  +  +  +  x  x  +  +  +  x  +  +  +  x  +  +  +   +
+Wales              +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +  +   +
+```
+
+What the x are, all of them found at 20 September:
+
+- **Italy from 2014, Greece in the seasons with two second-tier groups:** a new game makes the extra group, a load does not
+  (`season_comps_before_comp_table`: only when the save holds the group's file). The league has no matches.
+- **Spain from 2010:** the play-off places of the second tier are set before the first division exists, and a load has no second pass
+  ("no ladder" in the log; `sizes_new_game` does it at a new game).
+- **Belgium in 2015, 2024 and 2025:** the load deals the clubs of the lowest tier again, so some change their league.
+- **Argentina in 2015 and from 2020, France and Turkey in some seasons:** too many matches in too few days. **Argentina is refused from 2004 on:** added in
+  2008, the draw of the next Copa Libertadores fails, and an ordinary game of 2008 with the same four nations plays it. On the data of 2021 and
+  2026 the log has a line about that cup too, not compared with an ordinary game. 2001 to 2003 were played 300 days without one.
+- A repair of the first two (the same two steps at the load that adds a nation) looks small; it is not in this version.
+
+Beside the table:
+
+- **Argentina and France not in November and December**: too few days are left, and clubs would play twice on a day. "Add them from 1 January."
   **Turkey not from October to December** when its third tier plays its groups in the autumn only (2001/02, 2005/06 to 2009/10,
-  and every season without changing rules). France loses up to 6 of 34 matches in its fourth and fifth tier in October.
-- **Cannot (9):** Brazil, Finland, Japan, Norway, Russia, South Korea, Sweden, United States: their season is a calendar
+  and every season without changing rules).
+- **Never (9):** Brazil, Finland, Japan, Norway, Russia, South Korea, Sweden, United States: their season is a calendar
   year and is taken from the career's first day (0x83816f), so the game plays an old season in three weeks. Republic of
   Ireland: from 2003 its season is a calendar year too, and the rest of it is crammed in before December.
-- **Perhaps later:** with the first day moved to the current year for that one load, Sweden added in March gets a right
-  season, April to November. Only the load was tried.
+- **15 nations in a career at most**, the tool's own limit: more was not tried.
+- **Where the year alone says nothing:** the table was measured in September. Other months stand on the runs above and on the last check of the
+  page, which looks at the matches of every new save before the player gets it.
 
 ## What the player is told before the button
 
@@ -99,7 +133,7 @@ Not tested: a person playing the new save (transfers, a change of club), which c
   3 to 4%). A warning, not a limit. A few old news items may name the wrong national team (text only).
 - **Refused at once, before any work, each with its own line** (`careerAgainst` in `web/addleagues.js`): more or fewer than one
   manager (the load stops on a second one, human_manager.cpp 2710); a manager without a club; a manager with a national team; a nation
-  that is in the career already or that cannot come at this date; more than 15 nations; without changing rules, any nation but
+  that is in the career already, that cannot come at this date or in this season (the table above); more than 15 nations; without changing rules, any nation but
   Holland and France, and any first season but 2001. A person who has left a job can add leagues again after taking the next one.
 
 ## What the page checks, and safety
