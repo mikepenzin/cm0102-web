@@ -1,3 +1,6 @@
+// Red once, not explained: on 24 December 2026 ten of these tests failed together in one run of `ng test`, the first after an edit of
+// web/review.js, which this screen does not use; the error text was not kept. Some 25 runs after it were green, also after such an edit and
+// with .angular/cache removed. If it comes again, keep the whole output (npx ng test > file) before the next run.
 import { setLanguage } from '/i18n.js';
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage, type FakePage } from '../testing';

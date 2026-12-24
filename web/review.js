@@ -22,11 +22,11 @@ export function trophyArt(load = fetchArt, limit = ART_MS) {
   if (art) return art;
   const got = load(failures);
   got.then(() => { art = got; }, () => {});
-  art = new Promise((there, not) => {
+  const mine = art = new Promise((there, not) => {
     const late = setTimeout(() => not(new Error(`no answer in ${limit} ms`)), limit);
     got.then(there, not).finally(() => clearTimeout(late));
-  }).catch((err) => { art = null; failures++; throw err; });
-  return art;
+  }).catch((err) => { if (art === mine) art = null; failures++; throw err; });      // not what an earlier try brought meanwhile
+  return mine;
 }
 export const artOnItsWay = (access) => { if (access.state !== 'locked') trophyArt().catch(() => {}); };
 

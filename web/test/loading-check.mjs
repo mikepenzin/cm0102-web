@@ -149,6 +149,29 @@ for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 }
     const all = await frames(p);
     check(`${kind}, no wait: no old look and no loader`, all.every((f) => !f.old && !f.loaders), all.filter((f) => f.old || f.loaders));
   });
+  // A press on Share or Save picture while the pictures are on their way is kept: the button says so, in its own size, and does it once
+  // they are there, with them. A press before the screen is left again does nothing after that.
+  let go;
+  const wait = new Promise((r) => { go = r; });
+  await visit(`${kind}, a press while the pictures are on their way`, dev, async (r) => { await wait; await r.continue(); }, async (p, made) => {
+    await openTab(p); await openCareer(p, made.tom.rec.id);
+    const downloads = [], saveButton = p.locator('cd-picture .share button:nth-of-type(2)');
+    p.on('download', (d) => downloads.push(d));
+    await p.click('#cd-share');
+    await saveButton.click();
+    await p.click('cd-picture .link');                     // left: that press is over
+    await p.click('#cd-share');
+    const size = () => saveButton.evaluate((b) => [b.offsetWidth, b.offsetHeight, b.getBoundingClientRect().top].join()), was = await size();
+    await saveButton.click(); await saveButton.click();
+    await p.waitForTimeout(700);
+    const look = await saveButton.evaluate((b) => ({ busy: b.getAttribute('aria-busy'), name: b.textContent.trim(), ring: Number(getComputedStyle(b.querySelector('.cm-wait') ?? b).opacity) > 0 && Boolean(b.querySelector('.spin')),
+      off: (() => { const a = b.getBoundingClientRect(), r = b.querySelector('.spin')?.parentElement.getBoundingClientRect(), s = b.querySelector('.spin'); return r && Math.round(Math.abs(r.top + s.offsetTop + s.offsetHeight / 2 - (a.top + a.height / 2))); })() }));
+    check(`${kind}, Save picture pressed while the pictures are on their way: the button says it waits, in its own size`, look.busy === 'true' && look.name === 'Save picture' && look.ring && look.off <= 1 && await size() === was && !downloads.length, { look, was, now: await size() });
+    go();
+    for (let i = 0; i < 50 && !downloads.length; i++) await p.waitForTimeout(100);
+    await p.waitForTimeout(500);
+    check(`${kind}, and once they are there it is saved, once`, downloads.length === 1 && await saveButton.getAttribute('aria-busy') === null && !await saveButton.locator('.spin').count(), downloads.length);
+  });
   // The file never comes and never fails: after the limit it counts as not to be had, and the picture can be sent and saved. Then it
   // comes after all: nothing changes under the player, the next opening has it.
   let come;

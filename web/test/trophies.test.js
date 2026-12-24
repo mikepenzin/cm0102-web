@@ -74,6 +74,17 @@ test('the drawings: no answer within the limit is a failure, and a late one is k
   assert.deepEqual(await trophyArt(() => { throw new Error('asked again'); }), { late: true });
 });
 
+// The first try's file comes while the second one hangs: it is kept, and the second one's limit does not throw it away.
+test('the drawings: the end of a later try does not throw away what an earlier one brought', async () => {
+  const { trophyArt } = await import('../review.js?two');
+  let give;
+  await assert.rejects(trophyArt(() => new Promise((r) => { give = r; }), 10));
+  const second = trophyArt(() => new Promise(() => {}), 30);
+  give({ first: true });
+  await assert.rejects(second);
+  assert.deepEqual(await trophyArt(() => { throw new Error('asked again'); }), { first: true });
+});
+
 // Safari never asks again for a script whose import failed: another try is another address. Two that ask at once share one.
 test('the drawings: a try after a failure asks at another address, and what came is kept', async () => {
   const { trophyArt } = await import('../review.js?art'), asked = [];

@@ -256,6 +256,8 @@
   .cm-wait span { min-height: 14px; }
   .cm-wait.row { display: flex; padding: 0; text-align: left; }      /* a short list among others: one line, and nothing under it moves */
   .cm-wait.over { position: absolute; inset: 0; padding: 0; pointer-events: none; }
+  .cm-wait.over span { display: none; }
+  .primary > .cm-wait .spin { border-color: transparent; border-top-color: var(--accent-ink); }
   .cm-wait, .cm-wait span, .late { animation: late .15s .3s backwards; }
   [data-coming]:empty::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
     animation: spin .8s linear infinite, late .15s .3s backwards; }
@@ -1115,6 +1117,7 @@
      the buttons stay in view; the whole start scrolls when even short lists leave it too little room. The sections are
      no boxes, so that the lists are what shrinks. (flex: dialog > * has none, and the start then ran out of the window.) */
   #editor-home:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+  #editor-home[data-coming]:empty { display: grid; grid-template-columns: none; }      /* the ring in the window's middle */
   #editor-home > .cm-app, #editor-home section { display: contents; }
   #editor-home section > * { flex: none; }
   #editor-home .ed-files { margin-top: 0; }
