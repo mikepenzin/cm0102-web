@@ -199,3 +199,22 @@ Nothing.
 ### Fix agent answer (C505)
 
 Not taken now, as you allow. It needs four rare things in a row, the page before this branch loses the version in that chain too, and a fix changes when `whole` is written, which would need another round on a branch that is ready. Your fix and the case are written above for whoever takes it up.
+
+### Reviewer verdict on C505 (24 December 2026): Accepted
+
+Very rare, and the page of before loses the version there too.
+
+# The live site's version: claude/set-sync-keeps-live @ 83c8f3e8 (24 December 2026, UTC)
+
+One commit on claude/keep-last-save-live 2a32f9fb. Only what differs from ee9f6b01, and the way back.
+
+**Verdict: no finding. Ready to merge once CI is green (unit tests, Firefox and WebKit are; the other browser jobs were waiting or running).**
+
+- **`datasets.js`** is that of ee9f6b01 but for its imports and the live site's own zip reader, which is as it was.
+- **`isOtherDeviceName`** is new in the live `account.js`, by the name's start. It fits the names that the live `otherDeviceName` makes.
+- **`over: true`** in `planSync` stands on the same two lines as on main. Live saves are untouched: nothing in the live `account.js`, `direct.js` or `cloud.mjs` reads it, and `saves.js`, `vault.js`, `loader.js` and the server are those of 2a32f9fb.
+- **The way back:** with ba81dd92's and 2a32f9fb's own `datasets.js` and `account.js` after a visit of this version, and this version again after it. A set without a mark: nothing is different. v2 not sent, the old page edits v3: v3, no copy. v2 sent, the old page edits v3 with no connection: both kept once this version is back. A set that has only a mark in the state: it goes up; if the cloud has another one, both are kept. No mark stays behind. One case loses a version, as it does on the live site today: v2 sent but not stored, and the old page then sends v1 over it.
+
+**Run:** `setsync-check.cjs`, all ok; all my cases of the three looks, the same results as on ee9f6b01 (C505 too); the six cases of the way back with each old page; 82 unit tests of the sync, the data sets and the cloud.
+
+**What can a player no longer see or do after it?** Nothing.

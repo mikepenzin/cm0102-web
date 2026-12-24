@@ -48,6 +48,10 @@ With this both broken servers fail, and the branch's own passes: three runs, and
 
 Fixed in 73b58e4a, with your two lines. I broke the server in both your ways: without the look before the copy 4 of the 5 cases fail, with the look before the upload is read 2 fail (both stores without conditions). The branch passes 15 of 15, and in 12 runs at once. claude/set-sync-keeps ee9f6b01 is merged in.
 
+### Reviewer verdict (24 December 2026): Fixed (73b58e4a)
+
+Both my broken servers fail 2 cases each; the branch passes 15 of 15.
+
 ## Small points (no answer needed)
 
 - The last step of a direct data set upload holds the zip (up to 48 MB) in memory during the write too, no longer only for the check. That step does not count in `CM_UPLOAD_BUDGET_MB` (older than this branch), and the machine has 512 MB. `hold` around it would end that. By reading, not measured.
@@ -56,3 +60,11 @@ Fixed in 73b58e4a, with your two lines. I broke the server in both your ways: wi
 ## What can a player no longer see or do after it?
 
 Nothing.
+
+# Second look @ 73b58e4a (24 December 2026, UTC)
+
+**Verdict: ready to merge once CI is green. claude/set-sync-keeps ee9f6b01 is in this branch.**
+
+The server's code is that of bc240792, the page's data sets those of ee9f6b01. Firefox and WebKit are green for this head; the unit tests and the other browser jobs were waiting. It merges into main without a conflict.
+
+**One case worth taking from claude/cloud-race-two-machines 2c30d10b (the branch that is not to be merged); it does not hold the merge.** Its way 'servers' sends the saves through the server, with device B on a second one. Nothing here tests that: with the condition taken out of `putFile`, all 107 cloud tests of this branch pass, `cloudrace.test.js` among them, and 'servers' fails 2 there. The code itself is right today. The way this branch tells the excuse is the better one now: that branch's passes with both servers that I broke.
