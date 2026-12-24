@@ -782,7 +782,7 @@ if(NOT WIN32)
     add_test(NAME season_uefa_protect COMMAND season_uefa_protect_test)
     # The real round names (Q370): the committed table matches round-names.tsv, and its lookup.
     add_test(NAME season_round_names_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_round_names.py" --check)
-    add_executable(season_round_names_test tests/seasons/test_season_round_names.c
+    add_executable(season_round_names_test tests/seasons/test_season_round_names.c src/recomp_rt/win/season_ned_playoff_plan.c
         src/recomp_rt/win/season_round_names.c src/recomp_rt/win/season_round_names_table.c)
     target_include_directories(season_round_names_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_round_names COMMAND season_round_names_test)

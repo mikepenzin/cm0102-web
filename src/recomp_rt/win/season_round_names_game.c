@@ -110,6 +110,8 @@ RT_WRAP(004b4850, round_name)
         if (name) part = 0;
     }
     if (!name) {
+        int as = season ? season_round_name_code(season_change_file(context), code) : code;
+        if (as != code) wr32(g_mem, cpu.esp + 12u, (uint32_t)as);       /* F168: the third argument */
         o_004b4850();
         return;
     }
