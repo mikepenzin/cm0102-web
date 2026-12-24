@@ -364,6 +364,17 @@ write of the user folder is told of the settings and tactics (C410). At the star
 refusal gives the warning in the start box, and nothing there says that the saves stay. Tests: `test/notkept.test.js`,
 `test/notkept-check.mjs`.
 
+**Without the vault: the save being written (`midsave.js`).** Browsers without the vault (an engine that could not be
+hooked, Chromium before 137, `?vault=0`) keep the saves in the user folder, which the page writes whole to IndexedDB every
+15 seconds, when the settings change and when the page is hidden. With the game's Save Safely off (it is on by default)
+the game deletes the old save and then writes the new one under its name, so such a write in the middle left no save in the
+storage, or a cut one, until the next write (measured with the real engine, 24 December 2026). Now that write leaves the
+saves the game has in hand as they are stored: the ones it opened to write, and the stored ones that no file has, while
+`rt_web_saving` is up. Everything else is written as always and nothing waits, so an engine that stops in a save, whose
+flag stays up, holds back only that save: the version before stays, and the page names the cut one before it loads again.
+What the page itself writes or removes (an upload, a cloud download, Delete) goes at once (`pageWrites`, `pageRemoved`).
+Tests: `test/midsave.test.js`, `test/notkept-check.mjs`.
+
 **A connection the browser closes.** The browser can close a site's IndexedDB connection by itself (Android's Chrome
 did, in an error report of November 2026); every transaction on it then fails with "The database connection is
 closing". The vault opens it again at its next request and tries that request once more. For the user folder the page
@@ -3484,7 +3495,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/notkept-check.mjs [folder]`: a save the browser does not keep, with Chromium's own
   setting that blocks a site's data (the whole Chromium, `channel: 'chromium'`: the headless shell ignores the setting) and
   with a full storage: the start box, the card and its download, Saved games, Restart Game, Cloud Saves, and the start of
-  the old address.
+  the old address; and without the vault, a write of the folder in the middle of the game's save, and an engine that stops in one.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
   Google, the S3 store (`test/fakes.mjs`, which checks every request's signature as S3 does) and the
   engine: the plans in the start box, the sign-in from the start box and from a small window while the game runs, the
