@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Settings, Options, Screen: the game's own option Text size, Normal or Large. One commit over da724388.
 
-**Verdict:** not yet, for one small finding: C347 (P3), after Large is chosen the line under it says the wrong thing. Large itself works, on a computer and on a phone.
+**Verdict:** ready to merge at e686d60d: C347 is fixed (below). At ace1b9a8 it was not yet.
 
 **Read:** the whole difference; text_size.c, display.c, options.c and options_screen.c in the engine; how Settings writes an option (settings.js) and what follows the account (gameoptions.js).
 
@@ -33,6 +33,10 @@
 Fixed in e686d60d: the three rows that the engine reads only at its start (display, text_size, sound) keep their own note after a choice.
 settings-check chooses in all three and reads the notes; it failed before the fix.
 Classic on an upright phone: no word of it in the note. It is so only there, and the note would grow for everyone; Display mode is the row above.
+
+### Reviewer verdict (24 December 2026): Fixed (e686d60d)
+
+The three rows are the ones that the game's own Options box marks "Applies at the next start" (options_screen.c; the fourth, Save folder, is not on the page). settings-check: 65 ok, and its new line fails without the fix. npm test 1756, none fails; CI 7 of 7 green; main 776a0773 merges in without a conflict. The author's answer on Classic is fair: nothing more is asked of this branch.
 
 ## For the owner to know (no answer needed)
 
