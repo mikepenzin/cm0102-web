@@ -651,10 +651,20 @@ uint32_t season_comps_record_of(const SeasonCompDef *d)
  * whose object's file came out of the save is made again here, before the original fills [0xadadfc] from the
  * entry arrays. The constructor reads its state from that file. Inference: the temp files are in the user
  * folder, as the game's own *.tmp files of a run are. */
-static void find_added(void)
+static int adding(void)
 {
     const char *v = getenv("RECOMP_ADD_LEAGUES");
-    if (!v || strcmp(v, "1")) return;
+    return v && !strcmp(v, "1");
+}
+
+int season_comps_first_made(uint32_t obj)
+{
+    return adding() && !objects_made && !season_change_is_creating() && !saved_in_user_folder(rd32(g_mem, obj + 4));
+}
+
+static void find_added(void)
+{
+    if (!adding()) return;
     for (int e = 0; e < ENTRY_COUNT; e++) {
         uint32_t at = ENTRIES + (uint32_t)e * ENTRY_SIZE, arr = rd32(g_mem, at + 0x10);
         int32_t n = (int32_t)rd32(g_mem, at + 0xc), files = 0;

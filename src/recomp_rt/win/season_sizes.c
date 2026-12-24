@@ -4,6 +4,7 @@
 #include "../rt_host.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_comps.h"
 #include "season_names.h"
 #include "season_rules.h"
 #include "season_arg_cal.h"
