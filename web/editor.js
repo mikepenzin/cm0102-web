@@ -152,7 +152,7 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     openModal(dialog);
     screens?.ahead('hub-players');
     showEditing(n);
-    if (await shown(opened, opening(t('Opening the data set…')))) screens?.ahead('hub-player');
+    if (await shown(opened, opening(t('Opening the data set…')))) screens?.ahead('hub-player', 'hub-ownclub', 'hub-ownplayer');
   }
   // Said where the players will be, until they are there (index.html, data-opening). It gives back the call that takes it away, which
   // leaves a later file's line alone.

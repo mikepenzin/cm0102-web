@@ -2005,9 +2005,14 @@ Angular is fetched before the game runs.
   again in the same element replaces what was there.
 - **Before it is asked for** (`appscreens.js` `ahead(...names)`): the files, the application and the code of screens that are likely
   next, at the page's quiet moments, with nothing drawn and nothing told when they do not come: the opening tries again. Never at the page's
-  own start, and not with data saving on. Squad Hub (`editor.js`) does so for its list of players when it opens, while the player chooses
-  a file, and for a player's form and the other tabs once a save is open. `web/test/app-check.mjs --only=ahead`; the time to open a save:
-  `app-measure.mjs --save`.
+  own start, not with data saving on, and it waits while a screen the player opened is on its way. Squad Hub's start is got ready at the
+  first sign that it is wanted (`loader.js` `hubStartAhead`: the pointer over its button, a finger down on it, its focus), and for who has
+  opened Squad Hub in this browser before (`cm0102-hub-used` in localStorage) once the game has been quiet for some seconds
+  (`hubStartWhenQuiet`). Its list of players comes when it opens, while the player chooses a file; a player's form and the other tabs once
+  a save or a data set is open. `web/test/app-check.mjs --only=ahead`; the times: `app-measure.mjs --home` and `--save`.
+- **While a screen is on its way** its place shows nothing for 300 ms, then one quiet ring in its middle (`index.html`,
+  `[data-app][aria-busy]`), or the line that says what is on its way (`data-opening`: a saved game, a data set), until the screen is drawn.
+  Squad Hub's window comes with its start in it: until that is drawn it is not seen, for a tenth of a second at most.
 - **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
   tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
   browser too old for it: one that cannot read the code, or one older than the screens are built for in which all files came
