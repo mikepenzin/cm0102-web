@@ -186,12 +186,15 @@ def short_squads(career, new):
     """[(club, registered players)]: clubs of the nations added to this career, in a European cup, with fewer than 14 players registered for
     it (staff +0x6d = 2): the game stops at such a match (0x6b8973, 0x6b8aca). The game registers clubs on several days from July on,
     the career's own ones too (C444), so nothing in a save says for sure whether a club's day has passed. It need not: a player who is
-    registered already is kept and counted on that day (0x85abd9, 0x85ad86), and the first day of a season clears them all (0x85a9d2)."""
+    registered already is kept and counted on that day (0x85abd9, 0x85ad86), and the first day of a season clears them all (0x85a9d2).
+    A club whose every player is registered is no fault, however few they are: ordinary games have such clubs, and before a match the game
+    fills them with made-up players (0x90dae0). It counts the club's players for that and not the registered ones (0x90d8f0)."""
     club, staff = bytes(new.get("club.dat")), bytes(new.get("staff.dat")); on = lambda s: bytes(s.get("nation.dat"))[0x11c::290]
     before, now = on(career), on(new)
-    marked = collections.Counter(_i4(staff, o + 0x39) for o in range(0, len(staff), 110) if staff[o + 0x6d] == 2 and _i4(staff, o + 0x61) >= 0)
+    men = [(_i4(staff, o + 0x39), staff[o + 0x6d] == 2) for o in range(0, len(staff), 110) if _i4(staff, o + 0x61) >= 0]
+    marked, squad = collections.Counter(c for c, m in men if m), collections.Counter(c for c, _ in men)
     return [(c, marked[c]) for c in range(len(club) // 581) if _i4(club, 581 * c + 0x1db) in SQUAD_CUPS and (n := _i4(club, 581 * c + 0x53)) >= 0
-            and now[n] and not before[n] and marked[c] < 14]
+            and now[n] and not before[n] and marked[c] < min(14, squad[c])]
 
 
 def lent(s):

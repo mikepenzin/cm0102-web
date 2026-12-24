@@ -85,12 +85,12 @@ class People(unittest.TestCase):                                                
 
 class Registered(unittest.TestCase):                                              # C444
     @staticmethod
-    def save(played, *clubs):                                                     # clubs of (nation, competition, registered players), nations played
+    def save(played, *clubs, size=25):                                            # clubs of (nation, competition, registered players), nations played
         rows, nations, staff = bytearray(581 * len(clubs)), bytearray(290 * 4), []
         for n in played: nations[290 * n + 0x11c] = 2
         for c, (nation, comp, marked) in enumerate(clubs):
             struct.pack_into("<i", rows, 581 * c + 0x53, nation); struct.pack_into("<i", rows, 581 * c + 0x1db, comp)
-            staff += [person((k, c, 0), (1, 1980), 1, c, mark=2 if k < marked else 0) for k in range(25)]
+            staff += [person((k, c, 0), (1, 1980), 1, c, mark=2 if k < marked else 0) for k in range(size)]
         return {"club.dat": bytes(rows), "nation.dat": bytes(nations), **crew(*staff)}
     def test_the_careers_own_clubs_may_wait_for_their_day(self):                  # Arsenal in August
         career = self.save([1], (1, 326, 0), (2, 326, 1)); self.assertEqual(short_squads(career, career), [])
@@ -98,6 +98,10 @@ class Registered(unittest.TestCase):                                            
         career = self.save([1], (1, 326, 0), (2, 326, 0), (3, 328, 0))
         self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 13), (3, 328, 0))), [(1, 13)])
         self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 25), (3, 328, 0))), [])
+    def test_a_club_of_few_players_with_all_of_them_registered_is_no_fault(self): # Bangor City, 13 players in an ordinary new game of 2015 too
+        career = self.save([1], (1, 326, 0), (2, 328, 0), size=13)
+        self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 328, 13), size=13)), [])
+        self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 328, 12), size=13)), [(1, 12)])
     def test_the_whole_squad_is_asked_not_only_the_newcomers(self):               # Barcelona on 22 July 2001: 17 players in the career, none registered, 11 newcomers
         men = [(k, 100 + k, k in (0, 1, 2, 3), 0) for k in range(28)]
         self.assertEqual(sorted(to_register(men)), [1, 2, 3] + list(range(6, 28)))
