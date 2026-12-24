@@ -2,6 +2,7 @@
 // attributes, the best first. A player found shows his form beside the list, which the page still draws (web/editor.js). A free
 // player sees the first three; the stars (Scout to shortlist) and the eyes (Scout a player) are part of Membership too.
 import { Component, computed, effect, inject } from '@angular/core';
+import { Loading } from '../loading';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { language, t, tn } from '../texts';
@@ -19,7 +20,7 @@ const SHEET = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 
 @Component({
   selector: 'hub-scout',
-  imports: [Badge, Locked, ScoutFilters],
+  imports: [Badge, Loading, Locked, ScoutFilters],
   providers: [Form, Place, ScoutSearch],
   styles: ':host { display: contents; }',
   template: `<scout-filters />
@@ -50,7 +51,7 @@ const SHEET = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
           <div class="scout-held"><p>{{ tn(c.held, { one: 'The Scout is part of Membership: {n} more player matches.', other: 'The Scout is part of Membership: {n} more players match.' }) }}</p>
             @if (invitation(); as words) { <button class="primary" id="scout-invite" type="button" (click)="part.invite()">{{ words }}</button> }</div>
         } @else if (c.held) { <p class="small">{{ tn(c.held, { one: 'And {n} more: narrow the filters to see them.', other: 'And {n} more: narrow the filters to see them.' }) }}</p> }
-      } @else { <p class="small">{{ t('Reading the players of this save…') }}</p> }
+      } @else { <cm-loading>{{ t('Reading the players of this save…') }}</cm-loading> }
     </div>`,
 })
 export class HubScout {

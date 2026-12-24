@@ -3,6 +3,7 @@
 // which can be made again or changed in his form. In the list: the clubs, or the made squad. Beside it: the four steps (the owner's
 // order, 7 December 2026), or a player's form, which the page draws (web/editor.js).
 import { Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Loading } from '../loading';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { language, t } from '../texts';
@@ -22,7 +23,7 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
 
 @Component({
   selector: 'hub-ownclub',
-  imports: [Badge, HubPanel, Locked, OwnDetails, OwnSteps, OwnStyle],
+  imports: [Badge, HubPanel, Loading, Locked, OwnDetails, OwnSteps, OwnStyle],
   providers: [Place],
   styles: ':host { display: contents; }',
   template: `
@@ -43,7 +44,7 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
       }
       @else if (layout()) { <p class="small" id="oc-layout">{{ layout() }}</p> }
       @else if (keys() === null) { <p class="small bad">{{ t("Create club cannot read the game's program (cm0102.exe), which names the clubs it must not replace.") }}</p> }
-      @else if (keys() === undefined) { <p class="small">{{ t('Reading the clubs…') }}</p> }
+      @else if (keys() === undefined) { <cm-loading>{{ t('Reading the clubs…') }}</cm-loading> }
       @else if (!nations().length) { <p class="small">{{ t('This data set has no club in a league.') }}</p> }
       @else {
         <div class="oc-pick"><select id="oc-nation" [attr.aria-label]="t('Nation')" (change)="own.nation.set(number($event))">

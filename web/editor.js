@@ -10,6 +10,7 @@
 import { openModal } from './modal.js';
 import { afterPress } from './hub.js';
 import { onLanguage, t, tn } from './i18n.js';
+import { waitingHtml } from './ui.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 
 const $ = (id) => document.getElementById(id);
@@ -127,7 +128,8 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     openModal(dialog);
     showEditing(file);
     opening(t('Opening the saved game…'));
-    await shown(opened);
+    // The save's managers while the list is looked at: a player's form has what belongs to them from its first frame.
+    if (await shown(opened)) (globalThis.requestIdleCallback ?? setTimeout)(() => { hub.managers(); });
   }
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await hub.playersOf(n) })) return;
@@ -138,12 +140,13 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     await shown(opened);
   }
   // Said where the players will be.
-  function opening(line) { panelOf('players').innerHTML = line && `<p class="small">${esc(line)}</p>`; }
+  function opening(line) { panelOf('players').innerHTML = line && waitingHtml(esc(line)); }
   // The file is read: the tab chosen, which may be another one by now. Not read: hub.js has said why.
   async function shown(opened) {
     const ok = await opened;
-    if (ok === null) return;                          // another file is on its way
+    if (ok === null) return false;                    // another file is on its way
     if (ok) { fillClubs(); setPane(pane); } else opening('');
+    return ok;
   }
 
   // ---- A player's form ----

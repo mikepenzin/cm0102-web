@@ -34,7 +34,7 @@ const FIRST = 4;
         @else { <span class="tops" [class.waits]="awaited()" [attr.aria-busy]="awaited() || null">@for (x of l; track x.id) { <button type="button" class="top" [attr.aria-label]="w.times(x)" [attr.data-tip]="w.times(x)"><ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: x, first: $first }" /></button> }</span> }
       }
     }
-    <ng-template #one let-x let-first="first"><img [src]="x.src" alt=""><b aria-hidden="true">×{{ w.number(x.n) }}</b>@if (first && sign() && awaited()) { <cm-loading /> }</ng-template>
+    <ng-template #one let-x let-first="first"><img [src]="x.src" alt=""><b aria-hidden="true">×{{ w.number(x.n) }}</b>@if (first && sign() && awaited()) { <cm-loading over /> }</ng-template>
   `,
 })
 export class Tops {

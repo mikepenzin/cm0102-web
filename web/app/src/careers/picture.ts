@@ -17,7 +17,7 @@ import type { Career, Share } from './types';
     </div>
     <div class="drawing" [attr.aria-busy]="coming() || null">
       <canvas #canvas width="1200" height="675" role="img" [attr.aria-label]="text()" data-raw></canvas>
-      @if (coming()) { <cm-loading /> }
+      @if (coming()) { <cm-loading over /> }
     </div>
     <div class="row share">
       <button type="button" class="primary" [attr.aria-disabled]="busy() || coming()" (click)="send()">{{ t('Share') }}</button>

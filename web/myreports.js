@@ -4,6 +4,7 @@
 // themselves). Asked each time Help opens, and at a change of account while it is open. The player's own text is shown as
 // text, never as HTML; the developer's answer is in the list above (answers.js), so it is only named here.
 import { language, onLanguage, t } from './i18n.js';
+import { waitingHtml } from './ui.js';
 import { onModal } from './modal.js';
 
 // What a player reads for each state the server says (stats.mjs sentBy).
@@ -36,7 +37,7 @@ export function mountMyReports({ box, badge, body, help, access, who = () => ({}
     // Nothing to ask with (signed out, without the statistics): what such a browser sent is no one's.
     box.hidden = !account() && !who()?.anon;
     if (failed) { body.replaceChildren(line(t('Your reports did not come: open Help again to try.'))); return; }
-    if (!got) { body.replaceChildren(line(t('Loading…'))); return; }
+    if (!got) { body.innerHTML = waitingHtml(t('Loading…')); return; }
     const rows = rowsOf(got);
     if (!rows.length) { body.replaceChildren(line(t('Nothing sent lately.'))); return; }
     const ul = document.createElement('ul');

@@ -754,13 +754,13 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('close',
 $('help-open').onclick = () => openModal($('help'));
 // Saved games in tabs (index.html): Saves, Careers, Tactics, Training, Searches, Printouts, Databases. The tab chosen stays for the visit.
 function showSavesTab(tab) {
-  const d = $('saves');
+  const d = $('saves'), high = Math.min(d.querySelector('.dlg-body').clientHeight, innerHeight * .6);
   d.dataset.tab = tab;
   for (const b of d.querySelectorAll('.tabs [data-tab]')) {
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     b.tabIndex = b.dataset.tab === tab ? 0 : -1;       // one stop in the Tab order; the arrows go between the tabs
   }
-  if (tab === 'careers') openCareers(); else closeCareers();
+  if (tab === 'careers') openCareers(high); else closeCareers();
 }
 let openCareers = () => {}, closeCareers = () => {};   // the Angular screen of that tab, once the page's account is there (below)
 showSavesTab('saves');
@@ -889,10 +889,12 @@ async function openShortcut(player) {
   $('continue-go').onclick = () => { $('continue').close(); player.play(last.name); };
   openModal($('continue'));
 }
-openCareers = () => {
+// high: of the tab that was open. The window keeps it until the screen is there, so it does not close up and open again.
+openCareers = (high) => {
   if (!careersPart || $('careers').querySelector('.cm-app')) return;
   artOnItsWay(featureAccess('career-diary'));
-  appScreens.open('careers', { host: $('careers') });
+  $('careers').style.minHeight = `${high}px`;
+  appScreens.open('careers', { host: $('careers') }).finally(() => { $('careers').style.minHeight = ''; });
 };
 closeCareers = () => appScreens.close($('careers'));
 // Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in

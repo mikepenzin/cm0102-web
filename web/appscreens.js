@@ -115,17 +115,24 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
     if (!dialog.open) endAllIn(dialog);                // closed just now: its close event is still to come
     there.set(host, it);
     openModal(dialog);
-    host.replaceChildren();
+    // Nothing but the page's own line for what it reads (ui.js waitingHtml), which goes on until the screen stands. Empty, the
+    // place shows the ring (index.html, data-coming).
+    const line = [...host.children].find((e) => e.classList?.contains('cm-wait')), from = performance.now();
+    host.replaceChildren(...(line ? [line] : []));
     host.setAttribute('aria-busy', 'true');
+    host.setAttribute('data-coming', '');
     try {
       const { openScreen } = await ready(name, it);
       const off = await openScreen(name, host, page, data, () => it.ended);
+      line?.remove();
+      // The ring was seen here: what the screen itself still waits for goes on with it, at once.
+      if (performance.now() - from > 300) for (const e of host.querySelectorAll('.cm-wait')) e.style.animation = 'none';
       it.off = off;
       if (it.ended) end(it);
     } catch (err) {
       if (!it.ended) await failed(it, err);
     }
-    if (!there.has(host) || there.get(host) === it) host.removeAttribute('aria-busy');
+    if (!there.has(host) || there.get(host) === it) for (const a of ['aria-busy', 'data-coming']) host.removeAttribute(a);
   }
 
   // Takes the screen away and leaves the dialog open: for a screen in a tab, when the player goes to another tab.

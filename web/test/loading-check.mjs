@@ -7,6 +7,7 @@
 import { careerSave } from './career-fake.mjs';
 import { chromium, cloudOf, devices, openCareer, openPage, openTab, startSite } from './careers-site.mjs';
 import { madeUp } from './diarybook-fake.mjs';
+import { fakeDataSet } from './fakes.mjs';
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
@@ -52,6 +53,53 @@ async function visit(label, dev, answer, fn) {
   } catch (e) { check(`${label}: ran to its end`, false, e.message.split('\n').slice(0, 5).join(' | ')); } finally { await ctx.close(); }
 }
 const toReview = async (p) => { if (!await p.isVisible('#saves[open]')) await p.click('#saves-open'); await p.click('#tab-saves'); await p.click('#saves-list button[data-review]:not(.dim)'); await p.click('#review [data-review-year="2001"]'); await p.waitForSelector('#review .rv-facts'); };
+
+// A screen's own files a second late, at its first opening: its place is empty for 300 ms, then has the ring until the screen stands,
+// never both, and nothing that is not true (the panel's "Pick a player…" once one is picked). Every frame again.
+const watchPlace = (at) => {
+  window.place_ = [];
+  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), t0 = performance.now();
+  const look = () => {
+    const el = [...document.querySelectorAll(at)].find((e) => e.checkVisibility());
+    if (el) {
+      const ring = getComputedStyle(el, '::before'), own = el.matches(':empty') && ring.animationName.includes('spin'), line = [...el.querySelectorAll('.cm-wait:not(.over)')].some(seen);
+      window.place_.push({ t: performance.now() - t0, ring: (own && Number(ring.opacity) > 0) || line, stands: Boolean(el.querySelector('.cm-app')), waits: Boolean(el.querySelector('.cm-wait:not(.over)')),
+        says: el.matches(':empty') && !['none', 'normal', '""'].includes(ring.content) ? ring.content : '' });
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+};
+const SET = Object.entries(fakeDataSet());
+const HUB = ['#editor-open', '#editor-home [data-open-save*="Juventus"]', '#editor-results .ed-row'];
+const inHub = (tab, at) => [HUB, `#editor-tab-${tab}`, at];
+for (const [what, before, go, at] of [
+  ['Careers', ['#saves-open'], '#tab-careers', '#careers'],
+  ['Season review', ['#saves-open'], '#saves-list button[data-review]:not(.dim)', '#review-body'],
+  ['Install', ['#help-open'], '#help-install .install-go', '#install-body'],
+  ['Squad Hub', [], '#editor-open', '#editor-home'],
+  ['a save in Squad Hub', HUB.slice(0, 1), HUB[1], '#editor-players'],
+  ['a data set in Squad Hub', HUB.slice(0, 1), '#editor-home [data-open-set]', '#editor-players'],
+  ['a player', HUB, HUB[2], '#editor-form'],
+  ['Scout', ...inHub('scout', '#editor-scout')], ['Staff', ...inHub('managers', '#editor-managers')], ['Clubs', ...inHub('clubs', '#editor-clubs')],
+  ['Planner', ...inHub('planner', '#editor-planner')], ['Progress', ...inHub('progress', '#editor-progress')],
+  ['Create club', [HUB[0], '#editor-home [data-open-set]', HUB[2]], '#editor-tab-ownclub', '#editor-ownclub'],
+]) {
+  await visit(what, { viewport: { width: 1280, height: 800 } }, (r) => r.continue(), async (p) => {
+    await p.evaluate((files) => { const { FS } = window.Module; for (const d of ['/user/Databases', '/user/Databases/Mine']) try { FS.mkdir(d); } catch { /* it is there */ } for (const [f, b] of files) FS.writeFile(`/user/Databases/Mine/${f}`, new Uint8Array(b)); }, SET.map(([f, b]) => [f, [...b]]));
+    for (const s of before) { await p.waitForSelector(s); if (s !== HUB[2]) await p.evaluate((q) => document.querySelector(q).click(), s); }
+    await p.waitForSelector(go);
+    await p.context().route('**/app/*.js*', async (r) => { await new Promise((f) => { setTimeout(f, 1000); }); await r.continue(); });
+    await p.evaluate(watchPlace, at);
+    await p.evaluate((q) => document.querySelector(q).click(), go);
+    const came = await p.waitForSelector(`${at} .cm-app`, { timeout: 12000, state: 'attached' }).then(() => true, () => false);
+    await p.waitForTimeout(700);
+    const all = await p.evaluate(() => window.place_), from = all[0]?.t, coming = all.filter((f) => !f.stands), early = coming.filter((f) => f.t - from < 280), late = coming.filter((f) => f.t - from > 600);
+    check(`${what}, its files late: nothing at first, then the ring until the screen stands`, came && early.every((f) => !f.ring) && late.length > 5 && late.every((f) => f.ring), { came, early: early.filter((f) => f.ring).length, late: [late.filter((f) => f.ring).length, late.length] });
+    check(`${what}, its files late: once it stands no ring is left`, !all.at(-1).ring && !all.at(-1).waits);
+    check(`${what}, its files late: no other words in its place`, all.every((f) => f.t < 60 || !f.says), all.find((f) => f.t >= 60 && f.says));
+  });
+}
 
 // The file held back until release(): the frames before and after it.
 for (const [kind, dev] of [['computer', { viewport: { width: 1280, height: 800 } }], ['phone', devices['iPhone 15']]]) {
