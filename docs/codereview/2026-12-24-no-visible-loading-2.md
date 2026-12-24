@@ -1,6 +1,8 @@
-# Review: claude/no-visible-loading-2 @ 202e1569, then 6616cb4c
+# Review: claude/no-visible-loading-2 @ 202e1569, then 6616cb4c, then 93e5bd0d
 
 Date: 24 December 2026 (UTC). Read as the diff against a merge of its two parts, claude/no-visible-loading 489000e9 (reviewed) and claude/hub-early-with-create 974e3bf6: 32 files.
+
+**Verdict after the third look (93e5bd0d, the join): C473 and C474 are Fixed, and nothing is open in this branch's own work. The join is right. Two things before a merge: C364 (medium, reviewer 3's, in claude/options-and-info) came in with cd8739fc and is still there, so its fix has to come in too; and CI on this head has two browser groups still running, the other jobs are green.**
 
 **Verdict after the second look (6616cb4c): C473 is Fixed; C474 (P3) is open, in what the fix says on a phone whose upload is slow. Before a merge also the join with claude/hub-early-with-create and main, and CI on this head (Unit tests and Angular green, seven browser groups still running).**
 
@@ -78,6 +80,21 @@ Taken, 79366289, in `sharing.js`: a picture without a link whose share sheet was
 Checks, red before: `sharing.test.js` (an upload that fails after the press has lapsed: asked once, shared at the second press with one upload; another picture has its own first try) and `loading-check.mjs` on a phone, with an upload that fails after 6 s and the browser's own count of the press.
 
 A Share kept while the pictures come and then too old starts no upload, so on such a phone it can take three presses: that one, the one whose upload fails late, and the one that opens the sheet.
+
+### Reviewer verdict (24 December 2026): Fixed (79366289)
+
+My run again, uploads failing after 6 s: the first press is asked for another, the second opens the share sheet with one upload in all. If the player closes that sheet, the third press tries for a link again, as the author says, and the fourth opens the sheet.
+
+**C473 since then (85511560):** a kept Share that is too old is not tried at all, also on a computer. Right: it asks for one press more in a browser that might have taken it, and does nothing by halves.
+
+## The join (93e5bd0d)
+
+Three merges, each compared with what git makes of it by itself. Two are exactly that (963f3bdf and 6ada9d95 of claude/hub-early-with-create). By hand is only the one with claude/options-and-info cd8739fc:
+- **`hub.js` `makeSet`:** a data set made while the player opened another file leaves that file open. It is the change that options-and-info made in the old `editor.js`, line for line in its new place; its check in `editor-check.mjs` and the new case in `hub.test.js` pass. The getter `hub.opening` went with the old code, and nothing else used it.
+- **`editor-check.mjs`:** the fields of the new form; the hub branch has the same since 3db34c6d.
+- **The nine language files:** both sides' lines.
+
+**Run here on the join:** `editor-check.mjs` and `loading-check.mjs`, all ok; 99 unit tests (Squad Hub, sharing, trophies, screens, options, languages), all pass.
 
 ## Looked at, no finding
 
