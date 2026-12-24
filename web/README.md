@@ -1270,7 +1270,9 @@ main site a feature is in one of three states:
 - **`everyone: true`** (`features.js`; the owner's choice, e.g. `year-story`): one day, for every player at once. **`legends: true`** (`preview`):
   one day, for Club Legends, and never for everyone. A new key of either kind waits for its release as any other.
 - **`needs`** (`features.js`; an option of Settings, Patches needs `game-options` by itself): the features without which one is half a
-  feature. Admin asks before it is released without them, or before they are taken back from under it.
+  feature. Admin asks before it is released without them, or before they are taken back from under it. Looked at and found to need nothing:
+  `own-club` (its tab, its player form and its gates ask for no other key; the other tabs of Squad Hub are there without it, and it without them) and
+  `career-diary` (its pictures are part of the same key).
 - **The page** asks `earlyState(account.me, key)` (`early.js`): `open`, `early` (draw `badgeHtml(account.me, key)` beside it) or
   `locked` (draw `lockedHtml(day, { signedIn, offer })` in its place, which is empty for a feature not released). What stands around
   the gate (a tab, a heading, a line of Help) has `data-gate="<key>"` (more keys: there while one of them is); `applyGates` takes those off the page with
