@@ -13,7 +13,7 @@ import { Form, HubChoice, HubDate, HubNumber, HubText, Shows, type Choices } fro
 import { FormTabs, type FormTab } from './form-tabs';
 import { Hub } from './hub';
 import { MoreCondition, MoreContract, MoreDetails, MoreLoan, MorePersonality, MorePreferences, MoreReputation, MoreUnhappiness } from './more';
-import type { More } from './more-types';
+import type { Edit, More } from './more-types';
 import type { PlayerForm, PlayerModel, PlayerValues, SetClub, SetModel } from './player-types';
 import type { HubManager } from './types';
 import { ATTRIBUTES as SET_ATTRIBUTES } from '/dataset.js';
@@ -99,15 +99,15 @@ const newPlayer = (shift: number, nation: number): PlayerValues => ({
           }
           @if (more(); as m) {
             @switch (tab()) {
-              @case ('details') { <more-details [m]="m" (given)="give({ more: $event })" /><more-condition [m]="m" (given)="give({ more: $event })" /> }
-              @case ('attributes') { <more-reputation [m]="m" (given)="give({ more: $event })" /> }
+              @case ('details') { <more-details [m]="m" (given)="edit($event)" /><more-condition [m]="m" (given)="edit($event)" /> }
+              @case ('attributes') { <more-reputation [m]="m" (given)="edit($event)" /> }
               @case ('personality') {
-                <more-personality [m]="m" (given)="give({ more: $event })" />
-                <more-preferences [m]="m" (given)="give({ more: $event })" (unknown)="refused(unknown)" />
+                <more-personality [m]="m" (given)="edit($event)" />
+                <more-preferences [m]="m" (given)="edit($event)" (unknown)="refused(unknown)" />
               }
-              @case ('contract') { <more-contract [m]="m" (given)="give({ more: $event })" /> }
-              @case ('unhappiness') { <more-unhappiness [m]="m" (given)="give({ more: $event })" /> }
-              @case ('loan') { <more-loan [m]="m" (given)="give({ more: $event })" /> }
+              @case ('contract') { <more-contract [m]="m" (given)="edit($event)" /> }
+              @case ('unhappiness') { <more-unhappiness [m]="m" (given)="edit($event)" /> }
+              @case ('loan') { <more-loan [m]="m" (given)="edit($event)" /> }
             }
           }
           @if (shows('attributes')) {
@@ -247,6 +247,7 @@ export class PlayerFormBeside {
   }
 
   protected place(at: number, value: number): void { this.give({ positions: this.v().positions.map((x, i) => (i === at ? value : x)) }); }
+  protected edit(change: Edit): void { this.give({ more: change(this.v().more!) }); }
   protected rate(name: string, value: number): void { this.give({ attrs: { ...this.v().attrs, [name]: value } }); }
   // No date of birth: a save can have none, a data set keeps the one it has.
   protected born(): void { if (this.set) this.form.drawn(); else this.give({ born: null }); }

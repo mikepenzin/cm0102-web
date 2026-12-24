@@ -1,12 +1,13 @@
 // What a saved game keeps of a player or a member of staff beyond the list, group by group, as the GK Save Game Editor shows it
-// (docs/research/2026-11-26-player-editor-fields.md). Each group shows it (More) and gives it back with one value changed; the
-// form writes it (savedit.js writeMore, which writes only what differs).
+// (docs/research/2026-11-26-player-editor-fields.md). Each group shows it (More) and tells the change of one value (Edit), which
+// the form makes in what the save holds at that moment and writes (savedit.js writeMore, which writes only what differs): what a
+// group shows can be older, by the changes since the screen was last drawn.
 import { Component, computed, inject, input, output } from '@angular/core';
 import { Badge } from '../early';
 import { language, t } from '../texts';
-import { Form, HubChoice, HubDate, HubMoney, HubNames, HubNumber, HubTick, type Choices } from './fields';
+import { Form, HubChoice, HubDate, HubMoney, HubNames, HubNumber, HubTick, type Choices, type Picked } from './fields';
 import { Hub } from './hub';
-import type { Contract, Fitness, GrievanceKey, Loan, MoneyKey, More, PrefKey, SwitchKey } from './more-types';
+import type { Condition, Contract, Edit, Fitness, GrievanceKey, Loan, MoneyKey, More, PrefKey, SwitchKey } from './more-types';
 import { clubGrievances, grievances, personalityNames, statusNames } from '/playerwords.js';
 import { PERSONALITY } from '/savedit.js';
 
@@ -36,12 +37,12 @@ const CONTENTS = ':host { display: contents; }';
 })
 export class MoreDetails {
   readonly m = input.required<More>();
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   protected readonly t = t;
   protected readonly player = computed(() => this.m().morale !== undefined);
   protected readonly nations: Choices = [...(inject(Hub).save().model.nations as Map<number, string>)].sort((a, b) => a[1].localeCompare(b[1]));
   protected readonly orNone = computed<Choices>(() => [[-1, t('None')], ...this.nations]);
-  protected give(patch: Partial<More>): void { this.given.emit({ ...this.m(), ...patch }); }
+  protected give(patch: Partial<More>): void { this.given.emit((m) => ({ ...m, ...patch })); }
 }
 
 @Component({
@@ -55,14 +56,14 @@ export class MoreDetails {
 export class MorePersonality {
   readonly m = input.required<More>();
   readonly without = input('');                             // one shown elsewhere in the form
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   protected readonly t = t;
   protected readonly shown = computed<[string, string][]>(() => {
     language();
     const names: Record<string, string> = personalityNames();
     return PERSONALITY.map(([n]) => String(n)).filter((n) => n !== this.without()).map((n) => [n, names[n] ?? n]);
   });
-  protected give(name: string, value: number): void { this.given.emit({ ...this.m(), personality: { ...this.m().personality, [name]: value } }); }
+  protected give(name: string, value: number): void { this.given.emit((m) => ({ ...m, personality: { ...m.personality, [name]: value } })); }
 }
 
 @Component({
@@ -77,13 +78,13 @@ export class MorePersonality {
 })
 export class MorePreferences {
   readonly m = input.required<More>();
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   readonly unknown = output();                              // a name that is none of those offered
   protected readonly t = t;
   protected readonly form = inject(Form);
   protected readonly kinds = computed<[PrefKey, string, 'person' | 'club'][]>(() => [['favStaff', t('Favourite players and staff'), 'person'], ['dislikedStaff', t('Disliked players and staff'), 'person'],
     ['favClubs', t('Favourite clubs'), 'club'], ['dislikedClubs', t('Disliked clubs'), 'club']]);
-  protected give(key: PrefKey, ids: number[]): void { this.given.emit({ ...this.m(), prefs: { ...this.m().prefs!, [key]: ids } }); }
+  protected give(key: PrefKey, [at, id]: Picked): void { this.given.emit((m) => ({ ...m, prefs: { ...m.prefs!, [key]: m.prefs![key].map((x, n) => (n === at ? id : x)) } })); }
 }
 
 @Component({
@@ -114,7 +115,7 @@ export class MorePreferences {
 })
 export class MoreContract {
   readonly m = input.required<More>();
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   protected readonly t = t;
   protected readonly statuses = computed<Choices>(() => { language(); return statusNames().map((l: string, k: number) => [k, l] as const); });
   protected readonly bonuses = computed<[MoneyKey, string][]>(() => [['goalBonus', t('Goal bonus')], ['assistBonus', t('Assist bonus')], ['cleanSheetBonus', t('Clean sheet bonus')], ['fee', t('Release fee')]]);
@@ -123,7 +124,7 @@ export class MoreContract {
     ['minFee', t('Minimum fee release clause')], ['managerJob', t('Manager job release clause')]]);
   protected readonly listings = computed<[SwitchKey, string][]>(() => [['listed', t('Transfer listed by club')], ['listedByRequest', t('Transfer listed by request')], ['loanListed', t('Listed for loan')],
     ['bosman', t('Leaving on a Bosman')]]);
-  protected give(patch: Partial<Contract>): void { this.given.emit({ ...this.m(), contract: { ...this.m().contract!, ...patch } }); }
+  protected give(patch: Partial<Contract>): void { this.given.emit((m) => ({ ...m, contract: { ...m.contract!, ...patch } })); }
   protected set(key: MoneyKey | SwitchKey, value: number | boolean): void { this.give({ [key]: value }); }
 }
 
@@ -142,14 +143,13 @@ export class MoreContract {
 })
 export class MoreUnhappiness {
   readonly m = input.required<More>();
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   protected readonly t = t;
   protected readonly his = computed(() => { language(); return grievances() as [number, string][]; });
   protected readonly club = computed(() => { language(); return clubGrievances() as [number, string][]; });
   protected has(all: number, bit: number): boolean { return (all & bit) !== 0; }
   protected give(key: GrievanceKey, bit: number, on: boolean): void {
-    const c = this.m().contract!;
-    this.given.emit({ ...this.m(), contract: { ...c, [key]: (on ? c[key] | bit : c[key] & ~bit) >>> 0 } });
+    this.given.emit((m) => { const c = m.contract!; return { ...m, contract: { ...c, [key]: (on ? c[key] | bit : c[key] & ~bit) >>> 0 } }; });
   }
 }
 
@@ -161,19 +161,19 @@ const STATES: Fitness[] = ['normal', 'exhausted', 'lacking'];
   styles: CONTENTS,
   template: `@if (m().condition; as c) {
     <section><h4>{{ t('Playing condition') }}</h4><div class="ed-grid">
-      <hub-number field="k:percent" [label]="t('Condition (%)')" [min]="1" [max]="100" [value]="c.percent" (given)="give({ ...m(), condition: { state: c.state, percent: $event } })" />
-      <hub-choice field="k:state" [label]="t('Fitness')" [choices]="states()" [value]="state()" (given)="give({ ...m(), condition: { percent: c.percent, state: all[$event]! } })" />
+      <hub-number field="k:percent" [label]="t('Condition (%)')" [min]="1" [max]="100" [value]="c.percent" (given)="give({ percent: $event })" />
+      <hub-choice field="k:state" [label]="t('Fitness')" [choices]="states()" [value]="state()" (given)="give({ state: all[$event]! })" />
     </div><p class="small">{{ t('The game works out exhausted and lacking match practice from his fatigue (lacking match practice only after few games this season), and moves condition and fatigue every day.') }}</p></section>
   }`,
 })
 export class MoreCondition {
   readonly m = input.required<More>();
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   protected readonly t = t;
   protected readonly all = STATES;
   protected readonly states = computed<Choices>(() => [[0, t('Normal')], [1, t('Exhausted')], [2, t('Lacking match practice')]]);
   protected readonly state = computed(() => STATES.indexOf(this.m().condition!.state));
-  protected give(m: More): void { this.given.emit(m); }
+  protected give(patch: Partial<Condition>): void { this.given.emit((m) => ({ ...m, condition: { ...m.condition!, ...patch } })); }
 }
 
 @Component({
@@ -191,9 +191,9 @@ export class MoreCondition {
 })
 export class MoreReputation {
   readonly m = input.required<More>();
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   protected readonly t = t;
-  protected give(patch: Partial<More>): void { this.given.emit({ ...this.m(), ...patch }); }
+  protected give(patch: Partial<More>): void { this.given.emit((m) => ({ ...m, ...patch })); }
 }
 
 @Component({
@@ -215,8 +215,8 @@ export class MoreReputation {
 })
 export class MoreLoan {
   readonly m = input.required<More>();
-  readonly given = output<More>();
+  readonly given = output<Edit>();
   protected readonly t = t;
   protected readonly statuses = computed<Choices>(() => { language(); return statusNames().map((l: string, k: number) => [k, l] as const); });
-  protected give(patch: Partial<Loan>): void { this.given.emit({ ...this.m(), loan: { ...this.m().loan!, ...patch } }); }
+  protected give(patch: Partial<Loan>): void { this.given.emit((m) => ({ ...m, loan: { ...m.loan!, ...patch } })); }
 }

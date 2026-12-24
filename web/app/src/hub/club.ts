@@ -5,7 +5,7 @@ import { Component, computed, effect, inject, input, output, untracked } from '@
 import { amount, t } from '../texts';
 import { HubBeside } from './beside';
 import type { ClubInfo, Finances, KitKey, YearKey } from './club-types';
-import { Form, HubChoice, HubMoney, HubNames, HubNumber, HubTick, Shows, type Choices } from './fields';
+import { Form, HubChoice, HubMoney, HubNames, HubNumber, HubTick, Shows, type Choices, type Picked } from './fields';
 import { Hub } from './hub';
 import { reason } from '/hub.js';
 import { clubFinances, clubInfo, writeClub } from '/savedit.js';
@@ -31,9 +31,9 @@ import { clubFinances, clubInfo, writeClub } from '/savedit.js';
             <hub-tick field="linked" [label]="t('Has a linked club')" [value]="c.linked" disabled />
           </div></section>
         <section><h4>{{ t('Preferences') }}</h4><div class="prefs">
-          <hub-names field="favourites" kind="person" [label]="t('Favourite players and staff')" [none]="t('None')" [ids]="c.favourites" (given)="write({ favourites: $event })" (unknown)="unknown()" />
-          <hub-names field="disliked" kind="person" [label]="t('Disliked players and staff')" [none]="t('None')" [ids]="c.disliked" (given)="write({ disliked: $event })" (unknown)="unknown()" />
-          <hub-names field="rivals" kind="club" [label]="t('Rival clubs')" [none]="t('None')" [ids]="c.rivals" (given)="write({ rivals: $event })" (unknown)="unknown()" />
+          <hub-names field="favourites" kind="person" [label]="t('Favourite players and staff')" [none]="t('None')" [ids]="c.favourites" (given)="pick('favourites', $event)" (unknown)="unknown()" />
+          <hub-names field="disliked" kind="person" [label]="t('Disliked players and staff')" [none]="t('None')" [ids]="c.disliked" (given)="pick('disliked', $event)" (unknown)="unknown()" />
+          <hub-names field="rivals" kind="club" [label]="t('Rival clubs')" [none]="t('None')" [ids]="c.rivals" (given)="pick('rivals', $event)" (unknown)="unknown()" />
         </div></section>
         <section><h4>{{ t('Kits') }}</h4><div class="ed-grid kits">
           @for (k of kits(); track k[0]) {
@@ -129,6 +129,8 @@ export class HubClub {
 
   protected colour(c: ClubInfo, key: KitKey): string { const k = c.colours[c.kit[key]]; return k ? `rgb(${k.rgb.join(',')})` : 'transparent'; }
   protected kit(key: KitKey, e: Event): void { this.write({ kit: { [key]: Number((e.target as HTMLSelectElement).value) } }); }
+
+  protected pick(key: 'favourites' | 'disliked' | 'rivals', [at, id]: Picked): void { this.write({ [key]: this.club()![key].map((x, n) => (n === at ? id : x)) }); }
 
   protected write(patch: object): void {
     const id = this.id(), name = this.name();
