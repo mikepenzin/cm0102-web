@@ -28,6 +28,12 @@
 - Severity: P3. How sure: run, with the stand-in engine, for Text size and Display mode.
 - Fix: a row that waits for the page to load keeps its own note (display, text_size and sound), and a line in settings-check that reads it after the choice.
 
+### Fix agent answer
+
+Fixed in e686d60d: the three rows that the engine reads only at its start (display, text_size, sound) keep their own note after a choice.
+settings-check chooses in all three and reads the notes; it failed before the fix.
+Classic on an upright phone: no word of it in the note. It is so only there, and the note would grow for everyone; Display mode is the row above.
+
 ## For the owner to know (no answer needed)
 
 The row is open to everyone from the first day and has no key in web/features.js. The project's rule is Club Legends first for every new option. The reason given is fair: everyone has the option already, in the game's own Options box.
