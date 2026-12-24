@@ -32,6 +32,22 @@ there and is not one of them, keep it first: move it to `backups/` whatever `sav
 The same can happen from the option being off when an auto file is loaded and on later: the game's file name then stays
 "X (auto)", so a manual save and the auto save write one file. Read in the code, not run.
 
+### Fix agent answer
+
+Fixed in f3c515c8. The engine lists the files that the Auto Save wrote in `auto_saves.txt` (user folder): a line each, size, time in
+seconds, name on the disk. The Auto Save writes over a file only when it is on the list as it is; else it takes "<name> (auto 2).sav",
+and so on to 99. I took another name rather than `backups/`: there the player's file would leave its place, and Cloud Saves would send
+the auto file up over the player's own of that name.
+- A loaded "(auto)" file loses " (auto)" in Save Game only when it is on the list. "Mine (auto)" stays "Mine (auto)", and its auto
+  file is "Mine (auto) (auto).sav".
+- Your last case (loaded with the option off): a manual save over that file is no longer on the list (another size or time), so the
+  Auto Save leaves it alone.
+- The list keeps the last three files of a name: a tab that is killed may have stored an older auto file than its list.
+- What is left: a kill between the file and its line on the list. The next auto save then takes "(auto 2)", and nothing is lost.
+
+`auto_save_run.py` has your two cases (`taken`, `named`): both fail with the engine of a2800009 and pass now. The rest of the run is all ok.
+`test_leave_save.c` has the names and the list.
+
 ## C448 (medium): the page does not know the auto file of a career whose typed name has an accent
 
 `auto_save.c`, the log line in `auto_save_end`, and `noteAutoSave` in `web/saves.js`. A name typed in Save Game is in code page
@@ -46,6 +62,12 @@ How sure: certain for the bytes and for `noteAutoSave`; the upload was not run i
 
 Fix: print the name through `cp1252_to_utf8` (cp1252.h passes valid UTF-8 as it is). The test needs an accented name.
 
+### Fix agent answer
+
+Fixed in f3c515c8. The page no longer reads the log: `madeByAuto` reads the engine's list, whose name comes from the file on the disk, in
+UTF-8. The log line goes through `cp1252_to_utf8` as you say. `auto_save_run.py` types "Köln" (case `accent`): the list and the log
+have "CareerKöln (auto).sav". `saves.test.js` has the accented name on the page's side. The upload itself: `cloudsync.test.js`, with a plain name.
+
 ## C449 (medium): an online host who resumes gets the older save
 
 `src/recomp_rt/win/play.c`, `pick_file`: it takes the newer of "<career> (online).sav" and "<career>.sav". Before, the Auto Save
@@ -56,12 +78,26 @@ while the newer auto file lies beside it. The texts say "The game opens the newe
 How sure: from the code, not run. Fix: a third name in `pick_file`, the career's name put back as for the online save, and the two
 texts in `onlineui.js`.
 
+### Fix agent answer
+
+Fixed in f3c515c8. `pick_file` takes the newest of three; the auto file counts only when it is on the engine's list. After the load the
+career has its own name back, with the option on or off, and Exit Game asks. The box names the auto file when there is one ("The game opens
+the newest of {online}, {auto} and {career}.", ten languages) and is as before when there is none (`online-check.mjs`, two checks).
+Run in the real browser engine with a relay, option off: Mine.sav older, "Mine (auto).sav" newer. The log: "the file is Mine (auto).sav",
+"the game's file name is Mine again; Exit Game asks to save", and the game opened in the lobby.
+
 ## C450 (low): Play does not open the auto file of a long name
 
 The game's File entry has a width. "Manchester United away days of 2007" fits and Play opens it; with " (auto)" it does not fit:
 "the File entry does not take the name (too wide for it)". The career's own save opens, its auto file does not, and a player needs
 that file most after a crash. A click on it in the game's own Restore Saved Game list fills the entry. A message that says so is
 enough.
+
+### Fix agent answer
+
+Not changed: the message is there. The engine answers 6, and `play.js` (`didNotOpen`) shows: "{name} did not open: the game's File entry did
+not take its name (too long for the box?). Download it, then upload it under a shorter name. Restore Saved Game on the game's start
+screen opens it too." Read in the code, not run with your name.
 
 ## What can a player no longer see or do?
 
