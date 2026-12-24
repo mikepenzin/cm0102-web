@@ -354,16 +354,35 @@ export function careerAgainst(file, names) {
   if (managers[0][1] >= 0) return fail('leagues cannot be added while the manager of the career has a national team');
   if (managers[0][0] < 0) return fail('leagues can be added only while the manager of the career has a club');
   const nations = nationsOf(file), { today, first, season } = calendarOf(file), now = [...nations.values()].filter((n) => n.byte).length;
+  const start = season.start !== DATA_SEASON ? season.start : first.year;
+  if (!season.rules && start !== DATA_SEASON) return fail('leagues can be added to a career without changing rules only when it starts in 2001, and this one starts in {year}', { year: start });
   for (const nation of names) {
     if (!NATIONS[nation] || !nations.has(nation)) return fail('the saved game has no leagues of {nation}', { nation });
     if (nations.get(nation).byte) return fail('the leagues of {nation} are in this career already', { nation });
     const date = dateAgainst(nation, today, first, season.rules);
     if (date) return fail(date, { nation });
     if (!season.rules && !FIXED_RULES.includes(nation)) return fail('in a career without changing rules, only the leagues of France and Holland can be added so far');
+    const untried = seasonAgainst(nation, today.year, season.rules);
+    if (untried) return untried;
   }
-  const start = season.start !== DATA_SEASON ? season.start : first.year;
-  if (!season.rules && start !== DATA_SEASON) return fail('leagues can be added to a career without changing rules only when it starts in 2001, and this one starts in {year}', { year: start });
   return now + names.length > MAX_NATIONS ? fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: now }) : null;
+}
+
+// The seasons (by the year of the career's date) in which a nation was added to a test career and nothing was wrong: the engine's
+// log, the clubs of each division and the matches as in a new game of that season (docs/research/2026-12-23-add-leagues-stage2.md,
+// "Nations"). Every other season is refused before the minutes of work, whether it failed or nobody has tried it.
+export const PROVEN = {
+  Argentina: [[2001, 2003]], Australia: [[2001, 2025]], Belgium: [[2001, 2014], [2016, 2023]], Croatia: [[2001, 2025]], Denmark: [[2001, 2025]],
+  England: [[2001, 2025]], France: [[2001], [2003], [2005, 2009], [2011, 2012], [2014, 2021], [2023, 2025]], Germany: [[2001, 2025]],
+  Greece: [[2001, 2012], [2015, 2020]], Holland: [[2001, 2025]], Italy: [[2001, 2013]], 'Northern Ireland': [[2001, 2025]], Poland: [[2001, 2025]],
+  Portugal: [[2001, 2025]], Scotland: [[2001, 2025]], Spain: [[2001, 2009]], Turkey: [[2001, 2012], [2015, 2017], [2019, 2021], [2023, 2025]],
+  Wales: [[2001, 2025]],
+};
+export const PROVEN_FIXED = { France: [[2003]], Holland: [[2003]] };           // the same without changing rules
+const seasonName = (year) => `${year}/${String((year + 1) % 100).padStart(2, '0')}`;
+export function seasonAgainst(nation, year, rules) {
+  const spans = (rules ? PROVEN : PROVEN_FIXED)[nation] ?? [];
+  return spans.some(([from, to = from]) => year >= from && year <= to) ? null : fail('the leagues of {nation} cannot be added in the season {season} yet', { nation, season: seasonName(year) });
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.

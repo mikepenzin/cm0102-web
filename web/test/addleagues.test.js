@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveFile, encodeRuns, tablesOf } from '../savedit.js';
-import { dateAgainst, careerAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies, selection } from '../addleagues.js';
+import { dateAgainst, careerAgainst, seasonAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, readAwards, readBodies, selection } from '../addleagues.js';
 
 // The end of discipline.dat (0x555dd0): the last body, which no nation has, then three counted lists of 20, 8 and 10 bytes a row.
 const TAIL = Buffer.concat([Buffer.alloc(6), Buffer.from([1, 0]), Buffer.alloc(20, 7), Buffer.from([2, 0]), Buffer.alloc(16, 8), Buffer.from([0, 0])]);
@@ -343,9 +343,20 @@ test('what is known to refuse a career is said before any work: the managers, th
   assert.equal(key({ season: [2005, 0], first: [194, 2005], today: [194, 2005] }), 'leagues can be added to a career without changing rules only when it starts in 2001, and this one starts in 2005');
   assert.equal(key({ season: [2005, 1], first: [194, 2005], today: [194, 2005] }, ['Wales']), null);
   assert.match(key({}, ['United States']), /cannot be added to a career/);
-  assert.match(key({ first: [194, 2025], today: [194, 2025] }, ['South Korea', 'Holland']) ?? 'none', /none/);
+  assert.match(key({ first: [194, 2025], today: [194, 2025] }, ['South Korea', 'Holland']), /South Korea cannot be added in the season 2025\/26/);
   assert.match(key({ today: [220, 2001] }, ['South Korea']), /before 1 August/);
   assert.match(key({}, Object.keys(NATIONS).slice(0, 15)), /15 nations at most|no leagues of/);
+});
+
+test('a season that no run has proven for a nation is refused before any work', () => {
+  const no = 'the leagues of {nation} cannot be added in the season {season} yet';
+  for (const [name, year, ok] of [['Italy', 2013, true], ['Italy', 2014, false], ['Spain', 2009, true], ['Spain', 2010, false], ['Argentina', 2003, true], ['Argentina', 2008, false], ['Greece', 2012, true],
+    ['Greece', 2013, false], ['Greece', 2016, true], ['Belgium', 2023, true], ['Belgium', 2025, false], ['Holland', 2025, true], ['Holland', 2040, false], ['Sweden', 2001, false]])
+    assert.equal(seasonAgainst(name, year, true)?.key ?? null, ok ? null : no, `${name} ${year}`);
+  assert.deepEqual([seasonAgainst('Holland', 2003, false), seasonAgainst('Holland', 2040, false).key, seasonAgainst('Italy', 2003, false).key], [null, no, no]);
+  assert.deepEqual(seasonAgainst('Italy', 1999, true).vars, { nation: 'Italy', season: '1999/00' });
+  const e = careerAgainst(new SaveFile(career({ season: [2025, 1], first: [194, 2025], today: [262, 2025] }).bytes), ['Holland', 'Belgium']);
+  assert.deepEqual([e.key, e.vars], [no, { nation: 'Belgium', season: '2025/26' }]);
 });
 
 test('Turkey is found in the 2026 data too, which call it Türkiye', () => {

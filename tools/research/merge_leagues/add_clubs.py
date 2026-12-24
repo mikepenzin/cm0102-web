@@ -14,8 +14,7 @@ part = bytes(D.get('bosman_season.dat')) if any(m.name == 'bosman_season.dat' fo
 if len(part) == 16 and I(part, 12): sys.exit('the donor was made without the seasons\' rules table')
 CA, CD = len(A.get('club.dat')) // 581, len(D.get('club.dat')) // 581
 NT = national_ids.teams(A)[1]; TA, TD = CA + NT, CD + NT           # two national teams a nation, by the career's own data set
-countries = lambda s: [bytes(s.get('nation.dat')[o + 4:o + 55]).split(b'\0')[0] for o in range(0, len(s.get('nation.dat')), 290)]
-if countries(A) != countries(D): sys.exit("the donor was made with another data set than the career's")
+if savio.countries(A) != savio.countries(D): sys.exit("the donor was made with another data set than the career's")
 start = lambda s: struct.unpack_from('<ii', s.get('bosman_season.dat'), 8) if 'bosman_season.dat' in {m.name for m in s.members} else (2001, 0)
 if bool(start(A)[1]) != bool(start(D)[1]): sys.exit("changing rules: on in one of the career and the donor, off in the other")
 year = struct.unpack_from('<h', A.get('general.dat'), 3946)[0]
