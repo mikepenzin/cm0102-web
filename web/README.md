@@ -2138,7 +2138,9 @@ other lines stay), so a reload or another device of the account starts the game 
 **Load every player** (`load_all_players`, group Rules of a new game; everyone's: the game's own Options box has it, Rules tab).
 Help, Missing a player?, leads to its row (`openOption`) and names the smaller step, Game Settings, Database: Maximum. Measured on
 24 December 2026 with a new England game on the 3.9.68 data, native: Minimum 7,200 players, a save of 17 MB; Normal 13,500 and 22;
-Maximum 31,900 and 35; every player 143,200 and 89 (the whole run 147 s against 37). A first start has Database at
+Maximum 31,900 and 35; every player 143,200 and 89 (the whole run 147 s against 37). In the browser
+(3.9.60 data) the engine's memory grows from 896 MB to 1,064 with every player, and the game is made in two minutes, not in 30 s;
+not tried on a phone. A first start has Database at
 Minimum: the original's defaults (`0x5d7bc0`) ask for the speed of the processor (`0x7a1750`), and without `cpuinf32.dll`, which
 is not shipped, it counts as 150 MHz, the slowest class.
 
