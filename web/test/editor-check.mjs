@@ -390,6 +390,98 @@ async function bigSets() {
   await ctx.close();
 }
 
+// Squad Hub closed while a save is being written (a big one takes seconds on a phone; here the write is held): Edit, Play and
+// Delete of that save in Saved games wait for it, and say so.
+async function whileWritten(p, label) {
+  const NAME = 'Held write.sav';
+  const caOf = async () => { const bytes = await fileOf(p, `/user/${NAME}`); if (!bytes) return null; const g = new SaveGame(new Uint8Array(bytes)); return g.read(g.search('del piero')[0].row).ca; };
+  const press = async (what) => {
+    if (what !== 'play') await p.click(`#saves-list tr:has-text("${NAME}") button[data-more]`);
+    await p.click(`#saves-list tr:has-text("${NAME}") button[data-${what}]`);
+  };
+  // CA is changed to ca and saved, and Squad Hub closed with the write held; then Saved games is open.
+  const heldAt = async (ca) => {
+    await p.fill('#editor-search', 'del pie');
+    await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
+    await p.click('.ed-row');
+    await p.click('#editor-form [data-ftab="details"]');
+    await p.fill('[data-f="ca"]', String(ca));
+    await p.press('[data-f="ca"]', 'Tab');
+    await p.evaluate(() => {
+      const { arrayBuffer } = Blob.prototype;
+      window.__held = new Promise((begun) => {
+        Blob.prototype.arrayBuffer = function () {           // the first whole save that is read: the one to write
+          if (this.size < 200000) return arrayBuffer.call(this);
+          Blob.prototype.arrayBuffer = arrayBuffer;
+          return new Promise((ok) => { window.__letWrite = () => ok(arrayBuffer.call(this)); begun(); });
+        };
+      });
+    });
+    await p.click('#editor-save');
+    await p.evaluate(() => window.__held);
+    await p.click('#editor-close');
+    await p.click('#saves-open');
+  };
+  const waits = (at) => p.waitForFunction((x) => document.getElementById(x).textContent === 'Writing the game file…', at, { timeout: 3000 }).then(() => true, () => false);
+  const played = () => p.evaluate(() => (window.__played ?? []).length);
+  await p.evaluate(([b, n]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(b)), [Array.from(save), NAME]);
+  await p.click('#saves-open');
+  await press('edit');
+  await p.waitForSelector('#editor[open] .ed-row');
+
+  await heldAt(150);
+  await press('edit');
+  const said = await waits('editor-note'), early = await p.locator('#editor .ed-row').count();
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForSelector('#editor[open] .ed-row');
+  check(`${label}: a save opened again while it is written waits for it, and says so`, said && early === 0, `${said} ${early}`);
+  await p.fill('#editor-search', 'del pie');
+  await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
+  await p.click('.ed-row');
+  await p.click('#editor-form [data-ftab="details"]');
+  check(`${label}: and it has the change`, await p.inputValue('[data-f="ca"]') === '150', await p.inputValue('[data-f="ca"]'));
+
+  await heldAt(151);
+  const before = await played();
+  await press('play');
+  const playWaits = await waits('saves-note') && await played() === before;
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForFunction((n) => (window.__played ?? []).length > n, before, { timeout: 5000 }).catch(() => {});
+  check(`${label}: Play of a save that is being written waits for it, then plays it with the change`, playWaits && await played() === before + 1 && await caOf() === 151, `${playWaits} ${await played() - before} ${await caOf()}`);
+
+  // Pressed, and Saved games closed and opened again before the write ends (review C357): that press is over, a new one counts.
+  for (const again of [false, true]) {
+    await p.click('#saves-open');
+    await press('edit');
+    await p.waitForSelector('#editor[open] .ed-row');
+    await heldAt(again ? 154 : 153);
+    const from = await played();
+    await press('play');
+    await waits('saves-note');
+    await p.click('#saves-close');
+    await p.click('#saves-open');
+    if (again) { await press('play'); await waits('saves-note'); }
+    await p.evaluate(() => window.__letWrite());
+    if (again) await p.waitForFunction((n) => (window.__played ?? []).length > n, from, { timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    const n = await played() - from, open = await p.evaluate(() => document.getElementById('saves').open);
+    check(`${label}: Play during a write, Saved games closed and opened again${again ? ', Play pressed there: played once' : ': not played, and the window stays'}`, again ? n === 1 && !open : n === 0 && open, `played ${n}, open ${open}`);
+    if (open) await p.click('#saves-close');
+  }
+
+  await p.click('#saves-open');
+  await press('edit');
+  await p.waitForSelector('#editor[open] .ed-row');
+  await heldAt(152);
+  await press('delete');
+  const deleteWaits = await waits('saves-note') && await caOf() === 154;
+  await p.evaluate(() => window.__letWrite());
+  await p.waitForFunction((n) => !document.getElementById('saves-list').textContent.includes(n), NAME, { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(300);
+  check(`${label}: Delete of a save that is being written waits for it, and the save does not come back`, deleteWaits && await caOf() === null, `${deleteWaits} ${await caOf()}`);
+  await p.click('#saves-close');
+}
+
 try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
@@ -542,7 +634,7 @@ try {
     check(`${label}: a file that is not a full saved game is refused`, /cannot be edited/.test(await p.textContent('#editor-note')));
     await p.click('#editor-close');
     check(`${label}: the Close button too leaves no editor phase`, !/^editor/.test((await crumbPhase(p)) ?? ''), await crumbPhase(p));
-    if (!touch) { await dataSets(p, label); await setsPanel(p, label); }
+    if (!touch) { await whileWritten(p, label); await dataSets(p, label); await setsPanel(p, label); }
     check(`${label}: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
   }

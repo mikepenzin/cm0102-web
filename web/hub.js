@@ -11,7 +11,7 @@
 // him anew), 'player' (whose form shows) and 'said' (the line). It gives back the call that ends it.
 import { SaveGame, clubNationName, nonPlayers } from './savedit.js';
 import { DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
-import { copyFile, listSaves, readBlob, readBytes, storeSave } from './saves.js';
+import { copyFile, listSaves, readBlob, readBytes, storeSave, whileWritten, writtenNow } from './saves.js';
 import { scoutIndex, scoutUpdate } from './scout.js';
 import { scoutManager } from './shortlist.js';
 import { setPlayers } from './bigset.js';
@@ -81,12 +81,19 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
 
   // ---- Opening. true: open; false: it cannot be edited (the line says why); null: another file came in between. ----
   async function openSave(file) {
-    const mine = begin('save', file);
+    const mine = begin('save', file), path = `${dir}/${file}`;
+    // Closed while it was written: opened before that is done it would be the version without the last changes (its next
+    // Save then took them out of the file).
+    if (writtenNow(path)) {
+      say(() => t('Writing the game file…'));
+      await writtenNow(path);
+      if (mine !== opening) return null;
+    }
     say(isRunning() ? () => t('Loaded in the game now? Save here, then load it again in the game: saving in the game first would undo these changes.') : '');
     await later();
     try {
       // From a Blob: the header and the tables the editor uses are read, not the whole save (690 MB for some players).
-      const read = await SaveGame.open(await readBlob(FS, `${dir}/${file}`));
+      const read = await SaveGame.open(await readBlob(FS, path));
       if (mine !== opening) return null;
       model = read;
       count = model.players().length;
@@ -169,7 +176,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     await later();
     try {
       if (model !== m) return;                                     // left without saving meanwhile
-      if (kind === 'set') await writeSet(m, file, reopen); else await writeSave(m, file);
+      if (kind === 'set') await writeSet(m, file, reopen); else await whileWritten(`${dir}/${file}`, () => writeSave(m, file));
     } catch (e) {
       log(`page: ${file} was not written from the editor: ${e.message}`);
       if (model !== m) return;                                     // another file, or none: not its line
