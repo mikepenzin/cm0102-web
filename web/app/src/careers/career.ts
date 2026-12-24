@@ -10,7 +10,7 @@ import { Note } from './note';
 import { Picture } from './picture';
 import { Strip, needsStrip } from './strip';
 import { Tops } from './tops';
-import { cabinetOf, drawn, wonIn } from './trophies';
+import { awaited, cabinetOf, inPictures, wonIn } from './trophies';
 import { whyOf, type Career as Facts, type CareersPart, type Named, type Season, type Status, type Why } from './types';
 import * as w from './words';
 
@@ -28,13 +28,13 @@ import * as w from './words';
       <button type="button" class="link" (click)="back.emit()">{{ t('← Careers') }}</button>
     </div>
     <p class="small clubs" data-raw>{{ w.clubs(c.clubs) }}</p>
-    <cd-tops [career]="c" />
+    <cd-tops [career]="c" [sign]="true" />
     @if (needsStrip(c)) { <cd-strip [boxes]="c.strip" /> }
     @let sums = w.totals(c.totals);
     <div class="nums">
       <div>
-        @for (n of sums.career; track $index) { @if (!n.gold || !drawn()) { <span [class.gold]="n.gold"><b>{{ n.n }}</b> {{ n.label }}</span> } }
-        @if (drawn() && c.totals.titles + c.totals.cups) {
+        @for (n of sums.career; track $index) { @if (!n.gold || !inPictures()) { <span [class.gold]="n.gold"><b>{{ n.n }}</b> {{ n.label }}</span> } }
+        @if (inPictures() && c.totals.titles + c.totals.cups) {
           <button type="button" class="cab" [attr.aria-controls]="cabinet() ? 'cd-cabinet' : null" [attr.aria-expanded]="cabinet()" (click)="cabinet.set(!cabinet())">
             @for (n of sums.career; track $index) { @if (n.gold) { <span class="gold"><b>{{ n.n }}</b> {{ n.label }}</span>{{ ' ' }} } }<i aria-hidden="true" data-raw>▾</i>
           </button>
@@ -43,7 +43,7 @@ import * as w from './words';
       <div>@for (n of sums.matches; track $index) { <span><b>{{ n.n }}</b> {{ n.label }}</span> }</div>
     </div>
     @if (cabinet() && shelves().length) {
-    <ul class="shelves" id="cd-cabinet" data-raw>
+    <ul class="shelves" id="cd-cabinet" data-raw [class.waits]="awaited()">
       @for (x of shelves(); track x.id) {
         <li><button type="button" class="cup" [attr.aria-label]="w.times(x)" [attr.data-tip]="x.name"><img [src]="x.src" alt=""><span>×{{ w.number(x.n) }}</span></button></li>
       }
@@ -113,7 +113,7 @@ import * as w from './words';
               <div class="main">
                 <p class="fin" data-raw>{{ w.finish(s) }}</p>
                 @if (s.champions || cups(s).length) {
-                  <p class="won">@if (drawn()) { @for (x of wonIn(s); track $index) { <button type="button" class="cup" data-raw [attr.aria-label]="w.won(x.comp, x.league)" [attr.data-tip]="w.won(x.comp, x.league)"><img [src]="x.src" alt=""></button> } } @else { @if (s.champions) { <span>{{ t('Champions') }}</span> }@for (cup of cups(s); track $index) { <span data-raw>{{ s.champions || $index ? ' · ' : '' }}{{ cup.name }}</span> } }</p>
+                  <p class="won">@if (inPictures()) { @for (x of wonIn(s); track $index) { <button type="button" class="cup" data-raw [attr.aria-label]="w.won(x.comp, x.league)" [attr.data-tip]="w.won(x.comp, x.league)"><img [src]="x.src" alt=""></button> } } @else { @if (s.champions) { <span>{{ t('Champions') }}</span> }@for (cup of cups(s); track $index) { <span data-raw>{{ s.champions || $index ? ' · ' : '' }}{{ cup.name }}</span> } }</p>
                 }
                 @for (m of s.milestones; track $index) { <p class="mile">{{ w.milestone(m) }}</p> }
                 @for (f of w.facts(s); track $index) { <p class="facts">{{ f }}</p> }
@@ -140,7 +140,8 @@ export class Career implements OnInit, OnDestroy {
   protected readonly w = w;
   protected readonly needsStrip = needsStrip;
   protected readonly hall = signal(false);
-  protected readonly drawn = drawn;
+  protected readonly inPictures = inPictures;
+  protected readonly awaited = awaited;
   protected readonly wonIn = wonIn;
   protected readonly cabinet = signal(false);
   protected readonly shelves = computed(() => cabinetOf(this.career()));

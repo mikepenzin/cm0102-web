@@ -8,6 +8,7 @@ import { t } from '../texts';
 import { Career } from './career';
 import { List } from './list';
 import { tips } from '../tips';
+import { fetchTrophies } from '../trophies';
 import { whyOf } from './types';
 import * as w from './words';
 
@@ -60,6 +61,7 @@ export class Careers {
       if (this.locked()) return;
       const mine = ++turn, here = () => !gone && mine === turn;
       untracked(async () => {
+        fetchTrophies();
         this.ready.set(false);
         this.busy.set(true);
         await this.diary.ready;
@@ -71,7 +73,7 @@ export class Careers {
   }
 
   protected changed(): void { this.kept.update((n) => n + 1); }
-  protected open(id: string): void { this.at.set(id); }
+  protected open(id: string): void { fetchTrophies(); this.at.set(id); }
   protected close(): void {
     const id = this.at();
     this.at.set(null);

@@ -562,14 +562,15 @@ try {
       await lp.waitForSelector('#review .rv-facts');
     };
     await season();
-    const words = await lp.locator('#review .rv-trophies').innerText();
+    // Its place, with its name, and no words (loading-check.mjs has every frame of it).
+    const waits = await lp.locator('#review .rv-trophies').evaluate((e) => `${e.getAttribute('aria-busy')} ${e.querySelector('.rv-cup')?.getAttribute('aria-label')} ${e.innerText.trim()}`.trim());
     await lp.click('#review-close');
     await lp.waitForSelector('#review', { state: 'hidden' });
     const came = lp.waitForResponse('**/trophyart.js');
     release();
     await came;
     await lp.waitForTimeout(500);
-    check('the pictures come after the review was closed: no page errors', words === 'Serie A' && errors.length === 0, `${words} | ${errors.join(' | ')}`);
+    check('the pictures come after the review was closed: no page errors', waits === 'true Champions: Serie A' && errors.length === 0, `${waits} | ${errors.join(' | ')}`);
     await season();
     check('and they are there when it is opened again', (await lp.locator('#review .rv-cup').count()) === 1 && errors.length === 0, errors.join(' | '));
     await c.close();
@@ -577,7 +578,7 @@ try {
   // The file of the pictures can't be had: the names in words, as before.
   {
     const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    await c.route('**/trophyart.js', (r) => r.abort());
+    await c.route('**/trophyart.js*', (r) => r.abort());
     const { p: np } = await pageWith(c, null);
     await np.click('#saves-open');
     await np.click(`${JUVE_ROW} button[data-review]`);
