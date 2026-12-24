@@ -23,6 +23,11 @@ class Months(unittest.TestCase):
     def test_a_fault_of_no_single_nation_is_the_lots(self):
         self.assertEqual(faults("nation 74 today 2005-12-21; faults none\n", ["check_people.py: x"], {74: "Germany"}), {"Germany": "ok", "lot": "check_people.py: x"})
 
+    def test_a_nation_named_by_the_divisions_check_is_at_fault_itself(self):
+        other = "check_divisions.py: nation 19: division 4: 16 and 17 clubs, [b'x'] | nation 74: division 9: 1 and 2 clubs, [b'y']"
+        got = faults("nation 19 today 2025-08-22; faults none\nnation 74 today 2025-08-22; faults none\n", [other], {19: "Belgium", 74: "Germany"})
+        self.assertEqual({k: v[:16] for k, v in got.items()}, {"Belgium": "check_divisions.", "Germany": "check_divisions.", "lot": "check_divisions."})
+
     def test_what_is_written_is_not_measured_again(self):
         with tempfile.TemporaryDirectory() as t:
             run = Run("p", "g", t, os.path.join(t, "r.tsv")); self.assertEqual(run.done(), set())

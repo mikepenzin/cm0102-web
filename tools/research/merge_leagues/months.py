@@ -3,8 +3,8 @@
 Which nations can be added in which month? For each start year: a new game with one nation and changing rules, played on holiday, and
 saved around the 22nd of every month to the next June. To each of those saves the other nations' leagues are added in lots, as the page does it, with
 every check, and the first load on the engine with the new-game steps (RECOMP_ADD_LEAGUES=1). One line a nation goes into the results at
-once: career, day of the save, nation, "ok" or what is wrong. A line for "lot" is a fault that no single nation could be named for: it counts
-for all of that lot. What is in the results is not measured again, so a stopped run goes on where it was."""
+once: career, day of the save, nation, "ok" or what is wrong. When a nation is at fault the others are measured once more without it. A line for "lot" is
+a fault that no single nation could be named for: it counts for all of that lot. What is in the results is not measured again, so a stopped run goes on where it was."""
 import datetime
 import os
 import re
@@ -44,6 +44,9 @@ def faults(fixtures, others, names):
     out = {}
     for n, text in re.findall(r"^nation (\d+) today \S+; faults (.*)$", fixtures, re.M): out[names[int(n)]] = "ok" if text.strip() == "none" else text.strip()
     for n in names.values(): out.setdefault(n, "no answer of check_fixtures")
+    for text in others:                                                          # a nation that a check names is at fault itself
+        for n in re.findall(r"nation (\d+): (?!the same)", text):
+            if int(n) in names: out[names[int(n)]] = text
     if others: out["lot"] = "; ".join(others)
     return out
 
@@ -87,7 +90,7 @@ class Run:
         code, text = self.do("run.py", self.program, self.game, new, self.at("load"), 0, "--stall", 5, env={"RECOMP_ADD_LEAGUES": "1", "RECOMP_SAVE_MAP": "1"})
         if code: return {"lot": "load: " + (text.splitlines() or ["?"])[-1]}
         loaded, others = self.at("load/samesave.sav"), []
-        for step in (("check_people.py", new), ("check_clubs.py", plain, new, *ids), ("check_lists.py", new), ("check_masking.py", new), ("check_places.py", plain, donor, new),
+        for step in (("check_people.py", "--career", plain, new), ("check_clubs.py", plain, new, *ids), ("check_lists.py", new), ("check_masking.py", new), ("check_places.py", plain, donor, new),
                      ("check_winners.py", donor, new, *ids), ("check_round.py", new, loaded, donor), ("national_ids.py", plain, plain + ".map", loaded, loaded + ".map"),
                      ("check_divisions.py", loaded, donor, *ids)):
             code, text = self.do(*step)
@@ -114,7 +117,12 @@ class Run:
                     ready = True
                 no = {n: text for n in lot for code, text in [self.do("refuse.mjs", save, n, env={"MEASURING": "1"}, node=True)] if code}      # by the date alone
                 self.say(career, day, {n: "refused: " + t for n, t in no.items()})
-                if len(no) < len(lot): self.say(career, day, self.add(save, day, [n for n in lot if n not in no], number))
+                rest = [n for n in lot if n not in no]; found = self.add(save, day, rest, number) if rest else {}
+                named = {n for n in rest if found.get(n, "ok") != "ok"}
+                if "lot" in found and named and len(named) < len(rest):              # the others once more, without the ones at fault
+                    again = self.add(save, day, [n for n in rest if n not in named], number)
+                    found = {n: found[n] for n in named} | again
+                self.say(career, day, found)
 
 
 if __name__ == "__main__":
