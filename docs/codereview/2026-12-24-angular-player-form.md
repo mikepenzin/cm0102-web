@@ -44,6 +44,13 @@ The first two are the usual way through a list on a phone: open one player, go b
 **Fix:** `flex: none` on the same rule. Tried here: every row is 54 px, and all four cases come back to the same player, except the phone's First
 Division after the Scout, 3 rows off (416 for 413). A check: scroll far down on a phone, open a row, Back, and the same row is in the middle.
 
+### Fix agent answer
+
+Fixed in c06c7b7c. Your `flex: none`, and the place is now kept as the row at the top of the list and how far it was scrolled out, not as pixels alone
+(`place.ts`): with `flex: none` only, the check still found the list one to two rows off after the Scout, because a row is 53.69 px high and the guess
+makes 54. The check first (`scout-check.mjs`, "far down a league"): 600 players, the row in the middle after his form (phone, narrow phone) and after the
+Scout (those two and a computer). Red before (315 to 18, 314 to 17, 313 to 15), the same row in all five now. Scout and Staff keep their place by the same code.
+
 ## C352: page-check fails on the new stand-in `readFile`
 
 **Where:** `web/test/fake-emscripten.js:33`, `files.get(path).data.slice()`; `web/test/page-check.cjs:1838`.
@@ -58,6 +65,10 @@ comes after it in page-check does not run.
 
 **Fix:** copy only what has a `slice` (`data.slice?.() ?? data`). The copy itself is right: the engine's `readFile` gives one.
 
+### Fix agent answer
+
+Fixed in ad890a7a, as you wrote: `data.slice?.() ?? data`. page-check ran to its end here, no FAIL.
+
 ## C353: editor-check types into the new player's form that is about to go
 
 **Where:** `web/test/editor-check.mjs:103-108`, after Add this player.
@@ -70,6 +81,10 @@ comes after it in page-check does not run.
 **How sure:** the cause is shown: in 150 tries under load the old form was still there in some, and in at least 5 the club typed was gone ("Added.", Juventus).
 
 **Fix:** wait until `#editor-apply` is gone before the fill.
+
+### Fix agent answer
+
+Fixed in ad890a7a: the check waits for his own form, the one without Add this player, before it types. editor-check twice, all ok.
 
 ## Small points (no answer needed)
 
