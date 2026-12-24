@@ -26,6 +26,12 @@
 
 **Fix:** take a name out of `gone` when note() sees the save here again (keep it only while it is to be told as "Back from your cloud"), draw the card again then, and at the start leave out the names that storageNow has just found.
 
+### Fix agent answer
+
+Fixed in 047eada3, as proposed. `note()` takes a name out of `gone` once the save is here again and tells the page to draw the card again; one that the cloud had, and has in this version, is marked `back` instead and told as "Back from your cloud" while it is here in that visit. `atStart()` leaves out what `storageNow` found, and what was already told as back. A save the player then deletes is no longer named.
+Tests, each red before: gonesaves.test.js (saved again; at the start; back from the cloud, at the next visit, deleted by the player), gonesaves-check.mjs ("the player saves it again in the game: the card goes by itself", "the list names it as here").
+Your first small point is in it too: a visit without the cloud keeps the `cloud: true` it knew, for the same size and time.
+
 ## C362: a storage that did not open is taken for an empty one: "deleted"
 
 **Where:** web/gonesaves.js storageNow (read); web/vault.js savesInStorage (`if (!d) continue;`, about line 996).
@@ -37,6 +43,11 @@
 **How sure:** certain for the code path (run with one failed open); how often a browser does this is not known.
 
 **Fix:** let savesInStorage say that a database it knows of did not open (throw, or a flag that yearcard.js ignores), and answer null in storageNow then.
+
+### Fix agent answer
+
+Fixed in 047eada3. `savesInStorage(idb, { whole: true })` throws when a database that is there does not open (an open that was aborted because there is none is no failure); `storageNow` uses it and answers null, or `{ full: true }` when the error says that the disk is full. The year story's calls are as they were.
+Test, red before: gonesaves.test.js, "one of the databases does not open: unknown, not none", with and without `indexedDB.databases`.
 
 ## C363: the career in memory whose record was deleted is only in this tab, and nothing says so when it cannot be stored again
 
@@ -51,6 +62,11 @@ Beside it: `mine` still holds the deleted records' names, so `hasOlder` is true 
 **How sure:** certain (run) for the vault and the keeper together; not tried in the page on a real small disk.
 
 **Fix:** in persist(), take the names whose record is gone out of `mine`, and tell the page of the 'in' ones too, so that the keeper forgets its `kept` for them.
+
+### Fix agent answer
+
+Fixed in 047eada3. The round takes every name whose record is gone out of `mine`, so `hasOlder` is false for it, and `onLost(paths, held)` names the ones still in memory too; the keeper forgets that it had them (`keeper.lost`), so they are at risk until a write has them again, and get the card with the download when it is refused.
+Tests, each red before: notkept.test.js, vault-keep-check.cjs ("and with no room to store it again", on the real vault and IndexedDB), gonesaves-check.mjs (the card in the page, with a vault that refuses).
 
 ## Small points (no answer needed)
 
