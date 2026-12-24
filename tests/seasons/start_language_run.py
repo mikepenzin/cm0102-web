@@ -108,6 +108,10 @@ def one(program, game, keep, start, language, rules, db, clean):
     return found, fails
 
 
+def undrawn(form):
+    return [x for x in form if not x.startswith(("clubs ", "matches "))]
+
+
 def differences(have, want, later):
     fails = []
     far = have[4] > want[4] + datetime.timedelta(weeks=WEEKS)
@@ -123,7 +127,11 @@ def differences(have, want, later):
             fails.append(f"{len(gone)} competitions {what}: " + ", ".join(gone[:6]))
     if far:                                                 # a new season of some leagues has begun: other forms and clubs
         return fails
-    other = [k for k in want[1] if k in have[1] and have[1][k] != want[1][k]]
+    # The report is of the start: the career that starts first can have a competition whose clubs are not drawn yet.
+    first, second = (want, have) if want[4] < have[4] else (have, want)
+    other = [k for k in want[1] if k in have[1] and have[1][k] != want[1][k] and not (
+        want[4] != have[4] and "clubs 0" in first[1][k] and "clubs 0" not in second[1][k] and
+        undrawn(first[1][k]) == undrawn(second[1][k]))]
     if other:
         fails.append(f"{len(other)} competitions differ: " + "; ".join(
             f"{k[1]} {have[1][k]} ({want[1][k]})" for k in other[:2]))
