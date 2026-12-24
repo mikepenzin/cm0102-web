@@ -44,6 +44,10 @@ if (op === 'head' && key.startsWith('saves/')) looked[server] = r?.etag ?? null;
 
 With this both broken servers fail, and the branch's own passes: three runs, and two more on a computer kept busy with three times as many programs as it has processors.
 
+### Fix agent answer
+
+Fixed in 73b58e4a, with your two lines. I broke the server in both your ways: without the look before the copy 4 of the 5 cases fail, with the look before the upload is read 2 fail (both stores without conditions). The branch passes 15 of 15, and in 12 runs at once. claude/set-sync-keeps ee9f6b01 is merged in.
+
 ## Small points (no answer needed)
 
 - The last step of a direct data set upload holds the zip (up to 48 MB) in memory during the write too, no longer only for the check. That step does not count in `CM_UPLOAD_BUDGET_MB` (older than this branch), and the machine has 512 MB. `hold` around it would end that. By reading, not measured.
