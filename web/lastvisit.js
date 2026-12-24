@@ -113,7 +113,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       note?.say(found.id, 'told');
       // A later visit's note: the mark is an old one that the disk still had, as that visit's own had not reached it (a reload, then the
       // browser swiped away). That visit judged this mark when it began. It counts only when that visit itself was on screen.
-      const judged = last?.id === found.id ? last.how === 'told' : last?.at > lastSeen(found) && last.how !== 'here';
+      const judged = last?.id === found.id ? last.how === 'told' && !(lastSeen(found) > last.at) : last?.at > lastSeen(found) && last.how !== 'here';
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
       if (judged || how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;

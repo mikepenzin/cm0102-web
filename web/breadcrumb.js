@@ -105,7 +105,7 @@ export function memoryStopLines(stop) {
 
 // An Android phone's visit that was in the background when the page was last alive: the phone closed the tab to free
 // memory (triage of 10 December 2026, 3b). iPhones and iPads have their own line (memoryStopLines).
-export const closedInBackground = (stop) => Boolean(stop?.android && stop.away);
+export const closedInBackground = (stop) => Boolean(stop?.android && stop.away && !stop.closed);   // closed: told by an earlier visit (lastvisit.js)
 
 // The download breadcrumb (loader.js, the start): what the start did last before the engine ran, kept with the visit
 // mark and written at once at each change (a phase, a large file begun or done, the trial compile) and at most once a

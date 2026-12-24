@@ -1,6 +1,7 @@
 // Tests of the sudden-stop mark (lastvisit.js). Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { closedInBackground } from '../breadcrumb.js';
 import { createLastNote, isSuddenStop, mountVisitMark } from '../lastvisit.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
@@ -336,6 +337,12 @@ test('a stop that is told is noted as told, so the mark that comes back from the
   s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), cloudFile: 'X' }));
   const again = mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 });
   assert.deepEqual([again.cloudFile, isSuddenStop(again)], ['X', false]);
+  // Two tabs in a browser without Web Locks: the one that was told of plays on, and stops later (review C513).
+  s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), seenAt: 70 }));
+  assert.ok(isSuddenStop(mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 })), 'alive after it was told: a stop');
+  // Its line on an Android phone ("Your phone closed the game") does not come a second time either.
+  s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), android: true, away: true, cloudFile: 'X' }));
+  assert.equal(closedInBackground(mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 })), false);
   assert.equal(mountVisitMark({ storage: store(), id: 'd', now: () => 90, note }).takeLastStop(null), null);
   assert.equal(said.length, 2, 'no mark, no word');
 });
