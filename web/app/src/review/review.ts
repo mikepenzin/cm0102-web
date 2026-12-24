@@ -74,7 +74,7 @@ export class Review {
 
   private async read(gone: () => boolean): Promise<void> {
     const { file, season } = this.data(), part = this.page.review, t0 = Date.now();
-    fetchTrophies(0);
+    fetchTrophies();
     this.version = part.version(file);
     try {
       const career = await part.read(file);

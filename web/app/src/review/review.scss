@@ -15,7 +15,7 @@ rv-review, rv-seasons, rv-season, rv-picture { display: flex; flex-direction: co
 #review .rv-trophies:has(.rv-cup) { gap: 4px; margin: 6px 0 0 -6px; }
 #review .rv-trophies:has(.rv-cup) .lost { margin-left: 6px; }
 /* A trophy won, as a season's in Careers (.cup, careers/careers.scss): a picture, its name in a bubble (tips.ts). */
-#review .rv-cup { height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center; }
+#review .rv-cup { position: relative; height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center; }
 #review .rv-cup img { display: block; width: 32px; height: 32px; }
 @media (pointer: coarse) { #review .rv-cup { height: 44px; min-width: 44px; } }
 #review .rv-trophy { font-size: 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 3px 10px; }

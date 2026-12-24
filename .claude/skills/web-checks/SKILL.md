@@ -48,6 +48,7 @@ lines and the last line ("… check: all ok").
 | screen-dump.mjs `<review or hub> <file>` | ~2 min | a window that moves to Angular: what a player sees and can press, on main into the file, then on the branch with `--against` |
 | careers-check.mjs | ~30 s | the Career diary (diarybook.js, web/app/src/careers), Season review's opening on a season; build first: `node web/build-app.mjs --check` |
 | planner-check.mjs | ~30 s | the Squad planner (planner.js, web/app/src/hub/), the row of Squad Hub's tabs; the same build first |
+| loading-check.mjs | ~1 min | what is on its way in Careers and Season review: the trophies' pictures (app/src/trophies.ts, trophyart.js), the loading sign (app/src/loading.ts); the same build first |
 | careers-account-check.mjs | ~20 s | the Career diary in the account (diarybook.js sync, careers.mjs), Delete account (server.mjs deletionSteps, account.js); the same build first |
 | progress-check.mjs | ~30 s | Progress between saves (squadbook.js, squadread.js, squadchange.js, web/app/src/hub/hub-progress.ts), Squad Hub's tabs that are Angular screens; the same build first |
 | tabs-check.mjs | ~1 min | the rows of tabs (index.html `.tabs`, `.ed-tabs`), a tab's name in any language; the same build first |
