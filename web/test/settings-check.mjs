@@ -519,6 +519,7 @@ try {
     check(`${what}: the next start has Goal difference on (settings.txt)`, await q.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt', { encoding: 'utf8' })))));
     // C519: the server does not answer at the start: the file counts, and nothing of it is taken for a signed-out player's.
     await q.evaluate(() => localStorage.removeItem('cm0102-game-options'));
+    await q.addInitScript(() => { window.__seedSettings = 'goal_difference = on\n'; });
     await q.route('**/api/me', (r) => r.abort());
     await q.reload();
     await start();
