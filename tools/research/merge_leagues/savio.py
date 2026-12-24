@@ -92,10 +92,10 @@ class Names:
         self.grounds = [text(st, 78 * i + 4) for i in range(len(st) // 78)]
 
 
-def renumber(there, here, run=20):
+def renumber(there, here, run=20, same=lambda a, b: False):
     """[the place in `here` of each name of `there`], None for a name that is not in it. The database's rows keep their place, a
     few under a changed name; they end where the last long run of equal names ends. The rows after them are looked up: by name, or
-    a club under its name of another season, alone between the same two."""
+    a club under its name of another season, alone between the same two, when same(place there, place here) agrees."""
     equal = own = 0
     for i, (a, b) in enumerate(zip(there, here)):
         equal = equal + 1 if a == b else 0
@@ -106,15 +106,19 @@ def renumber(there, here, run=20):
     out = list(range(own)) + [late.get(n) for n in there[own:]]
     for i in range(max(own, 1), len(out) - 1):
         a, b = out[i - 1], out[i + 1]
-        if out[i] is None and None not in (a, b) and b == a + 2 and a + 1 not in out: out[i] = a + 1
+        if out[i] is None and None not in (a, b) and b == a + 2 and a + 1 not in out and same(i, a + 1): out[i] = a + 1
     return out
 
 
 def club_numbers(donor, career):
-    """The number (index.dat) of each of the donor's clubs in the career's own tables; -1 for a club that they lack."""
-    x = bytes(donor.get("index.dat"))
-    to = renumber(Names(donor).clubs, Names(career).clubs)
-    out = [to[struct.unpack_from("<i", x, 1947 + 4 * k)[0]] for k in range(len(donor.get("club.dat")) // 581)]
+    """The number (index.dat) of each of the donor's clubs in the career's own tables; -1 for a club that they lack. A name of the
+    tables whose club the career has not says nothing: which clubs the season rules make differs from one start season to the next."""
+    def rows(s):
+        x, c = bytes(s.get("index.dat")), bytes(s.get("club.dat"))
+        return [(struct.unpack_from("<i", x, 1947 + 4 * k)[0], struct.unpack_from("<i", c, 581 * k + 0x53)[0]) for k in range(len(c) // 581)]
+    theirs, mine = rows(donor), dict(rows(career)); nation = dict(theirs)
+    to = renumber(Names(donor).clubs, Names(career).clubs, same=lambda a, b: a in nation and nation[a] == mine.get(b))
+    out = [to[n] for n, _ in theirs]
     return [-1 if v is None else v for v in out]
 
 
