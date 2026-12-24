@@ -38,7 +38,7 @@ The three places the author named:
 
 It writes one key, `cm0102-hub-used`, in localStorage, which the old code does not read. Saves, data sets and the sync are not touched.
 
-## Second look, claude/hub-early-check-fix @ d7091df4: ready once its CI has ended green
+## Second look, claude/hub-early-check-fix @ d7091df4: ready (its CI has ended green)
 
 What came after 974e3bf6: the merge f14dab44 (claude/nifty-mendel-llnd8p c2ac95d4 taken in) and four commits, 963f3bdf (a save opens faster), 6ada9d95 (the small point on the ResizeObserver), 3db34c6d and d7091df4 (checks). No new finding.
 
@@ -54,3 +54,13 @@ What came after 974e3bf6: the merge f14dab44 (claude/nifty-mendel-llnd8p c2ac95d
 **Not run:** Safari, a real phone, a save with several human managers. At 15:40 UTC CI on this head had its unit tests, Angular and one browser group green and the other browser groups running.
 
 **What can a player no longer see or do?** Nothing. **The old code beside the new:** the written files are byte for byte the same.
+
+## Third look, claude/names-managers-test @ 2867231e: ready
+
+One test in web/test/savedit.test.js on top of d7091df4, for the case named above as not run: a save of three human managers, names with accents, an apostrophe and "&". No finding. No code of the site changes, so nothing changes for a player.
+
+**Run here:** savedit.test.js: 24 pass, none failing. The new test against four faults put into a copy of savedit.js (the new name not kept, a name cut short, the wrong row kept, the wrong row written): it fails at each.
+
+**Told by the author, not run again here:** three careers of 2 to 3 managers, old code against new, the written files the same, and the engine playing on with them.
+
+CI on d7091df4 has ended: all nine green. On 2867231e there was no CI run at 16:02 UTC.
