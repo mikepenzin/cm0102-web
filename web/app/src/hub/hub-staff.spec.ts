@@ -127,6 +127,27 @@ describe('Staff', () => {
     expect(s.read()).toEqual({ ...was, caps: 255, nation2: 1, value: 1234567, clubMain: false, personality: { ...(was['personality'] as object), Ambition: 3 }, contract });
   });
 
+  it('keeps every one of the changes made before the screen is drawn again', async () => {
+    const s = await screen();
+    await s.search('nedved');
+    await s.open(1);
+    await s.tab('contract');
+    const was = s.read()['contract'] as object;
+    s.field('fee').value = '5000000';
+    s.field('fee').dispatchEvent(new Event('change'));
+    s.field('listed').click();
+    await s.tick('relegation');
+    expect(s.read()['contract']).toEqual({ ...was, fee: 5000000, listed: true, relegation: true });
+    await s.tab('personality');
+    for (const at of [1, 2]) {
+      const box = s.form.querySelector<HTMLInputElement>(`[data-pick="favClubs:${at}"]`)!;
+      box.value = 'Italy (Italy)';
+      for (const e of ['input', 'change']) box.dispatchEvent(new Event(e));
+    }
+    await s.settle();
+    expect((s.read()['prefs'] as { favClubs: number[] }).favClubs).toEqual([0, 1, 1]);
+  });
+
   it('writes no date while its year is typed, and lets it be typed', async () => {
     const s = await screen();
     await s.search('nedved');

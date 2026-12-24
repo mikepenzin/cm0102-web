@@ -17,3 +17,4 @@ export interface More {
   personality: Record<string, number>;
   contract: Contract | null;
 }
+export type Edit = (m: More) => More;                       // one value changed

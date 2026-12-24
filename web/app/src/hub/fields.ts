@@ -180,6 +180,8 @@ export class HubChoice {
   protected number(e: Event): number { return Number(valueOf(e)); }
 }
 
+export type Picked = readonly [at: number, id: number];
+
 // People or clubs, typed by name with suggestions; an empty box is none (-1). A name that is none of those offered writes
 // nothing and stays in the box. The form has the list they share: <datalist id="club-picks">.
 @Component({
@@ -198,7 +200,7 @@ export class HubNames {
   readonly none = input.required<string>();
   readonly kind = input.required<'person' | 'club'>();
   readonly ids = input.required<number[]>();
-  readonly given = output<number[]>();
+  readonly given = output<Picked>();
   readonly unknown = output();
   protected readonly form = inject(Form);
   private readonly part = inject(Hub).part;
@@ -206,6 +208,6 @@ export class HubNames {
   protected name(id: number): string { return this.kind() === 'person' ? this.part.personLabel(id) : id >= 0 ? this.part.clubLabel(id) : ''; }
   protected choose(at: number, e: Event): void {
     const typed = valueOf(e).trim(), id = typed ? this.form.offered().get(typed) : -1;
-    if (id === undefined) this.unknown.emit(); else this.given.emit(this.ids().map((x, n) => (n === at ? id : x)));
+    if (id === undefined) this.unknown.emit(); else this.given.emit([at, id]);
   }
 }
