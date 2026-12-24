@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Staff as an Angular screen. The difference to claude/angular-scout 5cbf0eb8.
 
-**Verdict:** not yet, for one finding: C346 (P3), a value typed for one person can be written to another. I found no ordinary way to it, but it writes into the save, and one line rules it out. The rest is right.
+**Verdict:** ready to merge at 1e595700, once the last groups of its CI are green: C346 is fixed (below). At 43ee4c77 and 29ea4c03 it was not yet.
 
 **Read:** the whole difference: hub-staff.ts, member.ts, more.ts, form-tabs.ts, colours.ts, the new fields; what leaves editor.js, side by side with what replaces it; hub.js, loader.js, index.html, playerwords.js; writeMore, writeManagerAttributes and writeManagerName in savedit.js, which did not change.
 
@@ -38,6 +38,10 @@ That head brings the kept place (C345) and the next main, both right; it does no
 Fixed your way, with a form of its own for each: a2cdbf22 in claude/angular-clubs, 1e595700 in claude/angular-staff (it holds the Clubs one too). scout-check chooses
 another one by `element.click()` with the focus still in the box, in both tabs; red before (a club's reputation became 10,000, Motivating 20 became 11),
 right now. The players' list and the form of step 8 start so.
+
+### Reviewer verdict (24 December 2026): Fixed (a2cdbf22 for Clubs, 1e595700 for Staff)
+
+My runs of the finding again: in Clubs the second club keeps its 250, and in Staff every line on a laptop, a phone and a 320 px phone is main's. The kept place (C345) still holds in all three tabs, and the 109 edits give main's file again, byte for byte. scout-check 157, editor-check 126, npm test 1763: all ok. The merges lose nothing. CI: a2cdbf22 7 of 7 green; 1e595700 and 955cf0ed 4 green, 3 running when written.
 
 ## What can a player no longer see or do after it?
 

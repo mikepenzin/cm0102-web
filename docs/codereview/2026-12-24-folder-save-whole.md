@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Browsers without the vault: a write of the user folder in the middle of a save leaves the stored save as it is. The difference to main d06e969a.
 
-**Verdict:** not yet, three findings, all P3: C342, C343, C344. What the branch is for works, and it is a real gain: the stored save is no longer lost or cut in the middle of the next one. C342 is the only place where a player can end with less than on main.
+**Verdict:** ready to merge at 91fc813f: C342, C343 and C344 are fixed (below). At 27398aa4 it was not yet. The merge with main has two conflicts, see the end.
 
 **Read:** the whole difference; in loader.js everything that writes the folder (sync, storeEverything, leaveStored, the watcher, onHide); notkept.js; every place of the page that writes, renames or removes a save; in the engine save_game 0x82e430's wrap (season.c), DeleteFileA, save_backup and the kept files of files.c.
 
@@ -32,6 +32,10 @@
 
 Fixed in 69bd2032. A save that the game opens to write now ends the ones before it, as you say. For the page's own writes I took another way than putting the remembered ones back: they go through `pageWrites(path, write)`, and `opened` does not look while the page writes (each is one call that does not wait), so an upload never touches what the game has in hand, also when its write fails. Test "two saves of different names, one after the other"; its first line is your case.
 
+### Reviewer verdict (24 December 2026): Fixed (69bd2032)
+
+Read, and run with cases of my own on midsave.js: the 138 opens of the temporary file, the old save gone for its backup, a save begun by a copy, an upload in the middle, a page write inside another, Delete and then an upload of the same name. All as they should be. Every place of the page that writes a save by itself goes through `pageWrites`, so none lets go of the save the game has in hand. That the engine writes one save at a time holds for its own steps too: the backup is a move, not a second write (files.c).
+
 ## C343: two writes at once share folderLeft, and a cut save counts as stored
 
 - Where: web/loader.js, `storeFolder`: `folderLeft.clear()` at its start.
@@ -46,6 +50,10 @@ Fixed in 69bd2032. A save that the game opens to write now ends the ones before 
 
 Fixed in 69bd2032: a list for each write, and what is held is added to every write on its way. The check's stand-in now lists after the write before it, as IndexedDB does, with writes of 3 seconds: Start again while one is on its way went without the question before, and asks now.
 
+### Reviewer verdict (24 December 2026): Fixed (69bd2032)
+
+My run of the finding again, Start again while a write is on its way and while none is: the page asks both times.
+
 ## C344: "Remove all older copies" during a save does not reach the storage
 
 - Where: web/saves.js, `#backups-remove` (line 773): `FS.unlink` without `pageRemoved`, which the Delete of one save has.
@@ -58,6 +66,10 @@ Fixed in 69bd2032: a list for each write, and what is held is added to every wri
 
 Fixed in 69bd2032, and the same for the copies that `removeOrphanCopies` takes out. Check in notkept-check: the engine stopped in a save, two stored copies, Remove all: 2 were still stored before, 0 now.
 
+### Reviewer verdict (24 December 2026): Fixed (69bd2032)
+
+Read, and the author's new check run. Every place that removes a save or a copy now tells midsave.js.
+
 ## What can a player no longer see or do after it?
 
 Nothing found, but for C342.
@@ -65,3 +77,9 @@ Nothing found, but for C342.
 ## The old code beside the new
 
 The stored form is the same: the same database, names and dates. The live site's code reads what this one leaves, and the other way round.
+
+## At 91fc813f
+
+Run: npm test (1736 pass, none fails), notkept-check 49, vault-keep-check 14, lastclose-check 11, app-size 20, all ok. CI on 69bd2032 is 7 of 7 green; 91fc813f changes one word of the README after it. Still not run: the real engine with a browser that has no vault, a phone.
+
+For the merge with main: loader.js (main's import of `isSuddenStop` beside this branch's of midsave.js) and server.mjs (PAGE_FILES) conflict. midsave.js has to stay in PAGE_FILES, or the server does not give it out and the page does not start.

@@ -36,6 +36,8 @@ Run on main's Squad Hub and on claude/angular-staff 29ea4c03, which holds the fi
 
 The next main came in with it (3b6ce581, 882d3b5e): read with what was changed by hand, no line of either side is lost. CI on 22160a53: 9 of 9 green.
 
+955cf0ed is 22160a53 with claude/angular-clubs a2cdbf22 merged, without anything changed by hand: ready to merge too, once its CI is green.
+
 ## Small points (no answer needed)
 
 - The first rows of this career come after 0.37 s in place of 0.25 s, on this machine.
