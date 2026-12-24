@@ -486,7 +486,7 @@ static uint32_t vacancy(uint32_t not_club)
         uint32_t c = any_club(), a[1] = {c};
         if (!c || c == not_club || !nation_wanted(c)) continue;
         if (call(CLUB_MANAGER, 1, a) || rt_unwinding) continue;
-        if (call(CLUB_CAN_MANAGE, 1, a) && !rt_unwinding) return c;
+        if ((call(CLUB_CAN_MANAGE, 1, a) & 0xffu) && !rt_unwinding) return c;     /* it answers in al alone (0x5448b3) */
     }
     return 0;
 }
