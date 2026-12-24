@@ -4,6 +4,7 @@
 // phase, and the next visit's sudden-stop report carries the last of them: the memory at the moment of the stop.
 // Numbers and the phase only: no save name, no path, no account (lastvisit.js crumb keeps only these fields).
 // Diagnostics, not a feature: no features.js key.
+import { opensToWrite } from './midsave.js';
 import { ENGINE_NEED_PAGES, PAGE } from './memcheck.js';
 
 export const PHASES = ['download', 'initialising', 'in game', 'saving', 'loading save', 'editor open', 'editor writing'];
@@ -207,8 +208,7 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
     editor(state) { editor = state && PHASES.includes(state.phase) ? state : null; write(); },
     opened(path, flags) {                              // an open of a file by the engine
       if (typeof path !== 'string' || !/\.sav$/i.test(path)) return;
-      const writes = typeof flags === 'string' ? /[wa+]/.test(flags) : (flags & 3) !== 0;
-      if (!writes) {                                   // a save read: its size, for the phase "loading save"
+      if (!opensToWrite(flags)) {                      // a save read: its size, for the phase "loading save"
         try { readSize = module()?.FS?.stat(path).size || 0; } catch { readSize = 0; }
         return;
       }

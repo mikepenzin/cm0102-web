@@ -175,6 +175,65 @@ try {
     await ctx.close();
     await moved.close?.();
   }
+  // No vault, the game in the middle of a save (midsave.js): the folder's write keeps the stored save until the new one is
+  // whole, and writes everything else. The stand-in gets the parts of Emscripten's IDBFS, over a map (window.__disk).
+  {
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    await ctx.route(/cm0102_recomp\.js/, async (r) => {
+      const res = await r.fetch(), body = await res.text(), at = "M.IDBFS = { name: 'IDBFS', dbs: {} };";
+      if (!body.includes(at)) throw new Error('the stand-in engine has changed');
+      await r.fulfill({ response: res, body: body.replace(at, `${at}
+  const disk = window.__disk = new Map(), set = (type, names) => ({ type, entries: Object.fromEntries(names.map((n) => [n, {}])) });
+  Object.assign(M.IDBFS, {
+    getLocalSet: (_, cb) => cb(null, set('local', [...files.keys()].filter((f) => f.startsWith('/user/')))),
+    getRemoteSet: (_, cb) => setTimeout(() => cb(null, set('remote', [...disk.keys()])), 5),
+    reconcile: (src, dst, cb) => {
+      if (src.type === 'local') { for (const n of Object.keys(src.entries)) disk.set(n, files.get(n).data); for (const n of Object.keys(dst.entries)) if (!(n in src.entries)) disk.delete(n); }
+      setTimeout(() => cb(null), 5);
+    },
+  });
+  M.FS.syncfs = (populate, cb) => M.IDBFS.syncfs({}, populate, cb);
+  M.FS.open = (path) => ({ path });
+  M._rt_web_saving = () => (window.__saving ? 1 : 0);`) });
+    });
+    const p = await open(ctx);
+    await start(p);
+    await save(p, 'Career.sav', 1);
+    await p.waitForFunction(() => window.__disk.has('/user/Career.sav'), null, { timeout: 25000 }).catch(() => {});
+    await p.waitForTimeout(6000);                                            // its message has shown
+    // The game's own steps with Save Safely off: the old save goes, the new one is opened under its name and written.
+    const begin = (size) => p.evaluate((n) => {
+      const { FS } = window.Module;
+      window.__toasts.length = 0; window.__saving = true;
+      FS.unlink('/user/Career.sav'); FS.open('/user/Career.sav', 577); FS.writeFile('/user/Career.sav', new Uint8Array(n).fill(2));
+      FS.writeFile('/user/settings.txt', `a = ${n}`);
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });      // the player goes to another app
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+    }, size);
+    const disk = () => p.evaluate(() => { const d = window.__disk, c = d.get('/user/Career.sav'); return { save: c ? `${c.length} of ${c[0]}` : 'none', settings: String(d.get('/user/settings.txt')) }; });
+    await begin(30000);
+    await p.waitForTimeout(5000);
+    const mid = await disk();
+    check('no vault, in the middle of a save: the storage keeps the old save whole, and the settings are written', mid.save === '70000 of 1' && mid.settings === 'a = 30000', JSON.stringify(mid));
+    check('no vault, in the middle of a save: nothing says that it is saved', !(await toasts(p)).includes(SAID));
+    await p.evaluate(() => { window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(80000).fill(2)); window.__saving = false; });
+    await p.waitForFunction((s) => window.__toasts.includes(s), SAID, { timeout: 25000 }).catch(() => {});
+    check('no vault, the save has ended: the new one is stored, and the page says so', (await disk()).save === '80000 of 2' && (await toasts(p)).includes(SAID), JSON.stringify(await disk()));
+    // The engine stops in the middle of a save: its flag stays up for good.
+    await begin(20000);
+    await p.evaluate(() => window.Module.onAbort('a test'));
+    await p.waitForTimeout(5000);
+    await p.evaluate(() => { window.Module.FS.writeFile('/user/settings.txt', 'a = after'); });
+    await p.waitForFunction(() => String(window.__disk.get('/user/settings.txt')) === 'a = after', null, { timeout: 20000 }).catch(() => {});
+    const stopped = await disk();
+    check('no vault, the engine stopped in a save: the old save is still stored, and other files still go', stopped.save === '80000 of 2' && stopped.settings === 'a = after', JSON.stringify(stopped));
+    await p.click('#fail-again', { timeout: 5000 }).catch(() => {});
+    await p.waitForSelector('#loss-go', { timeout: 20000 }).catch(() => {});
+    const asked = await p.textContent('#overlay');
+    check('no vault, the engine stopped in a save: Start again names the cut save, and says that the version before is here', /Career\.sav/.test(asked) && /The version before it is still in this browser/.test(asked), asked);
+    await ctx.close();
+  }
   // The vault on (C410): the folder then has no saves, so its write that fails is told of the settings, not of a save. The
   // stand-in engine has no reads to hook, so the page's own vault is only marked active, its rounds with nothing to do.
   {
