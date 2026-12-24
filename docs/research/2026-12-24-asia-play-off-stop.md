@@ -99,7 +99,9 @@ Trinidad & Tobago.
 
 - `stage_of` in season_intl_qual.c read the slots of CONCACAF and Oceania in the same way. It is used when the data does not
   hold the teams of the real tie, and in a game in another language, where those names are not found (review, C457). It now
-  looks at +0x30, which both sections set as they build a stage (0x9170dc, 0x91f175).
+  looks at +0x30, which both sections set as they build a stage (0x9170dc, 0x91f175). Without the look the slot's bytes could
+  put a team that is none into the tie. Shown in the unit test; a 2005 career in Italian (game.cfg exists, England, guard on) comes to
+  it, and played 130 days both without the look and with it. Both parts of the fix are on the live branch too.
 - `stage_of` in season_wcq26.c has no such look. A 2025 start with a log line in it read no slot past +0x30 up to April
   2026, past the play-off finals. Left as it is.
 - The Oceania tie of the original (0x91f800) reads its own stage 1 and South America's table, not Europe's slots.
