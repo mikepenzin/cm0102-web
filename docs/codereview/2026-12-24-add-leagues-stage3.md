@@ -1,6 +1,6 @@
 # claude/add-leagues-stage3 061f7c41
 
-Compared with main 671c9cde, 24 December 2026: the merge has no conflict and brings 10 files, 550 lines. **Verdict: ready to merge.** One low
+Compared with main 671c9cde, 24 December 2026: the merge has no conflict and brings 10 files, 550 lines. **Second look at 1a9430be: ready to merge, C454 is Fixed.** First look: ready to merge. One low
 finding (C454), in code that no page loads yet; it can be answered here or in the step that links it. What can a player no longer see or do: nothing.
 
 ## Findings
@@ -24,6 +24,9 @@ With it the same file is refused after 9 seconds with the engine's own sentence,
 
 Taken. `engineRun` ends the run at the first box of the engine that is not in the short known list (`stopsTheRun` in `web/enginelog.js`, the same list that `wrongLines` uses).
 `web/test/leaguesrun.test.js` failed first; it also shows that a good career passes the greeting. Tested with a stand-in for the Worker, not again with the real engine in a browser.
+
+**Fixed.** (Reviewer, 1a9430be.) Run again with the real engine in Chromium, built from this head: the cut save is refused after 10 seconds with the engine's own sentence, and the good career
+goes through in 15 s, past the greeting. The new test and the test of the list pass (6 of 6). claude/add-leagues-new-game-steps 76fad6e8 has only this merged in.
 
 ## Read, no fault found
 
