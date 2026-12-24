@@ -102,7 +102,10 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   const home = $('editor-home'), title = $('editor-title'), fileLabel = $('editor-file');
   const tabs = $('editor-tabs'), scoutBox = $('editor-scout'), filtersBox = $('scout-filters'), found = $('scout-results');
   const DB_DIR = `${dir}/Databases`;
-  let opening = 0, writing = null;                       // opening: of the file that counts; writing: the model whose save is being written
+  // opening: of the file that counts (another one opened, the home and closing count it up: what is still being read then
+  // comes to nothing); writing: the model whose save is being written. A model has the file it was read from (its of: { kind,
+  // name }), and Save writes there, whatever the window shows by then (review C358).
+  let opening = 0, writing = null;
   let model = null, kind = null, name = null, edited = new Set(), current = null, backedUp = false, clubs = null, nations = null;
   // The Scout of a saved game: the pane shown ('players' or 'scout'), the players read once (scoutIndex), the filters
   // as typed (kept from one save to the next).
@@ -325,6 +328,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     $('editor-review').hidden = !(review && kind === 'save');
     $('editor-home-button').hidden = false;
     body.hidden = false;
+    body.inert = false;                               // a write of the file before may still run (save)
     body.classList.remove('detail');
     title.textContent = label;
     fileLabel.textContent = '';
@@ -343,7 +347,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
   async function openSave(file) {
     const mine = ++opening, path = `${dir}/${file}`;
-    kind = 'save'; name = file; edited = new Set(); backedUp = false; current = null; lists = undefined;
+    model = null; kind = 'save'; name = file; edited = new Set(); backedUp = false; current = null; lists = undefined;
     openModal(dialog);
     showEditing(file);
     list.innerHTML = `<p class="small">${esc(t('Opening the saved game…'))}</p>`;
@@ -358,13 +362,16 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     await later();
     try {
       // From a Blob: the header and the tables the editor uses are read, not the whole save (690 MB for some players).
-      model = await SaveGame.open(await readBlob(FS, path));
+      const m = await SaveGame.open(await readBlob(FS, path));
+      if (mine !== opening || !dialog.open) return;
+      model = Object.assign(m, { of: { kind: 'save', name: file } });
       log(`page: ${file} opened in the editor: ${model.players().length} players`);
       playerCount = model.players().length;
       onActivity({ phase: 'editor open', players: playerCount });
       dirty();
       redrawList();                                   // the Scout, if it was chosen while the save opened
     } catch (e) {
+      if (mine !== opening || !dialog.open) return;
       model = null;
       list.innerHTML = '';
       say(() => t('This file cannot be edited: {why}', { why: reason(e) }), true);
@@ -392,9 +399,9 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   }
 
   async function openSet(n) {
-    if (await opensAlone({ name: n, players: await playersOf(n) })) return;
-    opening++;
-    kind = 'set'; name = n; edited = new Set(); current = null; clubs = null; nations = null; lists = null;
+    const mine = ++opening;
+    if (await opensAlone({ name: n, players: await playersOf(n) }) || mine !== opening) return;
+    model = null; kind = 'set'; name = n; edited = new Set(); current = null; clubs = null; nations = null; lists = null;
     ownClub.reset(); ownPlayer.reset();
     openModal(dialog);
     showEditing(n);
@@ -405,12 +412,14 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       const have = new Map(FS.readdir(`${DB_DIR}/${n}`).map((f) => [f.toLowerCase(), f]));
       const files = {};
       for (const f of DATA_SET_FILES) files[have.get(f)] = await readBytes(FS, `${DB_DIR}/${n}/${have.get(f)}`);
-      model = new DataSet(files);
+      const m = new DataSet(files);
       // The dates as the game uses them: an Update Team database keeps them years early (dataset.js, dateShift).
       try {
         const base = await ownData();
-        if (base) model.shift = dateShift(model, base);
+        if (base) m.shift = dateShift(m, base);
       } catch (e) { log(`page: the dates of ${n} were not measured: ${e.message}`); }
+      if (mine !== opening || !dialog.open) return;
+      model = Object.assign(m, { of: { kind: 'set', name: n } });
       clubs = model.clubs();
       nations = model.nations();
       fillClubs();
@@ -427,6 +436,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       dirty();
       results();
     } catch (e) {
+      if (mine !== opening || !dialog.open) return;
       model = null;
       list.innerHTML = '';
       say(() => t('This data set cannot be edited: {why}', { why: reason(e) }), true);
@@ -1256,11 +1266,17 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
   async function save() {
     const m = model;
     if (!m || writing === m) return;
+    const { kind, name } = m.of;
+    // The form takes no changes until it is written: a change made meanwhile was in neither the file nor the count (review
+    // C359). What is typed in the field with the focus counts first (its change comes as it loses the focus).
+    const at = body.contains(document.activeElement) ? document.activeElement : null;
+    at?.blur();
+    body.inert = true;
     saveButton.disabled = true;
     say(kind === 'set' ? () => t('Writing the data set…') : () => t('Writing the game file…'));
-    await later();
-    if (model !== m) return;                            // left without saving
     try {
+      await later();
+      if (model !== m) return;                          // left without saving
       if (kind === 'set') {
         onActivity({ phase: 'editor writing', players: playerCount });
         const out = model.output();
@@ -1282,11 +1298,16 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
 
         return;
       }
-      await whileWritten(`${dir}/${name}`, () => writeSave(model, name));
+      await whileWritten(`${dir}/${name}`, () => writeSave(m, name));
     } catch (e) {
       if (model) onActivity({ phase: 'editor open', players: playerCount });
       say(() => t('Nothing was written: {why}', { why: reason(e) }), true);
       dirty();
+    } finally {
+      if (model === m) {                                // the same file is still open: on where it was
+        body.inert = false;
+        if (at && body.contains(at) && [document.body, dialog].includes(document.activeElement)) at.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -1428,7 +1449,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     edited = new Set();
     backToGame?.();
   };
-  dialog.addEventListener('close', () => onActivity(null));   // Escape and the Close button alike
+  dialog.addEventListener('close', () => { if (!dialog.open) opening++; onActivity(null); });   // Escape and the Close button alike
   dialog.addEventListener('cancel', (e) => { if (edited.size) { e.preventDefault(); $('editor-close').click(); } });
   // A new language: what the open editor shows, rendered again (the typed values of an open player kept).
   onLanguage(() => {

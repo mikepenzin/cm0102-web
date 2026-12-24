@@ -5,7 +5,7 @@
 // the site: a setting, some private windows) or 'other'. Firefox names a full disk QuotaExceededError too, Chromium that or
 // (its connection closing on it) FILE_ERROR_NO_SPACE. Safari's error on a full disk names nothing ("Unable to store record in
 // object store", "Error preparing Blob/File data …"), nor does Chromium's for a Blob ("Failed to write blobs (IOError)"):
-// 'other', and vault.js noRoom asks the storage itself.
+// 'other'; for the cloud's download saves.js outOfRoom asks further.
 export function whyNot(e) {
   let s = '';
   for (let x = e, i = 0; x && i < 5; x = x.cause, i++) s += `${x.name ?? ''} ${x.message ?? x} `;     // an error may be the cause of another

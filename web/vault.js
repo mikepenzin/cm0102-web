@@ -282,12 +282,14 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     } finally { writing.delete(id); }
   }
 
-  // Whether the storage is out of room now: it refuses one more part, and says that it is for room (navigator.storage.estimate
-  // does not know a full disk: it told of 1 GB left with 0 bytes free, Chromium, 24 December 2026).
-  async function noRoom() {
+  // After a file did not go in, with an error that does not say why: whether that can be for room. Yes when the storage takes a
+  // small record without a Blob (it works), or refuses that for room too. Room itself is never tried with large records: a disk
+  // filled to its last bytes makes Chromium's next small write fail, and Chromium then starts an empty storage, without any
+  // save (24 December 2026, test/smalldisk-check.cjs).
+  async function canBeRoom() {
     const id = newPartsId();
     writing.add(id);
-    try { await put(partKey(id, 0), { part: true, blob: new Blob([new Uint8Array(PIECE)]) }); return false; } catch (e) { return whyNot(e) === 'full'; } finally {
+    try { await put(partKey(id, 0), { part: true }); return true; } catch (e) { return whyNot(e) === 'full'; } finally {
       await dropParts(id).catch(() => {});
       writing.delete(id);
     }
@@ -953,7 +955,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     stop,
     set active(on) { active = Boolean(on); },
     open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
-    openForGame, readForGame, settle, adopt, adoptStream, noRoom, copy, dropUnnamedParts, gameFile, forget, retry,
+    openForGame, readForGame, settle, adopt, adoptStream, canBeRoom, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
     held: () => [...managed].filter((n) => n.vault === 'in').length,

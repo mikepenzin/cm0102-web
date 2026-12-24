@@ -329,16 +329,22 @@ memory all the same. The sync then notes which version the storage still had (`o
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
-after any other failure of the storage the older one stays and the next sync tries again. The error decides (`whyNot`), or, as
-a full disk also comes as an `UnknownError` or a `DataError` (Chromium, measured; Safari gives its `QuotaExceededError` for the
-site's quota alone), whether the storage refuses one more part for room (`outOfRoom`, the vault's `noRoom`). A save
+after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
+the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
+blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
+`UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
+small record (the vault's `canBeRoom`). There is no try with a file of
+its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then started an empty
+storage, without any save. The download itself can meet that too, by chance, and with 0 bytes left it is certain
+(Chromium's own, on the page before this as well). A save
 played on from the older one (no connection at the start) is kept beside the cloud's, as "… (other device)" (C295). A save
 that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
 after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab is hidden: at every round, a full disk was written about 45 GB an hour
 (C296). Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
-and WebKit in `.github/workflows/vault-browsers.yml`.
+and WebKit in `.github/workflows/vault-browsers.yml`; on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
+root or sudo; not in CI).
 
 **A save that Squad Hub is writing is waited for (`editor.js` writeSave, `saves.js` whileWritten, writtenNow).** A big one takes
 seconds, also after Squad Hub is closed. Opening it again, and Play and Delete in Saved games, wait and say "Writing the game
