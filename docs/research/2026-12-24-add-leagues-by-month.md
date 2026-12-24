@@ -8,6 +8,10 @@ A test career goes on by itself, and on the 22nd of each month every nation is a
 grounds and past winners, the divisions, and each club's matches against a new game of that season. A month is open for a nation only when all its runs
 were right. A month without a run is closed, and so is one with a fault that no nation could be named for.
 
+**Being measured again.** The merge was repaired on 24 December (the people and clubs, C458 to C462, and the clubs of one start season, below). The results
+hold only runs of the merge after that; a month without one is closed, whatever an earlier run said, and more come as they are measured. Start years 2001 and
+2002 ran on the engine of `0bb5b806`, from 2003 on that of `d5816292`, with main's changes for the ten languages in it.
+
 **What it does not say.** The careers are in England, played by the computer, in their first season; the day is the 22nd but for the sample below. **All were
 made with the game's own data (3.9.68).** A month that is open is therefore no promise, so the page checks every new save itself, on the player's own
 career (`web/leagueschecks.js`, the same checks as the `check_*.py` of `tools/research/merge_leagues`), and keeps none with a fault. The three
@@ -139,6 +143,20 @@ a place in his club's squad. The log has no bad line, but for one of the game's 
 
 The career of 2023 says "Asian Club Championship 2023: 32 empty places have no history row": places of clubs that are not in the database, which the engine drops before it writes the cup's history
 (0x442f44, `season_club_chain_game.c`). An ordinary new game of 2023 with every league says the same of 26 places. The page reads the log of the load only, where the line does not come.
+
+**Played like a person.** Three careers with every country that could be added, played day by day through the game's own screens by the test manager
+(`src/recomp_rt/win/monkey.c`: bids, answers, contracts, loans, the transfer list, Apply for Job, tactics), changing rules on, saved and loaded every half
+year. At each save nobody was without a place in his club's squad.
+
+| Career | Played | What came |
+|---|---|---|
+| Arsenal, Minimum, 14 countries | September 2001 to September 2004, three season ends | players bought from the added countries, one sold there |
+| Arsenal, Minimum | September 2012 to September 2014, two season ends; the test stopped it in March 2015 at the log line below | players bought, one sold |
+| Normal, 14 countries | August 2005 to July 2009, four season ends; the last year on the engine of `d5816292` | sacked, then with Easier jobs abroad: Marmaris, Solin, Nîmes, Anatoliko, Proodeftiki, all in added countries; players loaned out and in there |
+| the first one from September 2002 on, loans only | to July 2003 | a man of Recreativo B, Spain, on loan at Arsenal, and home again after the season |
+
+Not seen: a loan from an English club to an added country. The 2012 career's log says "AFC Champions League 2012: 15 empty places have no history row" in March 2014, and an ordinary new game of 2012 with
+every league, without a merge, says it of 12 places in the same season: the engine's own line (`chain_record_comp_season`, 0x442e80), where it drops a cup's places without a club.
 
 An ordinary career can have men without a place too: that game of 2023 has three on 26 October 2024, all of the American All-Star teams. So the check leaves out those whom the career had before (`withoutSquad`).
 
