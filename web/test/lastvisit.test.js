@@ -228,8 +228,9 @@ test('the last note: a mark whose page had gone to the background counts as away
   mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
   assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'away')), { step: 'in the game', at: 0, away: true, byNote: true });
 });
-test('the last note: a stop on screen, another visit\'s note and no note change nothing', () => {
-  for (const note of [noteOf('a', 'here'), noteOf('x', 'closed'), noteOf('x', 'away'), null, undefined, 'odd']) {
+test('the last note: a stop on screen, an earlier visit\'s note and no note change nothing', () => {
+  const before = (how) => ({ ...noteOf('x', how), at: -5 });
+  for (const note of [noteOf('a', 'here'), before('closed'), before('away'), null, undefined, 'odd']) {
     const s = store();
     mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
     assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(note), { step: 'in the game', at: 0 }, JSON.stringify(note));
@@ -311,4 +312,30 @@ test('the last note: no database, or one that never answers, is no note', async 
     note.say('a', 'here');
     assert.equal(await note.last(20), null);
   }
+});
+
+test('a later visit wrote its note after the mark was last alive: the mark is an old one on the disk, judged by that visit already', () => {
+  const left = (more = {}) => { const s = store(); let t = 0; const a = mountVisitMark({ storage: s, id: 'a', now: () => t }); a.begin({ step: 'in the game', ...more }); t = 100; a.alive(['x']); return s; };
+  const take = (s, last) => mountVisitMark({ storage: s, id: 'c', now: () => 9000 }).takeLastStop(last);
+  for (const how of ['away', 'closed', 'told']) assert.equal(take(left(), { id: 'b', how, at: 5000 }), null, how);
+  assert.equal(take(left(), { id: 'b', how: 'here', at: 5000 })?.step, 'in the game', 'the later visit was on screen: a stop');
+  assert.equal(take(left(), { id: 'b', how: 'closed', at: 50 })?.step, 'in the game', 'an earlier visit\'s note says nothing of this one');
+  const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 100 });
+  a.begin({ step: 'in the game' }); a.step('getting X from the cloud', { cloudFile: 'X' });
+  const c = take(s, { id: 'b', how: 'closed', at: 5000 });
+  assert.deepEqual([c.cloudFile, c.closed, isSuddenStop(c)], ['X', true, false], 'a cloud save was coming: it stays in the cloud, for what the visit between kept of that is not on the disk either');
+});
+test('a stop that is told is noted as told, so the mark that comes back from the disk is not told again', () => {
+  const s = store(), said = [], note = { say: (id, how) => said.push([id, how]) };
+  mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+  const onDisk = s.m.get('cm0102-visit');
+  assert.ok(mountVisitMark({ storage: s, id: 'b', now: () => 50, note }).takeLastStop(noteOf('a', 'here')));
+  assert.deepEqual(said, [['a', 'told']]);
+  s.m.set('cm0102-visit', onDisk);
+  assert.equal(mountVisitMark({ storage: s, id: 'c', now: () => 90, note }).takeLastStop({ id: 'a', how: 'told', at: 50 }), null);
+  s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), cloudFile: 'X' }));
+  const again = mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 });
+  assert.deepEqual([again.cloudFile, isSuddenStop(again)], ['X', false]);
+  assert.equal(mountVisitMark({ storage: store(), id: 'd', now: () => 90, note }).takeLastStop(null), null);
+  assert.equal(said.length, 2, 'no mark, no word');
 });
