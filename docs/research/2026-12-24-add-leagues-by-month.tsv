@@ -672,3 +672,275 @@ England	2013-05-22	Wales	ok
 England	2002-12-22	Australia	ok
 England	2013-05-22	France	ok
 England	2013-05-22	Australia	ok
+England	2015-07-22	Croatia	check_people.py: new-HOLIDAY.sav 2 faults ['nation 95: club 1724 is in a European cup with 5 registered players', 'nation 48: club 1840 is in a European cup with 4 registered players']
+England	2015-07-22	Belgium	check_round.py: club.dat: 16 bytes, first at [328361, 754234, 979662, 1420060, 1425870], of 2995636 | nation 19: clubs changed at the load | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2015-07-22	Italy	check_people.py: new-HOLIDAY.sav 2 faults ['nation 95: club 1724 is in a European cup with 5 registered players', 'nation 48: club 1840 is in a European cup with 4 registered players']
+England	2015-07-22	Denmark	ok
+England	2015-07-22	Germany	ok
+England	2015-07-22	Greece	ok
+England	2015-07-22	Holland	ok
+England	2015-07-22	Northern Ireland	ok
+England	2015-07-22	Poland	ok
+England	2015-07-22	Portugal	ok
+England	2015-07-22	Scotland	ok
+England	2015-07-22	Spain	ok
+England	2015-07-22	Turkey	ok
+England	2015-07-22	Wales	ok
+England	2010-07-22	Wales	check_people.py: new-HOLIDAY.sav 1 faults ['nation 207: club 492 is in a European cup with 13 registered players']
+England	2010-07-22	Belgium	ok
+England	2010-07-22	Croatia	ok
+England	2010-07-22	Denmark	ok
+England	2010-07-22	Germany	ok
+England	2010-07-22	Greece	ok
+England	2010-07-22	Holland	ok
+England	2010-07-22	Italy	ok
+England	2010-07-22	Northern Ireland	ok
+England	2010-07-22	Poland	ok
+England	2010-07-22	Portugal	ok
+England	2010-07-22	Scotland	ok
+England	2010-07-22	Spain	ok
+England	2010-07-22	Turkey	ok
+England	2005-07-22	Wales	check_people.py: new-HOLIDAY.sav 1 faults ['nation 207: club 497 is in a European cup with 13 registered players']
+England	2005-07-22	Belgium	ok
+England	2005-07-22	Croatia	ok
+England	2005-07-22	Denmark	ok
+England	2005-07-22	Germany	ok
+England	2005-07-22	Greece	ok
+England	2005-07-22	Holland	ok
+England	2005-07-22	Italy	ok
+England	2005-07-22	Northern Ireland	ok
+England	2005-07-22	Poland	ok
+England	2005-07-22	Portugal	ok
+England	2005-07-22	Scotland	ok
+England	2005-07-22	Spain	ok
+England	2005-07-22	Turkey	ok
+England	2015-07-22	France	ok
+England	2015-07-22	Australia	league 1: not in the donor; league 2: 32 clubs, the donor 10; league 2: other clubs than the donor's
+England	2010-07-22	France	ok
+England	2010-07-22	Australia	ok
+England	2005-07-22	France	ok
+England	2005-07-22	Australia	ok
+England	2010-08-22	Belgium	ok
+England	2010-08-22	Croatia	ok
+England	2010-08-22	Denmark	ok
+England	2010-08-22	Germany	ok
+England	2010-08-22	Greece	ok
+England	2010-08-22	Holland	ok
+England	2010-08-22	Italy	ok
+England	2010-08-22	Northern Ireland	ok
+England	2010-08-22	Poland	ok
+England	2010-08-22	Portugal	ok
+England	2010-08-22	Scotland	ok
+England	2010-08-22	Spain	ok
+England	2010-08-22	Turkey	ok
+England	2010-08-22	Wales	ok
+England	2005-08-22	Belgium	ok
+England	2005-08-22	Croatia	ok
+England	2005-08-22	Denmark	ok
+England	2005-08-22	Germany	ok
+England	2005-08-22	Greece	ok
+England	2005-08-22	Holland	ok
+England	2005-08-22	Italy	ok
+England	2005-08-22	Northern Ireland	ok
+England	2005-08-22	Poland	ok
+England	2005-08-22	Portugal	ok
+England	2005-08-22	Scotland	league 4: 3 matches in seven days, the donor 1
+England	2005-08-22	Spain	ok
+England	2005-08-22	Turkey	ok
+England	2005-08-22	Wales	ok
+England	2010-08-22	France	ok
+England	2010-08-22	Australia	ok
+England	2005-08-22	France	ok
+England	2005-08-22	Australia	ok
+England	2015-08-22	Scotland	league 4: 3 matches in seven days, the donor 1
+England	2015-08-22	Belgium	check_round.py: club.dat: 16 bytes, first at [328361, 754234, 979662, 1420060, 1425870], of 2995636 | nation 19: clubs changed at the load | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2015-08-22	Italy	check_people.py: new-HOLIDAY.sav 1 faults ['nation 95: club 1724 is in a European cup with 5 registered players']
+England	2015-08-22	Croatia	ok
+England	2015-08-22	Denmark	ok
+England	2015-08-22	Germany	ok
+England	2015-08-22	Greece	ok
+England	2015-08-22	Holland	ok
+England	2015-08-22	Northern Ireland	ok
+England	2015-08-22	Poland	ok
+England	2015-08-22	Portugal	ok
+England	2015-08-22	Spain	ok
+England	2015-08-22	Turkey	ok
+England	2015-08-22	Wales	ok
+England	2015-08-22	France	ok
+England	2015-08-22	Australia	ok
+England	2010-09-22	Belgium	ok
+England	2010-09-22	Croatia	ok
+England	2010-09-22	Denmark	ok
+England	2010-09-22	Germany	ok
+England	2010-09-22	Greece	ok
+England	2010-09-22	Holland	ok
+England	2010-09-22	Italy	ok
+England	2010-09-22	Northern Ireland	ok
+England	2010-09-22	Poland	ok
+England	2010-09-22	Portugal	ok
+England	2010-09-22	Scotland	ok
+England	2010-09-22	Spain	ok
+England	2010-09-22	Turkey	ok
+England	2010-09-22	Wales	ok
+England	2005-09-22	Belgium	ok
+England	2005-09-22	Croatia	ok
+England	2005-09-22	Denmark	ok
+England	2005-09-22	Germany	ok
+England	2005-09-22	Greece	ok
+England	2005-09-22	Holland	ok
+England	2005-09-22	Italy	ok
+England	2005-09-22	Northern Ireland	ok
+England	2005-09-22	Poland	ok
+England	2005-09-22	Portugal	ok
+England	2005-09-22	Scotland	ok
+England	2005-09-22	Spain	ok
+England	2005-09-22	Turkey	ok
+England	2005-09-22	Wales	ok
+England	2010-09-22	France	league 5: twice on a day
+England	2010-09-22	Australia	ok
+England	2005-09-22	France	ok
+England	2005-09-22	Australia	ok
+England	2005-10-22	Turkey	refused: the leagues of Turkey cannot be added from October to December of this season
+England	2015-09-22	Belgium	check_round.py: club.dat: 16 bytes, first at [328361, 754234, 979662, 1420060, 1425870], of 2995636 | nation 19: clubs changed at the load | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2015-09-22	Italy	check_people.py: new-HOLIDAY.sav 1 faults ['nation 95: club 1724 is in a European cup with 5 registered players']
+England	2015-09-22	Croatia	ok
+England	2015-09-22	Denmark	ok
+England	2015-09-22	Germany	ok
+England	2015-09-22	Greece	ok
+England	2015-09-22	Holland	ok
+England	2015-09-22	Northern Ireland	ok
+England	2015-09-22	Poland	ok
+England	2015-09-22	Portugal	ok
+England	2015-09-22	Scotland	ok
+England	2015-09-22	Spain	ok
+England	2015-09-22	Turkey	ok
+England	2015-09-22	Wales	ok
+England	2010-10-22	Belgium	ok
+England	2010-10-22	Croatia	ok
+England	2010-10-22	Denmark	ok
+England	2010-10-22	Germany	ok
+England	2010-10-22	Greece	ok
+England	2010-10-22	Holland	ok
+England	2010-10-22	Italy	ok
+England	2010-10-22	Northern Ireland	ok
+England	2010-10-22	Poland	ok
+England	2010-10-22	Portugal	ok
+England	2010-10-22	Scotland	ok
+England	2010-10-22	Spain	ok
+England	2010-10-22	Turkey	ok
+England	2010-10-22	Wales	ok
+England	2015-09-22	France	ok
+England	2015-09-22	Australia	ok
+England	2005-10-22	Belgium	ok
+England	2005-10-22	Croatia	ok
+England	2005-10-22	Denmark	ok
+England	2005-10-22	Germany	ok
+England	2005-10-22	Greece	ok
+England	2005-10-22	Holland	ok
+England	2005-10-22	Italy	ok
+England	2005-10-22	Northern Ireland	ok
+England	2005-10-22	Poland	ok
+England	2005-10-22	Portugal	ok
+England	2005-10-22	Scotland	ok
+England	2005-10-22	Spain	ok
+England	2005-10-22	Wales	ok
+England	2010-10-22	France	league 3: twice on a day; league 4: twice on a day; league 5: twice on a day
+England	2010-10-22	Australia	ok
+England	2005-10-22	France	league 4: twice on a day
+England	2005-10-22	Australia	ok
+England	2005-11-22	Turkey	refused: the leagues of Turkey cannot be added from October to December of this season
+England	2010-11-22	Belgium	ok
+England	2010-11-22	Croatia	ok
+England	2010-11-22	Denmark	ok
+England	2010-11-22	Germany	ok
+England	2010-11-22	Greece	ok
+England	2010-11-22	Holland	ok
+England	2010-11-22	Italy	ok
+England	2010-11-22	Northern Ireland	ok
+England	2010-11-22	Poland	ok
+England	2010-11-22	Portugal	ok
+England	2010-11-22	Scotland	ok
+England	2010-11-22	Spain	ok
+England	2010-11-22	Turkey	league 3: 9 matches in seven days, the donor 2; league 3: twice on a day
+England	2010-11-22	Wales	ok
+England	2010-11-22	France	refused: the leagues of France cannot be added in November and December
+England	2005-11-22	Belgium	ok
+England	2005-11-22	Croatia	ok
+England	2005-11-22	Denmark	ok
+England	2005-11-22	Germany	ok
+England	2005-11-22	Greece	ok
+England	2005-11-22	Holland	ok
+England	2005-11-22	Italy	ok
+England	2005-11-22	Northern Ireland	ok
+England	2005-11-22	Poland	ok
+England	2005-11-22	Portugal	ok
+England	2005-11-22	Scotland	ok
+England	2005-11-22	Spain	ok
+England	2005-11-22	Wales	ok
+England	2005-11-22	France	refused: the leagues of France cannot be added in November and December
+England	2015-10-22	Belgium	check_round.py: club.dat: 16 bytes, first at [328361, 754234, 979662, 1420060, 1425870], of 2995636 | nation 19: clubs changed at the load | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2015-10-22	Turkey	league 3: 4 matches in seven days, the donor 2; league 3: twice on a day
+England	2015-10-22	Italy	check_people.py: new-HOLIDAY.sav 1 faults ['nation 95: club 1724 is in a European cup with 5 registered players']
+England	2015-10-22	Croatia	ok
+England	2015-10-22	Denmark	ok
+England	2015-10-22	Germany	ok
+England	2015-10-22	Greece	ok
+England	2015-10-22	Holland	ok
+England	2015-10-22	Northern Ireland	ok
+England	2015-10-22	Poland	ok
+England	2015-10-22	Portugal	ok
+England	2015-10-22	Scotland	ok
+England	2015-10-22	Spain	ok
+England	2015-10-22	Wales	ok
+England	2010-11-22	Australia	ok
+England	2015-10-22	France	ok
+England	2015-10-22	Australia	ok
+England	2005-11-22	Australia	ok
+England	2005-12-22	Turkey	refused: the leagues of Turkey cannot be added from October to December of this season
+England	2010-12-22	Belgium	ok
+England	2010-12-22	Croatia	ok
+England	2010-12-22	Denmark	ok
+England	2010-12-22	Germany	ok
+England	2010-12-22	Greece	ok
+England	2010-12-22	Holland	ok
+England	2010-12-22	Italy	ok
+England	2010-12-22	Northern Ireland	league 1: 4 matches in seven days, the donor 2
+England	2010-12-22	Poland	ok
+England	2010-12-22	Portugal	ok
+England	2010-12-22	Scotland	ok
+England	2010-12-22	Spain	ok
+England	2010-12-22	Turkey	league 3: 11 matches in seven days, the donor 2; league 3: twice on a day
+England	2010-12-22	Wales	league 1: 7 matches in seven days, the donor 2; league 1: twice on a day
+England	2010-12-22	France	refused: the leagues of France cannot be added in November and December
+England	2010-12-22	Australia	ok
+England	2005-12-22	Belgium	ok
+England	2005-12-22	Croatia	ok
+England	2005-12-22	Denmark	ok
+England	2005-12-22	Germany	ok
+England	2005-12-22	Greece	ok
+England	2005-12-22	Holland	ok
+England	2005-12-22	Italy	league 2: 4 matches in seven days, the donor 2
+England	2005-12-22	Northern Ireland	ok
+England	2005-12-22	Poland	ok
+England	2005-12-22	Portugal	ok
+England	2005-12-22	Scotland	ok
+England	2005-12-22	Spain	ok
+England	2005-12-22	Wales	ok
+England	2005-12-22	France	refused: the leagues of France cannot be added in November and December
+England	2015-11-22	Belgium	check_round.py: club.dat: 16 bytes, first at [328361, 754234, 979662, 1420060, 1425870], of 2995636 | nation 19: clubs changed at the load | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2015-11-22	Turkey	league 3: 9 matches in seven days, the donor 2; league 3: twice on a day
+England	2015-11-22	Italy	check_people.py: new-HOLIDAY.sav 1 faults ['nation 95: club 1724 is in a European cup with 5 registered players']
+England	2015-11-22	Croatia	ok
+England	2015-11-22	Denmark	ok
+England	2015-11-22	Germany	ok
+England	2015-11-22	Greece	ok
+England	2015-11-22	Holland	ok
+England	2015-11-22	Northern Ireland	ok
+England	2015-11-22	Poland	ok
+England	2015-11-22	Portugal	ok
+England	2015-11-22	Scotland	ok
+England	2015-11-22	Spain	ok
+England	2015-11-22	Wales	ok
+England	2015-11-22	France	refused: the leagues of France cannot be added in November and December
+England	2005-12-22	Australia	ok
+England	2015-11-22	Australia	league 1: no matches; league 2: 10 clubs, the donor 32; league 2: 21 matches more than the donor's
