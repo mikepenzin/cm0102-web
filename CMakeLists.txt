@@ -616,6 +616,13 @@ if(NOT WIN32)
         src/recomp_rt/win/season_cup_sizes_uk.c)
     target_include_directories(season_cup_sizes_uk_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_cup_sizes_uk COMMAND season_cup_sizes_uk_test)
+    # The lower clubs of the US Open Cup when a division has fewer than 10 (F164).
+    add_executable(season_open_cup_test tests/recomp/heap_top_stub.c tests/seasons/test_season_open_cup.c
+        src/recomp_rt/win/season_mls.c src/recomp_rt/win/season_closed.c)
+    target_include_directories(season_open_cup_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_open_cup_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_open_cup COMMAND season_open_cup_test)
     # The rest of the domestic cups (0.6.0 slice 21c): four-club super cups, group stages and new cups.
     add_executable(season_cups_more_test tests/seasons/test_season_cups_more.c
         src/recomp_rt/win/season_cups_more.c src/recomp_rt/win/season_academy_table.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c

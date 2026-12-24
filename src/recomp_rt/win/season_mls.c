@@ -1612,12 +1612,83 @@ RT_WRAP(00909dd0, mls_club_progress)   /* (club, stage, result, position, finish
 void o_0090b530(void);
 
 #define OPEN_CUP_MLS 12
+#define OPEN_CUP_LOWER 10           /* the need of 0x90b5f0 and 0x90b603 */
+#define COMPS 0xae23d0u             /* the club_comp table (0x6b bytes a record) */
+#define COMP_COUNT 0xae2378u
+#define NATION_COUNT 0xae2350u      /* the last 2 x nations rows of the club table are national teams */
+#define KEY_A_LEAGUE 0x9cf594u      /* American A-League (0x90b54a) */
+#define KEY_D3_PRO 0x9cf598u        /* D3-Pro League (0x90b567) */
+#define KEY_LOWER 0x9cf764u         /* A Lower Division, a spare division as A Premier Division */
+#define KEY_PREMIER 0x9cf6b8u
+#define CLUB_NATION 0x53u
+#define CLUB_REPUTATION 0x80u       /* s16 */
+#define COMP_NATION 0x5du
+
+static uint32_t comp_of_key(uint32_t key)
+{
+    int32_t id = (int32_t)rd32(g_mem, key), n = (int32_t)rd32(g_mem, COMP_COUNT);
+    uint32_t comps = rd32(g_mem, COMPS);
+    return readable(comps) && id >= 0 && id < n ? comps + (uint32_t)id * 0x6bu : 0;
+}
+
+/* F164: 0x90b530 takes 10 clubs of each of the two lower divisions, and 0x4afbd0 boxes "comp_util..cpp 241" with
+ * fewer (0x4afbec); the cup then takes 10 entries of the stack list all the same, the last ones stale (0x90b6a3). A
+ * start with changing rules off has moved clubs of the A-League into the MLS, and closed_moves (season_clubs.c),
+ * which fills their places, runs with changing rules on only: from 2023 9 clubs are left. For the call the missing
+ * places go to the best clubs that have no division, a spare one, or the other lower division while that keeps 10
+ * (the 3.9.68 data has 20 in the D3-Pro League and no free club), and then to the MLS clubs that the cup leaves out
+ * (after the first 12). With 10 clubs nothing is lent. */
+typedef struct { int n; uint32_t club[2 * OPEN_CUP_LOWER], division[2 * OPEN_CUP_LOWER]; } Lent;
+
+static void lend_open_cup(uint32_t key, uint32_t other_key, Lent *lent)
+{
+    uint32_t clubs = rd32(g_mem, CLUBS), div = comp_of_key(key), other = comp_of_key(other_key),
+             spare1 = comp_of_key(KEY_LOWER), spare2 = comp_of_key(KEY_PREMIER), mls = comp_of_key(KEY_MLS);
+    int n = (int32_t)rd32(g_mem, CLUB_COUNT) - 2 * (int32_t)rd32(g_mem, NATION_COUNT), have = 0, others = 0, given = 0;
+    if (!div || !readable(clubs)) return;
+    for (int i = 0; i < n; i++) {
+        uint32_t d = rd32(g_mem, clubs + (uint32_t)i * CLUB_SIZE + CLUB_DIVISION);
+        have += d == div;
+        others += d && d == other;
+    }
+    int held = have;
+    for (int late = 0; have < OPEN_CUP_LOWER; ) {       /* late: the MLS clubs after the first 12 */
+        uint32_t best = 0;
+        for (int i = 0, seen = 0; i < n; i++) {
+            uint32_t club = clubs + (uint32_t)i * CLUB_SIZE, d = rd32(g_mem, club + CLUB_DIVISION);
+            if (late ? !d || d != mls || ++seen <= OPEN_CUP_MLS
+                     : d && d != spare1 && d != spare2 && (d != other || others <= OPEN_CUP_LOWER)) continue;
+            if (rd32(g_mem, club + CLUB_NATION) != rd32(g_mem, div + COMP_NATION)) continue;
+            if (best && (int16_t)rd16(g_mem, club + CLUB_REPUTATION) <= (int16_t)rd16(g_mem, best + CLUB_REPUTATION)) continue;
+            const char *name = win_str(club + CLUB_NAME);
+            if (!late && (season_clubs_reserve_name(name) || season_closed_all_star(club) ||
+                          season_closed_club("usa_mls", name, win_str(club + CLOSED_SHORT)) >= 0)) continue;
+            best = club;
+        }
+        if (!best && late) break;
+        if (!best) { late = 1; continue; }
+        uint32_t d = rd32(g_mem, best + CLUB_DIVISION);
+        others -= d && d == other;
+        lent->club[lent->n] = best;
+        lent->division[lent->n++] = d;
+        wr32(g_mem, best + CLUB_DIVISION, div);
+        have++, given++;
+    }
+    if (given)
+        fprintf(stderr, "recomp: mls: the US Open Cup: %d clubs in %s, %d lent to it\n", held, win_str(div + 4), given);
+}
 
 RT_WRAP(0090b530, mls_open_cup_entrants)
 {
     uint32_t clubs = rd32(g_mem, CLUBS), key = rd32(g_mem, KEY_MLS);
     int n = (int32_t)rd32(g_mem, CLUB_COUNT), seen = 0, hidden = 0;
     static uint32_t held[MLS_MAX_CLUBS * 4], held_div[MLS_MAX_CLUBS * 4];
+    /* First, for a hidden club has no division either. */
+    Lent lent = {0};
+    if (season_sizes_on()) {
+        lend_open_cup(KEY_A_LEAGUE, KEY_D3_PRO, &lent);
+        lend_open_cup(KEY_D3_PRO, KEY_A_LEAGUE, &lent);
+    }
     for (int i = 0; readable(clubs) && i < n && hidden < MLS_MAX_CLUBS * 4; i++) {
         uint32_t club = clubs + (uint32_t)i * CLUB_SIZE, div = rd32(g_mem, club + CLUB_DIVISION);
         if (!readable(div) || rd32(g_mem, div) != key || ++seen <= OPEN_CUP_MLS) continue;
@@ -1626,6 +1697,7 @@ RT_WRAP(0090b530, mls_open_cup_entrants)
         wr32(g_mem, club + CLUB_DIVISION, 0);
     }
     o_0090b530();
+    for (int i = lent.n - 1; i >= 0; i--) wr32(g_mem, lent.club[i] + CLUB_DIVISION, lent.division[i]);
     for (int i = 0; i < hidden; i++) wr32(g_mem, held[i] + CLUB_DIVISION, held_div[i]);
     if (hidden && !rt_unwinding)
         fprintf(stderr, "recomp: mls: the US Open Cup takes the first %d of %d MLS clubs\n", OPEN_CUP_MLS, seen);
