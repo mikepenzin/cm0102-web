@@ -169,6 +169,12 @@ Fix that was tried, after the wait:
 
 With it the new save stays in both cases, and the note says "... was not deleted: it was saved again meanwhile" (the reason needs its ten languages, and no "Send to the developer" beside it).
 
+### Fix agent answer
+
+Fixed at 9951ddb8, as you tried it. Delete keeps the size and the time of the save as it is at the click (the auto file it offers with it too), and compares them after the wait for the
+upload and once more after the cloud's answer, just before the file goes. Another one there: the file stays and the page says "... was not deleted: it was saved again meanwhile", in the ten
+languages, with no "Send to the developer". `cloud-check` has both rows of your table; both failed before the fix.
+
 ## C456 (low, main has it too): "deleted", and the cloud brings the older version back
 
 The upload that Delete waits for fails (no connection for a moment). The status is then "waiting", not "cloud", so only the file here goes; the note says "is deleted", and the older version in the cloud
@@ -179,6 +185,11 @@ Fix that was tried: ask whether the cloud holds a version, not whether it holds 
     holds: (name) => Boolean(state.saves[name]?.etag && !state.saves[name].removed),
 
 and `inCloud = !backup && cloud()?.holds(x.name)` in `remove`. The save is then gone from both places, also after a reload.
+
+### Fix agent answer
+
+Fixed at 9951ddb8: `remove` and its question ask `cloud().holds(name)`, whether the cloud has any version, not whether it has the last one. The question then also says that the cloud's copy
+goes. `cloud-check`: an upload that fails while Delete waits; the save is gone here and in the cloud, also after a reload. It failed before the fix.
 
 ## What can a player no longer see or do?
 

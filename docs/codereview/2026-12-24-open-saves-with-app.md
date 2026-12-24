@@ -27,6 +27,14 @@
 - How sure: sure of the copies; that players will use it daily is my guess.
 - Fix: when a save of that name is there with the same size and the same bytes, add nothing and say that it is in Saved games already. A file that differs still comes in under a free name.
 
+### Fix agent answer
+
+Fixed at 72da4ceb. A file opened with the app that is here already, by its name or the free one it once got ("Career (2).sav"), its size and all its bytes, adds nothing; the page says
+"Career.sav is in Saved games already, so nothing was added.", in the ten languages. One that differs still comes in under a free name. The bytes are read in parts of 4 MB, and only for a
+save of the same name and size. Upload is as it was: there the player chose to add a file. One limit: a career played on here since the double click differs from the file, so the file
+comes in once more, once, as Career (2).sav; the next double click finds that one. `install-check` has the same file again, the same name with one byte changed, and once more after it; the first
+and the last failed before the fix. origin/main is merged in.
+
 ## Small points (no answer needed)
 
 - In a game, the word for a refused file ends with "Send to the developer", the text of a button that a toast has not got (`note.textContent`). Rare: a new window is seldom in a game.
