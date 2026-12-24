@@ -47,10 +47,12 @@ const SeasonIntlEdition *season_intl_edition(const char *f, int y)
     return &e;
 }
 const SeasonIntlEdition *season_intl_rule_edition(const char *f, int y) { return season_intl_edition(f, y); }
-/* Row 3 is Yugoslavia, the last row Serbia when `superseded` is set. */
-static int superseded;
+/* Row 3 is Yugoslavia, the last row Serbia when `superseded` is set. `spanish`: the data has one record, row 3, which the
+ * game has renamed to Serbia, and eng.lng still names it Yugoslavia, its name in Spanish too. */
+static int superseded, spanish;
 int season_lng_nation_is(int id, const char *name)
 {
+    if (spanish) return id == 3 && (!strcmp(name, "Yugoslavia") || !strcmp(name, "Serbia"));
     return superseded && ((id == 3 && !strcmp(name, "Yugoslavia")) || (id == count - 1 && !strcmp(name, "Serbia")));
 }
 
@@ -186,6 +188,9 @@ int main(void)
     make(52, 2020, 24, 0), play("as many as the original's, but not the same", 51, 1);
     CHECK(superseded_out(), "Yugoslavia is in the pool, or Serbia out");
     superseded = 0;
+    spanish = 1;
+    make(55, 2020, 24, 0), play("Serbia, renamed in a Spanish game", 55, 1);
+    spanish = 0;
 
     /* What keeps the original's pool. */
     rules_on = 0;
