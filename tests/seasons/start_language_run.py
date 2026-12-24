@@ -11,19 +11,22 @@ competitions. The names are read with season_english (src/recomp_rt/win/season_e
 
 Each run makes a new game with every league (seed 1, 3.9.68 unless --db) and saves it after three days. English runs with
 every start, as the measure. The original starts a career on the date of the main nation, which the language gives, so a
-competition that begins in the weeks between counts when the English career has it five weeks on. A career in Norwegian begins in March of the next year (as the
-original's does: 17 March 2002), when the leagues of that spring have begun: of it the check takes the divisions of the clubs
-at the start and that no competition is missing.
+competition that begins in the weeks between counts when the English career has it five weeks on. A career in Norwegian
+begins in March of the next year (as the original's does: 17 March 2002), when the leagues of that spring have begun: of
+it the check takes the divisions of the clubs at the start and that no competition is missing.
+
+A career's folder (150 MB) is deleted once it is read, unless it failed or --keep names a folder.
 
 The pass rule: code 0, no message box; every club has the division that it has in English (RECOMP_CLUB_DUMP, by club id);
 the same competitions are there with the same records, the leagues have the same form and the same clubs
 (RECOMP_RULES_REPORT), and the save holds the same competitions. A run takes about two minutes, so `all` (2001 to 2026, ten
-languages) takes about three hours on 4 cores.
+languages) takes three to four hours on 4 cores.
 """
 import concurrent.futures
 import datetime
 import os
 import re
+import shutil
 import sys
 import tempfile
 
@@ -80,7 +83,7 @@ def state(work, start):
     return divisions, comps, clubs, parts, began
 
 
-def one(program, game, keep, start, language, rules, db):
+def one(program, game, keep, start, language, rules, db, clean):
     number, y, _ = LANGUAGES[language.split()[0]]
     days = str(7 * WEEKS) if language == LATER else "3"
     work = os.path.join(keep, f"{start}-{language}")
@@ -96,7 +99,10 @@ def one(program, game, keep, start, language, rules, db):
     log, fails = finalists_language_run.stops(work)
     if result[0] != 0 or " game days (result 1)" not in log:
         return None, fails + [f"code {result[0]}, not saved"]
-    return state(work, start), fails
+    found = state(work, start)
+    if clean and not fails:
+        shutil.rmtree(work)
+    return found, fails
 
 
 def differences(have, want, later):
@@ -136,11 +142,12 @@ def main(argv):
     starts = STARTS if starts == "all" else [int(s) for s in starts.split(",")]
     languages = arg(argv, "--languages", "all")
     languages = list(LANGUAGES) if languages == "all" else ["English"] + [n for n in languages.split(",") if n != "English"]
-    keep = os.path.abspath(arg(argv, "--keep", None) or tempfile.mkdtemp(prefix="cm0102-start-language-"))
+    kept = arg(argv, "--keep", None)
+    keep = os.path.abspath(kept or tempfile.mkdtemp(prefix="cm0102-start-language-"))
     rules, db = arg(argv, "--rules", "on"), arg(argv, "--db", None)
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(int(arg(argv, "--jobs", "4"))) as jobs:
-        runs = {(s, n): jobs.submit(one, program, game, keep, s, n, rules, db) for s in starts for n in [LATER] + languages}
+        runs = {(s, n): jobs.submit(one, program, game, keep, s, n, rules, db, not kept) for s in starts for n in [LATER] + languages}
         for s in starts:
             want, _ = runs[s, "English"].result()
             later, _ = runs[s, LATER].result()
