@@ -1,7 +1,7 @@
 // The engine's runs for "add leagues to a career" (docs/research/2026-12-23-add-leagues-stage2.md): each in a Worker of
 // its own (leaguesworker.js), one after the other, never beside an open game. An ended Worker holds no memory.
 import { engineUrl } from './engine.js';
-import { wrongLines } from './enginelog.js';
+import { stopsTheRun, wrongLines } from './enginelog.js';
 
 const OPEN = ['wait screen:0x823950', '300 click 522 272', '600 click 662 524', 'wait setup'];
 const NEW = ['200 click 277 177', 'wait leagues', '200 click 705 572'];
@@ -20,7 +20,7 @@ export function engineRun(info, chosen, { steps, env = {}, options = {}, save = 
     stop?.addEventListener('abort', stopped);
     worker.onerror = (e) => fail(e.message || 'the Worker did not start');
     worker.onmessage = ({ data: m }) => {
-      if (m.log !== undefined) { log.push(m.log); onLog(m.log); }
+      if (m.log !== undefined) { log.push(m.log); onLog(m.log); if (stopsTheRun(m.log)) { fail(m.log); return; } }
       if (m.started) started = m.started;
       if (m.outside) { outside += m.bytes; log.push(`page: ${m.outside} read whole (${m.bytes} bytes)`); }
       if (m.error) fail(m.error);
