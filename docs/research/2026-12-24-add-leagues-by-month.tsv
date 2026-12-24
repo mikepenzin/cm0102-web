@@ -1560,3 +1560,19 @@ England	2010-07-22	Turkey	ok
 England	2010-07-22	Wales	ok
 England	2021-03-22	France	ok
 England	2021-03-22	Australia	ok
+England	2015-07-22	Belgium	check_round.py: club.dat: 16 bytes, first at [328361, 754234, 979662, 1420060, 1425870], of 2995636 | nation 19: clubs changed at the load | new-HOLIDAY.sav parts read otherwise than written: 1
+England	2015-07-22	Croatia	ok
+England	2015-07-22	Denmark	ok
+England	2015-07-22	Germany	ok
+England	2015-07-22	Greece	ok
+England	2015-07-22	Holland	ok
+England	2015-07-22	Italy	ok
+England	2015-07-22	Northern Ireland	ok
+England	2015-07-22	Poland	ok
+England	2015-07-22	Portugal	ok
+England	2015-07-22	Scotland	ok
+England	2015-07-22	Spain	ok
+England	2015-07-22	Turkey	ok
+England	2015-07-22	Wales	ok
+England	2015-07-22	France	ok
+England	2015-07-22	Australia	league 1: not in the donor; league 2: 32 clubs, the donor 10; league 2: other clubs than the donor's
