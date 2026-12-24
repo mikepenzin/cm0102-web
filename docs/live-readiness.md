@@ -14,8 +14,8 @@ the owner decides. From the code and git; what was tried and what was only read 
    they open. **The owner's choice** (part 3, A).
 2. For everyone at once: saves are safer (a full disk, two devices, a browser that keeps nothing), and the game's own rules are nearer to real life.
 3. The privacy page needs the owner's yes (part 2).
-4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `83c8f3e8` loses nothing**
-   (part 4). So best is to put `83c8f3e8` on the main site first, and to merge it into main before the big version.
+4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `claude/live-small-fixes`
+   (`c15a1278`) loses nothing** (part 4). So best is to put that on the main site first. Its way into main is prepared.
 
 ## 1. What changes for a player
 
@@ -172,7 +172,7 @@ means that two machines can still, rarely, write over each other's direct upload
 One browser profile (Chromium 158 on Linux; a second one for the whole page), one address and one store, with the real server and page of each version: today's version, then main,
 then the older one again, then main again. The engine was a stand-in, and the store and the sign-in too. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.mjs`).
 
-| What main left | Back on `ba81dd92` | Back on `2a32f9fb` | Back on `83c8f3e8` |
+| What main left | Back on `ba81dd92` | Back on `2a32f9fb` | Back on `83c8f3e8`, and on `c15a1278` |
 |---|---|---|---|
 | Saves in the browser (the vault) | open, byte for byte | the same | the same |
 | Saves in the cloud, on another device too | come down, byte for byte | the same | the same |
@@ -187,7 +187,8 @@ then the older one again, then main again. The engine was a stand-in, and the st
 | **The same with a data set** | **the older one goes over the newer one** | **the same loss** | the cloud's newer one stays |
 
 - Both cases are the live version's own faults. `2a32f9fb` is the live version with the save's fix (reviews C292, C295); `83c8f3e8` is that with the data
-  set's fix too (claude/set-sync-keeps-live).
+  set's fix too (claude/set-sync-keeps-live). `c15a1278` (claude/live-small-fixes) is that, with Firefox's start that no longer waits for the question about the
+  storage, and one line of a check that the Christmas note broke.
 - Both need Cloud Saves, a disk with no room, and a tab closed before room was made: rare, but then the newest version is gone from the cloud.
 
 ### What was only read in the code
@@ -224,16 +225,24 @@ web/deploy/cloud-deploy.sh --back
 - **Tried:** the note and the dry run with the real app and the real registry, read only; the whole `--back` with a stand-in for `fly`, up to the site check and
   the branches. **Not tried:** the real `fly deploy --image` on the main app (`--promote` has used the same command there).
 - `cloud-deploy.sh --from <an older commit>` is no way back: the engine guard refuses it once main's engine is live ("is not an ancestor").
-- By hand, if all else fails, the image of today (release 289): `registry.fly.io/cm0102-web@sha256:6778b8bf0ec53fa888ef292bf2d18e8a024894455a468f3df25cd11dca390900`.
-  It was in the registry on 24 December.
+- **By hand, if `--back` does not work.** Both steps **need the owner's yes**: the first is a forced push, the second changes the main site. The branches go
+  first, so that no other deploy can come between (review C508). To today's version, release 289, whose image was in the registry on 24 December:
+
+  ```bash
+  git fetch origin && git push --force-with-lease origin ba81dd92^{commit}:refs/heads/deploy/main ba81dd92^{commit}:refs/heads/deploy/engine
+  fly deploy --wg=false -a cm0102-web --image registry.fly.io/cm0102-web@sha256:6778b8bf0ec53fa888ef292bf2d18e8a024894455a468f3df25cd11dca390900
+  ```
+
+  The second runs in a folder with the app's own `fly.toml` (`fly config save -a cm0102-web`). For another version: `web/deploy/way-back.sh read` prints its digest and the two commits.
 
 **Advice, in this order:**
 1. `claude/deploy-way-back` into main, so that the next deploys are noted.
-2. `83c8f3e8` on the main site: `cloud-deploy.sh --from 83c8f3e8`. It is the live version with the two fixes, and the guard says that no engine is built for it. It closes
-   the live faults now, and `--back` then returns to it from the big version. It has no fix for two machines (C424); that comes only with main.
-3. **Merge `83c8f3e8` into main, and deploy the preview again,** before the day of the big version (review C507). Without it `--promote` refuses ("the main site
-   runs 83c8f3e8, which the preview's … lacks"), and a plain deploy of main goes live but cannot move its two branches. Tried with main at `86f0b39e`: 19 files
-   conflict, `saves.js`, `account.js`, `datasets.js` and `loader.js` among them, because main has the same fixes in its own form. So it is a branch with a review of its own.
+2. `claude/live-small-fixes` (`c15a1278`) on the main site, **with the owner's yes**: `cloud-deploy.sh --from c15a1278`. It is the live version with three fixes: the save, the data
+   sets, Firefox's start. No engine is built for it. `--back` then returns to it from the big version. It has no fix for two machines (C424); that comes only with main.
+   With a yes for the save's fix alone, `2a32f9fb` goes in its place, and going back to it can still lose a data set.
+3. **Then it goes into main, and the preview is deployed again,** before the big version (review C507). Without it `--promote` refuses, and a plain deploy of main goes
+   live but cannot move its two branches. Prepared: `claude/live-small-fixes-into-main` (`e6e9a1ae`, on main `26360725`), a merge that changes no file of main; its message has the
+   proof, file by file, and the two commands to repeat it on a newer main. It holds `2a32f9fb` and `83c8f3e8` too, so it serves whichever goes live.
 4. The big version on the owner's day, and `--back --dry-run` at once after it.
 
 **Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
