@@ -16,6 +16,7 @@ import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
+import './unavailable.js';                            // read by Squad Hub's tab Planner (web/app/src/hub/): of this release
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -982,13 +983,15 @@ async function startCloud(FS, { replace, onStep }) {
   const came = jobs?.filter((j) => j.do === 'down' && !jobs.failed.includes(j.name)).length ?? 0;
   ledgerAccount(me.user.id, true);                       // the year ledger syncs with the account's (yearbook.js)
   if (jobs === null && !onStep?.signal?.aborted) toast(t('The cloud was not reached: the saves here are used, and go up later'), { kind: 'bad', ms: 7000 });
-  else if (jobs?.failed.length) toast(notYet(jobs.failed), { kind: 'bad', ms: 7000 });
+  else if (jobs?.failed.length) toast(notYet(jobs), { kind: 'bad', ms: 7000 });
   else if (came) toast(tn(came, { one: '{n} saved game came from the cloud', other: '{n} saved games came from the cloud' }));
   return jobs;
 }
 
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
-const notYet = (names) => (names.length === 1
+// One that the browser's storage did not take from the cloud says that instead.
+const notYet = ({ failed: names, notStored = [] }) => (notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+  : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',
     other: '{n} saves are not in the cloud yet: the cloud did not take them this time. They go up in a minute.' }));
@@ -1003,7 +1006,7 @@ function cloudAfterSave(quiet = false, force = false) {
   cloud.run({ replace: false, force }).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
     if (jobs === null) { if (!quiet) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 }); }
-    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs.failed), { kind: 'bad', ms: 6000 }); }
+    else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs), { kind: 'bad', ms: 6000 }); }
     else if (jobs.some((j) => j.do !== 'down')) toast(t('Saved to the cloud'));
     else if (jobs.held?.length && !quiet && !heldSaid) {
       heldSaid = true;
@@ -1626,8 +1629,9 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox, withoutApp = false)
   navigator.serviceWorker.controller?.postMessage({ type: 'copied' });
 }
 // ---- The Angular screens' files in the copy (the owner, 22 December 2026), so that a screen opens without a connection too,
-// also one the player never opened: in the background once a game has run a while, never on a connection with data saving
-// on, never while the game loads or saves. They are fetched and not run. ----
+// also one the player never opened: in the background once a game has run a while, never while the game loads or saves. On a
+// connection with data saving on only those of windows the page had before as plain ones (files.json appMoved), which were
+// in the copy from the first start. They are fetched and not run. ----
 const hasAppScreens = (info) => Boolean(info?.appFiles?.length && document.querySelector('dialog [data-app]'));
 // May the pointer move to this release? First its cache takes the files an older release's copy has: a name says the
 // contents. false: some are missing still, while the copy in use has all of its own, so moving would take screens away. Only
@@ -1636,19 +1640,21 @@ const hasAppScreens = (info) => Boolean(info?.appFiles?.length && document.query
 async function appFilesTaken(info, was) {
   if (!hasAppScreens(info)) return true;
   const files = await openCache(`${SHELL}-r-${info.release}`);
-  let missing = 0;
+  const missing = [];
   for (const url of info.appFiles) {
     if (await files.match(url)) continue;
     const kept = await caches.match(url, { ignoreVary: true }).catch(() => null);
-    if (kept) await files.put(url, kept); else missing++;
+    if (kept) await files.put(url, kept); else missing.push(url);
   }
-  if (!missing || !was || was === info.release) return true;
-  const old = await openCache(`${SHELL}-r-${was}`), list = await (await old?.match('/files.json'))?.json().catch(() => null), its = list?.appFiles ?? [];
-  if (!its.length) return true;
+  if (!missing.length || !was || was === info.release) return true;
+  const old = await openCache(`${SHELL}-r-${was}`), list = await (await old?.match('/files.json'))?.json().catch(() => null);
+  if (!list) return true;
   const here = new Set(info.files.map(fileUrl));
   if (!Array.isArray(list.files) || list.files.some((f) => !unusedFile(f.path) && !here.has(fileUrl(f)))) return true;
-  for (const url of its) if (!(await old.match(url))) return true;
-  return false;
+  const has = async (urls = []) => { for (const url of urls) if (!(await old.match(url))) return false; return true; };
+  if (list.appFiles?.length && await has(list.appFiles)) return false;
+  // A window of the page's own: the older copy opens it, as a plain one or with its files, and the new one would not yet.
+  return !(missing.some((url) => info.appMoved?.includes(url)) && await has(list.appMoved));
 }
 // A file of a screen the player opens: from the server, and into the release's copy beside it.
 async function getAppFile(url) {
@@ -1678,18 +1684,16 @@ async function keepAppFiles(info) {
   if (!files) return;
   let kept = 0;
   const saveData = Boolean(navigator.connection?.saveData);
-  if (saveData) not('data saving is on');
-  else {
-    for (const url of info.appFiles) {
-      if (await files.match(url)) continue;
-      if (!(await quiet())) return;
-      const r = await fetch(url, { priority: 'low' }).catch(() => null);
-      if (!r?.ok) { not(`${url} ${r ? `gave ${r.status}` : 'did not come'}`); return; }
-      await files.put(url, r);
-      kept++;
-    }
+  if (saveData) not('data saving is on (the windows the page had before are)');
+  for (const url of saveData ? info.appMoved ?? [] : info.appFiles) {
+    if (await files.match(url)) continue;
+    if (!(await quiet())) return;
+    const r = await fetch(url, { priority: 'low' }).catch(() => null);
+    if (!r?.ok) { not(`${url} ${r ? `gave ${r.status}` : 'did not come'}`); return; }
+    await files.put(url, r);
+    kept++;
   }
-  // The copy may have waited for them (appFilesTaken); with data saving on it goes on without them, or it would stay for ever.
+  // The copy may have waited for them (appFilesTaken); with data saving on it goes on without the rest, or it would stay for ever.
   if (!(await quiet())) return;
   copying = copying.then(() => keepCopyNow(info, true, false, saveData)).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
   await copying;
@@ -1797,6 +1801,7 @@ const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefus
 const keeper = createKeeper({
   saves: () => (window.Module?.FS ? listSaves(window.Module.FS).saves : []),
   stored: (f) => (vault?.active ? vault.stores(f.path) : folderHas.get(f.name) === `${f.size}:${+f.mtime}`),
+  older: (f) => Boolean(vault?.active && vault.hasOlder(f.path)),
   inCloud: (f) => (cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null),
   onSaved: () => { toast(t('Saved in this browser')); if (!cloud) cloudHintOnce(); storagePromise.saved(); },
   onChange: () => drawNotKept(),
@@ -1810,7 +1815,7 @@ function drawNotKept() {
   const rows = keeper.list(), card = $('notkept-card');
   if (rows.length) log(`page: ${rows.length} saves are not in the browser's storage (${rows[0].why})`);
   showNotKept(rows.length > 0 && notKeptClosed !== keeper.key());
-  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row"><button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
+  card.innerHTML = rows.length ? `${keptHtml(rows, { t, esc })}<div class="row">${vault?.active && rows[0].why !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
   for (const el of document.querySelectorAll('[data-saves-line]')) el.textContent = savesLine();
   markSavesButton();
   if (cloud) drawPaused();
@@ -1828,6 +1833,7 @@ const savesLineHtml = () => `<span data-saves-line>${esc(savesLine())}</span>`;
 document.addEventListener('click', (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (el?.closest('[data-notkept-close]')) { notKeptClosed = keeper.key(); drawNotKept(); return; }
+  if (el?.closest('[data-notkept-room]')) { $('saves-open').click(); return; }      // what the saves take, each with its Delete
   const name = el?.closest('[data-notkept-download]')?.dataset.notkeptDownload;
   if (!name) return;
   downloadSave(window.Module.FS, { name, path: `${SAVE_DIR}/${name}` }).then(() => keeper.downloaded(name), (err) => {
