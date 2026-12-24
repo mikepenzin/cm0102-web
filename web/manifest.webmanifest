@@ -9,6 +9,9 @@
   "orientation": "landscape",
   "handle_links": "preferred",
   "launch_handler": { "client_mode": ["navigate-new"] },
+  "file_handlers": [
+    { "action": "/?open=saves", "accept": { "application/vnd.cm0102.save": [".sav"] }, "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }], "launch_type": "single-client" }
+  ],
   "background_color": "#0b0d10",
   "theme_color": "#0b0d10",
   "icons": [

@@ -20,10 +20,25 @@ int online_save_names(const char *game, char *online, unsigned online_room, char
  * load_game_data clears the third (0x82cd74). Addresses read from cm0102.exe 3.9.68 on 16 December 2026. mem: the game's
  * memory (g_mem). The online save keeps the three around its save_game_data; a load of the online save sets 0xa801bc,
  * so Exit Game asks while the career's own save is behind. */
+#include <stddef.h>
 #include <stdint.h>
 typedef struct { uint8_t date[8]; uint8_t flag[4], changed[4]; } ExitAsk;
 void exit_ask_keep(const uint8_t *mem, ExitAsk *k);
 void exit_ask_put(uint8_t *mem, const ExitAsk *k);
 void exit_ask_after_online_load(uint8_t *mem);
+void exit_ask_must(uint8_t *mem);                    /* Exit Game asks, whatever the save's date says */
+
+/* The option auto_save_own_file (auto_save.c). From the path of the save in play, "...\\<name>.sav", the path of its auto
+ * file: "...\\<name> (auto).sav", for nth above 1 "...\\<name> (auto <nth>).sav". 1, or 0 when it does not end in .sav or
+ * does not fit room. */
+int auto_save_path(const char *save, int nth, char *out, unsigned room);
+/* The game's file name after a load of an auto file: the career's again, without " (auto)". 1 when it has such an end. */
+int auto_save_career(char *name);
+/* The list of the files that the Auto Save wrote, a line each: "<size> <time in seconds> <file name>". A player may name a
+ * save so too, and save over an auto file: such a file is not on the list as it is, and the Auto Save never writes over it.
+ * The page reads the same list (web/saves.js, madeByAuto). add: the list with this file first and the last two before it of
+ * the same name, as a browser that is closed at once may have stored an older file than the list. */
+int auto_save_list_has(const char *list, const char *file, uint64_t size, int64_t time);
+void auto_save_list_add(const char *list, const char *file, uint64_t size, int64_t time, char *out, size_t room);
 
 #endif
