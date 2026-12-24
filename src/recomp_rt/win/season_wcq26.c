@@ -590,14 +590,15 @@ static const char *const renamed[][2] = {
     {"Netherlands Antilles", "Cura\xe7" "ao"},
 };
 
-static int nation_named(int count, const char *name)
+static int another_named(int count, int but, const char *name)
 {
     for (int id = 0; id < count; id++)
-        if (season_lng_nation_is(id, name)) return 1;
+        if (id != but && season_lng_nation_is(id, name)) return 1;
     return 0;
 }
 
-/* 1 when the data holds a record with a later name of the chain of nation id's name. */
+/* 1 when the data holds another record with a later name of the chain of nation id's name. Another: in a game in
+ * Spanish one row is Serbia, by the renames, and Yugoslavia in eng.lng. */
 static int superseded(int count, int id)
 {
     const char *name = NULL;
@@ -606,7 +607,7 @@ static int superseded(int count, int id)
         for (size_t k = 0; k < sizeof renamed / sizeof renamed[0]; k++)
             if (step ? !strcmp(renamed[k][0], name) : season_lng_nation_is(id, renamed[k][0])) next = renamed[k][1];
         if (!next) return 0;
-        if (nation_named(count, next)) return 1;
+        if (another_named(count, id, next)) return 1;
         name = next;
     }
     return 0;

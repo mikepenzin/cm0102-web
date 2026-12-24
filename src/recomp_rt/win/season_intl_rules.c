@@ -712,7 +712,7 @@ static const struct { const char *file; int year; const char *teams; } real_draw
                         "Serbia/Serbia and Montenegro/Yugoslavia;Spain;Switzerland;Wales"},
     {"world_cup", 2026, "Canada;Mexico;United States;Japan;Iran;Uzbekistan;Jordan;South Korea;Australia;Qatar;"
                         "Saudi Arabia;Iraq;Morocco;Tunisia;Egypt;Algeria;Ghana;Cape Verde Islands/Cape Verde;Senegal;"
-                        "South Africa;Ivory Coast;Democratic Republic of Congo/DR Congo;Panama;Cura\xe7" "ao;Haiti;"
+                        "South Africa;Ivory Coast;Democratic Republic of Congo/DR Congo;Panama;Cura\xe7" "ao/Netherlands Antilles;Haiti;"
                         "Argentina;Brazil;Ecuador;Paraguay;Uruguay;Colombia;New Zealand;England;France;Croatia;"
                         "Portugal;Norway;Germany;Holland/Netherlands;Switzerland;Scotland;Spain;Austria;Belgium;"
                         "Bosnia-Herzegovina/Bosnia and Herzegovina;Sweden;T\xfcrkiye/Turkey;Czechia/Czech Republic"},

@@ -359,6 +359,12 @@ static int add_nation(uint32_t *teams, int n, int want, int id)
     return n + 1;
 }
 
+/* The name of a team's nation as the groups above write it, in a game in another language too. */
+static const char *english_name(uint32_t club)
+{
+    return season_lng_nation_english((int)((rd32(g_mem, club + 0x53u) - rd32(g_mem, NATIONS)) / NATION_SIZE));
+}
+
 /* The teams of the qualifying. real 1 (the real groups): the place of one that they hold as a direct team (Guatemala in
  * 2021) goes to a loser of the last round, in the order of the ties. The count. */
 static int qualifiers(int year, int real, uint32_t *out, int max)
@@ -371,10 +377,10 @@ static int qualifiers(int year, int real, uint32_t *out, int max)
         if (real && editions[i].year == year) groups = editions[i].groups;
     for (int k = 0, l = 0; groups && k < n && !rt_unwinding; k++) {
         if (!out[k]) continue;
-        const char *name = win_str(rd32(g_mem, out[k] + 0x53u) + NATION_NAME), *at = strstr(groups, name);
+        const char *at = strstr(groups, english_name(out[k]));
         while (l < m && at && out[k] && (at == groups || at[-1] == ';' || at[-1] == '|')) {     /* a direct place, no star */
             out[k] = losers[l++];
-            name = win_str(rd32(g_mem, out[k] + 0x53u) + NATION_NAME), at = strstr(groups, name);
+            at = out[k] ? strstr(groups, english_name(out[k])) : NULL;
         }
     }
     return rt_unwinding ? 0 : n;

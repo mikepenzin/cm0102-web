@@ -149,27 +149,23 @@ static void english_load(void)
     fclose(f);
 }
 
-/* The id of the first nation with one of the names ("China PR/China"), or -1: by the names in memory, else by the
- * English names of the game folder's data (a game in another language). */
+static int any_nation(int id, const char *name) { return (void)id, (void)name, 1; }
+
+/* The id of the first nation with one of the names ("China PR/China"), or -1: by the names of the game's own rows
+ * (season_lng.c), else by the English names of the game folder's data (a save with no eng.lng that fits its rows). */
 static int nation_by_names(const char *names)
 {
     char one[64];
-    for (int english = 0; english < 2; english++) {
-        if (english && english_count < 0) english_load();
-        const char *p = names;
-        while (*p) {
-            size_t n = strcspn(p, "/");
-            snprintf(one, sizeof one, "%.*s", (int)n, p);
-            if (!english) {
-                for (int id = 0; id < nation_count(); id++)
-                    if (!strcmp(win_str(nation_at(id) + NATION_NAME), one)) return id;
-            } else {
-                for (int id = 0; id < english_count && id < nation_count(); id++)
-                    if (!strcmp(english_names[id], one)) return id;
-            }
-            p += n;
-            if (*p == '/') p++;
-        }
+    int own = season_lng_nation_find(names, any_nation);
+    if (own >= 0) return own;
+    if (english_count < 0) english_load();
+    for (const char *p = names; *p;) {
+        size_t n = strcspn(p, "/");
+        snprintf(one, sizeof one, "%.*s", (int)n, p);
+        for (int id = 0; id < english_count && id < nation_count(); id++)
+            if (!strcmp(english_names[id], one)) return id;
+        p += n;
+        if (*p == '/') p++;
     }
     return -1;
 }
@@ -1069,23 +1065,14 @@ static int nation_in(const uint32_t *teams, int n, uint32_t nation)
 static int dead_name(const char *name);
 
 /* The nation of the first of the names ('/' between them) that the data holds: no case, not a dead record
- * (dead_name), with a continent. -1 for none. */
-static int nation_by_alts(const char *names)
+ * (dead_name), with a continent. -1 for none. The tables' names are English: by the names in memory alone a game in
+ * Portuguese found 1 of the 16 teams of Euro 2004 and 5 of the 32 of the World Cup of 2006 (C457). */
+static int live_nation(int id, const char *name)
 {
-    char one[64];
-    for (const char *p = names; p && *p;) {
-        size_t n = strcspn(p, "/");
-        snprintf(one, sizeof one, "%.*s", (int)n, p);
-        if (!dead_name(one))
-            for (int id = 0; id < nation_count(); id++)
-                if (!strcasecmp(win_str(nation_at(id) + NATION_NAME), one) &&
-                    readable(rd32(g_mem, nation_at(id) + NATION_CONTINENT)))
-                    return id;
-        p += n;
-        if (*p == '/') p++;
-    }
-    return -1;
+    return !dead_name(name) && readable(rd32(g_mem, nation_at(id) + NATION_CONTINENT));
 }
+
+static int nation_by_alts(const char *names) { return season_lng_nation_find(names, live_nation); }
 
 uint32_t season_intl_team_named(const char *names)
 {
@@ -1673,6 +1660,13 @@ static int held_any_case(const char *name, void *ctx)
     return 0;
 }
 
+/* 1 when a row other than *ctx has the name, in a game in another language too. */
+static int held_by_another(const char *name, void *ctx)
+{
+    int id = season_lng_nation_find(name, any_nation);
+    return id >= 0 && id != *(const int *)ctx;
+}
+
 static void put_field(uint32_t at, const char *text, uint32_t room)
 {
     memset(g_mem + at, 0, room);
@@ -1763,8 +1757,10 @@ static int dead_records(void)
 {
     int done = 0;
     for (int i = 0; i < NATION_RENAMES; i++) {
-        int id = nation_named(nation_renames[i].old);
-        if (id < 0 || !season_intl_later_held(i, held_any_case, NULL)) continue;
+        int id = season_lng_nation_find(nation_renames[i].old, any_nation);
+        /* Another row: in Spanish "Yugoslavia" is the English name too, so nations_rename has renamed that row, and
+         * eng.lng still has its old name. */
+        if (id < 0 || !season_intl_later_held(i, held_by_another, &id)) continue;
         uint32_t at = nation_at(id) + NATION_CONTINENT;
         if (!rd32(g_mem, at)) continue;
         wr32(g_mem, at, 0);
@@ -1791,7 +1787,7 @@ static int uefa_members(int season, int news)
     int done = 0;
     for (int id = 0; id < nation_count(); id++) {
         const char *name = win_str(nation_at(id) + NATION_NAME);
-        int from = season_intl_uefa_from(name);
+        int from = season_intl_uefa_from(season_lng_nation_english(id));
         if (!from || from > season || continent_id(id) == key) continue;
         wr32(g_mem, nation_at(id) + NATION_CONTINENT, europe);
         if (logging()) fprintf(stderr, "recomp: season intl: nation %s joins UEFA (%d)\n", name, from);
@@ -1823,7 +1819,7 @@ static int afc_members(int season, int news)
     int done = 0;
     for (int id = 0; id < nation_count(); id++) {
         const char *name = win_str(nation_at(id) + NATION_NAME);
-        int from = season_intl_afc_from(name);
+        int from = season_intl_afc_from(season_lng_nation_english(id));
         if (!from || from > season || readable(rd32(g_mem, nation_at(id) + NATION_CONTINENT))) continue;
         wr32(g_mem, nation_at(id) + NATION_CONTINENT, asia);
         if (logging()) fprintf(stderr, "recomp: season intl: nation %s plays in the AFC (%d)\n", name, from);
@@ -1851,7 +1847,7 @@ static int concacaf_members(int season, int news)
     int done = 0;
     for (int id = 0; id < nation_count(); id++) {
         const char *name = win_str(nation_at(id) + NATION_NAME);
-        int from = season_intl_concacaf_from(name);
+        int from = season_intl_concacaf_from(season_lng_nation_english(id));
         if (!from || from > season || readable(rd32(g_mem, nation_at(id) + NATION_CONTINENT))) continue;
         wr32(g_mem, nation_at(id) + NATION_CONTINENT, america);
         if (logging()) fprintf(stderr, "recomp: season intl: nation %s plays in CONCACAF (%d)\n", name, from);
