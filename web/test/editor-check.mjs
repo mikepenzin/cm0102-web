@@ -103,9 +103,10 @@ async function dataSets(p, label) {
   await p.click('#editor-apply');
   check(`${label}: Add this player`, /^Added/.test(await p.textContent('#editor-note')), await p.textContent('#editor-note'));
   check(`${label}: two players changed`, (await p.textContent('#editor-save')) === 'Save the data set (2 changed)');
+  await p.waitForSelector('#editor-form:not(:has(#editor-apply)) [data-cf="club"]');      // his own form, in place of the new player's
   await p.fill('[data-cf="club"]', 'Atletico Nowhere');
   await p.press('[data-cf="club"]', 'Tab');
-  check(`${label}: a club that does not exist is refused`, /no club called/.test(await p.textContent('#editor-note')));
+  check(`${label}: a club that does not exist is refused`, /no club called/.test(await p.textContent('#editor-note')), await p.textContent('#editor-note'));
   await p.click('#editor-save');
   await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent), null, { timeout: 30000 });
   const back = await p.evaluate(async () => {
@@ -350,6 +351,7 @@ async function bigSets() {
   await shot(p, 'alone');
   // The owner, 16 December 2026: where Squad Hub is the only window, a data set keeps its Delete there.
   await p.click('#editor-home-button');
+  await p.waitForSelector('[data-delete-set]').catch(() => {});
   check('the editor on its own: the data set list has Delete (no Databases here)', await p.locator('[data-delete-set]').count() > 0 && !(await p.locator('#editor-databases').count()));
   await p.click('#editor-close');
   check('the editor on its own, closed: a box with Back to the game and Squad Hub', await p.isVisible('#alone-back') && await p.isVisible('#alone-editor'));

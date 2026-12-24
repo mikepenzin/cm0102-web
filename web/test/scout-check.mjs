@@ -219,6 +219,35 @@ try {
       && (await p.inputValue('#scout-filters [data-min="0"]')) === String(MIN) && await p.isVisible('#scout-results'));
     await ctx.close();
   }
+  // The same far down a league of 600 players, scrolled as a player does: the row in the middle of the list is the same one after
+  // his form (a phone's way back) and after another tab (code review C351: the rows out of sight were squeezed).
+  const league = await fakeSaveGame(Array.from({ length: 600 }, (_, i) => ({ first: `Player${String(i).padStart(3, '0')}`, second: 'Scoutson', ca: 1 + (i % 200), pa: 150, gk: 1, born: [1975, 1, 1], club: 0, fill: 10 })),
+    { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
+  for (const [where, what] of [['a computer', { viewport: { width: 1280, height: 720 } }], ['a phone', devices['iPhone 13']], ['a narrow phone', { ...devices['iPhone 13'], viewport: { width: 320, height: 568 } }]]) {
+    const ctx = await browser.newContext(what), p = await editorOn(ctx, ME.member, league), phone = where !== 'a computer';
+    await p.selectOption('#editor-league', { index: 1 });
+    await p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 600);
+    const middle = () => p.evaluate(() => { const rows = [...document.querySelectorAll('#editor-results .ed-row')], r = document.getElementById('editor-results').getBoundingClientRect(), y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
+      return rows.findIndex((x) => x.getBoundingClientRect().bottom >= y); });
+    const scroll = async () => { for (let i = 0; i < 30; i++) { await p.evaluate(() => { document.getElementById('editor-results').scrollTop += 600; }); await p.waitForTimeout(30); } };
+    await scroll();
+    const was = await middle();
+    if (phone) {
+      await p.locator('#editor-results .ed-row').nth(was).tap();
+      await p.waitForSelector('#editor-form [data-cf="ca"]');
+      await p.tap('#editor-form .ed-back');
+      await p.waitForTimeout(200);
+      check(`Players on ${where}, far down a league: back from his form, the same row is in the middle`, was > 200 && await middle() === was, `${was}, ${await middle()}`);
+    }
+    await p.click('#editor-tab-scout');
+    await p.waitForSelector('#scout-results .ed-row');
+    await p.click('#editor-tab-players');
+    await p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 600);
+    await p.waitForTimeout(200);
+    const now = await middle(), sizes = await p.$$eval('#editor-results .ed-row', (rows) => [...new Set(rows.map((r) => r.getBoundingClientRect().height))]);
+    check(`Players on ${where}, far down a league: back from the Scout, the same row is in the middle`, was > 200 && now === was, `${was}, ${now}; heights ${sizes.join(', ')}`);
+    await ctx.close();
+  }
   // A list keeps its place after another tab (code review C345): the list itself scrolls on a computer, the Scout's whole tab on a phone.
   const twelve = await fakeSaveGame(undefined, { managers: Array.from({ length: 12 }, (_, i) => ({ first: `Klaus${i}`, second: 'Kastelmann' })) });
   for (const [where, what, tab, sel, row, bytes] of [['Scout, another tab and back, on a computer', { viewport: { width: 1280, height: 420 } }, 'scout', '#scout-results', '#scout-results .ed-row', saveBytes],
