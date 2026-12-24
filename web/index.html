@@ -967,6 +967,7 @@
   /* Create club (ownclub.js): the nation and league, the steps, the styles, a squad row with its ↻ as tall as the row. */
   .ed-list { min-width: 0; }
   .oc-box { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+  .oc-box > .cm-app { display: contents; }
   .oc-pick { display: flex; gap: 6px; } .oc-pick select { flex: 1 1 0; min-width: 0; }
   .oc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .oc-squad-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; align-items: stretch; }
@@ -1097,7 +1098,7 @@
      the buttons stay in view; the whole start scrolls when even short lists leave it too little room. The sections are
      no boxes, so that the lists are what shrinks. (flex: dialog > * has none, and the start then ran out of the window.) */
   #editor-home:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
-  #editor-home section { display: contents; }
+  #editor-home > .cm-app, #editor-home section { display: contents; }
   #editor-home section > * { flex: none; }
   #editor-home .ed-files { margin-top: 0; }
   #editor-home .ed-files > * { flex: none; }

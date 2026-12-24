@@ -5,13 +5,14 @@
 // Chromium at phone size, the processor slowed four times, the stand-in engine; the medians of fresh visits. That is a
 // stand-in for a mid-range phone, not one. Times are from the click to the frame that shows the screen; the longest stop is
 // the longest the page's thread, which the game and its sound share, was held meanwhile.
-//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile] [--install | --review | --clubs | --scout | --staff | --players | --player]
+//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile] [--install | --review | --clubs | --scout | --staff | --players | --player | --home | --ownclub | --ownplayer]
 //   --install: Install the game (web/app/src/install) in place of the sample screen
 //   --review: Season review of a small save, from its row in Saved games
 //   --clubs: the tab Clubs of Squad Hub for a Squad Player, with a small save open
 //   --staff: the tab Staff, with twelve human managers
 //   --players: the list of players, of a league with 2,000 of them (--players=5000): its first rows; the longest stop until all are drawn
 //   --player: one player's form, from the list
+//   --home: the home of Squad Hub; --ownclub, --ownplayer: Create club and Create player, on a data set
 //   --scout: the Scout, with the hundred rows it shows at most, of a save of 2,000 players
 //   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
 import { createRequire } from 'node:module';
@@ -22,6 +23,7 @@ import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
 import { appIn } from '../server.mjs';
 import { careerSave } from './career-fake.mjs';
 import { fakeSaveGame } from './fakes.mjs';
+import { clubData, clubExe } from './ownclub-fake.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (name, otherwise) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? otherwise);
@@ -30,10 +32,14 @@ const LIMITS = { first: 600, again: 200, stop: 400 };
 // The screen measured: its button, its dialog, and what is there once it is drawn.
 // before: what the player has open when they press it. back: what takes the screen away, for one that is a tab.
 const REVIEW = process.argv.includes('--review'), CLUBS = process.argv.includes('--clubs'), SCOUT = process.argv.includes('--scout'), STAFF = process.argv.includes('--staff'), PLAYERS = process.argv.some((a) => a.startsWith('--players')), MANY = Number(process.argv.find((a) => a.startsWith('--players='))?.slice(10) ?? 2000), PLAYER = process.argv.includes('--player'), ROW = '#saves-list button[data-review]:not(.dim)';
+const HOME = process.argv.includes('--home'), OWNCLUB = process.argv.includes('--ownclub'), OWNPLAYER = process.argv.includes('--ownplayer');
 const SCREEN = REVIEW ? { open: ROW, dialog: '#review', ready: '#review .rv-seasons li' }
   : CLUBS ? { open: '#editor-tab-clubs', back: '#editor-tab-players', ready: '#clubs-search' }
   : PLAYER ? { open: '#editor-results .ed-row', back: '#editor-form .ed-back', ready: '#editor-form .cm-app [data-form-tab]' }
   : PLAYERS ? { open: '#editor-tab-players', back: '#editor-tab-clubs', ready: '#editor-results .ed-row', all: `#editor-results .ed-row:nth-of-type(${MANY})` }
+  : HOME ? { open: '#editor-open', dialog: '#editor', ready: '#editor-home #editor-new' }
+  : OWNCLUB ? { open: '#editor-tab-ownclub', back: '#editor-tab-players', ready: '#editor-ownclub [data-oc-club]' }
+  : OWNPLAYER ? { open: '#editor-tab-ownplayer', back: '#editor-tab-players', ready: '#editor-form #editor-apply' }
   : STAFF ? { open: '#editor-tab-managers', back: '#editor-tab-players', ready: '#managers-results [data-mgr]' }
   : SCOUT ? { open: '#editor-tab-scout', back: '#editor-tab-players', ready: '#scout-results .scout-item:nth-of-type(100)' }
   : process.argv.includes('--install') ? { open: '#help-install .install-go', dialog: '#install', ready: '#install .cm-app #install-steps' }
@@ -70,6 +76,14 @@ const before = async (p) => {
     if (PLAYERS) { await p.selectOption('#editor-league', { index: 1 }); await p.waitForSelector(SCREEN.all); await p.click(SCREEN.back); }
     await p.waitForTimeout(500);
   }
+  if ((OWNCLUB || OWNPLAYER) && !await p.isVisible('#editor[open]')) {
+    await p.evaluate((files) => { const { FS } = window.Module; for (const d of ['/user/Databases', '/user/Databases/Mine']) try { FS.mkdir(d); } catch { /* it is there */ } for (const [f, b] of files) FS.writeFile(f, new Uint8Array(b)); },
+      [['/game/cm0102.exe', [...new Uint8Array(clubExe())]], ...Object.entries(clubData()).map(([f, b]) => [`/user/Databases/Mine/${f}`, [...b]])]);
+    await p.evaluate(() => document.getElementById('editor-open').click());
+    await p.click('#editor-home [data-open-set]');
+    await p.waitForSelector('#editor-results [data-row]');
+    await p.waitForTimeout(500);
+  }
   if (!REVIEW) return;
   if (!await p.isVisible('#saves[open]')) await p.evaluate(() => document.getElementById('saves-open').click());
   await p.waitForSelector(ROW);
@@ -90,7 +104,7 @@ async function visit({ mobile = false } = {}) {
     // The service worker fetches the screens' files outside the page, where the slow connection below would not reach them.
     serviceWorkers: mobile ? 'block' : 'allow' });
   await ctx.addInitScript(seen);
-  if (CLUBS || SCOUT || STAFF || PLAYERS || PLAYER) await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MEMBER) }));
+  if (CLUBS || SCOUT || STAFF || PLAYERS || PLAYER || HOME || OWNCLUB || OWNPLAYER) await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(MEMBER) }));
   const p = await ctx.newPage();
   await p.goto(BASE);
   await toGame(p);

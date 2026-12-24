@@ -69,7 +69,7 @@ try {
     await p.locator('#editor-ownclub [data-oc-club]:has-text("Swansea City")').scrollIntoViewIfNeeded();
     if (touch) await shot('1-club-list');
     await p.click('#editor-ownclub [data-oc-club]:has-text("Exeter City")');
-    await p.waitForSelector('#oc-next');
+    await p.waitForSelector('#editor-form h4:has-text("Exeter City")');
     await shot('1-club');
     await p.click('#oc-next');
     await p.waitForSelector('[name="oc-style"]');

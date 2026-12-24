@@ -37,7 +37,7 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
           @for (x of squad(); track x.p.row) {
             <div class="oc-squad-row"><button type="button" class="ed-row" [attr.data-row]="x.p.row" (click)="open(x.p.row)"><b data-raw>{{ x.p.name }}</b>
               <span><span data-raw>{{ x.p.pos }}</span> · {{ x.age }} · <span data-raw>{{ x.p.nation }}</span></span><i>{{ x.p.ca }}/{{ x.p.pa }}</i></button>
-              <button type="button" class="oc-again" [attr.data-oc-again]="x.k" [title]="t('Make him again')" [attr.aria-label]="t('Make him again')" (click)="again(x.k)">↻</button></div>
+              <button type="button" class="oc-again" [attr.data-oc-again]="x.k" [title]="t('Make him again')" [attr.aria-label]="t('Make him again')" (click)="again(x.k)"><span data-raw>↻</span></button></div>
           }
         </div>
       }

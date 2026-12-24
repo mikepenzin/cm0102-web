@@ -2,7 +2,7 @@
 // and a form share"): for the forms of a club, of the staff and of a player (of a saved game and of a data set), in each of their
 // tabs, a value typed into each kind of box, and at once, without leaving the box, each kind of other control pressed: a tick, a
 // choice, another number, amount, date or name, another tab of the form, another row, Undo changes, another tab of Squad Hub,
-// Save, Close. By click (a laptop), by tap (a phone), and with the focus staying in the box (as a screen reader presses). What is
+// Save, Close. And Create club's details and squad size, with its own ways on (its steps, Apply the details). By click (a laptop), by tap (a phone), and with the focus staying in the box (as a screen reader presses). What is
 // compared is the file: each of its tables is what savedit.js or dataset.js makes of the same two changes, and nothing else.
 // Needs Playwright and web/app/dist-check: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/typed-check.mjs [part of a form's name]
@@ -14,6 +14,7 @@ import { DATA_SET_FILES, DataSet } from '../dataset.js';
 import { seen, toGame } from './app-site.mjs';
 import { startDemoSite } from './demo-site.mjs';
 import { fakeDataSet, fakeSaveGame, withPlayerManager } from './fakes.mjs';
+import { clubData, clubExe } from './ownclub-fake.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const site = await startDemoSite({ appDir: join(dirname(fileURLToPath(import.meta.url)), '../app/dist-check') });
@@ -308,8 +309,108 @@ async function added(way) {
   check(`a new player of a data set, by ${way}: each box typed in last, then Add this player: he has it; Clear keeps nothing`, wrong.length === 0, wrong.slice(0, 6).join(' | '));
 }
 
+// Create club: the size typed, then at once Next; then each detail typed and at once another one, a step of the line, the way back,
+// Enter, another tab or Apply the details. Applied and saved, the club in the files has them all, and no other club changed.
+async function ownClub(way) {
+  const { device: { defaultBrowserType, ...device }, press } = WAYS[way], phone = way === 'tap', stays = way === 'the focus staying', wrong = [];
+  const ctx = await browser.newContext({ ...device, reducedMotion: 'reduce' }), p = await ctx.newPage(), dir = '/user/Databases/Mine';
+  ctx.setDefaultTimeout(15000);
+  await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }));
+  await ctx.addInitScript(seen);
+  p.on('pageerror', (e) => wrong.push(`an error on the page: ${e.message}`));
+  p.on('dialog', (d) => d.accept());
+  const go = (sel) => press(p.locator(sel).first()), settled = () => p.waitForTimeout(100);
+  const T = (key, a, b) => ({ key, kind: 'text', values: [[a, a], [b, b]] }), N = (key, a, b) => ({ key, kind: 'number', values: [[String(a), a], [String(b), b]] });
+  const fields = [T('name', 'Harbour Rovers', 'Quay Town'), T('short', 'Harbour', 'Quay'), T('stadium', 'The Quay', 'The Pier'), N('capacity', 12345, 23456), N('reputation', 5001, 5002),
+    { key: 'cash', kind: 'money', values: [['1234567', 1234567], ['7654321', 7654321]] }, { key: 'status', kind: 'choice', values: [['1', 1], ['3', 3]] }, { key: 'awayBack', kind: 'choice', kit: true, values: [['0', 0], ['1', 1]] }];
+  const has = {}, next = (f) => f.values.find(([, v]) => v !== has[f.key]);
+  const type = async (f, byHand) => {
+    const v = next(f), box = p.locator(cf(f.key));
+    if (f.kind === 'choice') { if (!stays) await (phone ? box.tap() : box.click()); await box.selectOption(v[0]); }
+    else { if (stays && !byHand) await box.focus(); else await (phone ? box.tap() : box.click()); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type(v[0]); }
+    has[f.key] = v[1];
+  };
+  const read = async () => Object.fromEntries(await Promise.all(DATA_SET_FILES.map(async (f) => [f, await take(p, `${dir}/${f}`)])));
+  const save = async () => {
+    await p.evaluate(() => { document.getElementById('editor-note').textContent = ''; });
+    await go('#editor-save');
+    await p.waitForFunction(() => /^Saved/.test(document.getElementById('editor-note').textContent) && document.getElementById('editor-save').hidden);
+  };
+  let done = 0, step = 'the club picked';
+  try {
+    await p.goto(site.BASE);
+    await toGame(p);
+    // The data set as it was first: its few names give out after some squads.
+    const anew = async () => {
+      if (await p.isVisible('#editor-home-button')) await p.click('#editor-home-button');
+      await put(p, Object.entries(clubData('1')).filter(([f]) => DATA_SET_FILES.includes(f)).map(([f, b]) => [`${dir}/${f}`, b]));
+      if (!await p.isVisible('#editor[open]')) await p.evaluate(() => document.getElementById('editor-open').click());
+      await p.click('#editor-home [data-open-set="Mine"]');
+      await p.waitForSelector('#editor-results .ed-row');
+    };
+    await put(p, [['/game/cm0102.exe', new Uint8Array(clubExe())]]);
+    await anew();
+    const id = new DataSet(await read()).clubs().find((c) => c.name === 'AC Milan').id;
+    // The club picked, and its style; Save reads the data set again, and the tab begins anew.
+    const toStyle = async () => {
+      await p.click('#editor-tab-ownclub');
+      await p.selectOption('#oc-nation', { label: 'Italy' });
+      await p.selectOption('#oc-league', { label: 'Italian Serie B' });
+      await p.click(`#editor-ownclub [data-oc-club="${id}"]`);
+      await p.click('#oc-next');
+      await p.waitForSelector(cf('size'));
+    };
+    const details = async () => { await p.waitForSelector(`${cf('name')}, [data-oc-step="details"]:visible`); if (!await p.isVisible(cf('name'))) await p.locator('[data-oc-step="details"]:visible').first().click(); await p.waitForSelector(cf('name')); };
+    const make = async () => { await go('#oc-make'); await p.waitForSelector('.oc-squad-row', { state: 'attached' }); await settled(); };
+    const size = async (n) => { await p.click(cf('size')); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type(n); };
+    // The club in the files has every detail as typed, and the other clubs are as they were.
+    const of = (c) => ({ name: c.name, short: c.short, stadium: c.stadium?.name, capacity: c.stadium?.capacity, reputation: c.reputation, cash: c.cash, status: c.status, awayBack: c.kit.awayBack });
+    const others = (ds) => JSON.stringify(ds.clubs().filter((c) => c.id !== id).map((c) => { const { stadium, ...x } = ds.club(c.id); return x; }));
+    const was = others(new DataSet(await read()));
+    const same = async (players) => {
+      const ds = new DataSet(await read()), club = of(ds.club(id)), not = Object.keys(club).filter((k) => club[k] !== has[k]);
+      if (not.length) wrong.push(`${step}: ${not.map((k) => `${k} ${club[k]}, not ${has[k]}`).join('; ')}`);
+      if (others(ds) !== was) wrong.push(`${step}: another club changed`);
+      if (ds.club(id).squad.length !== players) wrong.push(`${step}: ${ds.club(id).squad.length} players, not ${players}`);
+    };
+    const ways = [['Apply the details', () => {}], ['Enter', () => p.keyboard.press('Enter')], ...(phone ? [['the way back', async () => { await go('#editor-form [data-oc-back]'); await settled(); await details(); }]] : []),
+      ['a step', async () => { await go('#editor-form [data-oc-step="club"]'); await settled(); await details(); }],
+      ...(phone ? [] : [['another tab of Squad Hub', async () => { await go('#editor-tab-players'); await settled(); await p.click('#editor-tab-ownclub'); await details(); }]])];
+    for (const f of fields.filter((x) => x.kind !== 'choice')) {
+      await anew();
+      for (const g of [...fields.filter((x) => x !== f), ...ways]) {
+        step = 'the size typed, then a style';
+        await toStyle();
+        await size('17');
+        await press(p.locator('[name="oc-style"][value="amateur"]'));
+        await settled();
+        if (await p.inputValue(cf('size')) !== '17' || !await p.isChecked('[name="oc-style"][value="amateur"]')) wrong.push(`${step}: ${await p.inputValue(cf('size'))}`);
+        step = 'the size typed, then Next';
+        await size('16');
+        await go('#oc-next');
+        await p.waitForSelector(cf('name'));
+        for (const x of [...fields.filter((x) => x !== f), f]) await type(x, x === f);
+        step = `${f.key} typed, then Make the squad`;
+        await make();
+        await details();
+        for (const x of fields) if (await p.inputValue(cf(x.key)).then((v) => (x.kind === 'money' ? v.replace(/\D/g, '') : v)) !== String(has[x.key])) wrong.push(`${step}: ${x.key} shows ${await p.inputValue(cf(x.key))}`);
+        step = `${f.key} typed, then ${g.key ?? g[0]}`;
+        await type(f, true);
+        if (g.key) await type(g); else await g[1]();
+        await make();
+        await save();
+        await same(16);
+        done++;
+      }
+    }
+  } catch (e) { wrong.push(`${step}: ${e.message.split('\n').slice(0, 3).join(' ')}`); }
+  await ctx.close();
+  check(`Create club, by ${way}: what is typed is in the files, and nothing else (${done} pairs)`, wrong.length === 0, wrong.slice(0, 6).join(' | '));
+}
+
 const KEPT = 'kept', UNDONE = 'undone', LEFT = 'left';
-const jobs = FORMS.filter((f) => f.name.includes(only)).flatMap((f) => Object.keys(WAYS).map((w) => () => run(f, w))).concat('a new player'.includes(only) ? Object.keys(WAYS).map((w) => () => added(w)) : []);
+const jobs = FORMS.filter((f) => f.name.includes(only)).flatMap((f) => Object.keys(WAYS).map((w) => () => run(f, w))).concat('a new player'.includes(only) ? Object.keys(WAYS).map((w) => () => added(w)) : [])
+  .concat('Create club'.includes(only) ? Object.keys(WAYS).map((w) => () => ownClub(w)) : []);
 await Promise.all(Array.from({ length: 4 }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));
 await browser.close();
 site.close?.();

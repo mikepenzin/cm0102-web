@@ -10,6 +10,9 @@ Shares: FS user folder and Databases/ (with Saved games/Databases), sync(), onSe
 Browser questions: confirm() delete a data set, editor.js:307.
 Checks: test/editor-check.mjs (home, new set, name refusal, Open Databases, Delete when on its own), scout-check.mjs, ownclub-check.mjs, screens.mjs.
 
+**Moved (step 9, `claude/angular-create`):** the home is `web/app/src/hub/hub-home.ts` now, and `hub.js` lists, makes and deletes the data sets
+(`sets()`, `makeSet()`, `removeSet()`); the Code column names the plain page before it. Pictures and `test/screen-dump.mjs` (`create`) show no difference.
+
 | See or do | When (state) | Code |
 |---|---|---|
 | Title "Squad Hub"; no "← Squad Hub", no Season review, no Save | on the home | editor.js:261-269 |
@@ -268,6 +271,13 @@ Shares: `edited` (changed()), `clubs`/fillClubs, player form via showPlayer, cm0
 Browser questions: none.
 Checks: ownclub-check.mjs, ownclub-writer/real/format2-real tests, clubgen(-real).test.js, keyclubs.test.js.
 
+**Moved (step 9, `claude/angular-create`):** the tab is `web/app/src/hub/hub-ownclub.ts` with `own-club.ts`, `own-steps.ts`, `own-style.ts` and
+`own-details.ts` now; `ownclub.js` is the making, without a page. The Code column names the plain page before it. `test/screen-dump.mjs` (`create`,
+2528 steps, with Create player and the home) found two differences, both meant; 96 pictures (four sizes, early and locked) are the same:
+
+- "Players in the squad" shows the number as it was cut (3 becomes 16); before, the text typed stayed in the box while 16 were made.
+- A change of the language redraws the panel of the made squad too; before, it stayed in the old language.
+
 | See or do | When (state) | Code |
 |---|---|---|
 | Tab "Create club" | data set only (shown even when locked) | editor.js:337 |
@@ -298,6 +308,9 @@ Code: draws: ownclub.js mountOwnPlayer 362-420 (drawList, drawForm, backToList),
 Shares: player form, `pane`, `edited`, `made` list (reset per open/Save); feature `own-club`.
 Browser questions: none.
 Checks: ownclub-check.mjs (#editor-ownplayer, #op-layout).
+
+**Moved (step 9, `claude/angular-create`):** the tab is `web/app/src/hub/hub-ownplayer.ts` now, beside the form of `hub-player.ts`.
+The Code column names the plain page before it.
 
 | See or do | When (state) | Code |
 |---|---|---|

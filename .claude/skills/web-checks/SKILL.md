@@ -22,9 +22,9 @@ lines and the last line ("… check: all ok").
 | vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
-| ownclub-check.mjs | ~1 min | Create club (ownclub.js, clubgen.js, dataset.js's take over), its early access |
+| ownclub-check.mjs | ~1 min | Create club and Create player (ownclub.js, clubgen.js, dataset.js's take over; web/app/src/hub/hub-ownclub.ts, own-*.ts, hub-ownplayer.ts), their early access; build first |
 | scout-check.mjs | ~2 min | the Scout (scout.js, editor.js), the Membership gate |
-| typed-check.mjs `[form]` | ~7 min | the forms of Squad Hub (web/app/src/hub: fields.ts, more.ts, club.ts, member.ts, hub-player.ts; hub.js): what is typed, then anything else pressed at once, is in the file; build first |
+| typed-check.mjs `[form]` | ~9 min | the forms of Squad Hub (web/app/src/hub: fields.ts, more.ts, club.ts, member.ts, hub-player.ts, own-details.ts, own-style.ts; hub.js): what is typed, then anything else pressed at once, is in the file; build first |
 | early-check.mjs | ~1 min | levels (levels.mjs, cloud.mjs planOf), Give on the admin page, early access (early.mjs, early.js, library.mjs, setspanel.js), admin.html |
 | previewplayers-check.mjs | ~1 min | the preview's gate and audience (preview.mjs, server.mjs), its box and notice (preview.js, loader.js) |
 | userfiles-check.mjs | ~1 min | the tabs Training, Searches and Printouts of Saved games (userfiles.js), Download all's folders |

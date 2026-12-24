@@ -557,7 +557,9 @@ async function squadHub() {
   await p.waitForSelector('#editor-open:not([hidden])', { timeout: 30000 });
   const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
   await p.evaluate((b) => window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(b)), Array.from(bytes));
-  await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.querySelector('#editor-tabs [data-pane="sample"]').click(); });
+  await p.evaluate(() => document.getElementById('editor-open').click());
+  await p.waitForSelector('#editor-home [data-open-save="Career.sav"]');
+  await p.evaluate(() => { document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.querySelector('#editor-tabs [data-pane="sample"]').click(); });
   check('Squad Hub: a tab chosen while the save is read comes when it is there, with the save', await says('^Career\\.sav: 2 players, 0 changed, manager 3$'), await text('#editor-sample'));
   check('Squad Hub: the tab has the whole width, and no form beside it', !(await p.isVisible('#editor-form')) && !(await p.isVisible('#editor-search'))
     && await p.evaluate(() => document.getElementById('editor-sample').clientWidth > document.querySelector('#editor .ed-body').clientWidth * 0.95));
@@ -591,7 +593,9 @@ async function squadHub() {
   check('Squad Hub: no error on the page', errors.length === 0, errors.join(' | '));
   // A phone, and more tabs than its width holds: the row scrolls, the page does not, and the chosen tab is in view.
   await p.setViewportSize({ width: 390, height: 780 });
-  await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.getElementById('editor-tab-sample').textContent = 'A tab with quite a long name'; });
+  await p.evaluate(() => document.getElementById('editor-open').click());
+  await p.waitForSelector('#editor-home [data-open-save="Career.sav"]');
+  await p.evaluate(() => { document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.getElementById('editor-tab-sample').textContent = 'A tab with quite a long name'; });
   await tab('sample');
   await says('changed');
   const seen = await p.evaluate(() => { const row = document.getElementById('editor-tabs'), r = row.getBoundingClientRect(), b = document.getElementById('editor-tab-sample').getBoundingClientRect();
