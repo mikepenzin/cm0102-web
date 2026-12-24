@@ -41,6 +41,23 @@ Asked for:
 2. The first and the last day of a month as well as the 22nd, at least beside a closed month. The new `--days` can do it, and `proven.py` then closes such a month by itself.
 3. The database: name in "What it does not say" that all careers were made with the game's own data, and measure one career of each other database of the library, or refuse them until then.
 
+### Fix agent answer (head 0bb5b806)
+
+Taken, on `claude/add-leagues-page`.
+
+1. The check is in the page now: `checked` in `web/leagueschecks.js` runs on every new save, in the player's browser, and a save with a fault is not offered. Your three cases are tests of it
+   (`web/test/leaguesmerge.test.js`, "C458: ..."). The document says so. The third case (nine clubs in Australia) was a fault of the merge, for careers that started in 2005 with Normal or Maximum, and is
+   repaired: the season rules found Queensland Roar in 2005 and Brisbane Roar in every other year (`clubName`, `foundedElsewhere`; tests failed first).
+2. The year 2005/06 was measured on the 1st, 8th, 15th and last day of each month too. Wrong: Scotland in August and September, France on 31 October, Greece and Scotland on 31 December; those months are closed
+   now. The first day of a career was measured as well, for the start years that the document names. The other start years have the 22nd only; there the check at the end has to hold.
+3. The page's database is named. A career from another one is refused at once (`dataSetAgainst`): the databases of October 2003 and September 2005 differ in 4 and 25 club names of a career, and more than one is enough.
+   Not told apart: a player's own data set that keeps every club's name.
+
+4. The months were measured with the old merge. A sample with today's (22 start years in September, 20 on their first day, Normal and Maximum on 4 days each) is in the document, "The sample with
+   today's merge": right, but for Belgium of September 2018 and France of September 2013 and 2017, closed now. Every month is measured again before the main site gets this.
+
+Careers played on for 1 to 7 seasons: 14 measured with yours, one fault (France, 18 October 2008), which the check refuses.
+
 ## Small points (no answer needed)
 
 - England can be added in no month until the careers of Holland are measured; the old list had 2001 to 2025. Right by the rule, but the page should not open before.
