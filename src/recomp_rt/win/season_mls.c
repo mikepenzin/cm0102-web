@@ -1657,9 +1657,9 @@ static void lend_open_cup(uint32_t key, uint32_t other_key, Lent *lent)
                      : d && d != spare1 && d != spare2 && (d != other || others <= OPEN_CUP_LOWER)) continue;
             if (rd32(g_mem, club + CLUB_NATION) != rd32(g_mem, div + COMP_NATION)) continue;
             if (best && (int16_t)rd16(g_mem, club + CLUB_REPUTATION) <= (int16_t)rd16(g_mem, best + CLUB_REPUTATION)) continue;
-            const char *name = win_str(club + CLUB_NAME);
+            const char *name = season_english(club + CLUB_NAME);
             if (!late && (season_clubs_reserve_name(name) || season_closed_all_star(club) ||
-                          season_closed_club("usa_mls", name, win_str(club + CLOSED_SHORT)) >= 0)) continue;
+                          season_closed_club("usa_mls", name, season_english(club + CLOSED_SHORT)) >= 0)) continue;
             best = club;
         }
         if (!best && late) break;
