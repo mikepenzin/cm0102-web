@@ -228,6 +228,30 @@ const NO_CARD = { timeout: 300 };
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
       check('an engine refused more memory later: the same words as the check before the download, with what the game needed',
         /This browser cannot run the game/.test(box) && /This browser does not give a page the 912 MB of memory that the engine needs \(the browser gave no more memory: the game needs 912 MB\)/.test(box), box.slice(0, 200));
+      // Review C350: while a new game is made with Load every player on, the option is the cause, and the box names it.
+      {
+        const c3 = await b.newContext({ viewport: { width: 1000, height: 700 } });
+        const p3 = await c3.newPage();
+        const boxAfter = async (on, making) => {
+          await p3.goto(`http://127.0.0.1:${PORT}/`);
+          await p3.click('#consent-no', NO_CARD).catch(() => {});
+          await p3.waitForFunction(() => window.__fake || document.querySelector('#go')?.offsetParent, null, { timeout: 60000 });
+          if (!await p3.evaluate(() => Boolean(window.__fake))) await p3.click('#go');
+          await p3.waitForFunction(() => window.__fake, null, { timeout: 180000 });
+          await p3.evaluate((v) => window.Module.FS.writeFile('/user/settings.txt', `load_all_players = ${v}\n`), on ? 'on' : 'off');
+          await p3.waitForFunction((v) => (localStorage.getItem('cm0102-every-player') === '1') === v, on, { timeout: 8000 }).catch(() => {});
+          await p3.evaluate((m) => { if (m) window.Module.printErr('recomp: progress: Initialising game data'); window.Module.printErr('recomp: the browser gave no more memory: the game needs 905 MB'); window.Module.onExit(70); }, making);
+          return (await p3.textContent('#overlay')).replace(/\s+/g, ' ');
+        };
+        const OPTION = /^ ?Not enough memory for every playerLoad every player is on, and this browser does not give a page the 905 MB of memory that the new game needs with it \(the browser gave no more memory: the game needs 905 MB\)\. Turn off Load every player in Settings, then start the new game again\./;
+        let t = await boxAfter(true, true);
+        check('Load every player on, no memory while a new game is made: the box names the option and what to do', OPTION.test(t) && !/cannot run the game/.test(t), t.slice(0, 300));
+        t = await boxAfter(true, false);
+        check('the same in a game that is played: the words of before', /This browser cannot run the game/.test(t) && !/every player/.test(t), t.slice(0, 200));
+        t = await boxAfter(false, true);
+        check('the option off, a new game: the words of before', /This browser cannot run the game/.test(t) && !/every player/.test(t), t.slice(0, 200));
+        await c3.close();
+      }
       // Review R4: a page kept for the back button and shown again has no game (pagehide let it go): it loads again.
       {
         const c2 = await b.newContext({ viewport: { width: 1000, height: 700 } });
@@ -1976,7 +2000,7 @@ const NO_CARD = { timeout: 300 };
     // it. On an iPhone every player sees the line, with no badge (no early access: the owner's choice, 6 December
     // 2026); a computer with the same stops sees nothing.
     {
-      const hintFor = async (ctxOpts, before = 1) => {
+      const hintFor = async (ctxOpts, before = 1, every = false) => {
         const ctx = await b.newContext({ serviceWorkers: 'block', ...ctxOpts });
         await ctx.addInitScript((n) => {
           if (sessionStorage.getItem('seeded')) return;
@@ -1984,6 +2008,7 @@ const NO_CARD = { timeout: 300 };
           localStorage.setItem('cm0102-visit', JSON.stringify({ step: 'Loading game data', at: Date.now() - 300000, newGame: true, id: 'an-earlier-visit' }));
           if (n) localStorage.setItem('cm0102-newgame-stops', String(n));
         }, before);
+        if (every) await ctx.addInitScript(() => localStorage.setItem('cm0102-every-player', '1'));
         const pg = await ctx.newPage();
         await pg.goto(`http://127.0.0.1:${PORT}/`);
         await pg.waitForSelector('#go', { timeout: 30000 });
@@ -1999,6 +2024,9 @@ const NO_CARD = { timeout: 300 };
       r = await hintFor(iphone);
       check('a second new-game stop on an iPhone: the start box has the line, with no early-access badge', r.line === 1 && r.badge === 0
         && /An iPhone may not have the memory to make a new game\. An iPad or a computer can\./.test(r.box), r.box.slice(0, 240));
+      r = await hintFor(iphone, 1, true);
+      check('the same with Load every player on: the line says to turn it off', r.line === 1 && !/An iPad or a computer can/.test(r.box)
+        && /Load every player is on, and an iPhone may not have the memory to make a new game with it\. Turn it off in Settings, then start the new game again\./.test(r.box), r.box.slice(0, 300));
       r = await hintFor({ viewport: { width: 1100, height: 760 } });
       check('the same stops on a computer: no line', r.line === 0 && !/An iPhone may not/.test(r.box), r.box.slice(0, 240));
     }
