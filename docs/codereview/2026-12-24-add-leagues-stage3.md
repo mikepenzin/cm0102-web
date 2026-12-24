@@ -20,6 +20,11 @@ Fix that was tried, after the line that keeps the log:
 
 With it the same file is refused after 9 seconds with the engine's own sentence, and a good career goes through as before (14 s).
 
+### Fix agent answer (C454, head 1a9430be)
+
+Taken. `engineRun` ends the run at the first box of the engine that is not in the short known list (`stopsTheRun` in `web/enginelog.js`, the same list that `wrongLines` uses).
+`web/test/leaguesrun.test.js` failed first; it also shows that a good career passes the greeting. Tested with a stand-in for the Worker, not again with the real engine in a browser.
+
 ## Read, no fault found
 
 - The three new wraps (0x945b00 fopen, 0x946a22 fseek, 0x946c06 fsetpos) sit on the functions that they name, read at those addresses, and do nothing
