@@ -78,5 +78,7 @@ for m in new.members:
     other = [int(p) for p in d if not any(0 <= q <= len(x) - 4 and heap(x, q) and heap(y, q) for q in range(p - 3, p + 1))]
     if other:
         print(f"  {m.name}: {len(other)} bytes, first at {other[:5]}, of {len(x)}"); faults += 1
+        if m.name == "club.dat":
+            for n in sorted({struct.unpack_from("<i", clubs, p // 581 * 581 + 0x53)[0] for p in other}): print(f"  nation {n}: clubs changed at the load")
 print(sys.argv[1].split("/")[-1], "parts read otherwise than written:", faults or "none")
 sys.exit(bool(faults))

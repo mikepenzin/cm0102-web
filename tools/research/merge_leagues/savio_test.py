@@ -20,9 +20,11 @@ class Renumber(unittest.TestCase):
     def test_a_name_twice_says_nothing(self): self.assertEqual(renumber(DB + ["United"], DB + ["X", "United", "United"])[60:], [None])
 
     def test_a_club_under_another_name_between_the_same_two(self):            # Queensland Roar, Brisbane Roar since 2009
-        self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["X", "Adelaide", "Brisbane", "Coast"])[60:], [61, 62, 63])
-        self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Coast"])[60:], [60, None, 61])
-        self.assertEqual(renumber(DB + ["Adelaide", "Lions", "Coast"], DB + ["Adelaide", "A", "B", "Coast"])[60:], [60, None, 63], "one of two")
+        yes = lambda a, b: True
+        self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["X", "Adelaide", "Brisbane", "Coast"], same=yes)[60:], [61, 62, 63])
+        self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Coast"], same=yes)[60:], [60, None, 61])
+        self.assertEqual(renumber(DB + ["Adelaide", "Lions", "Coast"], DB + ["Adelaide", "A", "B", "Coast"], same=yes)[60:], [60, None, 63], "one of two")
+        self.assertEqual(renumber(DB + ["Adelaide", "Queensland", "Coast"], DB + ["Adelaide", "Brisbane", "Coast"])[60:], [60, None, 62], "the place alone says nothing")
 
 class Save(dict):                                                               # as much of a save as the names need
     put = dict.__setitem__
@@ -43,6 +45,14 @@ class AddNames(unittest.TestCase):
             self.assertEqual(struct.unpack_from("<i", career[l]), (63 + 426,)); self.assertEqual(career[l][-8:], b"the rest")
         add_names(save(DB + ["Topolovac"], ["Topolovac"]), career, [0])           # leagues added once more
         self.assertEqual(Names(career).clubs[-3:], [b"Dergview", b"Glebe", b"Topolovac"])
+
+    def test_the_place_between_two_names_is_no_proof(self):                       # Iraklis Psachna got the name and the ground of NK Dugopolje, January 2011
+        donor = save(DB + ["San Diego", "Iraklis", "Dergview"], ["San Diego", "Iraklis", "Dergview"])
+        self.assertEqual(club_numbers(donor, save(DB + ["San Diego", "Dugopolje", "Dergview"], ["club 4"])), [60, -1, 62], "a name of no club of the career")
+        held = save(DB + ["San Diego", "Dugopolje", "Dergview"], ["club 4", "Dugopolje"])
+        self.assertEqual(club_numbers(donor, held), [60, 61, 62], "a club of the career, of the same country")
+        rows = bytearray(held["club.dat"]); struct.pack_into("<i", rows, 581 + 0x53, 48); held.put("club.dat", bytes(rows))
+        self.assertEqual(club_numbers(donor, held), [60, -1, 62], "a club of another country")
 
     def test_the_count_of_national_teams_is_the_data_sets_own(self):              # C433: 231 nations in the data of 2021 and 2026
         career = save(DB + ["Adelaide"], ["club 4", "Adelaide"], 462); names = Names(career).clubs
@@ -85,12 +95,12 @@ class People(unittest.TestCase):                                                
 
 class Registered(unittest.TestCase):                                              # C444
     @staticmethod
-    def save(played, *clubs):                                                     # clubs of (nation, competition, registered players), nations played
+    def save(played, *clubs, size=25):                                            # clubs of (nation, competition, registered players), nations played
         rows, nations, staff = bytearray(581 * len(clubs)), bytearray(290 * 4), []
         for n in played: nations[290 * n + 0x11c] = 2
         for c, (nation, comp, marked) in enumerate(clubs):
             struct.pack_into("<i", rows, 581 * c + 0x53, nation); struct.pack_into("<i", rows, 581 * c + 0x1db, comp)
-            staff += [person((k, c, 0), (1, 1980), 1, c, mark=2 if k < marked else 0) for k in range(25)]
+            staff += [person((k, c, 0), (1, 1980), 1, c, mark=2 if k < marked else 0) for k in range(size)]
         return {"club.dat": bytes(rows), "nation.dat": bytes(nations), **crew(*staff)}
     def test_the_careers_own_clubs_may_wait_for_their_day(self):                  # Arsenal in August
         career = self.save([1], (1, 326, 0), (2, 326, 1)); self.assertEqual(short_squads(career, career), [])
@@ -98,6 +108,10 @@ class Registered(unittest.TestCase):                                            
         career = self.save([1], (1, 326, 0), (2, 326, 0), (3, 328, 0))
         self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 13), (3, 328, 0))), [(1, 13)])
         self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 326, 25), (3, 328, 0))), [])
+    def test_a_club_of_few_players_with_all_of_them_registered_is_no_fault(self): # Bangor City, 13 players in an ordinary new game of 2015 too
+        career = self.save([1], (1, 326, 0), (2, 328, 0), size=13)
+        self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 328, 13), size=13)), [])
+        self.assertEqual(short_squads(career, self.save([1, 2], (1, 326, 0), (2, 328, 12), size=13)), [(1, 12)])
     def test_the_whole_squad_is_asked_not_only_the_newcomers(self):               # Barcelona on 22 July 2001: 17 players in the career, none registered, 11 newcomers
         men = [(k, 100 + k, k in (0, 1, 2, 3), 0) for k in range(28)]
         self.assertEqual(sorted(to_register(men)), [1, 2, 3] + list(range(6, 28)))

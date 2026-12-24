@@ -10,6 +10,7 @@
 // - The new game drops the competition history of the other nations (0x539ae0). A cup asks for its last winner at the
 //   load (0x4afd80) and stops without one, so the rows come back from the database of the save.
 import { CLUB_SIZE, NATION_SIZE, STAFF_SIZE, tablesOf } from './savedit.js';
+import { MONTHS } from './addleaguesmonths.js';
 
 const COMP = 107, HISTORY = 26, LEAGUES = 0x11c, SELECTED = 2, EXTRA_DIVISION = 4;
 const COMP_NATION = 0x5d, CLUB_NATION = 0x53, CLUB_DIVISION = 0x57, LAST_DIVISION = 0x5b, LAST_PLACE = 0x5f, OLD_DIVISION = 0x60, STAFF_CLUB = 0x39, STAFF_HUMAN = 0x5f, STAFF_TEAM = 0x24, STAFF_PLAYER = 0x61, HUMANS = 16;
@@ -347,7 +348,8 @@ const calendarOf = (file) => {
 // The people of a second game go in before the last 16 rows of staff.dat, the human managers' (0x7654a7; +0x5f is not 0 for one
 // in use), and what the game keeps of a manager by its row was moved and tested for one manager with a club.
 const FIXED_RULES = ['France', 'Holland'];                   // the ones that were built and played in such careers
-export function careerAgainst(file, names) {
+// measuring: only for the runs that make the table of months (tools/research/merge_leagues/months.py); the page never sets it.
+export function careerAgainst(file, names, { measuring = false } = {}) {
   const staff = file.read('staff.dat'), dv = dvOf(staff), managers = [];
   for (let k = 1; k <= HUMANS; k++) { const at = staff.length - k * STAFF_SIZE; if (at >= 0 && staff[at + STAFF_HUMAN]) managers.push([dv.getInt32(at + STAFF_CLUB, true), dv.getInt32(at + STAFF_TEAM, true)]); }
   if (managers.length !== 1) return fail('leagues can be added only to a career with one manager, and this one has {count}', { count: managers.length });
@@ -362,27 +364,20 @@ export function careerAgainst(file, names) {
     const date = dateAgainst(nation, today, first, season.rules);
     if (date) return fail(date, { nation });
     if (!season.rules && !FIXED_RULES.includes(nation)) return fail('in a career without changing rules, only the leagues of France and Holland can be added so far');
-    const untried = seasonAgainst(nation, today.year, season.rules);
+    const untried = !measuring && monthAgainst(nation, today, season.rules);
     if (untried) return untried;
   }
   return now + names.length > MAX_NATIONS ? fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: now }) : null;
 }
 
-// The seasons (by the year of the career's date) in which a nation was added to a test career and nothing was wrong: the engine's
-// log, the clubs of each division and the matches as in a new game of that season (docs/research/2026-12-23-add-leagues-stage2.md,
-// "Nations"). Every other season is refused before the minutes of work, whether it failed or nobody has tried it.
-export const PROVEN = {
-  Argentina: [[2001, 2003]], Australia: [[2001, 2025]], Belgium: [[2001, 2014], [2016, 2023]], Croatia: [[2001, 2025]], Denmark: [[2001, 2025]],
-  England: [[2001, 2025]], France: [[2001], [2003], [2005, 2009], [2011, 2012], [2014, 2021], [2023, 2025]], Germany: [[2001, 2025]],
-  Greece: [[2001, 2012], [2015, 2020]], Holland: [[2001, 2025]], Italy: [[2001, 2013]], 'Northern Ireland': [[2001, 2025]], Poland: [[2002, 2025]],
-  Portugal: [[2001, 2025]], Scotland: [[2001, 2025]], Spain: [[2001, 2009]], Turkey: [[2001, 2012], [2015, 2017], [2019, 2021], [2023, 2025]],
-  Wales: [[2001, 2025]],
-};
-export const PROVEN_FIXED = { France: [[2003]], Holland: [[2003]] };           // the same without changing rules
-const seasonName = (year) => `${year}/${String((year + 1) % 100).padStart(2, '0')}`;
-export function seasonAgainst(nation, year, rules) {
-  const spans = (rules ? PROVEN : PROVEN_FIXED)[nation] ?? [];
-  return spans.some(([from, to = from]) => year >= from && year <= to) ? null : fail('the leagues of {nation} cannot be added in the season {season} yet', { nation, season: seasonName(year) });
+// The months in which a nation was added to test careers and nothing was wrong: the engine's log, the clubs of each division and
+// the matches as in a new game of that season (addleaguesmonths.js, made from the runs). Every other month is refused before
+// the minutes of work, whether it failed or nobody has tried it.
+const MONTHS_FIXED = { France: { 2003: '........+...' }, Holland: { 2003: '........+...' } };           // the same without changing rules
+export function monthAgainst(nation, { day, year }, rules, table = rules ? MONTHS : MONTHS_FIXED) {
+  const date = new Date(Date.UTC(year, 0, 1 + day));
+  return table[nation]?.[year]?.[date.getUTCMonth()] === '+' ? null
+    : fail('the leagues of {nation} cannot be added in {month} yet', { nation, month: date.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }) });
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.
@@ -429,10 +424,10 @@ export function nationsToAdd(file, database) {
 // Adds these nations' leagues to the saved game (a SaveFile whose PARTS are loaded). database: the bytes of the
 // DATABASE_PARTS that the career was made from; the caller must know the data set, databaseFits refuses only one far off.
 // Returns what was done.
-export function addLeagues(file, names, database, { source = null } = {}) {
+export function addLeagues(file, names, database, { source = null, measuring = false } = {}) {
   const career = { ...careerOf(file, database), source }, { nations, count, fromDatabase } = career, adding = new Set(names);
   const season = career.today.year, firstSeason = source?.year ?? career.first.year;
-  const no = source && careerAgainst(file, names);
+  const no = source && careerAgainst(file, names, { measuring });
   if (no) throw no;
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;
