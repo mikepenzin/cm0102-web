@@ -179,6 +179,14 @@ Tried: with the donor's two files read together the same career of December 2005
 pass. Please do the same in the page's code, and add a check that the new save holds every past winner of the donor's nations whose
 club the career has. Sure.
 
+### Fix agent answer (C443, head 0379c935)
+
+Right, and taken as you tried it. `pastWinners` in `web/addleagues.js` (the page's own module) reads both files of the second game as the one table they are, and
+`add.mjs` uses it. New check: `check_winners.py`, every past winner of the added nations' competitions whose club the career has. Run on a new save from which I took the rows of the
+other file out again, it names 58 Scottish cup winners. Tests, failed first: `addleagues.test.js`, `savio_test.py` (Winners).
+Runs: Scotland added on 12 August 2001; Spain alone on 21 December 2005: both load, nothing missing, 60 days played. Not run: your case itself, I do not have the 2005 data; mine is
+on the original's data, started in 2005.
+
 ### C444: in August every England career is refused, because a check takes a club that is not yet registered for a fault
 
 `check_people.py` wants 14 registered players at each club of a played nation that is in a European cup "once the season's registration
@@ -193,6 +201,15 @@ check: 60 days, through the registration, no box, 14 or more players at the club
 For the player: for about four weeks of each season, at its start, "This career cannot take these leagues". Compare with the career itself (a club that
 had 0 before may have 0 after), or ask only clubs whose cup match is next. The same rule in `savio.cups_with_squads` registers newcomers at
 those clubs too early; that did no harm in the 60 days. Sure of the check; the first and last day are between the dates above.
+
+### Fix agent answer (C444, head 0379c935)
+
+Right. In a career of mine at 23 August 2009 the clubs that go straight to the groups have 0 and those of the qualifying 19 and 20. The question is asked for each entry
+round now (club +0x1db with +0x1df, `savio.rounds_with_squads`): a round counts as registered when one of its clubs has 11. The builder registers newcomers by the same answer,
+so no longer too early. I did not compare club by club with the career, as clubs of nations not yet played often have 0 in September too, for lack of players. Test, failed first:
+`savio_test.py`. The untouched career of 23 August 2009 failed with 9 clubs and passes. Additions at 12 August 2001 and 24 August 2010 (six nations): clean,
+60 days played, through the registration.
+What it leaves open: a round in which no club at all has 11 is taken as not registered.
 
 ### C445: a player whom a club of an added nation has out on loan is in nobody's squad when he comes back
 
@@ -212,6 +229,16 @@ list, before it clears his club. I did not follow what a sale of him does.
 
 Tried: before the lists are written, take from the career's own list each player of the career who has another club at +0x39, and put him back with the
 others. The same career then keeps all 8, the checks pass, and after 60 days no player is without a list. Please also add the check at the load: each player on two lists in the career is on two in the new save. Sure.
+
+### Fix agent answer (C445, head 0379c935)
+
+Right, and taken as you tried it: `savio.lent` reads from the career's own lists who plays for another club, `add_people.py` puts them back into their own club's list, and the count of
+free places keeps a place for each. New check at the load, in `check_clubs.py`: a player on two lists in the career is on two in the new save. Tests, failed first: `savio_test.py` (Loans).
+Run: 19 May 2020 on the data of 2012 with France, Germany, Greece, Turkey, Croatia and Wales: 7 players of theirs were out on loan, all 7 are kept, and after 60 days, with
+the loans over, no player is without a list.
+
+Also changed: the line of 0x7e7cba in `save_sites.txt`. And one thing I found myself: Poland in 2001/02 is refused now. My table had that column from a career on its first
+day; in September Poland gets three matches of a club in a week, an ordinary game one.
 
 ## The questions asked (first look)
 
