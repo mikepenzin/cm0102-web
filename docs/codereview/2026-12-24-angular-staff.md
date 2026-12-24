@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Squad Hub's tab Staff as an Angular screen. The difference to claude/angular-scout 5cbf0eb8.
 
-**Verdict:** ready to merge at 1e595700, once the last groups of its CI are green: C346 is fixed (below). At 43ee4c77 and 29ea4c03 it was not yet.
+**Verdict:** ready to merge at 87d185fb, once the last groups of its CI are green: C346 and C348 are fixed (below). 1e595700, which I had called ready and which is in main, has C348.
 
 **Read:** the whole difference: hub-staff.ts, member.ts, more.ts, form-tabs.ts, colours.ts, the new fields; what leaves editor.js, side by side with what replaces it; hub.js, loader.js, index.html, playerwords.js; writeMore, writeManagerAttributes and writeManagerName in savedit.js, which did not change.
 
@@ -42,6 +42,25 @@ right now. The players' list and the form of step 8 start so.
 ### Reviewer verdict (24 December 2026): Fixed (a2cdbf22 for Clubs, 1e595700 for Staff)
 
 My runs of the finding again: in Clubs the second club keeps its 250, and in Staff every line on a laptop, a phone and a 320 px phone is main's. The kept place (C345) still holds in all three tabs, and the 109 edits give main's file again, byte for byte. scout-check 157, editor-check 126, npm test 1763: all ok. The merges lose nothing. CI: a2cdbf22 7 of 7 green; 1e595700 and 955cf0ed 4 green, 3 running when written.
+
+## C348: a value typed is lost when the next field is pressed straight away
+
+Found by the author with the player's form, after I had called 1e595700 ready. I had read this code and tried only edits with a pause between them. It is in main (2b1cba73) and on the preview, not on the live site.
+
+- Where: web/app/src/hub/more.ts at 1e595700: each group gives back all that it shows, with one value changed.
+- What goes wrong: a press on the next field ends the typing in the first and changes the second before the screen is drawn again. The group still shows the first one's old value, and writes it back over the new one.
+- Run, on a phone with taps and on a laptop with a quick click: wage 12345 typed for a scout, then "Transfer listed by club": the wage is 500 again, the tick stays, and the page says that he was changed. The same with the release fee and the squad number. Before Angular both were kept.
+- Severity: P2. A tap on a phone is enough, and a value the player gave is silently not in the save. What was there before stays; nothing else is damaged.
+- Clubs has not got it: it writes only the field that changed.
+
+### Reviewer verdict (24 December 2026): Fixed (affefa49, in 87d185fb)
+
+A group now tells its change, and the form makes it in what the save holds at that moment. Read, and run:
+
+- The three pairs above, on a phone and a laptop: both values are kept.
+- Every field of a form changed in one go, with no drawing between: two scouts with five tabs each (107 fields each) and two clubs (44 fields): none wrong.
+- The rest again: the 109 edits give main's file from before Angular byte for byte, Staff's lines on three sizes are the same, C346 stays fixed; scout-check 157, tabs-check 42, npm test 1763, all ok.
+- The merges (the Scout's 9439e472 with main 3bb419eb) lose nothing: `moreTabs` of hub-tabs-phone is there. Main 776a0773 merges in without a conflict. CI: 9439e472 6 groups green and 1 running, 87d185fb 4 and 3 when written.
 
 ## What can a player no longer see or do after it?
 
