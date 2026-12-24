@@ -45,7 +45,19 @@ void table_gd_end(void) {}
 /* The two tabs: the draw flag that each one's original sees. */
 static uint32_t seen;
 void o_00492980(void) { seen = rd32(g_mem, rd32(g_mem, cpu.esp + 4u) + 0x45u); }
-void o_004947a0(void) { o_00492980(); }
+static uint32_t rows;
+void f_0048d500(void);
+/* The schedule tab asks for its list as at 0x4948d4; here the competition has none (NULL, and the count of 0x48d556). */
+void o_0048d500(void) { wr32(g_mem, rd32(g_mem, cpu.esp + 4u), 1000), cpu.eax = 0; }
+void season_cup_engine_listing(int now) { (void)now; }
+static void list(void)
+{
+    Cpu saved = cpu;
+    cpu.esp -= 0x20, wr32(g_mem, cpu.esp + 4u, SLOTS + 0x40u);
+    f_0048d500();
+    rows = rd32(g_mem, SLOTS + 0x40u), cpu = saved;
+}
+void o_004947a0(void) { o_00492980(), list(); }
 void f_00492980(void);
 void f_004947a0(void);
 
@@ -69,6 +81,9 @@ int main(void)
     tabs("a cup with groups (ItaCup)", 0x96c318u, 0x63ec50u, 0, 0, 1);
     tabs("a cup (EngFaCup)", 0x969b28u, 0x56f320u, SLOTS, 1, 1);
     tabs("Friendly", 0x96ae7cu, 0x48c6a0u, SLOTS, 0, 0);
+    if (rows != 0) fails++, printf("FAIL no list: the tab reads %u rows, not 0\n", rows);
+    list();
+    if (rows != 1000) fails++, printf("FAIL no list: the scout duty's count is %u, not the original's 1000\n", rows);
     printf(fails ? "competition_tabs: %d failed\n" : "competition_tabs: ok\n", fails);
     return fails != 0;
 }

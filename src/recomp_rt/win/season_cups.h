@@ -273,6 +273,7 @@ const char *season_cup_phases_name(int id);
 /* After create_schedule of ItaCup or HolCup (season_kind_cups.c; the table in cpu.eax): in the engine's knockout
  * season a read of the dates (Comp::build_match_date_list 0x48d500) gets the knockout's rounds for stage 0 and no
  * group match day for stage -1. */
+void season_cup_engine_listing(int now);      /* 1 while Comp::build_match_date_list 0x48d500 runs, 0 after it (F162) */
 void season_cup_engine_schedule(uint32_t self, uint32_t stage, uint32_t count_ptr, uint32_t first_ptr,
                                 uint32_t out_ptr);
 /* 0.7.4 slice 23, the phases of the engine (season_cup_phases.c), for the Cup classes' hooks of season_cup_groups.c:
