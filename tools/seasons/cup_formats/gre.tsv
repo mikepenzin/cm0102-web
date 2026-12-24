@@ -20,5 +20,5 @@ gre_cup	2021	9	E E E E E L L L E	78 1 26 -5 10 4 0 0 0	-	The Greek Cup now has 1
 gre_cup	2022	9	E E E E E L L L E	10 27 16 16 16 0 0 0 0	-	The Greek Cup now has 85 clubs.
 gre_cup	2023	9	E E E E E L L L E	40 2 17 6 6 8 0 0 0	-	The Greek Cup now has 79 clubs.
 gre_cup	2024	8	E E E E L L L E	20 46 0 10 4 0 0 0	-	The Greek Cup now has four single-match rounds before the round of 16.
-gre_cup	2025	6	P G P P L E	22 9 8 4 0 0	g=4 m=1 p=3	The Greek Cup now has a league phase: four groups of five after a qualifying round. The group winners go to the quarter-finals, the next two play-offs.
-gre_cup	2026	7	P P G P P L E	2 21 5 8 4 0 0	g=4 m=1 p=3	The Greek Cup now has two qualifying rounds and a league phase of 16 clubs. The European clubs enter at the league phase.
+gre_cup	2025	6	P G P P L E	22 9 8 4 0 0	g=1 m=1 p=12 league=4 pots=5 one=1 | g=4 m=1 p=3	The Greek Cup now has a league phase: one table of 20 clubs with four matches each. The top four go to the quarter-finals, the next eight to play-offs.
+gre_cup	2026	7	P P G P P L E	2 21 5 8 4 0 0	g=1 m=1 p=12 league=4 pots=4 one=2 | g=4 m=1 p=3	The Greek Cup now has two qualifying rounds and a league phase of 16 clubs. The European clubs enter at the league phase.

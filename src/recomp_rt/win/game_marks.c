@@ -23,6 +23,7 @@ static uint32_t marks;
 int game_mark(uint32_t mark) { return (marks & mark) != 0; }
 void game_marks_reset(void) { marks = 0; }
 void game_marks_new_game(int changing_rules) { marks = changing_rules ? GAME_MARK_SCO_PYRAMID : 0; }
+void game_marks_add(uint32_t mark) { marks |= mark; }
 void game_marks_drop(uint32_t mark) { marks &= ~mark; }
 int game_marks_part_needed(void) { return marks != 0; }
 

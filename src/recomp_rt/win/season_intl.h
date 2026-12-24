@@ -270,10 +270,26 @@ typedef struct {
 extern const SeasonIntlRename season_intl_renames[];
 extern const int season_intl_rename_count;
 
+/* The name that a rename gives in another language of the game (2 to 10, game.cfg +8), or NULL when the nation keeps its
+ * name there. adjective: NULL when it stays. short_name: NULL when it is the long one; the tables show it, in some 200 of
+ * 800 pixels, and leave out the words that do not fit. */
+typedef struct {
+    const char *name, *adjective;
+    int gender;
+    const char *short_name;
+} SeasonIntlLocalName;
+const SeasonIntlLocalName *season_intl_local_name(const char *english, int language);
+/* The word for the people of the new country in place of one of the program's for the old country, or NULL. */
+const char *season_intl_local_word(const char *old, int language);
+
 /* 1 when the game renamed a nation from old to now: old is an earlier name of now in a chain of the rename table
  * (Turkey for T\xfcrkiye), without case, and no nation record holds old any more. A database that holds Serbia
  * beside its dead record Yugoslavia gives 0 for Yugoslavia: that nation was never renamed. */
 int season_intl_renamed_from(const char *old, const char *now);
+
+/* The first old name of a renamed nation (Yugoslavia for Serbia), or NULL for a nation with none, or when a record holds
+ * that old name. */
+const char *season_intl_first_name(const char *now);
 
 /* 1 when the data holds a later name of the chain of rename row i (Serbia for Yugoslavia), by held(name, ctx),
  * which compares names without case (the databases from 2019 write "eSwatini"). The record of the old name is

@@ -239,6 +239,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     const taken = new Set(dataSets().map((x) => x.toLowerCase()));
     if (dataSetNameProblem(n, taken)) { say(() => dataSetNameProblem(n, taken), true); return; }
     say(() => t('Copying the game\'s database…'));
+    const was = hub.opening;
     await later();
     try {
       const files = gameFiles();
@@ -249,6 +250,8 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       sync();
       log(`page: data set ${n} made from the game's data`);
       onSetChange(n, 'made');
+      // The player opened another file meanwhile: it stays, with what they changed in it.
+      if (hub.opening !== was) { say(() => t('{name} is ready: open it from the start of Squad Hub.', { name: n })); return; }
       await openSet(n);
       say(() => t('{name} is ready. Change players or add new ones, then save it.', { name: n }));
     } catch (e) {

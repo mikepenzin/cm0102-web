@@ -230,16 +230,16 @@ try {
     const signIn = await after.locator('[data-early-signin]').count().catch(() => 0);
     const locks = Object.fromEntries(await q.evaluate(() => window.__optionLocks));
     const all = 'off,on,knocks_20,every_knock';
-    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens a text that says
+    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens (info.js) a text that says
     // what each level pauses for and what a knock's strength of 20 is.
     const names = await sel.locator('option').evaluateAll((o) => o.map((x) => x.textContent)).catch(() => []);
     const tag = q.locator('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
     const tagThere = await tag.count();
     let infoText = '', infoShut = null;
     if (tagThere) {
-      infoShut = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').isHidden();
+      infoShut = !(await q.locator('#info-bubble').isVisible());
       await tag.click();
-      infoText = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').innerText().catch(() => '');
+      infoText = await q.locator('#info-bubble').innerText({ timeout: 3000 }).catch(() => '');
     }
     // No number a player must decode (the owner: the threshold stays inside the code); how often each level pauses.
     const infoOk = tagThere === 1 && infoShut === true && ["Game's own warnings", 'Bigger knocks', 'Every knock', 'About two or three times a match']
@@ -383,10 +383,10 @@ try {
     await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
     let serverUp = true;
     await inside.route('**/api/account/options', (r) => {
-      const c = JSON.parse(r.request().postData()).changes;
+      const { changes: c, fill = {} } = JSON.parse(r.request().postData());
       posted.push(c);
       if (!serverUp) { r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); return; }
-      kept = { ...kept, ...c };
+      kept = { ...fill, ...kept, ...c };
       r.fulfill({ contentType: 'application/json', body: JSON.stringify({ options: kept }) });
     });
     const w = await inside.newPage();
@@ -410,6 +410,19 @@ try {
     await w.click('#account-close');
     check('signed in: the pause level goes to the account', JSON.stringify(posted.at(-1)) === JSON.stringify({ pause_minor_injury: 'every_knock' })
       && kept.pause_minor_injury === 'every_knock', `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
+    // Another device turned Goal difference on since; this game's file still says off. A change of another option here, in the game's box
+    // (the page sees the whole file), sends that one alone.
+    const boxLine = (from, to) => w.evaluate(([a, b]) => { const { FS } = window.Module, f = '/user/settings.txt'; const t = String(FS.readFile(f, { encoding: 'utf8' }));
+      FS.writeFile(f, a && t.includes(a) ? t.replace(a, b) : `${t}${b}`); FS.utime(f, new Date(), new Date()); }, [from, to]);
+    await boxLine('', 'goal_difference = off\nassist_icons = off\n');
+    await w.waitForTimeout(2600);
+    kept = { ...kept, goal_difference: 'on' };
+    await w.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+    await w.waitForTimeout(600);
+    await boxLine('assist_icons = off', 'assist_icons = on');
+    await w.waitForTimeout(2800);
+    check('another device\'s newer Goal difference stays when this one changes another option in the game\'s box', JSON.stringify(posted.at(-1)) === '{"assist_icons":"on"}'
+      && kept.goal_difference === 'on', `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
     // The server does not answer: the change waits in this account's queue; the reload starts with it and sends it again.
     serverUp = false;
     await w.click('#settings-open');
@@ -424,10 +437,135 @@ try {
     await startIn(w);
     await w.waitForTimeout(500);
     check('the reload starts the game with it', await w.evaluate(() => /^faster_days = off$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
+    check('and with the Goal difference of the other device', await w.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
     check('and with the account\'s pause level', await w.evaluate(() => /^pause_minor_injury = every_knock$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
     check('and sends it to the account again, which takes it now', posted.length > sentBefore && kept.faster_days === 'off'
       && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
     await inside.close();
+  }
+  // The options that were in the game's own box alone (a player looked for the goal difference, 24 December 2026), the search over
+  // Options and Patches, and what Auto Save's own file is: on a computer and on a phone.
+  for (const [what, options] of [['a computer', { viewport: { width: 1200, height: 820 } }], ['a phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+    const c = await browser.newContext(options);
+    const q = await c.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    const start = async () => {
+      await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+      await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+      await q.waitForTimeout(600);
+    };
+    await q.goto(site.BASE);
+    await start();
+    // The engine's settings.txt, as the game's own box writes it: the line of an option changes.
+    const box = (name, value) => q.evaluate(([n, v]) => { const { FS } = window.Module; let t = ''; try { t = String(FS.readFile('/user/settings.txt', { encoding: 'utf8' })); } catch { /* none */ }
+      t = new RegExp(`^${n} =`, 'm').test(t) ? t.replace(new RegExp(`^${n} =.*$`, 'm'), `${n} = ${v}`) : `${t}${n} = ${v}\n`;
+      window.__options[n] = v; FS.writeFile('/user/settings.txt', t); FS.utime('/user/settings.txt', new Date(), new Date()); }, [name, value]);
+    const kept = () => q.evaluate(() => JSON.parse(localStorage.getItem('cm0102-game-options') ?? '{}'));
+    const gd = '#settings-game select[data-option="goal_difference"]';
+    const open = async () => { await q.evaluate(() => document.getElementById('settings-open').click()); await q.waitForSelector('#settings-game select'); };
+    const shut = () => q.evaluate(() => document.getElementById('account-close').click());
+    await open();
+    const text = (await q.textContent('#settings-game')).replace(/\s+/g, ' ');
+    check(`${what}: Settings has what the game's box alone had, with no early access`, ['Side bar text', 'Rating colours', 'Card icons', 'Assist icons', 'Goal difference', 'Star players', 'Position colours', 'Key attributes',
+      'Clean sheets', 'Last scout rating', 'Plan with injured', 'Hide unavailable', 'Squad columns'].every((l) => text.includes(l)) && await q.locator('#settings-game .early-badge, #settings-game .early-locked').count() === 0, text.slice(0, 400));
+    await shut();
+    await box('goal_difference', 'on');
+    await q.waitForTimeout(2600);
+    await open();
+    check(`${what}: Goal difference turned on in the game's box shows in Settings, and is kept`, await q.inputValue(gd) === 'on' && (await kept()).goal_difference === 'on', JSON.stringify(await kept()));
+    await q.selectOption(gd, 'off');
+    await q.waitForTimeout(200);
+    check(`${what}: turned off in Settings, it goes to the engine and is kept`, JSON.stringify(await q.evaluate(() => window.__optionCalls.at(-1))) === '["goal_difference","off"]' && (await kept()).goal_difference === 'off');
+    await q.selectOption(gd, 'on');
+    // The search: one field over both tabs.
+    const labels = () => q.$$eval('#settings-game .lang-row > label, #settings-game .lang-row > span:first-child', (l) => l.map((x) => x.textContent));
+    const wide = () => q.evaluate(() => { const d = document.querySelector('#account'), b = d.querySelector('.dlg-body'); return d.scrollWidth > d.clientWidth + 1 || b.scrollWidth > b.clientWidth + 1; });
+    await q.click('#settings-tab-patches');
+    await q.fill('#settings-find', 'league table');
+    check(`${what}: "league table" finds Goal difference, from the Patches tab too`, (await labels()).join() === 'Goal difference' && await q.isHidden('#help-lang') && !(await wide()), (await labels()).join());
+    if (SHOTS) await shot(q, `find-${what.replace(/\W/g, '-')}`);
+    await q.fill('#settings-find', 'attributes');
+    const both = await labels();
+    check(`${what}: a word finds the rows of Options and of Patches`, both.includes('Key attributes') && both.includes('Attributes above 20'), both.join());
+    await q.fill('#settings-find', 'langu');
+    check(`${what}: the page's own settings are found as well`, await q.isVisible('#help-lang') && (await labels()).length === 0, await q.textContent('#settings-game'));
+    await q.fill('#settings-find', 'zzz');
+    check(`${what}: nothing found says so`, /No option found/.test(await q.textContent('#settings-game')));
+    await q.focus('#settings-find');
+    await q.keyboard.press('Escape');
+    check(`${what}: Escape empties the search and goes back to the tab, with Settings open`, await q.inputValue('#settings-find') === '' && await q.locator('#account[open]').count() === 1
+      && await q.isVisible('#settings-patches select[data-option="auto_save_own_file"]'));
+    // C364: a space is no word: the rows stay, with it and after it is deleted.
+    const rows = () => q.locator('#settings-game select[data-option], #settings-patches select[data-option]').count(), all = [await rows()];
+    await q.focus('#settings-find');
+    await q.keyboard.press('Space');
+    all.push(await rows());
+    await q.keyboard.press('Backspace');
+    all.push(await rows());
+    check(`${what}: a space in the search, and its deletion, leave every option where it is`, all[0] > 20 && all[1] === all[0] && all[2] === all[0], all.join(' '));
+    // Auto Save's own file: the note, the info tag, and the game's Auto Save off (game.cfg: bit 0x2000 of the word at 4).
+    const cfg = (on) => q.evaluate((o) => { const b = new Uint8Array(1024); b[5] = 0x52 & ~0x20 | (o ? 0x20 : 0); window.Module.FS.writeFile('/user/game.cfg', b); }, on);
+    const own = '#settings-patches select[data-option="auto_save_own_file"]', warn = () => q.locator('#auto-save-off').count();
+    await cfg(false);
+    const before = await warn();
+    await q.selectOption(own, 'on');
+    check(`${what}: on while the game's Auto Save is off: the row says so`, before === 0 && await warn() === 1 && /The game's Auto Save is off/.test(await q.textContent('#auto-save-off')));
+    await q.click('button[data-info="auto_save_own_file"]');
+    const info = (await q.locator('#info-bubble').innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ');
+    check(`${what}: the info tag says what Auto Save is, off, on, and where the file stays`, ['It does nothing until you choose how often', 'Off: Auto Save saves over your own save', '"<name> (auto)"', 'does not go to your account'].every((x) => info.includes(x)) && !(await wide()), info);
+    if (SHOTS) { await q.locator(own).scrollIntoViewIfNeeded(); await shot(q, `auto-save-info-${what.replace(/\W/g, '-')}`); }
+    // The same bubble at a row that the search found, in one box for both tabs; it closes when the search draws again, also with the row still
+    // there and when nothing is found, and Escape closes it before the search and Settings.
+    const bubble = () => q.locator('#info-bubble').isVisible(), tagged = '#settings-game button[data-info="auto_save_own_file"]';
+    const away = () => q.mouse.move(2, 2);          // a mouse left where the new row's ⓘ comes opens it again, as it should
+    await away();
+    await q.fill('#settings-find', 'auto save');
+    check(`${what}: the search draws again: the open bubble closes`, !(await bubble()));
+    for (const [then, why] of [['auto save keeps', 'the row still found'], ['zzz', 'nothing found']]) {
+      await q.fill('#settings-find', 'auto save');
+      await q.click(tagged);
+      const opened = await bubble() && /On is the safer choice/.test(await q.innerText('#info-bubble')) && await q.locator('#auto-save-off').isVisible();
+      await away();
+      await q.evaluate((v) => { const f = document.querySelector('#settings-find'); f.value = v; f.dispatchEvent(new Event('input')); }, then);      // no press outside, which closes it too
+      check(`${what}: a found row has the bubble and its line; it closes with the next search (${why})`, opened && !(await bubble()));
+    }
+    await q.fill('#settings-find', 'auto save');
+    await q.click(tagged);
+    await q.keyboard.press('Escape');
+    const first = [await bubble(), await q.inputValue('#settings-find'), await q.locator('#account[open]').count()];
+    await q.focus('#settings-find');
+    await q.keyboard.press('Escape');
+    check(`${what}: Escape closes the bubble, then empties the search, with Settings open`, JSON.stringify(first) === '[false,"auto save",1]' && await q.inputValue('#settings-find') === '' && await q.locator('#account[open]').count() === 1, JSON.stringify(first));
+    // The same with the bubble opened by a mouse over the ⓘ while the search has the focus.
+    await q.fill('#settings-find', 'auto save');
+    await q.hover(tagged);
+    const over = [await bubble()];
+    await q.keyboard.press('Escape');
+    over.push(await bubble(), await q.inputValue('#settings-find'));
+    await q.keyboard.press('Escape');
+    over.push(await q.inputValue('#settings-find'), await q.locator('#account[open]').count());
+    check(`${what}: Escape in the search closes a bubble under the mouse first, then empties the search`, JSON.stringify(over) === '[true,false,"auto save","",1]', JSON.stringify(over));
+    await away();
+    await cfg(true);
+    await q.click('#settings-tab-options');
+    await q.click('#settings-tab-patches');
+    check(`${what}: with the game's Auto Save on, no such line`, await warn() === 0);
+    await shut();
+    // The next start in this browser.
+    await q.reload();
+    await start();
+    check(`${what}: the next start has Goal difference on (settings.txt)`, await q.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt', { encoding: 'utf8' })))));
+    // C519: the server does not answer at the start: the file counts, and nothing of it is taken for a signed-out player's.
+    await q.evaluate(() => localStorage.removeItem('cm0102-game-options'));
+    await q.addInitScript(() => { window.__seedSettings = 'goal_difference = on\n'; });
+    await q.route('**/api/me', (r) => r.abort());
+    await q.reload();
+    await start();
+    check(`${what}: a start with no answer of the server keeps the file's Goal difference and copies nothing into the browser`, await q.evaluate(() => /^goal_difference = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt', { encoding: 'utf8' }))))
+      && await q.evaluate(() => localStorage.getItem('cm0102-game-options')) === null, String(await q.evaluate(() => localStorage.getItem('cm0102-game-options'))));
+    await c.close();
   }
   // The Auto Save's own file (option auto_save_own_file) in Saved games: which of the two is newer, and when, on a phone.
   {
