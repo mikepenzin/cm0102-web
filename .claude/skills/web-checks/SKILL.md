@@ -31,6 +31,7 @@ lines and the last line ("… check: all ok").
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
 | notkept-check.mjs | ~2 min | notkept.js, midsave.js, the storing of the saves in loader.js (sync, storeEverything, leaveStored, the watcher), the start with site data blocked |
+| end-check.mjs | ~1 min | how the page tells the end of the game, a refused save and a stop (loader.js fail, onExit, onAbort, callMain; endtext.js), on JSPI and Asyncify; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
 | lastclose-check.mjs | ~30 s | lastvisit.js: which ends of a visit the next one calls a sudden stop (tab or whole browser killed, hidden, frozen, closed) |
 | whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |
