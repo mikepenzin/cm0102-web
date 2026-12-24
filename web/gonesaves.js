@@ -86,4 +86,6 @@ export function goneHtml({ gone, here, cloud, plays, t, esc }) {
 // Chromium (Chrome, Edge) gives its promise by how the site is used, and never asks: an installed site always has it, a
 // bookmarked one unless five bookmarked sites are used more. On an iPhone or iPad every browser is WebKit.
 export const decidesByUse = (ua = globalThis.navigator?.userAgent ?? '') => /Chrome\//.test(ua);
+// Safari, and every browser of an iPhone or iPad: it deletes a site's storage after 7 days without a visit.
+export const isWebKit = (ua = globalThis.navigator?.userAgent ?? '') => /AppleWebKit\//.test(ua) && !/Chrome\//.test(ua);
 export const keepTip = (t) => t("Install this site as an app, and your browser won't delete its saves when the disk runs low. A bookmark makes it less likely.");

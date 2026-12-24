@@ -65,7 +65,7 @@ const scenes = [
     check('on a phone the browser tip has Install the game with the badge, and its text as before', /You're in the browser\. Have CM01\/02 on your Home Screen\?/.test(await text(p, '#browser-tip'))
       && (await text(p, '#browser-tip-install')) === 'Install the game Early access', await text(p, '#browser-tip'));
     await p.locator('#saves-open').click();
-    check('Saved games: the link Install the game under the 7 days\' warning, in Safari on an iPhone', /7 days without a visit/.test(await text(p, '#saves-risk')) && (await text(p, '#saves-install')) === 'Install the game Early access', await text(p, '#saves-install'));
+    check('Saved games: the link Install the game under the warning, in Safari on an iPhone, whose 7 days the info button names', /^The browser can delete/.test(await text(p, '#saves-risk')) && /7 days without a visit/.test(await text(p, '#saves-info .info-lines')) && (await text(p, '#saves-install')) === 'Install the game Early access', await text(p, '#saves-install'));
     await p.locator('#saves-install .install-go').click();
     await p.waitForSelector('#install .cm-app #install-steps');
     await p.locator('#install-close').click();

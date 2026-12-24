@@ -40,8 +40,9 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
+import { mountInfo } from './info.js';
 import { createKeeper, keepAsk, keptHtml, storageOpens, whyNot } from './notkept.js';
-import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, keepTip, storageNow } from './gonesaves.js';
+import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, isWebKit, keepTip, storageNow } from './gonesaves.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
@@ -705,6 +706,7 @@ function savesTabKeys(e) {
 }
 addEventListener('keydown', savesTabKeys, true);
 guardKeys();
+mountInfo();
 guardLeave(() => (running || storing || keeper.atRisk().length) && !leaving);
 const canvas = $('canvas');
 const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), canvas, chip: $('type-chip'), isTouch: TOUCH });
@@ -1871,18 +1873,18 @@ const inFullScreen = () => Boolean(document.fullscreenElement ?? document.webkit
 const storagePromise = keepAsk({ asks: isFirefox(), inFull: inFullScreen,
   onLeave: (f) => { document.addEventListener('fullscreenchange', function left() { if (inFullScreen()) return; document.removeEventListener('fullscreenchange', left); f(); }); },
   onAnswer: (kept) => { log(`page: browser storage ${kept}, answered later`); setStorageKept(kept);
-    if (kept === 'kept' && $('saves').open && !$('saves-keep').hidden) toast(t('Your browser now keeps these saves when the disk runs low.'));
+    if (kept === 'kept' && $('saves').open && decidesByUse()) toast(t('Your browser now keeps these saves when the disk runs low.'));
     drawStorageLine(); savesRedraw?.(); } });
 // A browser that said no may say yes later: asked again after each save (at most every 10 minutes), a sign-in and an install, and
 // when the player is back (the page bookmarked meanwhile). Never one that asks the player.
 const back = () => { if (!document.hidden) void storagePromise.again(60000); };
-// While Saved games shows how to get it (drawKeepTip), a bookmark or an install is seen at once.
-setInterval(() => { if (!document.hidden && $('saves').open && !$('saves-keep').hidden) void storagePromise.again(); }, 3000);
+// While Saved games is open, whose ⓘ says how to get it, a bookmark or an install is seen at once.
+setInterval(() => { if (!document.hidden && $('saves').open && decidesByUse()) void storagePromise.again(); }, 3000);
 document.addEventListener('visibilitychange', back);
 window.addEventListener('focus', back);
 window.addEventListener('appinstalled', () => { void storagePromise.again(); });
 account.onAccountChange((me) => { if (me?.user) void storagePromise.again(); });
-const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(false, t)}`; };
+const drawStorageLine = () => { $('help-storage').textContent = ` ${storageRefused ? t(NO_STORAGE.key) : storageWarning(t)}`; };
 
 // The saves this browser has kept, and the ones it has not (notkept.js; web/README.md, "Saves the browser does not
 // keep"): "Saved in this browser" only once the write went through, else the card with the download.
@@ -2794,7 +2796,7 @@ function runEngine(files, info) {
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
         whole: folderWhole, review, t, tn, onLanguage, where: () => notKeptLine() ?? noStorageLine(),
         none: () => (diskFull ? DISK_FULL : savesNote.gone().length ? DELETED : null),
-        tip: (saves) => (decidesByUse() && !storageRefused && !storagePromise.kept() && saves.some((f) => !cloud || cloud.stopped || cloud.status(f.name, f) !== 'cloud') ? keepTip(t) : null),
+        browser: () => ({ safari: isWebKit(), refused: storageRefused, tip: decidesByUse() && !storageRefused && !storagePromise.kept() ? keepTip(t) : null }),
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open(), joining: () => account.waitForLegend() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.

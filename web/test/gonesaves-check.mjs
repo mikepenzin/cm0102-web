@@ -144,15 +144,14 @@ try {
     await start(p);
     await noted(p, [GAME]);
     await savesWindow(p);
-    const tip = p.locator('#saves-keep');
-    check('not promised: Saved games says how to keep the saves', await tip.isVisible() && /Install this site as an app, and your browser won't delete its saves/.test(await tip.innerText()), await tip.innerText().catch(() => ''));
-    await tip.scrollIntoViewIfNeeded();
+    await p.click('#saves-info .info-tag');
+    const said = () => p.innerText('#info-bubble'), first = await said();
+    check('not promised: the info button of Saved games says how to keep the saves', /Install this site as an app, and your browser won't delete its saves/.test(first), first);
     await shot(p, 'saves-tip');
-    const [all, line] = [await p.locator('#saves-all').boundingBox(), await tip.boundingBox()];
-    check('right under Download all', line.y >= all.y + all.height && line.y - all.y - all.height < 24, JSON.stringify([all, line]));
     await p.evaluate(() => { window.__promised = true; });
-    await tip.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
-    check('the page bookmarked or installed: seen by itself, the line goes', await tip.isHidden() && /agreed to keep/.test(await p.innerText('#saves-risk')));
+    await p.waitForFunction(() => /agreed to keep/.test(document.getElementById('info-bubble').textContent), null, { timeout: 8000 }).catch(() => {});
+    check('the page bookmarked or installed: seen by itself, in the open bubble too', /agreed to keep/.test(await said()) && !/Install this site/.test(await said())
+      && /browsing data/.test(await p.innerText('#saves-risk')), await said());
     await ctx.close();
   }
   // Firefox asks the player, and Safari has rules of its own: the line is not true there.
@@ -162,7 +161,9 @@ try {
     await start(p);
     await noted(p, [GAME]);
     await savesWindow(p);
-    check('Safari: no such line', await p.locator('#saves-list table').count() > 0 && await p.locator('#saves-keep').isHidden());
+    await p.click('#saves-info .info-tag');
+    const said = await p.innerText('#info-bubble');
+    check('Safari: its 7 days, and nothing of installing or a bookmark', /after 7 days without a visit/.test(said) && !/Install this site/.test(said), said);
     await ctx.close();
   }
 } catch (e) { check('the check ran to its end', false, e.stack); }

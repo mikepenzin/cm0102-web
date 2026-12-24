@@ -230,16 +230,16 @@ try {
     const signIn = await after.locator('[data-early-signin]').count().catch(() => 0);
     const locks = Object.fromEntries(await q.evaluate(() => window.__optionLocks));
     const all = 'off,on,knocks_20,every_knock';
-    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens a text that says
+    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens (info.js) a text that says
     // what each level pauses for and what a knock's strength of 20 is.
     const names = await sel.locator('option').evaluateAll((o) => o.map((x) => x.textContent)).catch(() => []);
     const tag = q.locator('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
     const tagThere = await tag.count();
     let infoText = '', infoShut = null;
     if (tagThere) {
-      infoShut = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').isHidden();
+      infoShut = !(await q.locator('#info-bubble').isVisible());
       await tag.click();
-      infoText = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').innerText().catch(() => '');
+      infoText = await q.locator('#info-bubble').innerText({ timeout: 3000 }).catch(() => '');
     }
     // No number a player must decode (the owner: the threshold stays inside the code); how often each level pauses.
     const infoOk = tagThere === 1 && infoShut === true && ["Game's own warnings", 'Bigger knocks', 'Every knock', 'About two or three times a match']

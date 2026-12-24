@@ -376,11 +376,11 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
       await save(p, 'First.sav');
       await p.waitForFunction(() => window.__asked > 0, null, { timeout: 20000 }).catch(() => {});
       check('Firefox: the first save asks, once the save is stored', await asked() === 1 && (await toasts(p)).includes(SAID), `${await asked()}`);
-      const risk = async () => { await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.getElementById('saves-open').click(); }); return p.textContent('#saves-risk'); };
+      const risk = async () => { await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.getElementById('saves-open').click(); }); return p.textContent('#saves-info .info-lines'); };
       const was = await risk();
       await p.evaluate(() => window.__answer(true));
-      await p.waitForFunction(() => /agreed to keep/.test(document.getElementById('saves-risk').textContent), null, { timeout: 5000 }).catch(() => {});
-      check('Firefox: the answer is in Saved games at once, and in Help', /^The browser can delete/.test(was) && /agreed to keep/.test(await p.textContent('#saves-risk')) && /agreed to keep/.test(await p.textContent('#help-storage')), was);
+      await p.waitForFunction(() => /agreed to keep/.test(document.querySelector('#saves-info .info-lines').textContent), null, { timeout: 5000 }).catch(() => {});
+      check('Firefox: the answer is in Saved games at once, and in Help', /The browser can delete/.test(was) && /agreed to keep/.test(await p.textContent('#saves-info .info-lines')) && /agreed to keep/.test(await p.textContent('#help-storage')), was);
       await save(p, 'Second.sav', 8);
       await p.waitForTimeout(6000);
       check('Firefox: a later save does not ask again', await asked() === 1, `${await asked()}`);

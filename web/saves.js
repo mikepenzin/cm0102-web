@@ -16,6 +16,7 @@ import { isAway } from './vault.js';
 import { pageRemoved, pageWrites } from './midsave.js';
 import { whyNot } from './notkept.js';
 import { plainName, plainSave } from './pcsave.js';
+import { infoRedrawn, infoTag } from './info.js';
 
 export const SAVE_DIR = '/user';
 const TEMP = 'temp_save_file.sav';
@@ -632,20 +633,54 @@ const STILL_KEPT = { key: 'What is kept from another device can still be brought
 const CLOUD = { cloud: { key: 'In the cloud' }, up: { key: 'Saving…' }, later: { key: 'Goes up soon' }, here: { key: 'Only here' },
   waiting: { key: 'Not yet' }, big: { key: 'Too large for the cloud' } };
 
-// What the browser may do to the saves on its own. kept: the answer of navigator.storage.persist (loader.js): 'kept'
+// What the browser may do to the saves on its own, for Help. kept: the answer of navigator.storage.persist (loader.js): 'kept'
 // when the browser agreed to keep the site's storage when the disk runs low. It still deletes it when the player
 // clears browsing data, when a private window closes, and Safari (iPhone, iPad, Mac) deletes a site's storage after 7
 // days without a visit, unless the page is on the home screen. t: the page's translation (i18n.js), else English.
 let storageKept = 'unknown';
 export function setStorageKept(kept) { storageKept = kept; }
-export function storageWarning(cloudOn, t = englishT) {
-  if (cloudOn) {
-    return textOf({ key: 'The browser can delete the saves here by itself, without asking: when the disk runs low, when browsing data is cleared, when a private window closes, and in Safari (iPhone, iPad, Mac) after 7 days without a visit, unless the page is on the home screen. The saves marked In the cloud then come back at the next start; download the others you want to keep.' }, t);
-  }
+export function storageWarning(t = englishT) {
   if (storageKept === 'kept') {
     return textOf({ key: 'This browser agreed to keep these saves when the disk runs low, but it still deletes them by itself, without asking, when browsing data is cleared, when a private window closes, and in Safari (iPhone, iPad, Mac) after 7 days without a visit, unless the page is on the home screen. Download the saves you want to keep, or use Cloud Saves.' }, t);
   }
   return textOf({ key: 'The browser can delete these saves by itself, without asking: when the disk runs low, when browsing data is cleared, when a private window closes, and in Safari (iPhone, iPad, Mac) after 7 days without a visit, unless the page is on the home screen. Download the saves you want to keep, or use Cloud Saves.' }, t);
+}
+
+// Saved games: one short line above the list (savesRisk), and the rest of it behind the ⓘ beside the title (savesInfo), each line only
+// when it is true for this player now. cloud: Cloud Saves are on; notInCloud: how many saves are not there; kept: the browser agreed (above);
+// safari: this is WebKit, with its 7 days; refused: nothing is stored here at all; tip: how to get the browser's promise
+// (gonesaves.js keepTip, in the player's language), or null; autos: files of the game's Auto Save, autosHere: none of them is in
+// the cloud; older: older copies.
+export function savesRisk({ cloud, notInCloud, kept, safari }) {
+  if (cloud) return notInCloud ? { key: 'The browser can delete the saves that are not marked In the cloud. Download the ones you want to keep.' } : null;
+  if (kept && !safari) return { key: 'Clearing your browsing data deletes these saves.' };
+  return { key: 'The browser can delete these saves by itself. Download the ones you want to keep.' };
+}
+export function savesInfo({ cloud, kept, safari, refused, tip, autos, autosHere, older }) {
+  return [
+    cloud ? { key: 'Your saves are in this browser and in your account\'s cloud. Saves, tactics and your own databases go to the cloud by themselves; older copies, training schedules, searches and printouts stay only in this browser.' }
+      : refused ? null : { key: 'Your saves are only in this browser, on this device.' },
+    kept ? { key: 'This browser agreed to keep these saves when the disk runs low. It still deletes them by itself, without asking, when browsing data is cleared and when a private window closes.' }
+      : { key: 'The browser can delete these saves by itself, without asking: when the disk runs low, when browsing data is cleared and when a private window closes.' },
+    safari ? { key: 'Safari (iPhone, iPad, Mac) also deletes them after 7 days without a visit, unless the page is on the home screen.' } : null,
+    cloud ? { key: 'The saves marked In the cloud come back at the next start.' } : null,
+    tip,
+    cloud ? { key: 'Download all makes one zip of everything here, to keep on your device.' }
+      : { key: 'Download all makes one zip of everything here, to keep on your device. Cloud Saves keep your saves on all your devices.' },
+    !autos ? null : autosHere ? { key: 'The game\'s Auto Save makes the files with (auto) in the name; your own save stays as you saved it. Those files stay only in this browser.' }
+      : { key: 'The game\'s Auto Save makes the files with (auto) in the name; your own save stays as you saved it.' },
+    older ? { key: 'Older copies are earlier versions of your saves, from the game\'s Save backups or from before a change in Squad Hub. You can remove them to free room.' } : null,
+  ].filter(Boolean);
+}
+// What a mark of the Cloud column means, where it does not say it itself, or null. auto: a file of the game's Auto Save, never sent.
+export function markInfo(mark, { auto = false } = {}) {
+  switch (mark) {
+    case 'here': return auto ? { key: 'The files of the game\'s Auto Save stay only in this browser.' }
+      : { key: 'This save was removed from the cloud. It goes there again after you save it in the game.' };
+    case 'waiting': return { key: 'This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.' };
+    case 'later': return { key: 'A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.' };
+    default: return null;
+  }
 }
 
 // Wires the panel of index.html to the engine's file system. sync() writes the user folder to IndexedDB now. cloud():
@@ -667,7 +702,7 @@ const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" s
 // a save with no finished season shows its button dimmed.
 // pc: Download for the PC game (pcsave.js), or null: { access() (loader.js featureAccess('plain-pc-download')),
 // signIn(), joining() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
-// in its place. where(): a line in place of "Your saves stay in this browser", while that is not so (loader.js), or null.
+// in its place. browser(): { safari, refused, tip } of savesInfo above. where(): a line in place of "Your saves stay in this browser", while that is not so (loader.js), or null.
 // Returns redraw(): the list again (a change of account).
 // What Delete's question says of the save's career: { state, n, seasons, waits } of diarybook.js keepWhole; null says nothing.
 export function careerGoes({ state, n, seasons } = {}) {
@@ -703,7 +738,7 @@ function askDelete(texts, offers) {
 
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
   review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, keepCareer = () => null,
-  where = () => null, whole = () => true, none = () => null, tip = () => null }) {
+  where = () => null, whole = () => true, none = () => null, browser = () => ({}) }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -748,13 +783,17 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     shown = listSaves(FS);
     const c = cloud();
     document.getElementById('saves-where').textContent = where() ?? tx(c ? { key: 'Your saves are in this browser and in the cloud.' } : { key: 'Your saves stay in this browser.' });
-    document.getElementById('saves-risk').textContent = storageWarning(Boolean(c), t);
+    drawRisk(c);
     const p = promo(), box = document.getElementById('saves-promo');
     box.hidden = !p;
     if (p) { box.firstChild.textContent = `${p} `; box.querySelector('button').onclick = openPromo; }
+    const markTag = (st, f) => {
+      const means = markInfo(st, { auto: madeByAuto(FS, f) && (c.stays?.(f) ?? true) });
+      return means ? infoTag(`mark ${f.name}`, tx({ key: 'What “{mark}” means', vars: { mark: tx(CLOUD[st]) } }), [tx(means)]) : '';
+    };
     const state = (f) => {
       const st = c.status(f.name, f);
-      return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }) + (c.replaced?.(f.name)?.length ? `. ${tx(STILL_KEPT)}` : ''))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
+      return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${markTag(st, f)}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }) + (c.replaced?.(f.name)?.length ? `. ${tx(STILL_KEPT)}` : ''))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
     };
     // A file of the game's Auto Save: what it is, and whether it is the newer one.
     const auto = (f) => {
@@ -809,9 +848,17 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     });
     if (c && c !== watched) { watched = c; c.onChange(() => { if (dialog.open) render(); }); }
     review?.check(shown.saves, dimReview);
-    const keep = document.getElementById('saves-keep'), how = shown.saves.length ? tip(shown.saves) : null;
-    keep.hidden = !how;
-    keep.textContent = how ?? '';
+    infoRedrawn();
+  }
+  // The line above the list and the ⓘ beside the title.
+  function drawRisk(c) {
+    const autos = shown.saves.filter((f) => madeByAuto(FS, f)), notInCloud = c ? shown.saves.filter((f) => c.status(f.name, f) !== 'cloud').length : 0;
+    const now = { cloud: Boolean(c), kept: storageKept === 'kept', older: shown.backups.length, autos: autos.length,
+      autosHere: !c || autos.every((f) => c.status(f.name, f) === 'here'), notInCloud, ...browser() };
+    const risk = savesRisk(now), line = document.getElementById('saves-risk');
+    line.textContent = risk ? tx(risk) : '';
+    line.hidden = !risk;
+    document.getElementById('saves-info').innerHTML = infoTag('saves', tx({ key: 'About your saved games' }), savesInfo(now).map((l) => (l.key ? tx(l) : l)));
   }
   // A save the Season review has just read: only its button changes (a redraw of the list would close an open ⋯ menu
   // and drop the keyboard's focus). The save is looked for in the list as it is now (it may have been drawn again).

@@ -17,6 +17,7 @@
 // game's own Options box, Rules tab. The engine offers it only when the page opens it (rt_web_rules_this_game, sent at
 // each applyLocks: a restarted engine starts locked); Options shows its row with the badge, or the locked line.
 import { openModal } from './modal.js';
+import { infoRedrawn, infoTag } from './info.js';
 import { onLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,8 +25,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // [option, label, note, choices, feature, open, info]: choices null is On / Off; feature: the option's own key in features.js
 // (every new option has one: it is Club Legends' first, as any new feature); open: for an option that gained choices,
-// how many of them stay open while the feature is locked (the rest show the locked line under them); info: lines an
-// info tag (ⓘ after the choice) opens under the row, in plain words. The labels and
+// how many of them stay open while the feature is locked (the rest show the locked line under them); info: the lines
+// of an ⓘ after the choice (info.js), in plain words. The labels and
 // notes as the game's box has them.
 const RULES_THIS_GAME = 'rules-this-game';
 // Read by the engine at its start alone: after a choice their own note stays.
@@ -230,13 +231,6 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
   }
   // Options (the game's, in its groups) and Patches (the options this site added, one list), both from the engine.
   const drawGame = () => { applyLocks(); drawRows(gameBox, false); drawRows(patchBox, true); };
-  // An info tag (the seventh field of GROUPS): a button after the choice that opens its lines under the row; open stays
-  // open over a redraw (a change, the language).
-  const infoOpen = new Set();
-  const infoTag = (id) => `<button type="button" class="info-tag" data-info="${id}" aria-controls="info-${id}" aria-expanded="${infoOpen.has(id)}"
-    aria-label="${esc(t('What each choice does'))}" title="${esc(t('What each choice does'))}">ⓘ</button>`;
-  const infoText = (id, lines) => `<div class="small info-text" id="info-${id}" data-info-text="${id}"${infoOpen.has(id) ? '' : ' hidden'}>${
-    lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`;
   function drawRows(box, patches) {
     const a = accessOf();
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
@@ -261,9 +255,10 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       const rule = group === t('Rules of a new game') || id === 'squad_size_limit';
       const hint = held.has(id) && !rule && !AT_START.has(id) ? t('Applies when the game next waits for you') : note;
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
-        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${info ? infoText(id, info) : ''}${part ? own.locked : ''}`;
+        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id, t('What each choice does'), info) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${part ? own.locked : ''}`;
     }).join('')}`).join('');
     if (!patches) box.insertAdjacentHTML('beforeend', rulesRow());
+    infoRedrawn();
     if (had) box.querySelector(`select[data-option="${had}"]`)?.focus();
   }
   // The rules of the game in play: where to change them, with the badge; the locked line in place of the words.
@@ -274,14 +269,6 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     return `<div data-feature="${RULES_THIS_GAME}">${head}<p class="small">${esc(t("Six rules can change for the game you play, in the game's Options box, Rules tab."))}</p></div>`;
   }
   for (const box of boxes) box.addEventListener('click', (e) => {                // the locked line (early.js)
-    const tag = e.target.closest('button.info-tag');
-    if (tag) {                                                                    // the info tag: open or shut its text
-      const id = tag.dataset.info, text = box.querySelector(`[data-info-text="${id}"]`);
-      if (infoOpen.has(id)) infoOpen.delete(id); else infoOpen.add(id);
-      if (text) text.hidden = !infoOpen.has(id);
-      tag.setAttribute('aria-expanded', String(infoOpen.has(id)));
-      return;
-    }
     if (e.target.closest('[data-early-signin]')) show('account');
     else if (e.target.closest('.early-join')) joining();
   });
