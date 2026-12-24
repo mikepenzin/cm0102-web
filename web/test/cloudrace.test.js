@@ -26,7 +26,7 @@ async function round(t, way, n, rename) {
   a.save(fakeSaveBytes(2), time + 1000);
   b.save(theirs, time + 60000);
   let i = 0, at = '', other = null;
-  // The one case that stays open: a store that does not move on a condition, two servers, and a version written between the
+  // The one case that stays open: a direct upload, a store that does not move on a condition, two servers, and a version written between the
   // one's look at the save and its copy over it. Told by what happened, not by the request at which B was started: how far A
   // goes meanwhile depends on how busy the computer is.
   const looked = {}, unseen = [];
@@ -55,9 +55,9 @@ async function round(t, way, n, rename) {
   await a.run();
   const kept = versions().some(([, v]) => v.equals(theirs));
   store.close();
-  return { reached, at, kept, log, open: rename !== 'yes' && unseen.some((v) => v.equals(theirs)) };
+  return { reached, at, kept, log, open: way === 'machines' && rename !== 'yes' && unseen.some((v) => v.equals(theirs)) };
 }
-for (const [way, rename] of [['direct', 'yes'], ['server', 'yes'], ['machines', 'yes'], ['machines', 'no'], ['machines', 'blind']])
+for (const [way, rename] of [['direct', 'yes'], ['server', 'yes'], ['machines', 'yes'], ['servers', 'yes'], ['servers', 'no'], ['machines', 'no'], ['machines', 'blind']])
   test(`another device's save is never lost, wherever its sync falls in this one's upload (${way}, rename: ${rename})`, async (t) => {
     const lost = [];
     let n = 1;
