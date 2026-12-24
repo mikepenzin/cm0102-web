@@ -17,7 +17,9 @@ const shots = process.argv[2];
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
 const site = await startDemoSite({ appDir, features: FEATURES.filter((f) => f.key === 'squad-planner') }), browser = await chromium.launch();
-const saves = { 'Turin.sav': [...await squadSave()], 'Two.sav': [...await squadSave({ second: true })] };
+// As base64: a list of 270,000 numbers for each page held node for seconds, and the other pages' waits ran out.
+const b64 = (b) => Buffer.from(b).toString('base64');
+const saves = { 'Turin.sav': b64(await squadSave()), 'Two.sav': b64(await squadSave({ second: true })) };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
 
 // /api/me: early: the day has not come; level: of the player signed in (null: signed out).
@@ -46,7 +48,7 @@ const visit = async (label, dev, who, fn, { file = 'Turin.sav', option = null, l
     await p.goto(`${site.BASE}/?lang=${lang}`);
     await toGame(p);
     await p.waitForSelector('#editor-open:not([hidden])', { state: 'attached' });
-    await p.evaluate((all) => { for (const [name, b] of Object.entries(all)) window.Module.FS.writeFile(`/user/${name}`, new Uint8Array(b)); }, saves);
+    await p.evaluate((all) => { for (const [name, b] of Object.entries(all)) window.Module.FS.writeFile(`/user/${name}`, Uint8Array.from(atob(b), (c) => c.charCodeAt(0))); }, saves);
     if (option) await p.evaluate(([k, v]) => window.Module.ccall('rt_web_option', 'number', ['string', 'string'], [k, v]), option);     // as Settings sets it
     await openSave(p, file);
     const account = async (next) => { now = next; await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true })); };
@@ -126,10 +128,15 @@ const opening = (dev, label) => visit(label, dev, me('legend', false), async (p)
     const look = () => {
       const now = el.querySelector('.player') ? 'positions' : el.querySelector('#planner-gaps') ? 'gaps' : el.querySelector('header') && el.querySelector('[role=status]') ? 'reading' : '';
       if (now && now !== steps.at(-1)) steps.push(now);
-      if (left--) requestAnimationFrame(look); else done({ steps, moved });
+    };
+    // What each picture shows: looked at after all the frame's own work (a ResizeObserver's first call), as the page may
+    // draw a step in a frame callback that comes after this one, and have the next step there before the next frame.
+    const frame = () => {
+      new ResizeObserver((_, o) => { o.disconnect(); look(); }).observe(document.body);
+      if (left--) requestAnimationFrame(frame); else done({ steps, moved });
     };
     document.getElementById('editor-tab-planner').click();
-    requestAnimationFrame(look);
+    requestAnimationFrame(frame);
   }));
   check(`${label}: the frame at once, then the gaps, then the positions`, steps.join() === 'reading,gaps,positions', steps);
   check(`${label}: nothing on screen moves`, moved.length === 0, moved);
