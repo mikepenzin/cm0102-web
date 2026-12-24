@@ -58,6 +58,8 @@ Taken, on `claude/add-leagues-page`.
 
 Careers played on for 1 to 7 seasons: 14 measured with yours, one fault (France, 18 October 2008), which the check refuses.
 
+**Fixed.** Second look in 2026-12-24-add-leagues-page.md.
+
 ## Small points (no answer needed)
 
 - England can be added in no month until the careers of Holland are measured; the old list had 2001 to 2025. Right by the rule, but the page should not open before.

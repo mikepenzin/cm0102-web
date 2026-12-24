@@ -75,3 +75,49 @@ Asked for: tell the three near databases apart before the work, for example by n
 
 Fixed on a later head than the one you read: `dataSetAgainst` compares the names of the career's own clubs. A career of the original's data has none under another name, also ten seasons on; the databases of October
 2003 and September 2005 have 4 and 25. More than one is refused at once, with the page's sentence. Tested in `web/test/addleagues.test.js` ("why nothing can be added ...").
+
+# Second look: the whole page, `0bb5b806`
+
+- **Verdict: the work itself is right and safe, and ready for the preview. C530 needs an answer before players get it: nobody who plays in another language than English can use it, and the reason it gives them is wrong.**
+
+## C530 (medium): a career in one of the nine other languages is refused as "started with another database"
+
+`web/addleagues.js`, `dataSetAgainst` and `nationsOf`; `web/leaguesadd.js`, `careerIn` and `addTo`. They read club and country names from the save, and a save made in another language holds the names of that language. An own career of 2001 (31 October, England), saved in each language and given to the page's `careerIn`:
+
+| Language | The page says | Countries offered |
+|---|---|---|
+| English | nothing against it | 13 |
+| German | "This career was started with another database …" | 3 |
+| Danish | the same | 3 |
+| Spanish | the same | 2 |
+
+Certain. Nothing is damaged, but the sentence is false, and the site has ten languages.
+
+**The work can already do it.** I loaded the German career in English, saved it, and added Germany and Wales by the page's own way: every check passed. Loaded in German again, the new save has "Deutschland" and the German club names. Each save holds `eng.lng` with the English names, by row, so the look at the save could take the names from there; the first run of the engine writes the career in English anyway. Until then the page should at least say the true reason and the way round (choose English in the game, save, add, change back).
+
+## The answers
+
+- **C458: Fixed.** The full check runs on every new save in the browser, Scotland is closed until October 2005, and a career with another database is refused at once.
+- **C459: Fixed.** "fault" as a word.
+- **C460: Fixed.** `noRoom`, `seat`, `unseated` and `squads` read; the Maximum career below, refused before, passes.
+- **C461: Fixed.** Every run names Minimum, the Worker's folder has no `game.cfg`, changing rules come from the career, the language is English. France passes with Normal and Maximum.
+- **C462: Fixed.** My two careers with the database of September 2005 are refused at once, with the right sentence. For careers in other languages see C530.
+
+## Small points (no answer needed)
+
+- The names of the countries on the page are English in every language ("Germany" on the German page).
+- Main's engine has changed since the months were measured. The runs below used the engine of this head.
+
+## Run (the page's own `careerIn` and `addTo`, the native engine of `0bb5b806` for the three runs)
+
+| Career (England) | Added | Result |
+|---|---|---|
+| 2005, Maximum, 22 August 2005 | 13 countries; then Australia and France | every check passes |
+| 2005, Normal, 1 September 2005 | the same two lots | every check passes |
+| 2005, Maximum, 22 November 2005 | 13 countries | every check passes |
+| 2001, 31 October 2001 | Germany and Scotland; Italy, Spain and Portugal | every check passes |
+| **The new save of that, a second time** | 10 more; then Australia | every check passes |
+
+The unit tests for the page (62) and the Python tools (74) pass. The author's browser check was read, not run; CI is green on this head. One new save (the 13 countries of November 2005) is being played on, past the season change; on 5 February 2006, 76 days on, it runs without a box. Not run: Safari and phones (not offered there), careers past their first season (the author measured fourteen).
+
+What a player can no longer see or do: nothing. The old save is only read.

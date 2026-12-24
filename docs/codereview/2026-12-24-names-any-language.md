@@ -61,3 +61,7 @@ One commit, `7193b498..d6947eb5`: the short name of Serbia and Montenegro has "&
 
 Run: German and Portuguese, 2003 start, 75 days, no box; `season_nation_names` passes. On screen the lists say "Sérvia & Montenegro", the squad's title "Sérvia e Montenegro", the buttons below a match "Serbien & Montenegro Statistiken", nothing cut there.
 **C464 stays open, low:** the header of a match still cuts it. Portuguese shows "Sérvia & Monteneg" with the score over the end, as English does. German, Danish and Swedish have one letter more, so the last word goes: "Serbien &". There a short name of at most 19 letters stays whole or nearly so ("Serbien & Monteneg.", or "Serbien/Montenegro", 18). The test allows 20.
+
+## Second look at C463 to C466
+
+C463 and C466: **Fixed.** C464 and C465: **open, low**, on a branch of their own. The runs are in 2026-12-24-competitions-any-language.md.
