@@ -69,12 +69,13 @@ test('the preview is the Club Legends\' for good: no day, never in early(), and 
   const f = FEATURES.find((x) => x.key === 'preview');
   assert.equal(f?.legends, true);
   const objects = new Map();
-  const s3 = { getBuffer: async (k) => objects.get(k) ?? null, put: async (k, b) => { objects.set(k, b); } };
-  const early = createEarly({ s3, features: [{ key: 'scout2', name: 'Scout 2' }, f] });
+  const s3 = { getWithEtag: async (k) => (objects.has(k) ? { body: objects.get(k), etag: 'e' } : null), put: async (k, b) => { objects.set(k, b); return true; } };
+  const early = createEarly({ s3, features: [{ key: 'scout2', name: 'Scout 2' }, f], before: ['scout2', 'preview'] });
   assert.deepEqual(Object.keys(await early.early()), ['scout2']);
   assert.equal(JSON.parse(objects.get('early/features.json')).preview, undefined, 'no day written for it');
   await assert.rejects(early.set('preview', '2027-01-01'), /for good/);
   await assert.rejects(early.set('preview', null), /for good/);
+  await assert.rejects(early.change([{ key: 'preview', legends: '2026-12-01', everyone: '2027-01-01' }]), /for good/);
   assert.equal(legendState({ early: { legend: true } }), 'early');
   assert.equal(legendState({ early: { legend: false } }), 'locked');
   assert.equal(legendState(null), 'locked');

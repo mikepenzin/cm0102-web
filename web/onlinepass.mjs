@@ -73,14 +73,16 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-// userOf(req): the signed-in account { sub } or null (or a promise of it: cloud.mjs liveUserOf); levelOf(user): its level; early: early.mjs's store (or null).
-export function createOnlinePass({ secret, userOf, levelOf, early = null, now = () => Date.now() }) {
+// userOf(req): the signed-in account { sub } or null (or a promise of it: cloud.mjs liveUserOf); levelOf(user): its level; isAdmin(user); early: early.mjs's store (or null).
+export function createOnlinePass({ secret, userOf, levelOf, isAdmin = () => false, early = null, now = () => Date.now() }) {
   // A feature's day; no day (not in features.js yet, or the store did not answer) counts as early.
   async function stillEarly(key) {
     let day = null;
     try { day = (await early?.dates())?.[key] ?? null; } catch { day = null; }
     return !day || isEarly(day, now());
   }
+  // Not released (early.mjs): an admin's only.
+  async function closed(key, user) { return !isAdmin(user) && Boolean((await early?.hidden?.())?.includes(key)); }
   async function minLevel() { return (await stillEarly(FEATURE)) ? 'legend' : 'squad'; }
   return {
     on: Boolean(secret),
@@ -93,13 +95,14 @@ export function createOnlinePass({ secret, userOf, levelOf, early = null, now = 
       if (!secret) { send(res, 503, { error: 'online play is not set up on this server' }); return true; }
       const user = await userOf(req);               // cloud.mjs liveUserOf is async
       if (!user) { send(res, 401, { error: 'sign in to host a network game' }); return true; }
+      if (await closed(FEATURE, user)) { send(res, 403, { error: 'online play is not set up on this server' }); return true; }
       const need = await minLevel(), level = await levelOf(user);
       if (!atLeast(level, need)) {
         send(res, 403, { error: need === 'legend' ? 'hosting is for Club Legends while it is new' : 'hosting needs a Squad Player membership', need });
         return true;
       }
-      const mayList = level === 'legend' || !(await stillEarly(LIST_FEATURE));
-      const mayPc = level === 'legend' || !(await stillEarly(PC_FEATURE));
+      const mayList = !(await closed(LIST_FEATURE, user)) && (level === 'legend' || !(await stillEarly(LIST_FEATURE)));
+      const mayPc = !(await closed(PC_FEATURE, user)) && (level === 'legend' || !(await stillEarly(PC_FEATURE)));
       send(res, 200, { pass: signPass(secret, user.sub, now()), ...(mayList ? { listPass: signListPass(secret, user.sub, now()) } : {}),
         ...(mayPc ? { pcPass: signPcPass(secret, user.sub, now()) } : {}), expireSeconds: PASS_SECONDS });
       return true;

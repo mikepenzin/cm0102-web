@@ -215,12 +215,12 @@ export function contentActions(api, upload, progress, now = Date.now) {
     },
     opening: {
       target: (a) => [a.kind === 'database' ? 'library' : 'early'],
-      effect: 'Set a UTC opening day. Null opens access now (today, as the panel\'s Open now). Permanent Club Legend restrictions cannot change.',
+      effect: 'Set a UTC opening day. Null opens access now (today, as the panel\'s Open now). Permanent Club Legend restrictions cannot change; a feature not released to Club Legends yet is released on the admin page (Early access) first.',
       schema: { kind: z.enum(['feature', 'database']), key: z.string().regex(/^[\w.-]{1,100}$/), day },
       async current(a) {
         if (a.kind === 'database') return db(id.parse(a.key));
         return requireValue(
-          (await api('early')).features.find((f) => f.key === a.key && !f.legends),
+          (await api('early')).features.find((f) => f.key === a.key && !f.only),
           403,
         );
       },

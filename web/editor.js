@@ -242,7 +242,7 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
   const tabKey = (e) => {
     const onDialog = e.target === dialog;             // the dialog itself has the focus when it opens (modal.js): no tab is outlined
     if (!(e.target instanceof Node) || !(onDialog || tabs.contains(e.target))) return;
-    const all = [...tabs.querySelectorAll('[data-pane]:not([hidden])')], at = all.findIndex((b) => b.dataset.pane === pane);
+    const all = [...tabs.querySelectorAll('[data-pane]:not([hidden])')].filter((b) => getComputedStyle(b).display !== 'none'), at = all.findIndex((b) => b.dataset.pane === pane);
     const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();

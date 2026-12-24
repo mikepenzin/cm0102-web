@@ -1,12 +1,30 @@
 // The page's features in early access (web/README.md, "Levels and early access"): a new feature adds its line here
 // when it is built, { key, name } (key: a-z, 0-9 and -, the name in English for the admin page), and gates its entry
-// point with early.js (earlyState, lockedHtml). The server (early.mjs) gives a key it sees for the first time 14 days
-// of Club Legends only; the admin page's Early access tab changes the day. Features already out are not listed. A new
-// option of the game is a feature too: its own key here, and in settings.js GROUPS. A feature the owner gives every
-// player at once has everyone: true: no day, no gate (early.mjs leaves it out), and a check that shows it as any other.
+// point with early.js (earlyState, lockedHtml). On the main site a new key starts not released: no player sees anything of it
+// until the owner releases it to Club Legends, and then to everyone, on the admin page's Early access tab (early.mjs). What
+// shows it beside its gate (a tab, a heading, a line of Help) has data-gate="<key>" (early.js applyGates), which takes it away
+// until then. A new option of the game is a feature too: its own key here, and in settings.js GROUPS. A feature the owner
+// gives every player at once has everyone: true: one day, for everybody, and a check that shows it as any other.
+// needs: the features without which it is half a feature; the admin page warns when it would be released before one of them.
 // What's new (whatsnew.js) shows a feature to the players it opens to: title (its name for the player), line (one line
 // of what it does) and where (where Show me takes the player: squad-hub, saves, options, patches, colours, backgrounds, online,
 // online-games, pinch). title and line are English texts of the page, translated in the tables (web-languages skill).
+// The day for everyone of a feature that has none yet: a day like any other in early/features.json, so a server from before
+// the two days reads it too and opens nothing by itself. The page shows it as no day.
+export const NO_DAY = '9999-12-31';
+// The features the live site had when each new one began to wait for its release (dfa70246, 24 December 2026). They are released,
+// also when the store cannot be read (early.mjs, early.js), unless the owner takes one back. Never add a key here.
+export const RELEASED_BEFORE = [
+  'shortlist', 'scout-request', 'nationality', 'league-club', 'manager-attributes', 'club-finances', 'own-club',
+  'player-details', 'attribute-colours', 'game-colours', 'game-options', 'season-review', 'plain-pc-download',
+  'user-files', 'uncapped-attributes', 'school-wonderkids', 'any-club-finances', 'manager-attributes-own',
+  'hidden-attributes', 'all-jobs-together', 'chairman-attributes', 'board-allows-any-fee', 'contract-back',
+  'quick-result-button', 'history-appearances', 'squad-size-limit', 'rules-this-game', 'pause-injury-levels',
+  'backgrounds', 'pinch-zoom', 'year-story', 'year-invite', 'browser-tip', 'online-play', 'online-plain-pc',
+  'online-phone-host', 'online-reload-pause', 'online-open-games', 'online-my-games', 'online-pc-address', 'preview',
+];
+// An option of Settings, Patches is a row of the game's options there (game-options).
+export const needsOf = (f) => [...(f.needs ?? []), ...(f.where === 'patches' ? ['game-options'] : [])];
 export const FEATURES = [
   { key: 'shortlist', name: 'Scout to shortlist',
     title: 'Scout to shortlist', where: 'squad-hub',
@@ -162,7 +180,7 @@ export const FEATURES = [
   // The rules of the game in play: six rule options can change for a loaded game in the game's Options box, Rules tab
   // (options_screen.c, rules.c rule_game_changeable); the page opens them in the engine (rt_web_rules_this_game) and
   // shows the row in Settings, Options (settings.js RULES_THIS_GAME). The owner's decision of 14 December 2026.
-  { key: 'rules-this-game', name: 'Rules of the game in play',
+  { key: 'rules-this-game', needs: ['game-options'], name: 'Rules of the game in play',
     title: 'Rules of the game in play', where: 'options',
     line: "Six rules can change for the game you play, in the game's Options box, Rules tab." },
   // Pause on injury gains levels: Off and On stay open to everyone (the engine locks it in part, options_lock_open),
@@ -185,23 +203,23 @@ export const FEATURES = [
   { key: 'injuries-bans', name: 'Injuries and bans',
     title: 'Injuries and bans', where: 'squad-hub',
     line: "Who can't play for your club and for your next opponent, and how long it still takes." },   // Squad Hub, a saved game: the Planner's view Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts)
-  // Everyone's from the first day (everyone: true): no day, no gate, never locked; the line records it and its check.
+  // Everyone's from the first day (everyone: true): one day for everybody, never locked; the line records it and its check.
   { key: 'year-story', name: 'Your 2026 in CM: the year story', everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
-  { key: 'year-invite', name: 'Your 2026 in CM: the invite before the game', everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)
+  { key: 'year-invite', needs: ['year-story'], name: 'Your 2026 in CM: the invite before the game', everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)
   { key: 'browser-tip', name: 'Online play: the browser tip', everyone: true },   // A phone in a browser: a dismissible line about the Home Screen app, with the code of a ?join= link and its Copy code (onlineui.js drawTip; the owner, 16 December 2026: for everyone at once, joining is free)
   // The Club Legends' for good (legends: true): no day, never opens to everyone (the owner, 7 December 2026).
   { key: 'online-play', name: 'Online play: host a game',
     title: 'Online play', where: 'online',
     line: "Host a network game in your browser and invite friends: they join free." },   // the Online panel, Host and join: the invite link, and the game's Start Network Game (onlineui.js; hosting stays for members after the early days)
-  { key: 'online-plain-pc', name: 'Online play: friends on the PC game' },   // the Online panel, Host and join: "Friends on the PC game may join" (CM01/02.app Link)
-  { key: 'online-phone-host', name: 'Online play: host from a phone (experimental)' },   // Online, Host and join on an iPhone, iPad or Android: Host a game, marked Experimental; the screen kept on and the save on leaving the page (phonehost.js)
-  { key: 'online-reload-pause', name: 'Online play: a host\'s reload is a pause' },   // Online, Host and join: the line about a reload while the game is open; the online save every 5 minutes, the relay's 5-minute hold, the Resume your online game box, the friends' join again (reloadpause.js; docs/specs/2026-12-16-online-reload-pause.md)
-  { key: 'online-open-games', name: 'Online play: Open games',
+  { key: 'online-plain-pc', needs: ['online-play'], name: 'Online play: friends on the PC game' },   // the Online panel, Host and join: "Friends on the PC game may join" (CM01/02.app Link)
+  { key: 'online-phone-host', needs: ['online-play'], name: 'Online play: host from a phone (experimental)' },   // Online, Host and join on an iPhone, iPad or Android: Host a game, marked Experimental; the screen kept on and the save on leaving the page (phonehost.js)
+  { key: 'online-reload-pause', needs: ['online-play'], name: 'Online play: a host\'s reload is a pause' },   // Online, Host and join: the line about a reload while the game is open; the online save every 5 minutes, the relay's 5-minute hold, the Resume your online game box, the friends' join again (reloadpause.js; docs/specs/2026-12-16-online-reload-pause.md)
+  { key: 'online-open-games', needs: ['online-play'], name: 'Online play: Open games',
     title: 'Open games', where: 'online-games',
     line: "Find a game other players have opened online, and join it." },   // the Online panel, Open games: the games hosts listed, each joins as a code does; "List my game in Open games" on Host and join (onlineui.js; the list pass, onlinepass.mjs)
-  { key: 'online-my-games', name: 'Online play: My games',
+  { key: 'online-my-games', needs: ['online-play'], name: 'Online play: My games',
     title: 'My games', where: 'online-mine',
     line: 'The online games you hosted and joined, to play them again with the same code.' },   // the Online panel, My games: this browser's hosted careers (code, link, Share, Host again) and joined games (Join again, whether the host is online), Remove (onlineui.js drawMine; online.js myGames)
-  { key: 'online-pc-address', name: 'Online play: PC friends join by address, no download' },   // Online, Host and join, under "Friends on the PC game may join": what the PC friend types (the address, the code); the friend's invite card: Join from the PC game, first, Link after it (onlineui.js pcHostHtml, pcCardHtml; onlinepc.mjs)
+  { key: 'online-pc-address', needs: ['online-plain-pc'], name: 'Online play: PC friends join by address, no download' },   // Online, Host and join, under "Friends on the PC game may join": what the PC friend types (the address, the code); the friend's invite card: Join from the PC game, first, Link after it (onlineui.js pcHostHtml, pcCardHtml; onlinepc.mjs)
   { key: 'preview', name: 'Preview of the next update', legends: true },   // Settings, Account: Open the preview (preview.js); the preview site itself (preview.mjs)
 ];

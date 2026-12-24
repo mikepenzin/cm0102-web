@@ -16,10 +16,10 @@ let last = { file: '', view: 'squad' as View };
   imports: [HubPlanner, HubUnavailable],
   styleUrl: './hub-planner-tab.scss',
   template: `
-    <div class="views" role="group" [attr.aria-label]="t('Planner')">
+    @if (both()) { <div class="views" role="group" [attr.aria-label]="t('Planner')">
       <button type="button" id="planner-view-squad" [attr.aria-pressed]="view() === 'squad'" (click)="choose('squad')">{{ t('Squad') }}</button>
       <button type="button" id="planner-view-unavailable" [attr.aria-pressed]="view() === 'unavailable'" (click)="choose('unavailable')">{{ t('Injuries and bans') }}</button>
-    </div>
+    </div> }
     @if (view() === 'squad') { <hub-planner /> } @else { <cm-hub-unavailable /> }
   `,
 })
@@ -35,7 +35,10 @@ export class HubPlannerTab {
     const has = (key: string) => this.account.access(key).state !== 'locked';
     return has('injuries-bans') && !(has('squad-planner') && this.planner.member()) ? 'unavailable' : 'squad';
   });
-  protected readonly view = computed(() => this.chosen() ?? this.first());
+  private readonly gone = computed(() => ({ squad: Boolean(this.account.access('squad-planner').hidden), unavailable: Boolean(this.account.access('injuries-bans').hidden) }));
+  // A view not released to this player is not there, and with one left there is nothing to choose.
+  protected readonly both = computed(() => !this.gone().squad && !this.gone().unavailable);
+  protected readonly view = computed<View>(() => (this.gone().squad ? 'unavailable' : this.gone().unavailable ? 'squad' : this.chosen() ?? this.first()));
 
   protected choose(view: View): void { last = { file: this.file, view }; this.chosen.set(view); }
 }

@@ -56,7 +56,7 @@ export class Kept {
         <span>{{ t('Value up to') }}</span><span class="pair"><span data-raw>£</span> <input type="text" inputmode="numeric" autocomplete="off" class="scout-money" data-k="valueMax"
           [attr.aria-label]="t('Value up to')" [kept]="valueMax()" (input)="typedValue($event)" (change)="$any($event.target).value = valueMax()"></span>
       }
-    } @else { <span>{{ t('Value for money') }}</span><span id="scout-worth-locked"><cm-locked feature="value-for-money" /></span> }
+    } @else { <span data-gate="value-for-money">{{ t('Value for money') }}</span><span id="scout-worth-locked" data-gate="value-for-money"><cm-locked feature="value-for-money" /></span> }
   </div>`,
 })
 export class ScoutFilters {

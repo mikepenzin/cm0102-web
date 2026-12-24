@@ -13,7 +13,7 @@ import { createEarly } from '../early.mjs';
 import { createS3 } from '../s3.mjs';
 import { createStats } from '../stats.mjs';
 import { createApp } from '../server.mjs';
-import { fakeGoogle, fakeS3 } from './fakes.mjs';
+import { fakeEarly, fakeGoogle, fakeS3 } from './fakes.mjs';
 
 let tmp, s3fake, google, s3, server, base, cloudApi, early;
 const SITE = 'https://cm0102.app';
@@ -255,11 +255,11 @@ test('MAX_A_DAY is one limit for seasons and careers together', async () => {
 });
 
 test('a career\'s link has the Career diary\'s own gate: a Club Legend while it is early or not known here', async () => {
-  const clock = { t: Date.parse('2026-12-20T00:00:00Z') }, days = (d, keys = Object.keys(d)) => ({ features: keys.map((key) => ({ key })), dates: async () => d });
+  const clock = { t: Date.parse('2026-12-20T00:00:00Z') }, days = (d) => fakeEarly(() => d, { now: () => clock.t }), OPEN = '2026-12-01';
   const status = async (level, e, kind) => { const x = inHand({ sub: '3000012', level, early: e, clock }), r = await x.make(kind); await x.sh.forget('3000012'); return r.status; };
-  const diaryEarly = days({ 'career-diary': '2027-01-16', 'season-review': null }), reviewEarly = days({ 'career-diary': null, 'season-review': '2027-01-16' });
+  const diaryEarly = days({ 'career-diary': '2027-01-16', 'season-review': OPEN }), reviewEarly = days({ 'career-diary': OPEN, 'season-review': '2027-01-16' });
   assert.deepEqual([await status('free', diaryEarly, 'career'), await status('legend', diaryEarly, 'career'), await status('free', diaryEarly, '')], [403, 200, 200]);
   assert.deepEqual([await status('free', reviewEarly, 'career'), await status('free', reviewEarly, '')], [200, 403]);
-  assert.deepEqual([await status('free', days({ 'season-review': null }), 'career'), await status('legend', days({ 'season-review': null }), 'career')], [403, 200], 'not in features.js yet');
+  assert.deepEqual([await status('free', days({ 'season-review': OPEN }), 'career'), await status('legend', days({ 'season-review': OPEN }), 'career')], [403, 200], 'not in features.js yet');
   assert.equal(await status('free', diaryEarly, 'other'), 200, 'any other kind: a season, as ever');
 });

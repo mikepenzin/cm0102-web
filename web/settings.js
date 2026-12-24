@@ -181,7 +181,16 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
   const boxes = [gameBox, patchBox];
   const held = new Set();                         // options changed here since the tab was last drawn
   const tabs = [...document.querySelectorAll('#settings-tabs [role="tab"]')];
-  const visibleTabs = () => tabs.filter((b) => b.dataset.tab !== 'account');
+  const visibleTabs = () => tabs.filter((b) => b.dataset.tab !== 'account' && getComputedStyle(b).display !== 'none');
+  // Not released to this player (early.js isHidden): the row is not drawn; Patches goes with its last row, and the options of
+  // the game with their own feature.
+  const gone = (key) => Boolean(accessOf(key).hidden);
+  const patchKeys = [...new Set(GROUPS().flatMap(([, rows]) => rows).map((r) => r[4]).filter(Boolean))];
+  const patchTab = tabs.find((b) => b.dataset.tab === 'patches');
+  function drawTabs() {
+    patchTab.hidden = gone() || patchKeys.every(gone);
+    if (patchTab.hidden && patchTab.getAttribute('aria-selected') === 'true') choose('options');
+  }
   const show = (name) => {
     clearFind();
     choose(name);
@@ -296,6 +305,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
   });
   // Options (the game's, in its groups) and Patches (the options this site added, one list), both from the engine.
   const drawGame = () => {
+    drawTabs();
     applyLocks();
     findRow.hidden = !engine() || accessOf().state === 'locked';
     if (asked().length) { patchBox.innerHTML = ''; drawRows(gameBox, null); } else { drawRows(gameBox, false); drawRows(patchBox, true); }
@@ -315,7 +325,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
     const had = box.contains(document.activeElement) ? document.activeElement.dataset.option : null;
     const finding = patches === null;
-    const wanted = (r) => (finding ? has(`${r[1]} ${r[2]} ${r[0].replaceAll('_', ' ')}`) : Boolean(r[4]) === patches);
+    const wanted = (r) => (finding ? has(`${r[1]} ${r[2]} ${r[0].replaceAll('_', ' ')}`) : Boolean(r[4]) === patches) && !(r[4] && !(r[5] > 0) && gone(r[4]));
     const groups = GROUPS().map(([group, all]) => [group, all.filter((r) => r[0] in v && wanted(r))]).filter(([, rows]) => rows.length);
     if (finding && !groups.length && !PAGE_ROWS.some((el) => !el.hidden && el.classList.contains('found'))) {
       box.innerHTML = `<p class="small" role="status">${esc(t('No option found. Try one word of its name.'))}</p>`;
@@ -343,6 +353,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
   function rulesRow() {
     const own = accessOf(RULES_THIS_GAME);
     const head = `<h4>${esc(t('Rules'))}</h4><p class="row lang-row" id="rules-this-game"><span>${esc(t('Rules of the game in play'))}</span>${own.state === 'locked' ? '' : own.badge}</p>`;
+    if (own.hidden) return '';
     if (own.state === 'locked') return `<div data-feature="${RULES_THIS_GAME}">${head}${own.locked}</div>`;
     return `<div data-feature="${RULES_THIS_GAME}">${head}<p class="small">${esc(t("Six rules can change for the game you play, in the game's Options box, Rules tab."))}</p></div>`;
   }
@@ -368,7 +379,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     value(id) { const M = engine(); return M ? values(M)[id] : undefined; },
     // The game has started, or the account changed (signed in, a Club Legend now): the engine's locks and the open
     // tab of options follow.
-    refresh() { applyLocks(); if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },
+    refresh() { drawTabs(); applyLocks(); if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },
     // Settings on a tab: 'options' (the gear), 'patches', 'backgrounds' or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); openModal(dialog); },
     // Settings, Options at one option's row (Help, Missing a player), with the focus; before the game runs it has no row.
