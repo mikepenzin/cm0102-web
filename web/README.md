@@ -813,7 +813,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   the newest 3 of a save, 10 of an account), and a message tells the player, who brings it back in Saved games (the save's ⋯ menu,
   "Bring back the other device's version", `POST /api/saves/<name>?back=<time>`; the list's `replaced` says which there
   are), beside the later save, as "<name> (other device).sav"; an admin can as well (Cloud backups on the admin page). With
-  the cloud full it stays kept. Data sets have the same rule and no such copy yet (open). Without that copy nothing is written over: both
+  the cloud full it stays kept. Data sets have no such copy: there both are kept, whichever is the later (`datasets.js` keepBoth). Without that copy nothing is written over: both
   are kept, as below. When the write fails, the copy goes only if the store answered with an error and still has the version
   of before: an answer that is lost says nothing, and one copy too many costs nothing. A page whose answer was lost sends
   the file again and is refused (409): it knows its own upload by the fingerprint and records it (`account.js` settled).
@@ -1593,8 +1593,13 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
   A set's files reach the browser's storage one by one, a little after they are written, and not at all with no room. A
   tab closed before that left the version before, or a mix of both, while the sync's state named the new one: the next
   start sent the old set over the newer one in the cloud, or took the mix for the cloud's own. Now the state marks a set
-  until all its files are stored (`unstored`, `datasets.js`): the next start takes a marked one from the cloud again; one
-  edited since, or whose upload never arrived, is kept beside the cloud's. Check: `test/setsync-check.cjs`.
+  until all its files are stored (`unstored`, `datasets.js`), with the times of the files that were stored before and of
+  those that were not. The next start looks at the files here against it (`lookOf`): the version before, or a mix, comes from
+  the cloud again; a set edited since is kept beside the cloud's; a version that never reached the cloud leaves an ordinary set.
+  No clock is compared, so another device's may be wrong. A set changed on two devices is kept twice whichever is the later,
+  unless the two are the same byte for byte: the cloud's version is first safe under "<name> (other device)", stored here or
+  up there, and only then the one here goes up, over that very version (a newer one is a conflict, for the next sync).
+  Check: `test/setsync-check.cjs`.
 
 Players are added to data sets in the game's own layout (format 1: the game's data and copies of it) and in the Update
 Team's (format 2: every Update Team data set of the Library, and its 3.9.60 and 3.9.65 originals): there a new person

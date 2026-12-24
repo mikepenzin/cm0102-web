@@ -70,7 +70,9 @@ const WHICH = process.env.BROWSER || 'chromium';
         if (u.searchParams.has('direct')) return json({ direct: false });
         if (method === 'GET') return c ? new Response(c.zip, { headers: { etag: c.etag, 'x-saved': String(c.saved) } }) : json({}, 404);
         const zip = new Uint8Array(await new Response(o.body).arrayBuffer()), base = o.headers['x-base-etag'];
-        if (base === 'none' ? c : base !== c?.etag) return json({ error: 'conflict' }, 409);
+        if (window.beforePut) await window.beforePut(name);
+        if (base === 'none' ? cloud.has(name) : base !== cloud.get(name)?.etag) return json({ error: 'conflict' }, 409);
+        if (!c && cloud.size >= (window.places ?? 5)) return json({ error: 'the cloud is full' }, 507);
         const { dataSetsInZip } = await import('/datasets.js'), [s] = await dataSetsInZip(zip, name);
         const etag = await window.put(name, zip, Number(o.headers['x-save-time']), Object.values(s.files).reduce((a, b) => a + b.length, 0));
         if (window.answerLost) throw new TypeError('Failed to fetch');
@@ -81,8 +83,8 @@ const WHICH = process.env.BROWSER || 'chromium';
       const mark = (v) => Object.fromEntries(Object.entries(base).map(([f, b]) => { const c = b.slice(); if (TWO.includes(f)) c[c.length - 1] = v; return [f, c]; }));
       const seen = (fs) => { const v = TWO.map((f) => fs[f][fs[f].length - 1]); return v[0] === v[1] ? v[0] : v.join('/'); };
       window.cloudHas = async () => { const { dataSetsInZip } = await import('/datasets.js'), out = {}; for (const [k, c] of [...cloud].sort()) out[k] = seen((await dataSetsInZip(c.zip, k))[0].files); return out; };
-      window.elsewhere = async (name, v) => {                    // another device sends version v
-        const { dataSetZip, writeDataSet } = await import('/datasets.js'), { useVault } = await import('/saves.js'), FS = folder(), at = Date.now() + 5;
+      window.elsewhere = async (name, v, ahead = 5) => {         // another device sends version v; ahead: of this one's clock
+        const { dataSetZip, writeDataSet } = await import('/datasets.js'), { useVault } = await import('/saves.js'), FS = folder(), at = Date.now() + ahead;
         useVault(null);                                          // its own folder, not this browser's storage
         writeDataSet(FS, '/user', name, mark(v), { time: at });
         await window.put(name, await dataSetZip(FS, '/user', name), at, Object.values(base).reduce((a, b) => a + b.length, 0));
@@ -93,7 +95,7 @@ const WHICH = process.env.BROWSER || 'chromium';
         const FS = folder(), vault = createVault({ FS, stable: 60000 });
         await vault.open(); vault.active = true; await vault.mount(); useVault(vault);
         if (window.kept) FS.writeFile('/user/.cloud-sets.json', window.kept);
-        const sync = D.createSetSync({ FS, root: '/user', sync: () => { window.kept = FS.readFile('/user/.cloud-sets.json', { encoding: 'utf8' }); }, log: (l) => console.log(l), toast: (l) => console.log(l), account: 'a' });
+        const sync = D.createSetSync({ FS, root: '/user', sync: () => { window.kept = FS.readFile('/user/.cloud-sets.json', { encoding: 'utf8' }); }, log: (l) => console.log(l), toast: (l) => { console.log(l); (window.said ??= []).push(l); }, account: 'a' });
         return { FS, vault, sync, round: () => vault.persist({ force: true }).then(() => 'ok', (e) => e.name),
           edit: async (name, v) => { await new Promise((r) => setTimeout(r, 5)); D.writeDataSet(FS, '/user', name, mark(v)); },
           has: async () => { const out = {}; for (const s of D.listDataSets(FS, '/user')) { const fs = {}; for (const f of TWO) fs[f] = await vault.bytes(`/user/Databases/${s.name}/${f}`); out[s.name] = seen(fs); } return Object.fromEntries(Object.entries(out).sort()); } };
@@ -161,6 +163,99 @@ const WHICH = process.env.BROWSER || 'chromium';
       v = await visit(); const start = await v.has(); await v.sync.run();
       return [start, (await v.has()).Mine, (await cloudHas()).Mine];
     }), [{ Mine: 2 }, 2, 2]);
+
+    // v1 stored and sent; v2 found no room, and its upload fails; the tab closes.
+    check('an edit that was neither stored nor sent leaves no mark: the next edit makes no copy (C299)', await run(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      takes(0); await v.edit('Mine', 2);
+      const real = window.fetch; window.fetch = (u, o = {}) => ((o.method ?? 'GET') === 'GET' ? real(u, o) : Promise.reject(new TypeError('Failed to fetch')));
+      await v.sync.run(); window.fetch = real; takesAll();
+      v = await visit(); await v.sync.run(); await v.edit('Mine', 3); await v.sync.run(); await v.round();
+      return [await v.has(), await cloudHas(), window.said ?? []];
+    }), [{ Mine: 3 }, { Mine: 3 }, []]);
+
+    check('the same, the next edit made with no connection: no copy either', await run(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      takes(0); await v.edit('Mine', 2);
+      const real = window.fetch; window.fetch = (u, o = {}) => ((o.method ?? 'GET') === 'GET' ? real(u, o) : Promise.reject(new TypeError('Failed to fetch')));
+      await v.sync.run(); window.fetch = real; takesAll();
+      window.offline = true; v = await visit(); await v.sync.run(); await v.edit('Mine', 3); await v.sync.run(); await v.round();
+      window.offline = false; v = await visit(); await v.sync.run();
+      return [await v.has(), await cloudHas(), window.said ?? []];
+    }), [{ Mine: 3 }, { Mine: 3 }, []]);
+
+    // v2 is in the cloud only, v3 made here from v1. No room for the copy of v2, and the tab closes while that goes up.
+    const cut = (places) => `(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      takes(0); await v.edit('Mine', 2); await v.sync.run();
+      takesAll(); window.offline = true; v = await visit(); await v.sync.run(); await v.edit('Mine', 3); await v.sync.run(); await v.round();
+      window.offline = false; takes(0); v = await visit();
+      ${places ? `window.places = ${places}; await v.sync.run(); const mid = await cloudHas(); delete window.places;`
+    : `await new Promise((ok) => { window.beforePut = () => { ok(); return new Promise(() => {}); }; v.sync.run(); }); delete window.beforePut; const mid = await cloudHas();`}
+      takesAll(); v = await visit(); await v.sync.run(); await v.round();
+      return [mid, await v.has(), await cloudHas()];
+    })()`;
+    const both = { 'Mine (other device)': 2, Mine: 3 };
+    check('the tab closed while the copy of the cloud\'s version went up: that version is not lost (C500)', await run(cut()), [{ Mine: 2 }, both, both]);
+    check('no room for the copy here nor in the cloud: nothing goes over the cloud\'s version until there is', await run(cut(1)), [{ Mine: 2 }, both, both]);
+
+    check('another device whose clock is ahead: an edit made here with no connection is not replaced (C501)', await run(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      await elsewhere('Mine', 7, 3600000); takes(0); v = await visit(); await v.sync.run();
+      takesAll(); window.offline = true; v = await visit(); await v.sync.run(); await v.edit('Mine', 3); await v.sync.run(); await v.round();
+      window.offline = false; v = await visit(); await v.sync.run(); await v.round();
+      return [await v.has(), await cloudHas()];
+    }), [{ 'Mine (other device)': 7, Mine: 3 }, { 'Mine (other device)': 7, Mine: 3 }]);
+
+    for (const [who, ahead] of [['the one here', -60000], ['the other one', 60000]]) {
+      check(`changed on two devices, ${who} the later: both are kept, and the player is told (C502)`, await run(`(async () => {
+        let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+        await elsewhere('Mine', 7, ${ahead}); await v.edit('Mine', 3); await v.sync.run(); await v.round();
+        const got = [await v.has(), await cloudHas()]; v = await visit(); await v.sync.run(); await v.sync.run();
+        return [...got, await cloudHas(), window.said];
+      })()`), [{ 'Mine (other device)': 7, Mine: 3 }, { 'Mine (other device)': 7, Mine: 3 }, { 'Mine (other device)': 7, Mine: 3 },
+        ['Mine was also changed on another device. That version is kept as Mine (other device).']]);
+    }
+
+    check('changed on two devices, cut before the one here went up: done at the next start, with one copy', await run(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      await elsewhere('Mine', 7, -60000); await v.edit('Mine', 3); await v.round();
+      window.beforePut = (n) => { if (n === 'Mine') throw new TypeError('Failed to fetch'); }; await v.sync.run(); delete window.beforePut; await v.round();
+      const mid = await cloudHas(); v = await visit(); await v.sync.run();
+      return [mid, await v.has(), await cloudHas()];
+    }), [{ 'Mine (other device)': 7, Mine: 7 }, { 'Mine (other device)': 7, Mine: 3 }, { 'Mine (other device)': 7, Mine: 3 }]);
+
+    check('a third version comes to the cloud meanwhile: it is not written over', await run(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      await elsewhere('Mine', 7, -60000); await v.edit('Mine', 3);
+      window.beforePut = async (n) => { if (n === 'Mine') { delete window.beforePut; await elsewhere('Mine', 8, -50000); } };
+      await v.sync.run(); const mid = (await cloudHas()).Mine; await v.sync.run();
+      return [mid, Object.values(await cloudHas()).sort(), Object.values(await v.has()).sort()];
+    }), [8, [3, 7, 8], [3, 7, 8]]);
+
+    check('the same content on both devices: no copy, no message, whichever is the later', await run(async () => {
+      const out = [];
+      for (const ahead of [-60000, 60000]) {
+        cloud.clear(); delete window.kept; const name = `Set ${out.length}`;
+        let v = await visit(); await v.edit(name, 1); await v.round(); await v.sync.run(); await v.round();
+        await elsewhere(name, 4, ahead); await v.edit(name, 4); await v.sync.run(); await v.round();
+        const etag = cloud.get(name).etag; v = await visit(); await v.sync.run();
+        out.push(Object.keys(await cloudHas()).filter((n) => n.startsWith(name)).length, Object.keys(await v.has()).filter((n) => n.startsWith(name)).length, etag === cloud.get(name).etag, v.sync.status(name));
+      }
+      return [...out, window.said ?? []];
+    }), [1, 1, true, 'cloud', 1, 1, true, 'cloud', []]);
+
+    check('the first sync of a device that has another version under the name: both are kept', await run(async () => {
+      await elsewhere('Mine', 7, -60000); const v = await visit(); await v.edit('Mine', 3); await v.sync.run();
+      return [await v.has(), await cloudHas()];
+    }), [{ 'Mine (other device)': 7, Mine: 3 }, { 'Mine (other device)': 7, Mine: 3 }]);
+
+    check('two edits with no room for either, both sent: the last one comes back', await run(async () => {
+      let v = await visit(); await v.edit('Mine', 1); await v.round(); await v.sync.run(); await v.round();
+      takes(0); await v.edit('Mine', 2); await v.sync.run(); takes(3); await v.edit('Mine', 3); await v.sync.run(); await v.round();
+      takesAll(); v = await visit(); await v.sync.run(); await v.round();
+      return [await v.has(), await cloudHas(), Boolean(JSON.parse(window.kept).sets.Mine.unstored)];
+    }), [{ Mine: 3 }, { Mine: 3 }, false]);
   } finally { server.close(); }
   console.log(`${WHICH}: ${ok ? 'set sync check: all ok' : 'set sync check: FAILED'}`);
   process.exit(ok ? 0 : 1);
