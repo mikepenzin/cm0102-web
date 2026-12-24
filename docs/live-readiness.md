@@ -52,7 +52,8 @@ All 18 options are off by default, and off is the original game. Players below C
 **The game**, whatever its options
 - A look at the Home or Away table no longer changes who plays a play-off or who goes up or down.
 - The Assistant's picks stay inside the next match's limits on foreign and older players.
-- **Not fixed yet, a fix is on its way:** a career that starts in the season before a World Cup (seen with 2005/06) can stop in the autumn, at the play-off between Asia and Europe.
+- **Not fixed yet, a fix is on its way:** a career that starts in 2005/06 can stop in its first autumn, at the play-off between Asia and Europe for the World Cup. Careers from
+  2001/02 went through that autumn without a stop (seven of the trial's in part 4). **Not known yet: whether today's live version has the same fault.** If it does not, the big version waits for the fix.
 - New games that stopped at the start now start: some data sets with an earlier season (Italy, the MLS of 2001, October 2021).
 
 **The game with changing rules on**
@@ -204,7 +205,7 @@ results. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.m
 Another session played real careers on main's engine (`776a0773`), then on today's live one (`ba81dd92`), then on main again, and some the other way round, both built for Linux: 15 chains, 44 legs of 10 to 380 days.
 The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-engines-trial).
 
-- **Nothing broke:** no error box, no stop, and every save opens in the next engine. With changing rules off and none of the new rules, both engines play the same game, byte for byte.
+- **Nothing broke:** no error box of the game's, no stop, and every save opens in the next engine. With changing rules off and none of the new rules, both engines play the same game, byte for byte.
 - **The nine new rules** are not played on the older engine, stay in the save, and main has all nine on again (restricted tactics and the managers' potential did not come up in these games).
 - **What a player notices after going back:**
   - Clubs register 25 players for European cups again, not 30. A club with 30 keeps them until the registration of the later rounds.
