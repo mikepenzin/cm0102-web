@@ -17,7 +17,7 @@
 // game's own Options box, Rules tab. The engine offers it only when the page opens it (rt_web_rules_this_game, sent at
 // each applyLocks: a restarted engine starts locked); Options shows its row with the badge, or the locked line.
 import { openModal } from './modal.js';
-import { infoRedrawn, infoTag } from './info.js';
+import { closeInfo, infoRedrawn, infoTag } from './info.js';
 import { onLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -276,20 +276,21 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     for (const el of PAGE_ROWS) el.classList.toggle('found', on && has(el.querySelector('label, h3').textContent));
   }
   function clearFind() { find.value = ''; foundFrom = null; markPageRows(); }
+  // Drawn again for the search: an open ⓘ closes, for its row may move, or go.
+  function drawFound() { gameBox.innerHTML = patchBox.innerHTML = ''; infoRedrawn(); drawGame(); }
   find.addEventListener('input', () => {
-    gameBox.innerHTML = patchBox.innerHTML = '';
-    infoRedrawn();                                 // an open ⓘ closes: its row may move, or go
     if (asked().length) {
       if (foundFrom === null) foundFrom = tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.tab ?? 'options';
       if ($('settings-options').hidden) choose('options');
       markPageRows();
-      drawGame();
-    } else if (foundFrom !== null) { const back = foundFrom; clearFind(); choose(back); drawGame(); }
+      drawFound();
+    } else if (foundFrom !== null) { const back = foundFrom; clearFind(); choose(back); drawFound(); }
   });
-  // Escape empties the search first; the next one closes Settings, as ever.
+  // Escape closes an open ⓘ first (info.js), then empties the search; the next one closes Settings, as ever.
   onPageKey?.((e) => {
     if (e.key !== 'Escape' || e.target !== find || !find.value) return;
-    e.preventDefault();
+    e.preventDefault();                            // the browser empties a search field by itself, with the bubble still open
+    if (closeInfo()) return;
     find.value = '';
     find.dispatchEvent(new Event('input'));
   });

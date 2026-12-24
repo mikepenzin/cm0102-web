@@ -414,7 +414,7 @@ lines as the button's description. A mouse over it, the keyboard's focus or a ta
 press outside, Escape (the window stays) or the window closing shuts it. The bubble is one element, moved into the open window and
 fixed over it, so no scroll box cuts it off; on a phone too small for it, it scrolls. `infoTag(id, label, lines)` gives the HTML;
 a list that is drawn again calls `infoRedrawn()`, and an open bubble goes on at the new button. Settings has it (GROUPS, the
-seventh field; its lines opened under the row before; a new search there closes an open bubble), and Saved games: beside the title, for the tab Saves, and at a mark of the Cloud column that does not
+seventh field; its lines opened under the row before; a new search there closes an open bubble, and Escape in the search closes the bubble first, `closeInfo()`), and Saved games: beside the title, for the tab Saves, and at a mark of the Cloud column that does not
 say it all (`markInfo`: Only here, Not yet, Goes up soon).
 
 Above the list of Saved games one short sentence is left (`savesRisk`, `saves.js`): that the browser can delete the saves, and to
