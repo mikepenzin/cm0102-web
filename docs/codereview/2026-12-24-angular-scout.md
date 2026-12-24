@@ -27,7 +27,8 @@
 
 Fixed in 22160a53. `Place` (web/app/src/hub/place.ts) keeps where the player scrolled, for the list and, on a phone, the whole tab; it goes with the open file, and
 is set once the first rows are drawn. scout-check "the Scout, another tab and back": on a computer and on a phone, both red before (60, then 0).
-Staff and the list of players (step 8) do not need it: on main their lists start at the top after another tab.
+Staff and the list of players keep their place on main too (run on f11bf857). Staff had lost it as well: fixed the same way in claude/angular-staff
+29ea4c03, with its own check, red before. The players' list gets it in step 8.
 
 ## Small points (no answer needed)
 
