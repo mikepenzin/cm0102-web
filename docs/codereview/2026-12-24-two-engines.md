@@ -36,6 +36,10 @@ Date: 24 December 2026 (UTC). Docs only, a light pass; the second branch has two
 
 Fixed (6bb360c0) as far as it is known: the line names a start in 2005/06 only, says that 2001/02 went through that autumn, and says openly that it is not known whether the live version has the fault. That sentence is corrected when the orchestrator or the fault's author tells it. The small point is taken too.
 
+### Reviewer verdict (24 December 2026): Fixed (40c735ef)
+
+The line says what was seen and what is not known. The question itself, whether `ba81dd92` stops there too, stays open with the orchestrator; it belongs to the decision on the big version, not to this branch. **claude/live-readiness-engines is ready to merge, with or after claude/two-engines-trial, where C517 is open.**
+
 ## Small points (no answer needed)
 
 - "No error box": the trial had one, its own doing (its clean-up deleted the running game's files), and the leg was played again. The account says so; "no error box of the game's" would do here.
