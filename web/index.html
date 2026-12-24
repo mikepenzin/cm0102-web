@@ -298,6 +298,7 @@
   /* A save this browser did not keep (notkept.js): over the other cards and the tour, never held back by them. */
   .notkept-card { z-index: 9; border-color: var(--bad); }
   .notkept #tour { display: none; }
+  .notkept-card > p.small { margin: 0 0 10px; }
   .notkept-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: min(200px, 30vh); overflow-y: auto; }
   .notkept-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 0; }
   .notkept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; } .notkept-list button { flex: none; }
@@ -761,11 +762,21 @@
   /* Season review: its window. What is in it: web/app/src/review/review.scss. */
   dialog#review { width: min(760px, calc(100vw - 24px)); }
   #review h2 .early-badge, #install h2 .early-badge { font-size: 11px; }
-  /* An info tag after a setting's choice (settings.js infoTag) and the lines it opens under the row. */
-  .info-tag { margin-left: 6px; padding: 0 6px; min-width: 24px; min-height: 24px; border-radius: 999px; font-size: 13px; line-height: 1;
-    background: none; border: 1px solid var(--muted); color: var(--muted); cursor: pointer; }
-  .info-tag[aria-expanded="true"] { color: inherit; border-color: currentColor; }
-  .info-text { margin: 2px 0 8px; } .info-text p { margin: 2px 0; }
+  /* The ⓘ (info.js): the button, and the one bubble its lines open in. */
+  .info-tag { flex: none; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 17px; line-height: 1;
+    vertical-align: middle; justify-content: center; }
+  .info-tag.info-tag:hover:not(:disabled) { background: none; color: var(--text); }
+  .info-tag[aria-expanded="true"] { color: var(--text); }
+  .dlg-title .info-tag { z-index: 1; }          /* its 44 px (button::after) before those of the tabs under it */
+  /* The buttons of the row under a mark keep their whole height. */
+  @media (pointer: coarse) { .dlg-list td.acts { position: relative; z-index: 1; } }
+  #info-bubble { position: fixed; z-index: 40; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
+    padding: 10px 12px; background: var(--raised); color: var(--text); border: 1px solid var(--line-hi); border-radius: var(--r); box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    font-size: 13px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal; }
+  #info-bubble[hidden] { display: none; }
+  #info-bubble > span { display: block; } #info-bubble > span + span { margin-top: 7px; }
+  .dlg-title { display: flex; align-items: center; margin: 0 0 6px; } .dlg-title h2 { margin: 0; }
+  #saves[data-tab]:not([data-tab="saves"]) #saves-info { display: none; }
   #review .row { margin-top: 12px; flex-wrap: wrap; }
   /* Christmas 2026 (snow.js): the snow over the start screen (never over the game), the hat on the badge. */
   #snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
@@ -1061,6 +1072,10 @@
      the gear opens Settings (Options, Patches, Backgrounds, no Account tab). settings.js show() and account.js open set data-view. */
   #account:not([data-view="account"]) #account-title-account, #account[data-view="account"] #account-title,
   #account[data-view="account"] #settings-tabs, #account:not([data-view="account"]) #settings-tab-account { display: none; }
+  #settings-find-row { margin: 8px 0 4px; }
+  #settings-find { width: 100%; box-sizing: border-box; min-height: 40px; font: inherit; font-size: 16px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px; }
+  #settings-options.finding > :not(#settings-game, .found) { display: none; }
   #settings-tabs { overflow-x: auto; scrollbar-width: none; }
   #settings-tabs::-webkit-scrollbar { display: none; }
   #settings-tabs button { flex: none; white-space: nowrap; }
@@ -1352,7 +1367,7 @@
     <div class="row dlg-foot"><span class="spacer"></span><button id="online-close" data-t>Close</button></div>
   </dialog>
   <dialog id="saves" aria-labelledby="saves-title">
-    <h2 id="saves-title" data-t>Saved games</h2>
+    <div class="dlg-title"><h2 id="saves-title" data-t>Saved games</h2><span id="saves-info"></span></div>
     <div class="tabs" role="tablist" aria-label="Saved games" data-t-attr="aria-label">
       <button role="tab" id="tab-saves" data-tab="saves" aria-selected="true" aria-controls="saves-panel" data-t>Saves</button><button role="tab" id="tab-careers" data-tab="careers" aria-selected="false" aria-controls="careers" tabindex="-1" data-t>Careers</button><button role="tab" id="tab-tactics" data-tab="tactics" aria-selected="false" aria-controls="tactics" tabindex="-1" data-t>Tactics</button><button role="tab" id="tab-training" data-tab="training" aria-selected="false" aria-controls="uf-training" tabindex="-1" data-t>Training</button><button role="tab" id="tab-searches" data-tab="searches" aria-selected="false" aria-controls="uf-searches" tabindex="-1" data-t>Searches</button><button role="tab" id="tab-printouts" data-tab="printouts" aria-selected="false" aria-controls="uf-printouts" tabindex="-1" data-t>Printouts</button><button role="tab" id="tab-sets" data-tab="sets" aria-selected="false" aria-controls="sets" tabindex="-1" data-t>Databases</button>
     </div>
@@ -1516,6 +1531,9 @@
       <button type="button" role="tab" id="settings-tab-patches" data-tab="patches" aria-selected="false" aria-controls="settings-patches-panel" tabindex="-1" data-t>Patches</button>
       <button type="button" role="tab" id="settings-tab-backgrounds" data-tab="backgrounds" aria-selected="false" aria-controls="settings-backgrounds-panel" tabindex="-1" data-t>Backgrounds</button>
     </div>
+    <!-- The search over Options and Patches (settings.js), while the game runs. -->
+    <p id="settings-find-row" hidden><input type="search" id="settings-find" autocomplete="off" spellcheck="false" enterkeyhint="search"
+      data-t-attr="placeholder,aria-label" placeholder="Find an option" aria-label="Find an option"></p>
     <div class="dlg-body">
     <div id="account-panel" role="tabpanel" aria-labelledby="settings-tab-account">
     <div id="account-body"></div>

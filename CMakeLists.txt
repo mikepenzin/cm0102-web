@@ -860,6 +860,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_intl_qual.c)
     target_include_directories(season_asia_partner_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_asia_partner COMMAND season_asia_partner_test)
+    # A fixture of a stage past the stage count: the Eerste Divisie's play-off with six periods (F160).
+    add_executable(season_stage_past_count_test tests/recomp/heap_top_stub.c
+        tests/seasons/test_season_stage_past_count.c tests/seasons/season_load_stubs.c src/recomp_rt/win/season_load.c)
+    target_include_directories(season_stage_past_count_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_stage_past_count COMMAND season_stage_past_count_test)
     # Every European nation enters the qualifying of the Euro, with changing rules on.
     add_executable(season_euro_pool_test tests/recomp/heap_top_stub.c tests/seasons/test_season_euro_pool.c
         tests/seasons/season_wcq26_stubs.c tests/seasons/season_euroq_stubs.c src/recomp_rt/win/season_intl_euroq.c
@@ -874,6 +879,14 @@ if(NOT WIN32)
     target_link_options(season_lng_load_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_lng_load COMMAND season_lng_load_test)
+    # The renamed nations in a game in another language (F159). Not position independent: with symbols left unresolved
+    # some loaders refuse the other form ("unexpected PLT reloc type").
+    add_executable(season_nation_names_test tests/recomp/heap_top_stub.c tests/seasons/test_season_nation_names.c
+        src/recomp_rt/win/season_intl.c src/recomp_rt/win/season_intl_rules.c)
+    target_include_directories(season_nation_names_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_nation_names_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_nation_names COMMAND season_nation_names_test)
     # The nations of the tables in a game in another language (C457). It writes its eng.lng into its own folder.
     add_executable(season_lng_find_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_find.c
         src/recomp_rt/win/season_lng.c)

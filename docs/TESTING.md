@@ -53,6 +53,20 @@ Each soak saves near each 1 July. A new copy of the program loads that save and 
 
 Each tile plays the database that the start screen gives it: 3.9.60 for 2001, our own Summer 2002, 2004 and 2006 databases, and the season databases for the other years.
 
+## Which season runs go with which code
+
+The runs of `tests/seasons/` are not in CI (they need the game files and the season databases), so a change runs those of
+its row, and says which in the handoff. The stage check of 10 December 2026 did not, and a run that was already there would
+have shown its fault (F160: the Dutch leagues stopped for good after 2005/06). `--list` prints a script's runs.
+
+| Code | Runs |
+|---|---|
+| The stage check: `season_load.c` (`season_stage_fixture_missing`), any count of a league's stages (+0x2c) | `ned_playoff_run.py --only n2005,f2005,n2008,r2005,n2012`, `cup_phases_run.py`, one soak of all nations with changing rules on |
+| `season_ned_playoff*.c`, `season_ned_second.c`, the periods in `season_sizes_periods.c` | all of `ned_playoff_run.py`, `ned_second_run.py` |
+| `season_cup_phases.c`, `season_cup_engine.c` | `cup_phases_run.py`, with its runs over a save and a load |
+| The season change: `season_change.c`, `season_playoffs.c` (`season_playoffs_hold`) | `season_change_run.py`, `ned_playoff_run.py --only n2005,f2005`, a soak of two seasons |
+| A load: any `*_loaded` step, the season part of a save | the after-load sweeps (below), the runs above that load a save (`r2005`, `r2012`) |
+
 ## Full play
 
 Full play uses the match engine, as a player sees it. It runs five starts across the eras: 2002, 2006, 2013, 2021 and 2025, with all nations. Each goes to the same end point as the soaks, with the same save and load near each 1 July.
@@ -143,7 +157,7 @@ Every game keeps the club records history and the fixtures of the last 50 season
 
 The screen sweep opens the tables, results, fixtures, schedule and history of every competition, once each season. The data sweep reads each competition from memory at the start and end of each season. It looks for dates outside the season and for empty tables where the rules give clubs. The scripts are `tests/seasons/screen_sweep_run.py` and `tests/seasons/data_sweep_run.py`. They run at each release.
 
-`tests/seasons/group_tables_run.py` opens the table of every group of every competition in a new game, and `tests/seasons/gold_cup_language_run.py` plays to the Gold Cup of 2003 in English and in Portuguese and saves. `tests/seasons/finalists_language_run.py` plays past the draw of the first World Cup or Euro in the ten languages: all the real finalists must be there, and the save must load. `tests/seasons/start_language_run.py` makes a new career with every league for each start season in the ten languages: each club must have the division that it has in English, and the same competitions must be there (docs/research/2026-12-24-names-in-ten-languages.md). It runs at each release and after a change to the season tables or to a look-up by name. `tests/seasons/group_no_rounds_run.py` opens group tables with no rounds: the standings stay and the fixtures are left out. The Gold Cup and the two table runs guard against the crashes of docs/research/2026-12-21-memory-crashes.md.
+`tests/seasons/group_tables_run.py` opens the table of every group of every competition in a new game, and `tests/seasons/gold_cup_language_run.py` plays to the Gold Cup of 2003 in English and in Portuguese and saves. `tests/seasons/finalists_language_run.py` plays past the draw of the first World Cup or Euro in the ten languages: all the real finalists must be there, the save must load, and the renamed nations must have their names of that language. It is the load check of all ten languages: `--starts all` takes every start from 2003 to 2025 in steps of two years. At a box it presses Ok in a second run and says if the career goes on. `tests/seasons/real_players_language_run.py` does the same for the option real_new_players: every player of the list finds his nation, and as many find their club as in English. `tests/seasons/start_language_run.py` makes a new career with every league for each start season in the ten languages: each club must have the division that it has in English, and the same competitions must be there (docs/research/2026-12-24-names-in-ten-languages.md). It runs at each release and after a change to the season tables or to a look-up by name. `tests/seasons/group_no_rounds_run.py` opens group tables with no rounds: the standings stay and the fixtures are left out. The Gold Cup and the two table runs guard against the crashes of docs/research/2026-12-21-memory-crashes.md.
 
 The smoke test plays a fixed set of clicks through the main screens in the classic and widescreen modes. It compares each screenshot with a reference picture. The script is `tests/smoke/smoke_run.py --mode classic` or `--mode widescreen`. It runs at each merge and at each release. The pass rule is no error box and pictures that match. When a change draws something new on purpose, we look at the picture and record a new reference.
 
