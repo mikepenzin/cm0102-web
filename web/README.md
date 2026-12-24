@@ -88,7 +88,8 @@ It prints `game files: 764 (461 MB)`, `every SHA-256 matches the clean files`, t
 http://127.0.0.1:8080 in Chrome`. Open that address in Chrome and press Start the game. The first start loads about
 460 MB of game files into the browser (seconds from your own computer; later starts read them from the browser), the
 browser compiles the engine, and the game starts as on the desktop: the settings screen of a first start, then Setup
-Game.
+Game. One default differs from the desktop: Database is Normal, not Minimum (Settings, "The
+Database size of a first start").
 
 ## Other systems
 
@@ -327,7 +328,15 @@ card says that the version before it is still in this browser, with a Download, 
 memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
-the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). A save
+the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
+after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
+the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
+blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
+`UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
+small record (the vault's `canBeRoom`). There is no try with a file of
+its own: filled to its last bytes, the disk made Chromium's next small write fail, and Chromium then started an empty
+storage, without any save. The download itself can meet that too, by chance, and with 0 bytes left it is certain
+(Chromium's own, on the page before this as well). A save
 played on from the older one (no connection at the start) goes up with `over`, so the server keeps the cloud's 30
 days (C295). A save
 that the storage does not take leaves the others to be stored and synced; it is tried again at the next round, then
@@ -335,7 +344,8 @@ after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab
 (C296). Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
-and WebKit in `.github/workflows/vault-browsers.yml`.
+and WebKit in `.github/workflows/vault-browsers.yml`; on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
+root or sudo; not in CI).
 
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
 transaction commits, and the commit can still fail: a full disk, or the room the browser gives the site
@@ -904,6 +914,11 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   is never kept twice, and other bytes with the same length and time are never taken for the same. A local version's
   fingerprint is worked out only when a decision needs it (the cloud's changed and has the same length) and kept in the
   sync's state (`prints`). Cloud saves sent before December 2026 have none: the length and time decide, as before.
+  A data set's zip has one too, which the server works out itself on both ways in (`cloud.mjs` `sha256Of`), so a write
+  that the store refused is never told as stored because the set there has the same length and time.
+- A download never goes over a save that took its name after the list was read (`account.js` `down`, `saves.js` `comesIn`): an
+  upload being stored or stored since, or a save in the game. That one stays, and the next sync finds both (above). An
+  upload while a save of that name comes down gets a free name, as if it were here.
 - A download straight from the store is pinned to the version its link names: the GET carries `If-Match` with the
   link's ETag, so a version another device sent between the link and the GET is refused (412), and a new link is asked
   for (at most 3 times, `direct.js` `downDirect`); a store that ignores `If-Match` is caught by the ETag it answers
@@ -1350,7 +1365,7 @@ the club and its neighbours, the bottom three), the top scorer, the player of th
 rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
 record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
 running one. The trophies won are pictures, as in Careers (`trophyart.js`, below), a tap or the mouse shows a name (`app/src/tips.ts`;
-the owner's wish, 22 and 23 December 2026: pictures in place of the names in words); without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
+the owner's wish, 22 and 23 December 2026: pictures in place of the names in words); while they are on their way their places, without their file the names in words. In the table the club's name gives way, never a number: on a small phone, or with
 large letters, it has a line of its own (`review.scss`, `.rv-table`). **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
@@ -1450,8 +1465,13 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 - **The trophies** are pictures (`web/trophyart.js`): of a shape people know (the European Cup, the FA Cup), else a shield, cup or
   plate in the country's colours. All drawn here: no official logo, nothing copied, nothing downloaded. A competition is known
   by its number in the save (`BY_ID`), which stays when a season renames it, and by its name (`BY_NAME`) where the number says
-  nothing. It is a file of its own, fetched when first needed (`review.js` `trophyArt`, in Careers `trophies.ts`); without it the names are there in
-  words. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
+  nothing. It is a file of its own, asked for at the press that opens Careers or a Season review (`review.js` `artOnItsWay`,
+  `app/src/trophies.ts`). While it is on its way each trophy has its place, in its size and with its name, and after 300 ms one
+  sign for all of them (`app/src/loading.ts`, `<cm-loading>`: any screen's sign that something is coming); the names in words
+  are only for a file that can't be had, or gave no answer for eight seconds (the owner, 24 December 2026: the loading is not to
+  be seen; `test/loading-check.mjs`). A file that comes after that is for the next opening; a try after a failure asks at another
+  address, as some browsers never ask again at the same. The four on top have no names until the drawings are there, which know
+  which four they are. `tops.ts` has the first four with how often, above the strip of places (`strip.ts`, left out when the league was won
   every season); what a career won comes from the diary (`won`). `app/src/tips.ts` is the bubble with the name: it goes by the press,
   not by the click, which on an iPhone calls itself the mouse's after a tap (WebKit bug 282988). The shared picture gets them from the screen
   (`forPicture`; `diarycard.js` `drawCareer(canvas, career, art)`); `pictureOf` there is all that is drawn, and the shared link's key is made of it. A new competition: its name into `test/trophies-names.mjs`; the sheet of all:
@@ -2075,6 +2095,9 @@ Angular is fetched before the game runs.
 human managers with their Short Lists, and the writing. `editor.js` is the window over it; a tab, an Angular screen, gets the same
 as `page.hub` (`web/app/src/hub/types.ts`), or as signals from `inject(Hub)` (`hub/hub.ts`). Neither owns it. A value is
 written into `file().model` at once and told by `change(key)`; Save is the page's button. Tests: `test/hub.test.js`.
+A save being written is held by its path too (`saves.js` `whileWritten`, `writtenNow`), also after Squad Hub is closed: opening
+it again, and Play and Delete in Saved games, wait for the write and say "Writing the game file…". The game's own Restore Saved
+Game does not wait: until the write ends it reads the version before, whole. A data set's files are written in one go.
 
 A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `screens.ts`, and in index.html
 
@@ -2225,9 +2248,15 @@ Maximum 31,900 and 35; every player 143,200 and 89 (the whole run 147 s against 
 not tried on a phone. Refused that much it asks for less (1,065, 986, 969 MB); 905 is the least that such a game needs. Refused
 that too while a new game is made, the box names the option and says to turn it off, not that the browser cannot run the game
 (`memoryRefused`; `cm0102-every-player` in localStorage keeps whether it is on), and so does the start box's line on an iPhone after
-two stops in a row (`iphone-newgame-hint`); `test/page-check.cjs` has both, with the option on and off. A first start has Database at
-Minimum: the original's defaults (`0x5d7bc0`) ask for the speed of the processor (`0x7a1750`), and without `cpuinf32.dll`, which
-is not shipped, it counts as 150 MHz, the slowest class.
+two stops in a row (`iphone-newgame-hint`); `test/page-check.cjs` has both, with the option on and off.
+
+**The Database size of a first start** is Normal (`firstsize.js`, one value for a computer, a phone or tablet, and a weak computer: 4 GB
+of memory or less, or one that has refused the engine its memory). The page tells the engine (`RECOMP_FIRST_DATABASE`), which takes it
+where the original takes Minimum (`src/recomp_rt/win/first_database.c`: why Minimum), also for Reset in Game Settings. A player with a
+`game.cfg`, which is everyone who has started before in this browser, keeps the size in it and sees no change. The box of a first start has a
+line on what Maximum gives and costs. A change of a value changes Help's Missing a player? too. The numbers behind Normal, and against
+Maximum: `docs/research/2026-12-24-first-start-database.md`. Checks: `test/firstsize.test.js`, `test/settings-check.mjs`, and with the
+game `tests/smoke/first_database_run.py`.
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
@@ -2544,7 +2573,8 @@ so where there is nothing to press (installed already, Firefox on a computer, an
   `/?open=saves`; the browser asks once whether the app may open the file. Once the game runs in that window the file goes
   into Saved games the way an upload does: refused with its reason when it is no save, under a free name (`Career (2).sav`)
   when the name is taken, never over a save, and none is loaded: the player presses Play. The very same file again (`sameSaveHere`:
-  its name or the free one it got, its size, its bytes) adds nothing, and the page says that it is there; Upload still adds a copy. Over a game in play no window
+  its name or the free one it got, its size, its bytes) adds nothing, and the page says that it is there; Upload still adds a copy. What comes at the same time (Upload too) is
+  stored one after the other, so two saves of one name get two names. Over a game in play no window
   opens, a word says what came. With the game open in another window the new one asks first, as always, and has the file after
   Play here. A file is taken once per window, also if the browser gives it again after a reload (`cm0102-opened`, sessionStorage).
   Before the feature's day: Help at the locked line, nothing comes in. An app installed before this gets it when the browser
@@ -3685,6 +3715,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:
   `test/unavailable.test.js` (the reader), `app/src/hub/hub-unavailable.spec.ts` (the screen).
+- `NODE_PATH=$(npm root -g) node web/test/loading-check.mjs` (after `node web/build-app.mjs --check`): the trophies' pictures two
+  seconds late, in Careers, a career, its picture to share and Season review, on a laptop and a phone: no frame has the words,
+  nothing moves when they come, one sign after 300 ms; with the file failing, the words, and at the next opening another try; with an answer
+  that never ends, the words after eight seconds and a picture that can be saved; a career without a trophy waits for nothing.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career
@@ -3711,7 +3745,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
 `fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
-  given log lines (`window.__fakeEnd`).
+  given log lines (`window.__fakeEnd`). As the Asyncify engine (`window.__asyncify`, which Firefox and every browser without JSPI
+  gets): a stop and an abort say "The game stopped", with Send to the developer and one report; Exit Game says "The game
+  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.

@@ -874,6 +874,14 @@ if(NOT WIN32)
     target_link_options(season_lng_load_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_lng_load COMMAND season_lng_load_test)
+    # The nations of the tables in a game in another language (C457). It writes its eng.lng into its own folder.
+    add_executable(season_lng_find_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_find.c
+        src/recomp_rt/win/season_lng.c)
+    target_include_directories(season_lng_find_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_lng_find_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lng_find)
+    add_test(NAME season_lng_find COMMAND season_lng_find_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lng_find)
     # A league's dates at the end of the heap (usa_mls..cpp 95 in a new game). Not position independent: with symbols
     # left unresolved some loaders refuse the other form ("unexpected PLT reloc type").
     add_executable(season_dates_at_top_test tests/seasons/test_season_dates_at_top.c src/recomp_rt/win/season_sizes.c

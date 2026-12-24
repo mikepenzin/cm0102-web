@@ -7,8 +7,28 @@ import { hasSeasonReview, openCareer } from './career.js';
 import { language, onLanguage, t, tn } from './i18n.js';
 import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictureTrophies, SITE_URL } from './sharing.js';
 
-// The drawings of the trophies, fetched when first needed, in Season review and in Careers (web/app/src/trophies.ts).
-export const trophyArt = () => import('./trophyart.js');
+// The drawings of the trophies, in Season review and in Careers (web/app/src/trophies.ts). artOnItsWay: at the press that opens
+// one of them for this player, together with the screen's own files; whether it fails is the screen's to see.
+// A try after a failure asks at another address: Safari never asks again for a script whose import failed, for as long as the
+// page lives (appscreens.js), and CI's Chromium did not either. A connection that stalls gives neither an answer nor an error:
+// after ART_MS it counts as failed, and what comes later is there for the next one that asks.
+const ART_MS = 8000;
+const fetchArt = (n) => (n ? import(/* @vite-ignore */ `./trophyart.js?try=${n}`) : import('./trophyart.js'));
+/** @type {Promise<typeof import('./trophyart.js')> | null} */
+let art = null;
+let failures = 0;
+/** @returns {Promise<typeof import('./trophyart.js')>} */
+export function trophyArt(load = fetchArt, limit = ART_MS) {
+  if (art) return art;
+  const got = load(failures);
+  got.then(() => { art = got; }, () => {});
+  art = new Promise((there, not) => {
+    const late = setTimeout(() => not(new Error(`no answer in ${limit} ms`)), limit);
+    got.then(there, not).finally(() => clearTimeout(late));
+  }).catch((err) => { art = null; failures++; throw err; });
+  return art;
+}
+export const artOnItsWay = (access) => { if (access.state !== 'locked') trophyArt().catch(() => {}); };
 
 const $ = (id) => document.getElementById(id);
 export { PICTURE, SITE, SITE_URL } from './sharing.js';
@@ -162,7 +182,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens,
   return {
     part,
     // season: { place, year, club, half, comp }: at once that season of the manager in that place of the game (Careers).
-    open(file, season = null) { badge(); return screens.open('review', { data: { file, season } }); },
+    open(file, season = null) { badge(); artOnItsWay(access()); return screens.open('review', { data: { file, season } }); },
     accountChanged: badge,
     // true, false, or undefined while not known.
     known: (f) => known[sig(f)],

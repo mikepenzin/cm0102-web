@@ -107,6 +107,9 @@
   // As newer Emscripten: IDBFS is an exported runtime method (web/web.cmake), and FS has no filesystems table.
   M.IDBFS = { name: 'IDBFS', dbs: {} };
   M.ENV = {};
+  if (window.__asyncify) {                                // the Asyncify build gives its Asyncify (web/web.cmake)
+    M.Asyncify = { asyncPromiseHandlers: null, whenDone() { return new Promise((resolve, reject) => { this.asyncPromiseHandlers = { resolve, reject }; }); } };
+  }
   let deps = 0, started = false;
   M.addRunDependency = () => { deps++; };
   M.removeRunDependency = () => { if (--deps === 0) init(); };
@@ -135,6 +138,25 @@
     g.fillStyle = '#123'; g.fillRect(0, 0, 800, 600);
     g.fillStyle = '#fff'; g.font = '20px sans-serif';
     g.fillText(`stand-in engine: ${files.size} files, main(${args.join(' ')})`, 40, 300);
+    // window.__asyncify: as the Asyncify build. callMain gives no promise: main comes back at its first sleep, and the game
+    // runs on in later calls. What ends it there goes the way of Emscripten's callUserCallback (its finally runs
+    // maybeExit, which is onExit(0) after any error) and Asyncify.handleSleep (the error to whenDone's promise, or, with
+    // nobody waiting, a rejection nobody handles). __fakeExit: Exit Game. __fakeTrap: a stop in the wasm. __fakeAbort:
+    // Emscripten's abort().
+    if (window.__asyncify) {
+      let exited = false;
+      const exit = () => { if (!exited) { exited = true; M.onExit?.(0); } };
+      const done = (failed, e) => {
+        const h = M.Asyncify.asyncPromiseHandlers;
+        M.Asyncify.asyncPromiseHandlers = null;
+        if (h) (failed ? h.reject : h.resolve)(e);
+        else if (failed) Promise.reject(e);
+      };
+      window.__fakeExit = () => { exit(); done(false); };
+      window.__fakeTrap = (e) => { exit(); done(true, e); };
+      window.__fakeAbort = (what) => { M.onAbort?.(what); window.__fakeTrap(new WebAssembly.RuntimeError(`Aborted(${what})`)); };
+      return 0;
+    }
     // As a JSPI build: main never returns; it parks in emscripten_sleep between frames (the wasm of the page
     // check's JSPI case is a loop of emscripten_sleep(5)).
     if (parked) {

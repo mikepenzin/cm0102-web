@@ -49,6 +49,7 @@ RT_WRAP(00823950, options_draw)
     char *label = (char *)g_mem + LABEL_PRINTER;
     if (!strcmp(label, "Printer")) memcpy(label, "PDF", 4);
     o_00823950();
+    if (!rt_unwinding) first_database_line();       /* first_database.c: the box of a first start in the browser */
 }
 
 static const char *kind_of(unsigned flags, unsigned mask, const char *const *names)

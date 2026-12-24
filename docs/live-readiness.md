@@ -212,6 +212,9 @@ The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-e
   - Clubs register 25 players for European cups again, not 30. A club with 30 keeps them until the registration of the later rounds.
   - Whoever does that registration by hand then reads a wrong sentence in the news, about additional players that there is no room for (read in the code, not seen on screen).
   - A Scottish career loses the new play-off, for good.
+  - A career with changing rules on whose Greek Cup of 2025/26 or later was begun in the new league phase (`claude/cup-league-phases`): that cup stands still, with no error
+    and no winner, until main plays it again, and it then stays a season late. The Turkish Cup goes on. Played: 2025 start, saved in January 2026, then 240 days on the
+    older engine, then main again (`docs/research/2026-12-24-cup-league-phases.md`). It counts only when that branch is in the version that goes live.
 
 ### What was only read in the code
 

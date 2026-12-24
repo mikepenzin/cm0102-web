@@ -7,7 +7,7 @@ import { fakeIdb } from '/test/idb-fake.mjs';
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage, type FakePage } from '../testing';
 import { Careers } from './careers';
-import { drawn, fetchTrophies } from './trophies';
+import { awaited, fetchTrophies } from './trophies';
 import type { Row, Career, Diary, ReviewOf, Season, Share, Status, Why } from './types';
 
 type Tweak = Partial<Diary> & { says?: Partial<Status>; facts?: (c: Career) => Career };
@@ -53,7 +53,7 @@ async function screen({ who = 'acc', careers = madeUp(), tweak = {} as Tweak, pr
 
 describe('the Careers screen', () => {
   // The pictures of the trophies come a moment after the first screen: in all of these tests they are there.
-  beforeAll(async () => { fetchTrophies(); while (!drawn()) await new Promise((r) => { setTimeout(r, 10); }); });
+  beforeAll(async () => { fetchTrophies(); while (awaited()) await new Promise((r) => { setTimeout(r, 10); }); });
   beforeEach(() => setLanguage('en', { keep: false }));
 
   it('lists the careers, opens one, and shows both in another language at once', async () => {
@@ -299,7 +299,8 @@ describe('the Careers screen', () => {
   it('removing: a question first, back to the list after it, and Bring back while a save has it', async () => {
     const s = await screen();
     await s.open(1);
-    const menu = async () => { s.el.querySelector<HTMLElement>('.acts .dots')!.click(); await s.shown(); document.querySelector<HTMLElement>('.mat-mdc-menu-item')!.click(); await s.shown(); };
+    const menu = async () => { s.el.querySelector<HTMLElement>('.acts .dots')!.click(); await s.shown(); document.querySelector<HTMLElement>('.mat-mdc-menu-item')!.click(); await s.shown();
+      for (let i = 0; i < 100 && !document.querySelector('cm-ask'); i++) await s.shown(); };      // its file loads at the first question
     await menu();
     await s.press('Keep it');
     expect(text(s.el.querySelector('.big'))).toBe('Anna Lindqvist');

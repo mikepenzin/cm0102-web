@@ -4,10 +4,14 @@
 // test/notkept.test.js); keptHtml and the texts below it draw it (loader.js shows them).
 
 // Why a write failed: 'full' (the disk, or the browser's room for the site), 'refused' (the browser keeps no data for
-// the site: a setting, some private windows) or 'other'.
+// the site: a setting, some private windows) or 'other'. Firefox names a full disk QuotaExceededError too, Chromium that or
+// (its connection closing on it) FILE_ERROR_NO_SPACE. Safari's error on a full disk names nothing ("Unable to store record in
+// object store", "Error preparing Blob/File data …"), nor does Chromium's for a Blob ("Failed to write blobs (IOError)"):
+// 'other'; for the cloud's download saves.js outOfRoom asks further.
 export function whyNot(e) {
-  const s = `${e?.name ?? ''} ${e?.message ?? e ?? ''}`;
-  if (/quota|disk is full|not enough space/i.test(s)) return 'full';
+  let s = '';
+  for (let x = e, i = 0; x && i < 5; x = x.cause, i++) s += `${x.name ?? ''} ${x.message ?? x} `;     // an error may be the cause of another
+  if (/quota|disk is full|not enough space|NO_(DEVICE_)?SPACE/i.test(s)) return 'full';
   if (/denied|SecurityError|Unsupported environment|insecure|not allowed/i.test(s)) return 'refused';
   return 'other';
 }
