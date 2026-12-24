@@ -2,7 +2,7 @@
 
 24 December 2026 (UTC), by the second reviewer. Against origin/main 776a0773 and later; it merges without a conflict.
 
-**Verdict:** not yet: C350 (P2). The row, the way to it from Help and the texts are right; what a player with too little memory is told is not. One group of CI, webkit, was also cancelled after 25 minutes (it takes about a minute and a half on main): run it again.
+**Verdict:** ready to merge at 378ec9f5 once its CI is green: C350 (P2) is Fixed. (At 7da50eec, not yet: what a player with too little memory was told was not right.)
 
 **Read:** the whole diff; load_all.c and rules.c (the option acts when a new game loads the database, never on a save); in loader.js the boxes after a refusal of memory and after a sudden stop.
 
@@ -51,6 +51,15 @@ All three parts done at 378ec9f5, in the ten languages; origin/main is merged in
   again." The start box comes before the user folder is read, so the page keeps whether the option is on in localStorage (`cm0102-every-player`; it stays on the device).
 - `page-check` has the box with the option On, On in a played game, and Off, and the line On and Off. The engine is the stand-in there: a real refusal was not run here again.
 - README has the 1,065, 986, 969 and 905 MB.
+
+### Reviewer verdict (24 December 2026): Fixed (378ec9f5)
+
+- The box: run with the real engine, whose memory was held at 930 MB, and this commit's change of `loader.js` put on the live release's (the branch's own page has no engine here). Option On, a new game:
+  "Not enough memory for every player … Turn off Load every player in Settings, then start the new game again." The engine's step `Player Initialisation` comes before the refusal, so the page
+  knows that a new game is being made. Start again runs, and the folder is kept. Option Off, memory held at 850 MB: the game is made, no box.
+- The start box's line on an iPhone, and the words of before with the option Off or in a game that is played: by the author's checks in page-check, read. Loading a save shows none of the steps that count as a new game.
+- The texts are in the ten languages. It merges into main without a conflict.
+- Small, no answer needed: a new game that is begun and left before its end keeps `makingNew` until the page loads again, so a refusal later in that visit would name the option as well.
 
 ## Small points (no answer needed)
 
