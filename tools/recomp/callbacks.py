@@ -201,6 +201,8 @@ CALLBACKS = {
     0x5A8F60: ("c390909090909090", "the empty function (compared with vtable +0x28, wrapped in season_uefa_cup.c)"),
     0x686940: ("8a4424083c057519", "League +0x44, base (compared with vtable +0x44, wrapped in season_playoffs.c)"),
     # Issue 150 (season_ned_playoff.c): the news of a club that goes up or down.
+    0x5F6720: ("6aff687cad950064", "HolFirst::create_play_off_groups (), thiscall: a play-off made again (F160)"),
+    0x685D30: ("81ec100200005657", "League::add_result (match, stats), thiscall: a play-off result counted later (F160)"),
     0x869480: ("6aff68962b960064", "news: a club wins promotion, thiscall (club, record, code)"),
     0x86A1C0: ("6aff68062c960064", "news: a club goes down, thiscall (club, record)"),
     # Gap row 11 (season_playoffs.c): ScoFirst's own play-off slots, wrapped for the cross play-off.

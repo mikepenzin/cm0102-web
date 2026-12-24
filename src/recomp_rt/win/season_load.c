@@ -15,6 +15,7 @@
 #include "season_den_groups.h"
 #include "season.h"
 #include "season_load.h"
+#include "season_ned_playoff.h"
 #include "season_divisions.h"
 #include "season_split.h"
 #include "season_jap_vision.h"
@@ -53,12 +54,15 @@ void season_load_clear_stages(uint32_t obj)
  * stages past its count: the Eerste Divisie with six periods (2005/06 to 2008/09) keeps +0x2c 6 and plays its
  * play-off at stages 6 and 7 of an array of eight (season_sizes_periods.c, F124, F160). Such a stage counts up to the
  * current one (+0x30, the bound of League::update_for_date 0x6848ee and League::save 0x689912), inside the array's
- * block, and only as a stage of this competition: the same record (+4) and year (+0x40). */
+ * block, and only as a stage of this competition: the same record (+4) and year (+0x40). RECOMP_TEST_NED_DROP=1 drops
+ * those results as the builds before the fix did, for the test of the careers that they left (ned_playoff_run.py). */
 static uint32_t stage_at(uint32_t comp, int stage)
 {
     int32_t count = (int32_t)rd32(g_mem, comp + STAGE_COUNT), now = (int32_t)rd32(g_mem, comp + STAGE_NOW);
     uint32_t arr = rd32(g_mem, comp + STAGES);
-    if (stage < 0 || !readable(arr)) return 0;
+    static int drop = -1;
+    if (drop < 0) drop = getenv("RECOMP_TEST_NED_DROP") && !strcmp(getenv("RECOMP_TEST_NED_DROP"), "1");
+    if (stage < 0 || !readable(arr) || (drop && stage >= count)) return 0;
     if (stage >= count &&
         (stage > now || !rt_is_block(arr) || 4u * (uint32_t)stage + 4u > rt_block_size(arr))) return 0;
     uint32_t st = rd32(g_mem, arr + 4u * (uint32_t)stage);
@@ -113,7 +117,16 @@ int season_stage_fixture_missing(uint32_t comp, uint32_t fixture, const char *wh
     int stage = (int8_t)g_mem[fixture + 0x42u];
     if (stage < 0) return 0;                    /* 0xff the competition's own; other bytes below 0: the original's way */
     int32_t count = (int32_t)rd32(g_mem, comp + STAGE_COUNT);
-    if (readable(stage_at(comp, stage))) return 0;
+    if (readable(stage_at(comp, stage))) {
+        /* A second leg whose first leg an older build dropped: this one goes the same way, the tie stays open. */
+        if (stage < count) return 0;
+        season_ned_playoff_count(fixture);
+        if (!season_ned_playoff_lost_leg(comp, fixture)) return 0;
+        fprintf(stderr, "recomp: stage test: %s: %.40s %d stage %d: a second leg with no result of its first leg is "
+                        "dropped (F160)\n", where, win_str(rd32(g_mem, comp + 4u) + 4u),
+                (int16_t)rd16(g_mem, comp + 0x40u), stage);
+        return 1;
+    }
     for (int i = 0; i < seen_n; i++)
         if (seen[i] == comp) return 1;
     if (seen_n < 32) seen[seen_n++] = comp;
