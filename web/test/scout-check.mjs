@@ -451,6 +451,16 @@ try {
       check(`Clubs: typed by keys, box after box, ${pause} ms between: each has what was typed`, [await reads('balance'), await reads('wageLimit'), await reads('reputation')].join() === '8,000,000,90,000,5000'
         && (await p.textContent('#editor-form [data-fin="balance"]')).trim() === '8,000,000', [await reads('balance'), await reads('wageLimit'), await reads('reputation')].join(' | '));
     }
+    // An amount, Enter and a click into the same box: what is typed then replaces it too (C341, by mouse).
+    await p.click(cf('balance'));
+    await p.keyboard.type('7000000');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(300);
+    await p.click(cf('balance'));
+    await p.keyboard.type('8100000');
+    await p.keyboard.press('Tab');
+    await p.waitForTimeout(300);
+    check('Clubs: an amount, Enter, a click into the box, another amount: that one', await reads('balance') === '8,100,000', await reads('balance'));
     // A negative balance in Swedish (written with U+2212, the minus sign): a click into the box and out again, with no
     // edit, keeps it negative; saved and the save opened again, the file and the box are -1,234,567.
     const minus = '\u22121\u00a0234\u00a0567';
