@@ -347,7 +347,8 @@ const calendarOf = (file) => {
 // The people of a second game go in before the last 16 rows of staff.dat, the human managers' (0x7654a7; +0x5f is not 0 for one
 // in use), and what the game keeps of a manager by its row was moved and tested for one manager with a club.
 const FIXED_RULES = ['France', 'Holland'];                   // the ones that were built and played in such careers
-export function careerAgainst(file, names) {
+// measuring: only for the runs that make the table PROVEN (tools/research/merge_leagues/months.py); the page never sets it.
+export function careerAgainst(file, names, { measuring = false } = {}) {
   const staff = file.read('staff.dat'), dv = dvOf(staff), managers = [];
   for (let k = 1; k <= HUMANS; k++) { const at = staff.length - k * STAFF_SIZE; if (at >= 0 && staff[at + STAFF_HUMAN]) managers.push([dv.getInt32(at + STAFF_CLUB, true), dv.getInt32(at + STAFF_TEAM, true)]); }
   if (managers.length !== 1) return fail('leagues can be added only to a career with one manager, and this one has {count}', { count: managers.length });
@@ -362,7 +363,7 @@ export function careerAgainst(file, names) {
     const date = dateAgainst(nation, today, first, season.rules);
     if (date) return fail(date, { nation });
     if (!season.rules && !FIXED_RULES.includes(nation)) return fail('in a career without changing rules, only the leagues of France and Holland can be added so far');
-    const untried = seasonAgainst(nation, today.year, season.rules);
+    const untried = !measuring && seasonAgainst(nation, today.year, season.rules);
     if (untried) return untried;
   }
   return now + names.length > MAX_NATIONS ? fail('a career can have {max} nations at most, and this one has {count}', { max: MAX_NATIONS, count: now }) : null;
@@ -429,10 +430,10 @@ export function nationsToAdd(file, database) {
 // Adds these nations' leagues to the saved game (a SaveFile whose PARTS are loaded). database: the bytes of the
 // DATABASE_PARTS that the career was made from; the caller must know the data set, databaseFits refuses only one far off.
 // Returns what was done.
-export function addLeagues(file, names, database, { source = null } = {}) {
+export function addLeagues(file, names, database, { source = null, measuring = false } = {}) {
   const career = { ...careerOf(file, database), source }, { nations, count, fromDatabase } = career, adding = new Set(names);
   const season = career.today.year, firstSeason = source?.year ?? career.first.year;
-  const no = source && careerAgainst(file, names);
+  const no = source && careerAgainst(file, names, { measuring });
   if (no) throw no;
   for (const name of adding) { const reason = reasonAgainst(career, name); if (reason) throw reason; }
   const selectedNow = [...nations.values()].filter((n) => n.byte).length;

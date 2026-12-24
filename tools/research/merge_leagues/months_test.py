@@ -1,0 +1,34 @@
+"""python3 months_test.py: the parts of months.py that need no game."""
+import datetime
+import os
+import tempfile
+import unittest
+
+from months import Run, faults, next_day
+
+D = datetime.date
+
+
+class Months(unittest.TestCase):
+    def test_the_next_measured_day(self):
+        self.assertEqual(next_day(D(2001, 7, 14)), D(2001, 7, 22))                 # the first month of a career counts too
+        self.assertEqual(next_day(D(2001, 7, 20)), D(2001, 8, 22))
+        self.assertEqual(next_day(D(2001, 12, 23)), D(2002, 1, 22))
+
+    def test_one_line_a_nation(self):
+        text = "nation 95 league 2: 20 clubs\nnation 95 today 2005-12-21; faults league 2: 4 matches in seven days, the donor 2\nnation 74 today 2005-12-21; faults none\n"
+        self.assertEqual(faults(text, [], {95: "Italy", 74: "Germany", 76: "Greece"}),
+                         {"Italy": "league 2: 4 matches in seven days, the donor 2", "Germany": "ok", "Greece": "no answer of check_fixtures"})
+
+    def test_a_fault_of_no_single_nation_is_the_lots(self):
+        self.assertEqual(faults("nation 74 today 2005-12-21; faults none\n", ["check_people.py: x"], {74: "Germany"}), {"Germany": "ok", "lot": "check_people.py: x"})
+
+    def test_what_is_written_is_not_measured_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            run = Run("p", "g", t, os.path.join(t, "r.tsv")); self.assertEqual(run.done(), set())
+            run.say("England", D(2005, 12, 21), {"Italy": "a\nb\tc"})
+            self.assertEqual(run.done(), {("England", "2005-12-21", "Italy")})
+            self.assertEqual(open(run.results).read(), "England\t2005-12-21\tItaly\ta b c\n")
+
+
+if __name__ == "__main__": unittest.main()

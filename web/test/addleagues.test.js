@@ -363,6 +363,10 @@ test('a season that no run has proven for a nation is refused before any work', 
   assert.deepEqual(seasonAgainst('Italy', 1999, true).vars, { nation: 'Italy', season: '1999/00' });
   const e = careerAgainst(new SaveFile(career({ season: [2025, 1], first: [194, 2025], today: [262, 2025] }).bytes), ['Holland', 'Belgium']);
   assert.deepEqual([e.key, e.vars], [no, { nation: 'Belgium', season: '2025/26' }]);
+  // The runs that make the table must get past it, and past nothing else.
+  const late = new SaveFile(career({ season: [2025, 1], first: [194, 2025], today: [262, 2025] }).bytes);
+  assert.equal(careerAgainst(late, ['Belgium'], { measuring: true }), null);
+  assert.equal(careerAgainst(late, ['England'], { measuring: true }).key, 'the leagues of {nation} are in this career already');
 });
 
 test('Turkey is found in the 2026 data too, which call it Türkiye', () => {
