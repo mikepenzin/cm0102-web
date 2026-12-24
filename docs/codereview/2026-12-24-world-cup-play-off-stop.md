@@ -13,6 +13,13 @@ original's own "no team" goes (0x91df68), and `rt_wcq_asia_partner` takes it fro
 The twin fix matters more than the note says: "no career of ours came to it" is true for English only. In another language the names of the real tie are not found (C457), and a 2005 career does ask
 CONCACAF's stage 6, which is not built then.
 
+## What these runs prove, and what not (added later on 24 December 2026)
+
+"Stops" in the table below is the Linux program with `RECOMP_GUARD=1`. The guard stops at the first read from the memory where the browser build keeps its own data. A browser does not stop there: it reads
+those bytes as the count at +0x3e, and stops only if they lead it past the end of the memory. By the orchestrator, the live engine (ba81dd92, JSPI) played a 2005 career in Chromium past the date without a stop.
+So this is proved: every such career reads memory that nobody wrote, and the fix ends that. That players stop there in the browser is shown by the one report with 0x91def0 on its stack; how often is not known. The
+verdict on the code stays. The note and the F153 row need the same words; a new head with them is announced.
+
 ## Run
 
 A game.cfg from an earlier visit, England, seed 1, `RECOMP_GUARD=1`. "Main" is the base with one log line that prints what 0x91def0 is about to read.

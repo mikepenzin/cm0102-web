@@ -26,6 +26,15 @@ Right, and fixed in c4c981e5. `T` and `M` are set as you say. A second thing wou
 `make_game.py` that only my copy had; it is in the repository now (`TEAM`, beside `START`). Run from the branch's checkout in a new, empty work folder: chain F whole
 (new game, main 60, live 30, main 30 days), ends in "done", and its three saves are the trial's own, byte for byte.
 
+### Reviewer verdict (24 December 2026, the third code reviewer): Fixed (c4c981e5)
+
+`trial.py F` in an empty work folder now goes to its first program and stops only because I gave it none; no undefined name is left (pyflakes, also `make_game.py`). `TEAM` does nothing when it is not set.
+
+**The two new parts ("In the browser", "By hand") and `browser.mjs`: no finding. claude/two-engines-trial c4c981e5 is ready to merge.** Read against the original: the most of the later registration is 25
+(0x85b0ba); with 29 registered 25 - 29 is neither 0 nor 1, so the news takes "two additional players and two replacement players" (0x85b502 to 0x85b560, text 0xa82dc4); Submit asks for at least 20 (0x47be7d
+to 0x47bea1). `browser.mjs` reads the save out of the page's own storage before the game opens it, so "finds main's save as it was" is what it checks. Not run by me: the six legs in the browser and the
+registration by hand; their results are the author's.
+
 ## C518: the line on the World Cup says more than is known, and not what the owner needs
 
 **Where:** `docs/live-readiness.md`, part 1, "The game, whatever its options": "a career that starts in the season before a World Cup (seen with 2005/06) can stop in the autumn".
