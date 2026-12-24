@@ -1,12 +1,13 @@
 // The Scout, a tab of Squad Hub (web/README.md, "The Scout"): the open save's players by age, position, potential, ability and
 // attributes, the best first. A player found shows his form beside the list, which the page still draws (web/editor.js). A free
 // player sees the first three; the stars (Scout to shortlist) and the eyes (Scout a player) are part of Membership too.
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
 import { language, t, tn } from '../texts';
 import { Form } from './fields';
 import { Hub } from './hub';
+import { Place } from './place';
 import { ScoutFilters } from './scout-filters';
 import { ScoutSearch, type Row } from './scout-search';
 import { playerName } from '/hub.js';
@@ -19,7 +20,7 @@ const SHEET = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 @Component({
   selector: 'hub-scout',
   imports: [Badge, Locked, ScoutFilters],
-  providers: [Form, ScoutSearch],
+  providers: [Form, Place, ScoutSearch],
   styles: ':host { display: contents; }',
   template: `<scout-filters />
     <div id="scout-results">
@@ -81,6 +82,11 @@ export class HubScout {
     }
   });
   private readonly attributes = computed<Record<string, string>>(() => { language(); return attributeNames(); });
+
+  constructor() {
+    const place = inject(Place);
+    effect(() => { if (this.cut()) place.rows(); });
+  }
 
   protected ghosts(held: number): number[] { return Array.from({ length: Math.min(held, 5) }, (_, i) => i); }
   protected values(x: Row): [string, number][] { return Object.entries(x.values).map(([k, v]) => [this.attributes()[k] ?? k, v]); }

@@ -2048,6 +2048,8 @@ What tabs with a list and a form share:
   writes it and calls `Form.drawn()`, so a text that was cut or refused does not stay in a box. `Form` goes in the form's `providers`.
 - `showPlayer(row, { beside: true })`: the player's form beside the tab's own list, which stays; `page.hub.player` is the row whose form shows
   (null for none), and `'player'` tells of a change of it. The form is `editor.js`'s until it is a screen too.
+- `Place` (`hub/place.ts`), in a tab's `providers`: its list is where the player had scrolled it after another tab; the tab calls `rows()`
+  once its rows are drawn.
 - The two buttons of a list, for the chosen manager: `listed(row)`, `toggleListed(row)` (the Short List), `asked(row)`, `canAsk()`,
   `toggleAsked(row)` (the scouts). `players()` has every player to search through, read once; `'players'` tells of one written anew.
 - `page.membership`: whether this player has what is a part of Membership, and the invitation.

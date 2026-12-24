@@ -219,6 +219,24 @@ try {
       && (await p.inputValue('#scout-filters [data-min="0"]')) === String(MIN) && await p.isVisible('#scout-results'));
     await ctx.close();
   }
+  // The list keeps its place after another tab (code review C345): the list itself scrolls on a computer, the tab on a phone.
+  for (const [where, what, sel] of [['on a computer', { viewport: { width: 1280, height: 420 } }, '#scout-results'], ['on a phone', devices['iPhone 13'], '#editor-scout']]) {
+    const ctx = await browser.newContext(what);
+    const p = await editorOn(ctx, ME.member);
+    const down = () => p.$eval(sel, (el) => Math.round(el.scrollTop));
+    await p.click('#editor-tab-scout');
+    await p.waitForSelector('#scout-results .ed-row');
+    await p.$eval(sel, (el) => { el.scrollTop = 60; });
+    const was = await down();
+    await p.waitForTimeout(100);
+    await p.click('#editor-tab-planner');
+    await p.waitForSelector('#editor-planner .cm-app');
+    await p.click('#editor-tab-scout');
+    await p.waitForSelector('#scout-results .ed-row');
+    await p.waitForTimeout(100);
+    check(`the Scout, another tab and back, ${where}: the list is where it was`, was > 20 && await down() === was, `${was}, ${await down()}`);
+    await ctx.close();
+  }
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     let p = await editorOn(ctx, ME.member);
