@@ -49,7 +49,8 @@ const JOINED = { Belgium: [107, [2, 3]], Germany: [105, [18, 19, 20, 21]] };
 // The parts that addLeagues reads (SaveFile.load before it, for a saved game read from a Blob), and those of the database.
 // SEASON is in the saved games of the Bosman Edition only.
 const SEASON = 'bosman_season.dat';
-export const PARTS = [SEASON, 'general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
+const OPTIONS = 'bosman_rules.dat', EVERY_PLAYER = 30;            // the rule options of a career: a byte each from +8, by their number (rules_list.h)
+export const PARTS = [SEASON, OPTIONS, 'general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
 export const DATABASE_PARTS = ['club.dat', 'club_comp.dat', 'club_comp_history.dat'];
 export const SAME_CLUBS = 0.95;           // the share of the career's clubs that must have their name in the database (databaseFits)
 
@@ -339,6 +340,9 @@ function careerOf(file, database) {
   const all = [...nations.values()].filter((n) => !n.byte).map((n) => n.id);
   return { nations, count, fromDatabase, squad, ...calendarOf(file), clubs: clubRows(file, all, database, fromDatabase) };
 }
+
+// Is the career one with the rule option load_all_players? Everyone is in it already, so the clubs that the game founds have no squad to bring (Australia, 2005).
+export const everyPlayer = (file) => file.has(OPTIONS) && file.read(OPTIONS)[8 + EVERY_PLAYER] > 0;
 
 export const calendarOf = (file) => {
   const general = dvOf(file.read('general.dat')), date = (at) => ({ day: general.getInt16(at, true), year: general.getInt16(at + 2, true) });

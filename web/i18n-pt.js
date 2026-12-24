@@ -2534,4 +2534,5 @@ export default {
   "Tick at least one country.": "Marque pelo menos um país.",
   "Some of their cups have begun without them and are played from next season.": "Algumas das copas deles começaram sem eles e são jogadas a partir da próxima temporada.",
   "Begun already, so played from next season: {cups}": "Já começaram, por isso são jogadas a partir da próxima temporada: {cups}",
+  "This career was started with Load every player on, and that cannot be changed later. For now, leagues can be added only to one with it off: choose another save.": "Esta carreira começou com Carregar todos os jogadores ativado, e isso não pode ser mudado depois. Por enquanto, só é possível adicionar ligas a uma com ele desativado: escolha outro jogo salvo.",
 };

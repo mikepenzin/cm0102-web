@@ -30,6 +30,11 @@ class Compare(unittest.TestCase):
         self.assertIn("other clubs", self.faults(league(start=5))[0])
         self.assertEqual(self.faults(league(start=1)), [])        # 1 of 18
 
+    def test_a_lowest_tier_picks_from_more_clubs_than_places(self):                       # France's fifth, July 2005: a larger career's own clubs come first
+        pool = {c: 357 if c % 2 else 13 for c in range(23)}                             # half of them second teams
+        self.assertEqual(compare({1070: league()}, {5070: league(start=5)}, TODAY, division=pool)[0], [])
+        self.assertIn("other clubs", compare({1070: league()}, {5070: league(start=5)}, TODAY, division={**pool, 20: 151, 21: 151})[0][0])
+
     def test_matches_with_no_day(self):
         self.assertEqual(self.faults({**league(), 3: league()[3][:31]}), [])
         self.assertIn("4 matches fewer", self.faults({**league(), 3: league()[3][:30]})[0])

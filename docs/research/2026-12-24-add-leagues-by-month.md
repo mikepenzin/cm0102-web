@@ -31,6 +31,23 @@ A player's own data set that keeps the clubs' names is not seen by this: the add
 With the four of review C458 that is 14 careers and one fault, which the check refuses. So later seasons stay open. Not measured: a career that
 started in another year than 2001 and is past its first season, and later than 2010.
 
+**The size of the database** (the game's own Game Settings; a first visit has Minimum, and so have the careers of the table). A new England career, 14 nations added on its
+first day:
+
+| Database | Players in the career | July 2001 | July 2005 |
+|---|---|---|---|
+| Minimum | 7,200 | all right | all right |
+| Normal | 13,500 | all right | all right |
+| Maximum | 31,900 | all right | all right |
+| the rule option Load every player | 143,200 | divisions with more clubs than in a new game | Australia: five clubs without a squad |
+
+Everyone is in a career with Load every player already, so the clubs that the game founds find nobody to bring. The page refuses such a career at once, in words
+(`everyPlayer`, `addleagues.js`). Normal and Maximum first failed for France: of its fourth and fifth tier, which have more clubs than places, the engine takes the first ones, and the career's
+own clubs stand first. They are clubs of that division, so the check now says so (`divisions`, `check_fixtures.py`; its test failed first). Other rule options of a new game were not measured.
+
+**The first day.** A career's first days are before the 22nd, so they were measured on their own, all nations offered: the starts of 2001, 2002, 2003, 2005, 2010 and 2012 are all
+right (84 of 84). In 2004, 2006 and 2008 nothing is offered in July. The other start years are being measured.
+
 ## Other days than the 22nd
 
 A sample on the 1st, 8th, 15th and last day of each month (`months.py --days 1,8,15,31`): the career that starts in July 2005, a whole season, all nations.
@@ -56,6 +73,7 @@ the browser went through the Python tools as well: the same merged save, byte fo
 |---|---|---|---|
 | France, Australia | JSPI (Chrome, Edge) | 2 min 25 s | 2.4 GB |
 | 14 nations | JSPI | 5 min 25 s | 2.7 GB |
+| 14 nations, a career with Database: Maximum | JSPI | 4 min | 3.4 GB |
 | Italy | Asyncify (the one Firefox gets) | 1 min 45 s | 2.7 GB |
 
 The machine was measuring months at the same time, so a player's computer should be faster.

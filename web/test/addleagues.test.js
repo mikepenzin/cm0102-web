@@ -322,6 +322,9 @@ test('why nothing can be added to a career is a sentence for the player', async 
   const c = inPage(), said = async (o, database = c.database) => (await careerIn(inPage(o).blob, database)).no?.key ?? null;
   assert.match(await said({ season: [2001, 0] }), /Changing rules off/);
   assert.match(await said({ season: null }), /Changing rules off/);
+  // Every person is in such a career already, so the clubs that the game founds (five of Australia's in 2005) get no squad.
+  assert.match(await said({ rules: { 30: 1 } }), /Load every player on/);
+  assert.equal(await said({ rules: { 22: 3 } }), null, 'another rule option');
   assert.match(await said({ managers: [0, 1] }), /more than one manager/);
   assert.match(await said({ managers: [-1] }), /no club/);
   assert.match(await said({ active: ['Holland'] }), /leagues of England/);
@@ -334,7 +337,7 @@ test('why nothing can be added to a career is a sentence for the player', async 
 });
 
 // The engine and the worker, played: each call is noted with what it was given.
-function played({ faults = [], stop = null, at = null, log = ['recomp: new cups: new_x_super 2001 not made, its first match is past'] } = {}) {
+function played({ faults = [], stop = null, at = null, log = ['recomp: new cups: new_x_super 2001 not made, its first match is past', 'recomp: new cups: new_ita_c2_super 2005 not made, its clubs are not in the game'] } = {}) {
   const calls = [], note = (name, answer) => async (...a) => { calls.push([name, a]); if (at === name) stop.abort(); return answer; };
   return { calls, runs: { careerRun: note('career', { plain: 'plain', map: 'map', raised: 'raised' }), donorRun: note('donor', { donor: 'donor' }), firstRun: note('first', { done: 'done', map: 'doneMap', log }) },
     make: () => ({ merge: note('merge', { bytes: 'merged', made: { clubs: 1 } }), check: note('check', { faults, told: { first: [null], cups: ['Super Cup'] } }), end: () => { calls.push(['end', []]); } }) };

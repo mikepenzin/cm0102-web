@@ -3,7 +3,7 @@
 // second game with the added leagues in the career's season, the two are put together, the engine loads the result for the first time, and
 // every check goes over what it writes (docs/research/2026-12-23-add-leagues-stage3.md). A save that fails one check is not given out.
 import { SaveFile } from './savedit.js';
-import { DATABASE_PARTS, MAX_NATIONS, NATIONS, PARTS, calendarOf, careerAgainst, dataSetAgainst, nationsOf, openMonth } from './addleagues.js';
+import { DATABASE_PARTS, MAX_NATIONS, NATIONS, PARTS, calendarOf, careerAgainst, dataSetAgainst, everyPlayer, nationsOf, openMonth } from './addleagues.js';
 import { careerRun, donorRun, firstRun } from './leaguesrun.js';
 
 export { DATABASE_PARTS };
@@ -17,6 +17,7 @@ const WHY = [
   ['leagues can be added only while the manager of the career has a club', { key: 'You have no club in this career now. Take a job in the game, save, and come back.' }],
   ['this is not the database', { key: "This career was started with another database. For now, leagues can be added only to one with the game's own: choose another save." }],
   ['rules', { key: 'This career was started with Changing rules off, and that cannot be changed later. For now, leagues can be added only to one with them on: choose another save.' }],
+  ['every player', { key: 'This career was started with Load every player on, and that cannot be changed later. For now, leagues can be added only to one with it off: choose another save.' }],
   ['home', { key: 'For now, leagues can be added only to a career that has the leagues of England: choose another save.' }],
   ['left out', { key: 'The leagues of this country cannot be added yet.' }],
   ['', { key: 'This save does not read as the game writes it, so no leagues can be added to it. Load it in the game, save it again, and try once more.' }],
@@ -24,6 +25,7 @@ const WHY = [
 const why = (reason) => { const { key } = WHY.find(([from]) => reason.startsWith(from))[1]; return Object.assign(new Error(reason), { key, vars: {} }); };
 function against(file, database) {
   if (!calendarOf(file).season.rules) return why('rules');
+  if (everyPlayer(file)) return why('every player');
   const no = careerAgainst(file, []) ?? dataSetAgainst(file, database);
   return no ? why(no.message) : nationsOf(file).get(HOME)?.byte ? null : why('home');
 }
@@ -79,8 +81,8 @@ export async function addTo({ blob, names, database, info, chosen, onStep = () =
     onStep('check');
     const { faults, told } = await work.check({ done: first.done, doneMap: first.map });
     if (faults.length) throw Object.assign(new Error(`the new save has ${faults.length} faults: ${faults[0]}`), { log: faults });
-    // The engine says how many cups it did not make; their names are told when that is how many the checks found.
-    const waits = first.log.filter((l) => /new cups: \w+ \d+ not made/.test(l)).length;
+    // The engine says how many cups it did not make because their day is past (one whose clubs are not in the game is in no new game either); their names are told when that is how many the checks found.
+    const waits = first.log.filter((l) => /new cups: \w+ \d+ not made, its first match is past/.test(l)).length;
     return { bytes: first.done, made: merged.made, added: { countries: names.map((name, i) => ({ name, first: told.first[i] })), cups: told.cups.length === waits ? told.cups : null } };
   } finally { work.end(); }
 }

@@ -2534,4 +2534,5 @@ export default {
   "Tick at least one country.": "Velg minst ett land.",
   "Some of their cups have begun without them and are played from next season.": "Noen av cupene deres har begynt uten dem og spilles fra neste sesong.",
   "Begun already, so played from next season: {cups}": "Allerede begynt, så de spilles fra neste sesong: {cups}",
+  "This career was started with Load every player on, and that cannot be changed later. For now, leagues can be added only to one with it off: choose another save.": "Denne karrieren ble startet med Last inn alle spillere på, og det kan ikke endres senere. Foreløpig kan ligaer bare legges til i en der det er av: velg et annet lagret spill.",
 };

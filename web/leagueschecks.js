@@ -283,9 +283,12 @@ const near = (x) => { const r = Math.round(x); return r - x === 0.5 && r % 2 ? r
 // save: the finished one, whose matches the engine made at the first load; before: the save that it loaded.
 export function fixtures(before, save, donor, ids) {
   const g = view(save, 'general.dat'), year = g.i2(TODAY), today = Date.UTC(year, 0, 1) / DAY + g.i2(TODAY - 2), numbers = clubNumbers(donor, before);
-  return ids.flatMap((n) => compareLeagues(leagues(donor, n, { numbers }), leagues(save, n, { before }), { today, year }).map((t) => `nation ${n}: ${t}`));
+  const c = view(donor, 'club.dat'), division = new Map(Array.from(numbers, (x, k) => [x >= 0 ? x : -1 - k, c.i4(k * CLUB + DIVISION)]));
+  return ids.flatMap((n) => compareLeagues(leagues(donor, n, { numbers }), leagues(save, n, { before }), { today, year, division }).map((t) => `nation ${n}: ${t}`));
 }
-export function compareLeagues(donor, now, { today, year }) {
+// division: Map(the club's number in the database: its division in the donor). Of a lowest tier with more clubs than places the engine takes the first ones, and those
+// that the career holds already stand first, so a club that the donor has in a division whose clubs play in that league is no other club.
+export function compareLeagues(donor, now, { today, year, division = new Map() }) {
   const by = moved(donor, now), most = (l) => Math.max(...[...l.values()].map((x) => x.length)), isLeague = (l) => !!l && most(l) >= 10, faults = [];
   const keys = [...new Set([...[...donor.keys()].map((k) => k + by), ...now.keys()])].sort((x, y) => x - y).filter((k) => isLeague(donor.get(k - by)) || isLeague(now.get(k)));
   if (!keys.length) return ['no matches'];
@@ -297,7 +300,8 @@ export function compareLeagues(donor, now, { today, year }) {
     const fewer = Math.max(...groups(b).map((x) => near(rounds * (x.length - 1)) - len(b, x, Math.min))), more = Math.max(...groups(b).map((x) => len(b, x, Math.max) - near(rounds * (x.length - 1))));
     const busy = Math.max(...[...b.values()].map(week)), own = Math.max(...[...a.values()].map(week));
     if (a.size !== b.size) say(`${b.size} clubs, the donor ${a.size}`);
-    if ([...b.keys()].filter((c) => !a.has(c)).length * 10 > b.size) say("other clubs than the donor's");
+    const tiers = new Set([...a.keys()].map((c) => division.get(c)));                    // two and more with second teams: France's fifth has those of the third
+    if ([...b.keys()].filter((c) => !a.has(c) && !(division.has(c) && tiers.has(division.get(c)))).length * 10 > b.size) say("other clubs than the donor's");
     if (more > 0) say(`${more} matches more than the donor's`);
     if (fewer * (b.size > 30 ? 5 : 10) > most(a)) say(`${fewer} matches fewer than the donor's`);
     if (busy > own + 1) say(`${busy} matches in seven days, the donor ${own}`);

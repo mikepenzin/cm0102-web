@@ -2534,4 +2534,5 @@ export default {
   "Tick at least one country.": "Vink minstens één land aan.",
   "Some of their cups have begun without them and are played from next season.": "Sommige van hun bekers zijn zonder hen begonnen en worden vanaf volgend seizoen gespeeld.",
   "Begun already, so played from next season: {cups}": "Al begonnen, dus gespeeld vanaf volgend seizoen: {cups}",
+  "This career was started with Load every player on, and that cannot be changed later. For now, leagues can be added only to one with it off: choose another save.": "Deze carrière is begonnen met Alle spelers laden aan, en dat kan later niet meer worden veranderd. Voorlopig kunnen competities alleen worden toegevoegd aan een carrière waarin dat uit staat: kies een andere save.",
 };
