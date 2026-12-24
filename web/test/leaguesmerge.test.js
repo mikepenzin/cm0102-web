@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fogMaps, renumber, toRegister, transferTables } from '../leaguesmerge.js';
-import { compareLeagues } from '../leagueschecks.js';
+import { added, compareLeagues, divisions } from '../leagueschecks.js';
+import { clubRow } from './addleagues-career.mjs';
 import { bytesOf, joined } from '../leaguesparts.js';
 import { joinMerged, splitMerged } from '../pcsave.js';
 
@@ -78,4 +79,29 @@ test('each thing wrong with a league\'s season is named', () => {
   assert.match(faults(busy).join(), /4 matches in seven days, the donor 1/);
   const few = league(12, 1003, 2015); for (const l of few.values()) l.length = 11;
   assert.match(faults(few).join(), /matches fewer/);
+});
+
+const saved = (files) => ({ names: Object.keys(files), has: (n) => n in files, get: (n) => files[n] });
+const nationRow = (n) => { const b = Buffer.alloc(290 * n); for (let k = 0; k < n; k++) b[290 * k + 0x11c] = 2; return b; };
+
+// The three saves of C458: open months whose career was of another kind. The page runs this check on every new save.
+test('C458: a fixture list more crowded than the donor\'s, and a ninth club in a league of eight', () => {
+  const crowd = (n, own) => { const l = league(12, 1003, 2001), d = league(12, 1000, 2001); l.get(0).slice(0, n).forEach((m, i) => { m[0] = 1003 + i; }); d.get(0).slice(0, own).forEach((m, i) => { m[0] = 1000 + i; }); return compareLeagues(new Map([[1, d]]), new Map([[1, l]]), { today: 1000, year: 2001 }).join(); };
+  assert.match(crowd(4, 2), /4 matches in seven days, the donor 2/);                    // Argentina on 31 October 2001
+  assert.match(crowd(3, 1), /3 matches in seven days, the donor 1/);                    // Scotland on 1 September 2005
+  const table = (names) => saved(({ 'nation.dat': nationRow(1), 'club.dat': Buffer.concat(names.map((n, i) => clubRow(i, n, 0, 151, 151, i + 1))) }));
+  const eight = Array.from({ length: 8 }, (_, i) => `Club ${i}`);
+  assert.deepEqual(divisions(table(eight), table(eight), [0]), []);
+  assert.match(divisions(table([...eight, 'Queensland Roar']), table(eight), [0]).join(), /division 151: 9 and 8 clubs/);         // Australia on 9 January 2006
+});
+
+test('what the player is told of each added country: its first league match, and the cups that wait for next season', () => {
+  const clubs = [0, 1].map((i) => clubRow(i, `Club ${i}`, 0, 22, 22, i + 1)), comp = (id, name) => { const b = Buffer.alloc(107); b.writeInt32LE(id, 0); b.write(name, 4, 'latin1'); b.writeInt32LE(0, 0x5d); return b; };
+  const BASE = 0x70001000, match = (id, day) => { const b = Buffer.alloc(79); b.writeInt32LE(0, 12); b.writeInt32LE(1, 16); b.writeInt32LE(BASE + 107 * id, 20); b.writeInt16LE(day, 42); b.writeInt16LE(2005, 44); return b; };
+  const save = (today, matches, cups) => { const g = Buffer.alloc(4000); g.writeInt16LE(today, 3944); g.writeInt16LE(2005, 3946);
+    return saved(({ 'general.dat': g, 'nation.dat': nationRow(1), 'club.dat': Buffer.concat(clubs), 'club_comp.dat': Buffer.concat([comp(22, 'First'), comp(90, 'Old Cup'), comp(91, 'Super Cup'), comp(92, 'Winter Cup')]),
+      'fixtures_2005.dat': Buffer.concat([Buffer.alloc(4), ...matches.map((m) => match(...m))]), ...Object.fromEntries(Object.entries(cups).map(([id, n]) => [`Cup_${id}.tmp`, Buffer.alloc(n)])) })); };
+  const donor = save(180, [[22, 220], [22, 260], [90, 190], [92, 330]], { 90: 900, 91: 500, 92: 700 });
+  assert.deepEqual(added(save(240, [[22, 246], [22, 260]], { 90: 100, 92: 700 }), donor, [0]), [{ first: { day: 246, year: 2005 }, cups: ['Old Cup', 'Super Cup'] }]);
+  assert.deepEqual(added(save(180, [[22, 220], [90, 190], [92, 330]], { 90: 900, 91: 500, 92: 700 }), donor, [0]), [{ first: { day: 220, year: 2005 }, cups: [] }]);
 });

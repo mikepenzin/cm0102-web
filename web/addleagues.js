@@ -243,11 +243,13 @@ function wholeDatabase(database) {
 // another one a load can stop the game (0x5dc7d4). Of the 7,500 clubs of a career of the base data, all have their name
 // there, 6,722 in November 2007 and 997 in October 2024. A player renames a few, or makes one (Create club). October 2003
 // and September 2005 have 7,489 and 7,426 of them: too near to tell, so the caller must know the career's data set.
+const OTHER_DATABASE = 'this is not the database that the career was made from';
 function databaseFits(clubs, fromDatabase, db) {
   const ddv = dvOf(db), names = new Map();
   for (let at = 0; at + CLUB_SIZE <= db.length; at += CLUB_SIZE) names.set(ddv.getInt32(at, true), text(db, at + 4));
   const same = fromDatabase.filter((id, i) => names.get(id) === text(clubs, i * CLUB_SIZE + 4)).length;
-  if (same < fromDatabase.length * SAME_CLUBS) throw fail('this is not the database that the career was made from');
+  if (same < fromDatabase.length * SAME_CLUBS) throw fail(OTHER_DATABASE);
+  return names;
 }
 
 // Which award objects and rule bodies a saved game has, by name; with `adding`, those that it has after the merge.
@@ -387,9 +389,15 @@ export function openMonth(nation, { day, year }, table = MONTHS) {
   return null;
 }
 
-// Was the career made from another data set than this database? An Error with key and vars, or null.
+// Was the career made from another data set than this database? An Error with key and vars, or null. Careers of the original's own data have no club of it under
+// another name, also ten seasons on; the Library's databases of October 2003 and September 2005 have 4 and 25 of 2,090 (review C458). One may differ: a name
+// changed with another program.
 export function dataSetAgainst(file, database) {
-  try { const tables = tablesOf(file.read('index.dat')); databaseFits(file.read('club.dat'), databaseClubs(file.read('index.dat'), tables[0].count, tables[1].count), database['club.dat']); return null; } catch (e) { if (e.key) return e; throw e; }
+  try {
+    const tables = tablesOf(file.read('index.dat')), ids = databaseClubs(file.read('index.dat'), tables[0].count, tables[1].count), clubs = file.read('club.dat');
+    const names = databaseFits(clubs, ids, database['club.dat']);
+    return ids.filter((id, i) => names.has(id) && names.get(id) !== text(clubs, i * CLUB_SIZE + 4)).length > 1 ? fail(OTHER_DATABASE) : null;
+  } catch (e) { if (e.key) return e; throw e; }
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.

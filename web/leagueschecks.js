@@ -308,13 +308,43 @@ export function compareLeagues(donor, now, { today, year }) {
   return faults;
 }
 
+// What the player is told of each added nation: { first: { day (of the year, from 0), year } of its first league match, cups: the names of its cups that
+// have begun already and are played from the next season on }. A match names its competition by the address of its row in the game's table of
+// club_comp.dat (107 bytes a row), so a league match, whose division its clubs name, gives the table's address. A competition's own part ends in its
+// number. A cup waits when the donor has matches of it, or a part, and this save has none; at the load a cup that has begun loses its rounds.
+const COMP = 107, COMP_NATION = 0x5d;
+export function added(save, donor, ids) {
+  const of = (s) => {
+    const c = view(s, 'club.dat'), n = Math.floor(c.length / CLUB), votes = new Map(), days = new Map(), rows = [...matches(s)], division = (k) => c.i4(k * CLUB + DIVISION);
+    for (const [home, away, comp] of rows) if (home >= 0 && away >= 0 && home < n && away < n && division(home) >= 0 && division(home) === division(away)) { const b = comp - COMP * division(home); votes.set(b, (votes.get(b) ?? 0) + 1); }
+    const base = [...votes].reduce((best, v) => (v[1] > best[1] ? v : best), [0, 0])[0];
+    for (const [, , comp, day] of rows) { const id = (comp - base) / COMP; if (!days.has(id)) days.set(id, []); days.get(id).push(day); }
+    const parts = new Map(s.names.map((name) => [/_(\d+)\.tmp$/.exec(name)?.[1], name]).filter(([id]) => id).map(([id, name]) => [Number(id), s.get(name).length]));
+    return { days, parts, leagues: new Set(range(0, n).map(division)) };
+  };
+  const now = of(save), then = of(donor), comps = view(save, 'club_comp.dat'), g = view(save, 'general.dat'), today = Date.UTC(g.i2(TODAY), 0, 1) / DAY + g.i2(TODAY - 2);
+  const mine = ids.map(() => []);
+  for (let o = 0; o + COMP <= comps.length; o += COMP) mine[ids.indexOf(comps.i4(o + COMP_NATION))]?.push({ id: comps.i4(o), name: text(comps.b, o + 4) });
+  return mine.map((all) => {
+    const first = Math.min(...all.filter((x) => now.leagues.has(x.id)).flatMap((x) => now.days.get(x.id) ?? []).filter((d) => d >= today)), date = new Date(first * DAY);
+    const waits = ({ id }) => !now.leagues.has(id) && !now.days.has(id) && then.parts.has(id) && (then.days.has(id) || (now.parts.get(id) ?? 0) < then.parts.get(id));
+    return { first: Number.isFinite(first) ? { day: first - Date.UTC(date.getUTCFullYear(), 0, 1) / DAY, year: date.getUTCFullYear() } : null, cups: all.filter(waits).map((x) => x.name) };
+  });
+}
+
 // Every check, for the page. plain and its map: the career; merged: the save that the engine loaded; done and its map: what it wrote, the save for the
 // player; donor: the second game. All are bytes. A check that cannot read its part is a fault too.
-export function faultsOf({ plain, map, merged, done, doneMap, donor }, ids) {
-  const [a, m, s, d] = [plain, merged, done, donor].map((b) => new Parts(b)), out = [];
+export function faultsOf({ plain, map, merged, done, doneMap, donor }, ids, saves = [plain, merged, done, donor].map((b) => new Parts(b))) {
+  const [a, m, s, d] = saves, out = [];
   for (const [name, check] of Object.entries({
     people: () => people(a, m), clubs: () => clubs(a, m, ids), lists: () => lists(m), masking: () => masking(m), places: () => places(a, d, m), winners: () => winners(d, m, ids), round: () => round(m, s, d),
     teams: () => teams(a, saveMap(map, a), s, saveMap(doneMap, s)), divisions: () => divisions(s, d, ids), fixtures: () => fixtures(m, s, d, ids),
   })) { try { out.push(...check().map((t) => `${name}: ${t}`)); } catch (e) { out.push(`${name}: ${e.message}`); } }
   return out;
+}
+
+// The same for the page's worker, with what the player is told: { faults, added }.
+export function checked(files, ids) {
+  const saves = [files.plain, files.merged, files.done, files.donor].map((b) => new Parts(b)), faults = faultsOf(files, ids, saves);
+  return { faults, added: faults.length ? [] : added(saves[2], saves[3], ids) };
 }

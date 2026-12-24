@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { SaveFile, tablesOf } from '../savedit.js';
 import { dateAgainst, careerAgainst, monthAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, openMonth, pastWinners, readAwards, readBodies, selection } from '../addleagues.js';
 import { TAIL, text, NATION, historyRow, rows, career, pack } from './addleagues-career.mjs';
-import { addTo, careerIn } from '../leaguesadd.js';
+import { LEFT_OUT, addTo, careerIn } from '../leaguesadd.js';
 import { createLeagues, fits, newName } from '../leaguespart.js';
 
 const add = (c, names) => {
@@ -314,6 +314,8 @@ test('what a career can take now: in it, open, later and not at all', async () =
   const later = await careerIn(inPage({ today: [120, 2002] }).blob, c.database), ar = (await careerIn(inPage({ today: [325, 2001] }).blob, c.database)).countries;
   assert.equal(later.countries.find((x) => x.name === 'Holland').state, 'open');
   assert.ok(ar.every((x) => (x.state === 'later') === !!x.from));
+  assert.equal(LEFT_OUT.includes('Argentina'), true, 'its months are measured, and the owner decides about it later');
+  await assert.rejects(addTo({ blob: c.blob, names: ['Argentina'], database: c.database, ...played() }), (e) => !!e.key);
 });
 
 test('why nothing can be added to a career is a sentence for the player', async () => {
@@ -325,19 +327,23 @@ test('why nothing can be added to a career is a sentence for the player', async 
   assert.match(await said({ active: ['Holland'] }), /leagues of England/);
   const other = Buffer.from(c.database['club.dat']); for (let o = 0; o < other.length; o += 581) other[o + 4] ^= 1;
   assert.match(await said({}, { ...c.database, 'club.dat': other }), /another database/);
+  // The Library's databases of October 2003 and September 2005 have only 4 and 25 of a career's 2,090 clubs under another name (C458: a ninth club in Australia).
+  const named = (n) => { const b = Buffer.from(c.database['club.dat']); for (let k = 0; k < n; k++) b[581 * k + 4] ^= 1; return { ...c.database, 'club.dat': b }; };
+  assert.match(await said({}, named(2)), /another database/);
+  assert.equal(await said({}, named(1)), null, 'one name changed with another program');
 });
 
 // The engine and the worker, played: each call is noted with what it was given.
 function played({ faults = [], stop = null, at = null } = {}) {
   const calls = [], note = (name, answer) => async (...a) => { calls.push([name, a]); if (at === name) stop.abort(); return answer; };
   return { calls, runs: { careerRun: note('career', { plain: 'plain', map: 'map', raised: 'raised' }), donorRun: note('donor', { donor: 'donor' }), firstRun: note('first', { done: 'done', map: 'doneMap' }) },
-    make: () => ({ merge: note('merge', { bytes: 'merged', made: { clubs: 1 } }), check: note('check', faults), end: () => { calls.push(['end', []]); } }) };
+    make: () => ({ merge: note('merge', { bytes: 'merged', made: { clubs: 1 } }), check: note('check', { faults, added: [{ name: 'Holland', first: null, cups: [] }] }), end: () => { calls.push(['end', []]); } }) };
 }
 
 test('the work goes step by step, and what the engine wrote is the new save', async () => {
   const c = inPage(), p = played(), steps = [];
   const r = await addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, onStep: (s) => steps.push(s), ...p });
-  assert.deepEqual(r, { bytes: 'done', made: { clubs: 1 } });
+  assert.deepEqual(r, { bytes: 'done', made: { clubs: 1 }, added: [{ name: 'Holland', first: null, cups: [] }] });
   assert.deepEqual(steps, ['read', 'season', 'merge', 'load', 'check']);
   assert.deepEqual(p.calls.map(([n]) => n), ['career', 'donor', 'merge', 'first', 'check', 'end']);
   assert.deepEqual(p.calls[1][1][2], { nations: [1], season: 2001, rules: true });
