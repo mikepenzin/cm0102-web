@@ -170,6 +170,26 @@ try {
   check('Overview: the browsers by version, small groups without their number', /Chrome, Edge119 and later/.test(versions) && /Safari on iPhone/.test(versions)
     && /Not known/.test(versions) && !/ [12] (·|[A-Z])/.test(versions), versions.slice(0, 500));
   await shot(a, 'overview-browsers');
+  // Overview: how the newest version does beside the ones before (stats.mjs byVersion), on a computer and a phone.
+  {
+    const live = Date.parse('2027-01-04T10:00:00Z');
+    await a.route('**/api/admin/stats', async (r) => { const res = await r.fetch(), j = await res.json(); await r.fulfill({ response: res, json: { ...j, byVersion: { before: { days: 7, visits: 1400, reports: 210 }, versions: [
+      { release: 'ba9876543210', game: '0.8.1', live, visits: 40, games: 34, reports: 9, stops: 3, people: 31 }, { release: '0123456789ab', game: '0.8.1', live: live - 86400e3, visits: 180, games: 170, reports: 25, stops: 11, people: 120 }] } } }); });
+    for (const [size, width] of [['a computer', 1280], ['a phone', 390]]) {
+      await a.setViewportSize({ width, height: 900 });
+      await a.reload();
+      await a.waitForSelector('#by-version', { timeout: 10000 }).catch(() => {});
+      const got = await a.evaluate(() => { const p = document.getElementById('by-version'), cells = (q) => [...(p?.querySelectorAll(`${q} td`) ?? [])].slice(1).map((x) => x.textContent.trim()).join('|');
+        return { newest: cells('[data-newest]'), before: cells('[data-before]'), note: p?.querySelector('p')?.textContent ?? '', wide: document.documentElement.scrollWidth > innerWidth }; });
+      check(`Overview on ${size}: the newest version, per 100 visits, beside the week before; few visits are said to be few`,
+        got.newest === '40|85%|9|22.5|3|7.5|31' && got.before === '1,400|–|210|15|–|–|–' && /Only 40 visits so far/.test(got.note) && !got.wide, JSON.stringify(got));
+      await shot(a, `overview-versions-${width}`);
+    }
+    await a.unroute('**/api/admin/stats');
+    await a.setViewportSize({ width: 1280, height: 900 });
+    await a.reload();
+    await a.waitForSelector('#view-overview .cards');
+  }
   // Error reports: the developer's answer to a report (web/README.md, "Answers to reports"). A report with no id can't
   // be answered.
   {
