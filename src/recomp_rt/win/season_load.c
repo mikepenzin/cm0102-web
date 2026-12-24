@@ -3,10 +3,12 @@
  * League::load 0x687b10 and Cup::load_from_disk 0x51fc00 read the stage count +0x2c and the current stage +0x30,
  * allocate the stage array +0xc with malloc when the constructor has not (League 0x688e3a..0x688e5b, Cup 0x520c8a)
  * and fill only the slots 0 to +0x30 (League 0x688ea1..0x689017). malloc does not clear, so the later slots hold
- * old heap bytes. The original never reads them before it builds them; the season code does (the qualifying
- * sections' stage_of in season_intl_qual.c and season_wcq26.c, the Euro qualifying play-off slot of O145). In a
- * new game those slots are a fresh array. So after a load that succeeds (eax 1), the slots after +0x30 are set
- * to 0, up to the size of the block, or up to +0x2c when the block is not one of the runtime's.
+ * old heap bytes. The original reads them before it builds them in one case, Asia's World Cup play-off 0x91def0
+ * (F152, season_nl_wc.c); the season code does too (the qualifying sections' stage_of in season_intl_qual.c and
+ * season_wcq26.c, the Euro qualifying play-off slot of O145). In a new game those slots hold old heap bytes as well:
+ * the constructors do not clear the array either (0x91838c). So a reader looks at +0x30 first, and after a load that
+ * succeeds (eax 1), the slots after +0x30 are set to 0, up to the size of the block, or up to +0x2c when the block is
+ * not one of the runtime's.
  *
  * Only in a season game (a start after 2001/02 or changing rules on): the base game keeps the original's bytes
  * (Q152). RECOMP_LOAD_CLEAR=off turns it off (test switch). */

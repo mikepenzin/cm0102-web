@@ -117,4 +117,4 @@ Sites that other slices own (do not wrap or patch them again):
 - Slice 16: 0x919430 start_new_season (`start_919430`, season_starts.c).
 - Slice 28 Euro: 0x57d190, 0x57ef50 (other class).
 
-Open: whether `stage[+0x101]` of an unbuilt stage is 0 or garbage (the stage array is a plain malloc 0x944e46 at 0x91838c and 0x919541, not cleared): unknown, so the 0x91def0 wrap is needed in either case. The Asian stage 12 date with the real Asian calendar: unknown (slice 27 inference only).
+Answered on 24 December 2026 (F152, [the note](2026-12-24-asia-play-off-stop.md)): `stage[+0x101]` of an unbuilt stage is garbage, whatever the block held before (the stage array is a plain malloc 0x944e46 at 0x91838c and 0x919541, not cleared). Open: the Asian stage 12 date with the real Asian calendar: unknown (slice 27 inference only).

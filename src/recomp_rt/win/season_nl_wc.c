@@ -288,13 +288,23 @@ RT_WRAP(00919910, nl_wc_paths)
 
 void o_0091def0(void);
 
+/* 1 when Europe's play-off stage is built. advance_stage 0x919620 puts +0x30 on +0x101 just before it builds the stage
+ * (0x9196a5..0x9196b5), and the draw puts it on +0x100 (0x91a218). Before the draw it is -1 (0x91837f). */
+static int playoff_built(uint32_t self)
+{
+    return (int32_t)rd32(g_mem, self + F_STAGE) >= (int8_t)rd8(g_mem, self + F_PLAYOFF);
+}
+
 /* get_asia_play_off_team, thiscall (), returns a team (ret at 0x91df6c, 0x91df8d), from slice 27's site at
  * 0x913e42: no European team for the 2020 campaign (the real 2022 cycle had none; slice 27's partner code
- * takes the CONMEBOL team or its fallback). */
+ * takes the CONMEBOL team or its fallback), and none while Europe has no play-off stage (F152). A game that starts in
+ * the year before a World Cup is made on 1 January, after Europe's draw day in March of the year before (0x9191e0) and
+ * before Asia's (0x912f51, a year later), so Europe is never drawn and Asia plays. The original then follows
+ * stage[+0x100] and stage[+0x101] (0x91df03, 0x91df07), two slots of an array that malloc gives uncleared (0x91838c). */
 RT_WRAP(0091def0, nl_wc_asia_partner)
 {
     if (season_wcq26_europe_no_asia()) return; /* slice 29: the 2026 cycle (season_wcq26.c) */
-    if (!moved(cpu.ecx)) {
+    if (!moved(cpu.ecx) && playoff_built(cpu.ecx)) {
         o_0091def0();
         return;
     }

@@ -849,6 +849,12 @@ if(NOT WIN32)
         tests/seasons/season_wcq26_stubs.c src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
     target_include_directories(season_wcq26_groups_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_wcq26_groups COMMAND season_wcq26_groups_test)
+    # Asia's World Cup play-off asks for a European partner while Europe has no play-off (F152).
+    add_executable(season_asia_partner_test tests/recomp/heap_top_stub.c tests/seasons/test_season_asia_partner.c
+        tests/seasons/season_asia_partner_stubs.c src/recomp_rt/win/season_nl_wc.c
+        src/recomp_rt/win/season_intl_qual.c)
+    target_include_directories(season_asia_partner_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_asia_partner COMMAND season_asia_partner_test)
     # Every European nation enters the qualifying of the Euro, with changing rules on.
     add_executable(season_euro_pool_test tests/recomp/heap_top_stub.c tests/seasons/test_season_euro_pool.c
         tests/seasons/season_wcq26_stubs.c tests/seasons/season_euroq_stubs.c src/recomp_rt/win/season_intl_euroq.c
