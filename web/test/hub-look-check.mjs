@@ -21,7 +21,8 @@ const LONG = 'Turin 2002-05-30 before the derby.sav';
 
 // The head: its lines (what stands level is one), what is cut, its height, and the lines of the name in it: a long one may take three,
 // as fonts differ from phone to phone.
-const head = (p) => p.evaluate(() => {
+const head = (p) => p.evaluate(async () => {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));     // as it is painted, not between two frames
   const box = document.querySelector('#editor .ed-head'), r = box.getBoundingClientRect(), lines = [], cut = [];
   for (const el of box.children) {
     const q = el.getBoundingClientRect();
@@ -54,6 +55,7 @@ const page = async (dev, lang, level = 'legend') => {
   ctx.setDefaultTimeout(15000);
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...ME, early: { ...ME.early, legend: level === 'legend' }, user: { ...ME.user, level, cloud: level !== 'free' } }) }));
   await ctx.addInitScript(seen);
+  await ctx.addInitScript(() => { window.__errors = []; addEventListener('error', (e) => window.__errors.push(e.message)); });
   const p = await ctx.newPage();
   await p.goto(`${site.BASE}/?lang=${lang}`);
   await toGame(p);
@@ -92,6 +94,9 @@ const onPhone = async ([label, dev], lang) => {
       p.once('dialog', (d) => d.accept());
       if (name !== LONG) await p.click('#editor-home-button');
     }
+    // The observer of the head's size that changes the head (editor.js) is one the browser may complain of.
+    const errors = await p.evaluate(() => window.__errors);
+    check(`${what}: no error on the page`, !errors.length, errors);
   } catch (e) { check(`${what}: ran to its end`, false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { await p?.context().close(); }
   try {
     p = await page(dev, lang);

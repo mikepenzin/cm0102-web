@@ -61,7 +61,16 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
     }
     head.classList.toggle('one-line', one);
   };
-  if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(nameBeside); for (const el of [head, ...head.children]) sizes.observe(el); }
+  // The head changed by its own observer: it looks again in the next frame, or the browser reports a loop as an error of the page.
+  if (typeof ResizeObserver === 'function') {
+    const watch = () => { for (const el of [head, ...head.children]) sizes.observe(el); };
+    const sizes = new ResizeObserver(() => {
+      const was = head.classList.contains('one-line');
+      nameBeside();
+      if (head.classList.contains('one-line') !== was) { sizes.disconnect(); requestAnimationFrame(watch); }
+    });
+    watch();
+  }
   let pane = 'players';                               // the tab shown ('players', 'scout' and so on: the tabs' data-pane)
   const say = hub.say;
   const drawSaid = () => {
