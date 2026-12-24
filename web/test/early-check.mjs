@@ -223,8 +223,16 @@ try {
     await file(71, 'g:7100002'); await file(70.5, 'g:7100001', { note: 'of someone else', sent: true });
     const asked = [];
     p.on('request', (r) => { if (/person-reports/.test(r.url())) asked.push(r.url()); });
+    // No row in 30 s, twice in CI (23 December 2026): the test site had lost its admins in a merge (review C340), and the log did not
+    // say so. So: what the server answered, and what the page shows.
+    const answered = [];
+    p.on('response', (r) => { if (/\/(admin|api\/admin\/)/.test(new URL(r.url()).pathname)) answered.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+    p.on('requestfailed', (r) => answered.push(`${r.failure()?.errorText} ${new URL(r.url()).pathname}`));
     await p.goto(`${BASE}/admin#people`);
-    await p.waitForSelector('#people tr.person');
+    await p.waitForSelector('#people tr.person').catch(async (e) => {
+      console.log(`FAIL All reports: no row of People. Answers: ${answered.join(', ') || 'none'}. The page: ${(await p.evaluate(() => `${document.visibilityState}, ${location.hash}, ${document.body.innerText}`)).replace(/\s+/g, ' ').slice(0, 500)}`);
+      throw e;
+    });
     await p.locator('#people tr.person', { hasText: 'free@example.com' }).click();
     await p.locator('#people [data-all-reports="g:7100002"]').click();
     await p.waitForFunction(() => /All 90 days looked at/.test(document.getElementById('person-status').textContent), null, { timeout: 30000 });

@@ -3534,7 +3534,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   club; a phone; no English outside the tables, and four languages on a phone.
 - `NODE_PATH=$(npm root -g) node web/test/tabs-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the rows of
   tabs of Squad Hub, a player's form, Saved games, Online and Settings: no tab moves when another is chosen, no name is cut or out of line, on a
-  laptop and a phone, in every language, with a font whose bold is wider.
+  laptop and a phone, in every language, with a font whose bold is wider (`test/tabs.mjs`; careers-check.mjs asks the same of a career's
+  two tabs, planner-check.mjs of the Planner's first opening).
 - `NODE_PATH=$(npm root -g) node web/test/unavailable-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
   Planner's view Injuries and bans with a made-up save: the four states of its early access, both clubs' lists, two managers and the one chosen
   in the Scout, the arrow keys, an iPhone in English, German and French, a data set without the tab. Units:

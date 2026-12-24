@@ -7,6 +7,7 @@
 import { builtSave, halves } from './career-fake.mjs';
 import { chromium, cloudOf, ME, devices, openCareer, openPage, openTab, startSite, toGame, writeSaves } from './careers-site.mjs';
 import { long, madeUp, removed, winner } from './diarybook-fake.mjs';
+import { look, widerBold } from './tabs.mjs';
 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
@@ -324,6 +325,8 @@ const many = (label, dev, lang) => { const made = madeUp({ many: 37 }), sixty = 
   const small = await p.$$eval('#careers .car button', (bs) => bs.map((b) => b.getBoundingClientRect()).filter((r) => r.height < 32 || r.width < 32).length);
   check(`${label}: its buttons are large enough`, small === 0, small);
   await openCareer(p, sixty.rec.id);
+  const wide = await widerBold(p), row = await look(p, '#careers .cd-views .views');
+  check(`${label}: Seasons and Hall of fame: the chosen one is bold, neither moves, no name is cut`, wide && row.tabs === 2 && row.bold && !row.moved.length && !row.cut.length && !row.uneven.length, { wide, ...row });
   check(`${label}: sixty seasons, nothing sticks out`, (await p.locator('#careers .sea').count()) === 60 && (await sideways(p)).length === 0, await sideways(p));
   await p.click('#cd-tab-hall');
   await p.waitForSelector('cd-hall li');

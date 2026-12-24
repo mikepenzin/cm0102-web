@@ -525,7 +525,7 @@
   #saves .uf-note:empty { display: none; }
   #saves .uf .row { margin-top: 10px; }
   /* The chosen tab of a row is bold. Every tab has the size of its bold text from the start, so that no tab moves when another is
-     chosen (test/tabs-check.mjs): an invisible bold copy (data-label: i18n.js apply, editor.js tabsHtml) gives the size, and
+     chosen (test/tabs-check.mjs): an invisible bold copy (data-label: i18n.js apply, editor.js tabsHtml, career.ts) gives the size, and
      the text, in a row of no height under it, stands up over it. */
   [role="tab"][data-label] { display: inline-grid; grid-template-rows: auto 0; gap: 0; align-content: center; align-items: end; justify-content: center; justify-items: center; }
   [role="tab"][data-label]::before { content: attr(data-label); visibility: hidden; font-weight: 600; }
