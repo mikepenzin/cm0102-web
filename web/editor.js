@@ -15,7 +15,7 @@ import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// hub: what is open (hub.js, createHub). screens: { open, close }, the Angular screens (appscreens.js).
+// hub: what is open (hub.js, createHub). screens: { open, close, ahead }, the Angular screens (appscreens.js).
 // onPageKey: keyboard.js's, for the tabs' arrow keys (its guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
 // opensAlone({ name, players }): resolves true when the page takes a data set's opening over (bigset.js: a large one on
@@ -125,25 +125,28 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
   async function openSave(file) {
     const opened = hub.openSave(file);
     openModal(dialog);
+    screens?.ahead('hub-players');                    // while the file is read
     showEditing(file);
     opening(t('Opening the saved game…'));
-    await shown(opened);
+    if (await shown(opened)) screens?.ahead('hub-player', 'hub-scout', 'hub-staff', 'hub-clubs', 'hub-planner-tab');
   }
   async function openSet(n) {
     if (await opensAlone({ name: n, players: await hub.playersOf(n) })) return;
     const opened = hub.openSet(n);
     openModal(dialog);
+    screens?.ahead('hub-players');
     showEditing(n);
     opening(t('Opening the data set…'));
-    await shown(opened);
+    if (await shown(opened)) screens?.ahead('hub-player');
   }
   // Said where the players will be.
   function opening(line) { panelOf('players').innerHTML = line && `<p class="small">${esc(line)}</p>`; }
   // The file is read: the tab chosen, which may be another one by now. Not read: hub.js has said why.
   async function shown(opened) {
     const ok = await opened;
-    if (ok === null) return;                          // another file is on its way
+    if (ok === null) return false;                    // another file is on its way
     if (ok) { fillClubs(); setPane(pane); } else opening('');
+    return ok;
   }
 
   // ---- A player's form ----
@@ -266,6 +269,6 @@ export function mountEditor({ hub, screens, opensAlone = () => false, backToGame
       show(row, { ...(from && row !== null ? { toTab: true, back: { text: () => `← ${buttonOf(from).textContent}`, go: () => setPane(from) } } : {}), ...how });
     },
     closePlayer,
-    open() { openModal(dialog); say(''); showHome(); },
+    open() { openModal(dialog); say(''); showHome(); screens?.ahead('hub-players'); },       // while the player chooses a file
   };
 }
