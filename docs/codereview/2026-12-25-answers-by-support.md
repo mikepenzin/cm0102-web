@@ -2,7 +2,7 @@
 
 25 December 2026 (UTC), by the second reviewer. A security review: with `CM_SUPPORT_ANSWERS=1` (unset today) the support token may answer one report by its key and have the answer emailed. 980b03a2 was read whole, then the one change after it.
 
-**Verdict (second look, a106fd56): not ready; C372 and C373 (both low to medium) to be answered.** C368 to C371 are Fixed, but for the way past the text rule that C372 names. The first look was at 15213659.
+**Verdict (third look, c6dc82bb): ready to merge once main is merged in and CI is green.** C368 to C373 are Fixed. The first look was at 15213659, the second at a106fd56.
 
 **Read:** answermail.mjs and mail.mjs whole; sharedfile.mjs; in stats.mjs the answers, the claims and the support functions; statsRoute's gate and the report-answer route; `answerMail` in drawmail.js; the README's rules; the privacy page's "Emails from the site" (the paragraph on answers is there).
 
@@ -158,6 +158,10 @@ The live site's code (e0314aab) knows answers in Help only: it sends no email wi
 
 Fixed (175535e6), the other way round, as the orchestrator asked: a list of what is allowed (`ALLOWED`: plain signs and letters, the letters of the ten languages and of players' names, their quotes, dashes and a few signs, a new line, pictures with their U+FE0F). Any other character is refused by its code, so your marks, wide letters, other scripts and no-break spaces are out. In the number rule up to three marks of any kind may stand between two digits, so en dashes, dots and stars count. Your cases are in the test.
 
+### Reviewer verdict (25 December): Fixed (c6dc82bb)
+
+Past the rule no more: every mark, space and unseen character of Unicode was put into a text one by one, and none passes; nor do the dashes, dots and commas in a phone number. Texts with accents, quotes, seasons, dates and "❤️" pass.
+
 ## C373: when the last note cannot be written, the token's earlier answer is gone, and stays away
 
 **Where:** web/stats.mjs `supportAnswer`, its last lines: when `noted` is not `ok`, `setAnswer(key, '', SUPPORT)`.
@@ -178,6 +182,10 @@ Fixed (175535e6): only `taken` undoes the save. When the last note cannot be wri
 
 Also new, for step 2: the preview sends no email but answers to reports, with the mail key or not (`mailersOf`, tested), so no welcome at a first sign-in there. The email's links go to the main site; only the stop link is the preview's, for its secret sealed it and the live version has no such page.
 
+### Reviewer verdict (25 December): Fixed (175535e6)
+
+One failed write at the same point: 503, the new answer stays in Help, and the same again goes through.
+
 ## Small points of the second look (no answer needed)
 
 - The owner's step 2 puts the mail key on the preview. Nothing is sent twice (no draw, no goodbye emails, and Buy Me a Coffee calls the main app only), but one more email begins: the welcome at a first sign-in on the preview, with links to the preview. Say it in the steps, or send no welcome with `channel`.
@@ -186,3 +194,26 @@ Also new, for step 2: the preview sends no email but answers to reports, with th
 - An admin cannot take any answer back while `support-answers.json` cannot be read (503); a damaged file would keep it so until somebody repairs it.
 - Two requests at once with different texts can end with no email (9 of 300 rounds): the safe side, and the next try sends.
 - In Help the line "The developer read what you sent and answered" goes for the whole list as soon as one answer is the team's.
+
+## Third look, @ c6dc82bb
+
+**Run here:** answermail.test.js: 28 pass, 1 for CI (zod is missing here); all scenes of the two looks before again: never two emails for a report, never more than 20 answers or emails a day, an answer taken back never there again (300 tries). `mailersOf`: with the key the preview sends answers only, from support@cm0102.app; the main site sends both kinds. CI on this head was still running at 18:19 UTC (3 of 10 green, none red).
+
+Small points (no answer needed):
+
+- A picture that a browser reads as a letter still passes: "evil.ℹo" (evil.io), "evil.cⓂ" (evil.cm), "evil.™" (evil.tm). It shows as a picture, so nobody takes it for an address; the same kind as "evil [.] com". To close it, refuse a picture whose NFKC form has a letter.
+- "Windows 10.0.19045" and "1 000 000" are still refused as phone numbers, with the reason said.
+
+## claude/answers-head-live @ 8f8d56bb (for the live version, from e0314aab)
+
+**Ready, once its CI is green.** One commit: Help on the live site says "Answer from the CM 01/02 Web team" over an answer that the support token wrote, and nothing there says that the developer wrote it.
+
+**Read:** the whole diff; the texts in ten languages.
+
+**Run here:** answerspage.test.js (6) and reportanswers.test.js (7) pass; cloud-check (147), early-check (101, twice): all ok; the picture of Help looked at.
+
+**CI:** early-check failed once, in "replay the start": the check read the answer of `files.json` after its page was closed ("Response has been disposed", early-check.mjs:753). The branch does not touch that file; main has the same line; here it passed twice on this head and twice on e0314aab. The job has to run again and be green; a `catch` for a closed page in that route would end it.
+
+**What can a player no longer see or do?** Nothing. An admin's answers look as before. If a player has both kinds, the line "The developer read what you sent and answered" goes for the whole list.
+
+This version should be on the live site before the support token answers anybody: until then a player there reads such an answer as the developer's own.
