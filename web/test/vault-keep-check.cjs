@@ -208,6 +208,18 @@ const WHICH = process.env.BROWSER || 'chromium';
     }), ['DataError', 1, true, 2, false]);
 
     // account.js planSync knows the version before again at the next start by these two.
+    // With 0 bytes left Chromium closes the storage, and a read of it then fails or finds nothing (review C552): "no version
+    // before" is then not true, and the next start would send that one over the newer save in the cloud.
+    for (const how of ['fails', 'finds nothing']) check(`no room, and a read of the storage ${how}: older still knows the version before`, await run(async (how) => {
+      const v = await visit(), X = '/user/X.sav', P = IDBObjectStore.prototype, { put, get } = P;
+      v.FS.writeFile(X, save(1, 5)); v.FS.nodes.get(X).mtime = 1700000000123; await v.round(true);
+      safely(v.FS, X, save(2, 6));
+      P.put = () => { throw new DOMException('no', 'QuotaExceededError'); };
+      await v.round(true);
+      P.get = function () { if (how === 'fails') throw new DOMException('closed', 'QuotaExceededError'); return get.call(this, 'nothing'); };
+      try { return await v.vault.older(X).catch((e) => e.name); } finally { Object.assign(P, { put, get }); }
+    }, how), { size: 5 * 1048576 + 77, mtime: 1700000000123 });
+
     check('no room: older gives the size and the time that the next visit finds for the version before', await run(async () => {
       const v = await visit(), X = '/user/X.sav', put = IDBObjectStore.prototype.put;
       v.FS.writeFile(X, save(1, 5)); v.FS.nodes.get(X).mtime = 1700000000123; await v.round(true);

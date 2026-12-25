@@ -333,6 +333,7 @@ export default {
   "Tap the game: that tap is a right click": "Tryk på spillet: det tryk er et højreklik",
   "The cloud was not reached: the saves here are used, and go up later": "Skyen kunne ikke nås: de gemte spil her bruges og sendes op senere",
   "{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.": "{name} er ikke i skyen endnu: skyen tog ikke imod det denne gang. Det sendes op om et minut.",
+  "Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.": "Ikke i skyen endnu: det kunne ikke sendes. Der prøves igen hvert minut. Hent for en sikkerheds skyld det gemte spil nu under Gemte spil.",
   "Not in the cloud yet: no connection. It goes up later.": "Ikke i skyen endnu: ingen forbindelse. Det sendes op senere.",
   "Saved to the cloud": "Gemt i skyen",
   "{name} goes to the cloud within 10 minutes: a large save goes up at most every 10 minutes, and when you leave this tab.": "{name} sendes til skyen inden for 10 minutter: et stort gemt spil sendes højst hvert 10. minut, og når du forlader denne fane.",

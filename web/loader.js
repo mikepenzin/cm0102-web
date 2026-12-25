@@ -1066,7 +1066,8 @@ async function startCloud(FS, { replace, onStep }) {
 
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
 // One that the browser's storage did not take from the cloud says that instead.
-const notYet = ({ failed: names, notStored = [] }) => (notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+const notSentText = () => t('Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.');
+const notYet = ({ failed: names, notStored = [], notSent = [] }) => (notSent.length && notSent.length === names.length ? notSentText() : notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
   : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',
@@ -1081,7 +1082,11 @@ function cloudAfterSave(quiet = false, force = false) {
   drawBehind();
   cloud.run({ replace: false, force }).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
-    if (jobs === null) { if (!quiet) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 }); }
+    if (jobs === null) {
+      if (quiet || cloud.paused) return;                            // paused: it has a message of its own (drawPaused)
+      if (cloud.noConnection) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 });
+      else toast(notSentText(), { kind: 'bad', ms: 9000 });
+    }
     else if (jobs.failed.length) { if (!quiet) toast(notYet(jobs), { kind: 'bad', ms: 6000 }); }
     else if (jobs.some((j) => j.do !== 'down')) toast(t('Saved to the cloud'));
     else if (jobs.held?.length && !quiet && !heldSaid) {

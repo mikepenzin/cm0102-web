@@ -18,7 +18,7 @@ import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
 import { hiddenKeys, rememberFeatures, withNoDays } from './early.js';
-import { toDisk } from './disk.js';
+import { packed } from './disk.js';
 import { pageRemoved, pageWrote } from './midsave.js';
 import { writeZip } from './zip.js';
 import { language, onLanguage, priceText, t, tn } from './i18n.js';
@@ -48,7 +48,7 @@ const PAUSES = [3000, 10000];   // the pauses before a request of the cloud save
 const ROOM_PAUSES = [2000, 5000, 8000];            // downInstead
 // A save packed for the cloud, and a cloud save unpacked: through a file on the browser's disk (disk.js), not whole in the
 // page's memory. { blob, done, onDisk }; done() once the bytes are kept elsewhere.
-const gzip = (blob) => toDisk(blob.stream().pipeThrough(new CompressionStream('gzip')));
+const gzip = (blob) => packed(() => blob.stream().pipeThrough(new CompressionStream('gzip')));
 
 // Cloud saves that this device does not bring down by itself: the last try closed the tab (an iPhone, 18 November 2026:
 // iOS closed it while a 446 MB save came at the start, and again at each start after). The next start leaves such a
@@ -693,7 +693,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     pruneMarks();
     if (JSON.stringify(state.deleted ?? {}) !== marked) keep();
     let i = 0;
-    const failed = [], notStored = [], kept = [], keptHere = keptInCloud();
+    const failed = [], notStored = [], notSent = [], kept = [], keptHere = keptInCloud();
     for (const job of plan.jobs) {
       i++;
       if (full && job.do === 'up' && job.base === 'none') continue;
@@ -724,6 +724,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         if (err.name === 'AbortError' || err.name === 'TimeoutError' || err instanceof TypeError || !(err.again || err.notStored)) throw err;
         log(`page: cloud saves: ${err.message}; it goes at the next sync`);
         failed.push(job.name);
+        if (err.notPacked) notSent.push(job.name);
         if (err.notStored) {
           notStored.push(job.name);
           // The cloud's found no room, so the one here is the version before it: a save played on from it is behind (planSync).
@@ -741,15 +742,17 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     last = Date.now();
     if (plan.jobs.some((j) => j.do !== 'down')) count = null;     // the count changed; the next list tells it
     changed();
-    // failed: the names that go at the next sync; notStored: those of them that the browser's storage did not take; held: the large saves that wait their time (BIG_EVERY_MS); kept: the
+    // failed: the names that go at the next sync; notStored: those of them that the browser's storage did not take; notSent: those that could not be packed here; held: the large saves that wait their time (BIG_EVERY_MS); kept: the
     // cloud saves left in the cloud on this device (keepInCloud)
-    return Object.assign(plan.jobs.filter((j) => !kept.includes(j.name)), { failed, notStored, held: plan.held, kept });
+    return Object.assign(plan.jobs.filter((j) => !kept.includes(j.name)), { failed, notStored, notSent, held: plan.held, kept });
   }
 
+  let noConnection = false;                                     // why the last sync that failed as a whole did
   // Runs one sync after the ones before it. Resolves to the jobs (with failed: the saves that wait for the next sync),
   // or null when it failed as a whole (no connection, or the cloud's list not read).
   function run(opts = {}) {
     const job = chain.then(() => once(opts)).then((jobs) => jobs ?? Object.assign([], { failed: [], held: [], kept: [] })).catch((err) => {
+      noConnection = err.name === 'AbortError' || err.name === 'TimeoutError' || err instanceof TypeError;    // TypeError: fetch lost it
       if (err.name === 'AbortError' || err.name === 'TimeoutError') return null;
       log(`page: cloud saves: ${err.message ?? err}`);
       return null;
@@ -766,6 +769,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     get otherSite() { return otherSite; },
     // { game } once the server asked for a reload (another release than this page's): the sync waits for it.
     get paused() { return paused; },
+    // Whether the last run() that gave null had no connection (or was stopped); false: something else failed.
+    get noConnection() { return noConnection; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     info: () => ({ last, count, max, full }),
     // How a save of the user folder stands: 'cloud', 'up' (on its way), 'later' (a large save that waits its time),

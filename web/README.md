@@ -325,9 +325,13 @@ one more round; whether it ends or not, the storage has one whole version.
 Where the storage has no room for both versions, the old one stays, the new one is tried again at every round, and the
 card says that the version before it is still in this browser, with a Download, and **Make room**, which opens Saved games
 (the sizes, and Delete); once it is stored the page says so. With Cloud Saves the new version goes up from the tab's
-memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
+memory all the same: packing it writes a file on that same disk, and where that has no room either it is packed once more in the
+page's memory (`packed`, `disk.js`; before 25 December 2026 the whole sync ended there, no other save went, and the page said "no
+connection"). So is the save of an error report. "No connection" is said only when there was none (`noConnection`, `account.js`): a sync
+that failed otherwise, or a save that cannot be packed, gets "it could not be sent", with the advice to download it now. The sync then notes which version the storage still had (`older` in its state, `account.js`
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
-changed here and went up over the newer game in the cloud. Where that start still has no room for both,
+changed here and went up over the newer game in the cloud. The vault keeps the size and time of each record itself and does not
+read them then: with 0 bytes left Chromium closes the storage in the middle of it (review C552). Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
 after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
 the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write

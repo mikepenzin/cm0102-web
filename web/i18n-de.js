@@ -333,6 +333,7 @@ export default {
   "Tap the game: that tap is a right click": "Tippe auf das Spiel: Dieses Tippen ist ein Rechtsklick",
   "The cloud was not reached: the saves here are used, and go up later": "Die Cloud war nicht erreichbar: Die Spielstände hier werden genutzt und später hochgeladen",
   "{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.": "{name} ist noch nicht in der Cloud: Die Cloud hat ihn diesmal nicht angenommen. Er wird in einer Minute hochgeladen.",
+  "Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.": "Noch nicht in der Cloud: Das Senden hat nicht geklappt. Es wird jede Minute erneut versucht. Lade den Spielstand zur Sicherheit jetzt unter Spielstände herunter.",
   "Not in the cloud yet: no connection. It goes up later.": "Noch nicht in der Cloud: keine Verbindung. Wird später hochgeladen.",
   "Saved to the cloud": "In der Cloud gespeichert",
   "{name} goes to the cloud within 10 minutes: a large save goes up at most every 10 minutes, and when you leave this tab.": "{name} geht innerhalb von 10 Minuten in die Cloud: Ein großer Spielstand wird höchstens alle 10 Minuten hochgeladen, und wenn du diesen Tab verlässt.",

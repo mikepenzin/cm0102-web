@@ -333,6 +333,7 @@ export default {
   "Tap the game: that tap is a right click": "Tik op het spel: die tik is een rechtsklik",
   "The cloud was not reached: the saves here are used, and go up later": "De cloud was niet bereikbaar: de saves hier worden gebruikt en later geüpload",
   "{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.": "{name} staat nog niet in de cloud: de cloud nam hem deze keer niet aan. Hij wordt over een minuut geüpload.",
+  "Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.": "Nog niet in de cloud: versturen is niet gelukt. Het wordt elke minuut opnieuw geprobeerd. Download de save voor de zekerheid nu in Savegames.",
   "Not in the cloud yet: no connection. It goes up later.": "Nog niet in de cloud: geen verbinding. Hij wordt later geüpload.",
   "Saved to the cloud": "Opgeslagen in de cloud",
   "{name} goes to the cloud within 10 minutes: a large save goes up at most every 10 minutes, and when you leave this tab.": "{name} gaat binnen 10 minuten naar de cloud: een grote save wordt hooguit elke 10 minuten geüpload, en als je dit tabblad verlaat.",
