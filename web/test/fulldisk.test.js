@@ -105,3 +105,28 @@ test('a sync that failed as a whole says whether it had no connection', async ()
   assert.equal(await sync.run({ replace: false }), null);
   assert.equal(sync.noConnection, false, 'the server answered');
 });
+
+test('while a save is packed in memory the page can still draw and take a click', async () => {
+  room = 0;
+  const { sync } = visit({ 'Career.sav': fakeSaveBytes(50) });
+  cloudOf();
+  // The second packing, in memory, is slow: 100 pieces of 5 ms, each there at once, as a large save's are.
+  let packings = 0;
+  globalThis.CompressionStream = class {
+    constructor(kind) {
+      const real = new RealCompression(kind);
+      this.writable = real.writable;
+      const out = real.readable.getReader();
+      let n = packings++ ? 0 : 100;
+      this.readable = new ReadableStream({ async pull(c) {
+        if (n++ < 100) { for (const end = performance.now() + 5; performance.now() < end;); c.enqueue(new Uint8Array(0)); return; }
+        const { done, value } = await out.read();
+        if (done) c.close(); else c.enqueue(value);
+      } });
+    }
+  };
+  let last = performance.now(), longest = 0;
+  const tick = setInterval(() => { const now = performance.now(); longest = Math.max(longest, now - last); last = now; }, 1);
+  try { assert.deepEqual([...(await sync.run({ replace: false })).failed], []); } finally { clearInterval(tick); }
+  assert.ok(longest < 200, `the page stood still for ${Math.round(longest)} ms`);
+});

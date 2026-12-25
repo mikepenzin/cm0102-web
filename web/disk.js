@@ -52,12 +52,19 @@ export async function toDisk(stream) {
 
 // A file packed for an upload: make() gives the packed stream. On the disk (toDisk); on a full one that file has no room, and
 // it is packed once more, in the page's memory (piece by piece: a Blob that Chromium makes of a stream goes to that disk
-// too). An error of that has again and notPacked: it may work later.
+// too). The pieces are there at once, so the page gets a pause to draw every 30 ms (it stood still 2 s for a save of 200 MB,
+// review C553); not in a hidden tab, where a pause lasts a second. An error of that has again and notPacked: it may work later.
 export async function packed(make) {
   try { return await toDisk(make()); } catch { /* in memory */ }
   try {
     const parts = [];
-    for (let r = make().getReader(), x; !(x = await r.read()).done;) parts.push(x.value);
+    let from = performance.now();
+    for (let r = make().getReader(), x; !(x = await r.read()).done;) {
+      parts.push(x.value);
+      if (performance.now() - from < 30 || globalThis.document?.hidden) continue;
+      await new Promise((ok) => { setTimeout(ok); });
+      from = performance.now();
+    }
     return { blob: new Blob(parts), done: async () => {}, onDisk: false };
   } catch (e) { throw Object.assign(new Error(`the save could not be packed: ${e?.message ?? e}`, { cause: e }), { again: true, notPacked: true }); }
 }

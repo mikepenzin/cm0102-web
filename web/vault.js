@@ -181,7 +181,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   const FS = new Proxy({}, { get: (_, k) => getFS()[k], set: (_, k, v) => { getFS()[k] = v; return true; } });
   let db = null, active = false, filtering = false, memory = null, exportsOf = null;
   const managed = new Set();                    // the nodes with a record in the vault (placeholders and loaded files)
-  const mine = new Set();                       // the records this page mounted or stored: the only ones it removes
+  // The records this page mounted or stored, the only ones it removes: key -> { size, mtime } of the version there (older).
+  const mine = new Map();
+  const isThere = (key, { size, mtime }) => { mine.set(key, { size, mtime: +new Date(mtime) }); };
   const deleted = new Set();                    // saves the player deleted in the page (dropped)
   const loading = new Map();
   // The records the browser can no longer read (key -> { key, size, mtime, why }): Chromium kept some by reference to a
@@ -502,11 +504,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     const all = await records();
     await dropUnnamedParts(new Set(all.map((r) => r.partsId).filter(Boolean)));
     for (const r of all) {
-      if (lookup(r.key)) { mine.add(r.key); continue; }   // a file there already (an older page put it in IDBFS): it wins
+      if (lookup(r.key)) { isThere(r.key, r); continue; }   // a file there already (an older page put it in IDBFS): it wins
       const rec = await get(r.key);
       const e = rec ? await probe(rec) : null;
       if (e && cannotRead(e)) { markUnreadable(r.key, r.size, r.mtime, e); continue; }
-      mine.add(r.key);
+      isThere(r.key, r);
       placeholder(r.key, r.size, r.mtime);
       list.push({ key: r.key, size: r.size });
       n++; bytes += r.size;
@@ -523,7 +525,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       // it this new file's bytes.
       await moveRenamed();
       await put(path, { size: blob.size, mtime, blob });
-      mine.add(path);
+      isThere(path, { size: blob.size, mtime });
       unreadable.delete(path);
       const old = lookup(path);
       if (old) managed.delete(old);
@@ -576,7 +578,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       await serial(async () => {
         await moveRenamed();
         await put(path, { size, mtime, partsId: id, parts: n });
-        mine.add(path);
+        isThere(path, { size, mtime });
         unreadable.delete(path);
         const old = lookup(path);
         if (old) managed.delete(old);
@@ -599,7 +601,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       const rec = await get(from);
       if (!rec) return false;
       await put(to, { ...rec });
-      mine.add(to);
+      isThere(to, rec);
       unreadable.delete(to);
       const old = lookup(to);
       if (old) managed.delete(old);
@@ -770,7 +772,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       }
       return committed(s, {});
     });
-    for (const m of moves) { m.node.vaultKey = m.to; if (m.rec) mine.add(m.to); }
+    for (const m of moves) { m.node.vaultKey = m.to; if (m.rec) isThere(m.to, m.rec); }
   }
 
   // The page deletes a save of the player's (Saved games): it goes also when the engine stopped in the middle of a save.
@@ -808,9 +810,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         else if (node.vault === 'in') { node.vault = undefined; held.push(node.vaultKey); }      // its bytes are still in memory: stored again below
         else if (isAway(node) && !lost.has(node)) { lost.add(node); lostNow.push(node.vaultKey); }
       }
-      for (const k of [...mine]) if (!there.has(k)) mine.delete(k);          // no version before is there either (hasOlder)
+      for (const k of [...mine.keys()]) if (!there.has(k)) mine.delete(k);          // no version before is there either (hasOlder)
       if (lostNow.length || held.length) onLost(lostNow, held);
-      for (const k of [...mine]) {
+      for (const k of [...mine.keys()]) {
         if (wanted.has(k) || !unwanted(k)) continue;
         await del(k); removed++;
         mine.delete(k);
@@ -840,7 +842,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
           continue;
         }
         refused.delete(node);
-        mine.add(p);
+        isThere(p, { size, mtime });
         stored++;
         if (lookup(p) !== node || node.mtime !== mtime || node.usedBytes !== size || node.vault) continue;   // changed meanwhile
         node.vaultKey = p; node.vaultMtime = mtime; node.vaultSize = size;
@@ -927,7 +929,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // when the new one did not get there).
   const hasOlder = (path) => { const node = lookup(path); return Boolean(node) && !stores(path) && mine.has(path) && !unreadable.has(path); };
   // Its size and time ({ size, mtime }), or null: the cloud sync must know it from the file as it is now (account.js planSync).
-  const older = async (path) => { const r = hasOlder(path) ? await get(path) : null; return r ? { size: r.size, mtime: +new Date(r.mtime) } : null; };
+  // Not read from the storage: on a disk with 0 bytes left Chromium closes it, and "none" would send that version over the newer
+  // one in the cloud at the next start (review C552).
+  const older = async (path) => (hasOlder(path) ? { ...mine.get(path) } : null);
 
   // The records the browser can no longer read: { key, size, mtime, why } each.
   const unreadableList = () => [...unreadable.values()];
@@ -940,7 +944,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     if (await probe(rec)) return false;
     unreadable.delete(key);
     log(`page: the vault: ${key} reads again`);
-    if (active && !lookup(key)) { mine.add(key); placeholder(key, rec.size, rec.mtime); }
+    if (active && !lookup(key)) { isThere(key, rec); placeholder(key, rec.size, rec.mtime); }
     return true;
   });
   // The player removes such a record (Saved games, Remove): it and its parts leave the browser's storage. A record that
