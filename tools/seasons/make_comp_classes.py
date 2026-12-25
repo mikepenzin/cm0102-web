@@ -26,7 +26,7 @@ object holds its class as the vtable pointer at +0. This tool finds the vtable o
 - One file name is one class: the season code finds a league by the file name of its class (season_change_file) and then
   reads and writes the fields of that league. A small class inside a league's file gets a name of its own (OWN_FILE):
   fra_first.cpp also holds the placeholders of the French CFA and the lower divisions, Comp objects of 0xa3 bytes that
-  were taken for Ligue 1 and cleared a byte of the block behind them (F177). A second class in a file stops the tool.
+  were taken for Ligue 1 and cleared a byte of the block behind them (F179). A second class in a file stops the tool.
 
 The output is C for the build folder. It is not committed: it holds addresses of the original only.
 The stop rule: no constructor found, two files for one vtable, or a base kind that the tool cannot follow,

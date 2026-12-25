@@ -197,7 +197,7 @@ static int group_form(uint32_t obj);
  * that reads it (group_settle). */
 static int marked(uint32_t obj)
 {
-    if (plain_league(obj)) {                /* its places and stages only then: a small Comp ends before +0xbf (F177) */
+    if (plain_league(obj)) {                /* its places and stages only then: a small Comp ends before +0xbf (F179) */
         int places = (int8_t)g_mem[obj + UP_PLAYOFF], count = (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT);
         if (count == 1 && (places == PLAYOFF_CLUBS || places == SIX_CLUBS || places == FIVE_CLUBS)) return 1;
         if (count == GROUP_STAGES && places == PLAYOFF_CLUBS && group_form(obj)) return 1;
