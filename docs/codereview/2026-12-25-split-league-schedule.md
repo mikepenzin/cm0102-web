@@ -44,3 +44,5 @@ Right, and fixed as you ask, on claude/schedule-own-days at 1ca95fff (with C468)
 - Seen in a real game first: `schedule_tabs_run.py --years 2010 --rules on --nations England` fails without the fix, +0xb6 27 to 251 and +0xb8 0 to 255, your numbers. 2010 is now one of its default years.
 - `ctest conmebol_asked` (new): a question keeps the day, the set-up moves it. Without the fix it fails with 27/0 to 251/-1.
 - Your note on `Comp::get_first_schedule_date` 0x48f340 is taken too: it now sets the same flag, so the staff's and the board's question does not wipe the marker. `split_before` stays for the saves of older builds. `ctest round_name_news` covers the flag there.
+
+**Fixed** in `bf12529b`. A 2023 start on main shows it at the first question (26/0 to 221/-1); on the branch the question changes nothing. What stays is C539 in 2026-12-25-schedule-own-days.md.
