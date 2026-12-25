@@ -796,7 +796,8 @@ from the admin page of a signed-in admin only; the admin token or the MCP saves 
 the player's words (500 characters; else the error's, with the names taken out), the answer as written, a link to Help
 (`/?help=answers` opens it; from the preview to a player of the main site, the plain address), a stop link; no log, no save's name, no picture. In the language of the account's draw entry, else
 English. The answer is saved first and stays: a failed email is said in the box, which stays open to try again; `emailed` is
-kept with the answer and shown in the list. Two presses, or two servers, send one (`mailClaim`). The stop link
+kept with the answer and shown in the list. Two presses, or two servers, send one (`mailClaim`). Right before it goes, the player's stop, the account and the answer are read again: one
+stopped, deleted or taken back meanwhile gets no email. The stop link
 (`/api/report/mail-off`, a sealed token; also a mail app's one click) asks on a GET, stops on a POST and can start them again;
 who stopped is in `reports/nomail.json` by account id until the account goes: Stop in an email of a deleted account writes nothing, and the ids of accounts that a server
 of before deleted are cleared at each server's start and once a day (`tidy`). The log names neither the address nor the player.
@@ -814,7 +815,8 @@ developer's session may answer one report by its key: `PUT /api/admin/report-ans
 - *Which reports:* one that the player sent, or that came with the error box that stopped the game (`where` is `fail`; not a sudden stop,
   which is a guess), of the last 30 days.
 - *The reply:* `{ key, saved, mail }`, mail being `sent`, `already` (an email of this report went, or may have gone: none goes again),
-  `limit`, `in Help only` (the player was signed out: it shows in Help in that browser), `stopped` or `failed`, and nothing of the player, as the log.
+  `limit`, `in Help only` (the player was signed out: it shows in Help in that browser), `no account` (deleted), `stopped` or `failed`, and
+  nothing of the player, as the log.
 - *The text (`supportTextRule`):* 1000 characters; links only to `https://cm0102.app`, no other web address, no email address but
   support@cm0102.app, no phone number, no invisible characters. The refusal says which rule. It goes out in the site's name, and whoever holds the
   token reads what strangers wrote in their reports; no filter keeps one player's words from another, so that stays the session's duty.

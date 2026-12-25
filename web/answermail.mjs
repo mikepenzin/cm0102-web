@@ -39,20 +39,27 @@ export function supportTextRule(text) {
 export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', from = undefined, supportAnswers = false, log = () => {} }) {
   const on = Boolean(mail?.on && links?.token && site);
   const subOf = (id) => /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(id ?? ''))?.[1] ?? null;
+  // Where an email to this account goes now: { email }, or why none does. The stop is read last, and fresh.
+  async function mayGo(sub) {
+    let who;
+    try { who = await cloud.adminIdentity(sub); } catch { return { error: 'the account could not be read' }; }
+    if (!who?.email) return { how: 'no account', error: 'the account is gone or has no address' };
+    if (await stats.mailStopped(sub)) return { how: 'stopped', error: 'this player stopped emails with answers: the answer is in Help' };
+    return { email: who.email };
+  }
   // { at } or { error, how }. The answer is saved before, and stays whatever comes of this. support: with the support token, one email
   // a report and so many a day (stats.mjs supportClaim). how: the same in a word that tells nothing of the account.
   async function send(key, { support = false } = {}) {
     if (!on) return { error: 'this server sends no emails' };
     const r = await stats.reportFile(key), sub = subOf(r?.id);
     if (!sub) return { how: 'in Help only', error: 'the report has no account: the answer is in Help, in that browser' };
-    if (await stats.mailStopped(sub)) return { how: 'stopped', error: 'this player stopped emails with answers: the answer is in Help' };
-    const who = await cloud.adminIdentity(sub).catch(() => null);
-    if (!who?.email) return { error: 'the account has no address, or it could not be read' };
+    const early = await mayGo(sub);
+    if (!early.email) return early;
     const claim = support ? await stats.supportClaim(key) : 'ok';
     if (claim !== 'ok') return { how: claim, error: 'not sent' };
     const answer = await stats.mailClaim(key);
     if (!answer) { if (support) await stats.supportRelease(key); return { error: 'it is being sent already, or the answer is gone' }; }
-    let why = 'it was not sent', sent = false, maybe = false;
+    let why = 'it was not sent', how, sent = false, maybe = false;
     try {
       await loaded;
       const lang = await langOf(sub).catch(() => 'en'), t = tOf(lang), stopUrl = `${site}/api/report/mail-off?t=${encodeURIComponent(links.token(sub))}&l=${lang}`;
@@ -60,16 +67,20 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
       const words = r.sent && r.note?.trim() ? r.note.trim() : r.message === NO_WORDS ? '' : withoutNames([r.message ?? ''])[0];
       const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text, bySite: answer.site,
         helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
-      sent = await mail.send({ to: who.email, ...(from ? { from } : {}), as: 'the player of a report', timeoutMs: SEND_MS, ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w, x) => { why = w; maybe = Boolean(x?.maybe); },
+      // Again, right before it goes: a player who stopped these emails or deleted the account meanwhile gets none, nor one with an
+      // answer that was taken back or changed.
+      const same = (await stats.answers(true))[key]?.text === answer.text, last = same ? await mayGo(sub) : { error: 'the answer was taken back or changed meanwhile' };
+      if (!last.email) ({ error: why, how } = last);
+      else sent = await mail.send({ to: last.email, ...(from ? { from } : {}), as: 'the player of a report', timeoutMs: SEND_MS, ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w, x) => { why = w; maybe = Boolean(x?.maybe); },
         headers: { 'List-Unsubscribe': `<${stopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
     } catch (e) { log(`answer mail: ${e.message}`); }
     const at = await stats.mailDone(key, sent);
     if (support && !sent && !maybe) await stats.supportRelease(key);
-    return sent ? { at } : { error: why };
+    return sent ? { at } : { error: why, how };
   }
   // The support token's answer to one report, and its email when asked: { status, body }. The body says that the answer is saved and what
   // became of the email, in one word: sent, already (one went, or may have gone, for this report), limit (of the day), in Help only (sent signed
-  // out: it shows in that browser), stopped, failed. Never whose report it is, nor why it failed.
+  // out: it shows in that browser), no account (deleted), stopped, failed. Never whose report it is, nor why it failed.
   async function bySupport({ key, text: textIn, email } = {}) {
     const no = (r) => ({ status: r.status ?? 400, body: { error: r.error } });
     const text = typeof textIn === 'string' ? cleanAnswer(textIn) : '', rule = supportTextRule(text);
