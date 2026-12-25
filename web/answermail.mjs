@@ -17,7 +17,7 @@ export function supportTextRule(text) {
   if (!text) return 'an answer needs a text';
   if (text.length > SUPPORT_TEXT) return `an answer with the support token may have ${SUPPORT_TEXT} characters at most`;
   // Only what the ten languages are written with: anything else, above all a mark that shows nothing, could hide an address (review C372).
-  let left = text.normalize('NFC').replace(/[\p{Extended_Pictographic}--[\u0000-\u00ff]]\ufe0f?/gv, ' * ');
+  let left = text.normalize('NFC').replace(/[\p{Extended_Pictographic}--[\u0000-\u00ff]]\ufe0f?/gv, (x) => (/[\p{L}\d]/u.test(x.normalize('NFKC')) ? x : ' * '));       // ℹ is a letter in an address
   const odd = new RegExp(`[^${ALLOWED}]`, 'u').exec(left)?.[0];
   if (odd) return `no character U+${odd.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} in the text (letters of the site's languages, digits, usual marks)`;
   left = left.replace(/\S*:\/\/\S*/g, (word) => (/^["'(]*https:\/\/cm0102\.app(?:[/?#][\w\-.~/?#=&%+]*)?[)"'.,;:!?]*$/.test(word) ? ' ' : word));

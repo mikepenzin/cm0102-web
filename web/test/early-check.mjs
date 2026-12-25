@@ -916,7 +916,8 @@ try {
     const page = async (change, { status = 200 } = {}) => {
       const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
       await c.route('**/files.json', async (r) => {
-        const j = await (await r.fetch()).json();
+        const j = await r.fetch().then((x) => x.json()).catch(() => null);
+        if (!j) return r.abort().catch(() => {});             // the page loaded again or closed meanwhile
         return r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(change(j)) });
       });
       const pg = await c.newPage();
@@ -970,7 +971,8 @@ try {
       await c.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
       await c.route('**/api/account/shown', (r) => { posted.push(r.request().postData()); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ shown: me.user.shown }) }); });
       await c.route('**/files.json', async (r) => {
-        const j = await (await r.fetch()).json();
+        const j = await r.fetch().then((x) => x.json()).catch(() => null);
+        if (!j) return r.abort().catch(() => {});             // the page loaded again or closed meanwhile
         return r.fulfill({ contentType: 'application/json', body: JSON.stringify(preview ? { ...j, channel: 'preview' } : j) });
       });
       await c.addInitScript(() => { if (!localStorage.getItem('cm0102-pinch-zoom')) localStorage.setItem('cm0102-pinch-zoom', 'kept'); localStorage.setItem('cm0102-stats', 'off'); });
