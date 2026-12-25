@@ -812,9 +812,11 @@ England	2006-04-22	Scotland	ok
 England	2006-04-22	Spain	ok
 England	2006-04-22	Turkey	ok
 England	2006-04-22	Wales	ok
+England	2006-05-22	Australia	ok
 England	2006-05-22	Belgium	ok
 England	2006-05-22	Croatia	ok
 England	2006-05-22	Denmark	ok
+England	2006-05-22	France	ok
 England	2006-05-22	Germany	ok
 England	2006-05-22	Greece	ok
 England	2006-05-22	Holland	ok
@@ -826,6 +828,22 @@ England	2006-05-22	Scotland	ok
 England	2006-05-22	Spain	ok
 England	2006-05-22	Turkey	ok
 England	2006-05-22	Wales	ok
+England	2006-06-22	Australia	ok
+England	2006-06-22	Belgium	ok
+England	2006-06-22	Croatia	ok
+England	2006-06-22	Denmark	ok
+England	2006-06-22	France	ok
+England	2006-06-22	Germany	ok
+England	2006-06-22	Greece	ok
+England	2006-06-22	Holland	ok
+England	2006-06-22	Italy	ok
+England	2006-06-22	Northern Ireland	ok
+England	2006-06-22	Poland	ok
+England	2006-06-22	Portugal	ok
+England	2006-06-22	Scotland	ok
+England	2006-06-22	Spain	ok
+England	2006-06-22	Turkey	ok
+England	2006-06-22	Wales	ok
 England	2006-09-22	Australia	ok
 England	2006-09-22	Belgium	ok
 England	2006-09-22	Croatia	ok
@@ -1082,6 +1100,7 @@ England	2010-10-22	Scotland	ok
 England	2010-10-22	Spain	ok
 England	2010-10-22	Turkey	ok
 England	2010-10-22	Wales	ok
+England	2010-11-22	Australia	ok
 England	2010-11-22	Belgium	ok
 England	2010-11-22	Croatia	ok
 England	2010-11-22	Denmark	ok
@@ -1097,6 +1116,22 @@ England	2010-11-22	Scotland	ok
 England	2010-11-22	Spain	ok
 England	2010-11-22	Turkey	league 3: 9 matches in seven days, the donor 2; league 3: twice on a day
 England	2010-11-22	Wales	ok
+England	2010-12-22	Australia	ok
+England	2010-12-22	Belgium	ok
+England	2010-12-22	Croatia	ok
+England	2010-12-22	Denmark	ok
+England	2010-12-22	France	refused: the leagues of France cannot be added in November and December
+England	2010-12-22	Germany	ok
+England	2010-12-22	Greece	ok
+England	2010-12-22	Holland	ok
+England	2010-12-22	Italy	league 2: twice on a day
+England	2010-12-22	Northern Ireland	league 1: 4 matches in seven days, the donor 2
+England	2010-12-22	Poland	ok
+England	2010-12-22	Portugal	ok
+England	2010-12-22	Scotland	ok
+England	2010-12-22	Spain	ok
+England	2010-12-22	Turkey	league 3: 11 matches in seven days, the donor 2; league 3: twice on a day
+England	2010-12-22	Wales	league 1: 7 matches in seven days, the donor 2; league 1: twice on a day
 England	2011-01-21	Australia	ok
 England	2011-01-21	Belgium	ok
 England	2011-01-21	Croatia	ok
@@ -1113,9 +1148,43 @@ England	2011-01-21	Scotland	ok
 England	2011-01-21	Spain	ok
 England	2011-01-21	Turkey	ok
 England	2011-01-21	Wales	ok
+England	2011-02-22	Australia	ok
+England	2011-02-22	Belgium	ok
+England	2011-02-22	Croatia	ok
+England	2011-02-22	Denmark	ok
+England	2011-02-22	France	ok
+England	2011-02-22	Germany	ok
+England	2011-02-22	Greece	ok
+England	2011-02-22	Holland	ok
+England	2011-02-22	Italy	ok
+England	2011-02-22	Northern Ireland	ok
+England	2011-02-22	Poland	ok
+England	2011-02-22	Portugal	ok
+England	2011-02-22	Scotland	ok
+England	2011-02-22	Spain	ok
+England	2011-02-22	Turkey	ok
+England	2011-02-22	Wales	ok
+England	2011-03-22	Australia	ok
+England	2011-03-22	Belgium	ok
+England	2011-03-22	Croatia	ok
+England	2011-03-22	Denmark	ok
+England	2011-03-22	France	ok
+England	2011-03-22	Germany	ok
+England	2011-03-22	Greece	ok
+England	2011-03-22	Holland	ok
+England	2011-03-22	Italy	ok
+England	2011-03-22	Northern Ireland	ok
+England	2011-03-22	Poland	ok
+England	2011-03-22	Portugal	ok
+England	2011-03-22	Scotland	ok
+England	2011-03-22	Spain	ok
+England	2011-03-22	Turkey	ok
+England	2011-03-22	Wales	ok
+England	2011-04-22	Australia	ok
 England	2011-04-22	Belgium	ok
 England	2011-04-22	Croatia	ok
 England	2011-04-22	Denmark	ok
+England	2011-04-22	France	ok
 England	2011-04-22	Germany	ok
 England	2011-04-22	Greece	ok
 England	2011-04-22	Holland	ok
@@ -1127,6 +1196,38 @@ England	2011-04-22	Scotland	ok
 England	2011-04-22	Spain	ok
 England	2011-04-22	Turkey	ok
 England	2011-04-22	Wales	ok
+England	2011-05-22	Australia	ok
+England	2011-05-22	Belgium	ok
+England	2011-05-22	Croatia	ok
+England	2011-05-22	Denmark	ok
+England	2011-05-22	France	ok
+England	2011-05-22	Germany	ok
+England	2011-05-22	Greece	ok
+England	2011-05-22	Holland	ok
+England	2011-05-22	Italy	ok
+England	2011-05-22	Northern Ireland	ok
+England	2011-05-22	Poland	ok
+England	2011-05-22	Portugal	ok
+England	2011-05-22	Scotland	ok
+England	2011-05-22	Spain	ok
+England	2011-05-22	Turkey	ok
+England	2011-05-22	Wales	ok
+England	2011-06-22	Australia	ok
+England	2011-06-22	Belgium	ok
+England	2011-06-22	Croatia	ok
+England	2011-06-22	Denmark	ok
+England	2011-06-22	France	ok
+England	2011-06-22	Germany	ok
+England	2011-06-22	Greece	ok
+England	2011-06-22	Holland	ok
+England	2011-06-22	Italy	ok
+England	2011-06-22	Northern Ireland	ok
+England	2011-06-22	Poland	ok
+England	2011-06-22	Portugal	ok
+England	2011-06-22	Scotland	ok
+England	2011-06-22	Spain	ok
+England	2011-06-22	Turkey	ok
+England	2011-06-22	Wales	ok
 England	2011-09-22	Australia	ok
 England	2011-09-22	Belgium	ok
 England	2011-09-22	Croatia	ok
@@ -1703,6 +1804,39 @@ England	2020-04-22	Scotland	ok
 England	2020-04-22	Spain	ok
 England	2020-04-22	Turkey	ok
 England	2020-04-22	Wales	ok
+England	2020-07-22	Australia	ok
+England	2020-07-22	Belgium	ok
+England	2020-07-22	Croatia	ok
+England	2020-07-22	Denmark	ok
+England	2020-07-22	France	ok
+England	2020-07-22	Germany	ok
+England	2020-07-22	Greece	ok
+England	2020-07-22	Holland	ok
+England	2020-07-22	Italy	ok
+England	2020-07-22	Northern Ireland	ok
+England	2020-07-22	Poland	ok
+England	2020-07-22	Portugal	ok
+England	2020-07-22	Scotland	ok
+England	2020-07-22	Spain	ok
+England	2020-07-22	Turkey	ok
+England	2020-07-22	Wales	ok
+England	2020-08-22	Australia	ok
+England	2020-08-22	Belgium	ok
+England	2020-08-22	Croatia	ok
+England	2020-08-22	Denmark	ok
+England	2020-08-22	France	ok
+England	2020-08-22	Germany	ok
+England	2020-08-22	Greece	ok
+England	2020-08-22	Holland	ok
+England	2020-08-22	Italy	ok
+England	2020-08-22	Northern Ireland	ok
+England	2020-08-22	Poland	ok
+England	2020-08-22	Portugal	ok
+England	2020-08-22	Scotland	ok
+England	2020-08-22	Spain	ok
+England	2020-08-22	Turkey	ok
+England	2020-08-22	Wales	ok
+England	2020-08-22	lot	check_round.py: Stadium.tmp: 140873 -> 141017 bytes | new-HOLIDAY.sav parts read otherwise than written: 1
 England	2020-09-22	Australia	ok
 England	2020-09-22	Belgium	ok
 England	2020-09-22	Croatia	ok
@@ -1719,6 +1853,54 @@ England	2020-09-22	Scotland	ok
 England	2020-09-22	Spain	ok
 England	2020-09-22	Turkey	ok
 England	2020-09-22	Wales	ok
+England	2020-10-22	Australia	ok
+England	2020-10-22	Belgium	ok
+England	2020-10-22	Croatia	ok
+England	2020-10-22	Denmark	ok
+England	2020-10-22	France	league 4: 7 matches fewer than the donor's; league 4: twice on a day
+England	2020-10-22	Germany	ok
+England	2020-10-22	Greece	ok
+England	2020-10-22	Holland	ok
+England	2020-10-22	Italy	ok
+England	2020-10-22	Northern Ireland	ok
+England	2020-10-22	Poland	ok
+England	2020-10-22	Portugal	ok
+England	2020-10-22	Scotland	ok
+England	2020-10-22	Spain	ok
+England	2020-10-22	Turkey	ok
+England	2020-10-22	Wales	ok
+England	2020-11-22	Australia	ok
+England	2020-11-22	Belgium	league 2: 4 matches in seven days, the donor 2
+England	2020-11-22	Croatia	ok
+England	2020-11-22	Denmark	ok
+England	2020-11-22	France	refused: the leagues of France cannot be added in November and December
+England	2020-11-22	Germany	ok
+England	2020-11-22	Greece	ok
+England	2020-11-22	Holland	ok
+England	2020-11-22	Italy	ok
+England	2020-11-22	Northern Ireland	ok
+England	2020-11-22	Poland	ok
+England	2020-11-22	Portugal	ok
+England	2020-11-22	Scotland	ok
+England	2020-11-22	Spain	ok
+England	2020-11-22	Turkey	ok
+England	2020-11-22	Wales	ok
+England	2020-12-22	Australia	ok
+England	2020-12-22	Belgium	league 2: 4 matches in seven days, the donor 2
+England	2020-12-22	Croatia	ok
+England	2020-12-22	Denmark	ok
+England	2020-12-22	France	refused: the leagues of France cannot be added in November and December
+England	2020-12-22	Germany	ok
+England	2020-12-22	Greece	league 1: 4 matches in seven days, the donor 2; league 1: twice on a day
+England	2020-12-22	Holland	ok
+England	2020-12-22	Italy	ok
+England	2020-12-22	Northern Ireland	league 1: 4 matches in seven days, the donor 2; league 1: twice on a day
+England	2020-12-22	Poland	ok
+England	2020-12-22	Portugal	ok
+England	2020-12-22	Scotland	ok
+England	2020-12-22	Spain	ok
+England	2020-12-22	Turkey	ok
+England	2020-12-22	Wales	league 1: 7 matches in seven days, the donor 2; league 1: twice on a day
 England	2021-01-22	Australia	ok
 England	2021-01-22	Belgium	ok
 England	2021-01-22	Croatia	ok
@@ -1879,22 +2061,22 @@ England	2024-01-21	Scotland	ok
 England	2024-01-21	Spain	ok
 England	2024-01-21	Turkey	ok
 England	2024-01-21	Wales	ok
-England	2024-04-22	Australia	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Belgium	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Croatia	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Denmark	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	France	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Germany	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Greece	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Holland	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Italy	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Northern Ireland	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Poland	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Portugal	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Scotland	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Spain	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Turkey	refused: leagues can be added only while the manager of the career has a club
-England	2024-04-22	Wales	refused: leagues can be added only while the manager of the career has a club
+England	2024-04-22	Australia	ok
+England	2024-04-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 18 and 16 clubs, [b'FC Nieuwkerken', b'K Lyra TSV', b'K Sportkring Heist', b'KFC Merelbeke']; division 430: 19 and 16 clubs,
+England	2024-04-22	Croatia	ok
+England	2024-04-22	Denmark	ok
+England	2024-04-22	France	ok
+England	2024-04-22	Germany	ok
+England	2024-04-22	Greece	ok
+England	2024-04-22	Holland	ok
+England	2024-04-22	Italy	ok
+England	2024-04-22	Northern Ireland	ok
+England	2024-04-22	Poland	ok
+England	2024-04-22	Portugal	ok
+England	2024-04-22	Scotland	ok
+England	2024-04-22	Spain	ok
+England	2024-04-22	Turkey	ok
+England	2024-04-22	Wales	ok
 England	2024-09-22	Australia	ok
 England	2024-09-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'AC Olen', b'ACS Couillet', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 18 and 16 clubs, [b'FC Nieuwkerken', b'K Lyra TSV', b'K Sportkring Heist', b'KFC Merelbeke']; division 430: 19 and 16 clubs,
 England	2024-09-22	Croatia	ok
@@ -1927,22 +2109,22 @@ England	2025-01-22	Scotland	ok
 England	2025-01-22	Spain	ok
 England	2025-01-22	Turkey	ok
 England	2025-01-22	Wales	ok
-England	2025-04-22	Australia	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Belgium	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Croatia	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Denmark	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	France	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Germany	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Greece	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Holland	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Italy	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Northern Ireland	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Poland	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Portugal	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Scotland	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Spain	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Turkey	refused: leagues can be added only while the manager of the career has a club
-England	2025-04-22	Wales	refused: leagues can be added only while the manager of the career has a club
+England	2025-04-22	Australia	ok
+England	2025-04-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'ACS Couillet', b'FC Meux', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'FC Nieuwkerken', b'K Bocholter VV', b'K Lyra TSV', b'KFC Merelbeke']; division 430: 18 and 16 clubs, [b'F
+England	2025-04-22	Croatia	ok
+England	2025-04-22	Denmark	ok
+England	2025-04-22	France	ok
+England	2025-04-22	Germany	ok
+England	2025-04-22	Greece	ok
+England	2025-04-22	Holland	ok
+England	2025-04-22	Italy	ok
+England	2025-04-22	Northern Ireland	ok
+England	2025-04-22	Poland	ok
+England	2025-04-22	Portugal	ok
+England	2025-04-22	Scotland	ok
+England	2025-04-22	Spain	ok
+England	2025-04-22	Turkey	ok
+England	2025-04-22	Wales	ok
 England	2025-09-22	Australia	ok
 England	2025-09-22	Belgium	check_divisions.py: nation 19: division 107: 28 and 28 clubs, [b'ACS Couillet', b'FC Meux', b'FC Nieuwkerken', b'K Bocholter VV']; division 429: 19 and 16 clubs, [b'FC Meux', b'K Diegem Sport', b'K Lyra TSV', b'KWIK Eine']; division 430: 18 and 16 clubs, [b'FC Nieuwkerk
 England	2025-09-22	Croatia	ok
