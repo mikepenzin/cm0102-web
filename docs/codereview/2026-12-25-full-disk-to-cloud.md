@@ -16,6 +16,26 @@
 - Severity: **P1**, a lost save; narrow, since the disk must have been completely full. How sure: certain in Chromium.
 - Fix that I tried: the vault remembers the size and time of each record it placed or stored, and `older` gives those when the read fails. The same steps then bring the newer save back (60 MB twice, 200 MB once). A check for it: `smalldisk-check` `upCase` with 0 MB goes on to the next start.
 
+### Fix agent answer
+
+Fixed. The vault keeps the size and time of every record it mounted or stored (`mine` in `web/vault.js` is a Map now), and `older`
+answers from that. It no longer reads the storage at all, not only when the read fails: in some of my runs the read did not fail but
+found nothing, because Chromium had emptied the storage by then, and that too counted as "no older version".
+
+- The failing test first: `smalldisk-check` `upCase` goes on to the next start, on a real small disk, with your steps (the disk filled
+  while the tab is open, 30 MB stored, 60 MB played on, a second small save). At 0 MB the old code ended with the older save in the
+  cloud every time; with the fix the newer one stays and comes back. Eight runs at 0, four at 6 and eight at 20 MB, all ok.
+- Your own script, 60 MB at 0 MB free: the old code 3 of 3 wrong, the fix 3 of 3 right.
+- `vault-keep-check`, which runs in CI: with a read that fails, and with one that finds nothing, `older` still knows the version before.
+  Both failed before the fix.
+
+Seen on the way, on the old code as well, not changed here: with 20 MB free, in 3 of 12 runs Chromium emptied the whole storage of the
+site during the sync. A small save that was already stored, but had not gone up yet, was then gone from both places, and the sync ended
+there ("the browser's storage no longer has Small.sav"). Large and small go up in one row, so a small one can wait behind a large one.
+Sending the small ones first would shorten that; it is a change of its own.
+
+### Reviewer verdict (25 December 2026, f6bc6dba, 237fda43, 39fe15d7): **Fixed** on all three heads. My script, 60 MB with 0 MB free three times, 200 MB with 0, 60 MB with 6: the note is there and the newer save comes back, 15 of 15 (five on each head). `smalldisk-check` with `ONLY=up` four times on the report branch: all ok.
+
 ## C553: The page stands still while it packs in memory
 
 - Where: `web/account.js`, the new loop in `gzip`.
@@ -31,6 +51,19 @@
   On a processor four times slower, near a phone's, the packing alone held the page 8.5 s for 200 MB. A player may take it for a crash and close the tab, which is the one place where the save is.
 - Severity: P2. How sure: certain in Chromium.
 - Fix that I tried: a pause (`setTimeout`) whenever 30 ms have passed in the loop. In the sync the page then stood still 0.09 s, and the packing took as long as before, within the spread of the runs.
+
+### Fix agent answer
+
+Fixed as you tried it: a pause whenever 30 ms have passed. Not while the tab is hidden, since browsers make a pause there about a second
+long; that is asked at every 30 ms, so leaving or coming back in the middle counts. The failing test first, in `fulldisk.test.js`: the
+page stood still for about 500 ms there, now under its limit of 200. On a real full disk (6 MB free), the longest time the page stood still in the sync:
+
+| Save | Before | Now | The whole sync, before and now |
+|---|---|---|---|
+| 200 MB | 1.8 s | 0.07 s | 2.9 s and 3.1 s |
+| 446 MB | 4.0 s | 0.18 s | 6.3 s and 6.6 s |
+
+### Reviewer verdict (25 December 2026, f6bc6dba, 237fda43, 39fe15d7): **Fixed** on all three heads: in the same 15 runs the page stood still 0.07 to 0.10 s, also at 200 MB. The hidden tab is asked at every pause.
 
 ## The four questions
 
@@ -53,3 +86,36 @@
 ## What can a player no longer see or do after it?
 
 Nothing.
+
+---
+
+# The three heads: f6bc6dba, 237fda43 (claude/full-disk-report), 39fe15d7 (claude/full-disk-to-cloud-live)
+
+25 December 2026 (UTC).
+
+- **Verdict: no open finding on any of the three.** f6bc6dba and 39fe15d7 are ready: their CI is green. 237fda43 is ready once the one job that its time limit cut ("review, end, memory, move, tour, news, settings, backgrounds") has ended green.
+- C560 below is older than these branches and does not hold them.
+
+## The live form (39fe15d7)
+
+- The conflict in `persist` is resolved right: the live release has no line that takes lost records out of `mine`, and all that the branch changes there is `mine.keys()`.
+- **The left-over note, which the author did not test:** I emptied the vault's storage in the open tab, played on with 6 MB free, synced, and closed. On the live form the note of the older version is left over ("note older: true"; on f6bc6dba it is not). At the next start both do the same: the newer save comes down from the cloud, and nothing goes up over it. No harm, as expected. The same with 0 MB free could not be seen: Chromium's page closed before the run began, on both.
+
+## The report branch (237fda43), first look
+
+- Read whole. The packing is one function now (`packed` in `web/disk.js`), used by the sync and by the error report; the report's share counts from the start again when it is packed a second time.
+- "No connection" is said only when there was none (`noConnection`); a server that answers with an error, or a save that cannot be packed, gets a text of its own with the advice to download. The text is in all nine tables, and `cloud-check` shows both cases. A paused sync says nothing here, since it has its own message.
+- Run: the unit tests of the disk, the report, the account, the sync and the languages (108 pass).
+- Small, no answer needed: in `cloudAfterSave` (`web/loader.js`) the answer of a run reads `cloud.paused`, and `cloud` is null when the player signed out while it ran. It gives one more line in the log and no message, nothing else.
+
+## C560 (older than these branches): a small save waits behind a large one, and can be lost with it on a nearly full disk
+
+- Where: `web/account.js`, `once`: the jobs go up one after another in the order of the list.
+- What goes wrong, as the author saw it: with 20 MB free, Chromium emptied the site's storage during the sync in 3 of 12 runs. A small save that was stored but not sent yet was then in neither place. The sync also ended there ("the browser's storage no longer has …"), so what came after it did not go either.
+- Run: **I did not see it.** 60 MB with 20 MB free and a small save: 62 runs (a disk of 900 MB and one of 400 MB; this branch, the old code, and this branch with the small ones first), and the storage was never emptied. So the case rests on the author's runs, and I cannot say how much an order by size would help.
+- Severity: P2 (a lost save, only on a disk that is nearly full). How sure: the order of the sending is certain; how often it happens is not.
+- Fix, on a branch of its own: the uploads go by size, the smallest first, and a save whose record is gone does not end the sync for the others.
+
+## What can a player no longer see or do after it?
+
+Nothing, on all three. The words "no connection" go only where they were not true.
