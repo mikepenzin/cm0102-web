@@ -8,13 +8,12 @@ the UEFA Super Cup lay there, the career stopped in its first August at "Cup..cp
 every choice at the start, so the career is played with RECOMP_BLOCK_ENDS=1 (src/recomp_rt/heap.c), which tells such a write in any.
 1. Each career given (none: France 2025 French 60) is made and played: no block written past its end, no box. Nations: names with
    commas, or all.
-2. A French career of 2025 is saved in July and its Super Cup tie damaged as the fault did. The damaged save and the whole one are
+2. A French career (2025 or an earlier season) is saved in July and its Super Cup tie damaged as the fault did. The damaged save and the whole one are
    played for 50 days: the same matches and results, no box, and the whole one is not touched."""
 import os, re, shutil, sys, tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-MERGE = os.path.join(ROOT, "tools", "research", "merge_leagues")
-sys.path[:0] = [MERGE, os.path.join(ROOT, "tests", "seasons"), os.path.join(ROOT, "tests", "fixtures"), os.path.dirname(os.path.abspath(__file__))]
-import finalists_language_run as languages, fixtures, lng_fit_run, savio, soak_run
+sys.path[:0] = [os.path.join(ROOT, "tools", "save"), os.path.join(ROOT, "tests", "seasons"), os.path.join(ROOT, "tests", "fixtures"), os.path.dirname(os.path.abspath(__file__))]
+import finalists_language_run as languages, fixtures, lng_fit_run, savfile, soak_run
 
 prog, game = map(os.path.abspath, sys.argv[1:3])
 RIGHT = "its tie had the same club twice, put right"
@@ -71,16 +70,20 @@ for i in range(0, len(runs), 4):
     whole = bool(told) and re.fullmatch(r"\d+ blocks looked at, 0 written past the end", told[-1]) and not boxes(log) and os.path.exists(save)
     say(whole, f"{nations} {start} {language}, {days} days: " + "; ".join(told[-4:] + boxes(log) or ["no save"]))
 
-save, log = career("july", "France", "2025", "French", "12", {})
-damaged, cup = os.path.join(work, "damaged.sav"), savio.Save(save)
-part = next(m.name for m in cup.members if m.name.startswith("UEFA Super Cup_"))
-data = cup.get(part)
-at = len(data) - TIE - BEHIND
-if data[at:at + 4] != b"\1\0\0\0" or data[at + DRAWN] != 3:
-    say(False, "the tie of this career is not '1 v 0' with its match made: take another start season for this part")
+for start in ("2025", "2024", "2023", "2022"):       # the first whose draw gave the second club of the list the home match
+    save, log = career("july" + start, "France", start, "French", "12", {})
+    damaged, cup = os.path.join(work, "damaged.sav"), savfile.Sav(save)
+    part = next(m.name for m in cup.members if m.name.startswith("UEFA Super Cup_"))
+    data = bytearray(cup.read_member(part))
+    at = len(data) - TIE - BEHIND
+    if data[at:at + 4] == b"\1\0\0\0" and data[at + DRAWN] == 3: break
+    print(f"     {start}: the tie is", list(data[at:at + 4]), data[at + DRAWN], flush=True)
 else:
+    data = None
+say(bool(data), f"a career of {start} with the tie as '1 v 0', its match made")
+if data:
     data[at] = 0
-    cup.put(part, data)
+    cup.write_member(part, bytes(data))
     cup.save(damaged)
     after = []
     for name, path in (("whole", save), ("damaged", damaged)):
@@ -88,9 +91,9 @@ else:
         say(os.path.exists(out) and not boxes(log), f"the {name} save of July, 50 days on: " + "; ".join(boxes(log) or ["no box"]))
         say((RIGHT in log) == (name == "damaged"), f"the {name} save: " + ("a tie put right" if RIGHT in log else "nothing put right"))
         if os.path.exists(out):
-            played = savio.Save(out)
+            played = savfile.Sav(out)
             # every match played and to come; other parts hold addresses, which change with the clock in a translated game
-            after.append({m.name: bytes(played.get(m.name)) for m in played.members if m.name.startswith(("fixtures_2", "UEFA Super Cup_"))})
+            after.append({m.name: bytes(played.read_member(m.name)) for m in played.members if m.name.startswith(("fixtures_2", "UEFA Super Cup_"))})
     other = [n for n in after[0] if after[0][n] != after[-1].get(n)] if len(after) == 2 else ["a save is missing"]
     say(not other and len(after[0]) == 3, "both are the same game 50 days on" + "".join(f"; not {n}" for n in other[:5]))
 print("FAILED" if bad else "all ok")
