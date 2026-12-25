@@ -43,6 +43,7 @@ STARTS = list(range(2001, 2027))
 DRAWN = {"gre_second"}
 # The end of its groups gives a place more, to a best third (0x5e1b27), and falls between the start dates of 2001.
 PLACES_CHANGE = {"goldcup"}
+NEXT = "the edition of the next season"
 WEEKS = 5
 LATER = "English later"     # the same career five weeks on: the competitions that begin in the weeks between the start dates
 
@@ -78,6 +79,8 @@ def state(work, start):
                          if k != "up" or r["file"] not in PLACES_CHANGE]
                 if r["file"] not in DRAWN:
                     leagues.add(r["record"])
+        elif r["year"] == str(start + 1):
+            form += [NEXT]
         comps[r["record"], r["file"]] = tuple(form)
     clubs = {tuple(r[3:5]) for r in report if r[0] == "club" and r[3] in leagues}
     assert divisions and comps and clubs
@@ -133,7 +136,9 @@ def differences(have, want, later, after=None):
         return fails
     # The report is of the start: the career that starts first can have a competition whose clubs are not drawn yet.
     first, second = (want, have) if want[4] < have[4] else (have, want)
+    # And one that starts later can be past the end of an edition: the Copa do Nordeste of 2018 begins in the summer of 2017.
     other = [k for k in want[1] if k in have[1] and have[1][k] != want[1][k] and not (
+        want[4] != have[4] and have[1][k][0] == want[1][k][0] and (NEXT in have[1][k]) != (NEXT in want[1][k])) and not (
         want[4] != have[4] and "clubs 0" in first[1][k] and "clubs 0" not in second[1][k] and
         undrawn(first[1][k]) == undrawn(second[1][k]))]
     if other:
