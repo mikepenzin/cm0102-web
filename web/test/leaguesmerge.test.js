@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { foundedElsewhere, fogMaps, lent, noRoom, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
-import { added, compareLeagues, divisions, newNews, squads } from '../leagueschecks.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { foundedElsewhere, fogMaps, lent, moveManager, noRoom, renumber, seat, toRegister, transferTables, unseated } from '../leaguesmerge.js';
+import { added, compareLeagues, divisions, newNews, places, squads } from '../leagueschecks.js';
 import { clubRow } from './addleagues-career.mjs';
-import { bytesOf, joined } from '../leaguesparts.js';
+import { bytesOf, joined, teamNumbers } from '../leaguesparts.js';
 import { joinMerged, splitMerged } from '../pcsave.js';
 
 const root = new URL('../../', import.meta.url), names = (n, at = 0) => Array.from({ length: n }, (_, i) => `Club ${at + i}`);
@@ -17,6 +17,23 @@ test('the places in the save that hold a team\'s number are those the research t
   if (r.error) { t.skip('no Python here'); return; }
   assert.equal(r.status, 0, r.stderr);
   assert.equal(readFileSync(new URL('web/leaguessites.js', root), 'utf8'), r.stdout);
+});
+
+test('every part of our own that the engine can write into a save is known', () => {      // the marks, the player log, the real new players and the extra squad slots were not
+  const src = new URL('src/recomp_rt/win/', root), own = readdirSync(src).filter((n) => n.endsWith('.c')).flatMap((n) => [...readFileSync(new URL(n, src), 'latin1').matchAll(/#define PART_NAME "(.*?)"/g)].map((m) => m[1]));
+  assert.ok(own.length >= 6, 'the engine names them so');
+  for (const part of own) assert.deepEqual(teamNumbers(new Map(), { parts: new Map(), whole: [part] }), [], part);
+  assert.throws(() => teamNumbers(new Map(), { parts: new Map(), whole: ['bosman_unknown.dat'] }), /did not write/);
+});
+
+test('the last scout ratings stay with the manager, whose number moves; the clean sheets stay as they are', () => {
+  const row = (...v) => { const b = Buffer.alloc(16); v.forEach((x, i) => b.writeInt32LE(x, 4 * i)); return b; }, head = row(1, 16 * 4, 1, 2);
+  const parts = new Map([['bosman_player_log.dat', new Uint8Array(Buffer.concat([head, row(900, 7, 3, 4), row(900, 55, 3, 4), row(12, 900, 3, 4)]))],
+    ...['player stats.dat'].map((n) => [n, new Uint8Array(12)])]);
+  const A = { get names() { return [...parts.keys()]; }, has: (n) => parts.has(n), get: (n) => parts.get(n), put: (n, b) => parts.set(n, b) };
+  moveManager(A, 900, 1234, new Uint8Array(16));
+  const b = bytesOf(parts.get('bosman_player_log.dat'));
+  assert.deepEqual([16, 32, 36, 48, 52].map((o) => b.i4(o)), [900, 1234, 55, 12, 900], 'only the manager of a rating');
 });
 
 test('a merged part goes back together as it was taken apart', () => {
@@ -44,6 +61,20 @@ test('the news of the day that a load writes go into the next places of the ring
 test('a club that another start season knows by another name is one club, wherever it stands', () => {      // a game of 2005 founds Queensland Roar, all others Brisbane Roar
   const base = names(30);
   assert.deepEqual(renumber([...base, 'Adelaide United', 'Brisbane Roar', 'Sydney FC'], [...base, 'Queensland Roar', 'Drweca', 'Adelaide United', 'Sydney FC']).slice(30), [32, 30, 33]);
+});
+
+test('an added club stands on the donor\'s ground, also one that its two games know by two names', () => {      // an England career of 2005 in January 2006: Brisbane Roar, in the career's table Queensland Roar
+  const game = (table, rows, grounds) => {
+    const lng = Buffer.alloc(32 + 79 * table.length), index = Buffer.alloc(1947 + 4 * (rows.length + 1), 0xff), stadium = Buffer.alloc(78 * grounds.length);
+    lng.writeInt32LE(table.length, 0); table.forEach((n, i) => lng.write(n, 32 + 79 * i)); grounds.forEach((n, i) => stadium.write(n, 78 * i + 4)); index.writeInt32LE(900, 1947 + 4 * rows.length);
+    const club = Buffer.concat(rows.map(([number, name, ground], i) => { const b = clubRow(i, name, 11, 151, 151, 1); index.writeInt32LE(number, 1947 + 4 * i); b.writeInt32LE(ground, 0x69); return b; }));
+    return new Map(Object.entries({ 'club.dat': club, 'nat_club.dat': Buffer.alloc(0), 'index.dat': index, 'eng.lng': lng, 'stadium.dat': stadium }));
+  };
+  const donor = game(['Old', 'Brisbane Roar'], [[0, 'Old', 0], [1, 'Brisbane Roar', 1]], ['Home', 'Suncorp Stadium']), career = game(['Old', 'Queensland Roar', 'Sydney FC'], [[0, 'Old', 0]], ['Home', 'Suncorp Stadium']);
+  const made = (number, ground) => game(['Old', 'Queensland Roar', 'Sydney FC'], [[0, 'Old', 0], [number, 'Brisbane Roar', ground]], ['Home', 'Suncorp Stadium']);
+  assert.deepEqual(places(career, donor, made(1, 1)), []);
+  assert.equal(places(career, donor, made(2, 1)).length, 1, 'the number of another club');
+  assert.equal(places(career, donor, made(1, 0)).length, 1, 'another ground');
 });
 
 test('a club that the season rules founded and the new season does not have plays in no division; one of the database keeps its own', () => {
