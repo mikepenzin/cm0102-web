@@ -141,12 +141,13 @@ static void check_set(void)
 }
 
 /* The names of the game's own files (the layout: season_lng.c): none may be a set's name in that language, but China's,
- * which the files have as China PR. The Seychelles, whose article a plural takes, must be there. */
+ * which the files have as China PR. It prints the article bytes of some nations. */
 static void check_files(const char *folder)
 {
     static const uint32_t before[][2] = {{0, 0x4f}, {1, 0xba}, {2, 0x53}};
     int32_t head[8];
-    int seychelles = -1;
+    static char eng[1024][52];
+    static const char *const SAMPLE[] = {"Seychelles", "Philippines", "Sudan", "Switzerland", "Gabon", "Guyana"};
     char path[1200];
     static uint8_t e[1024][0x6d];
     for (int l = 1; l <= 10; l++) {
@@ -164,15 +165,17 @@ static void check_files(const char *folder)
         fclose(f);
         for (int i = 0; i < n; i++) {
             e[i][50] = e[i][77] = 0;
-            if (l == 1 && !strcmp((char *)e[i], "Seychelles")) seychelles = i;
+            if (l == 1) strcpy(eng[i], (char *)e[i]);
+            for (size_t k = 0; k < sizeof SAMPLE / sizeof SAMPLE[0]; k++)
+                if (!strcmp(eng[i], SAMPLE[k]))
+                    printf("%s: %s is \"%s\", \"%s\", bytes %d, %d\n", path, eng[i], (char *)e[i], (char *)e[i] + 52, e[i][51], e[i][78]);
             for (int k = 1; l > 1 && k < SETS; k++) {           /* 0 is China */
                 const SeasonIntlLocalName *s = season_intl_set_name(SET[k], l);
                 if (!strcasecmp((char *)e[i], s->name) || !strcasecmp((char *)e[i] + 52, shown(s)))
-                    fails++, printf("FAIL %s: nation %d is %s too\n", path, i, s->name);
+                    fails++, printf("FAIL %s: nation %d (%s) is \"%s\", \"%s\": the name of %s\n", path, i, eng[i],
+                                    (char *)e[i], (char *)e[i] + 52, SET[k]);
             }
         }
-        if (seychelles < 0 || seychelles >= n) { fails++, printf("FAIL no Seychelles\n"); return; }
-        printf("%s: %d nations; %s has the byte %d, %d\n", path, n, (char *)e[seychelles], e[seychelles][51], e[seychelles][78]);
     }
 }
 
@@ -226,14 +229,17 @@ static void check_game(void)
     is("set, the side of the dead record", side(0, 4), "Yugoslavia");
     if (side(4, 0)[0x37]) fails++, printf("FAIL set, the article of the side of Kosovo\n");
 
-    /* A plural takes the article of the Seychelles. */
+    /* A plural has an article of its own, and in German on the long name only. */
     count = 0;
-    put(0, "Seychelles", "Seychelles", "SEY", "Seychellois");
-    g_mem[TABLE + 0x37] = 3, g_mem[TABLE + 0x52] = 2;
+    put(0, "French Guiana", "French Guiana", "GUF", "French Guianan");
     put(1, "Comoros", "Comoros", "COM", "Comoran");
     start(2, 2023);
     is("set, French", field(1, 4), "Comores");
-    if (g_mem[TABLE + NATION_SIZE + 0x37] != 3 || g_mem[TABLE + NATION_SIZE + 0x52] != 2) fails++, printf("FAIL set, les Comores\n");
+    if (g_mem[TABLE + NATION_SIZE + 0x37] != 3 || g_mem[TABLE + NATION_SIZE + 0x52] != 3) fails++, printf("FAIL set, les Comores\n");
+    is("set, French Guiana is not the game's own Guyane fran\347aise", field(0, 4), "Guyane");
+    put(1, "Comoros", "Comoros", "COM", "Comoran");
+    start(3, 2023);
+    if (g_mem[TABLE + NATION_SIZE + 0x37] != 4 || g_mem[TABLE + NATION_SIZE + 0x52]) fails++, printf("FAIL set, die Komoren\n");
 
     /* English: every byte stays. */
     static uint8_t was[4 * NATION_SIZE];

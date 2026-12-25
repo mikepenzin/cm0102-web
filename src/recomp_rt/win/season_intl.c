@@ -1690,14 +1690,6 @@ static int last_rename(const char *english, int season)
     return last;
 }
 
-/* The article byte of a name: PLURAL takes that of the Seychelles, which the language's own file gives. */
-static uint8_t article(const SeasonIntlLocalName *local, uint32_t at)
-{
-    if (local->gender != SEASON_INTL_PLURAL) return (uint8_t)local->gender;
-    int id = season_lng_nation_find("Seychelles", any_nation);
-    return id < 0 ? 0 : g_mem[nation_at(id) + at];
-}
-
 /* The nations of a season database that no .lng file has, in a game in another language (season_intl_set_name, C465): they had
  * the English names of the set. eng.lng and the other files stay as they are, so an English save does too. A name that is
  * neither the set's nor the language's stays. No news: the nation is the same. */
@@ -1712,8 +1704,8 @@ static void nations_set_names(int language)
         put_field(rec + NATION_NAME, local->name, 51);
         put_field(rec + NATION_SHORT, local->short_name ? local->short_name : local->name, 26);
         put_field(rec + 0x57u, local->adjective, 26);
-        g_mem[rec + NATION_GENDER] = article(local, NATION_GENDER);
-        g_mem[rec + NATION_SHORT_GENDER] = article(local, NATION_SHORT_GENDER);
+        g_mem[rec + NATION_GENDER] = (uint8_t)season_intl_article(local, language, 0);
+        g_mem[rec + NATION_SHORT_GENDER] = (uint8_t)season_intl_article(local, language, 1);
     }
 }
 

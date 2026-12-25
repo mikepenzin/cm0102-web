@@ -694,7 +694,7 @@ const SeasonIntlLocalName *season_intl_local_name(const char *english, int langu
  * Portuguese and Swedish (C465). Serbia and Curacao have their rows in local_names. Read on 2026-12-25:
  * names, genders and adjectives: the Interinstitutional Style Guide of the EU, Annex A5, in the PDF of each language
  * (https://style-guide.europa.eu/o/opportal-service/isg?resource=pdf-web/ISG_fr_4web.pdf, _de_, _it_ ...);
- * Norwegian names, Kosovo, Bonaire and French Guiana in French: Unicode CLDR 49.1 (cldr-localenames-full, territories.json) and
+ * Norwegian names, Kosovo and Bonaire: Unicode CLDR 49.1 (cldr-localenames-full, territories.json) and
  * the list of states of Spraakraadet; Norwegian adjectives: Bokmaalsordboka (https://ord.uib.no), "fra" and the name for
  * those that it does not have;
  * Kosovo, which the guide leaves out: the name book of the Swedish foreign ministry, 12th edition (Swedish, German, French,
@@ -703,7 +703,8 @@ const SeasonIntlLocalName *season_intl_local_name(const char *english, int langu
  * The guide has one name for Saint-Martin and Sint Maarten in Spanish and Portuguese: the Dutch part keeps "Sint Maarten"
  * there, as in CLDR, so no two nations have the same name. Danish takes the word for a person, as the game does.
  * A long name of more than 19 letters has a shorter short name (C464).
- * gender: as in local_names. PLURAL ("les Comores"): the byte that the language's file gives the Seychelles. */
+ * French Guiana is "Guyane" in French, as in the guide: the game's fra.lng has "Guyane francaise" (with the cedilla) at nation 82.
+ * gender: as in local_names. PLURAL ("les Comores"): season_intl_article. */
 #define PLURAL SEASON_INTL_PLURAL
 static const struct {
     const char *english;
@@ -721,7 +722,7 @@ static const struct {
         {"Kina", "Kinesisk", 0}}},
     {"Comoros", {
         {"Comores", "Comorien", PLURAL},
-        {"Komoren", "Komorisch", 0},
+        {"Komoren", "Komorisch", PLURAL},
         {"Comore", "Comoriano", PLURAL},
         {"Comoras", "Comorense", PLURAL},
         {"Comorerne", "Comorer", 0},
@@ -800,7 +801,7 @@ static const struct {
         {"Bonaire", "de Bonaire", 4},
         {"Bonaire", "fr\345n Bonaire", 0}}},
     {"French Guiana", {
-        {"Guyane fran\347aise", "Guyanais", 1},
+        {"Guyane", "Guyanais", 1},
         {"Franz\366sisch-Guayana", "von Franz\366sisch-Guayana", 0},
         {"Guyana francese", "della Guyana francese", 3},
         {"Guayana Francesa", "Guayan\351s", 5},
@@ -841,7 +842,7 @@ static const struct {
         {"R\351union", "Reunionisk", 0}}},
     {"Northern Mariana Islands", {
         {"\316les Mariannes du Nord", "des Mariannes du Nord", PLURAL, "Mariannes du Nord"},
-        {"N\366rdliche Marianen", "der N\366rdlichen Marianen", 0},
+        {"N\366rdliche Marianen", "der N\366rdlichen Marianen", PLURAL},
         {"Isole Marianne settentrionali", "delle Marianne Settentr.", PLURAL, "Marianne Settentr."},
         {"Islas Marianas del Norte", "de las Marianas del Norte", PLURAL, "Marianas del Norte"},
         {"Nordmarianerne", "Nordmarianer", 0},
@@ -881,6 +882,20 @@ static const struct {
         {"Kosovo", "Kosovansk", 0}}},
 };
 #undef PLURAL
+
+/* The bytes of a plural are those of the Seychelles in the game's own files, read on 2026-12-25 (long, short): French 3, 3;
+ * German 4, 255; Italian 7, 255 beside an empty name; Spanish 4, 4; Portuguese 3, 3; the others 255, which the loader makes 0. */
+int season_intl_article(const SeasonIntlLocalName *local, int language, int brief)
+{
+    if (local->gender != SEASON_INTL_PLURAL) return local->gender;
+    switch (language) {
+    case FRENCH: case PORTUGUESE: return 3;
+    case GERMAN: return brief ? 0 : 4;
+    case ITALIAN: return 7;
+    case SPANISH: return 4;
+    }
+    return 0;
+}
 
 const SeasonIntlLocalName *season_intl_set_name(const char *english, int language)
 {
