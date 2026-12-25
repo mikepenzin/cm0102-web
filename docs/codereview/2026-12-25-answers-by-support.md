@@ -98,4 +98,4 @@ Nothing. Emails with answers come from support@cm0102.app in place of the draw's
 
 ## The old code beside the new
 
-The live site's code keeps `by` and the mail marks as they are, and does not know `reports/support-answers.json`. An answer that the admin takes back or emails on the live site is therefore not written down there: that part of C369 and C370 holds until both sites have this version.
+The live site's code (e0314aab) knows answers in Help only: it sends no email with an answer. An answer that the admin saves there is written as the admin's, without the mark that an email went; so the token leaves it alone (409). One that the admin takes back there is not noted in `reports/support-answers.json`: case 1 of C369 holds for the live site until it has this version, whatever is fixed here. So the switch should wait for that, or the admin take answers back on the preview only.
