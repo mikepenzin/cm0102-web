@@ -67,6 +67,7 @@ const OUT = ['old', 'gone', 'gift', 'club'];           // what the live site had
 const save = async (e, list) => { const seen = Object.fromEntries((await e.plan()).map((f) => [f.key, { legends: f.legends, everyone: f.everyone }]));
   return e.change(list.map((c) => ({ was: seen[c.key], ...c }))); };
 const make = (s3, day = '2026-12-25', o = {}) => createEarly({ s3, features: LIST, before: OUT, now: typeof day === 'function' ? day : at(day), ...o });
+const NONE = { legends: null, everyone: null };
 const DAYS = { old: '2026-12-30', gone: '2026-12-01', other: '2027-02-02' };
 
 test('the first run on the main site: what was out keeps its day, every new key waits for the owner', async () => {
@@ -221,12 +222,14 @@ test('the preview hides nothing, changes nothing, and writes nothing', async () 
   assert.deepEqual([p.hidden, p.features], [[], { old: '2026-12-30', diary: '2027-01-08', book: '2027-01-08' }], 'a feature not released yet: early');
   assert.deepEqual(p.noday, ['diary', 'book']);
   assert.deepEqual([await preview.allows('party', {}), await preview.allows('diary', {}), await preview.allows('diary', { level: 'legend' })], [true, false, true]);
-  await assert.rejects(preview.change([{ key: 'diary', legends: '2026-12-25' }]), (err) => err.status === 409 && /main site/.test(err.message));
+  await assert.rejects(preview.change([{ key: 'old', legends: '2026-12-25', was: NONE }]), (err) => err.status === 409 && /main site/.test(err.message));
   await assert.rejects(preview.set('old', null), (err) => err.status === 409);
   assert.deepEqual(store.puts, []);
   // Taken back on the main site: still there on the preview.
   await save(make(store), [{ key: 'gone', legends: null, everyone: null }]);
   assert.deepEqual((await make(store, '2026-12-25', { starts: false }).page({})).hidden, []);
+  // The main site has the new version now: its days are its own admin page's.
+  await assert.rejects(preview.change([{ key: 'diary', legends: '2027-01-02', was: NONE }]), (err) => err.status === 409 && /main site/.test(err.message));
 });
 
 test('the preview\'s admin page lists the features as the main site has them, while its players have them all', async () => {
@@ -245,6 +248,66 @@ test('the preview\'s admin page lists the features as the main site has them, wh
   // And a player of the preview has every one, as before.
   assert.deepEqual((await preview().page({})).hidden, []);
   assert.equal(await preview().allows('book', { level: 'legend' }), true);
+});
+
+const planOn = (store, day, o = {}) => make(store, day, { starts: false, ...o });
+const daysIn = async (e, ...keys) => { const p = Object.fromEntries((await e.plan()).map((f) => [f.key, f])); return keys.map((k) => [p[k].legends, p[k].everyone, p[k].state]); };
+test('plans on the preview: for what the main site does not have yet, in one write, and no player of either site sees any of it', async () => {
+  const store = memStore({ 'early/features.json': DAYS }), seen = async (day) => { const e = planOn(store, day); return JSON.stringify([await e.page({}), await e.page({ level: 'legend' }), await e.page({ admin: true }), await e.dates(), await e.allows('book', {})]); };
+  const before = [await seen('2026-12-25'), await seen('2027-01-20')], file = JSON.stringify(store.file('early/features.json')), e = planOn(store);
+  await save(e, [{ key: 'diary', legends: '2027-01-02', everyone: '2027-01-16' }, { key: 'book', legends: '2027-01-02', everyone: null }, { key: 'party', legends: '2027-01-09' }]);
+  assert.deepEqual(store.puts, ['early/release.json'], 'one write for the wave, and never the file of the live build');
+  assert.equal(JSON.stringify(store.file('early/features.json')), file);
+  assert.deepEqual(await daysIn(e, 'diary', 'book', 'party', 'den'), [['2027-01-02', '2027-01-16', 'hidden'], ['2027-01-02', null, 'hidden'], ['2027-01-09', '2027-01-09', 'hidden'], [null, null, 'hidden']]);
+  assert.deepEqual([await seen('2026-12-25'), await seen('2027-01-20')], before, 'the players of the preview, also after the planned days');
+  assert.deepEqual((await daysIn(planOn(store, '2027-02-01'), 'diary'))[0][2], 'hidden', 'a day that passes releases nothing while the main site has it not');
+  await save(e, [{ key: 'diary', legends: null, everyone: null }]);
+  assert.deepEqual(await daysIn(e, 'diary', 'book'), [[null, null, 'hidden'], ['2027-01-02', null, 'hidden']], 'one cleared, the other stays');
+});
+test('plans on the preview: what is refused, with nothing written', async () => {
+  const store = memStore({ 'early/features.json': DAYS }), e = planOn(store), no = (list, status, want) => assert.rejects(e.change(list), (err) => err.status === status && want.test(err.message));
+  for (const key of OUT) await no([{ key: 'diary', legends: '2027-01-02', was: NONE }, { key, legends: '2027-01-02', was: NONE }], 409, /on the main site already/);
+  await no([{ key: 'diary', legends: '2026-12-24', was: NONE }], 400, /today or later/);
+  await no([{ key: 'diary', legends: '2027-01-10', everyone: '2027-01-09', was: NONE }], 400, /before Club Legends/);
+  await no([{ key: 'diary', legends: '2027-01-10' }], 400, /was/);
+  await assert.rejects(e.set('diary', '2027-01-10', NONE), (err) => err.status === 409);
+  assert.deepEqual(store.puts, []);
+  // Two admins at once: one is told; and a wave with one moved feature is refused whole.
+  const other = planOn(store);
+  await e.change([{ key: 'diary', legends: '2027-01-02', everyone: null, was: NONE }]);
+  await assert.rejects(other.change([{ key: 'book', legends: '2027-01-05', was: NONE }, { key: 'diary', legends: '2027-01-09', was: NONE }]), (err) => err.status === 409 && /changed meanwhile/.test(err.message));
+  assert.deepEqual(Object.keys(store.file('early/release.json').planned), ['diary']);
+  // The main site starts the new version between this page's look and its write.
+  store.before = (k) => { if (k === 'early/release.json') { store.before = null; store.write(k, { features: { diary: { legends: '2027-01-02', everyone: null } } }); } };
+  await no([{ key: 'book', legends: '2027-01-05', was: NONE }], 409, /main site has the new version/);
+  assert.equal(store.record().book, undefined);
+});
+test('plans meet the new version: its first start keeps them, whatever the live build wrote meanwhile', async () => {
+  // book: a day that was saved on an older preview's admin page, cleared in the plan. den: not planned.
+  const store = memStore({ 'early/features.json': { ...DAYS, book: '2027-01-30' } }), e = planOn(store);
+  assert.deepEqual(await daysIn(e, 'book'), [['2026-12-25', '2027-01-30', 'hidden']]);
+  await save(e, [{ key: 'diary', legends: '2027-01-02', everyone: '2027-01-16' }, { key: 'party', legends: '2027-01-20' }, { key: 'book', legends: null, everyone: null }]);
+  const plan = JSON.stringify(store.file('early/release.json'));
+  // The live build knows only features.json and writes it whole: Open now, and a later day.
+  store.write('early/features.json', { ...store.file('early/features.json'), old: '2026-12-26', gone: '2027-02-10' });
+  assert.equal(JSON.stringify(store.file('early/release.json')), plan);
+  // 5 January: the big version starts, two servers at once.
+  const [main, second] = [make(store, '2027-01-05'), make(store, '2027-01-05')];
+  await Promise.all([main.hidden(), second.hidden()]);
+  for (const s of [main, second, make(store, '2027-01-05')]) {
+    assert.deepEqual(await s.hidden(), ['book', 'party', 'den']);
+    assert.deepEqual(await s.early(), { gone: '2027-02-10', diary: '2027-01-16' }, 'the days of the live build as they were last; the plan whose day passed is out');
+    assert.equal(await s.allows('diary', { level: 'legend' }), true);
+  }
+  assert.deepEqual(await daysIn(main, 'diary', 'party', 'book', 'den'), [['2027-01-02', '2027-01-16', 'legends'], ['2027-01-20', '2027-01-20', 'hidden'], [null, null, 'hidden'], [null, null, 'hidden']]);
+  assert.equal(store.file('early/release.json').planned, undefined);
+  assert.deepEqual(store.days(), { old: '2026-12-26', gone: '2027-02-10', other: '2027-02-02', diary: '2027-01-16' }, 'and the copy follows the record');
+  assert.deepEqual((await planOn(store, '2027-01-05').plan()).filter((f) => f.away), []);
+  // Without any plan the first start writes what it always wrote (the first test of this file).
+});
+test('a plan is no record: the store that does not answer, and a plan of a feature the main site has', async () => {
+  const store = memStore({ 'early/features.json': DAYS, 'early/release.json': { planned: { old: { legends: null, everyone: null }, diary: { legends: 'soon', everyone: 5 }, nope: { legends: '2027-01-01' }, book: 7 } } }), main = make(store);
+  assert.deepEqual([await main.early(), await main.hidden()], [{ old: '2026-12-30' }, ['diary', 'book', 'party', 'den']], 'a plan never takes back what the live site has');
 });
 
 test('the server of before (dfa70246) reads the file as it did, and what it writes there counts', async () => {
@@ -270,7 +333,6 @@ test('no day yet: 9999 is in no file and no answer, a feature the live site had 
   assert.deepEqual([(await make(store, '2027-03-02').page({})).noday, (await make(store, '2027-03-16').opened()).old], [['diary'], '2027-03-15']);
 });
 
-const NONE = { legends: null, everyone: null };
 const outcome = (list) => Promise.allSettled(list).then((all) => all.map((x) => (x.status === 'fulfilled' ? 200 : x.reason.status)));
 
 test('two servers, the same feature at the same time: one change holds, the other is told, and nothing of it is written', async () => {
@@ -454,8 +516,14 @@ test('the preview\'s admin page only shows the days, and names the main site\'s'
   try {
     const got = await (await fetch(url, { headers })).json();
     assert.deepEqual([got.readOnly, got.main, got.features.length], [true, 'https://main.example/admin#early', LIST.length]);
-    const no = await fetch(url, { method: 'PUT', headers: { ...headers, 'x-cm': '1', 'content-type': 'application/json' }, body: JSON.stringify({ changes: [{ key: 'diary', legends: todayUTC() }] }) });
+    const no = await fetch(url, { method: 'PUT', headers: { ...headers, 'x-cm': '1', 'content-type': 'application/json' }, body: JSON.stringify({ changes: [{ key: 'old', legends: todayUTC(), was: NONE }] }) });
     assert.deepEqual([no.status, /main site/.test((await no.json()).error)], [409, true]);
+    // A plan, from an admin only.
+    const plan = (h) => fetch(url, { method: 'PUT', headers: { 'x-cm': '1', 'content-type': 'application/json', ...h }, body: JSON.stringify({ changes: [{ key: 'diary', legends: '2099-01-02', everyone: null, was: NONE }] }) });
+    for (const h of [{}, { authorization: 'Bearer not-the-admin-token-at-all' }]) assert.ok([401, 403, 404].includes((await plan(h)).status));
+    assert.equal((await early.plan()).find((f) => f.key === 'diary').legends, null, 'nothing was written');
+    const yes = await plan(headers), body = await yes.json();
+    assert.deepEqual([yes.status, body.readOnly, body.features.find((f) => f.key === 'diary').legends], [200, true, '2099-01-02']);
   } finally { server.close(); }
 });
 

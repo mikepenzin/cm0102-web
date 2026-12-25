@@ -30,7 +30,8 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
 - **Nothing is released by itself.** On the main site a new key waits, for as long as the owner likes. The admin page's Early access tab has two
   days per feature: for Club Legends and for everyone (filled in 14 days later, to change or to leave empty: "no day yet").
   Several can go out as one wave.
-- **The preview** shows everything, whatever is released on the main site, and its admin page changes no days.
+- **The preview** shows everything, whatever is released on the main site, and its admin page changes none of the main site's days.
+  Until the main site has the version with the releases, days for the features it does not have yet can be planned there (README, Plans).
 - A day opens at **00:00 UTC**. Everyone's day is never before the Club Legends'.
 - Never write `early/release.json` or `early/features.json` by hand, never change `EARLY_DAYS` for one feature, and never add a key to `RELEASED_BEFORE`
   (features.js): that is the list of what the live site had when this began.

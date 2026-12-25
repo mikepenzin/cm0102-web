@@ -547,7 +547,7 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
   if (path === '/api/admin/early') {
     // The releases (early.mjs): each feature's two days and how it stands. PUT { changes: [{ key, legends, everyone, was }] }
     // is one wave; { key, day, was } the day for everyone alone (null: today). was: the days that were seen, { legends, everyone }. Only from the admin page (or a script with the
-    // token), and only on the main site: the preview shows the days, and names the site whose admin page changes them.
+    // token). The preview shows the main site's days and names its admin page; there a change is a plan, for what the main site does not have yet.
     if (!early) { req.resume(); json(res, 404, { error: 'early access needs the store (BUCKET_NAME and its key)' }); return; }
     const answer = async (features) => json(res, 200, { features, today: todayUTC(), ...(early.preview ? { readOnly: true, main: `${mainUrl}/admin#early` } : {}) });
     try {
