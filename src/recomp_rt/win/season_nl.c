@@ -1062,8 +1062,9 @@ static const SeasonNlDate march_draw = {22, 11, 0};
 /* vtable +0x3c, thiscall (stage as a byte, short *rounds, short *code, int *is_league), ret 0x10 (the class's
  * own 0x57d190). A group (stage up to +0xff): six rounds on the matchdays of the edition, home and away (+0x3c
  * = 2); a group of three rests one team each round (create_fixtures rounds the count up, 0x6835e9, class doc
- * 3). The finals: semi-finals and final, one match each with extra time and penalties (flags 3; 0x100
- * and 0x200 as the Euro's rounds: the match-day list and the fixed bracket, sweep-international section 7). */
+ * 3). The finals: semi-finals and final, one match each with extra time and penalties (flags 3; 0x200 the fixed
+ * bracket, sweep-international section 7). Not 0x100, the Euro's list of match weekdays (+0x27, 8 slots of 7 bytes): it was set
+ * here with no list, and 0x51ec47..0x51f07d moved both semi-finals to the weekday of the empty first slot, the Monday (F185). */
 static void round_template(void)
 {
     uint32_t self = cpu.ecx, sp = cpu.esp;
@@ -1104,7 +1105,7 @@ static void round_template(void)
         if (readable(out_rounds)) wr16(g_mem, out_rounds, (uint32_t)rounds);
         if (readable(out_code)) wr16(g_mem, out_code, 0);
         rec = game_malloc((uint32_t)rounds * ROUND_SIZE);
-        if (rec && !rt_unwinding) cup_round(rec, 0, no_date, e->sf, year, 4, 0x82, 0x303, 0);
+        if (rec && !rt_unwinding) cup_round(rec, 0, no_date, e->sf, year, 4, 0x82, 0x203, 0);
         if (rec && !rt_unwinding) cup_round(rec, 1, no_date, e->final, year, 2, 0x96, 0x203, 0);
         /* The third place match is the last record, of round id 0x8c, as in the Africa Cup of Nations (0x4018f3..
          * 0x401994): the fixture tree leaves it out of the links (0x524580, 0x524bb8) and process_fixture gives its
