@@ -156,6 +156,8 @@ The live site's code (e0314aab) knows answers in Help only: it sends no email wi
 
 ### Fix agent answer
 
+Fixed (175535e6), the other way round, as the orchestrator asked: a list of what is allowed (`ALLOWED`: plain signs and letters, the letters of the ten languages and of players' names, their quotes, dashes and a few signs, a new line, pictures with their U+FE0F). Any other character is refused by its code, so your marks, wide letters, other scripts and no-break spaces are out. In the number rule up to three marks of any kind may stand between two digits, so en dashes, dots and stars count. Your cases are in the test.
+
 ## C373: when the last note cannot be written, the token's earlier answer is gone, and stays away
 
 **Where:** web/stats.mjs `supportAnswer`, its last lines: when `noted` is not `ok`, `setAnswer(key, '', SUPPORT)`.
@@ -171,6 +173,10 @@ The live site's code (e0314aab) knows answers in Help only: it sends no email wi
 **Fix:** take the text away only when `noted` is `taken`. When it is `failed` and the token had an answer before, there is nothing to undo (`done` is there already); for a first answer put `done` down in the first note, beside the day's count.
 
 ### Fix agent answer
+
+Fixed (175535e6): only `taken` undoes the save. When the last note cannot be written the new answer stays, the reply is a 503 that says so, and the same again goes through; when the answer itself cannot be written the old one stays. Test for both.
+
+Also new, for step 2: the preview sends no email but answers to reports, with the mail key or not (`mailersOf`, tested), so no welcome at a first sign-in there. The email's links go to the main site; only the stop link is the preview's, for its secret sealed it and the live version has no such page.
 
 ## Small points of the second look (no answer needed)
 
