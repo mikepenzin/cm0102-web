@@ -3,11 +3,13 @@
 // Its parts one under another with their margins whole, as in the page's own .dlg-body.
 rv-review, rv-seasons, rv-season, rv-picture { display: flex; flex-direction: column; }
 #review .rv-manager { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+/* a select is as wide as its longest option unless it may shrink */
+#review .rv-manager select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
 #review .rv-seasons { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
 #review .rv-seasons li { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; align-items: center;
   background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; min-height: 48px; }
 #review .rv-year { font-weight: 650; font-variant-numeric: tabular-nums; }
-#review .rv-what { color: var(--muted); font-size: 13px; min-width: 0; }
+#review .rv-what { color: var(--muted); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
 #review .rv-what.gold { color: var(--warn); }
 /* The one way back, at the top left, in sight however far the review is scrolled; what takes the focus is not left under it. */
 #review .rv-back { position: sticky; top: 0; z-index: 2; background: var(--panel); margin-bottom: 4px; }
