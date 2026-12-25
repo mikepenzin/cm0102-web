@@ -544,7 +544,7 @@ static void planned_days(uint32_t rec, int edition, uint32_t list, int count, co
         if (!made && !over) continue;
         for (int j = i; j < plans; j++) {
             if (plan[j].rec != rec || plan[j].edition != p.edition || plan[j].stage != p.stage || plan[j].code != p.code) continue;
-            if (!over && plan[j].day > end + 14 && end >= now) continue;       /* made later: a stage that gets its groups after its ties */
+            if (!over && plan[j].day > end + 14) continue;     /* made later: a stage that gets its groups after its ties */
             long off = over ? 9999 : 100000;
             for (int k = 0; k < have && !over; k++)
                 if (all[k].stage == p.stage && all[k].code == p.code && labs(all[k].day - plan[j].day) < off) off = labs(all[k].day - plan[j].day);
