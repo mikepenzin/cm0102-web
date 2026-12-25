@@ -39,6 +39,8 @@
 #include "season_playoffs.h"
 #include "season_rules.h"
 #include "season_intl.h"
+#include "season_calendar_move.h"
+#include "season_names.h"
 #include "season_uefa_league.h"
 #include "caps_wide.h"
 
@@ -935,6 +937,79 @@ void season_change_loaded(void)
     if (!kinds_on()) return;
     for (int k = 0; k < KIND_COUNT && !rt_unwinding; k++)
         if (season_rule_kinds[k]->loaded) season_rule_kinds[k]->loaded(season_start_year());
+}
+
+/* The season that a competition is in by the date: the one of the last update day of its entry (update_pass gives the
+ * season). A competition in no entry keeps the names of the start. An entry whose calendar moved has no update day until
+ * the end of its edition's year (season_calendar_move.h): its last one was in that year. */
+static int season_of(uint32_t comp)
+{
+    int start = season_start_year(), entry = season_change_entry_of(comp), day = game_day(), season = game_year();
+    if (entry < 0 || !season_changing_rules()) return start;
+    uint16_t due_day = rd16(g_mem, entry_at(entry) + ENTRY_DAY);
+    if (due_day != SEASON_MOVE_NO_UPDATE)
+        season += (due_day >= LATE_DAY) - (day <= due_day);     /* the pass runs at the end of the day */
+    return season > start ? season : start;
+}
+
+/* The competitions and their long names before the language changes. */
+static uint32_t named[MAX_COMPS];
+static char named_as[MAX_COMPS][NAME_ROOM];
+static int named_count;
+
+/* See season_change.h. */
+void season_change_language_before(void)
+{
+    named_count = 0;
+    if (!season_game_on() || creating || in_pass || !kinds_on()) return;
+    int n = season_change_comps(named, MAX_COMPS);
+    for (int i = 0; i < n; i++) {
+        /* The original makes some objects after its table (0x8386f0): the CFA and the lower division with France's
+         * leagues, Spain's lower division. No name of a season reached them, and none may now. */
+        if (!readable(rd32(g_mem, named[i] + 4)) ||
+            (season_change_entry_of(named[i]) < 0 && !season_names_in_table(named[i]))) continue;
+        named[named_count] = named[i];
+        memcpy(named_as[named_count++], g_mem + rd32(g_mem, named[i] + 4) + NAME_AT, NAME_ROOM);
+    }
+}
+
+/* Gives a competition the names of each season in turn, as the career went through them: a season with no name leaves the
+ * last one. A start in 2001 runs no hooks for its first season (season_hooks_due). hook_season is -1 here: no news.
+ * Returns 1 when it has the long name now that it had before the language changed. */
+static int names_up_to(int i, int last)
+{
+    for (int s = season_start_year(); s <= last && !rt_unwinding; s++) {
+        SeasonChange c = {s, named[i], season_change_file(named[i]), -1, 0, 0, 0, 0};
+        if (season_hooks_due(s)) season_kind_comps.after(&c);
+        season_kind_names.after(&c);
+    }
+    return !strncmp(win_str(rd32(g_mem, named[i] + 4) + NAME_AT), named_as[i], NAME_ROOM);
+}
+
+/* See season_change.h. */
+void season_change_language_changed(void)
+{
+    for (int i = 0; i < named_count && !rt_unwinding; i++) {
+        /* The date can be a season out: a change waits for a play-off (season_playoffs_hold) or for a late match, and
+         * Argentina's comes in January in some seasons (season_arg_cal_change_day). So the name that the competition had
+         * decides between that season, the one before and the one after. A career that lost its names in an older version
+         * has none of them, and takes those of the date. */
+        uint32_t rec = rd32(g_mem, named[i] + 4);
+        uint8_t data[RECORD_SIZE];
+        int season = season_of(named[i]);
+        memcpy(data, g_mem + rec, sizeof data);
+        if (names_up_to(i, season) || !season_changing_rules()) continue;
+        static const int other[3] = {-1, 1, 0};
+        for (int k = 0; k < 3 && !rt_unwinding; k++) {
+            if (season + other[k] < season_start_year()) continue;
+            memcpy(g_mem + rec, data, sizeof data);
+            if (names_up_to(i, season + other[k])) break;
+        }
+    }
+    if (named_count)
+        season_intl_language_changed(season_changing_rules() && season_point > season_start_year() ? season_point
+                                                                                                  : season_start_year());
+    named_count = 0;
 }
 
 void o_005d5ae0(void);
