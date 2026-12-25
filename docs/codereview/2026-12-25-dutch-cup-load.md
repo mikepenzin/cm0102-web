@@ -29,8 +29,10 @@ The year 2004/05 played without a load has no write behind a block. The new ctes
 ## The other classes that change their count
 
 By reading, the author is right for the national-team cups, the group and phase cups and the club chains: a new array when the size
-changes, or a check of the room. A sweep of all nations from 2004 and 2014 with the red zone, with a save every 16 days that is loaded
-again, is still running; it is added here when it ends.
+changes, or a check of the room. **The sweep (added later the same day, `067388b8`).** All nations, starts of 2004 and 2014, 400 days each, with the red zone behind every
+memory block and a save every 16 days: no write past a block. Of those saves I loaded all 25 of the 2014 game and 11 of the 25 of the
+2004 game, and played each on for 26 days with the red zone: none stops, no write past a block. So days outside those 26 after each
+load, and the other 14 saves, are not covered, nor are later seasons.
 
 One note, not a finding: a cup of the engine whose first phase could not be built keeps a count of 0
 (`season_cup_phases.c`, "the first phase was not built"). Its save has no array at all, and `slots_before_draw` returns for an
