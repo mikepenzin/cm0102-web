@@ -2599,7 +2599,7 @@ export default {
   "For now, leagues can be added only to a career that has the leagues of England: choose another save.": "Indtil videre kan der kun føjes ligaer til en karriere, som har Englands ligaer: vælg et andet gemt spil.",
   "The leagues of this country cannot be added yet.": "Dette lands ligaer kan ikke tilføjes endnu.",
   "This save does not read as the game writes it, so no leagues can be added to it. Load it in the game, save it again, and try once more.": "Dette gemte spil kan ikke læses, som spillet skriver det, så der kan ikke føjes ligaer til det. Indlæs det i spillet, gem det igen, og prøv en gang til.",
-  "For now this works in Chrome and Edge on a computer.": "Indtil videre virker dette i Chrome og Edge på en computer.",
+  "For now this works in Chrome, Edge and Firefox (115 or newer) on a computer.": "Indtil videre virker dette i Chrome, Edge og Firefox (115 eller nyere) på en computer.",
   "Cloud Saves are on: open the game on a computer and add the leagues there. The new save comes to this device the next time the game starts here.": "Skylagring er slået til: åbn spillet på en computer, og tilføj ligaerne der. Det nye gemte spil kommer til denne enhed, næste gang spillet starter her.",
   "Download the save in Saved games, upload it on the computer and add the leagues there. The new save comes back the same way.": "Hent det gemte spil under Gemte spil, upload det på computeren, og tilføj ligaerne der. Det nye gemte spil kommer tilbage på samme måde.",
   "On a phone this needs the memory that the game holds, so the page loads again with this window only.": "På en telefon kræver det den hukommelse, som spillet bruger, så siden indlæses igen med kun dette vindue.",

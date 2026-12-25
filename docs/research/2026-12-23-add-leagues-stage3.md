@@ -33,3 +33,18 @@ WebKitGTK says little about an iPhone, but it is a warning: **the measurement on
 `web/test/donor-check.mjs`: a new game of 2005 with every league, clicked on the real page, and the second game made by `leaguesrun.js` for 14 nations:
 the same divisions with the same clubs, for all 14 (23 December). Natively the same for 17 nations in 2002 to 2008
 (`check_divisions.py`). England, the 18th, differs only in the pool of small clubs below its lowest league.
+
+## Firefox, the whole way in the real page
+
+Mozilla's own builds for Linux, 24 and 25 December 2026, an England career of July 2002, other work running on the machine. The time is from the button to
+the finished save, the memory all of Firefox's processes together. Every save passed the checks and was there after a reload.
+
+| Firefox | leagues added | time | memory |
+|---|---|---|---|
+| 162 | 2 | 81 to 167 s | 2.0 to 2.2 GB |
+| 162 | 15 | 246 s | 2.4 GB |
+| 115 | 2 | 143 s | 2.2 GB |
+| 115 | all that are open | 272 s | 2.6 GB |
+
+The save with all of them, made in Firefox 115, was opened in the game there. So `fits` takes Firefox from 115; an older one was not tried, and one before
+114 has no module worker (`leaguesmaker.js`; https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/114). Not tried: Windows, a Mac, a computer with little memory.

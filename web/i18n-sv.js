@@ -2599,7 +2599,7 @@ export default {
   "For now, leagues can be added only to a career that has the leagues of England: choose another save.": "Tills vidare kan ligor bara läggas till i en karriär som har Englands ligor: välj en annan sparfil.",
   "The leagues of this country cannot be added yet.": "Ligorna i det här landet kan inte läggas till än.",
   "This save does not read as the game writes it, so no leagues can be added to it. Load it in the game, save it again, and try once more.": "Den här sparfilen kan inte läsas så som spelet skriver den, så inga ligor kan läggas till i den. Ladda den i spelet, spara den igen och försök en gång till.",
-  "For now this works in Chrome and Edge on a computer.": "Tills vidare fungerar det här i Chrome och Edge på en dator.",
+  "For now this works in Chrome, Edge and Firefox (115 or newer) on a computer.": "Tills vidare fungerar det här i Chrome, Edge och Firefox (115 eller nyare) på en dator.",
   "Cloud Saves are on: open the game on a computer and add the leagues there. The new save comes to this device the next time the game starts here.": "Molnsparning är på: öppna spelet på en dator och lägg till ligorna där. Den nya sparfilen kommer till den här enheten nästa gång spelet startar här.",
   "Download the save in Saved games, upload it on the computer and add the leagues there. The new save comes back the same way.": "Ladda ner sparfilen under Sparade spel, ladda upp den på datorn och lägg till ligorna där. Den nya sparfilen kommer tillbaka på samma sätt.",
   "On a phone this needs the memory that the game holds, so the page loads again with this window only.": "På en telefon behöver det här minnet som spelet använder, så sidan laddas om med bara det här fönstret.",
