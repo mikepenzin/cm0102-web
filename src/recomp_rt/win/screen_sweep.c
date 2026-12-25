@@ -46,6 +46,7 @@
 #include "../rt_host.h"
 #include "season_change.h"
 #include "season_match_dates.h"
+#include "season_nat_qual.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -624,7 +625,7 @@ static void sweep_qualifiers(void)
         int count = list ? (int)rd32(g_mem, at) : 0;
         /* No draw and no match: the tab says that it has not been scheduled yet (0x494855, schedule_tab_round_name), no days. So does
          * a section that a career from the last season of its cycle never plays. */
-        if (!rd32(g_mem, all[i] + 0x45) && !season_match_dates_found()) count = 0;
+        if ((!rd32(g_mem, all[i] + 0x45) && !season_match_dates_found()) || season_nat_qual_nothing(all[i])) count = 0;
         cpu.esp = esp;
         char text[4][400] = {"", "", "", ""};
         int bad[4] = {0}, days = 0;

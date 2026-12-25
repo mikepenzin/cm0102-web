@@ -81,6 +81,8 @@ int season_gold_pots(int n, int g, ChainRandom rnd, void *ctx, int *at);
 
 int season_nat_qual_is(uint32_t obj);
 int season_nat_qual_record(uint32_t rec);
+/* 1 for an edition that has no two teams in this database: nothing is played (L28). */
+int season_nat_qual_nothing(uint32_t obj);
 /* The chain's list of national teams (season_club_chain_game.c collect); a place with no team is 0. */
 int season_nat_qual_list(uint32_t obj, const SeasonChain *c, int phase, uint32_t *out);
 int season_nat_qual_through(uint32_t obj);

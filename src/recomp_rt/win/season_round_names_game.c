@@ -20,6 +20,7 @@
 #include "season_change.h"
 #include "season_cups.h"
 #include "season_match_dates.h"
+#include "season_nat_qual.h"
 #include "season_mls.h"
 #include "season_round_names.h"
 #include "season_sizes.h"
@@ -222,7 +223,8 @@ static int no_rounds(uint32_t comp)
 static int no_schedule(uint32_t comp)
 {
     uint32_t vtable = readable(comp) ? rd32(g_mem, comp) : 0;
-    return readable(vtable) && rd32(g_mem, vtable + CREATE_SCHEDULE) == COMP_NO_SCHEDULE;
+    /* F177: nor a qualifying with no two teams (the Gold Cup's of 2015 in the 3.9.68 data): its list has the day of the class's own round */
+    return readable(vtable) && (rd32(g_mem, vtable + CREATE_SCHEDULE) == COMP_NO_SCHEDULE || season_nat_qual_nothing(comp));
 }
 
 /* Comp::build_match_date_list, thiscall (int *count) ret 4: the list of the schedule tab and of the scout duty (0x7aec36,
