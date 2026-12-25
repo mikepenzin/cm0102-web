@@ -30,6 +30,7 @@
 #include "season_rules.h"
 #include "season_calendar.h"
 #include "season_calendar_move.h"
+#include "season_comps.h"
 #include "season_sizes.h"
 #include "season_template.h"
 
