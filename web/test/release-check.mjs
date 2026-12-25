@@ -49,7 +49,7 @@ const PLACES = {
   'scout-export': ['scout', '#scout-export'], 'manager-attributes': ['players', '#editor-tab-managers'], 'club-finances': ['players', '#editor-tab-clubs'],
   'squad-progress': ['players', '#editor-tab-progress'], 'squad-planner': ['planner', '#planner-view-squad'], 'injuries-bans': ['planner', '#planner-view-unavailable'],
   'own-club': ['set', '#editor-tab-ownclub, #editor-tab-ownplayer'],
-  'career-diary': ['saves', '#tab-careers'], 'user-files': ['saves', '#tab-training'], 'plain-pc-download': ['menu', '#saves-list [data-pc]'],
+  'career-diary': ['saves', '#tab-careers'], 'career-timeline': ['review', '#review .stop'], 'user-files': ['saves', '#tab-training'], 'plain-pc-download': ['menu', '#saves-list [data-pc]'],
   'game-colours': ['options', '#help-colours'], 'game-options': ['options', '#settings-game [data-option="display"]'], 'rules-this-game': ['options', '#rules-this-game'],
   backgrounds: ['options', '#settings-tab-backgrounds'], preview: ['account', '#account-preview .preview-offer'],
   'my-reports': ['help', '#help-myreports'], 'install-app': ['help', '#help-install'], 'year-story': ['help', '#help-yearcard-row'],
@@ -139,6 +139,7 @@ const SURFACES = {
   planner: async (p) => { await hub(p, SAVE, '#editor-tab-planner'); await p.waitForTimeout(500); },
   set: (p) => hub(p, '#editor-home [data-open-set="10"]'),
   saves: (p) => p.click('#saves-open'),
+  review: async (p) => { await p.click('#saves-open'); await p.locator('#saves-list tr:has-text("Career 2002-05-30.sav") button[data-review]').click(); await p.waitForSelector('#review rv-seasons li'); },
   // The list is drawn again for up to a second after the window opens, and each time closes the menu: opened until it has stayed open.
   menu: async (p) => { await p.click('#saves-open'); let open = 0;
     const stays = await wait(async () => { if (await seen(p, '#saves-list .more .menu')) return Date.now() - open > 700; await p.locator('#saves-list button[data-more]').first().click(); open = Date.now(); return false; }, 15000);
@@ -279,7 +280,7 @@ async function wayBack() {
 }
 
 const PHONE = { ...devices['iPhone 15'], ...(SHOTS ? {} : { deviceScaleFactor: 1 }) };
-const ONE_PAGE = ['home', 'players', 'player', 'scout', 'planner', 'set', 'saves', 'menu', 'options', 'patches', 'account', 'help'];
+const ONE_PAGE = ['home', 'players', 'player', 'scout', 'planner', 'set', 'saves', 'review', 'menu', 'options', 'patches', 'account', 'help'];
 try {
   check('the options of settings.js were read', Object.keys(OPTIONS).length > 20, String(Object.keys(OPTIONS).length));
   await Promise.all([
@@ -288,7 +289,8 @@ try {
     each('Online', ['host'], undefined, hostOnline),
     each('a phone', ['phone', 'phone-options', 'phone-online'], PHONE),
   ]);
-  await Promise.all([nothing('a laptop', [...ONE_PAGE, 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin(), wayBack()]);
+  // Season review itself is not there then, so neither is the way to its timeline.
+  await Promise.all([nothing('a laptop', [...ONE_PAGE.filter((x) => x !== 'review'), 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin(), wayBack()]);
 } finally {
   await browser.close();
   await site.close();

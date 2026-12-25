@@ -221,6 +221,12 @@ function rankOf(place, kind, state) {
   return place === 'efl' ? 45 : kind === '2' ? 46 : 50;
 }
 
+// Whether a competition is a continent's or the world's (the career's timeline, web/story.js): the European Cup, the Copa Libertadores.
+// Not a super cup, which is one match of last year's winners.
+export function isAbroad(comp) {
+  const [place, kind] = trophyOf(comp).key.split(':');
+  return ['ucl', 'uel', 'uec', 'ecw', 'int', 'lib', 'sud', 'acl', ...WORLD].includes(place) || (REGIONS.has(place) && kind === 'c');
+}
 const drawn = new Map();
 // What to draw of a trophyOf: the list described at the top.
 export function drawingOf({ key, mark = '' }) {

@@ -187,9 +187,12 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens,
     // true, false, or undefined while not known.
     known: (f) => known[sig(f)],
     // Reads, one at a time, the saves not known yet; onLearn(file) after each one learnt.
+    // One with a finished season among them: the review is got ready while the player looks at the list (appscreens.js ahead).
     async check(files, onLearn) {
+      const near = () => { if (access().state !== 'locked' && files.some((f) => known[sig(f)])) screens.ahead?.('review'); };
       if (checking) return;
       checking = true;
+      near();
       try {
         for (const f of files) {
           if (sig(f) in known) continue;
@@ -198,6 +201,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens,
           known = Object.fromEntries(keep);
           try { localStorage.setItem(KEY, JSON.stringify(known)); } catch { /* not kept */ }
           onLearn(f);
+          near();
         }
       } catch (err) { log(`page: season review check: ${err.message}`); }
       checking = false;

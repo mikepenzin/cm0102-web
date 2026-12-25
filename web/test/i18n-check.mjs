@@ -184,7 +184,8 @@ try {
     await p.locator('#saves-close').click();
     await p.locator('#saves-open').click();
     await p.locator('#saves-list tr:has-text("Career 2002-05-30.sav") button[data-review]').click();
-    await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+    await p.waitForSelector('#review[open] .stop', { timeout: 15000 });
+    await p.locator('#review [data-story-share]').click();
     const review = await english();
     await p.locator('#review [data-review-year="2001"]').click();
     await p.waitForSelector('#review .rv-facts');

@@ -1419,6 +1419,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `injuries-bans` | Squad Hub, a saved game: the tab Planner, its view Injuries and bans | CI | `test/unavailable-check.mjs` ("Club Legend: the view with the badge", "the injured, the soonest back first", "the banned: why, how many matches, from when", "the opponent's", "the next match") |
 | `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
 | `career-diary` | Saved games: the tab Careers (the list of careers, a career's seasons, notes and hall of fame, the picture) | CI | `test/careers-check.mjs` ("Club Legend: the tab Careers with the badge", "a career in the list: clubs, seasons, trophies and its save", "a season's trophies are pictures, each with its name", "the titles and cups open the trophy cabinet, the most important first", "the hall of fame: games, goals and ratings") |
+| `career-timeline` | Season review: the seasons as a timeline with their events, Share the story (PDF, picture); Careers: a career's tab Timeline | CI | `test/timeline-check.mjs` ("Club Legend: the timeline with the badge", "a season of titles stands out, with its trophies and events", "Save as PDF gives a PDF with every season", "Save as picture gives a PNG", "Careers: the tab Timeline, the same timeline") |
 | `squad-progress` | Squad Hub of a saved game: the tab Progress (two saves of a career compared, a player's changes, who joined and left) | CI | `test/progress-check.mjs` ("Club Legend: the tab Progress with the badge", "it opens on the save before, a season earlier, and says what changed", "Enter opens a player in place", "who joined and who left") |
 | `plain-pc-download` | Saved games: a save's ⋯ menu, Download for the PC game (without the Bosman Edition) | CI | `test/review-check.mjs` ("open: a save's ⋯ has Download for the PC game, no badge", "open: the copy has a fixtures part a year and no merged part") |
 | `user-files` | Saved games: the tabs Training, Searches and Printouts | CI | `test/userfiles-check.mjs` ("Training: the list of the folder training, with the Early access badge (it is there)", "open: the tab and its list, no badge, no locked line") |
@@ -1608,6 +1609,22 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 - **Tests:** `test/diary*.test.js`, `test/savepieces.test.js`, `test/careers.test.js`, `test/trophies.test.js`; the component tests `careers.spec.ts`; in
   the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
   `test/careers-site.mjs`.
+
+## The timeline of a career
+
+`features.js` `career-timeline`, Club Legends first. In Season review the list of a save's seasons is a timeline, and in Careers a career
+has a tab Timeline: the same component, `app/src/timeline`, behind `@defer`, so that it is fetched when the tab is opened. Without the key the
+list is the plain one. The design and the rule of the main events:
+`docs/superpowers/specs/2026-12-25-career-timeline-design.md`.
+
+- `story.js`: the seasons of a save (`fromCareer`, `readFacts` in small pieces) or of the diary (`fromDiary`, no notes) as one shape, the
+  events (`eventsOf`), the chapters (`storyOf`) and every word of them.
+- `storyfile.js`, fetched at the press of a file's button: `storydraw.js` lays out the pages and the picture as drawing steps,
+  `storypdf.js` writes the PDF (our own writer; the fonts in `fonts/`, Inter, whole letters and their codes, so the text can be selected),
+  the canvas in `storyfile.js` paints the picture (always one; over 13 million pixels smaller, 6 million beside a running game on an iPhone).
+  Nothing of it goes to the server. A file goes only to who asked for it: `timeline.ts` `of` (the career, the account, the language) and `drop`.
+- **Tests:** `test/story.test.js`, `test/storydraw.test.js` (`test/pdf-read.mjs` reads the PDF back), the component tests in
+  `timeline.spec.ts` (a change while a file is made), `review.spec.ts` and `careers.spec.ts`, and in the browser `test/timeline-check.mjs`.
 
 ## Progress between saves
 
@@ -2152,7 +2169,8 @@ Angular is fetched before the game runs.
   first sign that it is wanted (`loader.js` `hubStartAhead`: the pointer over its button, a finger down on it, its focus), and for who has
   opened Squad Hub in this browser before (`cm0102-hub-used` in localStorage) once the game has been quiet for some seconds
   (`hubStartWhenQuiet`). Its list of players comes when it opens, while the player chooses a file; a player's form and the other tabs once
-  a save or a data set is open. `web/test/app-check.mjs --only=ahead`; the times: `app-measure.mjs --home` and `--save`.
+  a save or a data set is open. Season review comes once the list of Saved games shows a save with a finished season (`review.js` check).
+  `web/test/app-check.mjs --only=ahead`; the times: `app-measure.mjs --home` and `--save`.
 - **While a screen comes** (the owner, 24 December 2026: the player is not to see the loading) its place has `data-coming` and
   `aria-busy`: nothing for 300 ms, then one ring (`index.html`), until the screen stands. What the screen reads after that
   goes on under the same ring: `<cm-loading>` in Angular, `waitingHtml` of `ui.js` in the rest of the page, whose line stays
@@ -2291,6 +2309,7 @@ fastest. The sample screen, which players do not have and which carries more of 
 680 ms in the container where the screens are written, on every build since 22 December 2026: read it as a comparison, and hold
 a real screen to the limits. Season review (`--review`, 23 December 2026, three runs of 10): 404 to 452 ms, again 113 to 141,
 the longest stop 63 to 73; as plain code it was 143 to 197, again 107 to 118, 30 to 38.
+With the timeline (25 December 2026, a slower machine, 6 visits each): 583 ms, again 166, the longest stop 91; the plain list there 461 to 531, 149 to 156, 79 to 93.
 
 ## Settings
 
@@ -3914,6 +3933,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   after the save is deleted; two clubs in one season, and the two halves of one; a season still without its final table; an iPhone that asks before the heavy read, and what Delete of a save
   says before and after it; no room for a note, a save that can't be read brought back; Delete account at the start box, in a
   tab beside the game and after a failed start; forty careers and sixty seasons, in German too.
+- `NODE_PATH=$(npm root -g) node web/test/timeline-check.mjs [folder]` (the same build): the timeline in Season review and in Careers, its
+  Review and the way back, the PDF read back and the picture opened, Share, a slow file while the manager changes or the window closes, one season and forty with long names on a laptop and a phone both ways, the
+  plain list before its day, and nothing of it while not released.
 - `NODE_PATH=$(npm root -g) node web/test/careers-account-check.mjs` (the same build): the diary in the account, with the
   real server and the stand-ins of Google and the store: a career and its notes between a computer and a phone, Delete
   account with the phone still open and writing, and the same Google account made anew.

@@ -102,11 +102,13 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   // The tabs in the career are its own: the arrows don't leave Careers.
   await p.focus('#cd-tab-seasons');
   await p.keyboard.press('ArrowRight');
+  check('the arrow goes to the Timeline', await until(p, () => document.activeElement.id === 'cd-tab-timeline'));
+  await p.keyboard.press('ArrowRight');
   await p.waitForSelector('cd-hall li');
-  check('the arrows go between Seasons and Hall of fame, and Saved games stays on Careers', (await focused(p)) === 'cd-tab-hall' && (await p.getAttribute('#saves', 'data-tab')) === 'careers' && await p.locator('cd-hall').isVisible());
+  check('the arrows go between Seasons, Timeline and Hall of fame, and Saved games stays on Careers', (await focused(p)) === 'cd-tab-hall' && (await p.getAttribute('#saves', 'data-tab')) === 'careers' && await p.locator('cd-hall').isVisible());
   const hall = await says(p, 'cd-hall', /\d/);
   check('the hall of fame: games, goals and ratings', /Most league games\s*1?\s*Mats Ekberg\s*Leeds United\s*176/i.test(hall) && /Most league goals/i.test(hall) && /Best average rating/i.test(hall), hall.slice(0, 200));
-  await p.keyboard.press('ArrowLeft');
+  await p.keyboard.press('Home');
 
   // A note: a draft while it is typed, kept by each way out, sent by none.
   const half = 'Half a thought about <b>Bury</b>', at = p.locator('#careers .sea').nth(0);
@@ -326,7 +328,7 @@ const many = (label, dev, lang) => { const made = madeUp({ many: 37 }), sixty = 
   check(`${label}: its buttons are large enough`, small === 0, small);
   await openCareer(p, sixty.rec.id);
   const wide = await widerBold(p), row = await look(p, '#careers .cd-views .views');
-  check(`${label}: Seasons and Hall of fame: the chosen one is bold, neither moves, no name is cut`, wide && row.tabs === 2 && row.bold && !row.moved.length && !row.cut.length && !row.uneven.length, { wide, ...row });
+  check(`${label}: Seasons, Timeline and Hall of fame: the chosen one is bold, neither moves, no name is cut`, wide && row.tabs === 3 && row.bold && !row.moved.length && !row.cut.length && !row.uneven.length, { wide, ...row });
   check(`${label}: sixty seasons, nothing sticks out`, (await p.locator('#careers .sea').count()) === 60 && (await sideways(p)).length === 0, await sideways(p));
   await p.click('#cd-tab-hall');
   await p.waitForSelector('cd-hall li');
@@ -504,8 +506,8 @@ const names = async () => {
       await p.click('#tab-saves');
       await p.click('#saves-list tr:has-text("Names.sav") button[data-more]');
       await p.locator('#saves-list tr:has-text("Names.sav") button', { hasText: 'Season review' }).click();
-      await p.waitForSelector('#review[open] .rv-seasons');
-      const list = (await p.locator('#review .rv-year').allInnerTexts()).map((x) => x.trim());
+      await p.waitForSelector('#review[open] .stop');
+      const list = (await p.locator('#review .stop:not(.gap) .year').allInnerTexts()).map((x) => x.trim());
       check(`${country}: and so does Season review's list, the running season too`, list.join() === [...(running ? [running] : []), ...want].join(), list);
     });
   }

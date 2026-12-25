@@ -17,13 +17,17 @@ if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --che
 const OFFER = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 // /api/me of four players: a Club Legend and a Free one before the day, nobody, and a Free one after it.
 const user = { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } };
-const me = (u, legend, day) => ({ auth: true, offer: OFFER, user: u, early: { legend, features: day ? { 'career-diary': day } : {} } });
+const me = (u, legend, day, key = 'career-diary', hidden = []) => ({ auth: true, offer: OFFER, user: u, early: { legend, features: day ? { [key]: day } : {}, hidden } });
 export const ME = {
   legend: me(user, true, LATER),
   free: me({ ...user, level: 'free', cloud: false }, false, LATER),
   out: me(null, false, LATER),
   open: me({ ...user, level: 'free', cloud: false }, false, null),
   openOut: me(null, false, null),
+  // The career's timeline (features.js career-timeline), the diary open to all: before its day, and not released.
+  story: me(user, true, LATER, 'career-timeline'),
+  storyFree: me({ ...user, level: 'free', cloud: false }, false, LATER, 'career-timeline'),
+  storyHidden: me(user, true, null, 'career-timeline', ['career-timeline']),
 };
 
 export const startSite = () => startDemoSite({ appDir, features: FEATURES.filter((f) => f.key === 'career-diary') });

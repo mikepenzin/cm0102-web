@@ -1,0 +1,77 @@
+/* The timeline of a career (timeline.ts), in Season review and in Careers. Plain CSS, so that the mockup can show it as it is. */
+:host { display: block; margin-top: 10px; container-type: inline-size; }
+p, ol, ul { margin: 0; padding: 0; list-style: none; }
+.sum { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; }
+.sum p { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+.sum p span:not(.who) { color: var(--muted); font-weight: 400; }
+.sum p b { display: block; color: var(--warn); }
+.share { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-top: 8px; display: grid; gap: 8px; }
+.share > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: center; }
+.share > div > span:first-child { font-weight: 650; }
+.share .acts { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.share button { position: relative; }
+@container (max-width: 21em) { .share > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+.club { margin-top: 22px; }
+.club > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.club h3 { margin: 0; color: var(--text); text-transform: none; font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; min-width: 0; overflow-wrap: break-word; }
+.club header span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A season: its year, the line with its mark, what happened, and its Review button. The line runs from mark to mark: each season draws
+   its own piece, behind the mark. */
+.stop { --mark: 28px; --mid: 25px; display: grid; grid-template-columns: 62px 48px minmax(0, 1fr) auto; column-gap: 8px; position: relative; padding: 10px 0 12px; }
+.stop.cup { --mark: 36px; --mid: 28px; }
+.stop.gold { --mark: 46px; --mid: 34px; }
+.stop::before { content: ''; position: absolute; left: 93px; top: 0; bottom: 0; width: 2px; background: var(--line-hi); }
+.stop:first-child::before { top: var(--mid); }
+.stop:last-child::before { bottom: calc(100% - var(--mid)); }
+.stop:only-child::before { display: none; }
+.stop.gap::before { background: repeating-linear-gradient(var(--line-hi) 0 4px, transparent 4px 9px); }
+.year { grid-column: 1; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: calc(var(--mid) - 10px - .7em); line-height: 1.4; }
+.year small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); line-height: 1.25; }
+.mark { grid-column: 2; justify-self: center; position: relative; width: var(--mark); height: var(--mark); margin-top: calc(var(--mid) - 10px - var(--mark) / 2); border-radius: 50%; display: grid; place-items: center;
+  background: var(--raised); border: 2px solid var(--line-hi); font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.mark img { width: 64%; height: 64%; display: block; }
+.stop:is(.gold, .cup) .mark { background: #10271c; border-color: #9fb1a7; }
+.stop.gold .mark { border-color: #e3b341; box-shadow: 0 0 0 3px var(--panel), 0 0 0 4px #e3b341; }
+.stop:is(.gold, .cup) .mark:not(:has(img)) { background: #e3b341; border-color: #e3b341; color: #1a1300; }
+.stop.now .mark { border-color: var(--accent); background: var(--panel); }
+.stop.now .mark::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.body { grid-column: 3; min-width: 0; overflow-wrap: anywhere; padding-top: calc(var(--mid) - 10px - .7em); line-height: 1.4; }
+.place { font-weight: 650; }
+.gold .place { font-weight: 800; font-size: 20px; line-height: 1.25; color: var(--warn); }
+.gold .body { padding-top: calc(var(--mid) - 24px); }
+.league { font-weight: 650; }
+/* A trophy: its picture, its name in a bubble (tips.ts), as in a season's review. */
+.cups { display: flex; flex-wrap: wrap; margin: 2px 0 0 -6px; }
+.cups button { position: relative; height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center; }
+.cups img { width: 32px; height: 32px; display: block; }
+.cups.wide { display: none; margin-left: 0; gap: 2px 16px; color: var(--warn); font-weight: 650; }
+.cups.wide span { display: inline-flex; align-items: center; gap: 5px; }
+@container (min-width: 34.01em) { .cups { display: none; } .cups.wide, .cups.named { display: flex; } }
+.cups.named { margin-left: 0; color: var(--warn); font-weight: 650; }
+.events { font-size: 13.5px; line-height: 1.5; margin-top: 2px; }
+.events li { padding-left: 14px; position: relative; }
+.events li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.stop:is(.gold, .cup) .events li::before { background: var(--warn); }
+.events li.more { color: var(--muted); padding-left: 0; }
+.events li.more::before { display: none; }
+.quiet :is(.year, .place), .now .place { font-weight: 400; color: var(--muted); }
+.quiet { --mark: 24px; --mid: 22px; padding-bottom: 6px; }
+.quiet .mark { font-size: 12px; color: var(--muted); border-width: 1.5px; }
+.gap { --mid: 20px; }
+.gap p { grid-column: 3 / -1; color: var(--muted); font-size: 13px; }
+.review { grid-column: 4; align-self: start; margin-top: calc(var(--mid) - 26px); }
+
+@media (pointer: coarse) { .review { margin-top: calc(var(--mid) - 29px); } .cups button { height: 44px; min-width: 44px; } }
+/* A phone, or large letters: the year stands over the season's words, with its Review button beside it. */
+@container (max-width: 34em) {
+  .stop { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .stop::before { left: 23px; }
+  .mark { grid-column: 1; grid-row: 1 / 3; }
+  .year { grid-column: 2; grid-row: 1; text-align: left; align-self: center; margin: 0; min-height: 0; }
+  .year small { display: inline; margin-left: 6px; }
+  .body, .gold .body { grid-column: 2 / -1; grid-row: 2; padding-top: 0; }
+  .review { grid-column: 3; grid-row: 1; margin-top: 0; }
+  .gap p { grid-column: 2 / -1; }
+}

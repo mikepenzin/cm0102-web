@@ -3,20 +3,27 @@
 // after a yes, because of the memory.
 import { Component, DestroyRef, type OnDestroy, type OnInit, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
+import { fromDiary } from '/story.js';
+import { Locked } from '../early';
+import { Loading } from '../loading';
 import { Account } from '../page';
 import { t } from '../texts';
+import { Timeline } from '../timeline/timeline';
+import type { StorySeason } from '../timeline/types';
 import { Hall } from './hall';
 import { Note } from './note';
 import { Picture } from './picture';
 import { Strip, needsStrip } from './strip';
 import { Tops } from './tops';
 import { awaited, cabinetOf, inPictures, wonIn } from './trophies';
-import { whyOf, type Career as Facts, type CareersPart, type Named, type Season, type Status, type Why } from './types';
+import { whyOf, type Career as Facts, type CareersPart, type Named, type ReviewOf, type Season, type Status, type Why } from './types';
 import * as w from './words';
+
+type View = 'seasons' | 'timeline' | 'hall';
 
 @Component({
   selector: 'cd-career',
-  imports: [Hall, MatMenuModule, Note, Picture, Strip, Tops],
+  imports: [Hall, Loading, Locked, MatMenuModule, Note, Picture, Strip, Timeline, Tops],
   styleUrl: './careers.scss',
   template: `
     @let c = career();
@@ -88,8 +95,9 @@ import * as w from './words';
 
     <div class="cd-views">
       <div class="views" role="tablist" [attr.aria-label]="t('Career')" (keydown)="keys($event)">
-        <button type="button" role="tab" id="cd-tab-seasons" aria-controls="cd-seasons" [attr.data-label]="t('Seasons')" [attr.aria-selected]="!hall()" [tabIndex]="hall() ? -1 : 0" (click)="hall.set(false)">{{ t('Seasons') }}</button>
-        <button type="button" role="tab" id="cd-tab-hall" aria-controls="cd-hall" [attr.data-label]="t('Hall of fame')" [attr.aria-selected]="hall()" [tabIndex]="hall() ? 0 : -1" (click)="hall.set(true)">{{ t('Hall of fame') }}</button>
+        <button type="button" role="tab" id="cd-tab-seasons" aria-controls="cd-seasons" [attr.data-label]="t('Seasons')" [attr.aria-selected]="view() === 'seasons'" [tabIndex]="view() === 'seasons' ? 0 : -1" (click)="picked.set('seasons')">{{ t('Seasons') }}</button>
+        @if (!timeline().hidden) { <button type="button" role="tab" id="cd-tab-timeline" data-gate="career-timeline" aria-controls="cd-timeline" [attr.data-label]="t('Timeline')" [attr.aria-selected]="view() === 'timeline'" [tabIndex]="view() === 'timeline' ? 0 : -1" (click)="picked.set('timeline')">{{ t('Timeline') }}</button> }
+        <button type="button" role="tab" id="cd-tab-hall" aria-controls="cd-hall" [attr.data-label]="t('Hall of fame')" [attr.aria-selected]="view() === 'hall'" [tabIndex]="view() === 'hall' ? 0 : -1" (click)="picked.set('hall')">{{ t('Hall of fame') }}</button>
       </div>
       <span class="acts">
         @if (some()) { <button type="button" class="primary" id="cd-share" (click)="sharing.set(true)">{{ t('Share') }}</button> }
@@ -100,7 +108,16 @@ import * as w from './words';
       </span>
     </div>
 
-    @if (hall()) {
+    @if (view() === 'timeline') {
+      <div id="cd-timeline" role="tabpanel" aria-labelledby="cd-tab-timeline">
+        @if (timeline().state === 'locked') { <p>{{ t('Your seasons as a timeline with their main events, to save or share as a PDF or a picture.') }}</p><cm-locked feature="career-timeline" /> }
+        @else {
+          @defer (on immediate) { <cm-timeline [brief]="true" [whose]="c.id + '|' + c.tip" [name]="c.name" [seasons]="story()" [canReview]="canReview()" (review)="openReview($event)" /> }
+          @placeholder { <cm-loading>{{ t('Loading…') }}</cm-loading> }
+          @error { <p class="cd-warn" role="alert">{{ t('The timeline did not load. Check your connection and open it again.') }}</p> }
+        }
+      </div>
+    } @else if (view() === 'hall') {
       <div id="cd-hall" role="tabpanel" aria-labelledby="cd-tab-hall"><cd-hall [career]="c" /></div>
     } @else {
       <div id="cd-seasons" class="seasons" role="tabpanel" aria-labelledby="cd-tab-seasons">
@@ -139,7 +156,11 @@ export class Career implements OnInit, OnDestroy {
   protected readonly t = t;
   protected readonly w = w;
   protected readonly needsStrip = needsStrip;
-  protected readonly hall = signal(false);
+  protected readonly picked = signal<View>('seasons');
+  protected readonly timeline = computed(() => this.account.access('career-timeline'));
+  protected readonly view = computed<View>(() => (this.picked() === 'timeline' && this.timeline().hidden ? 'seasons' : this.picked()));
+  protected readonly story = computed(() => fromDiary(this.career()) as unknown as StorySeason[]);
+  protected readonly canReview = computed(() => { const open = this.reviews(); return (ref: unknown): boolean => open && Boolean((ref as Season).review); });
   protected readonly inPictures = inPictures;
   protected readonly awaited = awaited;
   protected readonly wonIn = wonIn;
@@ -209,6 +230,7 @@ export class Career implements OnInit, OnDestroy {
     await diary.choose(id, tip);
     if (!this.gone.destroyed) this.begin(diary.career(id) ?? undefined);   // the chosen one: career() has it from the next drawing on
   }
+  protected openReview(ref: unknown): void { this.part().openReview((ref as Season).review as ReviewOf); }
   protected cups(s: Season): Named[] { return 'value' in s.results ? s.results.value.cups : []; }
   protected shared(): void {
     this.sharing.set(false);
@@ -216,10 +238,11 @@ export class Career implements OnInit, OnDestroy {
   }
   // The keys of a tab list, as Saved games has them for its own (loader.js savesTabKeys).
   protected keys(e: KeyboardEvent): void {
-    const to = ({ ArrowRight: !this.hall(), ArrowLeft: !this.hall(), Home: false, End: true } as Record<string, boolean>)[e.key];
-    if (to === undefined) return;
+    const all: View[] = this.timeline().hidden ? ['seasons', 'hall'] : ['seasons', 'timeline', 'hall'], at = all.indexOf(this.view()), n = all.length;
+    const to = ({ ArrowRight: all[(at + 1) % n], ArrowLeft: all[(at + n - 1) % n], Home: all[0], End: all[n - 1] } as Record<string, View>)[e.key];
+    if (!to) return;
     e.preventDefault();
-    this.hall.set(to);
-    this.el.querySelector<HTMLElement>(to ? '#cd-tab-hall' : '#cd-tab-seasons')?.focus();
+    this.picked.set(to);
+    this.el.querySelector<HTMLElement>(`#cd-tab-${to}`)?.focus();
   }
 }
