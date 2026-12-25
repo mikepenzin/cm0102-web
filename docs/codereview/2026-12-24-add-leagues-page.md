@@ -228,3 +228,13 @@ The window takes the interruption away as it tells it, from the one object that 
 Not tried: a real phone, Safari, the screen lock (the author says so too). So the memory it needs on an iPhone is still the open question, which this test is for.
 
 What a player can no longer see or do: nothing. The computer's window is the same.
+
+## Light pass: the months list, `559621b7` (claude/add-leagues-page; data only, with `c95b9454`, the merge of main): READY, no finding
+
+- `proven.py --check` is ok, and its unit tests pass. The list in `claude/preview-next` 73301afa is the same file.
+- Counted again with a script of my own: 2032 open pairs of nation and month. Each has at least one "ok" run and no run with a fault, and none lies in the month that a fault closed for all (August 2020).
+- **Nothing that was open is closed**: 0 pairs lost against `040fcfa1` (1322 open), `37d8b317`, `328d814e` and `c95b9454` (1850 each). 182 are new since those three.
+- Results that changed: only "refused, the manager has no club" of 22 April 2024 and 2025, run again. Belgium failed in 2024 and 2025 and stays closed there. No fault was replaced by an "ok".
+- The 16 new results that are not "ok" leave their months closed.
+
+What a player can no longer see or do: nothing. Not run: the careers behind the results, as asked.
