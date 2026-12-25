@@ -16,18 +16,9 @@ as_, ds = get(A, 'staff.dat'), get(D, 'staff.dat'); SA, SD = len(as_) // 110, le
 SH = SA - 16                      # the last 16 rows are the human managers' (0x7654a7, 0x5ff5e0): the new people go in before them
 same = savio.same_people(D, A, club)
 staff_of, new, theirs = dict(same), [], {i for i in range(CD) if I(dc, i * 581 + 0x53) in NATIONS}
-# A club's list has 50 places: the career's own players keep theirs, and the best of the newcomers get the rest.
 dp = D.get('player.dat'); ability = lambda i: struct.unpack_from('<h', dp, 70 * I(ds, 110 * i + 0x61) + 5)[0]
 keeper = lambda i: dp[70 * I(ds, 110 * i + 0x61) + 15] >= 15
-own_at = collections.Counter(I(as_, 110 * v + 0x39) for v in range(SH) if I(as_, 110 * v + 0x61) >= 0); comers = collections.defaultdict(list)
-for i in range(SD):
-    if I(ds, 110 * i + 0x39) in theirs and I(ds, 110 * i + 0x61) >= 0 and i not in same: comers[I(ds, 110 * i + 0x39)].append(i)
-away = savio.lent(A)                                      # they come back one day, and have to stand in their own club's list then (C445)
-left_out = set()
-for i, men in comers.items():
-    # others: its coaches, and the players it has on loan from another club
-    others = sum(0 <= v < SD and (I(ds, 110 * v + 0x61) < 0 or I(ds, 110 * v + 0x39) != i) for v in (I(dc, 581 * i + o) for o in range(0xbf, 0x187, 4)))
-    left_out |= set(sorted(men, key=lambda m: -ability(m))[max(0, 50 - others - own_at[club(i)] - len(away.get(club(i), []))):])
+away, left_out, unplaced = savio.lent(A), savio.no_room(A, D, theirs, club, same), set(savio.unseated(A))
 for i in range(SD):
     if i in left_out or i in same: continue
     if i < SD - 16 and I(ds, i * 110 + 0x39) in theirs: staff_of[i] = SH + len(new); new.append(i)
@@ -67,6 +58,8 @@ names = as_[110 * ME + 4:110 * ME + 16]; stats = 8 + 32 * I(get(A, 'player stats
 COLUMN = {'club.dat': (0, 581, range(0x9b, 0x1db, 4)), 'Preferences.dat': (0, 52, range(28, 52, 4)), 'scout_manager.dat': (102004, 680, (0,)),
           'staff records.dat': (0, 210, (134,)), 'fog.dat': (5, 1 << 30, (0,)), 'club history.tmp': (0, 53, (9,)), 'staff history.tmp': (0, 57, (17,)),
           'past_year_awards.tmp': (0, 78, (14, 38, 62)), 'player stats.dat': (spoken, 6, (0,))}
+LOG = 'bosman_player_log.dat'                          # the last scout ratings, after the clean sheets (player_log.h)
+if any(m.name == LOG for m in A.members): COLUMN[LOG] = (16 + 16 * I(get(A, LOG), 8), 16, (0,))
 for m in list(A.members):
     if m.name in ('index.dat', 'staff.dat', 'general.dat') or m.name.endswith(('.lng', '_names.dat', '.parts')): continue
     b = get(A, m.name); raw = struct.pack('<i', ME); q = b.find(raw); start, w, cols = COLUMN.get(m.name, (0, 1, ())); done = []
@@ -114,7 +107,7 @@ A.put('player stats.dat', ps[:end] + J(season) + ps[end:end + 44] + langs)
 dt = get(D, 'training.dat'); after('training.dat', 6 * PA, [dt[6 * k:6 * k + 6] for k in players])
 # those clubs: chairman, directors, manager, squad, coaches, scouts, physios, team as the donor has them
 # A person the career has at another club by now stays there; a player it has at one of these clubs gets a free place.
-st = get(A, 'staff.dat'); at_club = lambda v: I(st, 110 * v + 0x39); plays = lambda v: I(st, 110 * v + 0x61) >= 0
+st = get(A, 'staff.dat'); at_club = lambda v: I(st, 110 * v + 0x39); plays = lambda v: savio.plays(st, v)
 done = {club(i) for i in theirs}; own_men = collections.defaultdict(list); gone = placed = 0
 for v in range(SH):
     if at_club(v) in done: own_men[at_club(v)].append(v)
@@ -123,14 +116,11 @@ for i in theirs:
     if n < 0: continue
     for o in list(range(0x9b, 0xb3, 4)) + list(range(0xbf, 0x1db, 4)):
         v = staff(I(dc, i * 581 + o))
-        if 0 <= v < SH and o >= 0xbf and at_club(v) != n and v not in away.get(n, []): v = -1; gone += 1
+        if 0 <= v < SH and o >= 0xbf and (at_club(v) != n and v not in away.get(n, []) or o in savio.SQUAD and not plays(v)): v = -1; gone += 1
         P(ac, c + o, v)
-    listed = {I(ac, c + o) for o in range(0xbf, 0x1db, 4)}
-    for v in own_men[n] + away.get(n, []):
-        if v in listed or not plays(v): continue
-        free = next((o for o in range(0xbf, 0x187, 4) if I(ac, c + o) < 0), None)
-        if free is None: print('  no free place at club', n, 'for person', v); continue
-        P(ac, c + free, v); placed += 1
+    before = sum(I(ac, c + o) >= 0 for o in savio.SQUAD)
+    savio.seat(ac, c, [v for v in own_men[n] + away.get(n, []) if plays(v) and v not in unplaced])      # one whom the career has in no squad stays as he is
+    placed += sum(I(ac, c + o) >= 0 for o in savio.SQUAD) - before
 # A club that is in a European cup of the career: the best of its squad are registered (+0x6d = 2), or it has fewer than 11 for its
 # match (box at 0x6b8973). Always, also before the game's own day for it (savio.short_squads says why).
 ap = get(A, 'player.dat'); squads = collections.defaultdict(list); entered = 0

@@ -18,8 +18,8 @@ def check(career, donor, new):
         name = cn[k * 581 + 4:k * 581 + 55].split(b"\0")[0]
         rows = theirs.get((name, I(cn, k * 581 + 0x53)), [])
         number, ground = I(xn, 1947 + 4 * k), I(cn, k * 581 + 0x69)
-        mine = (a.clubs[number] if 0 <= number < len(a.clubs) else None, a.grounds[ground] if 0 <= ground < len(a.grounds) else None)
-        want = [(d.clubs[I(xd, 1947 + 4 * r)], d.grounds[g] if (g := I(cd, r * 581 + 0x69)) >= 0 else None) for r in rows]
+        mine = (savio.club_name(a.clubs[number]) if 0 <= number < len(a.clubs) else None, a.grounds[ground] if 0 <= ground < len(a.grounds) else None)
+        want = [(savio.club_name(d.clubs[I(xd, 1947 + 4 * r)]), d.grounds[g] if (g := I(cd, r * 581 + 0x69)) >= 0 else None) for r in rows]
         if mine[1] is None: want = [(c, g if g in a.grounds else None) for c, g in want]
         if mine not in want: faults.append(f"{name.decode('latin1')}: {mine}, the donor {want}")
     return faults

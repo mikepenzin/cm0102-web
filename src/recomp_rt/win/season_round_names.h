@@ -35,6 +35,13 @@ extern const int season_round_name_count;
  * after a row that ends a name). */
 const char *season_round_name(const char *comp_file, int round_code, int season, int which_set);
 
+/* F168: the code whose name a round takes. The play-offs that the runtime builds number the round before the
+ * quarter-finals 110, so that the numbers go up, and the original names that number "Eleventh Round": the Dutch
+ * play-off of 2005/06 to 2018/19 and of 2025/26 (season_ned_playoff_plan.c) and the Norwegian ladder from 2018
+ * (season_playoffs.c build_nor_ladder). There it is the first round, so it takes the name of code 10, "First Round",
+ * which the original has in each language. Any other round keeps its code. code can have the part of a leg (113). */
+int season_round_name_code(const char *comp_file, int code);
+
 /* The game only (season_round_names_game.c): the label of round code code of competition object obj through
  * the label function 0x4bfa30 with style (1 long, 3 abbreviated), for the rules report. */
 void season_round_name_label(uint32_t obj, int code, int style, char *out, int size);

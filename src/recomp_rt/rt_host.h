@@ -33,6 +33,7 @@ extern uint32_t rt_exe_size;
  * Unicorn run of the load test does. Otherwise freed blocks are reused. */
 extern int rt_heap_bump;
 uint32_t rt_alloc(uint32_t size);
+void rt_heap_new_blocks(int byte);      /* what each new block is filled with, -1 nothing (heap.c) */
 uint32_t rt_alloc_zero(uint32_t size);
 uint32_t rt_alloc_str(const char *s);
 void rt_free(uint32_t addr);

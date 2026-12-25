@@ -5,8 +5,9 @@ plays the season that is on now, as the donor's own calendar has it.
 The engine makes the matches of an added nation when it loads the new save, so the save to check is the one written after
 that; those that the new save already holds are the career's own (a cup tie of two years ago) and are left out. The donor
 is a new game of the same season, so its calendar says what is right for each league and club:
-- every league of the donor is there, and no other; at most one club in ten is another one (the engine picks the clubs of a
-  lowest tier that has more clubs than places);
+- every league of the donor is there, and no other; at most one club in ten is another one. A club that the donor has in a
+  division whose clubs play in that league is none: of a lowest tier that has more clubs than places the engine takes the first ones, and the clubs that a career holds
+  already stand first (a career with Database: Normal, July 2005: five of the 40 of France's fifth tier; an ordinary game has the donor's);
 - a club has the matches of the donor's full season. A league that starts late loses a few matches that find no day, as in the
   original. More than one in ten is a fault, in a tier of regional groups (more than 30 clubs) more than one in five
   (France's fourth and fifth: 31 of 34 in early September, 28 in October); one match more is a fault;
@@ -51,13 +52,19 @@ def leagues(s, nation, before=None, career=None):
             out[comp][number[away]].append((day, season, number[home]))
     return out
 
+def divisions(s, career):
+    """{the club's number in the database: its division (+0x57)}; career: the save whose numbers these clubs get."""
+    clubs = bytes(s.get("club.dat"))
+    return {x if x >= 0 else -1 - k: struct.unpack_from("<i", clubs, k * 581 + 0x57)[0] for k, x in enumerate(savio.club_numbers(s, career))}
+
 def moved(donor, new):
     """The distance between the two saves' addresses of a competition: the one that puts most clubs in the same league,
-    and no others there: a league's clubs all play in the nation's cup too."""
+    and no others there: a league's clubs all play in the nation's cup too. One with more matches in both counts for more: a cup can have
+    the very clubs of the league."""
     votes = collections.Counter()
     for a in donor:
         for b in new:
-            votes[b - a] += len(set(donor[a]) & set(new[b])) ** 2 / len(set(donor[a]) | set(new[b]))
+            votes[b - a] += len(set(donor[a]) & set(new[b])) ** 2 / len(set(donor[a]) | set(new[b])) * min(max(map(len, l.values())) for l in (donor[a], new[b]))
     return votes.most_common(1)[0][0] if votes else 0
 
 def week(l):
@@ -74,9 +81,9 @@ def groups(l):
         out.append(group)
     return out
 
-def compare(donor, new, today, season=None):
+def compare(donor, new, today, season=None, division=None):
     """(faults, lines) of one nation: results of leagues(). season: with changing rules off, the donor of this season; the first
-    donor is then the one of the career's first year, whose clubs count."""
+    donor is then the one of the career's first year, whose clubs count. division: divisions() of the donor."""
     by, faults, lines = moved(donor, new), [], []
     also = moved(season, new) if season else 0
     is_league = lambda c: bool(c) and max(map(len, c.values())) >= 10
@@ -88,6 +95,9 @@ def compare(donor, new, today, season=None):
             faults.append(f"league {nr}: " + ("not in the donor" if not a else "no matches")); continue
         days = [x for l in b.values() for x in l]
         clubs = set(a)
+        if division:
+            tiers = {division.get(c) for c in a}              # two and more with second teams: France's fifth has those of the third
+            clubs |= {c for c in b if division.get(c, -1) in tiers}
         if season and len(a) != len(b) and len(season.get(k - also, {})) == len(b): a = season[k - also]
         # How often the clubs of a group meet, from the donor; a group drawn again can have another size.
         full, regions = max(map(len, a.values())), len(b) > 30
@@ -116,7 +126,8 @@ def check(new, path, donor, nations, season=None):
     today = datetime.date(year, 1, 1) + datetime.timedelta(day)
     bad = False
     for nation in nations:
-        faults, lines = compare(leagues(d, nation, career=before), leagues(s, nation, before), today, now and leagues(now, nation, career=before))
+        faults, lines = compare(leagues(d, nation, career=before), leagues(s, nation, before), today, now and leagues(now, nation, career=before),
+                                None if now else divisions(d, before))
         for l in lines: print(f"nation {nation}", l)
         print(f"nation {nation} today {today}; faults", "; ".join(faults) or "none")
         bad |= bool(faults)

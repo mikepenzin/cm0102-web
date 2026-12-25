@@ -41,4 +41,17 @@ test('the second Asian cup of a game with Australia alone has the same empty pla
   assert.deepEqual(wrongLines([TABLE, other]), [other]);
 });
 
+test('the engine\'s ordinary first lines are no complaint: "defaults" is not "fault" (C459)', () => {      // src/recomp_rt/win/first_database.c
+  for (const size of ['Normal', 'Minimum', 'Maximum']) assert.deepEqual(wrongLines([TABLE, `recomp: the defaults: Database ${size}`]), []);
+  assert.deepEqual(wrongLines([TABLE, 'recomp: a fault in the table', 'recomp: MEMORY FAULT']), ['recomp: a fault in the table', 'recomp: MEMORY FAULT']);
+});
+
 test('every known line has a reason', () => { for (const [line, why] of KNOWN) { assert.ok(line instanceof RegExp); assert.ok(why.length > 10); } });
+
+test('a supercup left out after a double is no fault; without the double it is one', () => {
+  const table = 'recomp: rules table: 7106 rows from x', both = 'recomp: new cups: new_cro_super 2003: no clubs (one club won both titles)';
+  const out = 'recomp: new cups: new_cro_super is not played in 2003: its clubs are not found (a double, or a division not in the game; year stays 2002)';
+  assert.deepEqual(wrongLines([table, both, out]), []);
+  assert.deepEqual(wrongLines([table, out]), [out]);
+  assert.deepEqual(wrongLines([table, both.replace('2003', '2002'), out]), [out]);
+});

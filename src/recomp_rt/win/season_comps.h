@@ -201,6 +201,9 @@ void season_comps_reset(void);
  * of 0x8386f0 is in season_names.c and calls this before the original. */
 void season_comps_before_comp_table(void);
 
+/* 1: the game begins to make its competitions; season_comps_before_comp_table ends it. */
+void season_comps_making(int on);
+
 /* 1 when this load has met the nation of league table entry `entry` for the first time (RECOMP_ADD_LEAGUES=1 only). */
 int season_comps_entry_added(int entry);
 

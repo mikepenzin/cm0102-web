@@ -5,6 +5,7 @@ import type { CareersPart } from './careers/types';
 import type { HubPart, MembershipPart } from './hub/types';
 import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
+import type { LeaguesPart } from './leagues/types';
 import type { ReviewPart } from './review/types';
 import { MATERIAL } from './in-screen';
 import type { ProgressPart } from './hub/progress/types';
@@ -32,6 +33,7 @@ export function fakePage(): FakePage {
     signIn: () => { page.calls.push('signIn'); },
     joining: () => { page.calls.push('joining'); },
     get careers(): CareersPart { throw new Error('a test of the Careers screen gives its own'); },
+    get leagues(): LeaguesPart { throw new Error('a test of the Add leagues screen gives its own'); },
     get hub(): HubPart { throw new Error('a test of a tab of Squad Hub gives its own'); },
     get membership(): MembershipPart { throw new Error('a test of a part of Membership gives its own'); },
     get planner(): PlannerPart { throw new Error('a test of the Squad planner gives its own'); },
