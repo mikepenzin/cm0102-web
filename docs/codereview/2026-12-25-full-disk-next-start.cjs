@@ -2,10 +2,11 @@
 // tab closes; which version has the cloud after the next start? Linux, as root (it mounts a tmpfs). It prints, it judges nothing.
 //   NODE_PATH=$(npm root -g) node full-disk-next-start.cjs <repo>/web <save MB> <free MB> 1 0
 // Seen at 7665b825 with 60 0 and 200 0: "note older: false", then "jobs up Career.sav" and "cloud still the new one: false".
-// LINES=1 prints the page's log. The kit (folder, vault, visit) is that of <repo>/web/test/smalldisk-check.cjs.
+// LINES=1 prints the page's log. The kit (folder, vault, visit) is that of web/test/smalldisk-check.cjs at 7665b825; the file changed after it:
+//   git show 7665b825:web/test/smalldisk-check.cjs > kit.cjs, then KIT=kit.cjs in front.
 const playwright = require('playwright'); const { createServer } = require('node:http'); const { execFileSync } = require('node:child_process'); const fs = require('node:fs'); const { join } = require('node:path'); const { gunzipSync } = require('node:zlib'); const { createHash } = require('node:crypto');
 const [WEB, SIZE, FREE, KEPT, STILL, WHICH = 'chromium'] = process.argv.slice(2), MB = 1 << 20, size = Number(SIZE), free = Number(FREE);
-const src = fs.readFileSync(join(WEB, 'test/smalldisk-check.cjs'), 'utf8'), kitText = src.slice(src.indexOf('function kit() {'), src.indexOf('(async () => {')); 
+const src = fs.readFileSync(process.env.KIT ?? join(WEB, 'test/smalldisk-check.cjs'), 'utf8'), kitText = src.slice(src.indexOf('function kit() {'), src.indexOf('(async () => {')); 
 const sh = (c, ...a) => execFileSync(c, a, { stdio: 'pipe' }); const cloud = new Map(); let puts = 0; let n = 1;
 const T1 = 1700000000000, T2 = T1 + 9000000;
 (async () => {
