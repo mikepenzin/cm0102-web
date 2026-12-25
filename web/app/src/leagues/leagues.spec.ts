@@ -139,6 +139,32 @@ describe('the Add leagues screen', () => {
     for (const el of [file, out]) { expect(text(el)).toContain('Download the save'); expect(text(el)).not.toContain('Cloud Saves are on'); }
   });
 
+  it('on a phone with the test switch: first the page on its own, then two countries at most', async () => {
+    let opened = 0, back = 0;
+    const phone = (alone: boolean, cut: { save: string; countries: string[] } | null = null) => ({ alone, most: 2, cut, open: () => { opened++; }, game: () => { back++; } });
+    const beside = await screen({ part: { phone: phone(false) } });
+    expect(beside.calls).toEqual([]);
+    expect(text(beside.el)).toContain('Save your game first');
+    await beside.click('#leagues-alone');
+    expect(opened).toBe(1);
+    const more: Look = { ...LOOK, countries: [...COUNTRIES, { name: 'Spain', state: 'open', from: null }] }, s = await screen({ look: more, part: { phone: phone(true) } });
+    expect(text(s.at('#leagues-phone'))).toContain('the screen on');
+    await s.click('#leagues-open input[value="Italy"]'); await s.click('#leagues-open input[value="France"]');
+    expect((s.at('#leagues-open input[value="Spain"]') as HTMLInputElement).disabled).toBe(true);
+    expect(text(s.el)).not.toContain('15 countries');
+    await s.click('#leagues-go');
+    expect(text(s.at('#leagues-phone'))).toContain('the screen on');
+    s.work[0]!.done({ name: 'New more leagues.sav', added: { countries: [], cups: [] } });
+    await s.settle();
+    await s.click('#leagues-game');
+    expect(back).toBe(1);
+    const cut = await screen({ part: { phone: phone(true, { save: 'Old.sav', countries: ['Italy'] }) } });
+    expect(text(cut.at('#leagues-failed'))).toContain('interrupted');
+    expect(text(cut.el)).toContain('The save you picked is as it was.');
+    await cut.click('#leagues-back');
+    expect(cut.calls).toEqual(['look Old.sav']);
+  });
+
   it('locked, in another browser, or beside a game: one line and nothing read', async () => {
     const locked = await screen({ locked: true }), other = await screen({ part: { fits: false } }), game = await screen({ part: { playing: () => true } });
     expect(text(locked.el)).toMatch(/^later ?Close$/);

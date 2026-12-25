@@ -6,7 +6,15 @@ export interface Look { day: { day: number; year: number }; no: Why | null; coun
 export interface Added { countries: { name: string; first: { day: number; year: number } | null }[]; cups: string[] | null }     // first: its first league match; cups: those that wait for next season, null: some, not named
 export interface Made { name: string; added: Added }                      // the new save's name
 export type Step = 'read' | 'season' | 'merge' | 'load' | 'check';
+export interface Phone {                       // a phone with the test switch on (web/leaguespart.js)
+  alone: boolean;                              // this visit is the window on its own, without the game
+  most: number;                                // countries at a time
+  cut: { save: string; countries: string[] } | null;      // what it was making when the phone closed the page
+  open(): void;                                // loads the page again for this window only
+  game(): void;                                // back to the game
+}
 export interface LeaguesPart {
+  readonly phone?: Phone | null;
   readonly fits: boolean;                      // a browser it was measured in
   playing(): boolean;                          // a game is in play in this tab
   saves(): string[];                           // the newest first

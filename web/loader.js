@@ -19,8 +19,8 @@ import { mountEditor } from './editor.js';
 import { createHub } from './hub.js';
 import { createSquadBook } from './squadbook.js';
 import './unavailable.js';                            // read by Squad Hub's tab Planner (web/app/src/hub/): of this release
-import { KEY as LEAGUES_KEY, createLeagues } from './leaguespart.js';
-import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
+import { KEY as LEAGUES_KEY, createLeagues, phoneTest, takeWork } from './leaguespart.js';
+import { askAlone, askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { artOnItsWay, mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
@@ -136,7 +136,8 @@ const memoryReload = takeReloadNote(tabStorage);
 const REFUSED_KEY = 'cm0102-memory-refused';
 const memoryWasRefused = () => { try { return localStorage.getItem(REFUSED_KEY) === '1'; } catch { return false; } };
 const noteMemoryRefused = () => { try { localStorage.setItem(REFUSED_KEY, '1'); } catch { /* not kept */ } };
-const editorAlone = takeEditorAlone(tabStorage);
+// Add leagues on a phone comes the same way (leaguespart.js), also when the phone closed the page in the middle of that work.
+const leaguesCut = takeWork(tabStorage), aloneNote = takeEditorAlone(tabStorage), editorAlone = leaguesCut ? { leagues: true } : aloneNote;
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
 // The sudden stops in a row while a new game is made (lastvisit.js, newGameStops): the count starts again once a new
@@ -2435,9 +2436,9 @@ function askBigSet({ name, players, inGame }) {
 // A save being written finishes first (the engine's flag, or the save file's open and close: breadcrumb.js), then the
 // user folder goes to the browser's storage (as Restart Game), then the page loads again. A save that does not finish in
 // a minute: nothing reloads, the note is not left, and the player is told.
-async function reloadForEditor(name) {
+async function reloadForEditor(name, ask = () => askEditorAlone(tabStorage, name), title = () => t('Opening the editor on its own…')) {
   try { $('editor').close(); } catch { /* not open */ }
-  overlay(() => `<h1>${t('Opening the editor on its own…')}</h1><p>${t('Your saves go to this browser\'s storage first.')}</p>`);
+  overlay(() => `<h1>${title()}</h1><p>${t('Your saves go to this browser\'s storage first.')}</p>`);
   const until = Date.now() + 60000;
   while (crumbs.saving() && Date.now() < until) await new Promise((r) => setTimeout(r, 500));
   if (crumbs.saving()) {
@@ -2446,7 +2447,7 @@ async function reloadForEditor(name) {
     toast(t('The game is still saving. Try again in a moment.'), { kind: 'bad', ms: 8000 });
     return;
   }
-  if (!askEditorAlone(tabStorage, name)) {
+  if (!ask()) {
     overlay('');
     log(`page: data set ${name}: this browser keeps no note for the tab, so the editor cannot open on its own`);
     toast(t('This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.'), { kind: 'bad', ms: 8000 });
@@ -2466,6 +2467,15 @@ function gameAgain() {
 // The visit of the editor on its own has started: the data set opens (Squad Hub's start when it is gone), and behind the
 // editor a box says the game is not running, with the way back to it.
 function aloneStarted(editor) {
+  if (editorAlone.leagues) {                           // Add leagues on a phone (leaguespart.js)
+    const open = () => account.ready.catch(() => {}).then(() => appScreens.open('leagues'));
+    status(() => t('Add leagues to a career'));
+    overlay(() => `<h1>${t('Add leagues to a career')}</h1><p>${t('The game is not running in this tab, so this work has the memory it needs.')}</p>
+      <div class="row"><button class="primary" id="alone-back">${t('Back to the game')}</button><button id="alone-leagues">${t('Add leagues…')}</button></div>`, '',
+    { 'alone-back': gameAgain, 'alone-leagues': open });
+    open();
+    return;
+  }
   status(() => t('The editor, on its own'));
   overlay(() => `<h1>${t('The editor, on its own')}</h1><p>${t('The game is not running in this tab, so a large data set has the memory it needs.')}</p>
     <div class="row"><button class="primary" id="alone-back">${t('Back to the game')}</button><button id="alone-editor">${t('Squad Hub')}</button></div>`, '',
@@ -2749,7 +2759,7 @@ function runEngine(files, info) {
       if (!editorAlone) snow.gameShows();              // a light snow over the picture, 20 s, once a visit (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, editorAlone ? 0 : 120000);     // no step of the game's own by then (a load without one): done
-      visit.step(editorAlone ? 'in the editor on its own' : 'in the game');
+      visit.step(editorAlone?.leagues ? 'Add leagues on its own' : editorAlone ? 'in the editor on its own' : 'in the game');
       if (!editorAlone) {
         canvas.dataset.engine = '1';
         $('fullscreen').hidden = !layout.canFullscreen || isFullAlready();
@@ -2821,7 +2831,11 @@ function runEngine(files, info) {
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
-      leaguesPart = createLeagues({ log, playing, saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readBlob(FS, `${SAVE_DIR}/${name}`),
+      const leaguesPhone = phoneKind(navigator.userAgent, navigator.maxTouchPoints ?? 0);
+      leaguesPart = createLeagues({ log, playing, phone: leaguesPhone && phoneTest({ search: location.search, channel: info.channel, storage: (() => { try { return localStorage; } catch { return null; } })() })
+        ? { alone: Boolean(editorAlone?.leagues), cut: leaguesCut, storage: tabStorage, step: (s) => visit.step(`adding leagues: ${s}`), game: () => { $('leagues').close(); gameAgain(); },
+          open: () => { $('leagues').close(); reloadForEditor('Add leagues', () => askAlone(tabStorage, { leagues: true }), () => t('Add leagues to a career')); } } : null,
+        saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readBlob(FS, `${SAVE_DIR}/${name}`),
         data: (file) => readBytes(FS, `/game/Data/${file}`), engine: async () => ({ info, chosen: info.chosen }),
         store: async (name, bytes) => { const r = await uploadSave(FS, { name, size: bytes.length, blob: () => new Blob([bytes]) }, { log }); if (!r.why) { sync(); savesRedraw?.(); } return r; },
         close: () => $('leagues').close(), download: (name, bytes) => saveLink(new Blob([bytes], { type: 'application/octet-stream' }), name),
@@ -3461,7 +3475,8 @@ async function start() {
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(deviceMemoryLine());
   log(`page: the tab's memory in a sudden stop's report: ${tabMemoryHow()}`);   // breadcrumb.js tabMemory
-  if (editorAlone) log(`page: the editor on its own, for the data set ${editorAlone.set}: the game does not start in this visit`);
+  if (editorAlone) log(editorAlone.leagues ? `page: Add leagues on its own${leaguesCut ? `: the page was closed while ${leaguesCut.countries.join(', ')} went to ${leaguesCut.save}` : ''}: the game does not start in this visit`
+    : `page: the editor on its own, for the data set ${editorAlone.set}: the game does not start in this visit`);
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${info.chosen.forced ? `; chosen with ?engine=${info.chosen.forced}` : info.chosen.firefox ? '; Firefox gets the Asyncify build (its JSPI ended games with no error)' : hasJspi() ? '' : '; this browser has no JSPI'}`);
   if (forcedEngine() && !info.chosen.forced) log(`page: ?engine=${forcedEngine()} asked for, but this server or browser cannot run that build: the normal engine runs`);
   if (info.missing.length) {
