@@ -107,6 +107,15 @@ try {
     await again('#saves-list', () => p.setInputFiles('#saves-file', [save('Third.sav')]));
     await p.waitForSelector('#saves-list tr:has-text("Third.sav")');
     check('Saved games: the menu of a save that is gone closes, and no other opens', (await menu('#saves-list')).open === 0);
+    // An older copy and a save of one name (an older copy downloaded and uploaded again): the menu stays the older copy's, else Delete took the save (C523).
+    await p.evaluate(() => { const { FS } = window.Module; FS.mkdirTree('/user/backups'); FS.writeFile('/user/backups/Twin.sav', new Uint8Array(9000)); });
+    await p.setInputFiles('#saves-file', [save('Twin.sav')]); await p.waitForSelector('#saves-list details'); await p.click('#saves-list summary');
+    await p.click('#saves-list details tr:has-text("Twin.sav") [data-more]');
+    await again('#saves-list', () => p.setInputFiles('#saves-file', [save('Fourth.sav')])); await p.waitForSelector('#saves-list tr:has-text("Fourth.sav")');
+    const twin = await p.evaluate(() => { const m = [...document.querySelectorAll('#saves-list .menu:not([hidden])')]; return { open: m.length, older: Boolean(m[0]?.closest('details')?.open), deletes: m[0]?.querySelector('[data-delete]').dataset.delete }; });
+    check('Saved games: an older copy with the name of a save keeps its own menu', twin.open === 1 && twin.older && twin.deletes === 'backup', JSON.stringify(twin));
+    await p.click('#saves-list .menu:not([hidden]) [data-delete]'); await p.waitForFunction(() => !document.querySelector('#saves-list details'));
+    check('Saved games: its Delete deletes the older copy, the save is there', await p.evaluate(() => { const { FS } = window.Module; return FS.readdir('/user').includes('Twin.sav') && !FS.readdir('/user/backups').includes('Twin.sav'); }));
     await p.click('#saves-list tr:has-text("Newer.sav") [data-more]'); await p.click('#saves-list .menu:not([hidden]) [data-delete]');
     await p.waitForFunction(() => !/Newer\.sav/.test(document.getElementById('saves-list').textContent));
     check('Saved games: Delete in the menu deletes that save only, and the menu is closed', /Third\.sav/.test(await p.textContent('#saves-list')) && (await menu('#saves-list')).open === 0);

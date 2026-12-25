@@ -37,8 +37,8 @@ export const whenCell = (d) => {
 };
 // A row's ⋯ menu (Saved games, Databases): the actions used less often, Delete last. items: the menu's buttons, each
 // with the data attributes its list's click handler reads. wireMenus(root) opens and closes the menus of a list.
-// Its answer, keep(draw), draws the list again with an open menu left open: at the same file (key, its name), whose row
-// may have moved. Every drawing of such a list goes through it: a cloud's answer comes when the player has a menu open.
+// Its answer, keep(draw), draws the list again with an open menu left open: at the same file (key, unique in the list: its path, as a
+// save and an older copy can share a name), whose row may have moved. Every drawing of such a list goes through it: a cloud's answer comes when the player has a menu open.
 export const moreHtml = (label, key, items) => `<span class="more"><button type="button" class="dots" data-more="${esc(key)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true" data-raw>⋯</span></button><span class="menu" role="menu" hidden>${items}</span></span>`;
 export function wireMenus(root) {
   // Fixed to its button, so the list's scroll box never clips it: under it, or over it at the window's foot.
@@ -823,7 +823,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       return `<div class="small${note.newer ? ' auto-newer' : ''}">${esc(tx({ key: note.key, vars: { name: own?.name, when: own?.mtime.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) } }))}</div>`;
     };
     const row = (f, i, kind) => `<tr><td>${esc(f.name)}${kind === 'save' ? auto(f) : ''}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
-      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }), f.name,
+      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }), f.path,
         `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}${pc && kind === 'save' ? pcItem(i) : ''}${kind === 'save' ? backItems(f, i) : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
     // The versions of another device that a later save went over, while the cloud keeps them (account.js replaced).
     // The latest first, by the time that the other device saved it (else the time it was gone over).
