@@ -47,8 +47,8 @@ export const engineUrl = (engine, name) => `${engine.base}${name}?v=${engine.ver
 // Whether this engine reads the large game files from the browser's cache (web/README.md, "The game files out of
 // memory"), or every file comes into memory. JSPI: where the browser has WebAssembly.Suspending. Asyncify: as the server
 // says (CM_ASYNCIFY_READS, files.json asyncifyReads): webkit (an iPhone, iPad or Safari: the webkit flag; and Firefox,
-// chosen.firefox, which read from the cache on JSPI and keeps doing so; and a device of 2 GB or less, lowMemory: breadcrumb.js lowMemoryDevice), all, or memory
-// (the switch back, every file in memory); a server from before says nothing, which is memory. Report 7ksrt3.
+// chosen.firefox, which read from the cache on JSPI and keeps doing so; and a device of 2 GB or less, lowMemory:
+// breadcrumb.js lowMemoryDevice), all, or memory (the switch back, every file in memory); a server from before says nothing, which is memory. Report 7ksrt3.
 // An Asyncify engine chosen with ?engine=asyncify (chosen.forced) reads from the cache whatever the browser and the
 // server say, on a computer too (the test is the point); an engine built before 8 December 2026 still falls back to memory.
 export function readsFromCache(info, { suspending = typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function', webkit = false, lowMemory = false } = {}) {

@@ -2267,8 +2267,8 @@ function unreadableNotice() {
 // Asyncify engine built before 8 December 2026 cannot: runEngine finds that out and reads every file into memory).
 // The Asyncify engine of an iPhone held all 467 MB of game files in memory, and iOS closed the tab while a new game was
 // created (report 7ksrt3, 8 December 2026). The server says where the Asyncify engine reads them (CM_ASYNCIFY_READS,
-// files.json asyncifyReads): webkit (an iPhone, iPad or Safari: WebKit, where the tab's memory ran out; and any device of 2 GB or less), all, or memory
-// (every file in memory, as before: the switch back without a rebuild). A server from before says nothing: memory.
+// files.json asyncifyReads): webkit (an iPhone, iPad or Safari: WebKit, where the tab's memory ran out; and any
+// device of 2 GB or less), all, or memory (every file in memory, as before: the switch back without a rebuild). A server from before says nothing: memory.
 function lazyEngine(info) {
   return readsFromCache(info, { webkit: webkit(), lowMemory: lowMemoryDevice() });
 }
