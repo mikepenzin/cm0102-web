@@ -262,10 +262,11 @@ static int add_part(Part *part, int n, uint32_t at, uint32_t size, const char *w
     return n + 1;
 }
 
-/* A competition or a stage: the whole block, whose size differs by class (a Cup_Stage 0xb2 bytes, a League_Stage 0xee). */
+/* A competition or a stage: the whole block, whose size differs by class (a Cup_Stage 0xb2 bytes, a
+ * League_Stage 0xee). A stage slot can still hold the address of a block that is freed (the African Nations Cup): not compared. */
 static int add_block(Part *part, int n, uint32_t at, const char *what, int comp)
 {
-    return readable(at) ? add_part(part, n, at, rt_block_size(at), what, comp) : n;
+    return rt_heap_live(at) ? add_part(part, n, at, rt_block_size(at), what, comp) : n;
 }
 
 static void ask_dates(const uint32_t *all, int n, int y, int m, int d)
