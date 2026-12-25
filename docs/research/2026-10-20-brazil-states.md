@@ -173,6 +173,11 @@ Grande do Norte, every edition from 2016 on, before and after alike). All four h
 ("Brazilian North Lower Division", "Brazilian Northeast Lower Division") and no national division: they stay where the
 original has them, and none with a championship record is left out.
 
+That holds for the 3.9.68 data, which these five games play. With a season database a club of a national division can
+be left out, because the order does not look at the division (review finding C542, measured by the reviewer). 2014:
+Sampaio Corrêa (Série B) sat out 2014 and 2015 before, 2014 now. 2006: Coruripe (Série C, no state record) sat out 2006
+and 2007 before, and now 2008 too, where the right row has 8 clubs and not 10.
+
 **Real days in 2002** (rsssfbrasil.com, one source, read 25 December 2026): Amazonas 13 January to 30 May, Rio Grande do
 Norte 17 February to 12 June, Alagoas 24 February to 29 June, Sergipe 17 March to 28 July, Paraíba 24 March to 28 July.
 Maranhão, Piauí and Acre were not found. The game keeps the days of the original's template, February to May, for all.

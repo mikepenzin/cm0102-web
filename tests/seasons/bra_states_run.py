@@ -48,7 +48,7 @@ RUNS = {
 REGIONS = {"Brazilian North State Championship": "PA", "Brazilian Northeast State Championship": "CE",
            "Brazilian Central State Championship": "MT"}
 PICK = re.compile(r"recomp: brazil states: (.+?) (\d{4}): (\d+) clubs of ([A-Z]{2}) \(row (-?\d+), (\d+) in the data\):(.*)")
-FORM = re.compile(r"recomp: brazil states: ([A-Z]{2}) (\d{4}): the real form, ")     # its clubs have no PICK line (season_bra_champ.c)
+FORM = re.compile(r"recomp: brazil states: ([a-z]{2}) (\d{4}): the real form, ")     # its clubs have no PICK line (season_bra_champ.c)
 BOX = re.compile(r"message box from 0x[0-9a-f]+: (.*)")
 
 
@@ -83,7 +83,7 @@ def check_log(name, text, base):
     for record, year, *_ in picks:
         last[record] = max(year, last.get(record, 0))
     state_of = {record: state for record, _, _, state, _ in picks}
-    forms = [(m[1], int(m[2])) for m in FORM.finditer(text)]
+    forms = [(m[1].upper(), int(m[2])) for m in FORM.finditer(text)]
     for record, state in state_of.items():
         last[record] = max([last[record]] + [year for uf, year in forms if uf == state])
     want = last.get("Brazilian North State Championship")
