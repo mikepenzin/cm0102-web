@@ -15,7 +15,7 @@ import { Hub } from './hub';
       @if (saves.length) {
         <div class="ed-files">@for (name of saves; track name) { <div class="ed-file"><span data-raw>{{ name }}</span> <button type="button" [attr.data-open-save]="name" (click)="part.show('save', name)">{{ t('Edit') }}</button></div> }</div>
       } @else { <p class="small">{{ t('No saved games yet.') }}</p> }
-      <div id="editor-leagues-part" class="row"><span class="small">{{ t('More leagues in a career') }} <cm-badge feature="add-leagues" /></span>
+      <div id="editor-leagues-part" class="row" data-gate="add-leagues"><span class="small">{{ t('More leagues in a career') }} <cm-badge feature="add-leagues" /></span>
         @if (locked()) { <cm-locked feature="add-leagues" /> } @else { <button id="editor-leagues" type="button" [disabled]="!saves.length" (click)="part.addLeagues()">{{ t('Add leagues…') }}</button> }</div></section>
     <section><h4>{{ t('A data set, for new games') }}</h4><p class="small">{{ t("Your own copy of the game's database: change players or add new ones. To play with one: Saved games, Databases, Use, then start a new game (or choose it under Database on the game's new-game screen). Each data set takes about 60 MB of this browser's storage.") }}</p>
       @if (sets().length) {

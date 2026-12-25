@@ -2826,7 +2826,7 @@ function runEngine(files, info) {
         store: async (name, bytes) => { const r = await uploadSave(FS, { name, size: bytes.length, blob: () => new Blob([bytes]) }, { log }); if (!r.why) { sync(); savesRedraw?.(); } return r; },
         close: () => $('leagues').close(), download: (name, bytes) => saveLink(new Blob([bytes], { type: 'application/octet-stream' }), name),
         said: (e) => (e.key ? t(e.key, e.vars) : e.message), show: () => { $('leagues').close(); $('editor').close(); $('saves-open').click(); } });
-      const leaguesBadge = () => { $('leagues-badge').innerHTML = featureAccess(LEAGUES_KEY).badge; };
+      const leaguesBadge = () => { const a = featureAccess(LEAGUES_KEY); $('leagues-badge').innerHTML = a.badge; if (a.hidden && $('leagues').open) $('leagues').close(); };   // hidden: taken back while it is open
       leaguesBadge(); onLanguage(leaguesBadge); account.onAccountChange(leaguesBadge);
       // What is open in Squad Hub (hub.js), for its window (editor.js) and its Angular screens (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
