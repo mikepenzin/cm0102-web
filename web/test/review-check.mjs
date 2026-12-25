@@ -411,6 +411,39 @@ try {
     check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
+  // The list of seasons is not pushed sideways on a phone: by the Manager field, or by a long manager or club name.
+  for (const [width, legend] of [320, 375, 390].flatMap((w) => [[w, false], [w, true]])) {
+    const what = `${width} px, ${legend ? 'the timeline' : 'the plain list'}`;
+    const ctx = await browser.newContext({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true });
+    const { p, errors } = await pageWith(ctx, legend ? { auth: true, user: { id: 'u1', email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30,
+      early: { legend: true, features: { 'season-review': LATER, 'career-timeline': LATER } } } : null);
+    await p.click('#saves-open');
+    await p.click(`${JUVE_ROW} button[data-review]`);
+    await p.waitForSelector(legend ? '#review[open] cm-timeline li' : '#review[open] .rv-seasons li', { timeout: 15000 });
+    await p.waitForTimeout(600);
+    // How far the list goes sideways, and how far anything in it reaches past its right edge.
+    const over = () => p.evaluate(() => {
+      const body = document.querySelector('#review .dlg-body'), edge = body.getBoundingClientRect().right;
+      const past = [...body.querySelectorAll('select, .rv-manager, h3, .sum p, .sum button, .rv-seasons li, .rv-seasons button')].map((e) => Math.round(e.getBoundingClientRect().right - edge));
+      return { sideways: body.scrollWidth - body.clientWidth, past: Math.max(0, ...past), field: Math.round(body.querySelector('select')?.getBoundingClientRect().width ?? 0) };
+    });
+    const fits = (o) => o.sideways <= 0 && o.past === 0 && o.field >= 120;
+    let got = await over();
+    check(`${what}: the list of seasons with the Manager field is not pushed sideways`, fits(got), JSON.stringify(got));
+    await p.evaluate(() => {
+      const long = 'Bartholomew Featherstonehaugh-Cholmondeley, Borussia Mönchengladbach und Umgebung';
+      for (const o of document.querySelectorAll('#review select option')) o.textContent = long;
+      for (const h of document.querySelectorAll('#review cm-timeline h3')) h.textContent = 'Wolverhamptonwanderersandalbionathleticunited';
+      for (const who of document.querySelectorAll('#review cm-timeline .who')) who.textContent = 'Maximiliankonstantinfeatherstonehaughwinterbottom';
+      for (const club of document.querySelectorAll('#review .rv-what [data-raw]:first-child')) club.textContent = 'Wolverhamptonwanderersandalbionathleticunited';
+    });
+    await p.waitForTimeout(200);
+    got = await over();
+    check(`${what}: nor by a long manager and club name`, fits(got), JSON.stringify(got));
+    await shot(p, `narrow-${width}-${legend ? 'timeline' : 'list'}`);
+    check(`${what}: no page errors`, errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
   // Two leagues finished in one season at two clubs (one in November, one in May): both listed, each with its review.
   {
     const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
