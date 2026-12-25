@@ -350,9 +350,9 @@ test('a career in another language can take the same countries as in English', a
 });
 
 // The engine and the worker, played: each call is noted with what it was given.
-function played({ faults = [], stop = null, at = null, log = ['recomp: new cups: new_x_super 2001 not made, its first match is past', 'recomp: new cups: new_ita_c2_super 2005 not made, its clubs are not in the game'] } = {}) {
+function played({ faults = [], again = null, stop = null, at = null, log = ['recomp: new cups: new_x_super 2001 not made, its first match is past', 'recomp: new cups: new_ita_c2_super 2005 not made, its clubs are not in the game'] } = {}) {
   const calls = [], note = (name, answer) => async (...a) => { calls.push([name, a]); if (at === name) stop.abort(); return answer; };
-  return { calls, runs: { careerRun: note('career', { plain: 'plain', map: 'map', raised: 'raised' }), donorRun: note('donor', { donor: 'donor' }), firstRun: note('first', { done: 'done', map: 'doneMap', log }) },
+  return { calls, runs: { careerRun: note('career', { plain: 'plain', map: 'map', raised: 'raised' }), donorRun: note('donor', { donor: 'donor' }), firstRun: note('first', { done: 'done', map: 'doneMap', log }), loadRun: async (...a) => { calls.push(['again', a]); if (at === 'again') stop.abort(); if (again) throw new Error(again); return {}; } },
     make: () => ({ merge: note('merge', { bytes: 'merged', made: { clubs: 1 } }), check: note('check', { faults, told: { first: [null], cups: ['Super Cup'] } }), end: () => { calls.push(['end', []]); } }) };
 }
 
@@ -363,14 +363,21 @@ test('the work goes step by step, and what the engine wrote is the new save', as
   const other = await addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, ...played({ log: [] }) });
   assert.equal(other.added.cups, null, 'the engine and the checks do not agree: no names');
   assert.deepEqual(steps, ['read', 'season', 'merge', 'load', 'check']);
-  assert.deepEqual(p.calls.map(([n]) => n), ['career', 'donor', 'merge', 'first', 'check', 'end']);
+  assert.deepEqual(p.calls.map(([n]) => n), ['career', 'donor', 'merge', 'first', 'check', 'again', 'end']);
   assert.deepEqual(p.calls[1][1][2], { nations: [1], season: 2001, rules: true });
   assert.deepEqual(p.calls[4][1][0], { done: 'done', doneMap: 'doneMap' });
+  assert.equal(p.calls[5][1][2], 'done', 'the new save itself is loaded once more');
 });
 
 test('a new save with a fault is not given out, and the worker ends', async () => {
   const c = inPage(), p = played({ faults: ['clubs: two of one name'] });
   await assert.rejects(addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, ...p }), (e) => /1 faults: clubs/.test(e.message) && !e.key && e.log.length === 1);
+  assert.equal(p.calls.at(-1)[0], 'end');
+});
+
+test('a new save that the game cannot load again is not given out', async () => {      // England 2002 with Germany and Holland: all checks passed, and the next load ended with "heap full"
+  const c = inPage(), p = played({ again: 'recomp: heap full' });
+  await assert.rejects(addTo({ blob: c.blob, names: ['Holland'], database: c.database, info: {}, chosen: {}, ...p }), /heap full/);
   assert.equal(p.calls.at(-1)[0], 'end');
 });
 

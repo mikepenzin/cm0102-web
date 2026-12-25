@@ -2627,10 +2627,10 @@ and gets a **new** save beside it, "<name> more leagues.sav"; the save picked is
   with the leagues of England, with changing rules, without Load every player, from the game's own database, with one manager
   who has a club and no national team. A save holds the club and country names of the game's language: they are read back to
   English by row, from the save's own language files (`englishNames` in `addleagues.js`), so the language makes no difference.
-- **The work** (`addTo`), three runs of the engine one after another, each in a worker of its own that ends after it
+- **The work** (`addTo`), four runs of the engine one after another, each in a worker of its own that ends after it
   (`leaguesrun.js`, `leaguesworker.js`): the career once more with a map of its parts; a second game with the added leagues in
   the career's season; then `leaguesmerge.js` puts the two together, and the engine loads the result for the first time and
-  writes the player's save.
+  writes the player's save; at the end that save is loaded once more, as the player will load it.
 - **The checks** (`leagueschecks.js`) go over that save every time, and `enginelog.js` over the engine's lines. One fault, and
   nothing is stored. The merge and the checks run in `leaguesmaker.js`, beside the page.
 - The same work stands in Python (`tools/research/merge_leagues`), which measured the months: `same_page.mjs` and
