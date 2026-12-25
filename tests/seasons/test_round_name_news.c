@@ -51,7 +51,6 @@ void o_0048cab0(void) {}
 void o_00491380(void) {}
 void o_00493ee0(void) {}
 void o_00495050(void) {}
-void o_004bfa30(void) {}
 void o_00586fa0(void) {}
 void o_007d8120(void) {}
 uint32_t rt_callback(uint32_t a, int n, const uint32_t *v) { (void)a, (void)n, (void)v; return 0; }
@@ -75,6 +74,7 @@ static void ask(void)
     got = (int)rd32(g_mem, cpu.esp + 12u), cpu = saved;
 }
 void o_004bffc0(void) { ask(); }
+void o_004bfa30(void) { ask(); }
 void o_0049d380(void) { ask(); }
 void o_004b0b80(void) { ask(); }
 void f_004bffc0(void);
@@ -82,7 +82,12 @@ void f_0049d380(void);
 void f_004b0b80(void);
 const char *season_cup_phases_name(int code) { (void)code; return NULL; }
 const char *season_mls_stage_name(uint32_t c, int code) { (void)c, (void)code; return NULL; }
-const char *season_round_name(const char *f, int code, int s, int set) { (void)f, (void)code, (void)s, (void)set; return NULL; }
+static int table_name;                  /* 1: the table has an English name for every round */
+const char *season_round_name(const char *f, int code, int s, int set)
+{
+    (void)f, (void)code, (void)s, (void)set;
+    return table_name ? "Round of 16" : NULL;
+}
 const char *season_sizes_period_name(int code, int a) { (void)code, (void)a; return NULL; }
 const char *season_swe_groups_name(int code) { (void)code; return NULL; }
 void season_table_view_before(uint32_t l) { (void)l; }
@@ -154,6 +159,26 @@ static void rounds_of_fixtures(void)
     round_of("the news of a cup tie", f_004b0b80, 0, OBJECT);
 }
 
+/* C533: the table's names are English. In a German game the calls that are new with F168 leave the original's name, which is
+ * German; the first round of a play-off still takes the number 10. The calls from before keep the table's name. */
+void f_004bfa30(void);
+static void in_german(int language, const char *want_new, const char *what)
+{
+    uint32_t fixture = RECORD + 0x400u;
+    wr32(g_mem, 0x9eb2dcu, (uint32_t)language), table_name = 1;
+    wr32(g_mem, fixture + 0x14u, RECORD);
+    cpu.esp = 0x8000u, cpu.esi = fixture;
+    wr32(g_mem, cpu.esp, 0x490e93u), g_mem[TEXT] = 0, f_004bffc0();
+    if (strcmp((char *)g_mem + TEXT, want_new)) fails++, printf("FAIL %s: results \"%s\", not \"%s\"\n", what, (char *)g_mem + TEXT, want_new);
+    wr32(g_mem, cpu.esp + 4u, OBJECT), g_mem[TEXT] = 0, f_0049d380();
+    if (strcmp((char *)g_mem + TEXT, want_new)) fails++, printf("FAIL %s: menu \"%s\"\n", what, (char *)g_mem + TEXT);
+    wr32(g_mem, cpu.esp + 8u, fixture), g_mem[TEXT] = 0, f_004b0b80();
+    if (strcmp((char *)g_mem + TEXT, want_new)) fails++, printf("FAIL %s: news \"%s\"\n", what, (char *)g_mem + TEXT);
+    wr32(g_mem, cpu.esp + 4u, RECORD), g_mem[TEXT] = 0, f_004bfa30();
+    if (strcmp((char *)g_mem + TEXT, "Round of 16")) fails++, printf("FAIL %s: label \"%s\"\n", what, (char *)g_mem + TEXT);
+    table_name = 0;
+}
+
 int main(void)
 {
     wr32(g_mem, 0xadadfcu, SLOTS), wr32(g_mem, 0xadadf8u, 2);
@@ -173,6 +198,10 @@ int main(void)
     list();
     if (rows != 1000) fails++, printf("FAIL no list: the scout duty's count is %u, not the original's 1000\n", rows);
     rounds_of_fixtures();
+    wr32(g_mem, 0x9eb2dcu, 3), rounds_of_fixtures();
+    in_german(-1, "Round of 16", "no language");
+    in_german(1, "Round of 16", "English");
+    in_german(3, "Group A", "German");      /* the stand-in's text of the original */
     printf(fails ? "round_name_news: %d failed\n" : "round_name_news: ok\n", fails);
     return fails != 0;
 }

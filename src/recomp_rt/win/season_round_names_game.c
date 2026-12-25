@@ -33,6 +33,7 @@
 #define COMP_SLOTS 0xadadf8u
 
 static uint32_t context;                /* the competition object of the call that runs, or 0 */
+static int code_only;                   /* 1: that call takes only season_round_name_code, not the English names (known_now) */
 
 static int readable(uint32_t p) { return rt_readable(p); }
 
@@ -80,7 +81,8 @@ static void name_round(void)
     uint32_t buf = rt_arg(0), size = rt_arg(1);
     int code = (int16_t)rt_arg(2), flag = (int8_t)rt_arg(3);
     int set = flag == 0 ? SEASON_ROUND_NAME_LONG : flag == 3 ? SEASON_ROUND_NAME_PLURAL : SEASON_ROUND_NAME_ABBREVIATED;
-    int part = code % 10, season = context ? rules_season(context) : 0;
+    uint32_t comp = code_only ? 0 : context;     /* the competition whose own names may stand here */
+    int part = code % 10, season = comp ? rules_season(comp) : 0;
     /* The words of a replay, a leg or a decider, as the original's names write them: "Quarter Final First
      * Leg" (0x4b48ff on), "Quarter Final First Legs" (plural), "Qtr Final Leg 1", "2nd Rnd Decider"
      * (abbreviated). Part 5 (decider) exists only below 160 in the original (0x4b4981); parts 1 and 2 (replays)
@@ -92,19 +94,19 @@ static void name_round(void)
     const char *name = NULL;
     int named_part = part == 0 || part == 3 || part == 4 || ((part == 1 || part == 2 || part == 5) && code < 160);
     if (season && named_part && code > 0 && code < 1000 && readable(buf) && size >= 2 && size <= 0x1000)
-        name = season_round_name(season_change_file(context), code - part, season, set);
+        name = season_round_name(season_change_file(comp), code - part, season, set);
     /* Slice 25 (Q370): the stage name id of the league phase (0x41f, "Group A" in the original's table) reads
      * "League Phase" in a season with a league phase (season_uefa.c). */
     if (!name && season && readable(buf) && size >= 2 && size <= 0x1000) {
-        name = season_uefa_stage_name(context, season, code);
+        name = season_uefa_stage_name(comp, season, code);
         if (name) part = 0;
     }
     if (!name && readable(buf) && size >= 2 && size <= 0x1000) {
-        name = season_mls_stage_name(context, code);     /* the Division Series and one table of the MLS, 2027-28 */
+        name = season_mls_stage_name(comp, code);     /* the Division Series and one table of the MLS, 2027-28 */
         if (name) part = 0;
     }
     if (!name && readable(buf) && size >= 2 && size <= 0x1000) {
-        name = season_arg_stage_name(context, code);     /* 0.7.2 gap row 48: the Argentine zones */
+        name = season_arg_stage_name(comp, code);     /* 0.7.2 gap row 48: the Argentine zones */
         if (name) part = 0;
     }
     if (!name && readable(buf) && size >= 2 && size <= 0x1000) {
@@ -123,7 +125,7 @@ static void name_round(void)
         if (name) part = 0;
     }
     if (!name) {
-        int as = season ? season_round_name_code(season_change_file(context), code) : code;
+        int as = context && rules_season(context) ? season_round_name_code(season_change_file(context), code) : code;
         if (as != code) wr32(g_mem, cpu.esp + 12u, (uint32_t)as);       /* F168: the third argument */
         o_004b4850();
         return;
@@ -139,9 +141,31 @@ static void name_round(void)
 static void with_comp(uint32_t comp, void (*original)(void))
 {
     uint32_t saved = context;
+    int only = code_only;
+    context = comp_of(comp), code_only = 0;
+    original();
+    context = saved, code_only = only;
+}
+
+/* The language of the game's texts [0x9eb2dc], which langlib_sprintf 0x66f4e0 reads at 0x66f552: -1 and 0 no table; 0, 1, 11
+ * and 12 are English (0x535930). */
+static int text_in_english(void)
+{
+    int32_t l = (int32_t)rd32(g_mem, 0x9eb2dcu);
+    return l <= 1 || l == 11 || l == 12;
+}
+
+/* The same for the calls that know their competition only since F168. The names of the table and of the stages are English
+ * (C533): in another language these calls keep the original's name, which the player's language has, and take only the code.
+ * A call inside one that knew its competition before keeps what that one has. */
+static void known_now(uint32_t comp, void (*original)(void))
+{
+    uint32_t saved = context;
+    int only = code_only;
+    code_only = saved ? only : !text_in_english();
     context = comp_of(comp);
     original();
-    context = saved;
+    context = saved, code_only = only;
 }
 
 void o_004bfa30(void);
@@ -250,16 +274,16 @@ RT_WRAP(004bffc0, fixture_round_name)
 {
     uint32_t ret = rd32(g_mem, cpu.esp);
     uint32_t fixture = ret == COMP_SCREEN_RET || ret == DAY_FIXTURES_RET ? cpu.esi : ret == LATEST_SCORES_RET ? cpu.ebx : 0;
-    if (readable(fixture)) with_comp(rd32(g_mem, fixture + FIX_COMP), o_004bffc0);
+    if (readable(fixture)) known_now(rd32(g_mem, fixture + FIX_COMP), o_004bffc0);
     else o_004bffc0();
 }
 /* comp_screens_add_stage_selector, cdecl (comp, stage, y): the menus of stages, groups and rounds (calls 0x4bffc0) */
-RT_WRAP(0049d380, stage_menu_round_name) { with_comp(rt_arg(0), o_0049d380); }
+RT_WRAP(0049d380, stage_menu_round_name) { known_now(rt_arg(0), o_0049d380); }
 /* comp_util_write_cup_tie_result_news, cdecl (club, fixture, flag, outcome, arg5): the round at 0x4b0e68 */
 RT_WRAP(004b0b80, tie_news_round_name)
 {
     uint32_t fixture = rt_arg(1);
-    if (readable(fixture)) with_comp(rd32(g_mem, fixture + FIX_COMP), o_004b0b80);
+    if (readable(fixture)) known_now(rd32(g_mem, fixture + FIX_COMP), o_004b0b80);
     else o_004b0b80();
 }
 /* The group text of a news item, cdecl (club, stage, comp record, fate, full, out): from Comp's own fate text
