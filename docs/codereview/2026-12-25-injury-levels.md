@@ -12,7 +12,7 @@
 | 2010 | 92 of 189 wrong, from -91 to 108 | all right (0 or 1) |
 | 2025 | not run | all right (0 or 1) |
 
-So on main about half of the recurring injuries of a new game have a level from old memory, and a level of 100 makes the next injury nearly sure. Existing careers keep the levels they have; the fault's row can say so.
+So on main about half of the recurring injuries of a new game have a level from old memory, and by the author's reading of 0x62b97c (not checked here) twice the level goes on the chance in a hundred of the next injury. Existing careers keep the levels they have; the fault's row can say so.
 
 CI (Native) is green on this head. No undeclared call. **What a player can no longer see or do:** nothing.
 
