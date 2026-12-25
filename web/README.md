@@ -640,7 +640,8 @@ its session, and this browser's by its id (`?anon=`, sent only when the statisti
 answer not seen yet gives a toast once a visit and the dot on Help's button; Help lists the answers (as text, never
 HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the page's own ids only). A new text is unseen
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
-deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
+deleted. The log names the report, never the text or the player. An answer written with the support token (on the preview, over the same store) is
+marked `site` for the page: its head is "Answer from the CM 01/02 Web team", and nothing says that the developer wrote it. Support for every player, not an early-access feature.
 
 **A notice of each report (`notify.mjs`).** With `CM_REPORT_WEBHOOK` set (web/deploy/README.md), each sent report gives
 the developer one short message on a Discord, Slack or Telegram webhook: the game's error, the browser, whether there

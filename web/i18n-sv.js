@@ -39,6 +39,8 @@ export default {
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Molnsparning är på. Varje sparning du gör här går till molnet, och när spelet startar får den här webbläsaren sparfilerna du gjort på andra ställen.",
   "Cloud Saves work at {site}: open the game there.": "Molnsparning fungerar på {site}: öppna spelet där.",
   "The developer answered your report: open Help to read it.": "Utvecklaren har svarat på din rapport: öppna Hjälp för att läsa det.",
+  "Answer from the CM 01/02 Web team": "Svar från teamet bakom CM 01/02 Web",
+  "Your report has an answer: open Help to read it.": "Din rapport har fått ett svar: öppna Hjälp för att läsa det.",
   "Answers to your reports": "Svar på dina rapporter",
   "The developer read what you sent and answered:": "Utvecklaren har läst det du skickade och svarat:",
   "Your manager's name in this save, as the game shows it everywhere, old news too.": "Din managers namn i det här sparade spelet, så som spelet visar det överallt, även i gamla nyheter.",

@@ -511,6 +511,19 @@ try {
       && !/The developer answered/.test(await toasts(other)));
     await other.context().close();
     await actx.close();
+    // An answer that the support token wrote (the server marks it: reportanswers.test.js): the team's, nowhere the developer's.
+    const tctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), team = await tctx.newPage();
+    team.on('pageerror', (e) => errors.push(e.message));
+    await tctx.route('**/api/report/answers**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ answers: [{ key: 'k', text: 'It is fixed.', at: new Date().toISOString(), seen: false, site: true }] }) }));
+    await team.goto(BASE);
+    await team.waitForSelector('#go');
+    await waitFor('the team\'s toast', async () => /Your report has an answer/.test(await toasts(team)));
+    const said = await toasts(team);
+    await team.click('#help-open');
+    check('an answer of the team: its head, and nothing says the developer wrote it', !/developer/.test(said) && !await team.isVisible('#help-answers-lead')
+      && /Answer from the CM 01\/02 Web team\s*It is fixed\./.test(await team.textContent('#help-answers-list')), said);
+    await shot(team, 'help-answer-team');
+    await tctx.close();
     // An account: its answer by its session, also on another browser where it signs in.
     const sent = await sendFrom(a, 'A question from my account');
     check('the admin answers an account\'s report', await answer(sent.key, 'Yes: Settings, Options.') === 200);

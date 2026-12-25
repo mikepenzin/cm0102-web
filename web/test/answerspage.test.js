@@ -111,3 +111,19 @@ test('no account and no browser id (statistics not allowed): no request at all; 
   assert.equal(s.calls.length, 2);
   assert.doesNotMatch(s.calls[1].url, /anon=/);
 });
+
+test('an answer with the support token is the team\'s: its head, the message, and no line that the developer read it', async () => {
+  const p = page(), s = server(), toasts = [], lead = { hidden: false };
+  globalThis.document = { createElement: () => { const el = { className: '', textContent: '', parts: [], setAttribute() {}, append(...xs) { el.parts.push(...xs); } }; return el; } };
+  const a = mountAnswers({ ...p, lead, toast: (t) => toasts.push(t), signedIn: () => true });
+  const row = (key, site) => ({ key, text: key, at: '2026-12-25T10:00:00.000Z', seen: false, ...(site ? { site } : {}) }), says = () => p.list.items.map((li) => li.parts.slice(1).map((x) => x.textContent));
+  const reply = async (i, answers) => { s.calls[i].resolve({ ok: true, status: 200, json: async () => ({ answers }) }); await tick(); };
+  a.refresh(); await reply(0, [row('one', true)]);
+  assert.deepEqual(says(), [['Answer from the CM 01/02 Web team', 'one']]); assert.equal(lead.hidden, true);
+  assert.deepEqual(toasts, ['Your report has an answer: open Help to read it.']);
+  a.accountChanged(); await reply(1, [row('one', true), row('two', false)]);
+  assert.deepEqual(says(), [['Answer from the CM 01/02 Web team', 'one'], ['two']]); assert.equal(lead.hidden, true);
+  assert.equal(toasts[1], 'The developer answered your report: open Help to read it.');
+  a.accountChanged(); await reply(2, [row('two', false)]);
+  assert.deepEqual(says(), [['two']]); assert.equal(lead.hidden, false);
+});

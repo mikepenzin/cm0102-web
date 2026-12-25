@@ -739,10 +739,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (!done) return { error: 'the answers could not be read or changed meanwhile; try again', status: 503 };
     return { key, answer: t ? { text: t, at, seen: false } : null };
   }
-  // The answers of these ids (the page's own: its account, its browser), the newest first.
+  // The answers of these ids (the page's own: its account, its browser), the newest first. site: written with the support
+  // token (on the preview, over the same store), not by the developer.
   async function answersOf(ids) {
     const all = await answersById(), out = [];
-    for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen } of all[id]) out.push({ key, text, at, seen });
+    for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen, by } of all[id]) out.push({ key, text, at, seen, ...(by === 'support' ? { site: true } : {}) });
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
   }
   // The page showed these answers: seen, for its own ids only.

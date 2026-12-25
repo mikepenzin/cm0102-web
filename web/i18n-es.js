@@ -32,6 +32,8 @@ export default {
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Guardado en la nube está activo. Cada partida que guardas aquí va a la nube y, cuando arranca el juego, este navegador recibe las partidas que guardaste en otros sitios.",
   "Cloud Saves work at {site}: open the game there.": "Guardado en la nube funciona en {site}: abre el juego allí.",
   "The developer answered your report: open Help to read it.": "El desarrollador respondió a tu informe: abre Ayuda para leerlo.",
+  "Answer from the CM 01/02 Web team": "Respuesta del equipo de CM 01/02 Web",
+  "Your report has an answer: open Help to read it.": "Tu informe tiene una respuesta: abre Ayuda para leerla.",
   "Answers to your reports": "Respuestas a tus informes",
   "The developer read what you sent and answered:": "El desarrollador leyó lo que enviaste y respondió:",
   "Your manager's name in this save, as the game shows it everywhere, old news too.": "El nombre de tu mánager en esta partida, tal como el juego lo muestra en todas partes, también en las noticias antiguas.",

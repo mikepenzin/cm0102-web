@@ -39,6 +39,8 @@ export default {
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Cloudsaves staan aan. Elke save die je hier maakt, gaat naar de cloud, en als het spel start, krijgt deze browser de saves die je elders maakte.",
   "Cloud Saves work at {site}: open the game there.": "Cloudsaves werken op {site}: open het spel daar.",
   "The developer answered your report: open Help to read it.": "De ontwikkelaar heeft op je melding gereageerd: open Help om het te lezen.",
+  "Answer from the CM 01/02 Web team": "Antwoord van het team van CM 01/02 Web",
+  "Your report has an answer: open Help to read it.": "Er is een antwoord op je melding: open Help om het te lezen.",
   "Answers to your reports": "Antwoorden op je meldingen",
   "The developer read what you sent and answered:": "De ontwikkelaar heeft gelezen wat je stuurde en antwoordde:",
   "Your manager's name in this save, as the game shows it everywhere, old news too.": "De naam van je manager in deze save, zoals het spel hem overal toont, ook in oud nieuws.",

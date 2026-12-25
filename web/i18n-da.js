@@ -39,6 +39,8 @@ export default {
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Skylagring er slået til. Hvert spil, du gemmer her, sendes til skyen, og når spillet starter, får denne browser de spil, du har gemt andre steder.",
   "Cloud Saves work at {site}: open the game there.": "Skylagring virker på {site}: åbn spillet der.",
   "The developer answered your report: open Help to read it.": "Udvikleren har svaret på din rapport: åbn Hjælp for at læse det.",
+  "Answer from the CM 01/02 Web team": "Svar fra holdet bag CM 01/02 Web",
+  "Your report has an answer: open Help to read it.": "Der er et svar på din rapport: åbn Hjælp for at læse det.",
   "Answers to your reports": "Svar på dine rapporter",
   "The developer read what you sent and answered:": "Udvikleren har læst det, du sendte, og svaret:",
   "Your manager's name in this save, as the game shows it everywhere, old news too.": "Din managers navn i dette gemte spil, som spillet viser det overalt, også i gamle nyheder.",

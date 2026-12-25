@@ -2946,7 +2946,7 @@ async function start() {
     $('help-machine-report').hidden = false;
     $('help-machine-report').onclick = () => { $('account').close(); report.open({ where: 'Settings, a better word' }); };
     // The developer's answers to this player's reports (answers.js): asked now and at each change of account.
-    const answers = answersPanel = mountAnswers({ box: $('help-answers'), list: $('help-answers-list'), helpOpen: $('help-open'), help: $('help'),
+    const answers = answersPanel = mountAnswers({ box: $('help-answers'), list: $('help-answers-list'), lead: $('help-answers-lead'), helpOpen: $('help-open'), help: $('help'),
       who: () => stats?.who?.() ?? {}, signedIn: () => Boolean(account.me?.user), toast, log });
     // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
     // Membership or statistics changed): asked again.

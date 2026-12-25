@@ -39,6 +39,8 @@ export default {
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Les Sauvegardes Cloud sont activées. Chaque sauvegarde faite ici part dans le cloud, et au démarrage du jeu, ce navigateur reçoit les sauvegardes faites ailleurs.",
   "Cloud Saves work at {site}: open the game there.": "Les Sauvegardes Cloud fonctionnent sur {site} : ouvrez le jeu là-bas.",
   "The developer answered your report: open Help to read it.": "Le développeur a répondu à votre signalement : ouvrez l'Aide pour le lire.",
+  "Answer from the CM 01/02 Web team": "Réponse de l'équipe CM 01/02 Web",
+  "Your report has an answer: open Help to read it.": "Votre signalement a une réponse : ouvrez l'Aide pour la lire.",
   "Answers to your reports": "Réponses à vos signalements",
   "The developer read what you sent and answered:": "Le développeur a lu ce que vous avez envoyé et a répondu :",
   "Your manager's name in this save, as the game shows it everywhere, old news too.": "Le nom de votre entraîneur dans cette partie, tel que le jeu l'affiche partout, y compris dans les anciennes actualités.",

@@ -206,3 +206,13 @@ test('answers: beaten three times in a row, the change is refused (503), not wri
   assert.equal(tries, 3);
   assert.equal(JSON.parse(store.m.get('reports/answers.json'))[`a:${A}`][0].text, 'First.');
 });
+
+test('an answer that the support token wrote is marked for the page, and nobody else\'s name is told', async () => {
+  const s = createStats({ log: () => {} }), { key } = await s.send({ anon: A, message: 'x', log: [] }, null, '');
+  await s.setAnswer(key, 'Fixed', 'support');
+  assert.deepEqual((await s.answersOf([`a:${A}`])).map(({ text, site, by }) => [text, site, by]), [['Fixed', true, undefined]]);
+  await s.markSeen([`a:${A}`], [key]);
+  assert.equal((await s.answersOf([`a:${A}`]))[0].site, true, 'seen: the mark stays');
+  await s.setAnswer(key, 'Fixed now', 'boss@example.com');
+  assert.deepEqual(Object.keys((await s.answersOf([`a:${A}`]))[0]).sort(), ['at', 'key', 'seen', 'text'], 'an admin\'s: as before');
+});
