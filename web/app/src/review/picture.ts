@@ -1,7 +1,7 @@
 // A season as a picture to share, with the text that goes with it (web/review.js draws, web/sharing.js sends).
 import { Component, ElementRef, type OnDestroy, afterRenderEffect, computed, inject, input, linkedSignal, output, untracked, viewChild } from '@angular/core';
 import { drawPicture, shareItem } from '/review.js';
-import { PAGE } from '../page';
+import { Account, PAGE } from '../page';
 import { language, t } from '../texts';
 import type { Item, Reviewed } from './types';
 import * as w from './words';
@@ -29,14 +29,19 @@ export class PictureView implements OnDestroy {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly said = viewChild.required<ElementRef<HTMLElement>>('said');
   private here = true;
-  // The link in the text, once there is one: of this season and language.
-  private readonly link = linkedSignal<unknown, string | undefined>({ source: () => [this.review(), language()], computation: () => undefined });
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly account = inject(Account);
+  private readonly who = computed(() => this.account.me()?.user?.id ?? null);
+  // The link in the text, once there is one: of this season, language and account.
+  private readonly link = linkedSignal<unknown, string | undefined>({ source: () => [this.review(), language(), this.who()], computation: () => undefined });
   protected readonly plain = computed(() => w.shareText(this.review()));
   protected readonly text = computed(() => w.shareText(this.review(), this.link()));
   protected readonly item = computed<Item>(() => {
-    const review = this.review(), lang = language();
-    const still = (): boolean => this.here && untracked(this.review) === review;
-    return shareItem(review, this.at(), { canvas: () => this.canvas().nativeElement, still, onLink: (url: string) => { if (still() && untracked(language) === lang) this.link.set(url); } });
+    const review = this.review(), lang = language(), who = this.who();
+    // Its screen there and its window open: a closed dialog's screen is taken away only a moment later (appscreens.js).
+    const still = (): boolean => this.here && untracked(this.review) === review && this.el.closest('dialog')?.open !== false;
+    return shareItem(review, this.at(), { canvas: () => this.canvas().nativeElement, still,
+      onLink: (url: string) => { if (still() && untracked(language) === lang && untracked(this.who) === who) this.link.set(url); } });
   });
 
   constructor() {

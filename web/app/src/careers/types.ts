@@ -85,7 +85,7 @@ export interface Share {
   text(career: Career, art: Art | null): string;
   key(career: Career, art: Art | null): string;           // of the picture as it is drawn, its language too: another picture, another key
   send(career: Career, how: { art: Art | null; still: () => boolean; onLink: (url: string) => void }): Promise<void>;
-  save(career: Career, art: Art | null): Promise<void>;
+  save(career: Career, art: Art | null, still: () => boolean): Promise<void>;
   copy(career: Career, art: Art | null): Promise<void>;
 }
 export interface CareersPart { diary: Diary; share: Share; openReview(which: ReviewOf): void }

@@ -157,6 +157,29 @@ try {
     check(`${name}: a tap outside closes it`, await closed(p));
     await p.context().close();
   }
+  // The ⋯ menu of a row lies over the rows under it, its whole face: the buttons of the next saves stood on it on a phone.
+  for (const [name, dev] of [['a phone', devices['iPhone 13']], ['a phone on its side', devices['iPhone 13 landscape']], ['a computer', { viewport: { width: 1200, height: 800 } }]]) {
+    const { defaultBrowserType, ...d } = dev, p = await open(d);
+    await addSaves(p);
+    await p.evaluate((bytes) => { for (const n of ['Rovers', 'United', 'City', 'Albion']) window.Module.FS.writeFile(`/user/${n}.sav`, new Uint8Array(bytes)); }, [...fakeSaveBytes(12)]);
+    await savesOpen(p);
+    const dots = p.locator('#saves-list button[data-more]:visible'), n = await dots.count(), under = [];
+    for (let i = 0; i < n; i++) {
+      if (d.hasTouch) await dots.nth(i).tap(); else await dots.nth(i).click();
+      const m = await p.evaluate(() => {
+        const el = document.querySelector('.more .menu:not([hidden])'), r = el?.getBoundingClientRect(), other = new Set();
+        if (!el) return ['no menu'];
+        for (let x = r.left + 4; x < r.right - 4; x += 8) for (let y = r.top + 4; y < r.bottom - 4; y += 8) { const at = document.elementFromPoint(x, y); if (!el.contains(at)) other.add(at?.textContent.trim().slice(0, 20) || at?.tagName); }
+        return [...other];
+      });
+      if (m.length) under.push([i, ...m]);
+      if (i === 0) await shot(p, `${name.replace(/^a /, '').replaceAll(' ', '-')}-menu`);
+      if (d.hasTouch) await dots.nth(i).tap(); else await dots.nth(i).click();     // the same button shuts it
+    }
+    check(`${name}: the ⋯ menu of each of ${n} saves lies over everything under it`, n >= 5 && under.length === 0, { n, under });
+    check(`${name}: with the menus shut no row is left raised`, await p.locator('#saves-list .menu-open').count() === 0);
+    await p.context().close();
+  }
   // 3. Cloud Saves on: the marks of the Cloud column.
   for (const [name, dev] of [['computer', { viewport: { width: 1200, height: 800 } }], ['phone', (({ defaultBrowserType, ...d }) => d)(devices['Pixel 7'])]]) {
     const p = await open(dev, { signIn: true });

@@ -49,14 +49,28 @@ const blobOf = (canvas, type, quality) => new Promise((res, rej) => canvas.toBlo
 // saves the picture and copies the text.
 // what: the log's word for it ('season review'). kind: shares.mjs's ('' or 'career'). linkInLog: whether the log may hold
 // the link. The functions take an item, { key, canvas(), title(), text(url?), file(), fileTitle(), label (the log's),
-// still() (the player still sees this picture), onLink(url) (show the text with it) }.
-export function createSharer({ log, toast, what, kind = '', linkInLog = true }) {
-  const links = new Map(), ready = new Set(), keyOf = (it) => `${it.key}|${language()}`;
-  function linkFor(it) {
+// still() (the player still sees this picture: its screen is there and its window open), onLink(url) (show the text with
+// it) }. account: account.js, or none. Whatever is waited for, nothing goes out (sheet, download, copied text, link,
+// message) once the player left the picture, the language or the account is another one, there and back too.
+export function createSharer({ log, toast, what, kind = '', linkInLog = true, account = null }) {
+  // turn(): another number for each change of account. A link, or a picture kept for a second press, is its turn's alone.
+  const who = () => account?.me?.user?.id ?? null;
+  let id = who(), turns = 0;
+  const turn = () => { if (who() !== id) { id = who(); turns++; } return turns; };
+  account?.onAccountChange(turn);
+  const links = new Map(), ready = new Set(), keyOf = (it) => `${it.key}|${language()}|${turn()}`;
+  // As it is now: true while the same thing is shown to the same account.
+  const stays = (it) => { const key = keyOf(it); return () => it.still() && keyOf(it) === key; };
+  function linkFor(it, here) {
     const key = keyOf(it);
-    if (!links.has(key)) {
-      const made = (async () => {
+    let link = links.get(key);
+    if (!link || (!link.posted && !link.here())) {         // one left before its upload began never comes: another
+      link = { here, posted: false };
+      const mine = link;
+      link.made = (async () => {
         const jpeg = await blobOf(it.canvas(), 'image/jpeg', 0.9);
+        if (!here()) throw new Error('left before it was made');
+        mine.posted = true;
         const q = new URLSearchParams({ title: it.title(), text: it.text(), lang: language(), ...(kind ? { kind } : {}) });
         const answer = await fetch(`/api/shares?${q}`, { method: 'POST', body: jpeg, headers: { 'Content-Type': 'image/jpeg', 'x-cm': '1' } });
         const got = await answer.json().catch(() => ({}));
@@ -64,18 +78,22 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
         log(`page: ${what} link ${linkInLog ? `${got.url} ` : ''}(${it.label})`);
         return got.url;
       })();
-      made.catch((err) => { links.delete(key); log(`page: share link: ${err.message}`); });
-      links.set(key, made);
+      link.made.catch((err) => { if (links.get(key) === mine) links.delete(key); log(`page: share link: ${err.message}`); });
+      links.set(key, link);
     }
-    return links.get(key);
+    return link.made;
   }
   const phone = () => typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
 
-  async function save(it) {
+  // false: left while the picture was made, nothing was downloaded.
+  async function save(it, here = stays(it)) {
+    const picture = await blobOf(it.canvas(), 'image/png');
+    if (!here()) return false;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await blobOf(it.canvas(), 'image/png')); a.download = it.file();
+    a.href = URL.createObjectURL(picture); a.download = it.file();
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return true;
   }
 
   // The upload may take the press's moment: a browser opens the share sheet only for some seconds after a press, then it wants another one.
@@ -84,35 +102,37 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
   const refused = (err) => err?.name === 'NotAllowedError';
 
   async function send(it) {
-    const link = ready.delete(keyOf(it)) ? Promise.resolve(null) : linkFor(it), left = () => log(`page: share of ${it.label} left before its link came`);
+    const here = stays(it), key = keyOf(it), link = ready.delete(key) ? Promise.resolve(null) : linkFor(it, here), left = () => log(`page: share of ${it.label} left before its link came`);
     if (phone()) {
       let url = null;
       try { url = await link; } catch { /* no link: the picture itself */ }
-      if (!it.still()) { left(); return; }
+      if (!here()) { left(); return; }
       if (url) {
         it.onLink(url);
         try { await navigator.share({ title: it.title(), text: it.text(url) }); log(`page: ${what} link shared (${it.label})`); }
         catch (err) {
-          if (refused(err)) again(url);
+          if (refused(err)) { if (here()) again(url); }
           else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`);
         }
         return;
       }
-      const data = { files: [new File([await blobOf(it.canvas(), 'image/png')], it.file(), { type: 'image/png' })], text: it.text(), title: it.fileTitle() };
+      const picture = await blobOf(it.canvas(), 'image/png');
+      if (!here()) { left(); return; }
+      const data = { files: [new File([picture], it.file(), { type: 'image/png' })], text: it.text(), title: it.fileTitle() };
       if (navigator.canShare?.(data)) {
         try { await navigator.share(data); log(`page: ${what} shared (${it.label})`); }
-        catch (err) { if (refused(err)) { ready.add(keyOf(it)); again(null); } else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
+        catch (err) { if (refused(err)) { if (here()) { ready.add(key); again(null); } } else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
         return;
       }
     }
     // A computer: the text with its link to the clipboard at the press (Safari wants that), the link as it comes. A link
     // that comes after the player left fails the write: the clipboard keeps what it had.
     const text = link.then((url) => it.text(url), () => null)
-      .then((v) => { if (!it.still()) throw new Error('left before its link came'); return v; });
+      .then((v) => { if (!here()) throw new Error('left before its link came'); return v; });
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((v) => new Blob([v ?? it.text()], { type: 'text/plain' })) })]);
       const url = await link.catch(() => null);
-      if (!it.still()) { left(); return; }
+      if (!here()) { left(); return; }
       if (url) {
         it.onLink(url);
         toast(t('Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.'), { ms: 7000 });
@@ -120,13 +140,13 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
         return;
       }
     } catch (err) { log(`page: share: the clipboard took nothing: ${err?.message}`); }
-    if (!it.still()) return;
-    await save(it);
+    if (!here() || !await save(it, here) || !here()) return;
     let copied = true;
     try { await navigator.clipboard.writeText(it.text()); } catch { copied = false; }
+    if (!here()) return;
     toast(copied ? t('Picture saved and text copied: add both to your post.') : t('Picture saved, but the text was not copied: press Copy text, then add both to your post.'), { ms: 6000 });
   }
 
   // made(it): the promise of a link made before for this item, or undefined.
-  return { send, save, made: (it) => links.get(keyOf(it)) };
+  return { send, save, turn, made: (it) => links.get(keyOf(it))?.made };
 }

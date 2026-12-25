@@ -132,16 +132,17 @@ export function drawCareer(canvas, career, art = null) {
 
 // The share part of the screens. Each takes the career shown. send(career, { still, onLink }): still(): the player still
 // sees this picture, best by its key(career, art) (else a link that comes late is not used); onLink(url): show careerText(career, url). text(career):
-// with the link once there is one. No name goes into the log, nor the link, which shows it.
-export function createCareerShare({ log, toast }) {
-  const share = createSharer({ log, toast, what: 'career', kind: 'career', linkInLog: false }), links = new Map();
+// with the link once there is one. save(career, art, still): still() as send's. No name goes into the log, nor the link, which shows it.
+export function createCareerShare({ log, toast, account }) {
+  const share = createSharer({ log, toast, what: 'career', kind: 'career', linkInLog: false, account }), links = new Map();
+  const linkKey = (key) => `${share.turn()}|${key}`;             // a link is shown to the account it was made for
   const item = (career, { art = null, still = () => true, onLink = () => {} } = {}) => {
     const key = keyOf(career, art), canvas = drawCareer(document.createElement('canvas'), career, art);
     return { key, label: career.id, still, canvas: () => canvas, title: () => careerTitle(career), text: (url) => careerText(career, url),
       file: () => `${careerTitle(career).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')}.png`, fileTitle: () => t('My career in Championship Manager 01/02'),
-      onLink(url) { links.set(key, url); onLink(url); } };
+      onLink(url) { links.set(linkKey(key), url); onLink(url); } };
   };
-  const text = (career, art = null) => careerText(career, links.get(keyOf(career, art)));
-  return { draw: drawCareer, text, key: keyOf, send: (career, how) => share.send(item(career, how)), save: (career, art) => share.save(item(career, { art })),
+  const text = (career, art = null) => careerText(career, links.get(linkKey(keyOf(career, art))));
+  return { draw: drawCareer, text, key: keyOf, send: (career, how) => share.send(item(career, how)), save: (career, art, still) => share.save(item(career, { art, still })),
     async copy(career, art) { await navigator.clipboard.writeText(text(career, art)); } };
 }

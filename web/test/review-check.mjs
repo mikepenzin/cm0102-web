@@ -242,6 +242,43 @@ try {
     const overflow = await p.evaluate(() => document.getElementById('review').scrollWidth - document.getElementById('review').clientWidth);
     check(`${label}: the review fits the window's width`, overflow <= 1, `${overflow}`);
     await shot(p, `${label}-picture`);
+    // A picture that takes long to make (toBlob held): the window closed, or another account signed in, meanwhile, it is
+    // not downloaded. The same button works for what shows then.
+    const downloads = [];
+    p.on('download', (d) => downloads.push(d.suggestedFilename()));
+    await p.evaluate(() => {
+      const make = HTMLCanvasElement.prototype.toBlob;
+      window.__held = [];
+      HTMLCanvasElement.prototype.toBlob = function held(done, ...how) { window.__held.push(() => make.call(this, done, ...how)); };
+    });
+    const make = async () => { await p.evaluate(() => { for (const f of window.__held.splice(0)) f(); }); await p.waitForTimeout(700); };
+    const press = async () => { await p.click('#review [data-review-save]'); await p.waitForFunction(() => window.__held.length === 1); };
+    const openPicture = async () => {
+      await p.click(`${JUVE_ROW} button[data-review]`);
+      await p.click('#review [data-review-year="2001"]');
+      await p.click('#review [data-review-picture]');
+      await p.waitForSelector('#review .rv-picture canvas');
+    };
+    await p.click('#review [data-review-picture]');             // the player is on the review's page now
+    await press();
+    await p.click('#review-close');
+    await make();
+    check(`${label}: the window closed while the picture was made: no download`, downloads.length === 0, downloads.join());
+    if (!(await p.isVisible('#saves[open]'))) await p.click('#saves-open');
+    await openPicture();
+    await press();
+    await ctx.unroute('**/api/me');
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, user: { id: 'other', email: 'other@example.com' }, early: { legend: false, features: { 'career-timeline': LATER } } }) }));
+    const asked = p.waitForResponse('**/api/me');
+    await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+    await asked; await p.waitForTimeout(300);
+    await make();
+    check(`${label}: another account signed in while the picture was made: no download`, downloads.length === 0, downloads.join());
+    await press();
+    await make();
+    check(`${label}: and Save picture then saves it`, downloads.join() === 'Juventus 2001-02.png', downloads.join());
+    await ctx.unroute('**/api/me');
+    await ctx.route('**/api/me', (r) => r.abort());
     await p.click('#review-close');
     // Closed while the save is still being read (its first read made 1.5 s slower here): the read is dropped
     // when it ends, and nothing is drawn into the closed dialog.
