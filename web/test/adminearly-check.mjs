@@ -195,8 +195,15 @@ async function run(label, viewport, phone) {
     await talk.waitFor();
     say('plans: half a feature is said, and what the main site has is not changed from here', /Half a feature/.test(await words(talk)) && /are changed on the main site's admin page/.test(await words(talk)) && await talk.locator('button').count() === 2, await words(talk));
     await press(talk.locator('button', { hasText: 'Go on without' }));
-    await a.waitForFunction((k) => /comes with the new version/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), option);
-    say('plans: a day that is here: it comes with the new version, and is said so above', (await words(a.locator('#early-plan'))).includes('With the new version, for their day is here:'));
+    await a.waitForFunction((k) => /comes to Club Legends with the new version/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), option);
+    say('plans: a day that is here: it comes with the new version, and is said so above', (await words(a.locator('#early-plan'))).includes('With the new version, to Club Legends:') && /comes to Club Legends with the new version/.test(await words(row(option))), await words(row(option)));
+    await row(option).locator('[data-day="everyone"]').fill(T);
+    await row(option).locator('[data-day="everyone"]').blur();
+    await press(row(option).locator('[data-save]'));
+    await talk.waitFor();
+    await press(talk.locator('button', { hasText: 'Go on without' }));
+    say('plans: both days are here: to everyone at once, in the row and above (C367)', await a.waitForFunction((k) => /comes to everyone with the new version/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), option).then(() => true, () => false)
+      && (await words(a.locator('#early-plan'))).includes('With the new version, to everyone at once:'), await words(row(option)));
     await press(row(TWO).locator('[data-back]'));
     await a.waitForFunction((k) => !/planned for/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), TWO);
     say('plans: cleared, with no question, for nobody loses it', (await plans())[TWO].legends === null && !await talk.count());
