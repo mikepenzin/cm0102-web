@@ -190,6 +190,8 @@ int season_uefa_suspended(const SeasonUefa *r, const char *name);
  * To the last table row, the row's venue. After it, with changing rules on, a venue drawn each year from the
  * venues of the table, never the one of the year before (Q28). */
 int season_uefa_super_cup_venue(int year, const char **stadium, const char **city);
+/* After a load: a tie of the Super Cup that an older build left with the same club twice (F177). */
+void season_uefa_super_cup_loaded(void);
 
 /* 1 when the Champions League of row r has one group stage and a knockout round of 16 (2003/04 on). */
 int season_uefa_cl_round_of_16(const SeasonUefa *r);

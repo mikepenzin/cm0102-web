@@ -114,6 +114,7 @@ RT_WRAP(005cde40, human_turn)
             uint32_t args[2] = {rt_alloc_str(path), 0x16};
             uint32_t r = rt_callback(SAVE_GAME, 2, args);
             fprintf(stderr, "recomp: saved %s after %d game days (result %u)\n", path, today - first_day, r);
+            rt_heap_ends_check();       /* RECOMP_BLOCK_ENDS=1: the blocks written past their end */
             /* How far the heap reaches at that save (its top is where it stands now, not a high-water mark): the
              * layout checks of docs/web-port/memory-reserve.md read it. */
             fprintf(stderr, "recomp: heap top at the test save: %u MB above its base %#x\n",
