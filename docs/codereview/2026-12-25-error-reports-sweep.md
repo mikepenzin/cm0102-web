@@ -1,7 +1,7 @@
 # Review: claude/error-reports-sweep @ 108a8ec8 (No free-room figures on a full disk, a text for a computer short of memory, game files out of memory on 2 GB devices)
 
 - 25 December 2026 (UTC). Seven commits on 32cc7bd8. Page only, no game code. It merges into main fa251586 without a conflict; I ran the checks on that merge.
-- **Verdict: one small finding, C546 (P3). The change to where saves live is right.**
+- **Verdict: C546 is Fixed on c97fa540. Ready once CI is green there** (Web was queued when this was written). The change to where saves live is right.
 - Read: the whole difference; for change 3 also `prepareVault`, `finishVault` and `runEngine` in `loader.js`, and `migrateFrom`, `mount` and the restore in `vault.js`.
 
 ## C546: Firefox on Ubuntu still reads that "the game runs on a computer", and an Android tablet now reads that it is a computer
@@ -14,6 +14,18 @@
 - **Severity:** P3, a wrong text; the game does not start there either way.
 - **How sure:** certain what the function answers; the browsers' words are from what I know of them, no such device was tried.
 - **Fix:** `X11;` in place of `X11; Linux`, and a touch screen with `X11; Linux` and no CrOS is not called a computer (a Linux laptop with a touch screen then reads the old text, which is the smaller mistake), or a text without the word computer. Both words into the unit test.
+
+### Fix agent answer
+
+Taken, as proposed. `isComputer` looks for `X11;`, and a touch screen with X11 and no CrOS is not called a computer. In
+`blockedtext.test.js`, which failed first: Firefox on Ubuntu is a computer; the Linux words with 5 touch points are not; a
+Chromebook and a Windows laptop with a touch screen still are. No such device was tried here either.
+
+The two small points are done too: the server's start line and `web/README.md` on where the saves live.
+
+### Reviewer verdict (25 December 2026, c97fa540): Fixed
+
+`isComputer` with nine browsers' words: Firefox of Ubuntu and of Fedora, Chrome on Linux, a Mac, a Chromebook and a Windows laptop with touch screens are computers; an Android tablet or phone with a computer's pages and an iPad are not. The three test files that the branch touches: 28 pass. The commit changes nothing else that runs, but for the server's start line.
 
 ## Looked at, and right
 
