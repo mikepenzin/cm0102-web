@@ -2,7 +2,7 @@
 
 25 December 2026 (UTC), by the second reviewer. One commit on origin/main 1bec2f7a: the preview's Admin, Early access, lists each feature as it stands on the main site. (claude/release-days before it: 2026-12-24-release-days.md.)
 
-**Verdict (third look, e4d71c65): ready to merge once CI on this head is green.** C366 and C367 are Fixed.
+**Verdict (fourth look, 526d1101): ready to merge once CI on this head is green.** C366 and C367 are Fixed. Since e4d71c65 only words: the box and the line now say that Club Legends do not have it first, and live-readiness.md says to ask the owner about passed days before the big version goes live. adminearly-check (157) all ok; no CI had begun on this head at 14:36 UTC.
 
 **Read:** the whole diff; early.mjs and the preview's branches in it whole; where the server uses `plan()` (only `/api/admin/early`, server.mjs).
 
