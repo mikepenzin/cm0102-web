@@ -28,6 +28,9 @@ globalThis.FileSystemFileHandle = Handle;
 const dir = { getDirectoryHandle: async () => dir, getFileHandle: async (name) => new Handle(name), removeEntry: async (name) => { files.delete(name); } };
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: '', storage: { getDirectory: async () => dir } } });
 
+// Chromium also writes a Blob it makes from a stream on that disk (measured on a real one: "Failed to fetch").
+Response.prototype.blob = async () => { throw new TypeError('Failed to fetch'); };
+
 const realFetch = globalThis.fetch, RealCompression = globalThis.CompressionStream;
 afterEach(() => { globalThis.fetch = realFetch; globalThis.CompressionStream = RealCompression; files.clear(); });
 
