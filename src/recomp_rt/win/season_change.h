@@ -221,6 +221,9 @@ int season_change_start(uint32_t comp, int after);   /* 1 before: a kind skips t
  * takes the name of the season it is in again, by the hooks that gave it at its season change, without news (F171). */
 void season_change_language_changed(void);
 
+/* Before it: keeps the names that the competitions have. */
+void season_change_language_before(void);
+
 /* season.c calls these. */
 void season_change_new_game(void);                            /* a new game is made */
 void season_change_creating(int on);                          /* 1 before create_game runs, 0 after it */

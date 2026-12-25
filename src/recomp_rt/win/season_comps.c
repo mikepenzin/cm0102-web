@@ -967,6 +967,7 @@ RT_WRAP(005339a0, database_load_language_names)
 {
     uint32_t was = rd32(g_mem, 0x9b5984u);
     uint32_t nl = lng_depth ? 0 : season_nl_record();
+    if (!lng_depth) season_change_language_before();
     hidden_once(o_005339a0);
     if (lng_depth || rt_unwinding || rd32(g_mem, 0x9b5984u) == was) return;
     if (nl) season_nl_history_record(nl);      /* its short name again, not "Asian Cup Quals" */
