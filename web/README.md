@@ -1609,9 +1609,9 @@ list is the plain one. The design and the rule of the main events:
 - `storyfile.js`, fetched at the press of a file's button: `storydraw.js` lays out the pages and the picture as drawing steps,
   `storypdf.js` writes the PDF (our own writer; the fonts in `fonts/`, Inter, whole letters and their codes, so the text can be selected),
   the canvas in `storyfile.js` paints the picture (always one; over 13 million pixels smaller, 6 million beside a running game on an iPhone).
-  Nothing of it goes to the server.
+  Nothing of it goes to the server. A file goes only to who asked for it: `timeline.ts` `of` (the career, the account, the language) and `drop`.
 - **Tests:** `test/story.test.js`, `test/storydraw.test.js` (`test/pdf-read.mjs` reads the PDF back), the component tests in
-  `review.spec.ts` and `careers.spec.ts`, and in the browser `test/timeline-check.mjs`.
+  `timeline.spec.ts` (a change while a file is made), `review.spec.ts` and `careers.spec.ts`, and in the browser `test/timeline-check.mjs`.
 
 ## Progress between saves
 
@@ -3920,7 +3920,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   says before and after it; no room for a note, a save that can't be read brought back; Delete account at the start box, in a
   tab beside the game and after a failed start; forty careers and sixty seasons, in German too.
 - `NODE_PATH=$(npm root -g) node web/test/timeline-check.mjs [folder]` (the same build): the timeline in Season review and in Careers, its
-  Review and the way back, the PDF read back and the picture opened, Share, one season and forty with long names on a laptop and a phone both ways, the
+  Review and the way back, the PDF read back and the picture opened, Share, a slow file while the manager changes or the window closes, one season and forty with long names on a laptop and a phone both ways, the
   plain list before its day, and nothing of it while not released.
 - `NODE_PATH=$(npm root -g) node web/test/careers-account-check.mjs` (the same build): the diary in the account, with the
   real server and the stand-ins of Google and the store: a career and its notes between a computer and a phone, Delete

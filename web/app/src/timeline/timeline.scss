@@ -47,6 +47,9 @@ p, ol, ul { margin: 0; padding: 0; list-style: none; }
 .cups { display: flex; flex-wrap: wrap; margin: 2px 0 0 -6px; }
 .cups button { position: relative; height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center; }
 .cups img { width: 32px; height: 32px; display: block; }
+.cups.wide { display: none; margin-left: 0; gap: 2px 16px; color: var(--warn); font-weight: 650; }
+.cups.wide span { display: inline-flex; align-items: center; gap: 5px; }
+@container (min-width: 34.01em) { .cups { display: none; } .cups.wide, .cups.named { display: flex; } }
 .cups.named { margin-left: 0; color: var(--warn); font-weight: 650; }
 .events { font-size: 13.5px; line-height: 1.5; margin-top: 2px; }
 .events li { padding-left: 14px; position: relative; }

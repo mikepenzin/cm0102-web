@@ -7,6 +7,7 @@ import { language, t, tn } from './i18n.js';
 import { feeText, finishText, matchText, monthOf } from './review.js';
 import { seasonName } from './seasonrules.js';
 
+export const FILLERS = ['scorer', 'player', 'bought'];      // an event where there is room, no more
 export const MOST = 3;                   // events of a season, at most
 const ENOUGH = 4;                        // seasons in one league before a best and a worst place of it say something
 
@@ -173,7 +174,7 @@ export function storyOf(name, seasons, art = null) {
       const gap = { gap: true, key: `gap-${s.key}`, from, to, label: from === to ? from : `${from} – ${to}` };
       stops.push(gap); chapters.at(-1).stops.push(gap);
     }
-    const stop = { ...s, events: events[i], look: s.champion ? 'gold' : s.won.length ? 'cup' : events[i].some((e) => !['scorer', 'player', 'bought'].includes(e.kind)) ? 'plain' : 'quiet' };
+    const stop = { ...s, events: events[i], look: s.champion ? 'gold' : s.won.length ? 'cup' : events[i].some((e) => !FILLERS.includes(e.kind)) ? 'plain' : 'quiet' };
     stops.push(stop);
     const at = chapters.at(-1);
     if (at?.club.id === s.club.id) { at.stops.push(stop); at.to = s.endYear; at.club = s.club; } else chapters.push({ club: s.club, from: s.year, to: s.endYear, stops: [stop] });
@@ -226,6 +227,14 @@ export const seasonsText = (n) => tn(n, { one: '{n} season', other: '{n} seasons
 export const titlesText = (n) => tn(n, { one: '{n} league title', other: '{n} league titles' });
 export const cupsText = (n) => tn(n, { one: '{n} cup', other: '{n} cups' });
 export const countText = number;
+// What stands on top of a career that has won nothing: at most two true things of it, a promotion, the best place in the league it has most seasons
+// in, a final. (With a trophy: how many.)
+export function praiseOf(story) {
+  const seasons = story.stops.filter((s) => !s.gap), of = (kind) => seasons.flatMap((s) => s.events).filter((e) => e.kind === kind).slice(0, 1).map(eventText);
+  const count = (s) => seasons.filter((x) => x.comp.id === s.comp.id).length;
+  const best = seasons.filter((s) => s.pos).sort((a, b) => count(b) - count(a) || a.pos - b.pos)[0];
+  return [...of('up'), ...(best ? [placeText(best)] : []), ...of('final')].slice(0, 2).join(' · ');
+}
 export function yearsText(story) {
   const all = story.stops.filter((s) => !s.gap), a = all[0]?.called ?? '', b = all.at(-1)?.called ?? '';
   return a === b ? a : `${a} – ${b}`;

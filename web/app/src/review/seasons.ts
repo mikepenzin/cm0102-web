@@ -32,7 +32,7 @@ const read = new WeakMap<Career, Map<number, Facts>>();
         </label>
       }
       @if (timeline()) {
-        @defer (on immediate) { <cm-timeline [name]="name()" [seasons]="seasons()" [running]="running()" [reading]="reading()" (review)="season.emit(asSeason($event))" /> }
+        @defer (on immediate) { <cm-timeline [whose]="whose()" [name]="name()" [seasons]="seasons()" [running]="running()" [reading]="reading()" (review)="season.emit(asSeason($event))" /> }
         @placeholder { <cm-loading>{{ t('Reading the saved game…') }}</cm-loading> }
         @error { <ng-container [ngTemplateOutlet]="plain" /> }
       } @else {
@@ -71,6 +71,7 @@ export class Seasons {
   private readonly facts = signal<Facts | undefined>(undefined);
   protected readonly reading = signal(false);
   protected readonly name = computed(() => this.managers().find((m) => m.id === this.chosen())?.name ?? '');
+  protected readonly whose = computed(() => ({ career: this.career(), manager: this.chosen() }));      // another object for another manager, or back to the first
   protected readonly seasons = computed(() => fromCareer(this.career(), this.chosen(), this.facts()) as unknown as StorySeason[]);
   protected readonly running = computed<Now | null>(() => { const s = this.career().seasons(this.chosen()).find((x) => x.running); return s ? { called: s.called, club: { id: s.club, name: s.clubName } } : null; });
 

@@ -15,13 +15,15 @@ export function seasonOf(year, club, comp, pos, { won = [], lost = [], scorer = 
 export const EIGHT = [
   seasonOf(2001, NORBRIDGE, FIRST, 6, { scorer: ['Paul Renshaw', 17], signing: ['Iker Zubeldia', 850000], win: goal(4, 0, 'Harwick Albion') }),
   seasonOf(2002, NORBRIDGE, FIRST, 2, { scorer: ['Paul Renshaw', 23], signing: ['Gareth Pryce', 1200000], sale: ['Alan Shaw', 400000], win: goal(5, 1, 'Marlow Vale') }),
-  seasonOf(2003, NORBRIDGE, PREM, 14, { scorer: ['Mats Ekberg', 11], signing: ['Mats Ekberg', 4600000], win: goal(3, 0, 'Eastmere') }),
-  seasonOf(2004, NORBRIDGE, PREM, 7, { won: [LC], lost: [FA], scorer: ['Mats Ekberg', 19], signing: ['Dario Conti', 7200000], win: goal(6, 0, 'Harwick Albion') }),
-  seasonOf(2005, NORBRIDGE, PREM, 1, { won: [FA], scorer: ['Mats Ekberg', 29], signing: ['Luis Amaro', 9500000], win: goal(5, 0, 'Penhallow') }),
-  seasonOf(2006, NORBRIDGE, PREM, 1, { won: [CL, LC], scorer: ['Luis Amaro', 24], signing: ['Rui Falcão', 18000000], sale: ['Dario Conti', 11000000], win: goal(8, 1, 'Eastmere') }),
+  seasonOf(2003, NORBRIDGE, PREM, 14, { scorer: ['Mats Ekberg', 11], signing: ['Mats Ekberg', 4600000], sale: ['Paul Renshaw', 12500000], win: goal(3, 0, 'Eastmere') }),
+  seasonOf(2004, NORBRIDGE, PREM, 7, { won: [LC], lost: [FA], scorer: ['Mats Ekberg', 19], signing: ['Dario Conti', 7200000], win: goal(7, 0, 'Harwick Albion') }),
+  seasonOf(2005, NORBRIDGE, PREM, 1, { won: [FA], scorer: ['Mats Ekberg', 29], signing: ['Luis Amaro', 19500000], win: goal(5, 0, 'Penhallow') }),
+  seasonOf(2006, NORBRIDGE, PREM, 1, { won: [CL, LC], scorer: ['Luis Amaro', 24], signing: ['Rui Falcão', 18000000], sale: ['Dario Conti', 11000000], win: goal(5, 1, 'Eastmere') }),
   seasonOf(2008, ALMENDRAL, LIGA, 9, { scorer: ['Óscar Lebrón', 14], signing: ['Emil Sørby', 3100000], win: goal(4, 1, 'Costa Brea') }),
   seasonOf(2009, ALMENDRAL, LIGA, 4, { won: [COPA], lost: [{ id: 301, name: 'UEFA Cup' }], scorer: ['Óscar Lebrón', 22], signing: ['Łukasz Żółtowski', 5400000], win: goal(5, 0, 'Peñarrubia') }),
 ];
+// Six seasons that won nothing, with a promotion; and with nothing at all to tell but the places.
+export const BARE = [6, 3, 15, 12, 9, 11].map((pos, i) => seasonOf(2001 + i, NORBRIDGE, i < 2 ? FIRST : PREM, pos, { scorer: ['Paul Renshaw', 12 + i], signing: ['Mats Ekberg', 900000 + i * 700000], win: goal(3 + (i === 4 ? 3 : 0), 0, 'Eastmere') }));
 // n seasons, ten at a club, with the longest names we meet; every sixth ends with a cup, some with the league.
 const LONG = ['Bartholomew Fitzgerald-Wiśniewska-Kowalczyk', 'Aleksandr Vyacheslavovich Ivanov', 'Şükrü Büyükçekmeceoğlu', 'Đorđe Živković-Šćepanović', 'Bjørn Ærøskøbing Åkerlund'];
 const CLUBS = ['Borussia Mönchengladbach Amateure', 'Wolverhampton Wanderers', 'Deportivo de La Coruña', 'Gençlerbirliği', 'Zagłębie Sosnowiec', 'Zrinjski Čakovec'];

@@ -6,8 +6,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { builtSave } from './career-fake.mjs';
-import { chromium, devices, openCareer, openPage, openTab, startSite } from './careers-site.mjs';
-import { career, HARTLEY, long, madeUp } from './diarybook-fake.mjs';
+import { chromium, devices, openCareer, openPage, openTab, startSite, toGame } from './careers-site.mjs';
+import { career, HARTLEY, long, madeUp, winner } from './diarybook-fake.mjs';
 import { readPdf, textsOf } from './pdf-read.mjs';
 
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
@@ -56,9 +56,9 @@ async function openReview(p) {
   await p.locator(`#saves-list tr:has-text("${SAVE}") button[data-review]`).click();
   await p.waitForSelector('#review rv-seasons li');
 }
-async function openTimeline(p, made) {
+async function openTimeline(p, one) {
   await openTab(p);
-  await openCareer(p, made.rec.id);
+  await openCareer(p, one.rec.id);
   await p.click('#cd-tab-timeline');
   await p.waitForSelector('#cd-timeline .stop');
 }
@@ -134,10 +134,8 @@ const inCareers = () => { const m = madeUp(); return inPage('Careers', LAPTOP, {
   await p.waitForSelector('#cd-timeline .stop');
   const said = await text(p, '#cd-timeline');
   check('two clubs are two chapters, with the year between them', (await p.locator('#cd-timeline h3').allInnerTexts()).join() === 'Real Betis,Leeds United' && said.includes('2007/08: no season finished at a club.'), said);
-  await p.waitForSelector('#cd-timeline .cups img[src*="svg"]');
-  const cup = p.locator('#cd-timeline .stop.gold .cups button').first();
-  await cup.hover();
-  check('a trophy says its name', await text(p, '.cd-tip') === await cup.getAttribute('aria-label') && /European Champions Cup/.test(await text(p, '.cd-tip')), await text(p, '.cd-tip'));
+  const names = await p.locator('#cd-timeline .cups:visible').allInnerTexts();
+  check('the trophies by name, each season’s once', names.map((x) => x.trim()).join() === 'Spanish Cup,European Champions Cup,English League Cup,English FA Cup' && await p.locator('#cd-timeline .cups:visible img').count() === 2, names);
   await shot(p, 'careers');
   const pdf = await save(p, 'save-pdf'), all = textsOf(readPdf(pdf.bytes)).flat().join('\n');
   check('the PDF has the clubs, the titles and the cups by name, and no note', ['Leeds United', 'Real Betis', '2 league titles', 'English FA Cup', 'Óscar Lebrón'].every((x) => all.includes(x)) && !HARTLEY.some((x) => x.note && all.includes(x.note.slice(0, 12))), all);
@@ -152,6 +150,7 @@ const phone = (dev, name) => { const m = made(long(40)); return inPage(name, dev
   const small = await p.locator('#cd-timeline button').evaluateAll((all) => all.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 37.5).map((b) => b.textContent));
   check(`${name}: the buttons are large enough for a finger`, !small.length, small);
   await shot(p, name);
+  check(`${name}: the record signing is told`, /Record signing: Aleksandr Vyacheslavovich Ivanov, £23\.4m/.test(await text(p, '#cd-timeline')));
   await openShare(p);
   check(`${name}: four buttons with a share sheet that takes files`, await p.locator('#story-files button').count() === 4 && !(await sideways(p, '#saves')).length, await sideways(p, '#saves'));
   await p.tap('[data-story="share-pdf"]');
@@ -172,6 +171,46 @@ const narrow = () => { const m = made(long(40)); return inPage('320 px in French
   check('320 px in French: the four buttons stay in their box, nothing wider than the screen', await p.locator('#story-files button').count() === 4 && !out.length && !(await sideways(p, '#saves')).length, [out, await sideways(p, '#saves')]);
   const cut = await p.evaluate(() => [...document.querySelectorAll('cm-timeline h3')].filter((h) => { const words = h.textContent.split(' '), lines = new Set(), r = document.createRange(), n = h.firstChild; let at = 0; for (const x of words) { r.setStart(n, at); r.setEnd(n, at + x.length); if (new Set([...r.getClientRects()].map((q) => q.top)).size > 1) lines.add(x); at += x.length + 1; } return lines.size; }).map((h) => h.textContent));
   check('320 px in French: no club’s name is cut in a word', !cut.length, cut);
+}); };
+
+// A phone with several trophies in a season: pictures alone, a tap says the name.
+const tapped = () => { const c = winner(2); return inPage('trophies on a phone', PHONE, { who: 'story', made: made(c) }, async ({ p }) => {
+  await openTimeline(p, c);
+  const cup = p.locator('#cd-timeline .cups:visible button').first();
+  await cup.tap();
+  check('a trophy on a phone says its name at a tap', await text(p, '.cd-tip') === await cup.getAttribute('aria-label') && /European Champions Cup/.test(await text(p, '.cd-tip')), await text(p, '.cd-tip'));
+}); };
+
+// The fonts held back, so that a file takes long to make: what changes meanwhile leaves it unmade, and the next one is the right one.
+const slow = () => { const m = madeUp(); return inPage('a slow file', LAPTOP, { who: 'story', made: m, saves: { [SAVE]: real } }, async ({ p, ctx }) => {
+  let free = () => {}, held = new Promise((r) => { free = r; });
+  await ctx.route('**/fonts/*.ttf', async (r) => { await held; await r.continue(); });
+  const files = [];
+  p.on('download', (d) => files.push(d.suggestedFilename()));
+  const start = async (what) => { await openShare(p); await p.waitForSelector(`[data-story="${what}"]:not([aria-disabled])`); await p.click(`[data-story="${what}"]`); await p.waitForSelector(`[data-story="${what}"][aria-busy]`); };
+  await openReview(p);
+  await p.waitForSelector('#review .stop');
+  await start('save-pdf');
+  const other = (await p.locator('#review-manager option').allInnerTexts()).find((x) => x.startsWith('Tom Hartley'));
+  await p.selectOption('#review-manager', { label: other });
+  await says(p, '#review .sum', /Tom Hartley/);
+  await p.waitForSelector('[data-story="save-pdf"]:not([aria-disabled])');
+  check('another manager while a file is made: the buttons are free at once', !await p.locator('#review [aria-busy]').count());
+  await p.click('[data-story="save-picture"]');
+  free();
+  await p.waitForEvent('download');
+  await p.waitForTimeout(500);
+  check('and only the new one’s file comes', files.length === 1 && files[0].startsWith('Tom Hartley') && files[0].endsWith('.png'), files);
+  await p.click('#review-close');
+  await p.reload();
+  await toGame(p);
+  held = new Promise((r) => { free = r; });
+  await openTimeline(p, m.tom);
+  await start('save-pdf');
+  await p.click('#saves-close');
+  free();
+  await p.waitForTimeout(1500);
+  check('the window closed while a file is made: none comes', files.length === 1 && !/could not be made/.test(await text(p, 'body')), files);
 }); };
 
 const one = () => { const c = career(HARTLEY.slice(0, 1), { name: 'Aleksandra Wiśniewska-Kowalczyk' }); return inPage('one season', LAPTOP, { who: 'open', made: made(c) }, async ({ p }) => {
@@ -200,7 +239,7 @@ const hidden = () => { const m = madeUp(); return inPage('not released', LAPTOP,
   check('not released: Careers has its two tabs', (await p.locator('#careers [role=tab]').allInnerTexts()).join() === 'Seasons,Hall of fame');
 }); };
 
-for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow, () => phone(SIDEWAYS, 'a phone sideways')]]) await Promise.all(some.map((f) => f()));
+for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow], [() => phone(SIDEWAYS, 'a phone sideways'), slow, tapped]]) await Promise.all(some.map((f) => f()));
 await browser.close();
 site.close?.();
 console.log(ok ? 'timeline check: all ok' : 'timeline check: FAILED');

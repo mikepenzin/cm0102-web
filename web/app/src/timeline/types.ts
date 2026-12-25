@@ -14,7 +14,7 @@ export interface Running { called: string; club: Named }
 export type Kind = 'pdf' | 'picture';
 // web/storyfile.js, fetched when a file is asked for.
 export interface StoryFiles {
-  makeFile(kind: Kind, story: Story, how: { art: unknown; light: boolean }): Promise<File>;
+  makeFile(kind: Kind, story: Story, how: { art: unknown; light: boolean; signal: AbortSignal }): Promise<File>;
   saveFile(file: File): void;
   shareFile(file: File): Promise<boolean>;                               // false: the browser wants another press
 }

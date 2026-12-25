@@ -4,19 +4,20 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openCareer } from '../career.js';
 import { careerView } from '../diary.js';
-import { chapterYears, cupsText, eventText, eventsOf, fromCareer, fromDiary, letters, MOST, readFacts, storyOf, totalsOf, yearsText } from '../story.js';
+import { chapterYears, cupsText, eventText, eventsOf, fromCareer, fromDiary, letters, MOST, readFacts, storyOf, totalsOf, yearsText, praiseOf } from '../story.js';
 import * as art from '../trophyart.js';
 import { careerSave } from './career-fake.mjs';
 import { career as diaryOf, HARTLEY, long } from './diarybook-fake.mjs';
-import { ALMENDRAL, CL, EIGHT, FA, FIRST, LIGA, NORBRIDGE, PREM, many, seasonOf } from './story-fake.mjs';
+import { ALMENDRAL, BARE, CL, EIGHT, FA, FIRST, LIGA, NORBRIDGE, PREM, many, seasonOf } from './story-fake.mjs';
 
 const kinds = (seasons, a = art) => eventsOf(seasons, a).map((list) => list.map((e) => e.kind));
 const at = (year, pos, more = {}) => seasonOf(year, NORBRIDGE, PREM, pos, more);
 
 test('the main events of a career of eight seasons, the most important first', () => {
-  assert.deepEqual(kinds(EIGHT), [['scorer'], ['up', 'scorer'], ['worst', 'scorer'], ['cup', 'final', 'scorer'], ['title', 'goals'], ['haul', 'streak', 'abroad'], ['scorer'], ['final', 'scorer']]);
+  assert.deepEqual(kinds(EIGHT), [['scorer'], ['up', 'scorer'], ['worst', 'sale', 'scorer'], ['cup', 'final', 'win'], ['title', 'signing', 'goals'], ['haul', 'streak', 'abroad'], ['scorer'], ['final', 'scorer']]);
   assert.deepEqual(eventsOf(EIGHT, art)[5].map(eventText), ['3 trophies in one season', '2 league titles in a row', 'First continental trophy']);
   assert.equal(eventText(eventsOf(EIGHT, art)[1][0]), 'Promoted to the English Premier Division');
+  assert.deepEqual([eventText(eventsOf(EIGHT, art)[2][1]), eventText(eventsOf(EIGHT, art)[4][1])], ['Record sale: Paul Renshaw, £12.5m', 'Record signing: Luis Amaro, £19.5m']);
   for (const list of kinds(many(40))) assert.ok(list.length <= MOST);
 });
 
@@ -81,6 +82,12 @@ test('chapters by club, the years between, and what was won in all', () => {
   assert.equal(cupsText(1), '1 cup');
   const back = storyOf('T', [at(2001, 5), seasonOf(2002, ALMENDRAL, LIGA, 5), at(2003, 5)]);
   assert.equal(back.chapters.length, 3, 'a club once more is a new chapter');
+});
+
+test('a career that won nothing has a line on top too, of what is true', () => {
+  assert.equal(praiseOf(storyOf('T', BARE, art)), 'Promoted to the English Premier Division · 9th in the English Premier Division');
+  assert.equal(praiseOf(storyOf('T', [at(2001, 5)], art)), '5th in the English Premier Division');
+  assert.equal(praiseOf(storyOf('T', [at(2001, 5, { lost: [FA] })], art)), '5th in the English Premier Division · Final lost: English FA Cup');
 });
 
 test('the seasons of the diary: its facts, and never a note', () => {

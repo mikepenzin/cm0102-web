@@ -18,7 +18,8 @@ button must be at hand. The PDF and the picture tell the story from its first se
 ## What it shows
 
 A chapter per stay at a club: its name and years. A season is a stop on the line: year, place and league, the trophies as our own
-drawings (`trophyart.js`; the name on hover, focus and tap), its main events, Review. A champion's season is gold and large, one with
+drawings (`trophyart.js`), its main events, Review. A trophy that is the season's only one is drawn on the line, with its name in the words. Of more
+than one, a computer shows each picture with its name; a phone shows the pictures, and a tap says the name. A champion's season is gold and large, one with
 another trophy stands out, one with nothing but its place is small. Years without a finished season are a dashed gap that says so.
 
 ## The main events
@@ -36,6 +37,10 @@ another trophy stands out, one with nothing but its place is small. Years withou
 9. the biggest win of the career, when all its matches were seen
 10. where there is room, the season's top scorer; without a certain one the player of the season, then the biggest signing
 
+The fees are certain in a save whose players of that season are all still there, and then the record signing and sale are told. An older save often lacks some: then
+no season is called the record. A career without any trophy has a line on top in place of the titles (`praiseOf`): a promotion, its best place in the league it
+knows best, a final; two at most.
+
 What is not certain is left out; nothing is guessed, and a player's own note is never read here (`fromDiary` takes no note).
 The facts of a save are read a piece at a time after the places stand (`readFacts`), and kept while the window has that save.
 
@@ -50,10 +55,13 @@ drawing steps; two painters draw it: `storypdf.js` and the canvas in `storyfile.
   fonts is several hundred kB, and it would still need the fonts.
 - **Picture.** One PNG, dark, 1080 pixels wide. A canvas has a limit, and an iPhone's is 16.7 million pixels. So **it is always one picture with
   the whole career, never split or shortened; over 13 million pixels it is drawn smaller** (6 million beside a running game on an
-  iPhone or iPad), and never higher than 16,000.
+  iPhone or iPad), and never higher than 16,000. Under 850 pixels across, the small letters get hard to read on a phone, so before that the quiet seasons
+  give up their second line (the top scorer), which makes the picture shorter (`sheetOf`). Every season stays.
 - **Letters.** Inter Regular and Bold (SIL Open Font License, `web/fonts/LICENSE-Inter.txt`), fetched at the first press only.
 - **Share PDF** and **Share picture** are there only where the browser's own share sheet takes such files. When making the file took too long and the
   browser wants another press, the page says so and the next press shares the file already made.
+- **Whose file.** A file goes out only while the career it was asked for shows, in the same language, for the same account, in an open window. Any
+  change, there and back too, stops the making and forgets a file that waits for its second press. More facts read of the same career are no change.
 
 ## Privacy
 

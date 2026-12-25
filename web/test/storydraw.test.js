@@ -5,11 +5,11 @@ import { test } from 'node:test';
 import { setLanguage } from '../i18n.js';
 import { storyOf } from '../story.js';
 import { layPages, layPicture, PAGE, wrap } from '../storydraw.js';
-import { MOST, LIGHT, scaleOf, TALLEST, WIDTH } from '../storyfile.js';
+import { CLEAR, MOST, LIGHT, makeFile, scaleOf, sheetOf, TALLEST, WIDTH } from '../storyfile.js';
 import { lettersOf, pathOf, readFont, writePdf } from '../storypdf.js';
 import * as art from '../trophyart.js';
 import { readPdf, textsOf } from './pdf-read.mjs';
-import { EIGHT, many } from './story-fake.mjs';
+import { BARE, EIGHT, many } from './story-fake.mjs';
 
 const [regular, bold] = ['Regular', 'Bold'].map((n) => readFont(new Uint8Array(readFileSync(new URL(`../fonts/Inter-${n}.ttf`, import.meta.url)))));
 const kit = { ...lettersOf(regular, bold), art }, story = (list, name = 'Aleksandra Wiśniewska-Kowalczyk') => storyOf(name, list, art);
@@ -87,4 +87,30 @@ test('the picture: always one, with every season, and small enough for an iPhone
     if (n <= 40) assert.equal(full, WIDTH / s.width, 'forty seasons in full size');
   }
   assert.ok(layPicture(story(EIGHT), kit).height < 1300);
+});
+
+test('a very long career’s picture gives up the quiet seasons’ second lines before its letters get small; forty seasons keep them', () => {
+  const lines = (sheet) => texts(sheet.ops).filter((op) => op[3].startsWith('Top scorer')).length, across = (sheet, light) => sheet.width * scaleOf(sheet, light);
+  const forty = story(many(40)), eighty = story(many(80));
+  assert.equal(lines(sheetOf(forty, kit)), lines(layPicture(forty, kit)));
+  assert.ok(across(sheetOf(forty, kit)) >= CLEAR && across(sheetOf(forty, kit, true)) >= 800, String(across(sheetOf(forty, kit, true))));
+  const long = sheetOf(eighty, kit, true), whole = layPicture(eighty, kit);
+  assert.ok(lines(long) < lines(whole) && long.height < whole.height);
+  assert.equal(long.parts.length, whole.parts.length, 'every season is there');
+});
+
+test('a career without a trophy: its cover has a line of its own', () => {
+  for (const sheet of [layPicture(story(BARE), kit), layPages(story(BARE), kit)[0]]) assert.ok(texts(sheet.ops).some((op) => op[3].includes('Promoted to the English') && op[4] === 14));
+});
+
+test('a file nobody waits for is not made', async () => {
+  const stop = new AbortController(), was = [globalThis.fetch, globalThis.FontFace, globalThis.document];
+  globalThis.fetch = async (u) => new Response(readFileSync(new URL(`..${u}`, import.meta.url)));
+  globalThis.FontFace = class { async load() { return this; } };
+  globalThis.document = { fonts: { add() {} }, createElement() { throw new Error('a canvas was made'); } };
+  try {
+    const making = makeFile('picture', story(many(2)), { signal: stop.signal });
+    stop.abort();
+    await assert.rejects(making, { name: 'AbortError' });
+  } finally { [globalThis.fetch, globalThis.FontFace, globalThis.document] = was; }
 });

@@ -8,7 +8,7 @@
 // kit: { measure(text, size, bold): its width, letters(text): as the letters we have can write it, art: trophyart.js or null }.
 import { SITE, SITE_URL } from './sharing.js';
 import { t } from './i18n.js';
-import { chapterYears, countText, cupsText, eventText, gapText, halfText, placeText, seasonsText, titlesText, totalsOf, yearsText } from './story.js';
+import { FILLERS, chapterYears, countText, cupsText, eventText, gapText, halfText, placeText, praiseOf, seasonsText, titlesText, totalsOf, yearsText } from './story.js';
 
 const GOLD = '#e3b341';
 // The paper of the PDF, light to be printed too, and the picture's ground, in the shared pictures' colours. gold: for words.
@@ -16,7 +16,7 @@ const PAPER = { ground: '#fbfaf6', text: '#15201a', soft: '#4d5c53', faint: '#6d
 const NIGHT = { ground: '#0a120e', text: '#ffffff', soft: '#c3d3ca', faint: '#93a89c', gold: GOLD, rail: '#2c4a3a', raised: '#16241c' };
 const MEDAL = '#10271c', DEEP = ['#1f4a35', '#08130d'];
 export const PAGE = { width: 595.28, height: 841.89 };
-export const PICTURE_WIDTH = 450;                    // points; the picture's 1080 pixels (storyfile.js)
+export const PICTURE_WIDTH = 410;                    // points; the picture's 1080 pixels (storyfile.js)
 const LINE = 1.36;
 
 // A text in lines no wider than max; a word that is wider by itself is cut.
@@ -43,7 +43,7 @@ const fit = (kit, text, size, bold, max, least) => { let s = size; while (s > le
 // Where things stand across: the year's right edge, the line, the words. margin: the page's.
 const columns = (width, margin) => ({ left: margin, right: width - margin, year: margin + 52, rail: margin + 78, text: margin + 107, words: width - margin * 2 - 107 });
 
-function seasonPart(kit, c, stop, look) {
+function seasonPart(kit, c, stop, look, slim = false) {
   const { gold, cup, quiet } = { gold: stop.look === 'gold', cup: stop.look === 'cup', quiet: stop.look === 'quiet' };
   const art = kit.art, medal = art && (gold || cup) ? [...stop.won].sort((a, b) => b.league - a.league || art.trophyOf(a).rank - art.trophyOf(b).rank)[0] : null;
   const r = gold ? 18 : cup ? 15 : quiet ? 9.5 : 11, mid = gold ? 23 : cup ? 19 : 15;
@@ -68,8 +68,8 @@ function seasonPart(kit, c, stop, look) {
     }
     y += art ? 19 : tall;
   }
-  for (const e of stop.events) {
-    const main = !['scorer', 'player', 'bought'].includes(e.kind);
+  for (const e of slim && quiet ? [] : stop.events) {
+    const main = !FILLERS.includes(e.kind);
     y += 1;
     if (main) out.push(['dot', c.text + 2, y - 3.3, 1.7, gold || cup ? look.gold : look.faint]);
     say(eventText(e), 9.5, false, main ? look.text : look.faint, main ? c.text + 10 : c.text);
@@ -128,7 +128,7 @@ function cover(kit, story, width, margin, { foot }) {
   say([yearsText(story), seasonsText(all.seasons)].join('  ·  '), 13, true, '#dbe8e0');
   y += 3;
   say([...new Map(story.chapters.map((x) => [x.club.id, x.club.name])).values()].join('  ·  '), 11, false, '#b4c7bc');
-  const words = [all.titles ? titlesText(all.titles) : '', all.cups ? cupsText(all.cups) : ''].filter(Boolean).join('  ·  ');
+  const words = [all.titles ? titlesText(all.titles) : '', all.cups ? cupsText(all.cups) : ''].filter(Boolean).join('  ·  ') || praiseOf(story);
   if (words) { y += 14; say(words, 14, true, GOLD); }
   if (art && all.won.length) {
     // Each trophy once, with how often; more rows where they do not fit in one.
@@ -148,8 +148,8 @@ function cover(kit, story, width, margin, { foot }) {
 }
 
 // The parts of a story, chapter by chapter.
-const partsOf = (kit, c, story, look) => story.chapters.map((chapter, i) => ({ chapter, head: clubPart(kit, c, chapter, look, { first: i === 0 }),
-  stops: chapter.stops.map((s) => (s.gap ? gapPart : seasonPart)(kit, c, s, look)) }));
+const partsOf = (kit, c, story, look, slim) => story.chapters.map((chapter, i) => ({ chapter, head: clubPart(kit, c, chapter, look, { first: i === 0 }),
+  stops: chapter.stops.map((s) => (s.gap ? gapPart : seasonPart)(kit, c, s, look, slim)) }));
 
 // ---- The PDF's pages: [{ width, height, ops, parts }] ----
 // The cover's band over the first page, then the seasons, each whole on one page; a club's name never alone at a page's end, and
@@ -193,10 +193,11 @@ export function layPages(story, kit) {
 }
 
 // ---- The picture: { width, height, ops, parts }, one, however long the career ----
-export function layPicture(story, kit) {
+// slim: the quiet seasons without their second line (storyfile.js sheetOf).
+export function layPicture(story, kit, { slim = false } = {}) {
   const width = PICTURE_WIDTH, margin = 26, c = columns(width, margin), look = NIGHT, ops = [], parts = [], front = cover(kit, story, width, margin, { foot: true });
   let y = front.h;
-  for (const { head, stops } of partsOf(kit, c, story, look)) {
+  for (const { head, stops } of partsOf(kit, c, story, look, slim)) {
     for (const [i, part] of [head, ...stops].entries()) { parts.push({ kind: part.kind, y, h: part.h, key: part.stop?.key ?? null }); part.draw(ops, y, { first: i === 1, last: i === stops.length }); y += part.h; }
   }
   const height = Math.ceil(y + 66), said = wrap(kit, t('Championship Manager 01/02, played in the browser'), 9.5, false, width - 2 * margin - kit.measure(SITE, 17, true) - 16);

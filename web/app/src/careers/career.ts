@@ -112,7 +112,7 @@ type View = 'seasons' | 'timeline' | 'hall';
       <div id="cd-timeline" role="tabpanel" aria-labelledby="cd-tab-timeline">
         @if (timeline().state === 'locked') { <p>{{ t('Your seasons as a timeline with their main events, to save or share as a PDF or a picture.') }}</p><cm-locked feature="career-timeline" /> }
         @else {
-          @defer (on immediate) { <cm-timeline [brief]="true" [name]="c.name" [seasons]="story()" [canReview]="canReview()" (review)="openReview($event)" /> }
+          @defer (on immediate) { <cm-timeline [brief]="true" [whose]="c.id + '|' + c.tip" [name]="c.name" [seasons]="story()" [canReview]="canReview()" (review)="openReview($event)" /> }
           @placeholder { <cm-loading>{{ t('Loading…') }}</cm-loading> }
           @error { <p class="cd-warn" role="alert">{{ t('The timeline did not load. Check your connection and open it again.') }}</p> }
         }

@@ -9,6 +9,13 @@ import { titleText } from './story.js';
 // draws nothing over 16.7 million pixels, and each takes four bytes of its memory. So it is always one picture with all of the
 // career, and over MOST pixels it is drawn smaller, letters and all; beside a running game on a phone LIGHT is the most.
 export const WIDTH = 1080, MOST = 13e6, LIGHT = 6e6, TALLEST = 16000;
+// Under this many pixels across, the small letters are hard to read on a phone. So before a picture gets narrower, the quiet seasons give up their
+// second line (the top scorer), which makes it shorter; what stood out keeps all of its words.
+export const CLEAR = 850;
+export function sheetOf(story, kit, light = false) {
+  const whole = layPicture(story, kit);
+  return whole.width * scaleOf(whole, light) >= CLEAR ? whole : layPicture(story, kit, { slim: true });
+}
 export function scaleOf({ width, height }, light = false) {
   const full = WIDTH / width;
   return Math.min(full, Math.sqrt((light ? LIGHT : MOST) / (width * height)), TALLEST / height);
@@ -53,16 +60,19 @@ const canvasOf = ({ width, height, ops }, scale, art) => {
 
 const nameOf = (story, end) => `${titleText(story).replace(/\u2013/g, '-').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')}.${end}`;
 // kind: 'pdf' or 'picture'. art: trophyart.js, or null. light: see LIGHT. A File.
-/** @param {'pdf' | 'picture'} kind @param {any} story @param {{ art?: any, light?: boolean }} [how] @returns {Promise<File>} */
-export async function makeFile(kind, story, { art = null, light = false } = {}) {
+/** @param {'pdf' | 'picture'} kind @param {any} story @param {{ art?: any, light?: boolean, signal?: AbortSignal }} [how] signal: nobody waits for it any more, so it throws before the next piece of work @returns {Promise<File>} */
+export async function makeFile(kind, story, { art = null, light = false, signal } = {}) {
   const both = await getFonts(), kit = kitOf(both, art);
+  signal?.throwIfAborted();
   if (kind === 'pdf') {
     const [regular, bold] = both, bytes = await writePdf(layPages(story, kit), { regular, bold, drawingOf: art?.drawingOf, title: titleText(story), lang: language() });
+    signal?.throwIfAborted();
     return new File([bytes], nameOf(story, 'pdf'), { type: 'application/pdf' });
   }
-  const sheet = layPicture(story, kit), canvas = canvasOf(sheet, scaleOf(sheet, light), art);
+  const sheet = sheetOf(story, kit, light), canvas = canvasOf(sheet, scaleOf(sheet, light), art);
   try {
     const blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('no picture'))), 'image/png'));
+    signal?.throwIfAborted();
     return new File([blob], nameOf(story, 'png'), { type: 'image/png' });
   } finally { canvas.width = canvas.height = 0; }            // an iPhone keeps a canvas's memory for a while after it is gone
 }
