@@ -108,6 +108,15 @@ int season_gold_cup_direct(int finals, uint32_t *out, int max);
 int season_nat_qual_losers(int gold, int finals, uint32_t *out, int max);
 /* The last match day of the qualifying of those finals (days since 1970), 0 when this game does not play it. */
 long season_nat_qual_last_day(int gold, int finals);
+/* The first day of the draw of that Gold Cup, 0 when this game does not play its qualifying. */
+long season_nat_qual_gold_draw(int finals);
+long season_nat_qual_draw_from(const SeasonChain *c, int start);        /* the same from a chain (season_nat_qual_rules.c) */
+/* F187. A match of an object of this file with this round code (0: a group): *neutral 1 when its phase is played at one ground. The
+ * day before which it has to be over (days since 1970): the first day of the next phase, after the last phase the day of the Gold
+ * Cup's draw. 0: no such object, no chain, a group at home and away, a last tie of Africa or Asia (the finals are months later). */
+long season_nat_qual_match_bound(uint32_t obj, int code, int *neutral);
+/* The same from a chain (season_nat_qual_rules.c); draw: the day that bounds the last phase. */
+long season_nat_qual_bound(const SeasonChain *c, int start, int code, long draw, int *neutral);
 /* 1 when the nation entered that qualifying or left it, so that it does not go straight to the finals. */
 int season_nat_qual_enters(int gold, int finals, uint32_t nation);
 /* The form of the played qualifying for the format-row check, with ">" after it, or "". */

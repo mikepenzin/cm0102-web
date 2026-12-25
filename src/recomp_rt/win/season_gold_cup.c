@@ -383,6 +383,12 @@ static int qualifiers(int year, int real, uint32_t *out, int max)
             at = out[k] ? strstr(groups, english_name(out[k])) : NULL;
         }
     }
+    if (logging() && !rt_unwinding) {           /* tests/seasons/gold_cup_qualifying_run.py reads it (F187) */
+        fprintf(stderr, "recomp: season gold cup %d: %d places from the qualifying:", year, n);
+        for (int k = 0; k < n; k++)
+            if (out[k]) fprintf(stderr, " %.50s;", win_str(out[k] + 4u));
+        fputc('\n', stderr);
+    }
     return rt_unwinding ? 0 : n;
 }
 
@@ -581,16 +587,27 @@ uint32_t season_gold_cup_entrants(uint32_t self)
 }
 
 /* 0.7.4 slice 28c: the draw (+0xb6 day of the year, +0xb8 year offset; the class's 20 March moved with the dates,
- * 0x5e136b and 0x5e137f) comes the day after the last match of the qualifying, when that is later. add_fixture 0x5aa680
- * calls up the squads of a fixture that is less than two weeks away (0x5aab15). */
+ * 0x5e136b and 0x5e137f) comes the day after the last match of the qualifying, when that is later, or 16 days after the last leg of
+ * ties home and away (F187, season_nat_qual_draw_from). add_fixture 0x5aa680 calls up the squads of a fixture that is less than two
+ * weeks away (0x5aab15). */
+static long draw_day(uint32_t self)
+{
+    return season_abs_day(year_of(self) + (int16_t)rd16(g_mem, self + 0xb8u), 1, 1) + (int16_t)rd16(g_mem, self + 0xb6u);
+}
+
+long season_gold_cup_drawn_on(int year, long none)
+{
+    uint32_t obj = season_comps_object(&season_gold_cup_comp);
+    return readable(obj) && year_of(obj) == year ? draw_day(obj) : none;
+}
+
 void season_gold_cup_draw_day(uint32_t self)
 {
     if (!season_gold_cup_of(self)) return;
     int year = year_of(self), y, m, d;
-    long last = season_nat_qual_last_day(1, year), now = season_abs_day(year + (int16_t)rd16(g_mem, self + 0xb8u), 1, 1) +
-                                                        (int16_t)rd16(g_mem, self + 0xb6u);
-    if (!last || last + 1 <= now) return;
-    season_from_abs_day(last + 1, &y, &m, &d);
+    long first = season_nat_qual_gold_draw(year);
+    if (!first || first <= draw_day(self)) return;
+    season_from_abs_day(first, &y, &m, &d);
     wr16(g_mem, self + 0xb6u, (uint16_t)day_of_year(d, m, y));
     wr16(g_mem, self + 0xb8u, (uint16_t)(y - year));
     if (logging()) fprintf(stderr, "recomp: season gold cup %d: the draw is on %d.%d.%d, after the qualifying\n", year, d, m, y);

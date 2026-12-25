@@ -580,6 +580,26 @@ long season_nat_qual_last_day(int gold, int finals)
     return s ? season_chain_abs(&s->day[s->days - 1], start) : 0;
 }
 
+long season_nat_qual_gold_draw(int finals)
+{
+    int start = season_nat_qual_start(1, finals);
+    const SeasonChain *c = in_game(1, finals) ? season_chain(season_nat_qual_file(1), start) : NULL;
+    return c ? season_nat_qual_draw_from(c, start) : 0;
+}
+
+long season_nat_qual_match_bound(uint32_t obj, int code, int *neutral)
+{
+    int comp = which(obj);
+    const SeasonChain *c = comp >= 0 ? playing(obj) : NULL;
+    *neutral = 0;
+    if (!c) return 0;
+    int start = year_of(obj);
+    long draw = season_nat_qual_draw_from(c, start);
+    if (comp == 1) draw = season_gold_cup_drawn_on(finals_of(1, start), draw);       /* a running career has its own day */
+    else if (by_table(comp) && !c->step[c->phases - 1][0].neutral) draw = 0;
+    return season_nat_qual_bound(c, start, code, draw, neutral);
+}
+
 /* ---- The finals of Africa and Asia (slice 29c, C36) ---- */
 
 #define COMPS 0xadadfcu                 /* competition objects by key id ([0xadadfc][key], 0x90fc89) */

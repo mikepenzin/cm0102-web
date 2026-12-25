@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""The qualifying ties of national sides are played on their days, and the Gold Cup has their winners (F187).
+
+Usage:
+    python3 tests/seasons/gold_cup_qualifying_run.py <cm0102_recomp> <game folder> [--years 2013,2015,2019-2025] [--rules on,off]
+        [--more 2] [--database <folder>] [--jobs 2] [--keep <folder>] [--judge]
+
+The Gold Cup qualifying of 2021 and 2023 has two rounds at one ground, four days apart. The original takes two matches at one
+ground on one day for a clash and spreads them over other days. Three ties of the first round met the matches of the Gold Cup there
+and were moved past them, so the second round was played in August 2021, after the Gold Cup, which was made without its winners.
+
+Each run plays to the summer of start year + 1 + more. Rules, for every edition whose ties were made:
+    - every round of ties of the Gold Cup's, Oceania's, Africa's and Asia's qualifying begins at most NEAR days from its day in
+      season_club_chain_rows.c
+    - the last round of a Gold Cup qualifying is over before the draw of that Gold Cup, and the winner of each of its ties is
+      in the field (RECOMP_SEASON_NL_LOG=1 names them; an older program does not, then one side of each tie has to be there)
+With changing rules off a new career has no such qualifying: the run says "none played".
+--judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
+"""
+import concurrent.futures
+import datetime
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+for d in (HERE, os.path.join(HERE, "..", "smoke")):
+    sys.path.insert(0, d)
+import rules_report_check as rrc  # noqa: E402
+
+NEAR = 4            # a FIFA day of the same window
+ROWS = os.path.join(HERE, "..", "..", "src", "recomp_rt", "win", "season_club_chain_rows.c")
+FILES = {"GQ": "new_goldcup_qual", "OQ": "new_ofc_qual", "AQ": "new_acn_qual", "SQ": "new_asian_qual"}
+PHASE = re.compile(r"club chain: (new_(?:goldcup|ofc|acn|asian)_qual) (\d+) phase (\d+): \d+ ties of \d legs \(.*?\) (\d+)\.(\d+)\.(\d+): (.*)$", re.M)
+DRAW = re.compile(r"season gold cup (\d+): the draw is on (\d+)\.(\d+)\.(\d+), after the qualifying")
+PLACES = re.compile(r"season gold cup (\d+): \d+ places from the qualifying:(.*)$", re.M)
+FIELD = re.compile(r"season gold cup (\d+): \d+ teams: (.*)$", re.M)
+
+
+def planned():
+    """The first day of each phase: {(file, year, phase): date}."""
+    with open(ROWS, encoding="utf-8") as f:
+        text = re.sub(r'"\s*\n\s*"', "", f.read())
+    out = {}
+    for name, year, spec in re.findall(r'\{(GQ|OQ|AQ|SQ), (\d+), "([^"]*)"', text):
+        for n, phase in enumerate(spec.split("|")):
+            day, month, later = re.search(r"@(\d+)\.(\d+)(\+*)", phase).groups()
+            out[FILES[name], int(year), n] = datetime.date(int(year) + len(later), int(month), int(day))
+    return out
+
+
+def judge(log, plan):
+    """The faults, and the rounds looked at."""
+    bad, seen, last = [], [], {}
+    fields = {int(y): [t[2:].strip() for t in teams.split(";") if t.strip()] for y, teams in FIELD.findall(log)}
+    places = {int(y): [t.strip() for t in teams.split(";") if t.strip()] for y, teams in PLACES.findall(log)}
+    draws = {int(y): datetime.date(int(a), int(m), int(d)) for y, d, m, a in DRAW.findall(log)}
+    for file, year, phase, d, m, y, ties in PHASE.findall(log):
+        on, want = datetime.date(int(y), int(m), int(d)), plan.get((file, int(year), int(phase)))
+        seen.append(f"{file[4:]} {year} round {int(phase) + 1}: {on}")
+        if want and abs((on - want).days) > NEAR:
+            bad.append(f"{file} {year}, round {int(phase) + 1}: played on {on}, its day is {want}")
+        if file == FILES["GQ"]:
+            last[int(year)] = (int(phase), on, ties)
+    phases = {(f, y): max(p for g, z, p in plan if (g, z) == (f, y)) for f, y, _ in plan}
+    for year, (phase, on, ties) in last.items():
+        finals = year if year % 2 else year + 1
+        if phase != phases.get((FILES["GQ"], year)) or finals not in fields:
+            if finals in fields:
+                bad.append(f"Gold Cup {finals}: its field was made before the last round of the qualifying")
+            continue
+        if finals in draws and on >= draws[finals]:
+            bad.append(f"Gold Cup {finals}: drawn on {draws[finals]}, the last qualifying round is on {on}")
+        ties = ties.split(", ")
+        for tie in ties:
+            if not any(s in fields[finals] for s in tie.strip().split(" v ")):
+                bad.append(f"Gold Cup {finals}: of {tie.strip()} no side is in the field")
+        if finals in places:                    # a winner with a place of its own leaves it to a loser: count the names
+            if len(places[finals]) < len(ties):
+                bad.append(f"Gold Cup {finals}: {len(places[finals])} places from the qualifying, {len(ties)} ties")
+            bad += [f"Gold Cup {finals}: {t} qualified and is not in the field" for t in places[finals] if t not in fields[finals]]
+    return bad, seen
+
+
+def main(argv):
+    def arg(name, default):
+        return argv[argv.index(name) + 1] if name in argv else default
+    if len(argv) < 3 or argv[1].startswith("--"):
+        print(__doc__)
+        return 2
+    program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
+    keep = os.path.abspath(arg("--keep", "") or tempfile.mkdtemp(prefix="gold-cup-qualifying-"))
+    years = []
+    for part in arg("--years", "2013,2015,2019-2025").split(","):
+        first, _, last = part.partition("-")
+        years += range(int(first), int(last or first) + 1)
+    runs, plan, more = [(y, r) for y in years for r in arg("--rules", "on,off").split(",")], planned(), int(arg("--more", "2"))
+
+    def one(run):
+        year, rules = run
+        work = os.path.join(keep, f"{year}-{rules}")
+        shutil.rmtree(work, ignore_errors=True)
+        return rrc.run(program, game, year + 1 + more, year if year != 2001 else None, arg("--database", None), ["England"], [], work, 4 * 3600,
+                       {"changing_rules": rules}, {"RECOMP_SEASON_NL_LOG": "1"}, stop_on_box=True)[0]
+    codes = {}
+    if "--judge" not in argv:
+        with concurrent.futures.ThreadPoolExecutor(int(arg("--jobs", "2"))) as pool:
+            codes = dict(zip(runs, pool.map(one, runs)))
+    failed = 0
+    for year, rules in runs:
+        path = os.path.join(keep, f"{year}-{rules}", "stderr.txt")
+        if not os.path.exists(path):
+            bad, seen = ["not run"], []
+        else:
+            with open(path, encoding="latin-1") as f:
+                bad, seen = judge(f.read(), plan)
+            if codes.get((year, rules)):
+                bad.append(f"the game ended with code {codes[year, rules]}")
+        failed += bool(bad)
+        print(f"{'FAIL' if bad else 'ok  '}  {year}, changing rules {rules}: {'; '.join(seen) or 'none played'}")
+        for b in bad:
+            print("      " + b)
+    print(f"gold cup qualifying: {f'{failed} of {len(runs)} runs failed' if failed else 'all ok'} {keep}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
