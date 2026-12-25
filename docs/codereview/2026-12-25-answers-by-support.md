@@ -34,6 +34,8 @@
 
 ### Fix agent answer
 
+Fixed (ae666d32), as the orchestrator decided. `supportTextRule`: at most 1000 characters; a link only as `https://cm0102.app` with nothing before or after the host but a plain path; no other web address (also `evil。com`, wide letters, `xn--`, an IPv4), no email address but support@cm0102.app, no phone number, no invisible characters. The refusal names the rule and nothing is saved, for Help and email alike. 20 answers written or changed a day over both servers, counted before the save. Not stopped: an address in disguise ("evil [.] com"), which is no link either; and one player's words told to another: the README says that this is the session's duty. Whether the owner sees each text first: the orchestrator says that the owner decided no for errors that are certainly fixed, and that other texts are shown to them.
+
 ## C369: an answer the admin took back can come again from the support token
 
 **Where:** web/stats.mjs `supportReport` and `setAnswer` with `own`; the README: "one the admin took back stays away".
@@ -53,6 +55,8 @@
 
 ### Fix agent answer
 
+Fixed (ae666d32), both cases. An admin's taking away is noted before the answer goes, whoever wrote it. `setAnswer` with `must` misses the answer that `supportReport` saw, and `supportAnswer` looks at the note again after the save, for a report where the token had none yet. The test runs both cases 40 times with uneven delays. For an answer taken back on the live version: the owner's steps say to use the preview's Admin.
+
 ## C370: a second email for one report, after the admin emailed the token's answer
 
 **Where:** web/answermail.mjs `send`: after an admin's email `supportNote` writes the report down without `mailed`.
@@ -69,6 +73,8 @@
 
 ### Fix agent answer
 
+Fixed (ae666d32): an answer that has `emailed`, the token's or an admin's, gets `sent` (the same text) or `already`, and no second email.
+
 ## C371: a text of control characters alone takes the answer away, or gives a 500
 
 **Where:** web/answermail.mjs `bySupport`: `text.trim()` is asked before `setAnswer` takes the control characters out.
@@ -84,6 +90,10 @@
 **Fix:** after `setAnswer`, no `r.answer` is an error; or clean the text first and test that.
 
 ### Fix agent answer
+
+Fixed (ae666d32): the text is cleaned first (`cleanAnswer`, the same as in `setAnswer`), and an empty one is a 400.
+
+Of the small points: the address goes out of the log before the cut and in any case of its letters, and a 5xx of the mail service counts as "may have gone". The mailbox behind support@cm0102.app is asked of the owner by the orchestrator before emails are on.
 
 ## Small points (no answer needed)
 
