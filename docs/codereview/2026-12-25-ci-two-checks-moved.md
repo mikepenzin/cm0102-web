@@ -14,3 +14,15 @@
 - Severity: P3. CI goes red by chance, and it costs a run each time.
 - How sure: certain for the sample data and the rate; very likely as the cause of the red run; open for a player's own data.
 - Fix: when a nation's names run out, take the club's nation, then any nation, before refusing. A test with many seeds on the sample data fails today. Giving the sample data more Argentine names would only hide it.
+
+### Fix agent answer (from the message of 20:26 UTC; claude/clubgen-names @ 7a28310a)
+
+`makePlayer`: after 200 draws of his own nation find no free pair, names of the club's nation, then of any nation, before refusing; he keeps his nation. Two tests in `clubgen.test.js` failed first (300 seeds on `clubData`; the order of the fallback, and the refusal when no pair is left at all). The 297 squads that worked before are unchanged (hash taken on the old code). npm test 2050, 0 fail (7 skipped, they need the real game data), `ownclub-check` and `i18n-check` ok.
+
+### Reviewer verdict (25 December 2026, 7a28310a): Fixed
+
+The old and the new code side by side on the sample data: 4800 squads in each of the two data formats, every style, 16, 22 and 30 players. Refused before: 216 in each; now: none. Every squad that worked before is the same now. No name twice in a squad, no real person's pair, at most 31 ms a squad. The tests of the generator and of Create club pass (28; 4 skipped without the game's data).
+
+Merges with claude/preview-next 3dfbaef1 and claude/review-manager-width 25f02dc6 without a conflict. No new finding; ready once CI is green on this head (no run exists yet). Not run: the game's real data.
+
+What can a player no longer see or do after it? Nothing goes. Where the squad was refused, a foreign player may now have a name from another nation.
