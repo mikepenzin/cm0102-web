@@ -77,8 +77,11 @@ export function cabinet(kit, won, { small = false, columns = 2, room = ROOM, she
     const icon = [0, 190, 170, 150, 124][across];
     for (let i = 0; i < won.length; i += across) {
       const row = won.slice(i, i + across), names = row.map((x) => wrap(kit, x.name, 30, true, wide - 24)), left = (ROOM - row.length * wide) / 2;
+      // In the middle by what is drawn: a name can be wider than its trophy, or narrower.
+      const spans = row.map((x, k) => { const n = kit.measure(x.count, 48, true), half = Math.max((icon + (n ? 14 + n : 0)) / 2, ...names[k].map((l) => kit.measure(l, 30, true) / 2)), at = left + (k + 0.5) * wide; return { n, at, half }; });
+      const aside = ROOM / 2 - (spans[0].at - spans[0].half + spans.at(-1).at + spans.at(-1).half) / 2;
       row.forEach((x, k) => {
-        const n = kit.measure(x.count, 48, true), at = left + (k + 0.5) * wide, from = at - (icon + (n ? 14 + n : 0)) / 2;
+        const n = spans[k].n, at = spans[k].at + aside, from = at - (icon + (n ? 14 + n : 0)) / 2;
         b.ops.push(['trophy', art.trophyOf(x, x.league), from, b.h, icon], ['text', from + icon + 14, b.h + icon / 2 + 17, x.count, 48, true, GOLD]);
         names[k].forEach((l, j) => b.ops.push(middle(kit, at, b.h + icon + 26 + j * 35, l, 30, true, WHITE)));
       });

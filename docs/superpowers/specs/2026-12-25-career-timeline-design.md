@@ -66,9 +66,9 @@ Made in the browser at the press; nothing goes to our server and there is no lin
   with its year, place and league, its cups as pictures only; three or four of the best of the career (`highlightsOf`: a run of titles once, with its
   years). What a season's own line had besides (top scorer, signings, finals) is in the PDF only.
 - **A long career in the picture.** The first of these that fits with every season: one column with the league in each line; one column under a line
-  with the league; two columns; two columns under a smaller cabinet. Else two columns with the seasons that won most, one of each club before a
+  with the league; two columns; two columns under a smaller cabinet, with a highlight less if need be. Else that, with the seasons that won most, one of each club before a
   second of any while there is room, the last season always, and the line "and N more seasons: in the PDF". Ten seasons with seven trophies each
-  fit in one column, twenty in two.
+  fit in one column, about thirty at one club in two. A season in two halves (Argentina) is one season in every count; in two columns its rows say 1/2 and 2/2.
 - **Letters.** Inter Regular and Bold (SIL Open Font License, `web/fonts/LICENSE-Inter.txt`), fetched at the first press only.
 - **Share PDF** and **Share picture** are there only where the browser's own share sheet takes such files. When making the file took too long and the
   browser wants another press, the page says so and the next press shares the file already made.

@@ -20,9 +20,11 @@ const FORMS = [{ columns: 1, words: true }, { columns: 1, words: false }, { colu
 const YEAR = 142, CHIP = 56;
 const cupsOf = (s) => s.won.filter((x) => !x.league);
 // The words of a season's line: in full with its league, or short under a line that names the league.
-const wordsOf = (s, full) => [s.champion ? [t('Champions'), full ? s.comp.name : ''].filter(Boolean).join(' · ') : full ? placeText(s) : '', halfText(s)].filter(Boolean).join(' · ');
-const iconsOf = (kit, s, wide, size) => { const n = cupsOf(s).length; return !n ? 0 : !kit.art ? kit.measure(cupsText(n), 28, true) : Math.min(size * n, wide - YEAR - CHIP - 24); };
-const fits = (kit, s, wide, form, size) => kit.measure(wordsOf(s, form.words), 30, true) <= wide - YEAR - CHIP - 24 - (iconsOf(kit, s, wide, size) || -12) - 12;
+// Half a season says its month, in two columns 1/2 or 2/2: there is no room for the month, and the two halves must not look the same.
+const halfOf = (s, form) => (!s.half ? '' : form.columns === 2 ? `${s.half}/2` : halfText(s));
+const wordsOf = (s, form) => [s.champion ? [t('Champions'), form.words ? s.comp.name : ''].filter(Boolean).join(' · ') : form.words ? placeText(s) : '', halfOf(s, form)].filter(Boolean).join(' · ');
+const iconsOf = (kit, s, wide, size) => { const n = cupsOf(s).length; return !n ? 0 : !kit.art ? kit.measure(cupsText(n), 28, true) : Math.min(size * n, wide - YEAR - CHIP - 24 - (s.half ? 56 : 0)); };
+const fits = (kit, s, wide, form, size) => kit.measure(wordsOf(s, form), 30, true) <= wide - YEAR - CHIP - 24 - (iconsOf(kit, s, wide, size) || -12) - 12;
 
 function seasonRow(kit, s, wide, form, { size, named }) {
   const { art } = kit, h = form.columns === 1 ? 68 : 64, mid = h / 2, ops = [], cups = cupsOf(s), league = s.won.find((x) => x.league), at = YEAR + CHIP / 2, x = YEAR + CHIP + 18;
@@ -31,8 +33,8 @@ function seasonRow(kit, s, wide, form, { size, named }) {
   ops.push(['text', 0, mid + year * 0.36, s.called, year, true, s.champion ? GOLD : cups.length ? WHITE : SOFT]);
   if (s.champion && league && art) ops.push(['dot', at, mid, CHIP / 2, MEDAL], ['ring', at, mid, CHIP / 2 - 1.5, 3, GOLD], ['trophy', art.trophyOf(league, true), at - 18, mid - 18, 36]);
   else ops.push(['dot', at, mid, CHIP / 2 - 2, s.champion ? GOLD : RAISED], ['ring', at, mid, CHIP / 2 - 3, 2, s.champion ? GOLD : '#4f7360'], middle(kit, at, mid, s.pos ? countText(s.pos) : '–', 30, true, s.champion ? '#1a1300' : WHITE));
-  const words = wordsOf(s, form.words);
-  if (words && named) ops.push(['text', x, mid + 11, words, 30, true, s.champion ? GOLD : cups.length ? WHITE : SOFT]);
+  const words = named ? wordsOf(s, form) : halfOf(s, form);
+  if (words) ops.push(['text', x, mid + 11, words, 30, true, s.champion ? GOLD : cups.length ? WHITE : SOFT]);
   const room = iconsOf(kit, s, wide, size);
   if (room && !art) ops.push(['text', wide - room, mid + 10, cupsText(cups.length), 28, true, GOLD]);
   else if (room) { const by = room / cups.length; [...cups].sort((a, b) => art.trophyOf(a).rank - art.trophyOf(b).rank).forEach((c, i) => ops.push(['trophy', art.trophyOf(c), wide - room + i * by + by * 0.07, mid - by * 0.43, by * 0.86])); }
@@ -49,30 +51,34 @@ function clubHead(kit, chapter, wide, again = false) {
 }
 function leagueLine(kit, name, wide) { const b = block(); b.h = 8; say(kit, b, name, 28, false, FAINT, { max: wide }); return { kind: 'league', h: b.h + 2, ops: b.ops }; }
 
-// The seasons of `keep` in one form: { h, ops, parts }.
-function list(kit, story, form, keep) {
-  const two = form.columns === 2, wide = two ? (ROOM - 48) / 2 : ROOM, size = two ? 50 : 62;
-  const chapters = story.chapters.map((c, i) => ({ ...c, key: `club-${i}`, stops: c.stops.filter((s) => keep.has(s)) })).filter((c) => c.stops.length), all = chapters.flatMap((c) => c.stops.map((s) => ({ c, s })));
-  const named = form.words || all.every(({ s }) => fits(kit, s, wide, form, size));
-  if (form.words && !all.every(({ s }) => fits(kit, s, wide, form, size))) return null;
+// The seasons in one form: null where their words do not fit, else (keep) => { h, ops, parts } with those of `keep`. Many choices of them are tried
+// for a long career, so what stands in a column is made once and only its heights are added up while the second column's start is looked for.
+function lister(kit, story, form) {
+  const two = form.columns === 2, wide = two ? (ROOM - 48) / 2 : ROOM, size = two ? 50 : 62, made = new Map();
+  const once = (key, make) => { if (!made.has(key)) made.set(key, make()); return made.get(key); };
+  const whole = story.chapters.map((c, i) => ({ ...c, key: `club-${i}`, stops: c.stops.filter((s) => !s.gap) })), short = new Set(whole.flatMap((c) => c.stops).filter((s) => !fits(kit, s, wide, form, size)));
+  return form.words && short.size ? null : (keep) => list(kit, form, whole.map((c) => ({ ...c, stops: c.stops.filter((s) => keep.has(s)) })).filter((c) => c.stops.length), { two, wide, size, once, short });
+}
+function list(kit, form, chapters, { two, wide, size, once, short }) {
+  const all = chapters.flatMap((c) => c.stops.map((s) => ({ c, s }))), named = !all.some(({ s }) => short.has(s));
   // One club has its name over both columns.
   const alone = two && chapters.length === 1;
-  const column = (from, to) => {
-    const parts = [];
-    let club = null, league = null;
-    for (let i = from; i < to; i++) {
-      const { c, s } = all[i];
-      if (c !== club) { if (!alone) parts.push({ ...clubHead(kit, c, wide, i > 0 && all[i - 1].c === c), gap: parts.length ? 20 : 0 }); club = c; league = null; }
-      if (!form.words && s.comp.id !== league) { parts.push(leagueLine(kit, s.comp.name, wide)); league = s.comp.id; }
-      parts.push(seasonRow(kit, s, wide, form, { size, named }));
-    }
-    return { parts, h: parts.reduce((n, p) => n + p.h + (p.gap ?? 0), 0) };
+  // What stands over season i: its club and its league, where they are not the ones of the season before it in the same column.
+  const over = (i, first) => {
+    const { c, s } = all[i], last = first ? null : all[i - 1], parts = [];
+    if (last?.c !== c && !alone) { const again = i > 0 && all[i - 1].c === c; parts.push({ ...once(`${c.key}|${again}`, () => clubHead(kit, c, wide, again)), gap: first ? 0 : 20 }); }
+    if (!form.words && (last?.c !== c || last.s.comp.id !== s.comp.id)) parts.push(once(`league|${s.comp.id}|${s.comp.name}`, () => leagueLine(kit, s.comp.name, wide)));
+    return parts;
   };
-  let columns = [column(0, all.length)];
+  const high = (parts) => parts.reduce((n, p) => n + p.h + (p.gap ?? 0), 0), line = form.columns === 1 ? 68 : 64;
+  let cut = all.length;
   if (two) {
-    const high = (cs) => Math.max(...cs.map((c) => c.h));
-    for (let i = 1; i <= all.length; i++) { const cs = [column(0, i), column(i, all.length)]; if (high(cs) < high(columns) || i === 1) columns = cs; }
+    const after = [], starts = all.map((_, i) => high(over(i, true)) + line), goes = all.map((_, i) => (i ? high(over(i, false)) + line : 0));
+    for (let i = all.length - 1, rest = 0; i >= 0; i--) { after[i] = starts[i] + rest; rest += goes[i]; }
+    for (let i = 1, before = starts[0], least = Infinity; i <= all.length; i++) { const h = Math.max(before, after[i] ?? 0); if (h < least) { least = h; cut = i; } before += goes[i] ?? 0; }
   }
+  const column = (from, to) => ({ parts: all.slice(from, to).flatMap(({ s }, k) => [...over(from + k, !k), once(`${s.key}|${named}`, () => seasonRow(kit, s, wide, form, { size, named }))]) });
+  const columns = two ? [column(0, cut), column(cut, all.length)] : [column(0, all.length)];
   const out = block(), parts = [];
   if (alone) { const h = clubHead(kit, chapters[0], ROOM); out.ops.push(...h.ops); parts.push({ kind: 'club', x: 0, y: 0, w: ROOM, h: h.h }); out.h = h.h; }
   const top = out.h;
@@ -94,39 +100,39 @@ function foot(kit) {
 }
 
 // Which seasons stay when not all can: a club's best one before another's second, then by what was won, then by the place; the last one always.
+// A season in two halves is one, as in totalsOf: [[its stops], …].
 function byWeight(story) {
-  const worth = (s) => s.won.length * 100 + (s.champion ? 150 : 0) + s.events.filter((e) => ['up', 'final'].includes(e.kind)).length * 20 - (s.pos || 30);
-  const lists = story.chapters.map((c) => c.stops.filter((s) => !s.gap).sort((a, b) => worth(b) - worth(a))), last = story.stops.filter((s) => !s.gap).at(-1);
-  const firsts = lists.flatMap((l) => l.slice(0, 1)).sort((a, b) => worth(b) - worth(a)), rest = lists.flatMap((l) => l.slice(1)).sort((a, b) => worth(b) - worth(a));
+  const worth = (of) => Math.max(...of.map((s) => s.won.length * 100 + (s.champion ? 150 : 0) + s.events.filter((e) => ['up', 'final'].includes(e.kind)).length * 20 - (s.pos || 30)));
+  const lists = story.chapters.map((c) => {
+    const of = [];
+    for (const s of c.stops) if (!s.gap) { const first = of.at(-1)?.[0]; if (s.half === 2 && first?.half === 1 && first.year === s.year && first.comp.id === s.comp.id) of.at(-1).push(s); else of.push([s]); }
+    return of;
+  }), last = lists.at(-1)?.at(-1), sorted = lists.map((l) => [...l].sort((a, b) => worth(b) - worth(a)));
+  const firsts = sorted.flatMap((l) => l.slice(0, 1)).sort((a, b) => worth(b) - worth(a)), rest = sorted.flatMap((l) => l.slice(1)).sort((a, b) => worth(b) - worth(a));
   return [...new Set([last, ...firsts, ...rest])];
 }
 
 // { width, height, ops, parts: [{ kind, key, x, y, w, h }], left: the seasons that are not in it }.
 /** @param {any} story @param {any} kit */
 export function layPicture(story, kit) {
-  const all = totalsOf(story, kit.art), top = head(kit, story, all), won = wonOf(story, kit.art), end = foot(kit), seasons = story.stops.filter((s) => !s.gap), GAP = 34;
+  const all = totalsOf(story, kit.art), top = head(kit, story, all), won = wonOf(story, kit.art), end = foot(kit), seasons = new Set(story.stops.filter((s) => !s.gap)), GAP = 34;
   let shelf = cabinet(kit, won);
   const around = (bests) => M + top.h + (shelf.h ? GAP + shelf.h + 32 : 0) + GAP + (bests.h ? GAP + bests.h : 0) + 24 + end.h + 36;
-  const four = best(kit, story, 4);
-  let bests = four, left = 0;
-  const every = FORMS.map((f) => list(kit, story, f, new Set(seasons))).filter(Boolean);
-  let rows = every.find((r) => around(four) + r.h <= TALLEST) ?? null;
-  // A smaller cabinet, where every season is in it then.
-  if (!rows && every.length) {
-    const large = shelf, last = every.at(-1);
+  const forms = FORMS.map((f) => lister(kit, story, f)), every = forms.map((of) => of?.(seasons)).filter(Boolean), last = every.at(-1);
+  let bests = best(kit, story, 4), left = 0, rows = every.find((r) => around(bests) + r.h <= TALLEST) ?? null;
+  if (!rows) {
+    // A smaller cabinet, then a highlight less, before a season is left out.
     shelf = cabinet(kit, won, { small: true });
-    if (around(four) + last.h <= TALLEST) rows = last; else shelf = large;
+    if (around(bests) + last.h > TALLEST) bests = best(kit, story, 3);
+    if (around(bests) + last.h <= TALLEST) rows = last;
   }
   if (!rows) {
-    bests = best(kit, story, 3);
-    const order = byWeight(story), line = block();
+    const order = byWeight(story), line = block(), room = TALLEST - around(bests) - 48;
     // From the most there can be room for: two columns of nothing but seasons.
-    for (let n = Math.min(seasons.length, 2 * Math.floor((TALLEST - around(bests)) / 64)); !rows && n > 0; n--) {
-      const got = list(kit, story, FORMS[2], new Set(order.slice(0, n)));
-      left = seasons.length - n;
-      if (around(bests) + got.h + (left ? 48 : 0) <= TALLEST || n === 1) rows = got;
-    }
-    if (left) { line.h = rows.h + 12; say(kit, line, tn(left, { one: 'and {n} more season: in the PDF', other: 'and {n} more seasons: in the PDF' }), 30, false, SOFT); rows = { ...rows, h: rows.h + 48, ops: [...rows.ops, ...line.ops] }; }
+    for (let n = Math.min(order.length - 1, Math.max(1, 2 * Math.floor(room / 64))); !rows; n--) { const got = forms[2](new Set(order.slice(0, n).flat())); if (got.h <= room || n === 1) { rows = got; left = order.length - n; } }
+    line.h = rows.h + 12;
+    say(kit, line, tn(left, { one: 'and {n} more season: in the PDF', other: 'and {n} more seasons: in the PDF' }), 30, false, SOFT);
+    rows = { ...rows, h: rows.h + 48, ops: [...rows.ops, ...line.ops] };
   }
   const ops = [], parts = [];
   let y = M;

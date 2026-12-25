@@ -240,12 +240,12 @@ export function praiseOf(story) {
 // The best of the whole career, for the picture's foot (storypicture.js), the most important first: [{ kind, years, text }]. Of titles one after
 // another the longest run, once, with its years; of the others the best one of its kind. More than a picture shows.
 export function highlightsOf(story, art = null) {
-  const seasons = story.stops.filter((s) => !s.gap), all = eventsOf(seasons, art, Infinity).flat(), out = [], first = (kind) => all.find((e) => e.kind === kind);
+  const seasons = story.stops.filter((s) => !s.gap), all = eventsOf(seasons, art, Infinity).flat(), out = [], first = (kind) => all.find((e) => e.kind === kind), rank = (e) => (art ? art.trophyOf(e.comp).rank : 0);
   const top = (kind) => all.filter((e) => e.kind === kind).sort((a, b) => b.n - a.n)[0], add = (e, years = e?.season.called) => { if (e) out.push({ kind: e.kind, years, text: eventText(e) }); };
   const run = top('streak');
-  if (run) { const at = seasons.indexOf(run.season), won = seasons.slice(0, at + 1).filter((s) => s.champion && s.comp.id === run.season.comp.id).slice(-run.n); add(run, `${won[0].called} – ${run.season.called}`); }
+  if (run) { const at = seasons.indexOf(run.season), won = seasons.slice(0, at + 1).filter((s) => s.champion && s.comp.id === run.season.comp.id).slice(-run.n); add(run, won[0].called === run.season.called ? run.season.called : `${won[0].called} – ${run.season.called}`); }
   add(top('haul'));
-  for (const kind of [...(run ? [] : ['title']), 'abroad', 'goals', 'signing', 'win', 'up', 'sale', 'final', 'best']) add(first(kind));
+  for (const kind of [...(run ? [] : ['title']), 'abroad', 'goals', 'signing', 'win', 'up', 'sale', 'final', 'best']) add(kind === 'final' ? all.filter((e) => e.kind === kind).sort((a, b) => rank(a) - rank(b))[0] : first(kind));
   // The first of each of three sorts before the second of one: what was won, the players, the rest.
   const sort = { streak: 0, haul: 0, title: 0, abroad: 0, goals: 1, signing: 1, win: 2, up: 2, sale: 1, final: 2, best: 2 }, seen = [0, 0, 0];
   return out.map((x) => ({ x, turn: seen[sort[x.kind]]++ })).sort((a, b) => a.turn - b.turn).map(({ x }) => x);

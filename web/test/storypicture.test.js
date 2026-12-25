@@ -33,7 +33,7 @@ function faults(p, seasons) {
     for (const b of boxes.slice(i + 1)) if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) out.push(`on one another: ${a[4]} | ${b[4]}`);
   }
   const keys = kinds(p, 'season').map((x) => x.key), real = seasons.map((s) => s.key);
-  if (new Set(keys).size !== keys.length || keys.length + p.left !== real.length) out.push(`${keys.length} seasons and ${p.left} left of ${real.length}`);
+  if (new Set(keys).size !== keys.length || keys.length + p.left * (seasons.some((s) => s.half) ? 2 : 1) !== real.length) out.push(`${keys.length} seasons and ${p.left} left of ${real.length}`);
   if (keys.join() !== real.filter((k) => keys.includes(k)).join()) out.push('not in their order');
   return out;
 }
@@ -45,6 +45,24 @@ test('never taller than twice its width, no letter under 28, nothing on anything
       for (const [what, list] of CAREERS) for (const name of [...(code === 'en' ? ['Bo Ek'] : []), 'Bartholomew Maximilian Fitzgerald-Wiśniewska-Kowalczyk-Żółtowski']) assert.deepEqual(faults(layPicture(story(list, name), kit), list), [], `${code}, ${what}`);
     }
   } finally { await setLanguage('en', { keep: false }); }
+});
+
+// n years in a league with two tables a season, half of them won.
+const argentina = (n) => one(n).flatMap((s, i) => [1, 2].map((half) => ({ ...s, half, key: `${s.key}|${half}`, pos: half === 2 && i % 2 ? 1 : 3 + half, champion: half === 2 && i % 2 === 1, won: half === 2 && i % 2 ? [{ ...s.comp, league: true }] : [], endYear: s.year + half - 1 })));
+test('seasons in two halves: one season in every count, both halves there, and each says which it is', () => {
+  for (const n of [4, 8, 20, 30]) {
+    const list = argentina(n), p = layPicture(story(list), kit), keys = new Set(kinds(p, 'season').map((x) => x.key));
+    assert.deepEqual(faults(p, list), [], `${n} years`);
+    assert.ok(said(p).includes(`${n} seasons`) && keys.size / 2 + p.left === n, `${n} years: ${keys.size} rows, ${p.left} more`);
+    for (const s of list) assert.equal(keys.has(s.key), keys.has(`${s.key.slice(0, -1)}${3 - s.half}`), 'both halves or none');
+    if (n >= 20) for (const half of [1, 2]) assert.equal(texts(p).filter((op) => op[3].endsWith(`${half}/2`)).length, keys.size / 2);
+  }
+});
+
+test('a very long career is laid out at once: 60 rows, two a season', () => {
+  const long = story(argentina(30)), t0 = performance.now();
+  layPicture(long, kit);
+  assert.ok(performance.now() - t0 < 400, `${performance.now() - t0} ms`);
 });
 
 test('without the trophies’ drawings, with half seasons and with cups that are not known it holds too', () => {
@@ -64,7 +82,7 @@ test('the years, and a club’s own name and years, are whole; a season not show
     if (p.left) assert.ok(said(p).includes(`and ${p.left} more season`), what);
     assert.ok(shown.has(list.at(-1).key), `${what}: the last season`);
   }
-  for (const list of [one(20), many(20), TEN, EIGHT]) assert.equal(layPicture(story(list), kit).left, 0);
+  for (const list of [one(20), one(30), many(20), many(21), TEN, EIGHT]) assert.equal(layPicture(story(list, 'Bo Ek'), kit).left, 0, `${list.length} seasons`);
 });
 
 test('a full cabinet every season: each trophy named once with how often, the run of titles once, cups as pictures', () => {
