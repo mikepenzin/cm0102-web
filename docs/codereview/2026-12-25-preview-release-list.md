@@ -2,7 +2,7 @@
 
 25 December 2026 (UTC), by the second reviewer. One commit on origin/main 1bec2f7a: the preview's Admin, Early access, lists each feature as it stands on the main site. (claude/release-days before it: 2026-12-24-release-days.md.)
 
-**Verdict: the code is right; one sentence to put right first, C366 (low).** No CI had run on this head at 14:25 UTC: green before the merge.
+**Verdict: the code is right; one sentence to put right first, C366 (low).** No CI had run on this head at 14:18 UTC: green before the merge.
 
 **Read:** the whole diff; early.mjs and the preview's branches in it whole; where the server uses `plan()` (only `/api/admin/early`, server.mjs).
 
