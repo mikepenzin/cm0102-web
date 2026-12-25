@@ -14,6 +14,7 @@ import type { Added, Look, Month, Step, Why } from './types';
     <div class="body">
     @if (locked()) { <cm-locked [feature]="key" /> } @else if (!part.fits) {
       <p id="leagues-browser">{{ t('For now this works in Chrome and Edge on a computer.') }}</p>
+      <p id="leagues-back">@if (account.me()?.user?.cloud) { {{ t('Cloud Saves are on: open the game on a computer and add the leagues there. The new save comes to this device the next time the game starts here.') }} } @else { {{ t('Download the save in Saved games, upload it on the computer and add the leagues there. The new save comes back the same way.') }} }</p>
     } @else if (part.playing()) {
       <p id="leagues-playing">{{ t('A game is running, and this work needs the memory it holds. Save it in the game, load this page again, and come back here before you load a save. The work starts from the save as you last saved it.') }}</p>
     } @else if (!saves.length) { <p>{{ t('No saved games yet.') }}</p> } @else {
@@ -94,7 +95,7 @@ import type { Added, Look, Month, Step, Why } from './types';
 export class Leagues {
   protected readonly t = t;
   protected readonly key = 'add-leagues';
-  private readonly account = inject(Account);
+  protected readonly account = inject(Account);
   private readonly page = inject(PAGE);
   protected readonly part = this.page.leagues;
   protected readonly locked = computed(() => this.account.access(this.key).state === 'locked');

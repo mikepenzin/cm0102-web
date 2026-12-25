@@ -2677,7 +2677,8 @@ and gets a **new** save beside it, "<name> more leagues.sav"; the save picked is
 - **The end:** Done names the countries, the day of each one's first league match, and the cups that wait for next season
   (`added`). A new save that the browser does not keep (no room) is offered as a download. Stop, closing the window or the
   tab leave nothing behind: nothing is stored before the checks have passed.
-- **Browsers:** Chrome and Edge on a computer (`fits`); any other gets one line. Not while a game is in play.
+- **Browsers:** Chrome and Edge on a computer (`fits`); any other gets that line and how to do it from
+  there: on a computer, and the new save comes back through Cloud Saves (an account that has them) or as a file. Not while a game is in play.
 
 ## As an app, and without a connection
 
