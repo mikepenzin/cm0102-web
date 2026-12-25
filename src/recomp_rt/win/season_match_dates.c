@@ -229,7 +229,10 @@ static int drawn_days(uint32_t comp, int now, int year, uint32_t list, int count
 #define FIX_ROUND 0x30u                 /* s16 round code, 0 for a match day of a table (fixture_season_end.c) */
 #define FIX_STAGE 0x42u                 /* s8 */
 typedef struct { long day; int stage, code; } Stored;
-typedef struct { uint32_t rec; int edition, n, other; Stored *day; } Store;     /* other: matches of clubs, or a finals tournament */
+/* first: Oceania's first ties have a stage of its own year, the one before +0x40, because they are played in it (season_ofc_first.c build),
+ * and the stage is gone after the draw of the groups. The section's cycle has four years, so no other edition has that year. For another
+ * competition it is the edition. other: matches of clubs, or a finals tournament. */
+typedef struct { uint32_t rec; int edition, first, n, other; Stored *day; } Store;
 
 static int by_stage_day(const void *a, const void *b)
 {
@@ -266,7 +269,7 @@ static void file_year(Store *o, int year)
         int n = left < 4096 ? left : 4096;
         if (host_read(fd, buf, (uint32_t)n * FIXTURE_SIZE) != (long)n * (long)FIXTURE_SIZE) break;
         for (const uint8_t *f = buf; f < buf + (uint32_t)n * FIXTURE_SIZE; f += FIXTURE_SIZE)
-            if (le32(f) == id && le16(f + FIX_EDITION) == o->edition)
+            if (le32(f) == id && (le16(f + FIX_EDITION) == o->edition || le16(f + FIX_EDITION) == o->first))
                 store_day(o, day0 + le16(f + FIX_DAY), (int8_t)f[FIX_STAGE], le16(f + FIX_ROUND), clubs + (uint32_t)le32(f + 0xc) * CLUB_SIZE,
                           clubs + (uint32_t)le32(f + 0x10) * CLUB_SIZE);
         left -= n;
@@ -284,7 +287,8 @@ static void memory_year(Store *o, uint32_t block, int year)
             uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2) : 0;
             for (int k = 0; readable(node) && k < 5000 && !o->other; node = rd32(g_mem, node + 6), k++) {
                 uint32_t f = rd32(g_mem, node);
-                if (readable(f) && rd32(g_mem, f + 0x14) == o->rec && (int16_t)rd16(g_mem, f + FIX_EDITION) == o->edition)
+                int edition = readable(f) && rd32(g_mem, f + 0x14) == o->rec ? (int16_t)rd16(g_mem, f + FIX_EDITION) : 0;
+                if (edition && (edition == o->edition || edition == o->first))
                     store_day(o, day0 + i / 3, (int8_t)g_mem[f + FIX_STAGE], (int16_t)rd16(g_mem, f + FIX_ROUND), rd32(g_mem, f + 0x1c), rd32(g_mem, f + 0x20));
             }
         }
@@ -295,13 +299,16 @@ static void memory_year(Store *o, uint32_t block, int year)
  * another competition than a qualifying one. */
 static int stored(uint32_t comp, const SeasonDates *d, Stored *out)
 {
-    Store o = {rd32(g_mem, comp + COMP_RECORD), (int16_t)rd16(g_mem, comp + COMP_YEAR), 0, 0, out};
+    const char *file = season_change_file(comp);
+    int edition = (int16_t)rd16(g_mem, comp + COMP_YEAR), oceania = file && !strcmp(file, "wc_oceania_league");
+    Store o = {rd32(g_mem, comp + COMP_RECORD), edition, edition - oceania, 0, 0, out};
     if (!d->n || !readable(o.rec) || readable(rd32(g_mem, o.rec + RECORD_NATION))) return 0;
     int year = o.edition, last = (int16_t)rd16(g_mem, GAME_DATE + 2);
     for (int i = 0; i < d->n; i++) {
         if (d->row[i].year < year) year = d->row[i].year;
         if (d->row[i].year > last) last = d->row[i].year;
     }
+    if (o.first < year) year = o.first;
     year--, last += 2;                  /* a match can lie in another year than the table's (CONCACAF, 2024: June 2025) */
     for (; year <= last && !o.other; year++) {
         uint32_t first = rd32(g_mem, FIXTURES), block = first;
@@ -477,8 +484,8 @@ static void set_day(SeasonDate *r, long day)
     r->day = (int)(day - season_abs_day(r->year, 1, 1));
 }
 
-/* The day that a stage with its first day `first` will be made: the draw day of the Asian groups (update_for_date 0x913140 draws them
- * on day +0xb6 of year +0x40 + +0xb8 while +0x45 is 0), that of a chain (season_chain_draw_day), else the day after the last match of the stages that end before it, and never
+/* The day that a stage with its first day `first` will be made: the draw day of the groups of Asia and Oceania (update_for_date
+ * 0x913140 and 0x91f3d0 draw them on day +0xb6 of year +0x40 + +0xb8 while +0x45 is 0), that of a chain (season_chain_draw_day), else the day after the last match of the stages that end before it, and never
  * before today. */
 static long made_day(uint32_t comp, const SeasonDates *d, int stage, long first, long now)
 {
@@ -486,7 +493,7 @@ static long made_day(uint32_t comp, const SeasonDates *d, int stage, long first,
     long at = now, chain = season_chain_draw_day(comp, stage), draw = season_nl_draw_abs(comp);
     if (chain > at) at = chain;
     if (draw > at) at = draw;
-    if (file && !strcmp(file, "wc_asia_league") && !rd32(g_mem, comp + COMP_DRAWN)) {
+    if (file && (!strcmp(file, "wc_asia_league") || !strcmp(file, "wc_oceania_league")) && !rd32(g_mem, comp + COMP_DRAWN)) {
         long draw = season_abs_day((int16_t)rd16(g_mem, comp + COMP_YEAR) + (int16_t)rd16(g_mem, comp + 0xb8u), 1, 1) + (int16_t)rd16(g_mem, comp + 0xb6u);
         if (draw > at && draw < first) at = draw;
     }
@@ -531,6 +538,24 @@ static long late_tie(uint32_t comp, const SeasonDates *d, int stage, long leg)
         if (d->row[i].stage < stage && day > last) last = day;
     }
     return last && last + 1 >= leg - 7 ? last + 1 : 0;
+}
+
+/* Before the draw of Oceania's groups the class (0x91e2e0) gives each match day its own day (0x68a160) and, for each group, another one
+ * later in the week (0x68a1c0), which no match gets: every match is made on the first. Returns 1 when a row goes. */
+static int first_days(uint32_t comp, SeasonDates *d)
+{
+    const char *file = season_change_file(comp);
+    int keep = 0, was = d->n;
+    if (!file || strcmp(file, "wc_oceania_league") || rd32(g_mem, comp + COMP_DRAWN)) return 0;
+    qsort(d->row, (size_t)was, sizeof d->row[0], compare);
+    for (int i = 0; i < was; i++) {
+        SeasonDate r = d->row[i];
+        int has = 0;
+        for (int k = 0; k < keep && !r.code; k++) has |= !d->row[k].code && d->row[k].stage == r.stage && d->row[k].round == r.round;
+        if (!has) d->row[keep++] = r;
+    }
+    d->n = keep;
+    return keep < was;
 }
 
 static int planned_days(uint32_t comp, int conf, const Stored *all, int count, SeasonDates *d)
@@ -593,7 +618,7 @@ static void made_stages(uint32_t comp, int now, int year, int only_new, SeasonDa
         for (int i = 0; only_new && i < d->n; i++) has |= d->row[i].stage == s && (d->row[i].code != 0) == (vtable == VT_CUP_STAGE);
         if (has) continue;
         if (vtable == VT_LEAGUE_STAGE) group_days(st, s, year, group_name(st), d);
-        else if (vtable == VT_CUP_STAGE) knockout_days(st, s, year, season_chain_stage_name(comp, s), d);
+        else if (vtable == VT_CUP_STAGE) knockout_days(st, s, (int16_t)rd16(g_mem, st + COMP_YEAR), season_chain_stage_name(comp, s), d);
     }
 }
 
@@ -628,6 +653,7 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     if (conf >= 0) changed |= never_played(comp, days, matches, d);
     if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
     /* The original game (2001, changing rules off) has no plan of FIFA days, but it moves matches too: Oceania's of April 2005. */
+    if (conf >= 0) changed |= first_days(comp, d);
     if (conf >= 0 && !base) changed |= planned_days(comp, conf, days, matches, d);
     if (!changed || rt_unwinding) {
         free(d);

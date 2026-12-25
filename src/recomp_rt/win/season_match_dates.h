@@ -44,6 +44,8 @@ int season_chain_stage_name(uint32_t cup, int stage);
 uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at);
 /* F177: 1 when the list made last has the days of matches of a qualifying competition that are in the fixture store. */
 int season_match_dates_found(void);
+/* The list as the Schedule tab gets it, for the check of F177 (season_round_names_game.c, screen_sweep.c): 0 where the tab says that nothing is scheduled. */
+uint32_t season_schedule_tab_list(uint32_t comp, uint32_t count_at);
 int season_qualifying_conf(uint32_t comp);    /* SEASON_CONF_... of a qualifying competition of national sides, -1 for another */
 /* 1 for a match of two national sides (clubs) in a competition (record) that is no finals tournament (season_friendly_dates.c). */
 int season_fifa_qualifier(uint32_t record, uint32_t home, uint32_t away);

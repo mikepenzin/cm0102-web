@@ -15,6 +15,7 @@ matches that are made. The table has a line for each edition of each competition
     empty   days of the tab before the last match that is made, without a match
 A competition with no draw and no match has no days there ("has not been scheduled yet"), so none is counted; one that has days and
 never plays them is a fault, also when it has no match at all.
+The list is asked for with the steps of the tab, and it must be the same as without them.
 "ok" is none of the four at every check, and no round that the tab gave days for and that never came. "before the draw" counts the days that the tab gave for a stage with no match yet, and
 those of them on which that round then had one: the game chooses the day when it draws.
 --reload also saves each career after 200 days and plays the save on in a new program. --old saves with another program (a career
@@ -83,7 +84,7 @@ def judge(work, everything):
     with open(os.path.join(work, "stderr.txt"), encoding="latin-1") as f:
         lines = f.read().splitlines()
     bad = [] if code == "0" else [f"code {code}"]
-    bad += [line for line in lines if "message box" in line or "qualifiers: no result" in line]
+    bad += [line for line in lines if "message box" in line or "qualifiers: no result" in line or "qualifiers: other days" in line]
     editions, plans = collections.OrderedDict(), collections.defaultdict(lambda: [0, 0, 0])
     for line in lines:
         m = LINE.match(line)
