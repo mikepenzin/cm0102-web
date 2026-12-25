@@ -887,10 +887,11 @@ static const struct {
 #undef PLURAL
 
 /* The bytes of a plural are those of the Seychelles in the same files: French and Portuguese 3, German and Spanish 4,
- * Italian 7. In German and Italian the byte of a short name is 255, which the loader makes 0. */
+ * Italian 7. A nation with no short name of its own in the file has the long name's byte for both (Seychellen 4, 4); a short
+ * form of its own has none in German and Italian (Turks & Caicos 4, 0). Read from the saves of new careers (C538). */
 int season_intl_article(const SeasonIntlLocalName *local, int language, int brief)
 {
-    if (brief && (language == GERMAN || language == ITALIAN)) return 0;
+    if (brief && local->short_name && (language == GERMAN || language == ITALIAN)) return 0;
     if (local->gender != SEASON_INTL_PLURAL) return local->gender;
     switch (language) {
     case FRENCH: case PORTUGUESE: return 3;

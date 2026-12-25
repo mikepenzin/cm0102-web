@@ -243,7 +243,7 @@ static void check_game(void)
     for (int l = 3; l <= 10; l++)
         if (season_intl_set_name("Guyana", l)) fails++, printf("FAIL language %d: Guyana has a right name\n", l);
 
-    /* A plural has an article of its own, and in German on the long name only. */
+    /* A plural has an article of its own. */
     count = 0;
     put(0, "French Guiana", "French Guiana", "GUF", "French Guianan");
     put(1, "Comoros", "Comoros", "COM", "Comoran");
@@ -253,7 +253,15 @@ static void check_game(void)
     is("set, French Guiana is not the game's own Guyane fran\347aise", field(0, 4), "Guyane");
     put(1, "Comoros", "Comoros", "COM", "Comoran");
     start(3, 2023);
-    if (g_mem[TABLE + NATION_SIZE + 0x37] != 4 || g_mem[TABLE + NATION_SIZE + 0x52]) fails++, printf("FAIL set, die Komoren\n");
+    if (g_mem[TABLE + NATION_SIZE + 0x37] != 4 || g_mem[TABLE + NATION_SIZE + 0x52] != 4) fails++, printf("FAIL set, die Komoren\n");
+    /* The short name has the long one's article; in German and Italian a short form of its own has none (C538). */
+    count = 0;
+    put(0, "Kosovo", "Kosovo", "KVX", "Kosovar");
+    put(1, "Northern Mariana Islands", "Northern Mariana Islands", "NMI", "Northern Marianan");
+    start(4, 2023);
+    if (g_mem[TABLE + 0x37] != 1 || g_mem[TABLE + 0x52] != 1) fails++, printf("FAIL set, il Kosovo\n");
+    is("set, Italian, a short form", field(1, 0x38), "Marianne Settentr.");
+    if (g_mem[TABLE + NATION_SIZE + 0x37] != 7 || g_mem[TABLE + NATION_SIZE + 0x52]) fails++, printf("FAIL set, le Marianne\n");
 
     /* English: every byte stays. */
     static uint8_t was[4 * NATION_SIZE];
