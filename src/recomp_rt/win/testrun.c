@@ -129,6 +129,7 @@ RT_WRAP(005cde40, human_turn)
         if (today - first_day >= save_after) {
             uint32_t r = testrun_save("samesave.sav");
             fprintf(stderr, "recomp: saved samesave.sav after %d game days (result %u)\n", today - first_day, r);
+            rt_heap_ends_check();       /* RECOMP_BLOCK_ENDS=1: the blocks written past their end */
             /* How far the heap reaches at that save (its top is where it stands now, not a high-water mark): the
              * layout checks of docs/web-port/memory-reserve.md read it. */
             fprintf(stderr, "recomp: heap top at the test save: %u MB above its base %#x\n",

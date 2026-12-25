@@ -1690,6 +1690,26 @@ static int last_rename(const char *english, int season)
     return last;
 }
 
+/* The nations of a season database that no .lng file has, in a game in another language (season_intl_set_name, C465): they had
+ * the English names of the set. eng.lng and the other files stay as they are, so an English save does too. A name that is
+ * neither the set's nor the language's stays. No news: the nation is the same. */
+static void nations_set_names(int language)
+{
+    for (int id = 0; id < nation_count(); id++) {
+        const char *english = season_lng_nation_english(id);
+        const SeasonIntlLocalName *local = season_intl_set_name(english, language);
+        uint32_t rec = nation_at(id);
+        const char *now = win_str(rec + NATION_NAME);
+        int wrong = !strcasecmp(now, "Guyane fran\347aise");     /* fra.lng's name of Guyana */
+        if (!local || (strcmp(now, english) && strcmp(now, local->name) && !wrong)) continue;
+        put_field(rec + NATION_NAME, local->name, 51);
+        put_field(rec + NATION_SHORT, local->short_name ? local->short_name : local->name, 26);
+        put_field(rec + 0x57u, local->adjective, 26);
+        g_mem[rec + NATION_GENDER] = (uint8_t)season_intl_article(local, language, 0);
+        g_mem[rec + NATION_SHORT_GENDER] = (uint8_t)season_intl_article(local, language, 1);
+    }
+}
+
 /* The renames in a game in another language. eng.lng keeps the first English name of a row for the whole career, so the
  * chain starts there and ends at the season's name, in the game's language (season_intl_local_name). By the names in
  * memory only the nations with the same name in both languages were renamed, and to the English name (F159). */
@@ -1729,7 +1749,10 @@ static int nations_rename(int season, int news)
 {
     int done = 0;
     if (!readable(rd32(g_mem, NATIONS))) return 0;
-    if (season_lng_language()) return nations_rename_local(season, news, season_lng_language());
+    if (season_lng_language()) {
+        nations_set_names(season_lng_language());
+        return nations_rename_local(season, news, season_lng_language());
+    }
     for (int i = 0; i < NATION_RENAMES; i++) {
         if (nation_renames[i].season > season) continue;
         int id = nation_named(nation_renames[i].old);
@@ -1762,9 +1785,12 @@ static int earlier_name(const char *old, const char *now)
     return 0;
 }
 
-/* 1 when now is a name in the game's language that the renames give the nation with this English name of the data. */
+/* 1 when now is a name in the game's language that the renames or nations_set_names give the nation with this English name
+ * of the data. */
 static int renamed_local(const char *english, const char *now)
 {
+    const SeasonIntlLocalName *set = season_intl_set_name(english, season_lng_language());
+    if (set && !strcmp(set->name, now)) return 1;
     for (int i = 0; i < NATION_RENAMES; i++) {
         const SeasonIntlLocalName *local = season_intl_local_name(nation_renames[i].name, season_lng_language());
         if (local && !strcmp(local->name, now) && earlier_name(english, nation_renames[i].name)) return 1;
@@ -1812,7 +1838,8 @@ static int sides_rename(void)
         uint32_t club = base + (uint32_t)i * CLUB_SIZE, n = team_nation(club);
         if (!n) continue;
         const char *side = win_str(club + CLUB_NAME_AT), *name = win_str(n + NATION_NAME);
-        if (!strcmp(side, name)) continue;
+        /* The same name in both languages (Kosovo): the article of the side is still the set's. */
+        if (!strcmp(side, name) && (!season_lng_language() || g_mem[club + CLUB_GENDER] == g_mem[n + NATION_GENDER])) continue;
         if (season_lng_language()) {
             /* The names of the data: the side has its nation's, and the nation has a name of the renames now. */
             const char *english = season_lng_nation_english((int)((n - rd32(g_mem, NATIONS)) / NATION_SIZE));
@@ -1955,13 +1982,15 @@ void o_0060d810(void);
 static int held_beside(const char *name, void *old)
 {
     for (int id = 0; id < nation_count(); id++)
-        if (!strcasecmp(win_str(nation_at(id) + NATION_NAME), name) && !season_lng_nation_is(id, (const char *)old)) return 1;
+        if ((!strcasecmp(win_str(nation_at(id) + NATION_NAME), name) || !strcasecmp(season_lng_nation_english(id), name)) &&
+            !season_lng_nation_is(id, (const char *)old)) return 1;
     return 0;
 }
 
 /* The later name must be on another row: a load of a game in Spanish asks with the names of eng.lng, where the row that
  * nations_rename has made Serbia is still Yugoslavia. Taken for dead, it left the key nation out, and every
- * load of such a career showed the box index..cpp 5809 (F157). */
+ * load of such a career showed the box index..cpp 5809 (F157). By its English name too: the Serbia of a set is "Serbien"
+ * in German, and without it the dead record would be the key nation again (C465). */
 static int dead_name(const char *name)
 {
     for (int i = 0; i < NATION_RENAMES; i++)
@@ -2072,6 +2101,14 @@ static void intl_season(int season)
         uint32_t obj = rd32(g_mem, HOSTS);
         if (readable(obj)) hosts_apply(obj, season, 1);
     }
+}
+
+/* The names of the nations after a change of the game's language (season_change_language_changed). */
+void season_intl_language_changed(int season)
+{
+    if (!season_intl_on()) return;
+    nations_rename(season, 0);
+    sides_rename();
 }
 
 /* Each league table entry on its update day, with changing rules on: Australia moves on the first one from

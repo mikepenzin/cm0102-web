@@ -280,8 +280,17 @@ typedef struct {
     const char *short_name;
 } SeasonIntlLocalName;
 const SeasonIntlLocalName *season_intl_local_name(const char *english, int language);
+/* The name in another language of a nation that a season database has and the game's .lng files do not (Kosovo), or have wrong (Guyana in French), by its
+ * English name in the database without case, or NULL. Every field but short_name is there. */
+#define SEASON_INTL_PLURAL (-1)         /* a gender: a plural with an article ("les Comores") */
+const SeasonIntlLocalName *season_intl_set_name(const char *english, int language);
+/* The article byte of its long name, or of the short one (brief). */
+int season_intl_article(const SeasonIntlLocalName *local, int language, int brief);
 /* The word for the people of the new country in place of one of the program's for the old country, or NULL. */
 const char *season_intl_local_word(const char *old, int language);
+
+/* The nations and their sides take the names of the season again (season_change_language_changed). */
+void season_intl_language_changed(int season);
 
 /* 1 when the game renamed a nation from old to now: old is an earlier name of now in a chain of the rename table
  * (Turkey for T\xfcrkiye), without case, and no nation record holds old any more. A database that holds Serbia

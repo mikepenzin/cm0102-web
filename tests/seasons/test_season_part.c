@@ -58,12 +58,16 @@ void season_comps_reset(void) {}
 void season_cup_groups_reset(void) {}
 void season_chain_reset(void) {}
 void season_intl_qual_reset(void) {}
+void season_intl_language_changed(int season) { (void)season; }
+int season_game_on(void) { return 0; }
+int season_names_in_table(uint32_t obj) { (void)obj; return 1; }
 void season_uefa_league_reset(void) {}
 void season_subgroups_reset(void) {}
 void season_den2_reset(void) {}
 void season_arg_cal_january_day(void) {}
 void season_playoffs_hold(void) {}
 void season_playoffs_loaded(void) {}
+void season_uefa_super_cup_loaded(void) {}
 void season_playoffs_release(void) {}
 void season_new_cups_day(void) {}
 void season_move_daily(void) {}

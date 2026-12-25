@@ -2679,6 +2679,11 @@ and gets a **new** save beside it, "<name> more leagues.sav"; the save picked is
   tab leave nothing behind: nothing is stored before the checks have passed.
 - **Browsers:** Chrome and Edge on a computer (`fits`); any other gets that line and how to do it from
   there: on a computer, and the new save comes back through Cloud Saves (an account that has them) or as a file. Not while a game is in play.
+- **A phone, behind a test switch** (`leaguespart.js` `phoneTest`; the owner's test, December 2026): `?leagues=phone` in the address of the preview turns it on in
+  that browser, `?leagues=off` turns it off; the main site ignores both. The work needs about 1 GB with two countries, 1.8 GB beside the open game, and an iPhone's tab has
+  about 2 GB, so the page loads again without the game (`bigset.js` `askAlone`) and opens this window only: two countries at a time, the screen kept on (`screenOn`).
+  While it works a note is in the tab's storage (`takeWork`): still there at the next load, the phone closed the page in the middle, and the window opens again and says so.
+  The visit's mark has the step ("adding leagues: season"), so a sudden stop's report says where it was. Nothing is stored before the checks have passed, as elsewhere.
 
 ## As an app, and without a connection
 
