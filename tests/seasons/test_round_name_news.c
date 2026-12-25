@@ -74,7 +74,9 @@ void o_00492980(void) { seen = rd32(g_mem, rd32(g_mem, cpu.esp + 4u) + 0x45u); }
 static uint32_t rows;
 void f_0048d500(void);
 /* The schedule tab asks for its list as at 0x4948d4; here the competition has none (NULL, and the count of 0x48d556). */
-void o_0048d500(void) { wr32(g_mem, rd32(g_mem, cpu.esp + 4u), 1000), cpu.eax = 0; }
+static int only_asks, set_ups;      /* F169: the class is asked for its schedule here, and must know that it is only asked */
+void season_sizes_listing(int on) { only_asks = on; }
+void o_0048d500(void) { set_ups += !only_asks, wr32(g_mem, rd32(g_mem, cpu.esp + 4u), 1000), cpu.eax = 0; }
 void season_cup_engine_listing(int now) { (void)now; }
 static void list(void)
 {
@@ -127,6 +129,7 @@ int main(void)
     if (rows != 0) fails++, printf("FAIL no list: the tab reads %u rows, not 0\n", rows);
     list();
     if (rows != 1000) fails++, printf("FAIL no list: the scout duty's count is %u, not the original's 1000\n", rows);
+    if (set_ups || only_asks) fails++, printf("FAIL the list of match dates sets the league up again (F169)\n");
     printf(fails ? "round_name_news: %d failed\n" : "round_name_news: ok\n", fails);
     return fails != 0;
 }

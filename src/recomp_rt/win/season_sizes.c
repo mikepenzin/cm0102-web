@@ -497,6 +497,7 @@ static int earlier_of(const char *file)
     return kor ? kor : season_sizes_bra_earlier(file);
 }
 
+static int listing;         /* in Comp::build_match_date_list 0x48d500: a question, no set-up (season_sizes_listing) */
 static int probe_made;      /* 1 when the probe's wrap gave the dates after the table's rounds */
 
 /* The template builder of the Argentine Primera (season_sizes_arg.c): the plan of season_template_plan_from, built as
@@ -558,13 +559,13 @@ uint32_t season_sizes_build_template(uint32_t self, const char *file, uint32_t o
     return tmpl;
 }
 
-void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
+static void schedule(uint32_t self, int stage, uint32_t count_at)
 {
     if (!sizes_on() || !readable(self)) return;
     /* A class of halves makes the dates of each half itself (the Argentine Primera, slice 15). */
     const SeasonGrown *gh = grown_of(season_change_file(self));
     if (gh && gh->mode == SEASON_TEMPLATE_HALVES) {
-        if (stage == -1) size_step_run(self);
+        if (stage == -1 && !listing) size_step_run(self);
         if (!rt_unwinding) season_arg_schedule(self, stage, count_at);
         return;
     }
@@ -574,16 +575,16 @@ void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
         return;
     }
     /* 0.7.3 slice 7: the A-League's clubs of the new edition, before the dates count them. */
-    if (!probe_meetings) season_closed_rules(self);
+    if (!probe_meetings && !listing) season_closed_rules(self);
     if (rt_unwinding) return;
-    size_step_run(self);
+    if (!listing) size_step_run(self);
     const char *file = season_change_file(self);
     const SeasonGrown *g = grown_of(file);
     if (!g) return;
     int probe = probe_meetings;
     if (!probe) {
         keep(self, 0);
-        season_split_new_edition(self);
+        if (!listing) season_split_new_edition(self);
     }
     int class_meetings = (int16_t)rd16(g_mem, self + COMP_MEETINGS);
     int meetings = probe ? probe : grown_meetings(self, file);
@@ -750,6 +751,26 @@ void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
         log_days(base, new_days, added, total);
         fprintf(stderr, "\n");
     }
+}
+
+/* F169: Comp::build_match_date_list 0x48d500 (the Schedule tab, the scout duty) only asks for the dates. Before, its
+ * question set the league up again as at the start of an edition: the meetings +0x3c went back to the row's, which
+ * is the state before the split (season_split.c), so the next day made the matches after the split a second time. */
+void season_sizes_listing(int on) { listing = on; }
+
+void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
+{
+    if (!listing || !readable(self)) {
+        schedule(self, stage, count_at);
+        return;
+    }
+    uint16_t meetings = rd16(g_mem, self + COMP_MEETINGS), matches = rd16(g_mem, self + COMP_MATCHES);
+    int was_kept = kept_at(self);
+    schedule(self, stage, count_at);
+    if (rt_unwinding) return;
+    wr16(g_mem, self + COMP_MEETINGS, meetings);
+    wr16(g_mem, self + COMP_MATCHES, matches);
+    keep(self, was_kept);
 }
 
 uint32_t season_sizes_split_dates(uint32_t obj, int meetings, int *count, uint32_t *code)
