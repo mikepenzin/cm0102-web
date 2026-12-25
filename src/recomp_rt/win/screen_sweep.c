@@ -38,6 +38,7 @@
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
 #include "win.h"
+#include "../rt_host.h"
 #include "season_change.h"
 
 #include <stdio.h>
@@ -249,9 +250,6 @@ static int scratch(uint32_t at)
 #define CLUBS 0x00ae23b4u
 #define CLUB_COUNT 0x00ae235cu
 #define CLUB_SIZE 0x245u
-#define OBJECT_PART 0xe0u           /* the fields of a League; a League_Stage (0xee bytes) has as many */
-#define CUP_STAGE 0x00969468u       /* the vtable of a Cup_Stage, a block of 0xb2 bytes */
-#define CUP_STAGE_SIZE 0xb2u
 #define STAGES 0xcu                 /* the stages of any competition; the count at +0x2c (season_cup_engine.c) */
 typedef struct { uint32_t at, size; const char *what; int comp; uint8_t *was; } Part;
 
@@ -264,6 +262,12 @@ static int add_part(Part *part, int n, uint32_t at, uint32_t size, const char *w
     return n + 1;
 }
 
+/* A competition or a stage: the whole block, whose size differs by class (a Cup_Stage 0xb2 bytes, a League_Stage 0xee). */
+static int add_block(Part *part, int n, uint32_t at, const char *what, int comp)
+{
+    return readable(at) ? add_part(part, n, at, rt_block_size(at), what, comp) : n;
+}
+
 static void ask_dates(const uint32_t *all, int n, int y, int m, int d)
 {
     static Part part[8 * MAX_OBJECTS];
@@ -271,13 +275,11 @@ static void ask_dates(const uint32_t *all, int n, int y, int m, int d)
     parts = add_part(part, parts, rd32(g_mem, CLUBS), rd32(g_mem, CLUB_COUNT) * CLUB_SIZE, "the clubs", -1);
     for (int i = 0; i < n; i++) {
         int clubs = (int16_t)rd16(g_mem, all[i] + 0x3eu), stages = (int32_t)rd32(g_mem, all[i] + 0x2cu);
-        parts = add_part(part, parts, all[i], OBJECT_PART, "the object", i);
+        parts = add_block(part, parts, all[i], "the object", i);
         if (clubs > 0 && clubs <= 64) parts = add_part(part, parts, rd32(g_mem, all[i] + 0xb1u), (uint32_t)clubs * 0x3bu, "the table", i);
         uint32_t list = rd32(g_mem, all[i] + STAGES);
-        for (int k = 0; readable(list) && k < stages && k < 32; k++) {
-            uint32_t st = rd32(g_mem, list + 4u * (uint32_t)k);
-            if (readable(st)) parts = add_part(part, parts, st, rd32(g_mem, st) == CUP_STAGE ? CUP_STAGE_SIZE : OBJECT_PART, "a stage", i);
-        }
+        for (int k = 0; readable(list) && k < stages && k < 32; k++)
+            parts = add_block(part, parts, rd32(g_mem, list + 4u * (uint32_t)k), "a stage", i);
     }
     for (int i = 0; i < n; i++) {
         if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;

@@ -43,7 +43,7 @@ int season_changing_rules(void) { return 0; }
 int season_change_is_creating(void) { return 0; }
 int season_start_year(void) { return start; }
 int season_arg_cal_row_season(const char *f, const SeasonRule *r) { (void)f; return r->season; }
-int season_move_split_allowed(uint32_t obj, const char *f, int calendar) { (void)obj, (void)f; return calendar != 2; }
+int season_move_split_allowed(uint32_t obj, const char *f, int calendar) { (void)obj, (void)f, (void)calendar; return 1; }
 static int set_ups;         /* the A-League's club exchange, a step of a new season */
 void season_closed_rules(uint32_t obj) { (void)obj, set_ups++; }
 int season_ita_cap(uint32_t obj, int cap) { (void)obj; return cap; }
