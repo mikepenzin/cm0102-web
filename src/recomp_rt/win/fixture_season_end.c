@@ -58,6 +58,15 @@
  * fixture dated before today (0x5aa729). With the first fix the replay still had two round 5 ties of the Club World
  * Cup clubs made after their day 356, moved to day 363, past round 6 on day 360 (final on day 12 of 2010). Other
  * fixtures keep that call's original move.
+ * "No day is free" was too strict (F172, a 2014 start, six nations, in one go): a day counts as free only when neither
+ * club has a match on the day before, the day and the day after (0x5ad780 looks at all three). In December 2015
+ * Kashiwa Reysol played the Club World Cup until day 353, the day of its round 4 tie of the Emperor's Cup; round 5 was
+ * on day 356. Days 354 and 355 lay next to other matches, so the tie went to day 363, each later round of the winner
+ * went a week on, and the cup was not complete on Japan's update day 24: it held edition 2015 for a year. So for a cup
+ * tie, when no day is free, the last day (its old day too) on which neither club plays and nobody else plays in the
+ * same ground is taken (near_day); its clash moves are off at its add, as for a kept date, and the moved news stays.
+ * Both searches try the day just before the next round last: a winner that played the day before clashes again there.
+ * The last round of a cup has no next round, and its past-date move (0x5aa729) had no bound: the update day bounds it.
  * The two legs of a tie stay in order (item 90). In a 2006 game (run set pass 2, a2006s2, day 169 of 2055) the
  * Segunda División play-off final was drawn on day 162 with its first leg on day 165 and its second on day 169, the day
  * before the league's update day 170. Cup::create_tie_fixtures adds the first leg, then the second. The first met a
@@ -74,7 +83,8 @@
  *
  * Test switch RECOMP_TEST_FIXTURE_HOLD (season games only): "log" prints each covered move; "1" also takes the new
  * date of each covered move later in the same year as the update day, so that the free day search and the kept date
- * act on every such move (forced case of the retest). */
+ * act on every such move (forced case of the retest). "cup" treats every covered move of a cup tie as one past its
+ * next round with no free day, so that near_day places it (tests/seasons/cup_late_tie_run.py). */
 #include "win.h"
 #include "../rt.h"
 #include "../rt_host.h"
@@ -85,6 +95,7 @@
 #include "season_change.h"
 #include "season_names.h"
 #include "fixture_season_end.h"
+#include "fixture_search_day.h"
 #include "duty_log.h"
 #include "season_ned_playoff.h"
 #include "season_arg_cal.h"
@@ -138,14 +149,15 @@ static const MoveSite SITES[] = {
 
 static uint32_t kept;           /* the fixture that keeps its date, from its 0x5ab510 call to its add (and news) */
 static int kept_site;
+static int kept_moved;          /* 1: the fixture has a new day all the same (near_day), so its news is sent */
 
-/* RECOMP_TEST_FIXTURE_HOLD: 0 off, 1 "log", 2 "1" (forced). */
+/* RECOMP_TEST_FIXTURE_HOLD: 0 off, 1 "log", 2 "1" (forced), 3 "cup" (forced for the next round of a cup). */
 static int test_mode(void)
 {
     static int mode = -1;
     if (mode < 0) {
         const char *v = getenv("RECOMP_TEST_FIXTURE_HOLD");
-        mode = !v ? 0 : !strcmp(v, "log") ? 1 : !strcmp(v, "1") ? 2 : 0;
+        mode = !v ? 0 : !strcmp(v, "log") ? 1 : !strcmp(v, "1") ? 2 : !strcmp(v, "cup") ? 3 : 0;
     }
     return mode;
 }
@@ -180,8 +192,6 @@ static int update_day(uint32_t rec)
     return -1;
 }
 
-static int before(int y1, int d1, int y2, int d2) { return y1 < y2 || (y1 == y2 && d1 < d2); }
-
 /* A tie of a cup round with a next round: 1 with the next round's match day in *y and *d. The cup is the object of
  * record rec (COMP_OBJECTS); a Cup holds its rounds at +0x3c (s16), the round table at +0xa3 (records of 0x68: match
  * day s16 +3, year offset s8 +5 from the year +0x40, tie count s16 +0x1a; Cup::draw_round 0x51c410, 0x51c473 and
@@ -190,7 +200,9 @@ static int before(int y1, int d1, int y2, int d2) { return y1 < y2 || (y1 == y2 
  * fixture is a tie of round r when a drawn tie of r has its two clubs (fixture +0x1c and +0x20). A league object
  * has none of these, so no tie matches there, and its play-off brackets are searched instead (next_round_day). When
  * the next round has fixed pairs (+0xd flag 0x200, Cup::draw_round 0x51c5e4..0x51c5f1), the draw puts each winner
- * in its tie, so the bound is the next round's draw day (s16 +0, year offset s8 +2) in place of its match day. */
+ * in its tie, so the bound is the next round's draw day (s16 +0, year offset s8 +2) in place of its match day.
+ * Returns CUP_LAST_ROUND for a drawn tie of a cup's last round, which has no such day. */
+#define CUP_LAST_ROUND 3
 #define FIX_HOME 0x1cu
 #define FIX_AWAY 0x20u
 #define CUP_STAGE_VTABLE 0x00969468u  /* Cup_Stage (0x522e80) */
@@ -199,7 +211,7 @@ static int cup_next_round(uint32_t cup, uint32_t home, uint32_t away, int playof
     uint32_t rounds_at = rd32(g_mem, cup + 0xa3u), ties_at = rd32(g_mem, cup + 0xadu), places = rd32(g_mem, cup + 0xa7u);
     int rounds = (int16_t)rd16(g_mem, cup + 0x3cu);
     if (rounds < 2 || rounds > 32 || !readable(rounds_at) || !readable(ties_at) || !readable(places)) return 0;
-    for (int r = 0; r + 1 < rounds; r++) {
+    for (int r = 0; r < rounds - (playoff ? 1 : 0); r++) {
         uint32_t ties = rd32(g_mem, ties_at + 4u * (uint32_t)r);
         int n = (int16_t)rd16(g_mem, rounds_at + 0x68u * (uint32_t)r + 0x1au);
         if (!readable(ties) || n < 1 || n > 512) continue;
@@ -209,6 +221,7 @@ static int cup_next_round(uint32_t cup, uint32_t home, uint32_t away, int playof
             if (!g_mem[tie + 0x34u] || h < 0 || a < 0) continue;
             uint32_t ch = rd32(g_mem, places + 6u * (uint32_t)h), ca = rd32(g_mem, places + 6u * (uint32_t)a);
             if (!((ch == home && ca == away) || (ch == away && ca == home))) continue;
+            if (r + 1 == rounds) return CUP_LAST_ROUND;
             uint32_t next = rounds_at + 0x68u * (uint32_t)(r + 1);
             if (playoff && (rd16(g_mem, next + 0x0du) & 0x200u)) {
                 /* A play-off round of fixed pairs: the draw puts the winner in its tie (season_playoffs_draw_round,
@@ -236,7 +249,8 @@ static int next_round_day(uint32_t rec, uint32_t fix, int *y, int *d)
     uint32_t obj = rd32(g_mem, table + 4u * (uint32_t)id);
     uint32_t home = rd32(g_mem, fix + FIX_HOME), away = rd32(g_mem, fix + FIX_AWAY);
     if (!readable(obj) || !home || !away) return 0;
-    if (cup_next_round(obj, home, away, 0, y, d)) return 1;         /* a cup: a league has no tie there */
+    int cup = cup_next_round(obj, home, away, 0, y, d);             /* a cup: a league has no tie there */
+    if (cup) return cup;
     /* A league's play-off is a Cup_Stage in the league's stage array (+0xc, count +0x2c), with the league's record:
      * the play-offs of season_playoffs.c and the Dutch nacompetitie (sp2021, 2022/23: FC Volendam v Sparta Rotterdam,
      * the second leg of round 0 on day 140 of 2023, was moved by add_fixture's clash move to day 143, two days after
@@ -261,7 +275,7 @@ static int next_round_day(uint32_t rec, uint32_t fix, int *y, int *d)
     return 0;
 }
 
-static int days_in(int y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 ? 366 : 365; }
+static int day_severity;        /* the clash severity that free_day read last */
 
 /* 1 when day d of year y is free for the fixture: it gets that date and the slice of get_time_slice, and
  * find_fixture_clashes finds no clash. The work space (a Date and the severity) lies below the guest stack. */
@@ -287,7 +301,7 @@ static int free_day(uint32_t manager, uint32_t fix, int y, int d)
         a[1] = sev;
         a[2] = 0;
         uint32_t list = call_this(FIND_CLASHES, manager, 3, a);
-        int severity = (int32_t)rd32(g_mem, sev);
+        int severity = day_severity = (int32_t)rd32(g_mem, sev);
         ok = (!list && !severity) || severity == 1 || (int8_t)g_mem[fix + FIX_PRIORITY] > severity;
         if (list && !rt_unwinding) {
             call_this(LIST_FREE, list, 0, a);
@@ -395,6 +409,57 @@ static int other_leg(uint32_t fix, int y, int d, int forward, int *ld)
     return 0;
 }
 
+/* 1 when neither club of the fixture has another match on day d of year y, and nobody else plays in its ground (+0x18,
+ * as 0x5adfce..0x5adfdc). The fixture itself, still stored on its old day at some moves, does not count. The lists are
+ * read as in other_leg. */
+#define FIX_GROUND 0x18u
+static int day_unused(uint32_t manager, uint32_t fix, int y, int d)
+{
+    if (!year_in_memory(y)) return 0;
+    uint32_t h = rd32(g_mem, fix + FIX_HOME), w = rd32(g_mem, fix + FIX_AWAY), ground = rd32(g_mem, fix + FIX_GROUND);
+    int types = (int8_t)g_mem[TYPE_COUNT];
+    if (types < 2 || types > 40) types = 2;
+    for (int slice = 0; slice < 3; slice++)
+        for (int type = 0; type < types; type++) {
+            uint32_t esp = cpu.esp;
+            cpu.esp -= 16;
+            uint32_t date = cpu.esp;
+            wr16(g_mem, date, (uint16_t)d);
+            wr16(g_mem, date + 2, (uint16_t)y);
+            wr32(g_mem, date + 4, 0);
+            uint32_t a[3] = {date, (uint32_t)slice, (uint32_t)type};
+            uint32_t list = call_this(DAY_LIST, manager, 3, a);
+            if (rt_unwinding) return 0;
+            cpu.esp = esp;
+            for (uint32_t node = readable(list) ? rd32(g_mem, list + 2) : 0, n = 0; readable(node) && n < 4000;
+                 node = rd32(g_mem, node + 6), n++) {
+                uint32_t f = rd32(g_mem, node);
+                if (!readable(f) || f == fix) continue;
+                uint32_t fh = rd32(g_mem, f + FIX_HOME), fw = rd32(g_mem, f + FIX_AWAY);
+                if (rd32(g_mem, f) == rd32(g_mem, fix) && fh == h && fw == w &&
+                    rd16(g_mem, f + FIX_CODE) == rd16(g_mem, fix + FIX_CODE))
+                    continue;
+                if (fh == h || fh == w || fw == h || fw == w || (ground && rd32(g_mem, f + FIX_GROUND) == ground))
+                    return 0;
+            }
+        }
+    return 1;
+}
+
+/* 1 when the fixture can be played on day d of year y though a club plays the day before or after (F172). A day
+ * that the original closes (severity 0x13: Christmas Day and others, 0x5adcbf) or that lies in an international window
+ * of a club (0x776fc0 gives 0; 0x5adb71 asks it only when no match clashes, so it is asked here) stays closed. */
+#define TEAMS 0x00b74318u               /* the national teams */
+#define WINDOW_FREE 0x00776fc0u         /* thiscall (fixture), ret 4: 0 when a club's players are called up */
+static int near_day(uint32_t manager, uint32_t fix, int y, int d)
+{
+    if (free_day(manager, fix, y, d)) return 1;
+    if (rt_unwinding || day_severity == 0x13 || day_severity == 0x15 || !day_unused(manager, fix, y, d)) return 0;
+    uint32_t a[1] = {fix};
+    uint32_t open = call_this(WINDOW_FREE, rd32(g_mem, TEAMS), 1, a);
+    return !rt_unwinding && open;
+}
+
 void o_005ab510(void);
 
 /* A match that a shared stadium moves to another weekday keeps that day when only weaker matches clash there
@@ -458,6 +523,14 @@ static int same_day_keeps(uint32_t fix, uint32_t ret)
 
 int match_day_test_day(void);   /* match_day_place.c */
 
+/* A match that stays on its day needs no leg check: the record that 0x5ab510 added goes when the list grew by one. */
+static void drop_leg_check(uint16_t legs)
+{
+    if (rd16(g_mem, LEG_CHECKS) != (uint16_t)(legs + 1u)) return;
+    uint32_t a[1] = {rd32(g_mem, LEG_CHECKS + 6u)};
+    call_this(LIST_REMOVE_NODE, LEG_CHECKS, 1, a);
+}
+
 RT_WRAP(005ab510, fixture_new_date)
 {
     uint32_t fix = rt_arg(0), manager = cpu.ecx, ret = rd32(g_mem, cpu.esp);
@@ -499,8 +572,10 @@ RT_WRAP(005ab510, fixture_new_date)
     if (test_mode() == 2 && new_year == year && new_day > day) last = new_day;
     int last_year = day < last ? year : year + 1;
     /* A cup tie stays before its next round's match day (jap-cup-stall). */
+    int change = last, change_year = last_year;     /* the season change, before the next round takes its place */
     int round_year, round_day, kind = next_round_day(rec, fix, &round_year, &round_day);
-    int cup_tie = kind && before(year, day, round_year, round_day);
+    int final = kind == CUP_LAST_ROUND;             /* a cup's last round: only the update day bounds it */
+    int cup_tie = kind && !final && before(year, day, round_year, round_day);
     if (cup_tie && (last < 0 || SITES[site].cup_only || before(round_year, round_day, last_year, last)))
         last_year = round_year, last = round_day;
     else
@@ -515,7 +590,7 @@ RT_WRAP(005ab510, fixture_new_date)
                         "code %d clubs %d %d\n", leg, leg ? leg_day : -1, leg ? leg_year : -1, prev, prev ? prev_day : -1,
                 prev ? prev_year : -1, (int32_t)rd32(g_mem, fix), (int16_t)rd16(g_mem, fix + FIX_CODE),
                 (int32_t)rd32(g_mem, fix + 0x10u), (int32_t)rd32(g_mem, fix + 0xcu));
-    if (SITES[site].cup_only && !cup_tie && !leg) return;
+    if (SITES[site].cup_only && !cup_tie && !leg && !final) return;
     if (leg && (last < 0 || before(leg_year, leg_day, last_year, last) || (leg_year == last_year && leg_day == last))) {
         last_year = leg_year, last = leg_day;
         cup_tie = 0;            /* the other leg bounds it: no fallback past it */
@@ -523,6 +598,7 @@ RT_WRAP(005ab510, fixture_new_date)
         leg = 0;
     }
     if (last < 0) return;
+    if (test_mode() == 3 && cup_tie && kind == 1) new_year = last_year, new_day = last;
     uint8_t new_slice = g_mem[fix + FIX_SLICE];
     if (before(new_year, new_day, last_year, last)) return;
     int today_year = (int16_t)rd16(g_mem, TODAY + 2u), today = (int16_t)rd16(g_mem, TODAY);
@@ -530,10 +606,12 @@ RT_WRAP(005ab510, fixture_new_date)
     /* The last free day before the update day, after the old date and not before today + 2 (0x5ab92d). */
     int min_year = today_year, min_day = today + 2;
     if (min_day >= days_in(min_year)) min_day -= days_in(min_year), min_year++;
-    for (int y = last_year, d = last - 1;; d--) {
-        if (d < 0) y--, d = days_in(y) - 1;
-        if (!before(year, day, y, d) || before(y, d, min_year, min_day)) break;
-        if (free_day(manager, fix, y, d)) {
+    int first_year = year, first = day + 1, gap = cup_tie && kind == 1;
+    if (first >= days_in(first_year)) first = 0, first_year++;
+    if (before(first_year, first, min_year, min_day)) first_year = min_year, first = min_day;
+    int y, d;
+    for (int k = 0; search_day(first_year, first, last_year, last, gap, k, &y, &d); k++) {
+        if (free_day(manager, fix, y, d) && !(test_mode() == 3 && gap)) {
             fprintf(stderr, "recomp: fixtures: a match of %.40s moves from day %d of %d to day %d of %d, before its "
                             "%s on day %d (the %s move gave day %d of %d)\n",
                     name, day, year, d, y, leg ? "other leg" : cup_tie ? (kind == 2 ? "next draw" : "next round") : "season change", last,
@@ -543,9 +621,31 @@ RT_WRAP(005ab510, fixture_new_date)
         }
         if (rt_unwinding) return;
     }
+    const char *bound = leg ? "other leg" : gap ? "next round" : cup_tie ? "next draw" : "season change";
+    /* A cup tie takes a day next to another match of its clubs before it goes past the bound (F172, near_day). Its old
+     * day counts too when it is still to come. */
+    if (gap || (final && !leg)) {
+        if (before(today_year, today, year, day)) first_year = year, first = day;
+        for (int k = 0; search_day(first_year, first, last_year, last, gap, k, &y, &d); k++) {
+            int ok = near_day(manager, fix, y, d);
+            if (rt_unwinding) return;
+            if (!ok) continue;
+            kept = SITES[site].add ? fix : 0;       /* the past-date move goes on into add_fixture's clash code */
+            kept_site = site;
+            kept_moved = y != year || d != day;
+            if (!kept_moved) drop_leg_check(legs);
+            if (rt_unwinding) return;
+            fprintf(stderr, "recomp: fixtures: a match of %.40s %s day %d of %d, next to another match (old day %d of %d), "
+                            "before its %s on day %d (the %s move gave day %d of %d)\n",
+                    name, kept_moved ? "goes to" : "stays on", d, y, day, year, gap ? "next round" : "season change", last,
+                    SITES[site].what, new_day, new_year);
+            return;
+        }
+    }
     /* A league's play-off tie with no free day before the next draw is not moved past it: it goes on as a league
-     * match before the update day (the branches below), mostly keeping its old day before the draw. */
-    if (cup_tie && kind == 1) {
+     * match before the update day (the branches below), mostly keeping its old day before the draw. A cup tie goes
+     * past its next round only when that is before the season change (its days lie in an international window). */
+    if (cup_tie && kind == 1 && (change < 0 || before(new_year, new_day, change_year, change))) {
         wr16(g_mem, fix + FIX_YEAR, (uint16_t)new_year);
         wr16(g_mem, fix + FIX_DAY, (uint16_t)new_day);
         g_mem[fix + FIX_SLICE] = new_slice;
@@ -560,7 +660,7 @@ RT_WRAP(005ab510, fixture_new_date)
         g_mem[fix + FIX_SLICE] = new_slice;
         fprintf(stderr, "recomp: fixtures: a match of %.40s goes to day %d of %d after its %s on day %d "
                         "(no free day before it, the old day %d of %d is not in the future)\n",
-                name, new_day, new_year, leg ? "other leg" : cup_tie ? "next draw" : "season change", last, day, year);
+                name, new_day, new_year, bound, last, day, year);
         return;
     }
     /* A kept date on or before the previous leg of its tie would put the legs out of order (item 90): the first
@@ -572,22 +672,20 @@ RT_WRAP(005ab510, fixture_new_date)
         g_mem[fix + FIX_SLICE] = new_slice;
         fprintf(stderr, "recomp: fixtures: a match of %.40s goes to day %d of %d after its %s on day %d (its first leg "
                         "is on day %d of %d, its old day %d of %d)\n",
-                name, new_day, new_year, leg ? "other leg" : cup_tie ? "next draw" : "season change", last, prev_day, prev_year, day, year);
+                name, new_day, new_year, bound, last, prev_day, prev_year, day, year);
         return;
     }
     wr16(g_mem, fix + FIX_YEAR, (uint16_t)year);
     wr16(g_mem, fix + FIX_DAY, (uint16_t)day);
     g_mem[fix + FIX_SLICE] = slice;
-    if (rd16(g_mem, LEG_CHECKS) == (uint16_t)(legs + 1u)) {
-        uint32_t a[1] = {rd32(g_mem, LEG_CHECKS + 6u)};
-        call_this(LIST_REMOVE_NODE, LEG_CHECKS, 1, a);
-        if (rt_unwinding) return;
-    }
+    drop_leg_check(legs);
+    if (rt_unwinding) return;
     kept = fix;
     kept_site = site;
+    kept_moved = 0;
     fprintf(stderr, "recomp: fixtures: a match of %.40s stays on day %d of %d (no free day before its %s "
                     "on day %d; the %s move gave day %d of %d)\n",
-            name, day, year, leg ? "other leg" : cup_tie ? "next draw" : "season change", last, SITES[site].what, new_day, new_year);
+            name, day, year, bound, last, SITES[site].what, new_day, new_year);
 }
 
 /* The moves by one day that set the date with no call of 0x5ab510 (den-stall-2, lead 4 under O259):
@@ -664,6 +762,7 @@ RT_WRAP(005abc30, fixture_remove)
     g_mem[copy + FIX_SLICE] = g_mem[old + FIX_SLICE];
     kept = copy;
     kept_site = SITE_NEARBY;
+    kept_moved = 0;
     fprintf(stderr, "recomp: fixtures: a match of %.40s stays on day %d of %d (the nearby move gave day %d of %d, on or "
                     "after its season change on day %d)\n", win_str(rd32(g_mem, old + FIX_COMP) + 4), day, year,
             new_day, new_year, last);
@@ -838,6 +937,10 @@ RT_WRAP(005aac70, fixture_moved_news)
     }
     if (kept && rt_arg(0) == kept && rd32(g_mem, cpu.esp) == SITES[kept_site].news) {
         kept = 0;
+        if (kept_moved) {                       /* near_day: the match has a new day */
+            o_005aac70();
+            return;
+        }
         rt_ret_stdcall(0, 3);
         return;
     }
