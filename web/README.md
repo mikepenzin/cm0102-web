@@ -228,8 +228,8 @@ hooks them through the engine's `Module.Asyncify` (`vault.js`, `asyncifyImport`)
 engine) held all 467 MB of game files and iOS closed it while a new game was created (report 7ksrt3). Only the game
 files: the saves stay in memory on that engine (no vault, below). An Asyncify engine built before has no
 `Module.Asyncify` and is not hooked. Where it is on is the server's choice, `CM_ASYNCIFY_READS` (files.json
-`asyncifyReads`): `webkit` by default (an iPhone, iPad or Safari, where the tab's memory ran out; Firefox and other
-browsers without JSPI keep every file in memory), `all`, or `memory` (every file in memory, as before: the way back,
+`asyncifyReads`): `webkit` by default (an iPhone, iPad or Safari, where the tab's memory ran out, Firefox, and since 25 December
+2026 any device that tells 2 GB of memory or less; other browsers without JSPI keep every file in memory), `all`, or `memory` (every file in memory, as before: the way back,
 with no rebuild, a restart of the server). A player's own way back is `?vault=0` (below). On that engine a wait for
 the browser's storage has a limit (`WAIT_LIMIT`, 30 s): a piece that does not come tries a fresh copy of the file once
 (from the server), a cache that does not answer counts as one that lost the file (the server again), and else the game

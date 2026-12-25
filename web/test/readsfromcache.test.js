@@ -29,3 +29,11 @@ test('JSPI as before: the cache where the browser has WebAssembly.Suspending, wh
   }
   assert.equal(readsFromCache({ chosen: { suspend: null } }, { suspending: true }), false, 'an engine of unknown kind: memory, as before');
 });
+
+test('Asyncify with webkit: a device of 2 GB or less reads from the cache too, whatever its browser', () => {
+  // A Chromebook of 2 GB on Chrome 103 held all 467 MB of game files and every save in memory: its JavaScript heap stood at 2.1 to
+  // 2.5 GB when its tab stopped, three times (24 and 25 December 2026).
+  assert.equal(readsFromCache(asyncify('webkit'), { webkit: false, lowMemory: true }), true);
+  assert.equal(readsFromCache(asyncify('memory'), { webkit: false, lowMemory: true }), false, 'the way back holds here too');
+  assert.equal(readsFromCache(asyncify(undefined), { webkit: false, lowMemory: true }), false, 'a server from before');
+});
