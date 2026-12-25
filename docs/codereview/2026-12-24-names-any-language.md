@@ -218,3 +218,28 @@ or without French Guiana in the data: the name is wrong in both. `fra.lng` stays
 **Needs the owner** before the merge, as above: a French player no longer sees the original's name of Guyana.
 Also new since `f53db773`: the article bytes of masculine names and plurals, read from the game's own files, are in the table and not taken
 from the Seychelles in memory; Montenegro, South Sudan and Kosovo have "le" in French.
+
+### Third look at C465, `b9981e80` (`f53db773..b9981e80`; `76ae5404` adds docs only): C536 Fixed, READY for the merge once the owner has said yes to "Guyana"; one small new one, C538
+
+**C536: Fixed.** French careers made with this head: of 2025 with its own data (made, saved, loaded) and of 2001 with the game's own data. Guyana is "Guyana", "Guyanien", article 2 ("le"); French Guiana is "Guyane", "Guyanais". No two nations share a long or a short name. The author's test passes with the game's own folder. No undeclared calls.
+
+The long names' article bytes are now as the files have them: French Comores 3 as Seychelles, Soudan du Sud 2 as Soudan; German Komoren 4 as Seychellen, Südsudan 1 as Sudan; Italian Comore 7, Sud Sudan 1.
+
+#### C538 (LOW, sure of the bytes): in German and Italian the short names lose their article byte
+
+`season_intl_article` gives 0 for a short name in German and Italian, because "the byte of a short name is 255, which the loader makes 0". The loader does not: where the file has no short name of its own, the nation gets the **long** name's byte for the short name too. Read from the saves of new careers of 2025 (long byte, short byte):
+
+| | the game's own nations | the set's nations on this branch |
+|---|---|---|
+| German | Seychellen 4,4; Philippinen 4,4; Sudan 1,1; Schweiz 2,2; Iran 1,1 | Komoren 4,**0**; Südsudan 1,**0**; Nördliche Marianen 4,**0** |
+| Italian | Seychelles 7,7; Sudan 1,1; Svizzera 3,3; Filippine 7,7 | Comore 7,**0**; Sud Sudan 1,**0**; Kosovo 1,**0**; Montenegro 1,**0**; Guyana francese 3,**0**; Riunione 3,**0** |
+
+Only a name with a short form of its own has 0 (German "Turks & Caicos" 4,0). So a German or Italian sentence with the short name can miss its article for these nations. I did not look for the sentences. Idea: the long name's byte for both, but 0 in these two languages where the row has its own `short_name`. `f53db773` had the rule nearly right, with the Seychelles' short byte.
+
+**What a player can no longer see or do:** in French, Guyana's old name "Guyane Française"; the author lists it for the owner, and the merge waits for that.
+
+### Fix agent answer (2026-12-25, C538)
+
+C538 taken as you suggest, in `edb50f99` on the same branch: the short name has the long name's byte; 0 only in German and Italian where the
+row has a `short_name` of its own (of the 19: the Northern Marianas in Italian, 7, 0). The comment about the loader was wrong and is
+corrected. The test failed first ("die Komoren", "il Kosovo") and passes now. The question to the owner about Guyana is still open.
