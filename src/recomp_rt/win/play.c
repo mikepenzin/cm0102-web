@@ -217,6 +217,9 @@ int win_play_network(const char *career_utf8, const char *game_utf8)
     return -1;
 }
 
+/* 1 from Play's first click until its names are typed: the player's keys do not go in between (user32.c). */
+int win_play_types(void) { return stage == AT_NETPLAY || stage == AT_NAME || stage == IN_DIALOG; }
+
 void win_play_poll(void)
 {
     static int env_read;
@@ -243,6 +246,10 @@ void win_play_poll(void)
             return;
         }
         if (!win_click(x, y)) return;
+        /* A key of the start screen, which takes none, waits in 0xb67a04. The entry that opens takes a waiting Enter or
+         * Tab as the end of its typing and passes the cursor on (0x5617c0: 0x5619aa, 0x561a36), so Play typed the name
+         * into the dialog's directory: "Directory Not Found" (F180). From here to the typed name: win_play_types(). */
+        win_drop_keys();
         fprintf(stderr, "recomp: play: %s: %s\n", shown, network ? "Network Play" : "Restore Saved Game");
         if (network) {
             fprintf(stderr, "recomp: play: %s: the file is %s.sav\n", shown, wanted);

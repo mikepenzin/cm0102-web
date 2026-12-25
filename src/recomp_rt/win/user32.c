@@ -125,6 +125,7 @@ EMSCRIPTEN_KEEPALIVE void rt_web_key(int vk)
 
 static void web_feed(void)
 {
+    if (win_play_types()) web_head = web_tail;
     if (web_head == web_tail) return;
     uint64_t now = SDL_GetTicks64();
     if (now - web_typed_at < WEB_TYPE_GAP_MS) return;
@@ -140,6 +141,22 @@ static void web_feed(void)
     }
 }
 #endif
+
+/* The keys that nothing has taken yet are dropped: in the page's queue, in the message queue, and in the two values that
+ * the window procedure keeps, the last key 0xb67a04 (0x68d672) and the last character 0xb67a24 (0x68d737). The mouse
+ * and the releases stay. Play (play.c) asks for it at its first click. */
+void win_drop_keys(void)
+{
+#ifdef __EMSCRIPTEN__
+    web_head = web_tail;
+#endif
+    for (uint32_t i = q_head; i != q_tail; i++) {
+        Msg *m = &queue[i % QUEUE];
+        if (m->msg == WM_KEYDOWN || m->msg == WM_CHAR) m->msg = 0;     /* WM_NULL: the window procedure does nothing */
+    }
+    wr32(g_mem, 0xb67a04u, 0);
+    g_mem[0xb67a24u] = 0;
+}
 
 /* 1 while input_poll or the scrollbar test waits for a held button: Play (play.c) does not click then, or its
  * click would hold the button that the wait is about. */
@@ -831,7 +848,7 @@ static void load_script(void)
         st.at = at;
         st.part = part;
         if (!strcmp(st.action, "dump") || !strcmp(st.action, "type") || !strcmp(st.action, "press") ||
-            !strcmp(st.action, "shot") || !strcmp(st.action, "wait"))
+            !strcmp(st.action, "shot") || !strcmp(st.action, "wait") || !strcmp(st.action, "play"))
             sscanf(rest, " %*s %511s %d", st.text, &st.a);
         else sscanf(rest, " %*s %d %d", &st.a, &st.b);
         if (!strcmp(st.action, "wait")) {
@@ -1031,7 +1048,7 @@ static void handle_event(SDL_Event *e)
             break;
         }
         uint32_t vk = virtual_key(e->key.keysym.sym);
-        if (!vk) break;
+        if (!vk || (down && win_play_types())) break;
         post(down ? WM_KEYDOWN : WM_KEYUP, vk, down ? 1u : 0xC0000001u);
         /* TranslateMessage gives these keys a character; SDL gives none. */
         if (down && (vk == 0x08 || vk == 0x09 || vk == 0x0D || vk == 0x1B)) post(WM_CHAR, vk, 1);
@@ -1039,6 +1056,7 @@ static void handle_event(SDL_Event *e)
     }
     case SDL_TEXTINPUT: {
         const unsigned char *t = (const unsigned char *)e->text.text;
+        if (win_play_types()) break;
         if (swallow_key == SDLK_SPACE && !strcmp(e->text.text, " ")) break;
         if (swallow_key == SDLK_n && (!strcmp(e->text.text, "n") || !strcmp(e->text.text, "N"))) break;
         /* UTF-8 to code page 1252 for the Latin-1 range. */
@@ -1168,6 +1186,8 @@ static void run_script(void)
         } else if (!strcmp(s->action, "key")) {
             post(WM_KEYDOWN, (uint32_t)s->a, 1);
             post(WM_KEYUP, (uint32_t)s->a, 0xC0000001u);
+        } else if (!strcmp(s->action, "play")) {
+            win_play(s->text);              /* the page's Play button at this moment (tests/smoke/play_keys_run.py) */
         } else if (!strcmp(s->action, "char")) {
             post(WM_CHAR, (uint32_t)s->a, 1);
             script_char.on = 1;
