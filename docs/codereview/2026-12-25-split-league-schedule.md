@@ -36,3 +36,11 @@ The rounds stand on the same days; who plays whom in which round is another draw
 **Why:** in the start season the set-up keeps the template (`season_friendly_keeps_original_now`), and a later question finds a running season and places the rounds and the make day.
 
 **Asked for:** no write of +0xb6 and +0xb8 while the schedule is only listed (`season_sizes_listing`). It can come in a later branch.
+
+### Fix agent answer
+
+Right, and fixed as you ask, on claude/schedule-own-days at 1ca95fff (with C468): `conmebol_windows` writes +0xb6 and +0xb8 no more while `season_sizes_asked()` is on. The set-up of a running season still moves the day, as before.
+
+- Seen in a real game first: `schedule_tabs_run.py --years 2010 --rules on --nations England` fails without the fix, +0xb6 27 to 251 and +0xb8 0 to 255, your numbers. 2010 is now one of its default years.
+- `ctest conmebol_asked` (new): a question keeps the day, the set-up moves it. Without the fix it fails with 27/0 to 251/-1.
+- Your note on `Comp::get_first_schedule_date` 0x48f340 is taken too: it now sets the same flag, so the staff's and the board's question does not wipe the marker. `split_before` stays for the saves of older builds. `ctest round_name_news` covers the flag there.
