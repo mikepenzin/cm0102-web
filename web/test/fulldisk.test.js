@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
 import { createCloudSync } from '../account.js';
 import { pack } from '../report.js';
+import { useVault } from '../saves.js';
 import { fakeSaveBytes } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
 
@@ -51,7 +52,7 @@ const career = () => Buffer.concat([fakeSaveBytes(50), randomBytes(300000)]);   
 const visit = (saves) => {
   const FS = memFS(), lines = [];
   for (const [name, bytes] of Object.entries(saves)) FS.writeFile(`/user/${name}`, bytes);
-  return { lines, sync: createCloudSync({ FS, sync: () => {}, log: (l) => lines.push(l), toast: () => {}, account: 'a@example.com' }) };
+  return { FS, lines, sync: createCloudSync({ FS, sync: () => {}, log: (l) => lines.push(l), toast: () => {}, account: 'a@example.com' }) };
 };
 
 for (const [what, free] of [['no room at all', 0], ['room for a part of it', 100000]]) {
@@ -68,8 +69,8 @@ for (const [what, free] of [['no room at all', 0], ['room for a part of it', 100
 
 test('a save that cannot be packed, on the disk or in memory: it waits, the others go, and it is not called a lost connection', async () => {
   room = 0;
-  const mine = fakeSaveBytes(51), sent = cloudOf(), { sync, lines } = visit({ 'Career.sav': career(), 'Mine.sav': mine });
-  // Packing Career.sav (the first job) fails at every try.
+  const bytes = career(), sent = cloudOf(), { sync, lines } = visit({ 'Career.sav': bytes, 'Mine.sav': fakeSaveBytes(51) });
+  // Packing Mine.sav (the first job: the smaller one) fails at every try.
   let first = null;
   globalThis.CompressionStream = class {
     constructor(kind) {
@@ -82,9 +83,22 @@ test('a save that cannot be packed, on the disk or in memory: it waits, the othe
   };
   const jobs = await sync.run({ replace: false });
   assert.ok(jobs, `the sync failed as a whole: the page says "no connection"\n${lines.join('\n')}`);
-  assert.deepEqual([...jobs.failed], ['Career.sav']);
-  assert.deepEqual([...jobs.notSent], ['Career.sav'], 'the page does not say that the cloud did not take it: it was not asked');
-  assert.ok(sent.get('Mine.sav')?.equals(mine));
+  assert.deepEqual([...jobs.failed], ['Mine.sav']);
+  assert.deepEqual([...jobs.notSent], ['Mine.sav'], 'the page does not say that the cloud did not take it: it was not asked');
+  assert.ok(sent.get('Career.sav')?.equals(bytes));
+});
+
+test('a save whose record the browser deleted does not hold up the others', async () => {
+  room = 1 << 30;
+  const bytes = career(), sent = cloudOf(), { FS, sync, lines } = visit({ 'Career.sav': bytes, 'Gone.sav': fakeSaveBytes(51) });
+  FS.lookupPath('/user/Gone.sav').node.vault = 'out';
+  useVault({ active: false, blob: async () => { throw new Error('the browser\'s storage no longer has Gone.sav'); } });
+  try {
+    const jobs = await sync.run({ replace: false });
+    assert.ok(jobs, `the sync ended there: ${lines.at(-1)}`);
+    assert.deepEqual([...jobs.failed], ['Gone.sav']);
+    assert.ok(sent.get('Career.sav')?.equals(bytes));
+  } finally { useVault(null); }
 });
 
 test('the save of an error report on a full disk is packed all the same, and its share is counted from the start again', async () => {
