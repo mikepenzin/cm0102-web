@@ -15,7 +15,7 @@ export const isComputer = (ua, touch = 0) => /Windows NT|Macintosh|CrOS|X11; Lin
 export function blockedNote(problems, device, computer = false) {
   const system = device === 'iPad' ? 'iPadOS' : 'iOS';
   if (device) return { key: 'It runs on an {device} with {system} 27 or later, and on a computer in Chrome 137 or later or Safari 27 or later.', vars: { device, system } };
-  if (memoryOnly(problems) && computer) return { key: 'This computer has too little free memory for the game right now. Close other programs and browser tabs, or restart the computer, then load this page again.' };
+  if (memoryOnly(problems) && computer) return { key: 'This computer has too little free memory for the game right now. Close other programs and browser tabs, or restart the computer, then load this page again. If that does not help, this computer may have too little memory for the game: it runs on a device with more memory.' };
   if (memoryOnly(problems)) return { key: 'This device can\'t give a browser page that much memory: a TV box or an older phone often can\'t, whatever the browser\'s version. The game runs on a computer, an iPad, or a recent phone.' };
   return { key: 'It runs in Chrome 137 or later, and in Safari 27 or later: on an iPhone or iPad with iOS or iPadOS 27, in Safari or Chrome.' };
 }

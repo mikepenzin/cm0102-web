@@ -48,6 +48,7 @@ test('a computer that is short of memory is told what to do, not that the game r
   assert.equal(isComputer(UA.mac, 5), false, 'an iPad that asks for the Mac\'s pages');
   const said = blockedNote([memory], null, true);
   assert.match(said.key, /Close other programs and browser tabs/);
+  assert.match(said.key, /may have too little memory for the game: it runs on a device with more memory/);
   assert.doesNotMatch(said.key, /TV box|runs on a computer/);
   assert.match(blockedNote([jspi, memory], null, true).key, /Chrome 137/, 'a missing feature is no question of memory');
   assert.match(blockedNote([memory], null, false).key, /TV box/, 'a TV box or a phone keeps its words');
