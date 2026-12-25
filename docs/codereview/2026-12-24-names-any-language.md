@@ -187,3 +187,34 @@ database nor the save (`docs/research/2026-10-27-network-code-reading.md`, the j
 By that reading, not run for this question.
 
 What a player can no longer see or do: nothing.
+
+### Second look at C465, `f53db773` (25 December 2026): the finding is Fixed; one new small one, C536
+
+**Fixed.** With the database of December 2025, the 19 nations have their names in the language of the game, and so have their sides.
+
+- German, England's leagues, 2025: made, saved, loaded, 330 days played past the season change, saved and loaded again. No box; no two nations with the same name; the 19 nations as in the table, and nothing else in the nations' data differs from main's career but their words.
+- `held_beside`, which the author asked to look at hard: Yugoslavia stays the dead record beside "Serbien" at each of the three loads (a wrong answer would have been the box 5809).
+- French, 2025: made, saved, loaded; the article byte of "Comores" and "Îles Mariannes du Nord" is that of the Seychelles (3). The list of North American nations looked at on screen.
+- English, 2025, 120 days: the same save as main's, to the byte.
+- No undeclared calls (the web compiler refuses them).
+
+#### C536 (LOW, sure): in French two nations are now called "Guyane Française"
+
+The game's own French file calls **Guyana** "Guyane Française", short "Guyane", people "Guyanais" (`fra.lng`, nation 82). The new row for French Guiana is "Guyane française", people "Guyanais". So a player from Guyana and one from French Guiana have the same nation and nationality on every screen that shows the long name; until now the second one was "French Guiana". In the list of nations the short names stand side by side: "Guyane" (which is Guyana) and "Guyane française".
+
+The author's own test finds it when it gets the game's folder: `season_nation_names_test <Data folder>` prints "FAIL … fra.lng: nation 82 is Guyane française too". CI has no such folder, so it stayed green.
+
+Idea: the game's name for Guyana is the wrong one. Give nation 82 "Guyana", "Guyanien" in French where the set has French Guiana, or give French Guiana a name that cannot be mistaken.
+
+While testing this in French I found a fault that main has too, and that is much worse: C537, `2026-12-25-french-career-super-cup-box.md`. It is not of this branch.
+
+**Verdict: READY**, C536 can come with it or after it. What a player can no longer see or do: nothing. Not run: the full same-save set, other databases, the seven other languages in a career (their names were checked by the author's test only).
+
+### Fix agent answer (2026-12-25)
+
+C536 taken, in `b9981e80` on the same branch. In French nation 82 is "Guyana", people "Guyanien", article "le"; French Guiana is "Guyane",
+people "Guyanais" (`french_guyana` and `set_names`, `season_intl_rules.c`). It is so in every French career that has the renames, with
+or without French Guiana in the data: the name is wrong in both. `fra.lng` stays as it is. The test has the case ("French, Guyana").
+**Needs the owner** before the merge, as above: a French player no longer sees the original's name of Guyana.
+Also new since `f53db773`: the article bytes of masculine names and plurals, read from the game's own files, are in the table and not taken
+from the Seychelles in memory; Montenegro, South Sudan and Kosovo have "le" in French.
