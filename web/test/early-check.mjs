@@ -18,7 +18,8 @@ const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `early-${name}.png`), fullPage: true }); } };
 
 const TOKEN = 'an-admin-token-of-16-chars-x';
-const site = await startDemoSite({ adminToken: TOKEN, admins: ['boss@example.com'], keepStats: true, features: [{ key: 'demo-feature', name: 'Demo feature' }] });
+const SUPPORT = 's'.repeat(32);
+const site = await startDemoSite({ adminToken: TOKEN, supportToken: SUPPORT, admins: ['boss@example.com'], keepStats: true, features: [{ key: 'demo-feature', name: 'Demo feature' }] });
 const { BASE, google } = site;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
@@ -1096,6 +1097,24 @@ try {
     await m.getByRole('button', { name: 'Send them again' }).click();
     await m.getByText('Answers to your reports come by email again.').waitFor();
     check('the email\'s stop link: stops, and starts again', true);
+    // An answer with the support token: the list says whose it is; edited by the admin, it is the admin's.
+    const support = { authorization: `Bearer ${SUPPORT}`, 'content-type': 'application/json' };
+    const listed = await (await fetch(`${BASE}/api/admin/errors`, { headers: support })).json(), theirs = listed.reports.find((r) => r.note === 'The second to wait');
+    const put = await (await fetch(`${BASE}/api/admin/report-answer`, { method: 'PUT', headers: support, body: JSON.stringify({ key: theirs.key, text: 'Which save was it?', email: true }) })).json();
+    await p.goto(`${BASE}/admin#errors`);
+    await p.reload();
+    await p.waitForSelector('#reports tr.rep');
+    await p.click('[data-ek="sent"]');
+    await p.click('[data-es="all"]').catch(() => {});
+    const byIt = err('The second to wait');
+    check('Errors: an answer with the support token says so, and that it was emailed', put.mail === 'sent' && /Answered by support .*emailed just now/.test((await byIt.textContent()).replace(/\s+/g, ' ')), JSON.stringify(put));
+    await shot(p, 'answer-by-support');
+    await byIt.locator('[data-answer]').click();
+    await abox.locator('[data-answer-text]').fill('Which save was it, please?');
+    await abox.locator('[data-answer-save]').click();
+    await p.waitForFunction(() => !document.querySelector('#reports tr.answer-box'));
+    check('Errors: edited, it is the admin\'s', await byIt.locator('[data-answer-by]').count() === 0 && /please\?/.test(await byIt.textContent()) && site.mails.length === 2);
+    await fetch(`${BASE}/api/admin/report-answer`, { method: 'PUT', headers: support, body: JSON.stringify({ key: listed.reports.find((r) => r.note === 'The third to wait').key, text: 'It is fixed now.' }) });
     await b.close();
 
     // The player: the email's link opens Help on the answer; before a report is sent, the box says how an answer comes.
@@ -1106,6 +1125,14 @@ try {
       await q.goto(`${BASE}/?help=answers`);
       await q.waitForSelector('#help[open]', { timeout: 30000 });
       if (cookie_) check('the email\'s link opens Help on the answer, and leaves the address clean', /Thank you, <i>looking<\/i> into it\./.test(await q.textContent('#help-answers')) && !/help=/.test(q.url()), q.url());
+      if (cookie_) {
+        const rows = (await q.$$eval('#help-answers-list li', (l) => l.map((x) => [x.querySelector('.answer-text').textContent, x.querySelector('.answer-by')?.textContent ?? ''])));
+        const of = (s) => rows.find(([text]) => text.includes(s))?.slice(1).join('|');
+        check('Help: an answer with the support token says whose it is; the developer\'s own say nothing more', of('It is fixed now.') === 'Answer from the CM 01/02 Web team' && of('looking') === '' && of('please?') === ''
+          && !await q.isVisible('#help-answers-lead'), JSON.stringify(rows));
+        await q.locator('#help-answers').scrollIntoViewIfNeeded();
+        await shot(q, 'help-answer-by-support');
+      }
       await q.click('#help-report-open');
       const said = await q.textContent('#report-answer');
       check(`the report box, ${who}: how an answer comes`, want.test(said), said);

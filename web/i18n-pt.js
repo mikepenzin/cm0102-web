@@ -4,6 +4,8 @@ export default {
   "On {date} you sent this report:": "Em {date} você enviou este relatório:",
   "On {date} the game stopped, and this report came:": "Em {date} o jogo parou e este relatório chegou:",
   "The developer answers:": "O desenvolvedor responde:",
+  "Answer from the CM 01/02 Web team": "Resposta da equipe do CM 01/02 Web",
+  "Your report has an answer: open Help to read it.": "Seu relatório tem uma resposta: abra a Ajuda para ler.",
   "The answer is also in Help on the site, when you are signed in.": "A resposta também está na Ajuda, no site, quando você entra na sua conta.",
   "You get this email because of a report from your account on {site}.": "Você recebe este e-mail por causa de um relatório da sua conta em {site}.",
   "Stop emails with answers": "Parar de receber e-mails com respostas",

@@ -47,9 +47,12 @@ export function wireMenus(root) {
     m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
     m.style.top = `${r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4}px`;
   };
+  // The row of an open menu over the others: on a touch screen each row's buttons are a layer of their own (index.html).
+  const raise = (m, on) => m.closest('td')?.classList.toggle('menu-open', on);
   const shut = (except = null) => root.querySelectorAll('.more .menu:not([hidden])').forEach((m) => {
     if (m === except) return;
     m.hidden = true;
+    raise(m, false);
     m.previousElementSibling.setAttribute('aria-expanded', 'false');
   });
   root.addEventListener('click', (e) => {
@@ -58,6 +61,7 @@ export function wireMenus(root) {
       const m = b.nextElementSibling, open = m.hidden;
       shut(m);
       m.hidden = !open;
+      raise(m, open);
       b.setAttribute('aria-expanded', String(open));
       if (open) {
         place(m);
@@ -95,6 +99,7 @@ export function wireMenus(root) {
     const m = b.nextElementSibling, now = m.querySelectorAll('button');
     b.closest('details')?.setAttribute('open', '');    // the older copies are drawn folded
     m.hidden = false;
+    raise(m, true);
     b.setAttribute('aria-expanded', 'true');
     follow(m);
     // The keyboard's place in the menu; with other items now, the first (never Delete in place of another).
