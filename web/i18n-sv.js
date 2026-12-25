@@ -2566,4 +2566,10 @@ export default {
   "The disk is full, so the browser cannot open its storage: saves kept in this browser cannot be read now. Free some room on the disk, then load the page again.": "Disken är full, så webbläsaren kan inte öppna sin lagring: sparfiler i den här webbläsaren kan inte läsas nu. Frigör utrymme på disken och ladda sedan om sidan.",
   "Your browser now keeps these saves when the disk runs low.": "Din webbläsare behåller nu de här sparfilerna när disken nästan är full.",
   "Load the page again": "Ladda om sidan",
+  "Not released": "Inte släppt",
+  "Club Legends have it now · no day for everyone yet": "Club Legends har det redan · inget datum för alla ännu",
+  "To host a game, open this page on a computer.": "Öppna den här sidan på en dator för att skapa ett spel.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account.": "Spela med vänner. Gå med i en väns spel med en kod eller länk, gratis och utan konto.",
+  "No day yet": "Inget datum ännu",
+  "{file} holds training schedules or searches, which cannot be uploaded here.": "{file} innehåller träningsscheman eller sökningar, som inte kan laddas upp här.",
 };

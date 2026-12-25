@@ -64,7 +64,7 @@ have shown its fault (F160: the Dutch leagues stopped for good after 2005/06). `
 | The stage check: `season_load.c` (`season_stage_fixture_missing`), any count of a league's stages (+0x2c) | `ned_playoff_run.py --only n2005,f2005,n2008,r2005,n2012,sm2005`, `cup_phases_run.py`, one soak of all nations with changing rules on |
 | `season_ned_playoff*.c`, `season_ned_second.c`, the periods in `season_sizes_periods.c` | all of `ned_playoff_run.py` (its runs `s2005`, `sm2005`, `sf2005`, `sl2005` load careers stuck by F160), `ned_second_run.py` |
 | `season_cup_phases.c`, `season_cup_engine.c` | `cup_phases_run.py`, with its runs over a save and a load |
-| The season change: `season_change.c`, `season_playoffs.c` (`season_playoffs_hold`) | `season_change_run.py`, `ned_playoff_run.py --only n2005,f2005,s2005`, a soak of two seasons |
+| The season change: `season_change.c`, `season_playoffs.c` (`season_playoffs_hold`) | `season_change_run.py`, `season_wait_run.py` (a save and a load in the wait), `ned_playoff_run.py --only n2005,f2005,s2005`, a soak of two seasons |
 | A load: any `*_loaded` step, the season part of a save | the after-load sweeps (below), the runs above that load a save (`r2005`, `r2012`) |
 
 ## Full play

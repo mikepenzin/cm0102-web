@@ -12,7 +12,7 @@ import { createEarly } from '../early.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { careerView, cleanCareer, MAX_ACCOUNT, removeCareer, sameCareer, setNote } from '../diary.js';
-import { fakeGoogle, fakeS3 } from './fakes.mjs';
+import { fakeEarly, fakeGoogle, fakeS3 } from './fakes.mjs';
 import { careerOf, look, season } from './diary-fake.mjs';
 import { createDiary } from '../diarybook.js';
 import { createDiaryStore } from '../diarystore.js';
@@ -124,10 +124,10 @@ test('what is refused: signed out, no Cloud Saves, not a Club Legend, another ac
 });
 
 test('open to everyone from its day: a member with Cloud Saves below Club Legend', async () => {
-  const early = { features: [{ key: 'career-diary' }], dates: async () => ({ 'career-diary': '2027-01-16' }) };
   const ask = async (at) => {
     let status = 0;
-    const api = createCareers({ s3, on: true, idOf: (s) => s, levelOf: async () => 'squad', early, now: () => Date.parse(at) });
+    const api = createCareers({ s3, on: true, idOf: (s) => s, levelOf: async () => 'squad', now: () => Date.parse(at),
+      early: fakeEarly(() => ({ 'career-diary': '2027-01-16' }), { now: () => Date.parse(at) }) });
     await api.handle({ method: 'GET', headers: {}, resume() {} }, { writeHead: (s) => { status = s; }, end() {} }, new URL('http://x/api/careers'), { sub: '1' });
     return status;
   };

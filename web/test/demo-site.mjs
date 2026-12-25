@@ -32,9 +32,10 @@ const EXAMPLE_JPEGS = [
 // thumbnails; its id is 00000000000000b0, the pictures' 00000000000000c0 and 00000000000000c1.
 // appDir: a build of the Angular screens (web/build-app.mjs); the server's own folder, web/app/dist, without it.
 // movedScreens: the screens that stand for windows of the page (appfiles.mjs MOVED).
+// hold: the keys not released yet, or true for every one the live site did not have (early.mjs); admins are the cloud's too then.
 // preview: { admin, audience() }: the site as the preview (CM_CHANNEL=preview), for whom audience() says; admin: an email.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
-export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
+export async function startDemoSite({ yearInvite = false, adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false, hold = [] } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -57,8 +58,17 @@ export async function startDemoSite({ yearInvite = false, adminToken, withLibrar
   const s3fake = await fakeS3(), google = await fakeGoogle();
   const coffee = process.env.CM_COFFEE_URL || 'https://buymeacoffee.com';
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  // The features are out as after a release: Club Legends have them today, everyone in 14 days. hold: the keys that wait for
+  // their release (true: every one that the live site did not have before, early.mjs).
   const early = createEarly({ s3, features });
-  const cloud = createCloud({ s3, early, ...(preview ? { isAdmin: (e) => e === preview.admin, pretendOn: true } : {}),
+  if (hold !== true) {
+    const { addDays, todayUTC } = await import('../early.mjs'), list = features ?? (await import('../features.js')).FEATURES;
+    const put = (key, value) => s3.put(key, Buffer.from(JSON.stringify(value)), { type: 'application/json' });
+    await put('early/features.json', Object.fromEntries(list.filter((f) => !f.everyone && !f.legends && !hold.includes(f.key)).map((f) => [f.key, addDays(todayUTC(), 14)])));
+    await put('early/release.json', { features: Object.fromEntries(list.map((f) => [f.key, { legends: hold.includes(f.key) ? null : todayUTC(),
+      ...(f.everyone || f.legends ? {} : { everyone: hold.includes(f.key) ? null : addDays(todayUTC(), 14) }) }])) });
+  }
+  const cloud = createCloud({ s3, early, ...(preview ? { isAdmin: (e) => e === preview.admin, pretendOn: true } : hold === true || hold.length ? { isAdmin: (e) => admins.includes(e) } : {}),
     clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'v'.repeat(40), google: google.google, price: '$5 a month',
     coffee: { secret: 'video', url: `${coffee.replace(/\/+$/, '')}/membership`, levels: levelsFromEnv({}) }, log: () => {} });
   // The database library, with three databases as the admin page would add them (library.mjs: the index and the zips).

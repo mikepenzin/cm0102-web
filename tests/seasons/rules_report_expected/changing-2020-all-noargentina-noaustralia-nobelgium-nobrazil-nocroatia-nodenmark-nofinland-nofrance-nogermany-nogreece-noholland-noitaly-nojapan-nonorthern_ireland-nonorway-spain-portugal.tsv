@@ -119,7 +119,7 @@
 2021	idle	olympics (Football at the Summer Olympics), row int-world-251: the game waits for 2024, the table holds it
 2021	meetings	ire_first (League of Ireland First Division), row wal-nir-irl-517: game 3/4, table 4
 2021	meetings	sco_prm (Scottish Premiership), row sco-162: game 3/4, table 3
-2021	name	new_uefa_nations_league (2020-21 UEFA Nations League), row int-continental-223: game '2020-21 UEFA Nations League', table '2020-21 Finals; 2022-23 UEFA Nations League (start)'
+2021	name	new_uefa_nations_league (2020-21 UEFA Nations League), row int-continental-223: game '2020-21 UEFA Nations League', table 'UEFA Nations League'
 2021	no_row	friendly (Friendly): no table row
 2021	no_row	record_utils ('B' International): no table row
 2021	no_row	record_utils (Reserve): no table row

@@ -80,6 +80,7 @@ int season_playoffs_tie_below(uint32_t upper);
 /* Around game_season_update_pass 0x5d5ae0 (season_change.c): an entry whose play-off stage is not complete
  * waits for it (season_playoffs.c). hold returns 1 when it changed an update day; release puts it back. */
 int season_playoffs_hold(void);
+void season_playoffs_loaded(void);      /* a saved game is loaded: the entries that wait (the season change net) */
 void season_playoffs_release(int held);
 /* The update day of the entry that holds a competition (its own day while the entry waits), or -1; and the most days
  * that an entry waits for a play-off after its update day (0.7.4 slice 12). */

@@ -148,15 +148,7 @@ try {
   await a.waitForFunction((id) => document.querySelector(`[data-early-row="db:${id}"]`)?.closest('[data-open-list]'), early.id);
   check('Open now: the database moves to the open list', true);
   await fetch(`${BASE}/api/admin/library/${early.id}`, { method: 'PATCH', body: JSON.stringify({ early: DAY }), headers: { ...auth, 'content-type': 'application/json' } });
-  // On the preview a new feature's days have not started (early.mjs starts: false): said beside an empty day.
-  await a.route('**/api/admin/early', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ today: todayUTC(),
-    features: [{ key: 'x', name: 'New on the preview', day: addDays(todayUTC(), 14), early: true, waiting: true }] }) }));
-  await a.goto(`${BASE}/admin#overview`); await a.goto(`${BASE}/admin#early`); await a.reload();
-  await a.waitForSelector('[data-early-row="f:x"]');
-  check('Early access on the preview: the days of a new feature start on the main site, no day given',
-    /Its 14 days start when the main site has it\./.test(await a.textContent('[data-early-row="f:x"]')) && await a.inputValue('[data-early-row="f:x"] input') === '');
-  await shot(a, 'tab-preview');
-  await a.unroute('**/api/admin/early');
+  // The rest of the tab, with releases, waves and the preview's page, is adminearly-check.mjs.
   // The library form: a new database is early for 14 days unless the field is cleared.
   await a.goto(`${BASE}/admin#library`);
   await a.waitForSelector('#lib-early');

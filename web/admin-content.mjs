@@ -215,21 +215,22 @@ export function contentActions(api, upload, progress, now = Date.now) {
     },
     opening: {
       target: (a) => [a.kind === 'database' ? 'library' : 'early'],
-      effect: 'Set a UTC opening day. Null opens access now (today, as the panel\'s Open now). Permanent Club Legend restrictions cannot change.',
+      effect: 'Set a UTC opening day. Null opens access now (today, as the panel\'s Open now). Permanent Club Legend restrictions cannot change; a feature not released to Club Legends yet is released on the admin page (Early access) first.',
       schema: { kind: z.enum(['feature', 'database']), key: z.string().regex(/^[\w.-]{1,100}$/), day },
       async current(a) {
         if (a.kind === 'database') return db(id.parse(a.key));
         return requireValue(
-          (await api('early')).features.find((f) => f.key === a.key && !f.legends),
+          (await api('early')).features.find((f) => f.key === a.key && !f.only),
           403,
         );
       },
       // Null is the panel's Open now: today's UTC day for a database (admin.html setDay), null for a feature (the
       // server writes today). Both open now and stay listed as opened.
-      apply: (a) =>
+      // seen: what current() said when the change was asked for, so a change meanwhile is refused.
+      apply: (a, seen) =>
         a.kind === 'database'
           ? api('library/' + a.key, 'PATCH', { early: a.day ?? todayUTC(now()) })
-          : api('early', 'PUT', { key: a.key, day: a.day }),
+          : api('early', 'PUT', { key: a.key, day: a.day, was: { legends: seen.legends ?? null, everyone: seen.everyone ?? null } }),
     },
   };
 }

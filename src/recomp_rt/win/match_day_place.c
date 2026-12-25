@@ -85,6 +85,40 @@ void rt_match_day_set_place(uint32_t list)
  * come back the same after a load, so the test names the match that the run postponed. */
 void o_00923630(void);
 
+/* Test switch RECOMP_TEST_POSTPONE_LATE=<competition id>,<from day>,<to day> (tests/seasons/season_wait_run.py, off by
+ * default, read once): the weather postpones the first match of that competition that MATCH_DAY asks for from that day of
+ * the year, in the 30 days after it, and the new date is <to day> (the wrap of 0x5ab510, fixture_season_end.c). So a
+ * league still has a match to play after its nation's update day. */
+static int late_id = -2, late_from, late_to;
+static uint32_t late_now;               /* 1 from the postponement to its new date */
+
+static int late_match(uint32_t fix)
+{
+    static int done;
+    if (late_id == -2) {
+        const char *v = getenv("RECOMP_TEST_POSTPONE_LATE");
+        if (!v || sscanf(v, "%d,%d,%d", &late_id, &late_from, &late_to) != 3) late_id = -1;
+    }
+    int today = (int16_t)rd16(g_mem, TODAY);
+    if (late_id < 0 || done || rd32(g_mem, cpu.esp) != 0x006b3d25u || !readable(fix) || today < late_from ||
+        today > late_from + 30)
+        return 0;
+    uint32_t rec = rd32(g_mem, fix + 0x14u);
+    if (!readable(rec) || (int32_t)rd32(g_mem, rec) != late_id) return 0;
+    done = 1;
+    late_now = 1;
+    fprintf(stderr, "recomp: test: a match of competition %d goes from day %d to day %d\n", late_id, today, late_to);
+    return 1;
+}
+
+/* The day of the year that the postponed match gets, or -1. */
+int match_day_test_day(void)
+{
+    if (!late_now) return -1;
+    late_now = 0;
+    return late_to;
+}
+
 RT_WRAP(00923630, weather_check)
 {
     static int home = -2, away = -2, done;
@@ -95,6 +129,10 @@ RT_WRAP(00923630, weather_check)
             fprintf(stderr, "recomp: test: the weather postpones club %d v club %d once\n", home, away);
     }
     uint32_t fix = rt_arg(0);
+    if (late_match(fix)) {
+        rt_ret_stdcall(5, 1);
+        return;
+    }
     if (home >= 0 && !done && rd32(g_mem, cpu.esp) == 0x006b3d25u && readable(fix)) {
         uint32_t h = rd32(g_mem, fix + 0x1cu), a = rd32(g_mem, fix + 0x20u);
         if (readable(h) && readable(a) && (int32_t)rd32(g_mem, h) == home && (int32_t)rd32(g_mem, a) == away) {

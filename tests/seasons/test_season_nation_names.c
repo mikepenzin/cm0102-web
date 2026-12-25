@@ -95,7 +95,7 @@ int main(void)
     put(2, "Tschechien", "Czech Republic", "CZE", "Tschechisch");
     start(3, 2003);
     is("German 2003", field(0, 4), "Serbien und Montenegro");
-    is("German 2003, short", field(0, 0x38), "Serbien & Montenegro");
+    is("German 2003, short", field(0, 0x38), "Serbien-Montenegro");
     is("German 2003, code", field(0, 0x53), "SCG");
     is("German 2003, Swaziland", field(1, 4), "Swaziland");
     start(3, 2017);
@@ -134,6 +134,14 @@ int main(void)
             const char *shown = !n ? "" : n->short_name ? n->short_name : n->name;
             if (strlen(shown) > 20) fails++, printf("FAIL language %d: \"%s\" is too long for a table\n", l, shown);
         }
+    /* The header of a match has 277 of 800 pixels before the score: it covers what is longer, and from about 300 pixels
+     * the last word goes ("Serbien &"). So no space, and 18 letters at most (C464). */
+    for (int l = 2; l <= 10; l++) {
+        const SeasonIntlLocalName *n = season_intl_local_name("Serbia and Montenegro", l);
+        const char *shown = n->short_name ? n->short_name : n->name;
+        if (strlen(shown) > 18 || strchr(shown, ' '))
+            fails++, printf("FAIL language %d: \"%s\" does not fit the header of a match\n", l, shown);
+    }
     if (!fails) printf("season_nation_names: ok\n");
     return fails != 0;
 }
