@@ -10,7 +10,8 @@
  * Here such a cup gets its own days: a stage that is made gives the days of its own table, one that is not made yet the days
  * that its engine plans, and the cup's own round table (stage -1) stays where it is played. Another competition of a season
  * game gets the days of the tables that its matches were drawn from, where the class now says others for the same rounds
- * (drawn_days). The base game keeps the original's list.
+ * (drawn_days). A qualifying competition gets the days of its matches (stored_days, F177). The base game keeps the original's
+ * list.
  *
  * A row, 0x14 bytes (0x48d6fc..0x48d72c, 0x48d955..0x48d987): s32 stage, s32 round, s32 competition id, s16 day of the year,
  * s16 year, s16 stage name, s16 round code. A made stage: a League_Stage's match days are at +0xba, 0x41 bytes each (day +0, year
@@ -18,12 +19,15 @@
  * each (day +3, year +5, code +7, legs +0x21, days to the second leg +0x22; with bit 0x100 of +0xd the other weekdays of the
  * round are in 8 slots of 7 bytes, weekday +0x27 and kind +0x29: 3 a match day, 0xff the end, 0x48d7a1..0x48d877). */
 #include "win.h"
+#include "../host.h"
 #include "season.h"
 #include "season_change.h"
 #include "season_match_dates.h"
 #include "season_split.h"
 #include "season_uefa_days.h"
 
+#include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -139,8 +143,6 @@ static SeasonDate row_of(uint32_t r)
                         (int16_t)rd16(g_mem, r + 0xc), (int16_t)rd16(g_mem, r + 0x10), (int16_t)rd16(g_mem, r + 0x12)};
 }
 
-static int compare(const void *a, const void *b);
-
 /* 1 when the m rows of a table are days about the season `year` and have every round of the n rows of the class. */
 static int holds_rounds(const SeasonDate *t, int m, const SeasonDate *class, int n, int year)
 {
@@ -201,8 +203,308 @@ static int drawn_days(uint32_t comp, int now, int year, uint32_t list, int count
     return changed;
 }
 
+/* F177: a qualifier of two national sides moves on its own to a FIFA day when it is made (season_friendly_dates.c), and the table
+ * of its stage keeps the day before the move. So the days come from the fixture store: year blocks in a ring, 3 slices a day, a
+ * list for each type (checks_core.c). The ring holds two years; set_year 0x5aa2d0 writes the year it leaves to
+ * fixtures_<year>.tmp (0x5ac060: the count, then the fixtures of 0x4f bytes), and load_fixtures 0x5ac3b0 reads it again. A year
+ * that is not in the ring is read from that file here, with host calls: asking the game for it would change the ring. */
+#define FIXTURES 0xae2a58u
+#define FIXTURE_TYPES 0xb64738u         /* s8 */
+#define NEXT_YEAR 0x112cu
+#define BLOCK_YEAR 0x1130u
+#define FIXTURE_SIZE 0x4fu
+#define RECORDS 0xae23d0u               /* the competition records, 0x6b bytes each (0x5ac4d3) */
+#define RECORD_SIZE 0x6bu
+#define RECORD_NATION 0x5du             /* 0 for an international competition (0x48dd70) */
+#define CLUBS 0xae23b4u                 /* 0x245 bytes each (0x5ac497) */
+#define CLUB_SIZE 0x245u
+#define GAME_DATE 0xae2c90u             /* s16 day of the year, s16 year */
+#define STORED_MAX 1000
+#define STAGE_DAYS 128
+#define FIX_DAY 0x2au                   /* s16 */
+#define FIX_EDITION 0x2cu               /* s16: the year +0x40 of the competition when the match was made */
+#define FIX_ROUND 0x30u                 /* s16 round code, 0 for a match day of a table (fixture_season_end.c) */
+#define FIX_STAGE 0x42u                 /* s8 */
+typedef struct { long day; int stage, code; } Stored;
+typedef struct { uint32_t rec; int edition, n, other; Stored *day; } Store;     /* other: matches of clubs, or a finals tournament */
+
+static int by_stage_day(const void *a, const void *b)
+{
+    const Stored *x = a, *y = b;
+    if (x->stage != y->stage) return x->stage < y->stage ? -1 : 1;
+    if (!x->code != !y->code) return x->code ? 1 : -1;
+    return x->day < y->day ? -1 : x->day > y->day;
+}
+
+static void store_day(Store *o, long day, int stage, int code, uint32_t home, uint32_t away)
+{
+    if (!o->n && !season_fifa_qualifier(o->rec, home, away)) o->other = 1;
+    if (o->other) return;
+    for (int i = 0; i < o->n; i++)
+        if (o->day[i].day == day && o->day[i].stage == stage && !o->day[i].code == !code) return;
+    if (o->n < STORED_MAX) o->day[o->n++] = (Stored){day, stage, code};
+}
+
+static int le32(const uint8_t *b) { return (int32_t)((uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24); }
+
+static int le16(const uint8_t *b) { return (int16_t)(b[0] | b[1] << 8); }
+
+static void file_year(Store *o, int year)
+{
+    static uint8_t buf[FIXTURE_SIZE * 4096];
+    char name[32], host[2048];
+    snprintf(name, sizeof name, "fixtures_%d.tmp", year);
+    int fd = win_existing_file(name, host, sizeof host) ? host_open(host, O_RDONLY, 0) : -1;
+    if (fd < 0) return;
+    int left = host_read(fd, buf, 4) == 4 ? le32(buf) : 0, id = (int)((o->rec - rd32(g_mem, RECORDS)) / RECORD_SIZE);
+    uint32_t clubs = rd32(g_mem, CLUBS);
+    long day0 = season_abs_day(year, 1, 1);
+    while (left > 0 && !o->other) {
+        int n = left < 4096 ? left : 4096;
+        if (host_read(fd, buf, (uint32_t)n * FIXTURE_SIZE) != (long)n * (long)FIXTURE_SIZE) break;
+        for (const uint8_t *f = buf; f < buf + (uint32_t)n * FIXTURE_SIZE; f += FIXTURE_SIZE)
+            if (le32(f) == id && le16(f + FIX_EDITION) == o->edition)
+                store_day(o, day0 + le16(f + FIX_DAY), (int8_t)f[FIX_STAGE], le16(f + FIX_ROUND), clubs + (uint32_t)le32(f + 0xc) * CLUB_SIZE,
+                          clubs + (uint32_t)le32(f + 0x10) * CLUB_SIZE);
+        left -= n;
+    }
+    host_close(fd);
+}
+
+static void memory_year(Store *o, uint32_t block, int year)
+{
+    int types = (int8_t)g_mem[FIXTURE_TYPES];
+    long day0 = season_abs_day(year, 1, 1);
+    for (int i = 0; i < 366 * 3; i++) {
+        uint32_t lists = rd32(g_mem, block + 4u * (uint32_t)i);
+        for (int t = 0; readable(lists) && t < types; t++) {
+            uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2) : 0;
+            for (int k = 0; readable(node) && k < 5000 && !o->other; node = rd32(g_mem, node + 6), k++) {
+                uint32_t f = rd32(g_mem, node);
+                if (readable(f) && rd32(g_mem, f + 0x14) == o->rec && (int16_t)rd16(g_mem, f + FIX_EDITION) == o->edition)
+                    store_day(o, day0 + i / 3, (int8_t)g_mem[f + FIX_STAGE], (int16_t)rd16(g_mem, f + FIX_ROUND), rd32(g_mem, f + 0x1c), rd32(g_mem, f + 0x20));
+            }
+        }
+    }
+}
+
+/* The days on which each stage has a match of this edition in the store, each once, by stage, table or cup round, and day. 0 for
+ * another competition than a qualifying one. */
+static int stored(uint32_t comp, const SeasonDates *d, Stored *out)
+{
+    Store o = {rd32(g_mem, comp + COMP_RECORD), (int16_t)rd16(g_mem, comp + COMP_YEAR), 0, 0, out};
+    if (!d->n || !readable(o.rec) || readable(rd32(g_mem, o.rec + RECORD_NATION))) return 0;
+    int year = o.edition, last = (int16_t)rd16(g_mem, GAME_DATE + 2);
+    for (int i = 0; i < d->n; i++) {
+        if (d->row[i].year < year) year = d->row[i].year;
+        if (d->row[i].year > last) last = d->row[i].year;
+    }
+    year--, last += 2;                  /* a match can lie in another year than the table's (CONCACAF, 2024: June 2025) */
+    for (; year <= last && !o.other; year++) {
+        uint32_t first = rd32(g_mem, FIXTURES), block = first;
+        int b = 0;
+        while (readable(block) && (int16_t)rd16(g_mem, block + BLOCK_YEAR) != year && b++ < 100) {
+            block = rd32(g_mem, block + NEXT_YEAR);
+            if (block == first) block = 0;
+        }
+        if (readable(block)) memory_year(&o, block, year);
+        else file_year(&o, year);
+    }
+    if (o.other) return 0;
+    qsort(out, (size_t)o.n, sizeof *out, by_stage_day);
+    return o.n;
+}
+
+/* Which day of the store each of the n days of a table went to: in order, with the fewest days of moves in all. to[i] is the
+ * index in s, or -1 (more days in the table than in the store). used[j]: s[j] has a day of the table. */
+static void pair_days(const long *t, int n, const Stored *s, int m, int *to, int *used)
+{
+    static long cost[STAGE_DAYS + 1][STAGE_DAYS + 1];
+    const long far = 1L << 40;
+    int skip = n > m ? n - m : 0, drop = m > n ? m - n : 0;     /* only the longer one leaves days out */
+    for (int i = 0; i <= n; i++)
+        for (int j = 0; j <= m; j++) {
+            cost[i][j] = i || j ? far : 0;
+            if (i && j && cost[i - 1][j - 1] + labs(t[i - 1] - s[j - 1].day) < cost[i][j]) cost[i][j] = cost[i - 1][j - 1] + labs(t[i - 1] - s[j - 1].day);
+            if (i && skip && cost[i - 1][j] < cost[i][j]) cost[i][j] = cost[i - 1][j];
+            if (j && drop && cost[i][j - 1] < cost[i][j]) cost[i][j] = cost[i][j - 1];
+        }
+    for (int j = 0; j < m; j++) used[j] = 0;
+    for (int i = n, j = m; i > 0 || j > 0;) {
+        if (i && j && cost[i][j] == cost[i - 1][j - 1] + labs(t[i - 1] - s[j - 1].day)) to[--i] = --j, used[j] = 1;
+        else if (i && skip && cost[i][j] == cost[i - 1][j]) to[--i] = -1;
+        else j--;
+    }
+}
+
+static int found;                       /* the last list has the days of a qualifier of its competition */
+
+/* The vtable of stage s of the competition when it is made, else 0. */
+static uint32_t made(uint32_t comp, int s)
+{
+    uint32_t stages = rd32(g_mem, comp + COMP_STAGES), st = 0;
+    if (s >= 0 && s <= (int32_t)rd32(g_mem, comp + COMP_STAGE_NOW) && readable(stages)) st = rd32(g_mem, stages + 4u * (uint32_t)s);
+    return readable(st) ? rd32(g_mem, st) : 0;
+}
+
+/* Puts the m days of the store that the match days (cup 0) or the cup rounds (cup 1) of a stage have in their rows of d. Both
+ * can be in one stage: Asia plays its first ties in stage 0, and the draw puts a group there. A day of the table without a match of its own goes, but
+ * - before the career: a round that was played before the first day may have no match in the store;
+ * - from today on, after the last match that is made: a round that is still to be made. But a table has all its matches at once, and
+ *   after the draw a stage that is made as a table has no cup rounds of the class to come, nor the other way round.
+ * Returns 1 when a row changes. */
+static int stage_days(uint32_t comp, int stage, int cup, const Stored *s, int m, SeasonDates *d)
+{
+    long now = season_abs_day((int16_t)rd16(g_mem, GAME_DATE + 2), 1, 1) + (int16_t)rd16(g_mem, GAME_DATE);
+    long career = season_abs_day(season_start_year(), 7, 1), t[STAGE_DAYS];
+    int row[STAGE_DAYS], to[STAGE_DAYS], used[STAGE_DAYS], n = 0, changed = 0, all = 0;
+    uint32_t is = made(comp, stage);
+    if (is == VT_LEAGUE_STAGE) all = cup ? rd32(g_mem, comp + COMP_DRAWN) != 0 : m > 0;
+    if (is == VT_CUP_STAGE) all = !cup && rd32(g_mem, comp + COMP_DRAWN);
+    for (int i = 0; i < d->n && n < STAGE_DAYS; i++) {
+        const SeasonDate *r = &d->row[i];
+        long day = season_abs_day(r->year, 1, 1) + r->day;
+        int k = 0;
+        if (r->stage != stage || (r->code != 0) != cup) continue;
+        while (k < n && t[k] < day) k++;
+        if (k < n && t[k] == day) continue;
+        memmove(t + k + 1, t + k, sizeof *t * (size_t)(n - k)), memmove(row + k + 1, row + k, sizeof *row * (size_t)(n - k));
+        t[k] = day, row[k] = i, n++;
+    }
+    if ((!n && !m) || m > STAGE_DAYS) return 0;
+    pair_days(t, n, s, m, to, used);
+    SeasonDate like[STAGE_DAYS];
+    for (int k = 0; k < n; k++) like[k] = d->row[row[k]];
+    int keep = 0, month, dom;
+    for (int i = 0; i < d->n; i++) {
+        SeasonDate r = d->row[i];
+        if (r.stage == stage && (r.code != 0) == cup) {
+            long day = season_abs_day(r.year, 1, 1) + r.day;
+            int k = 0;
+            while (k < n && t[k] != day) k++;
+            if (k < n && to[k] < 0 && day >= career && (day < now || all || (m && day <= s[m - 1].day))) {
+                changed = 1;
+                continue;
+            }
+            if (k < n && to[k] >= 0 && s[to[k]].day != day) {
+                season_from_abs_day(s[to[k]].day, &r.year, &month, &dom);
+                r.day = (int)(s[to[k]].day - season_abs_day(r.year, 1, 1)), changed = 1;
+            }
+        }
+        d->row[keep++] = r;
+    }
+    d->n = keep;
+    for (int j = 0; j < m && d->n < SEASON_DATES_MAX; j++) {       /* a round on more days than its table has */
+        int k = 0;
+        if (used[j]) continue;
+        for (int i = 1; i < n; i++)
+            if (labs(t[i] - s[j].day) < labs(t[k] - s[j].day)) k = i;
+        SeasonDate r = n ? like[k] : (SeasonDate){.stage = stage, .first = cup ? 0 : SEASON_DATES_GROUPS, .code = s[j].code};
+        season_from_abs_day(s[j].day, &r.year, &month, &dom);
+        r.day = (int)(s[j].day - season_abs_day(r.year, 1, 1));
+        d->row[d->n++] = r, changed = 1;
+    }
+    return changed;
+}
+
+static int stored_days(uint32_t comp, const Stored *all, int count, SeasonDates *d)
+{
+    int changed = 0;
+    for (int k = -2; k < 128; k++) {
+        int stage = k < 0 ? -1 : k / 2, cup = k & 1, at = 0, m = 0;
+        while (at < count && (all[at].stage != stage || (all[at].code != 0) != cup)) at++;
+        while (at + m < count && all[at + m].stage == stage && (all[at + m].code != 0) == cup) m++;
+        changed |= stage_days(comp, stage, cup, all + at, m, d);
+    }
+    found = 1;
+    return changed;
+}
+
+/* The qualifying competitions of national sides: before a draw there is no match that tells. */
+static int national_qualifying(uint32_t comp)
+{
+    static const char *const FILES[] = {"wc_african_cup", "wc_asia_league", "wc_concacaf_cup", "wc_europe_league", "wc_oceania_league",
+                                        "wc_south_american_league", "euro_champ_qual", "new_acn_qual", "new_asian_qual", "new_goldcup_qual",
+                                        "new_ofc_qual", "new_uefa_nations_league", "new_concacaf_nations_league"};
+    const char *file = season_change_file(comp);
+    for (size_t i = 0; file && i < sizeof FILES / sizeof *FILES; i++)
+        if (!strcmp(file, FILES[i])) return 1;
+    return 0;
+}
+
+static void set_day(SeasonDate *r, long day)
+{
+    int month, dom;
+    season_from_abs_day(day, &r->year, &month, &dom);
+    r->day = (int)(day - season_abs_day(r->year, 1, 1));
+}
+
+/* The stages without a match, all[] the days of the store: the draw will put their match days on FIFA days by a plan, so the
+ * tab has the days of that plan. Returns 1 when a row changes. */
+static int planned_days(uint32_t comp, const Stored *all, int count, SeasonDates *d)
+{
+    uint32_t rec = rd32(g_mem, comp + COMP_RECORD);
+    long now = season_abs_day((int16_t)rd16(g_mem, GAME_DATE + 2), 1, 1) + (int16_t)rd16(g_mem, GAME_DATE);
+    int changed = 0;
+    for (int stage = -1; stage < 64; stage++) {
+        long own[STAGE_DAYS], plan[STAGE_DAYS];
+        int n = 0, has = 0;
+        for (int i = 0; i < count; i++) has |= all[i].stage == stage && !all[i].code;
+        for (int i = 0; i < d->n && !has; i++) {
+            const SeasonDate *r = &d->row[i];
+            long day = season_abs_day(r->year, 1, 1) + r->day;
+            int k = 0;
+            if (r->stage != stage || r->code || day < now) continue;
+            while (k < n && own[k] < day) k++;
+            if (n == STAGE_DAYS || (k < n && own[k] == day)) continue;
+            memmove(own + k + 1, own + k, sizeof *own * (size_t)(n - k)), own[k] = day, n++;
+        }
+        if (n) season_fifa_plan_days(rec, own, n, plan);
+        for (int i = 0; i < d->n && n; i++) {
+            SeasonDate *r = &d->row[i];
+            long day = season_abs_day(r->year, 1, 1) + r->day;
+            for (int k = 0; k < n; k++)
+                if (r->stage == stage && !r->code && own[k] == day && plan[k] != day) {
+                    set_day(r, plan[k]), changed = 1;
+                    break;
+                }
+        }
+    }
+    for (int i = 0; i < d->n; i++) {            /* the two legs of a round: code + 3 and + 4 (season_dates_round) */
+        SeasonDate *a = &d->row[i];
+        int has = a->code % 10 != 3;
+        for (int k = 0; k < count && !has; k++) has = all[k].stage == a->stage && all[k].code == a->code;
+        for (int k = 0; k < d->n && !has; k++) {
+            SeasonDate *b = &d->row[k];
+            long one = season_abs_day(a->year, 1, 1) + a->day, two = season_abs_day(b->year, 1, 1) + b->day, x, y;
+            if (b->stage != a->stage || b->round != a->round || b->code != a->code + 1 || one < now || two <= one || two - one > 60) continue;
+            season_fifa_plan_legs(rec, one, two, &x, &y);
+            if (x != one || y != two) set_day(a, x), set_day(b, y), changed = 1;
+            break;
+        }
+    }
+    return changed;
+}
+
+/* The rows of the stages that are made: every one, or (only_new) those that d has no row of (a match day of a
+ * table and a cup round are two things: stage_days). */
+static void made_stages(uint32_t comp, int now, int year, int only_new, SeasonDates *d)
+{
+    uint32_t stages = rd32(g_mem, comp + COMP_STAGES);
+    for (int s = 0; readable(stages) && s <= now && s < 64; s++) {
+        uint32_t st = rd32(g_mem, stages + 4u * (uint32_t)s);
+        uint32_t vtable = readable(st) ? rd32(g_mem, st) : 0;
+        int has = 0;
+        for (int i = 0; only_new && i < d->n; i++) has |= d->row[i].stage == s && (d->row[i].code != 0) == (vtable == VT_CUP_STAGE);
+        if (has) continue;
+        if (vtable == VT_LEAGUE_STAGE) group_days(st, s, year, group_name(st), d);
+        else if (vtable == VT_CUP_STAGE) knockout_days(st, s, year, season_chain_stage_name(comp, s), d);
+    }
+}
+
 uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
 {
+    found = 0;
     if (!readable(comp) || !readable(count_at) || !season_code_on()) return list;
     int now = (int32_t)rd32(g_mem, comp + COMP_STAGE_NOW), year = (int16_t)rd16(g_mem, comp + COMP_YEAR);
     SeasonDates *d = calloc(1, sizeof *d);
@@ -210,21 +512,28 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     int own = planned(comp, now, d), count = readable(list) ? (int32_t)rd32(g_mem, count_at) : 0;
     int base = season_start_year() == SEASON_FIRST_YEAR && !season_changing_rules();
     int keep = !own && (!count || base || !rd32(g_mem, comp + COMP_DRAWN));
-    if (rt_unwinding || keep || (!own && !drawn_days(comp, now, year, list, count, d))) {
-        free(d);
-        return list;
+    int international = !base && readable(rd32(g_mem, comp + COMP_RECORD)) && !readable(rd32(g_mem, rd32(g_mem, comp + COMP_RECORD) + RECORD_NATION));
+    int changed = own || (!keep && drawn_days(comp, now, year, list, count, d));
+    if (international && !changed) {
+        d->n = 0;
+        for (int i = 0; i < count && i < SEASON_DATES_MAX; i++) d->row[d->n++] = row_of(list + ROW_SIZE * (uint32_t)i);
     }
-    uint32_t stages = rd32(g_mem, comp + COMP_STAGES);
-    for (int s = 0; own && readable(stages) && s <= now && s < 64; s++) {
-        uint32_t st = rd32(g_mem, stages + 4u * (uint32_t)s);
-        uint32_t vtable = readable(st) ? rd32(g_mem, st) : 0;
-        if (vtable == VT_LEAGUE_STAGE) group_days(st, s, year, group_name(st), d);
-        else if (vtable == VT_CUP_STAGE) knockout_days(st, s, year, season_chain_stage_name(comp, s), d);
-    }
+    if (own) made_stages(comp, now, year, 0, d);
     int rounds = (int16_t)rd16(g_mem, comp + ROUND_COUNT);      /* the class's later rounds are not played (season_cup_groups.c) */
     for (int i = 0; own == 2 && i < count && d->n < SEASON_DATES_MAX; i++) {
         SeasonDate row = row_of(list + ROW_SIZE * (uint32_t)i);
         if (row.stage == -1 && row.round < rounds) d->row[d->n++] = row;
+    }
+    int before = d->n;
+    if (international && !own) made_stages(comp, now, year, 1, d);
+    static Stored days[STORED_MAX];
+    int matches = international && !rt_unwinding ? stored(comp, d, days) : 0;
+    changed |= d->n > before && (count || matches);
+    if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
+    if (international && (count || matches) && !rt_unwinding && national_qualifying(comp)) changed |= planned_days(comp, days, matches, d);
+    if (!changed || rt_unwinding) {
+        free(d);
+        return list;
     }
     uint32_t t = d->n ? call_cdecl(F_MALLOC, ROW_SIZE * (uint32_t)d->n) : 0;
     if (rt_unwinding || !readable(t)) {
@@ -244,3 +553,5 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     if (readable(list)) call_cdecl(F_FREE, list);
     return t;
 }
+
+int season_match_dates_found(void) { return found; }

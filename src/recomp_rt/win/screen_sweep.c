@@ -37,11 +37,15 @@
  * come, and "far" those of them with no match day near a date of the tab. From the first turn on, another line names each
  * competition that has no list for the scout duty (tests/seasons/schedule_tabs_run.py, F162, C468).
  *
+ * RECOMP_SCREEN_SWEEP=qualifiers compares the tabs of the qualifying competitions of national sides with the matches, over
+ * years (sweep_qualifiers below).
+ *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
 #include "win.h"
 #include "../rt_host.h"
 #include "season_change.h"
+#include "season_match_dates.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -246,8 +250,10 @@ static long day_number(int y, int d) { return y * 365L + (y - 1) / 4 + d; }
  * count. A stage with one match in all that time says nothing, nor one with up to 4 matches that all
  * are one or two whole weeks after a date: two semi-finals can both be moved out of a week of the European cups (the EFL Cup
  * of 2025/26: drawn for 28 January and 18 February, played on 4 February and 4 March). In *past the days
- * from the last date of the tab to the last match to come (0: none after it). */
-static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *far, long *past)
+ * from the last date of the tab to the last match to come (0: none after it).
+ * exact (a qualifying competition of a season game, F177: its list comes from its matches): every match day of a stage must
+ * be a date of the tab, or the stage is far. */
+static int match_stages(uint32_t rec, uint32_t list, int count, long now, int exact, int *far, long *past)
 {
     long end = 0, last = 0;
     for (int k = 0; readable(list) && k < count; k++) {
@@ -255,7 +261,7 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
         long day = day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
         if (day > end) end = day;
     }
-    char coming[256] = {0}, near[256] = {0};
+    char coming[256] = {0}, near[256] = {0}, off[256] = {0};
     int matches[256] = {0}, late[256] = {0};
     long on_day[256][6];                /* of the first matches of a stage, for the line below */
     int types = (int8_t)g_mem[FIXTURE_TYPES], blocks = 0, stages = 0;
@@ -270,7 +276,7 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
             for (int k = 0; readable(list) && readable(lists) && k < count && !on; k++) {
                 uint32_t e = list + 0x14u * (uint32_t)k;
                 long after = at - day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
-                on = labs(after) <= NEAR;
+                on = labs(after) <= (exact ? 0 : NEAR);
                 moved |= after == 7 || after == 14;
             }
             for (int t = 0; readable(lists) && t < types; t++) {
@@ -280,7 +286,7 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
                     if (!readable(f) || rd32(g_mem, f + 0x14) != rec) continue;
                     coming[g_mem[f + 0x42]] |= at >= now;
                     if (at >= now && at > last) last = at;
-                    near[g_mem[f + 0x42]] |= on;
+                    near[g_mem[f + 0x42]] |= on, off[g_mem[f + 0x42]] |= !on;
                     late[g_mem[f + 0x42]] += moved;
                     if (matches[g_mem[f + 0x42]] < 6) on_day[g_mem[f + 0x42]][matches[g_mem[f + 0x42]]] = at - now;
                     matches[g_mem[f + 0x42]]++;
@@ -293,7 +299,7 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
     *far = 0;
     for (int s = 0; s < 256; s++) {
         stages += coming[s];
-        if (!coming[s] || near[s] || matches[s] < 2 || matches[s] <= 4 && late[s] == matches[s]) continue;
+        if (exact ? !off[s] : !coming[s] || near[s] || matches[s] < 2 || matches[s] <= 4 && late[s] == matches[s]) continue;
         fprintf(stderr, "recomp: screen sweep: %d matches of stage %d of %.51s are far from every date of the tab, in days from today:", matches[s],
                 (int8_t)s, win_str(rec + 4));
         for (int i = 0; i < matches[s] && i < 6; i++) fprintf(stderr, " %ld", on_day[s][i]);
@@ -431,6 +437,7 @@ static void sweep_schedules(void)
             snprintf(path, sizeof path, "%s/schedule-%d-%d.bmp", dump, m, (int)rd32(g_mem, rec));
             win_dump_screen(path);
         }
+        int exact = season_match_dates_found();
         uint32_t list = slot_value(0x1a);
         int count = rt_unwinding ? 0 : (int)slot_value(0x1b), one = 0, two = 0;
         if (rt_unwinding) return;
@@ -440,7 +447,7 @@ static void sweep_schedules(void)
         if (rt_unwinding) return;
         long now = day_number((int16_t)rd16(g_mem, GAME_DAY + 2), (int16_t)rd16(g_mem, GAME_DAY));
         long past = 0;
-        int far = 0, stages = match_stages(rec, list, count, now, &far, &past);
+        int far = 0, stages = match_stages(rec, list, count, now, exact, &far, &past);
         fprintf(stderr, "recomp: screen sweep: schedule %02d.%02d.%04d %s (%.51s): %s, drawn %u, list %s %d, %d on the screen, "
                         "pressed %d %d, stages %d, far %d, past %ld\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
                 not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two, stages, far, past);
@@ -452,8 +459,196 @@ static void sweep_schedules(void)
     exit(0);
 }
 
+/* RECOMP_SCREEN_SWEEP=qualifiers (F177, tests/seasons/qualifier_tabs_run.py): the days of every qualifying competition of
+ * national sides, over years. On every human turn the matches of the days since the last turn are noted when they have a result
+ * (goals +0x43 not -1): "played". On three days a month, and on the turn after a draw or a new stage, each competition is asked
+ * for its list as the Schedule tab asks, and a line gives what differs:
+ *   lost    a day on which a match of a stage was played, of this edition (+0x2c), and that the list does not have
+ *   never   a day of the list before today, since the first turn, on which the stage played no match
+ *   ahead   a day from today on with a match of a stage that the list does not have
+ *   empty   a day of the list from today on, no later than the last match that is made, without a match; only years in memory */
+#define QDAYS 60000
+typedef struct { uint32_t rec; int stage, edition; long day; } Played;
+static Played played[QDAYS];
+static int plays;
+typedef struct { uint32_t rec; int stage, edition; long day; int result; } Match;
+
+static int matches_between(long from, long to, Match *out, int max)
+{
+    int types = (int8_t)g_mem[FIXTURE_TYPES], n = 0, blocks = 0;
+    uint32_t first = rd32(g_mem, FIXTURES), block = first;
+    do {
+        if (!readable(block)) break;
+        int year = (int16_t)rd16(g_mem, block + BLOCK_YEAR);
+        for (int i = 0; i < 366 * 3; i++) {
+            long at = day_number(year, i / 3);
+            uint32_t lists = at < from || at > to ? 0 : rd32(g_mem, block + 4u * (uint32_t)i);
+            for (int t = 0; readable(lists) && t < types; t++) {
+                uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2) : 0;
+                for (int k = 0; readable(node) && k < 5000; node = rd32(g_mem, node + 6), k++) {
+                    uint32_t f = rd32(g_mem, node), rec = readable(f) ? rd32(g_mem, f + 0x14) : 0;
+                    if (!readable(rec) || readable(rd32(g_mem, rec + 0x5d))) continue;
+                    if (!season_fifa_qualifier(rec, rd32(g_mem, f + 0x1c), rd32(g_mem, f + 0x20))) continue;
+                    Match m = {rec, (int8_t)g_mem[f + 0x42], (int16_t)rd16(g_mem, f + 0x2c), at, g_mem[f + 0x43] != 0xff};
+                    int j = 0;
+                    while (j < n && (out[j].rec != rec || out[j].stage != m.stage || out[j].edition != m.edition || out[j].day != at)) j++;
+                    if (j < n) out[j].result |= m.result;
+                    else if (n < max) out[n++] = m;
+                }
+            }
+        }
+        block = rd32(g_mem, block + NEXT_YEAR);
+    } while (block != first && ++blocks < 8);
+    return n;
+}
+
+static int year_loaded(int year)
+{
+    uint32_t first = rd32(g_mem, FIXTURES), block = first;
+    for (int b = 0; readable(block) && b < 8; b++) {
+        if ((int16_t)rd16(g_mem, block + BLOCK_YEAR) == year) return 1;
+        block = rd32(g_mem, block + NEXT_YEAR);
+        if (block == first) break;
+    }
+    return 0;
+}
+
+static void day_text(char *to, size_t size, int stage, long day, long now) { size_t n = strlen(to); snprintf(to + n, size - n, " %d:%+ld", stage, day - now); }
+
+static int no_tab(uint32_t obj)
+{
+    const char *file = season_change_file(obj);
+    return !strcmp(file, "friendly") || !strcmp(file, "record_utils");
+}
+
+/* The days of a list for the stages that have no match yet, kept until they have: then a line "planned" gives how many of the
+ * days were right, and how far the others were from the nearest match of the stage. */
+#define PLANS 6000
+static Played plan[PLANS];
+static int plans;
+static void planned_days(uint32_t rec, int edition, uint32_t list, int count, const Match *m, int n, long now)
+{
+    for (int stage = -1; stage < 64; stage++) {
+        int made = 0, right = 0, days = 0, wrong = 0, keep = 0;
+        long most = 0;
+        for (int k = 0; k < n; k++) made += m[k].rec == rec && m[k].edition == edition && m[k].stage == stage;
+        for (int k = 0; k < plays; k++) made += played[k].rec == rec && played[k].edition == edition && played[k].stage == stage;
+        for (int i = 0; i < plans; i++) {
+            Played p = plan[i];
+            if (p.rec != rec || p.edition != edition || p.stage != stage) {
+                plan[keep++] = p;
+                continue;
+            }
+            long off = 100000;
+            for (int k = 0; k < plays + n; k++) {
+                const Match *x = &m[k < plays ? 0 : k - plays];
+                uint32_t of = k < plays ? played[k].rec : x->rec;
+                int e = k < plays ? played[k].edition : x->edition, st = k < plays ? played[k].stage : x->stage;
+                long day = k < plays ? played[k].day : x->day;
+                if (of == rec && e == edition && st == stage && labs(day - p.day) < off) off = labs(day - p.day);
+            }
+            days++;
+            if (!off) right++;
+            else if (made) wrong++, most = off > most ? off : most;
+        }
+        plans = keep;
+        if (made && days)
+            fprintf(stderr, "recomp: screen sweep: planned %s edition %d stage %d: %d match days made, %d planned, %d right, %d wrong, up to %ld days\n",
+                    season_change_file(rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec))), edition, stage, made, days, right, wrong, most);
+        for (int r = 0; !made && r < count && plans < PLANS; r++) {
+            uint32_t e = list + 0x14u * (uint32_t)r;
+            long on = day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
+            int has = 0;
+            for (int i = 0; i < plans; i++) has |= plan[i].rec == rec && plan[i].edition == edition && plan[i].stage == stage && plan[i].day == on;
+            if ((int)rd32(g_mem, e) == stage && on >= now && !has) plan[plans++] = (Played){rec, stage, edition, on};
+        }
+    }
+}
+
+static void sweep_qualifiers(void)
+{
+    static int mode = -1;
+    static long last, begin;
+    static uint32_t state[MAX_OBJECTS];
+    static Match m[8000];
+    if (mode < 0) {
+        const char *v = getenv("RECOMP_SCREEN_SWEEP");
+        mode = v && !strcmp(v, "qualifiers");
+    }
+    int y = 0, mo = 0, d = 0;
+    if (!mode || !win_game_date(&y, &mo, &d)) return;
+    long now = day_number((int16_t)rd16(g_mem, GAME_DAY + 2), (int16_t)rd16(g_mem, GAME_DAY));
+    if (now == last) return;
+    if (!last) begin = last = now;
+    int n = matches_between(last, now - 1, m, 8000);
+    for (int i = 0; i < n; i++) {
+        if (!m[i].result) fprintf(stderr, "recomp: screen sweep: qualifiers: no result on %02d.%02d.%04d, stage %d of %.51s\n", d, mo, y, m[i].stage, win_str(m[i].rec + 4));
+        else if (plays < QDAYS) played[plays++] = (Played){m[i].rec, m[i].stage, m[i].edition, m[i].day};
+    }
+    last = now;
+    uint32_t all[MAX_OBJECTS];
+    int comps = season_change_comps(all, MAX_OBJECTS), due = d == 1 || d == 11 || d == 21, ready = 0;
+    for (int i = 0; i < comps; i++) {
+        uint32_t rec = readable(all[i]) ? rd32(g_mem, all[i] + 4) : 0;
+        if (!readable(rec) || !openable(all[i]) || readable(rd32(g_mem, rec + 0x5d)) || no_tab(all[i])) continue;
+        uint32_t is = rd32(g_mem, all[i] + 0x45) * 1000u + rd32(g_mem, all[i] + 0x30) + 1u;
+        int drawn = state[i] != is;
+        state[i] = is;
+        if (!due && !drawn) continue;
+        if (!ready++) n = matches_between(now, now + 800, m, 8000);
+        int own = 0;
+        int edition = (int16_t)rd16(g_mem, all[i] + 0x40);
+        for (int k = 0; k < n && !own; k++) own = m[k].rec == rec && m[k].edition == edition;
+        for (int k = 0; k < plays && !own; k++) own = played[k].rec == rec && played[k].edition == edition;
+        if (!own) continue;
+        uint32_t esp = cpu.esp;
+        cpu.esp -= 16;
+        uint32_t at = cpu.esp, a[1] = {at}, list = call_this(MATCH_DATES, all[i], 1, a);
+        if (rt_unwinding) return;
+        int count = list ? (int)rd32(g_mem, at) : 0;
+        cpu.esp = esp;
+        char text[4][400] = {"", "", "", ""};
+        int bad[4] = {0}, days = 0;
+        for (int k = 0; k < plays + n; k++) {
+            uint32_t of = k < plays ? played[k].rec : m[k - plays].rec;
+            int stage = k < plays ? played[k].stage : m[k - plays].stage, has = 0;
+            long day = k < plays ? played[k].day : m[k - plays].day;
+            if (of != rec || (k < plays ? played[k].edition : m[k - plays].edition) != edition) continue;
+            for (int r = 0; r < count; r++) {
+                uint32_t e = list + 0x14u * (uint32_t)r;
+                long on = day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
+                has |= (int)rd32(g_mem, e) == stage && on == day;
+            }
+            days++;
+            if (!has) bad[k < plays ? 0 : 2]++, day_text(text[k < plays ? 0 : 2], sizeof text[0], stage, day, now);
+        }
+        for (int r = 0; r < count; r++) {
+            uint32_t e = list + 0x14u * (uint32_t)r;
+            int stage = (int)rd32(g_mem, e), has = 0;
+            long on = day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc)), end = 0;
+            for (int k = 0; k < plays; k++) has |= played[k].rec == rec && played[k].edition == edition && played[k].stage == stage && played[k].day == on;
+            for (int k = 0; k < n; k++)
+                if (m[k].rec == rec && m[k].edition == edition && m[k].stage == stage) {
+                    has |= m[k].day == on;
+                    if (m[k].day > end) end = m[k].day;
+                }
+            if (has || on < begin || (on >= now && (on > end || !year_loaded((int16_t)rd16(g_mem, e + 0xe))))) continue;
+            bad[on < now ? 1 : 3]++, day_text(text[on < now ? 1 : 3], sizeof text[0], stage, on, now);
+        }
+        fprintf(stderr, "recomp: screen sweep: qualifiers %04d-%02d-%02d %s (%.51s) edition %d drawn %u stage %d rows %d days %d: lost %d never %d ahead %d empty %d%s%s%s%s%s%s%s%s\n",
+                y, mo, d, season_change_file(all[i]), win_str(rec + 4), (int16_t)rd16(g_mem, all[i] + 0x40), rd32(g_mem, all[i] + 0x45),
+                (int32_t)rd32(g_mem, all[i] + 0x30), count, days, bad[0], bad[1], bad[2], bad[3], bad[0] ? " | lost" : "", text[0],
+                bad[1] ? " | never" : "", text[1], bad[2] ? " | ahead" : "", text[2], bad[3] ? " | empty" : "", text[3]);
+        planned_days(rec, edition, list, count, m, n, now);
+        if (list) call(FREE, 1, &list);
+        if (rt_unwinding) return;
+    }
+}
+
 void screen_sweep_turn(void)
 {
+    sweep_qualifiers();
+    if (rt_unwinding) return;
     sweep_schedules();
     sweep_stages();
     if (!sweep_on()) return;
