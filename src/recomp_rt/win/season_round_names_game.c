@@ -273,10 +273,10 @@ static int has_matches(uint32_t comp)
 }
 
 /* F177: the first ties of Asia and Oceania are played before the draw of the groups sets +0x45, and without it the tab says that nothing
- * is scheduled. So it is 1 while the tab is drawn when there are matches. Returns 1 when it was set. */
-static int tab_opens(uint32_t comp)
+ * is scheduled. So it is 1 while the tab is drawn when there are matches (none: the competition has no schedule). Returns 1 when it was set. */
+static int tab_opens(uint32_t comp, int none)
 {
-    int early = readable(comp) && !rd32(g_mem, comp + 0x45) && has_matches(comp);
+    int early = !none && readable(comp) && !rd32(g_mem, comp + 0x45) && has_matches(comp);
     if (rt_unwinding) return 0;
     schedule_tab = 1;
     if (early) wr32(g_mem, comp + 0x45, 1), tab_early = comp;
@@ -297,7 +297,7 @@ RT_WRAP(00493ee0, fixtures_tab_round_name) { with_comp(rt_arg(0), o_00493ee0); }
 RT_WRAP(004947a0, schedule_tab_round_name)
 {
     uint32_t comp = rt_arg(0), none = no_schedule(comp);
-    int early = !none && tab_opens(comp);
+    int early = tab_opens(comp, (int)none);
     if (rt_unwinding) return;
     view_undrawn(comp, (int)none, o_004947a0);
     tab_closes(comp, early);
@@ -306,7 +306,7 @@ RT_WRAP(004947a0, schedule_tab_round_name)
 uint32_t season_schedule_tab_list(uint32_t comp, uint32_t count_at)
 {
     if (no_schedule(comp)) return 0;
-    int early = tab_opens(comp);
+    int early = tab_opens(comp, 0);
     uint32_t list = 0, a[1] = {count_at};
     if (!rt_unwinding && rd32(g_mem, comp + 0x45)) {
         Cpu saved = cpu;

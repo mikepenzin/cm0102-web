@@ -228,6 +228,23 @@ static void qualifiers(void)
     start = 2001;
     if (season_match_dates(CUP, 0, COUNT) || season_match_dates_found()) fails++, printf("FAIL the base game: a list\n");
     start = 2027;
+    /* Oceania's first ties: a stage of the year before the competition's, and its matches have that year too. Before the draw
+     * the class has two days for each match day of a group, and the matches will be on the first. */
+    file = "wc_oceania_league", wr16(g_mem, TODAY, 20), wr16(g_mem, CUP + 0x40, 2028), wr32(g_mem, CUP + 0x30, 0);
+    uint32_t group = rd32(g_mem, ARRAY);
+    wr32(g_mem, ARRAY, KNOCKOUT), empty_store(), match(0, 1, 36), match(0, 1, 40);
+    for (int i = 0; i < 2; i++) wr16(g_mem, NODES + 0x100u * (uint32_t)i + 0x40 + 0x30, 130);
+    own = 0, wr32(g_mem, COUNT, 4);
+    row(0, -1, 0, 200, 2028, 0x43d, 0), row(1, -1, 0, 201, 2028, 0x43d, 0), row(2, -1, 1, 205, 2028, 0x43d, 0), row(3, -1, 1, 207, 2028, 0x43d, 0);
+    want("Oceania's first ties before the draw", season_match_dates(CUP, LIST, COUNT), "0.0 36/2028 0:130, 0.0 40/2028 0:130, -1.0 202/2028 1085:0, -1.1 207/2028 1085:0");
+    if (!season_match_dates_found()) fails++, printf("FAIL Oceania's first ties are not seen\n");
+    /* The draw frees the stage, and the ties stay in the list. */
+    wr32(g_mem, ARRAY, group), wr32(g_mem, CUP + 0x30, 0xffffffffu), wr32(g_mem, CUP + 0x45, 1), wr16(g_mem, TODAY, 60), wr16(g_mem, TODAY + 2, 2028);
+    match(-1, 1, 202), match(-1, 1, 207);
+    for (int i = 2; i < 4; i++) wr16(g_mem, NODES + 0x100u * (uint32_t)i + 0x40 + 0x2c, 2028), wr16(g_mem, NODES + 0x100u * (uint32_t)i + 0x40 + 0x30, 0);
+    wr32(g_mem, COUNT, 4);
+    want("Oceania's first ties after the draw", season_match_dates(CUP, LIST, COUNT), "0.0 36/2028 0:130, 0.0 40/2028 0:130, -1.0 202/2028 1085:0, -1.1 207/2028 1085:0");
+    file = "x", wr16(g_mem, CUP + 0x40, 2027);
 }
 
 int win_existing_file(const char *path, char *out, size_t room)
@@ -251,7 +268,7 @@ int main(void)
         wr16(g_mem, st + 0xa9, 2), wr32(g_mem, st + 0xba, DAYS);
     }
     wr16(g_mem, DAYS, 300), wr16(g_mem, DAYS + 0x41, 5), wr16(g_mem, DAYS + 0x41 + 2, 1);
-    wr32(g_mem, ARRAY + 8, KNOCKOUT), wr32(g_mem, KNOCKOUT, 0x969468), wr16(g_mem, KNOCKOUT + 0x3c, 1), wr32(g_mem, KNOCKOUT + 0xa3, ROUNDS);
+    wr32(g_mem, ARRAY + 8, KNOCKOUT), wr32(g_mem, KNOCKOUT, 0x969468), wr16(g_mem, KNOCKOUT + 0x3c, 1), wr16(g_mem, KNOCKOUT + 0x40, 2027), wr32(g_mem, KNOCKOUT + 0xa3, ROUNDS);
     /* A semi-final of one leg on Wednesday 2 February 2028, and on the Tuesday (weekday 1) of that week. */
     wr16(g_mem, ROUNDS + 3, 32), g_mem[ROUNDS + 5] = 1, wr16(g_mem, ROUNDS + 7, 130), wr16(g_mem, ROUNDS + 0xd, 0x100);
     g_mem[ROUNDS + 0x21] = 1, g_mem[ROUNDS + 0x27] = 1, g_mem[ROUNDS + 0x29] = 3, g_mem[ROUNDS + 0x30] = 0xff;
