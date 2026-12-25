@@ -27,9 +27,9 @@ export function supportTextRule(text) {
   for (const [host] of left.matchAll(/[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu)) {
     if (host.split('.').slice(1).some((x) => /^(?:\p{L}[\p{L}\p{M}-]+|xn--.*)$/iu.test(x) && !FILES.test(x)) || /^\d+(?:\.\d+){3}$/.test(host)) return `no web address in the text ("${host.slice(0, 60)}"; a space after a full stop; a link only as https://cm0102.app/...)`;
   }
-  // Days, times and seasons are no numbers to call; any dash or mark may stand between the digits of one.
-  const rest = left.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4}|(?:19|20)\d{2}[/-]\d{2}|\d{1,2}:\d{2})\b/g, 'x');
-  if (/\b(?:tel|sms):/i.test(rest) || [...rest.matchAll(/\d(?:[^\p{L}\d\n,]{0,3}\d)*/gu)].some(([n]) => n.replace(/\D/g, '').length >= 7)) return 'no phone number (seven digits or more in a row) in the text';
+  // Days, times, seasons, sums and lists are no numbers to call; any dash or mark may stand between the digits of one.
+  const rest = left.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4}|(?:19|20)\d{2}[/-]\d{2}|\d{1,2}:\d{2})\b/g, 'x').replace(/\b\d{1,3}(?:,\d{3})+(?!,?\d)|, /g, ' x ');
+  if (/\b(?:tel|sms):/i.test(rest) || [...rest.matchAll(/\d(?:[^\p{L}\d\n]{0,3}\d)*/gu)].some(([n]) => n.replace(/\D/g, '').length >= 7)) return 'no phone number (seven digits or more in a row) in the text';
   return null;
 }
 

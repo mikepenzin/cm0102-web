@@ -350,7 +350,7 @@ test('support: no way out of the site in the text, for Help and email alike (rev
   const f = await fixture(t, { supportAnswers: 'email' }), { key } = await f.report();
   const bad = { link: ['See https://evil.example/x', 'http://cm0102.app/', 'https://cm0102.app.evil.example/', 'https://cm0102.app@evil.example/', 'https://evil.example/https://cm0102.app/', 'https://cm0102.app:8443/', 'https://cm0102.app\\@evil.example', 'ftp://cm0102.app/x', 'HTTPS://EVIL.EXAMPLE', '//evil.example/a', 'https://preview.cm0102.app/'],
     'web address': ['go to evil.example', 'www.evil.example', 'evil.com/login', 'évil.com', 'evil.xn--p1ai', 'evil.com.sav', 'cm0102.app', '10.20.30.40', 'my.zip'],
-    email: ['write to a@evil.example', 'a@b', 'support@cm0102.app.evil.example', 'xsupport@cm0102.app', 'mailto:support'], 'phone number': ['call +44 20 7946 0958', '020 7946 0958', '(555) 123-4567', 'tel:12345', '555\u2013123\u20134567', '555\u2014123\u20144567', '555.123.4567', '555_123_4567', '555 * 123 * 4567'],
+    email: ['write to a@evil.example', 'a@b', 'support@cm0102.app.evil.example', 'xsupport@cm0102.app', 'mailto:support'], 'phone number': ['call +44 20 7946 0958', '020 7946 0958', '(555) 123-4567', 'tel:12345', '555\u2013123\u20134567', '555\u2014123\u20144567', '555.123.4567', '555_123_4567', '555 * 123 * 4567', '555,123,4567', '555·123·4567'],
     'no character': ['evil\u200b.com', 'a\u202eb', 'evil.c\u034fom', 'evil.c\ufe00om', 'evil.c\ufe0fom', 'evil.c\u180bom', 'evil.c\u17b4om', '555\u034f123\u034f4567', 'evil。com', 'ｅｖｉｌ．ｃｏｍ', 'пример.рф', 'еvil', 'a\u00a0b', 'a\u2028b', 'a\u00adb', '\u{e0061}', '٥٥٥١٢٣٤٥٦٧', 'e\u0301\u0302\u0303'],
     characters: ['x'.repeat(1001)] };
   for (const [rule, list] of Object.entries(bad)) for (const text of list) for (const email of [false, true]) {
@@ -362,7 +362,7 @@ test('support: no way out of the site in the text, for Help and email alike (rev
   assert.deepEqual(await f.answer({ key, text: good, email: true }, BY_SUPPORT), { status: 200, key, saved: true, mail: 'sent' });
   assert.ok(f.mails[0].text.includes(good));
   // The ten languages, their quotes, and a heart.
-  for (const ok of ['¿Qué? ¡Sí! «où ça» „Größe“ ‘Æ’ ø å ñ ç ĳ œ Šuker, Hagi Țepeș: 175 £, 20 €… – it’s fine ❤️ 👍', 'cafe\u0301', 'Settings → Options']) assert.equal((await f.answer({ key: (await f.report()).key, text: ok }, BY_SUPPORT)).status, 200, ok);
+  for (const ok of ['It costs 10,000,000, in 2004, 2005, 2006 and 2007.', '¿Qué? ¡Sí! «où ça» „Größe“ ‘Æ’ ø å ñ ç ĳ œ Šuker, Hagi Țepeș: 175 £, 20 €… – it’s fine ❤️ 👍', 'cafe\u0301', 'Settings → Options']) assert.equal((await f.answer({ key: (await f.report()).key, text: ok }, BY_SUPPORT)).status, 200, ok);
   // The admin's own are as before.
   assert.equal((await f.answer({ key, text: 'See https://example.org' })).status, 200);
 });
