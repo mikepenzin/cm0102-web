@@ -20,14 +20,15 @@ import * as w from './words';
   encapsulation: ViewEncapsulation.None,
   styleUrl: './review.scss',
   template: `
+    @if (back(); as b) { <div class="rv-back"><button type="button" class="link" [attr.data-review-back]="b.to" (click)="b.go()">{{ b.label }}</button></div> }
     @if (locked()) {
       <cm-locked feature="season-review" (leaving)="close()" /><p class="small">{{ t('A review of each finished season of your career, with a picture to share.') }}</p>
     } @else if (failed(); as err) {
       <p class="small bad">{{ t('This saved game cannot be reviewed: {why}', { why: w.why(err.why) }) }}</p>
     } @else if (career(); as c) {
       @if (review(); as r) {
-        @if (sharing()) { <rv-picture [review]="r" [at]="{ file: data().file, version, manager: manager() }" (back)="show(r)" /> }
-        @else { <rv-season [review]="r" (back)="toSeasons()" (picture)="toPicture(r)" /> }
+        @if (sharing()) { <rv-picture [review]="r" [at]="{ file: data().file, version, manager: manager() }" /> }
+        @else { <rv-season [review]="r" (picture)="toPicture(r)" /> }
       } @else {
         <rv-seasons [career]="c" [file]="data().file" [managers]="managers()" [chosen]="manager()" (manager)="chosen.set($event)" (season)="open($event)" (leaving)="close()" />
       }
@@ -59,6 +60,16 @@ export class Review {
     if (!c || !all.length || all.some((m) => m.id === chosen)) return chosen ?? -1;
     const finished = (id: number): number => c.seasons(id).filter((s) => !s.running).length;
     return all.reduce((a, m) => (finished(m.id) > finished(a.id) ? m : a)).id;
+  });
+
+  // The one way back at the window's top: a step at a time inside the review, then to where it was opened from.
+  protected readonly back = computed<{ to: string; label: string; go: () => void } | null>(() => {
+    const r = this.locked() || this.failed() ? null : this.review();
+    if (r) return this.sharing() ? { to: 'review', label: t('← Review'), go: () => this.show(r) } : { to: 'seasons', label: t('← Seasons'), go: () => this.toSeasons() };
+    const from = this.data().from;
+    if (!from) return null;
+    const label = from.to === 'careers' ? t('← Careers') : from.to === 'hub' ? t('← Squad Hub') : t('← Saved games');
+    return { to: from.to, label, go: () => from.go() };
   });
 
   constructor() {

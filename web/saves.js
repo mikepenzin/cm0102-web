@@ -905,6 +905,17 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   }
 
   document.getElementById('saves-open').onclick = () => { say(''); render(); openModal(dialog); };
+  // The way back from a save's Season review: Saved games again, scrolled as it was, the focus on that save's button.
+  function comeBack(name) {
+    const boxes = [dialog, dialog.querySelector('.dlg-body'), list], tops = boxes.map((e) => e.scrollTop);
+    return () => {
+      document.getElementById('saves-open').click();
+      boxes.forEach((e, i) => { e.scrollTop = tops[i]; });
+      const b = list.querySelector(`button[data-review="${shown.saves.findIndex((f) => f.name === name)}"]`);
+      b?.focus({ preventScroll: true });
+      b?.scrollIntoView({ block: 'nearest' });
+    };
+  }
   document.getElementById('saves-close').onclick = () => dialog.close();
   document.getElementById('saves-upload').onclick = () => input.click();
   // One zip of everything (zipOfBlobs: the files of the vault go from disk, not through memory).
@@ -992,8 +1003,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (rv && review) {
       const f = shown.saves[Number(rv.dataset.review)];
       if (rv.getAttribute('aria-disabled') === 'true') { say({ key: 'No finished season yet: the first review comes at the end of the season' }); return; }
+      const go = comeBack(f.name);
       dialog.close();
-      review.open(f.name);
+      review.open(f.name, null, { to: 'saves', go });
       return;
     }
     if (pc && e.target.closest('.pc-locked [data-early-signin]')) { dialog.close(); pc.signIn(); return; }

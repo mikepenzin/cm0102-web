@@ -9,7 +9,11 @@ rv-review, rv-seasons, rv-season, rv-picture { display: flex; flex-direction: co
 #review .rv-year { font-weight: 650; font-variant-numeric: tabular-nums; }
 #review .rv-what { color: var(--muted); font-size: 13px; min-width: 0; }
 #review .rv-what.gold { color: var(--warn); }
-#review .rv-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+/* The one way back, at the top left, in sight however far the review is scrolled; what takes the focus is not left under it. */
+#review .rv-back { position: sticky; top: 0; z-index: 2; background: var(--panel); margin-bottom: 4px; }
+#review .rv-back button { min-height: 32px; margin-left: -4px; }
+@media (pointer: coarse) { #review .rv-back button { min-height: 44px; } }
+#review .dlg-body { scroll-padding-top: 52px; }
 #review .rv-big { font-size: 24px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
 #review .rv-trophies { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 #review .rv-trophies:has(.rv-cup) { gap: 4px; margin: 6px 0 0 -6px; }

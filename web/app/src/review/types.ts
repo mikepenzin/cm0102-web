@@ -1,6 +1,8 @@
 // What Season review gets of the page (page.review; web/review.js) and of a save's career (web/career.js), as far as it reads
 // them.
-export interface Opening { file: string; season: Which | null }          // season: that one at once (the button in Careers)
+export interface Opening { file: string; season: Which | null; from?: From }          // season: that one at once (the button in Careers)
+// Where it was opened from, for the way back at its top (web/review.js); go(): closes the review and leads there.
+export interface From { to: 'saves' | 'careers' | 'hub'; go(): void }
 export interface Which { place: number; year: number; club: number; half: number; comp: number }     // place: the manager's in the game
 
 export interface Manager { id: number; name: string; club: number; clubName: string }

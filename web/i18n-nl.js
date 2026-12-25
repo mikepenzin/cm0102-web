@@ -2045,6 +2045,7 @@ export default {
   "Careers": "Carrières",
   "Every career you play here, kept also when its save is gone.": "Elke carrière die je hier speelt, ook bewaard als de save weg is.",
   "← Careers": "← Carrières",
+  "← Saved games": "← Savegames",
   "Its save is not on this device, so Season review can't open these seasons. This is what the diary kept.": "De save staat niet op dit apparaat, dus Seizoensoverzicht kan deze seizoenen niet openen. Dit is wat het dagboek heeft bewaard.",
   "Version shown: {version}": "Getoonde versie: {version}",
   "its save is not on this device": "de save staat niet op dit apparaat",

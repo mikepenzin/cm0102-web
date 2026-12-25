@@ -312,6 +312,105 @@ try {
     check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
+  // The way back at the top of the review, to where the player came from: Saved games (at the same row and scroll place),
+  // a career in Careers, Squad Hub (the same save and tab). On a computer, a narrow phone and a phone on its side.
+  for (const [label, viewport, touch] of [['back, computer', { width: 1280, height: 620 }, false], ['back, narrow phone', { width: 320, height: 640 }, true], ['back, phone on its side', { width: 740, height: 360 }, true]]) {
+    const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+    const { p, errors } = await pageWith(ctx, { auth: true, user: { id: 'u1', email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 40,
+      early: { legend: true, features: { 'season-review': LATER, 'career-diary': LATER } } });
+    // Saves newer than the one with a career, so its row is down the list.
+    await p.evaluate((b) => { for (let k = 0; k < 8; k++) window.Module.FS.writeFile(`/user/Copy ${k}.sav`, new Uint8Array(b)); }, Array.from(without));
+    const button = `${JUVE_ROW} button[data-review]`;
+    const places = () => p.evaluate(() => [document.querySelector('#saves'), document.querySelector('#saves .dlg-body'), document.querySelector('#saves-list')].map((e) => Math.round(e.scrollTop)));
+    const link = () => p.$$eval('#review [data-review-back]', (bs) => bs.map((b) => b.textContent.trim()).join('|'));
+    // In sight, inside the window, and 44 px high for a finger; also after scrolling to the review's foot.
+    const inSight = () => p.evaluate(() => {
+      const b = document.querySelector('#review [data-review-back]'), r = b.getBoundingClientRect(), d = document.querySelector('#review').getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { seen: at === b && r.top >= d.top && r.bottom <= d.bottom, high: Math.round(r.height), left: Math.round(r.left - d.left) };
+    });
+    const openFromSaves = async () => {
+      if (!(await p.isVisible('#saves[open]'))) await p.click('#saves-open');
+      await p.waitForSelector(`${button}:not(.dim)`, { timeout: 30000 });
+      await p.locator(button).scrollIntoViewIfNeeded();
+      await p.waitForTimeout(300);
+      const was = await places();
+      await p.click(button);
+      await p.waitForSelector('#review[open] .rv-seasons li, #review[open] cm-timeline li', { timeout: 15000 });
+      return was;
+    };
+    let was = await openFromSaves();
+    check(`${label}: from the saves, one way back: Saved games`, (await link()) === '← Saved games', await link());
+    let at = await inSight();
+    check(`${label}: it is at the top left, in sight${touch ? ', 44 px high' : ''}`, at.seen && at.left < 40 && (!touch || at.high >= 44), JSON.stringify(at));
+    await shot(p, `${label}-list`);
+    await p.click('#review [data-review-back]');
+    await p.waitForTimeout(400);
+    const now = await places(), focused = () => p.evaluate(() => `${document.activeElement?.closest('tr')?.cells[0]?.textContent ?? document.activeElement?.tagName}`);
+    check(`${label}: it leads to the Saves tab at the same place, the focus on the row's button`, !(await p.isVisible('#review[open]')) && await p.isVisible('#saves[open] #saves-panel')
+      && now.every((n, i) => Math.abs(n - was[i]) <= 2) && was.some((n) => n > 0) && (await focused()) === 'Juventus 2002-05-30.sav', `${was} then ${now}, ${await focused()}`);
+    // Inside the review: a step at a time, one link; scrolled to the foot it stays in sight.
+    await openFromSaves();
+    await p.click('#review [data-review-year="2001"]');
+    await p.waitForSelector('#review .rv-facts');
+    check(`${label}: on a season, one way back: the seasons`, (await link()) === '← Seasons', await link());
+    await p.evaluate(() => { const b = document.querySelector('#review .dlg-body'); b.scrollTop = b.scrollHeight; });
+    await p.waitForTimeout(200);
+    at = await inSight();
+    check(`${label}: at the review's foot the way back is still in sight`, at.seen, JSON.stringify(at));
+    await shot(p, `${label}-season-foot`);
+    await p.click('#review [data-review-picture]');
+    await p.waitForSelector('#review .rv-picture canvas');
+    check(`${label}: on the picture, one way back: the review`, (await link()) === '← Review', await link());
+    // Close and Escape as before: from the saves they lead to the game.
+    await p.click('#review-close');
+    await p.waitForTimeout(300);
+    check(`${label}: Close from the saves closes to the game, as before`, !(await p.$('dialog[open]')));
+    await openFromSaves();
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(300);
+    check(`${label}: Escape from the saves closes to the game, as before`, !(await p.$('dialog[open]')));
+    // The save deleted while its review was open: still Saved games, on the Saves tab.
+    await openFromSaves();
+    await p.evaluate(() => window.Module.FS.rename('/user/Juventus 2002-05-30.sav', '/user/gone.bin'));
+    await p.click('#review [data-review-back]');
+    await p.waitForTimeout(400);
+    check(`${label}: the save gone meanwhile: Saved games on its Saves tab`, await p.isVisible('#saves[open] #saves-panel') && !(await p.$(JUVE_ROW)));
+    await p.evaluate(() => window.Module.FS.rename('/user/gone.bin', '/user/Juventus 2002-05-30.sav'));
+    await p.click('#saves-close');
+    // Squad Hub: the same save and tab.
+    await p.click('#saves-open');
+    await p.click(`${JUVE_ROW} button[data-more]`);
+    await p.click(`${JUVE_ROW} button[data-edit]`);
+    await p.waitForSelector('#editor[open] .ed-row');
+    await p.click('#editor-tab-progress');
+    await p.click('#editor-review');
+    await p.waitForSelector('#review[open] .rv-seasons li, #review[open] cm-timeline li', { timeout: 15000 });
+    check(`${label}: from Squad Hub, one way back: Squad Hub`, (await link()) === '← Squad Hub', await link());
+    await p.click('#review [data-review-back]');
+    await p.waitForTimeout(300);
+    const hub = await p.evaluate(() => ({ review: document.querySelector('#review').open, hub: document.querySelector('#editor').open,
+      tab: document.querySelector('#editor-tabs [aria-selected="true"]')?.id, focus: document.activeElement?.id }));
+    check(`${label}: it leads to Squad Hub, the same tab, the focus on its button`, !hub.review && hub.hub && hub.tab === 'editor-tab-progress' && hub.focus === 'editor-review', JSON.stringify(hub));
+    await p.click('#editor-close');
+    // Careers: that career still open.
+    await p.click('#saves-open');
+    await p.click('#tab-careers');
+    await p.locator('#careers .car .act button').first().click({ timeout: 60000 });
+    const season = p.locator('#careers cd-career').getByRole('button', { name: /^(Season review|Review)$/ }).first();
+    await season.click({ timeout: 30000 });
+    await p.waitForSelector('#review[open] .rv-facts', { timeout: 15000 });
+    await p.click('#review [data-review-back="seasons"]');
+    await p.waitForSelector('#review [data-review-back="careers"]', { timeout: 5000 }).catch(() => {});
+    check(`${label}: from a career, after the list of seasons one way back: Careers`, (await link()) === '← Careers', await link());
+    await p.click('#review [data-review-back]');
+    await p.waitForTimeout(300);
+    const career = await p.evaluate(() => ({ review: document.querySelector('#review').open, saves: document.querySelector('#saves').open,
+      open: Boolean(document.querySelector('#careers cd-career')), focus: document.activeElement?.textContent?.trim() }));
+    check(`${label}: it leads back to that career, the focus on the button that opened the review`, !career.review && career.saves && career.open && /^(Season review|Review)$/.test(career.focus), JSON.stringify(career));
+    check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
   // Two leagues finished in one season at two clubs (one in November, one in May): both listed, each with its review.
   {
     const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
@@ -325,7 +424,7 @@ try {
     const heads = [];
     for (const k of [1, 2]) {
       await p.click(`#review .rv-seasons li:nth-child(${k + 1}) button`);
-      heads.push(await p.textContent('#review .rv-head .rv-big'));
+      heads.push(await p.textContent('#review .rv-big'));
       await p.click('[data-review-back="seasons"]');
     }
     check('two leagues finished in one season: both listed, each opens its own review', list[1].startsWith('2001/02') && list[2].startsWith('2001 ')      // the one that ended in November is of one calendar year
@@ -386,7 +485,7 @@ try {
     for (const h of [1, 2]) {
       await p.click(`#review [data-review-half="${h}"]`);
       await p.waitForSelector('#review .rv-facts');
-      seen.push([await text('#review .rv-head .rv-big'), await text('#review .rv-table tr.me'), /4 games: 4 won/.test(await text('#review .rv-facts')), await text('#review [data-halves]')]);
+      seen.push([await text('#review .rv-big'), await text('#review .rv-table tr.me'), /4 games: 4 won/.test(await text('#review .rv-facts')), await text('#review [data-halves]')]);
       if (h === 2) { await shot(p, 'halves-review'); await p.click('[data-review-picture]'); seen.push(await text('#review-text')); await shot(p, 'halves-picture'); await p.click('[data-review-back="review"]'); }
       await p.click('[data-review-back="seasons"]');
     }

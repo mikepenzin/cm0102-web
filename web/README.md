@@ -1593,6 +1593,13 @@ still shown in an open window, in the same language and to the same account (the
 is no sheet, download, copied text, link or message. A screen says what it shows with `still()`. Where each fact is in the save: docs/research/2026-12-03-season-review-in-save.md; the design:
 docs/superpowers/specs/2026-12-03-season-review-design.md.
 
+At the top left of the window is one way back, in sight however far the review is scrolled: from a season's picture to
+the season (**← Review**), from a season to the list (**← Seasons**), and from the list to where the review was opened:
+**← Saved games** (the Saves tab, scrolled as it was, the focus on the save's button), **← Careers** (that career still
+open) or **← Squad Hub** (the same save and tab). `review.js` `open(file, season, from)`; a window that went meanwhile
+leads to Saved games. Close and Escape are as before: from the saves they lead to the game, from the other two back to
+the window under the review. The browser's own Back is not the page's: it leaves the site.
+
 A save with no finished season shows the button dimmed (aria-disabled): a press says why. To know it, the page reads a
 few MB of each save once (`hasSeasonReview`: the header, the tables and the staff history) and keeps the answer in this
 browser (`cm0102-review-known`, by name, size and time). A feature in early access, `season-review`.
@@ -3971,7 +3978,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   account with the phone still open and writing, and the same Google account made anew.
 - `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
   a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
-  season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), a picture still
+  season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), the way back at the top from
+  each of its three entries (on a computer, a narrow phone and a phone on its side), a picture still
   being made when the window closes or another account signs in (nothing is downloaded; `test/sharing-left.test.js` has
   every such case), Squad Hub's
   button; both halves of a league with two tables a season; the locked line for a player who has it not yet, and a Club

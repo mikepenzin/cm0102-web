@@ -13,8 +13,7 @@ import * as w from './words';
   imports: [Loading],
   template: `
     @let r = review();
-    <div class="rv-head"><div><div class="small" data-raw>{{ r.manager }}</div><div class="rv-big" tabindex="-1" data-raw>{{ w.name(r) }}</div></div>
-      <button type="button" class="link" data-review-back="seasons" (click)="back.emit()">{{ t('← Seasons') }}</button></div>
+    <div class="small" data-raw>{{ r.manager }}</div><div class="rv-big" tabindex="-1" data-raw>{{ w.name(r) }}</div>
     @if (r.trophies.length) {
       <div class="rv-trophies" [attr.aria-busy]="(awaited() && won().length > 0) || null">
         @if (inPictures()) {
@@ -49,7 +48,6 @@ import * as w from './words';
 })
 export class SeasonView {
   readonly review = input.required<Reviewed>();
-  readonly back = output();
   readonly picture = output();
 
   protected readonly t = t;

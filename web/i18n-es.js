@@ -2045,6 +2045,7 @@ export default {
   "Careers": "Carreras",
   "Every career you play here, kept also when its save is gone.": "Cada carrera que juegas aquí, conservada aunque su partida ya no exista.",
   "← Careers": "← Carreras",
+  "← Saved games": "← Mis partidas",
   "Its save is not on this device, so Season review can't open these seasons. This is what the diary kept.": "Su partida no está en este dispositivo, así que Resumen de temporada no puede abrir estas temporadas. Esto es lo que guardó el diario.",
   "Version shown: {version}": "Versión mostrada: {version}",
   "its save is not on this device": "su partida no está en este dispositivo",

@@ -2045,6 +2045,7 @@ export default {
   "Careers": "Karrierer",
   "Every career you play here, kept also when its save is gone.": "Alle karrierer du spiller her, tatt vare på også når lagringen er borte.",
   "← Careers": "← Karrierer",
+  "← Saved games": "← Lagrede spill",
   "Its save is not on this device, so Season review can't open these seasons. This is what the diary kept.": "Lagringen er ikke på denne enheten, så Sesongoversikt kan ikke åpne disse sesongene. Dette er det dagboken har tatt vare på.",
   "Version shown: {version}": "Versjon som vises: {version}",
   "its save is not on this device": "lagringen er ikke på denne enheten",

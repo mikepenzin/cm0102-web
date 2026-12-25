@@ -1,5 +1,5 @@
 // A season as a picture to share, with the text that goes with it (web/review.js draws, web/sharing.js sends).
-import { Component, ElementRef, type OnDestroy, afterRenderEffect, computed, inject, input, linkedSignal, output, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, type OnDestroy, afterRenderEffect, computed, inject, input, linkedSignal, untracked, viewChild } from '@angular/core';
 import { drawPicture, shareItem } from '/review.js';
 import { Account, PAGE } from '../page';
 import { language, t } from '../texts';
@@ -9,8 +9,7 @@ import * as w from './words';
 @Component({
   selector: 'rv-picture',
   template: `
-    <div class="rv-head"><div class="rv-big" tabindex="-1" data-raw>{{ w.name(review()) }}</div>
-      <button type="button" class="link" data-review-back="review" (click)="back.emit()">{{ t('← Review') }}</button></div>
+    <div class="rv-big" tabindex="-1" data-raw>{{ w.name(review()) }}</div>
     <div class="rv-picture"><canvas #canvas role="img" [attr.aria-label]="plain()" data-raw></canvas></div>
     <div class="row"><button type="button" class="primary" data-review-share (click)="share.send(item())">{{ t('Share') }}</button><button type="button" data-review-save (click)="share.save(item())">{{ t('Save picture') }}</button><button type="button" data-review-copy (click)="copy()">{{ t('Copy text') }}</button></div>
     <p #said class="small rv-text" id="review-text" data-raw>{{ text() }}</p>
@@ -20,7 +19,6 @@ import * as w from './words';
 export class PictureView implements OnDestroy {
   readonly review = input.required<Reviewed>();
   readonly at = input.required<{ file: string; version: string; manager: number }>();
-  readonly back = output();
 
   private readonly page = inject(PAGE);
   protected readonly share = this.page.review.share;
