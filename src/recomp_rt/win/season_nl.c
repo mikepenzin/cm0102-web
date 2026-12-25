@@ -615,6 +615,24 @@ static int by_rep(const void *a, const void *b)
     return x->nation - y->nation;
 }
 
+/* F177: a group of League A with less than four nations plays on all six match days (round_template), after the days of the
+ * quarter-finals, which then had no place: the edition went from its groups to the final (a 2024 start with the 3.9.68 data, which has
+ * no Guadeloupe, Martinique and Suriname: groups of 3 and 5). It takes the last nations of the largest group, while that stays the larger. */
+static void even_league_a(int groups)
+{
+    for (int pass = 0; pass < MAX_GROUPS * GROUP_ROOM; pass++) {
+        int small = 0, large = 0;
+        for (int g = 1; g < groups; g++) {
+            if (draw_size[g] < draw_size[small]) small = g;
+            if (draw_size[g] > draw_size[large]) large = g;
+        }
+        if (draw_size[small] >= 4 || draw_size[large] - draw_size[small] < 2) return;
+        draw_team[small][draw_size[small]++] = draw_team[large][--draw_size[large]];
+        fprintf(stderr, "recomp: season nl: League A group %d takes a nation of group %d (%d and %d nations)\n", small + 1, large + 1,
+                draw_size[small], draw_size[large]);
+    }
+}
+
 /* C32: the groups of League A of CONCACAF from 2023-24. The real groups and pots of the table, in pot order. Else the
  * `byes` nations of the highest reputation are not drawn, and the others go to the groups by pots of two. */
 static void draw_league_a(const SeasonNlEdition *e, Entrant *mine, int k)
@@ -631,6 +649,7 @@ static void draw_league_a(const SeasonNlEdition *e, Entrant *mine, int k)
                 draw_team[g][draw_size[g]++] = season_nl_nation_team(mine[i].nation);
                 if (rt_unwinding) return;
             }
+        even_league_a(groups);
         return;
     }
     for (int i = 0; i < k; i++) mine[i].rep = (int16_t)rd16(g_mem, nation_at(mine[i].nation) + NATION_REPUTATION);

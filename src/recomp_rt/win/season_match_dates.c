@@ -607,7 +607,7 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     int own = planned(comp, now, d), count = readable(list) ? (int32_t)rd32(g_mem, count_at) : 0;
     int base = season_start_year() == SEASON_FIRST_YEAR && !season_changing_rules();
     int keep = !own && (!count || base || !rd32(g_mem, comp + COMP_DRAWN));
-    int international = !base && readable(rd32(g_mem, comp + COMP_RECORD)) && !readable(rd32(g_mem, rd32(g_mem, comp + COMP_RECORD) + RECORD_NATION));
+    int international = readable(rd32(g_mem, comp + COMP_RECORD)) && !readable(rd32(g_mem, rd32(g_mem, comp + COMP_RECORD) + RECORD_NATION));
     int changed = own || (!keep && drawn_days(comp, now, year, list, count, d));
     if (international && !changed) {
         d->n = 0;
@@ -620,14 +620,15 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
         if (row.stage == -1 && row.round < rounds) d->row[d->n++] = row;
     }
     int before = d->n;
-    if (international && !own) made_stages(comp, now, year, 1, d), season_nl_march_dates(comp, now, d);
+    if (international && !base && !own) made_stages(comp, now, year, 1, d), season_nl_march_dates(comp, now, d);
     static Stored days[STORED_MAX];
     int matches = international && !rt_unwinding ? stored(comp, d, days) : 0;
     changed |= d->n > before && (count || matches);
     int conf = international && (count || matches) && !rt_unwinding ? season_qualifying_conf(comp) : -1;
     if (conf >= 0) changed |= never_played(comp, days, matches, d);
     if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
-    if (conf >= 0) changed |= planned_days(comp, conf, days, matches, d);
+    /* The original game (2001, changing rules off) has no plan of FIFA days, but it moves matches too: Oceania's of April 2005. */
+    if (conf >= 0 && !base) changed |= planned_days(comp, conf, days, matches, d);
     if (!changed || rt_unwinding) {
         free(d);
         return list;
