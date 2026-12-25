@@ -8,79 +8,11 @@
 // without a word, never smaller letters.
 import { SITE } from './sharing.js';
 import { t, tn } from './i18n.js';
-import { fit, pitch, wrap } from './storydraw.js';
-import { chapterYears, countText, cupsText, eventText, halfText, highlightsOf, placeText, praiseOf, seasonsText, titlesText, totalsOf, yearsText } from './story.js';
+import { best, block, cabinet, FAINT, fit, GOLD, GROUND, head, M, MEDAL, middle, moved, pitch, ROOM, say, SOFT, WHITE, WIDTH, wonOf, wrap } from './storyblocks.js';
+import { chapterYears, countText, cupsText, halfText, placeText, totalsOf } from './story.js';
 
-export const WIDTH = 1080, TALLEST = 2160, SMALLEST = 28;
-const M = 56, ROOM = WIDTH - 2 * M, LINE = 1.25;
-const GOLD = '#e3b341', WHITE = '#ffffff', SOFT = '#c3d3ca', FAINT = '#a3b7ab', RAIL = '#2c4a3a', RAISED = '#1a2c22', MEDAL = '#10271c';
-
-// A block of what is under one another: h, and its steps from its own top. say(): a text in lines.
-const block = () => ({ h: 0, ops: [] });
-function say(kit, b, text, size, bold, colour, { x = 0, max = ROOM, by = LINE } = {}) {
-  for (const l of wrap(kit, text, size, bold, max)) { b.ops.push(['text', x, b.h + size * 0.95, l.replace(/^[\s·]+/, ''), size, bold, colour]); b.h += size * by; }
-}
-const middle = (kit, x, y, text, size, bold, colour) => ['text', x - kit.measure(text, size, bold) / 2, y + size * 0.36, text, size, bold, colour];
-export const moved = (ops, dx, dy) => ops.map((op) => (op[0] === 'trophy' ? ['trophy', op[1], op[2] + dx, op[3] + dy, op[4]] : op[0] === 'line' ? ['line', op[1] + dx, op[2] + dy, op[3] + dx, op[4] + dy, ...op.slice(5)] : [op[0], op[1] + dx, op[2] + dy, ...op.slice(3)]));
-
-function head(kit, story, all) {
-  const b = block(), name = kit.letters(story.name), clubs = [...new Map(story.chapters.map((x) => [x.club.id, x.club.name])).values()];
-  say(kit, b, t('A career in Championship Manager 01/02'), 30, true, GOLD);
-  b.h += 12;
-  say(kit, b, name, fit(kit, name, 100, true, ROOM, 64), true, WHITE, { by: 1.08 });
-  b.h += 12;
-  say(kit, b, `${yearsText(story)}  ·  ${seasonsText(all.seasons)}`, 40, true, '#dbe8e0');
-  b.h += 4;
-  const said = clubs.join('  ·  ');
-  say(kit, b, wrap(kit, said, 32, false, ROOM).length > 2 ? tn(clubs.length, { one: '{n} club', other: '{n} clubs' }) : said, 32, false, SOFT);
-  const words = [all.titles ? titlesText(all.titles) : '', all.cups ? cupsText(all.cups) : ''].filter(Boolean).join('  ·  ') || praiseOf(story);
-  if (words) { b.h += 16; say(kit, b, words, 44, true, GOLD); }
-  return b;
-}
-
-// Every trophy that a season below shows: its name, and how often it was won (not said of a cup while some season's cups are not known).
-function wonOf(story, art) {
-  const won = new Map();
-  for (const s of story.stops) for (const x of s.gap ? [] : s.won) { const k = `${x.id}|${x.league}`, had = won.get(k); if (had) { had.n++; had.name = x.name; } else won.set(k, { ...x, n: 1 }); }
-  const rank = (x) => (art ? art.trophyOf(x, x.league).rank : x.league ? 0 : 1);
-  return [...won.values()].sort((a, b) => rank(a) - rank(b) || b.n - a.n).map((x) => ({ ...x, count: x.league || story.sure ? `×${countText(x.n)}` : '' }));
-}
-const SHELVES = 8;                                   // rows of the cabinet as a list, at most
-// small: always as the list, which leaves more room for the seasons.
-function cabinet(kit, won, small = false) {
-  const b = block(), { art } = kit;
-  if (!won.length) return b;
-  // In rows of large ones with the name under each, while there are few and no name is broken; else two columns, the name beside.
-  const across = [0, 1, 2, 3, 4, 3, 3, 4, 4][won.length], wide = ROOM / (across || 1), whole = (x, size, max) => kit.letters(x.name).split(' ').every((word) => kit.measure(word, size, true) <= max);
-  if (art && across && !small && won.every((x) => whole(x, 30, wide - 24))) {
-    const icon = [0, 190, 170, 150, 124][across];
-    for (let i = 0; i < won.length; i += across) {
-      const row = won.slice(i, i + across), names = row.map((x) => wrap(kit, x.name, 30, true, wide - 24)), left = (ROOM - row.length * wide) / 2;
-      row.forEach((x, k) => {
-        const n = kit.measure(x.count, 48, true), at = left + (k + 0.5) * wide, from = at - (icon + (n ? 14 + n : 0)) / 2;
-        b.ops.push(['trophy', art.trophyOf(x, x.league), from, b.h, icon], ['text', from + icon + 14, b.h + icon / 2 + 17, x.count, 48, true, GOLD]);
-        names[k].forEach((l, j) => b.ops.push(middle(kit, at, b.h + icon + 26 + j * 35, l, 30, true, WHITE)));
-      });
-      b.h += icon + 12 + Math.max(...names.map((l) => l.length)) * 35 + 22;
-    }
-    b.h -= 22;
-    return b;
-  }
-  const icon = art ? 64 : 0, col = (ROOM - 28) / 2, most = won.length > SHELVES * 2 ? SHELVES * 2 - 1 : won.length, shown = won.slice(0, most), rows = Math.ceil(shown.length / 2);
-  for (let i = 0; i < rows; i++) {
-    const cells = [shown[i], shown[i + rows]].filter(Boolean).map((x) => { const n = kit.measure(x.count, 36, true); return { x, n, lines: wrap(kit, x.name, 28, true, col - icon - (icon ? 14 : 0) - n - 12) }; });
-    const h = Math.max(icon + 8, ...cells.map((c) => c.lines.length * 33 + 10));
-    cells.forEach(({ x, n, lines }, k) => {
-      const left = k * (col + 28);
-      if (art) b.ops.push(['trophy', art.trophyOf(x, x.league), left, b.h + (h - icon) / 2, icon]);
-      lines.forEach((l, j) => b.ops.push(['text', left + icon + (icon ? 14 : 0), b.h + h / 2 + (j - (lines.length - 1) / 2) * 33 + 10, l, 28, true, WHITE]));
-      b.ops.push(['text', left + col - n, b.h + h / 2 + 13, x.count, 36, true, GOLD]);
-    });
-    b.h += h;
-  }
-  if (shown.length < won.length) { b.h += 4; say(kit, b, tn(won.length - shown.length, { one: 'and {n} more trophy: in the PDF', other: 'and {n} more trophies: in the PDF' }), 28, false, FAINT); }
-  return b;
-}
+export const TALLEST = 2160, SMALLEST = 28;
+const RAIL = '#2c4a3a', RAISED = '#1a2c22';
 
 // ---- The seasons ----
 
@@ -152,16 +84,6 @@ function list(kit, story, form, keep) {
   return { ...out, parts };
 }
 
-function best(kit, story, most) {
-  const b = block(), lines = highlightsOf(story, kit.art).slice(0, most);
-  for (const { years, text } of lines) {
-    const x = 26;
-    b.ops.push(['dot', 7, b.h + 21, 6, GOLD]);
-    say(kit, b, years ? `${text} (${years})` : text, 30, false, WHITE, { x, max: ROOM - x });
-    b.h += 8;
-  }
-  return b;
-}
 function foot(kit) {
   const b = block(), site = kit.measure(SITE, 42, true), said = wrap(kit, t('Championship Manager 01/02, played in the browser'), 28, false, ROOM - site - 28), h = Math.max(48, said.length * 34);
   b.ops.push(['line', 0, 0, ROOM, 0, 2, RAIL]);
@@ -192,13 +114,14 @@ export function layPicture(story, kit) {
   // A smaller cabinet, where every season is in it then.
   if (!rows && every.length) {
     const large = shelf, last = every.at(-1);
-    shelf = cabinet(kit, won, true);
+    shelf = cabinet(kit, won, { small: true });
     if (around(four) + last.h <= TALLEST) rows = last; else shelf = large;
   }
   if (!rows) {
     bests = best(kit, story, 3);
     const order = byWeight(story), line = block();
-    for (let n = seasons.length; !rows && n > 0; n--) {
+    // From the most there can be room for: two columns of nothing but seasons.
+    for (let n = Math.min(seasons.length, 2 * Math.floor((TALLEST - around(bests)) / 64)); !rows && n > 0; n--) {
       const got = list(kit, story, FORMS[2], new Set(order.slice(0, n)));
       left = seasons.length - n;
       if (around(bests) + got.h + (left ? 48 : 0) <= TALLEST || n === 1) rows = got;
@@ -217,5 +140,5 @@ export function layPicture(story, kit) {
   y += 24;
   put(end, 'foot');
   const height = Math.ceil(y + 36);
-  return { width: WIDTH, height, left, parts, ops: [['rect', 0, 0, WIDTH, height, 0, '#0a120e'], ['ground', 0, 0, WIDTH, Math.min(height, 1500), '#1f4a35', '#0a120e'], ['clip', 0, 0, WIDTH, 620, pitch(WIDTH, 620)], ...ops] };
+  return { width: WIDTH, height, left, parts, ops: [['rect', 0, 0, WIDTH, height, 0, GROUND[1]], ['ground', 0, 0, WIDTH, Math.min(height, 1500), ...GROUND], ['clip', 0, 0, WIDTH, 620, pitch(WIDTH, 620)], ...ops] };
 }

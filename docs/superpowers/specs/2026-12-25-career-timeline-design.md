@@ -52,10 +52,14 @@ The facts of a save are read a piece at a time after the places stand (`readFact
 Made in the browser at the press; nothing goes to our server and there is no link page. `storydraw.js` lays the PDF's pages out and
 `storypicture.js` the picture, both as lists of drawing steps; `storypdf.js` writes the first, the canvas in `storyfile.js` paints the second.
 
-- **PDF.** A4, light paper. The cover part is on the first page; a season is never cut by a page's end; the site's name and
-  the page's number at the foot. The text is text: it can be selected, copied and searched, in the right letters. About 60 kB for eight seasons and
-  75 kB for forty. The writer is ours, not a library: the few things we draw need little code, a library with
-  fonts is several hundred kB, and it would still need the fonts.
+- **PDF.** A4, a document of its own and not the window's list on paper (the owner, 25 December 2026: "it's ok as list in web itself but not as a shared
+  image or pdf"). **A dark cover** with the picture's own blocks (`storyblocks.js`): name, years, clubs, what was won, the cabinet with every trophy once, the
+  best of the career. **Then a card for each season**, two beside one another, six to eight on a full page, on light paper: the year, the place and league or
+  Champions, the cups with their names, what stood out, the top scorer. The club is a band over its seasons, said again small on the next page. A card is
+  never cut by a page's end; a year without a club is a line. A career whose cards fit under the cover (one to about three seasons) is one page. Of titles one after another
+  only the last season of the run says how many; nothing else the timeline says is left out. No letter under 9 points. The text is text: it can be selected, copied and
+  searched, in the right letters. The writer is ours, not a library: the few things we draw need little code, a library with fonts is
+  several hundred kB, and it would still need the fonts.
 - **Picture.** One PNG for a chat, dark (`storypicture.js`; the owner, 25 December 2026, of the first one, which was tall and had every word: "it's
   unreadable"). 1080 pixels wide, **never higher than 2160, no letter under 28**: a phone shows it about 390 wide, and it reads there without zooming.
   From the top: the name, the years, the clubs, what was won; the cabinet, each trophy once with its name and how often; a line for each season

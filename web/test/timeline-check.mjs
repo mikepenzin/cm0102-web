@@ -242,7 +242,7 @@ const one = () => { const c = career(HARTLEY.slice(0, 1), { name: 'Aleksandra Wi
   await openTimeline(p, c);
   check('open to all: no badge', !await p.locator('cm-timeline .early-badge').count());
   const pages = textsOf(readPdf((await save(p, 'save-pdf')).bytes)), seen = await pictureOf(p, (await save(p, 'save-picture')).bytes);
-  check('one season: one page and a small picture, the name in its own letters', pages.length === 1 && pages[0].includes('Aleksandra Wiśniewska-Kowalczyk') && seen.width === 1080 && seen.height < 1000, [pages, seen]);
+  check('one season: one page and a small picture, the name in its own letters', pages.length === 1 && pages[0].join(' ').includes('Aleksandra Wiśniewska-Kowalczyk') && seen.width === 1080 && seen.height < 1000, [pages, seen]);
 }); };
 
 // Share the story on a phone, by its width and in every language: both rows the same two buttons, of one width, their words whole.
