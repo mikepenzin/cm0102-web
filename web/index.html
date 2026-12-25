@@ -812,7 +812,7 @@
   .info-tag[aria-expanded="true"] { color: var(--text); }
   .dlg-title .info-tag { z-index: 1; }          /* its 44 px (button::after) before those of the tabs under it */
   /* The buttons of the row under a mark keep their whole height. */
-  @media (pointer: coarse) { .dlg-list td.acts { position: relative; z-index: 1; } }
+  @media (pointer: coarse) { .dlg-list td.acts { position: relative; z-index: 1; } .dlg-list td.acts.menu-open { z-index: 2; } }
   #info-bubble { position: fixed; z-index: 40; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
     padding: 10px 12px; background: var(--raised); color: var(--text); border: 1px solid var(--line-hi); border-radius: var(--r); box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
     font-size: 13px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal; }
