@@ -139,6 +139,7 @@ const SURFACES = {
   planner: async (p) => { await hub(p, SAVE, '#editor-tab-planner'); await p.waitForTimeout(500); },
   set: (p) => hub(p, '#editor-home [data-open-set="10"]'),
   saves: (p) => p.click('#saves-open'),
+  review: async (p) => { await p.click('#saves-open'); await p.locator('#saves-list tr:has-text("Career 2002-05-30.sav") button[data-review]').click(); await p.waitForSelector('#review rv-seasons li'); },
   // The list is drawn again for up to a second after the window opens, and each time closes the menu: opened until it has stayed open.
   menu: async (p) => { await p.click('#saves-open'); let open = 0;
     const stays = await wait(async () => { if (await seen(p, '#saves-list .more .menu')) return Date.now() - open > 700; await p.locator('#saves-list button[data-more]').first().click(); open = Date.now(); return false; }, 15000);
@@ -279,7 +280,7 @@ async function wayBack() {
 }
 
 const PHONE = { ...devices['iPhone 15'], ...(SHOTS ? {} : { deviceScaleFactor: 1 }) };
-const ONE_PAGE = ['home', 'players', 'player', 'scout', 'planner', 'set', 'saves', 'menu', 'options', 'patches', 'account', 'help'];
+const ONE_PAGE = ['home', 'players', 'player', 'scout', 'planner', 'set', 'saves', 'review', 'menu', 'options', 'patches', 'account', 'help'];
 try {
   check('the options of settings.js were read', Object.keys(OPTIONS).length > 20, String(Object.keys(OPTIONS).length));
   await Promise.all([
@@ -288,7 +289,8 @@ try {
     each('Online', ['host'], undefined, hostOnline),
     each('a phone', ['phone', 'phone-options', 'phone-online'], PHONE),
   ]);
-  await Promise.all([nothing('a laptop', [...ONE_PAGE, 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin(), wayBack()]);
+  // Season review itself is not there then, so neither is the way to its timeline.
+  await Promise.all([nothing('a laptop', [...ONE_PAGE.filter((x) => x !== 'review'), 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin(), wayBack()]);
 } finally {
   await browser.close();
   await site.close();

@@ -389,4 +389,29 @@ describe('the Careers screen', () => {
     expect(text(s.el.querySelector('.nums'))).toMatch(/1 season 1 title ▾ 1 win 1 draw 1 defeat/);
     expect(text(s.el.querySelector('.facts'))).toBe('1 won, 1 drawn, 1 lost');
   });
+
+  it('the timeline: a tab of its own, its Review opens the season, the arrows go over the three', async () => {
+    const s = await screen({ prepare: (p) => { Object.defineProperty(p, 'story', { value: { light: () => false, files: async () => { throw new Error('none'); } } }); } });
+    await s.open();
+    const tabs = () => [...s.el.querySelectorAll<HTMLElement>('[role=tab]')];
+    expect(tabs().map(text)).toEqual(['Seasons', 'Timeline', 'Hall of fame']);
+    tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    for (let i = 0; i < 30 && !s.el.querySelector('.stop'); i++) await s.shown();
+    expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+    expect(s.el.querySelectorAll('.stop:not(.gap)').length).toBe(8);
+    expect([...s.el.querySelectorAll('cm-timeline h3')].map(text)).toEqual(['Real Betis', 'Leeds United']);
+    s.el.querySelector<HTMLElement>('cm-timeline .review')!.click();
+    expect(s.opened).toEqual([expect.objectContaining({ save: 'Leeds 2010-07-02.sav', year: 2009 })]);
+    tabs()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await s.shown();
+    expect(tabs()[2].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('the timeline before its day: the tab has the line, no timeline', async () => {
+    const later = await screen({ prepare: (p) => { p.features['career-timeline'] = { state: 'locked', badge: '', locked: 'the timeline later' }; } });
+    await later.open();
+    await later.press('Timeline');
+    expect(text(later.el.querySelector('#cd-timeline'))).toContain('the timeline later');
+    expect(later.el.querySelector('cm-timeline')).toBeNull();
+  });
 });

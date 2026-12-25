@@ -430,6 +430,10 @@ _Avoid_: cloud sync, backup
 What the page keeps of a player's careers as a manager, season by season, with the player's own notes; it stays when the save is gone. On screen it is the tab **Careers** of Saved games.
 _Avoid_: history, career log, timeline
 
+**Timeline** (of a career):
+A manager's finished seasons as stops on a line, by club, with their trophies and main events: in Season review and in Careers. Its PDF and picture are "the story".
+_Avoid_: history, chronicle
+
 **Squad Hub**:
 The page's dialog for the players of a saved game (Players: view and change them; Scout; Planner) and for data sets for new games. Its bar button was called Editor.
 _Avoid_: Editor (for the dialog), tools

@@ -34,7 +34,7 @@ const LIMITS = { first: 600, again: 200, stop: 400 };
 // before: what the player has open when they press it. back: what takes the screen away, for one that is a tab.
 const REVIEW = process.argv.includes('--review'), CLUBS = process.argv.includes('--clubs'), SCOUT = process.argv.includes('--scout'), STAFF = process.argv.includes('--staff'), SAVE = process.argv.includes('--save'), PLAYERS = process.argv.some((a) => a.startsWith('--players')), MANY = Number(process.argv.find((a) => a.startsWith('--players='))?.slice(10) ?? 2000), PLAYER = process.argv.includes('--player'), ROW = '#saves-list button[data-review]:not(.dim)';
 const HOME = process.argv.includes('--home'), OWNCLUB = process.argv.includes('--ownclub'), OWNPLAYER = process.argv.includes('--ownplayer');
-const SCREEN = REVIEW ? { open: ROW, dialog: '#review', ready: '#review .rv-seasons li' }
+const SCREEN = REVIEW ? { open: ROW, dialog: '#review', ready: '#review rv-seasons li' }
   : CLUBS ? { open: '#editor-tab-clubs', back: '#editor-tab-players', ready: '#clubs-search' }
   : SAVE ? { open: '#editor-home [data-open-save]', back: '#editor-home-button', ready: '#editor-results .ed-row' }
   : PLAYER ? { open: '#editor-results .ed-row', back: '#editor-form .ed-back', ready: '#editor-form .cm-app [data-form-tab]' }

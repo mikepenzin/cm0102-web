@@ -1597,6 +1597,22 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
   `test/careers-site.mjs`.
 
+## The timeline of a career
+
+`features.js` `career-timeline`, Club Legends first. In Season review the list of a save's seasons is a timeline, and in Careers a career
+has a tab Timeline: the same component, `app/src/timeline`, behind `@defer`, so that only who has it fetches it. Without the key the
+list is the plain one. The design and the rule of the main events:
+`docs/superpowers/specs/2026-12-25-career-timeline-design.md`.
+
+- `story.js`: the seasons of a save (`fromCareer`, `readFacts` in small pieces) or of the diary (`fromDiary`, no notes) as one shape, the
+  events (`eventsOf`), the chapters (`storyOf`) and every word of them.
+- `storyfile.js`, fetched at the press of a file's button: `storydraw.js` lays out the pages and the picture as drawing steps,
+  `storypdf.js` writes the PDF (our own writer; the fonts in `fonts/`, Inter, whole letters and their codes, so the text can be selected),
+  the canvas in `storyfile.js` paints the picture (always one; over 13 million pixels smaller, 6 million beside a running game on an iPhone).
+  Nothing of it goes to the server.
+- **Tests:** `test/story.test.js`, `test/storydraw.test.js` (`test/pdf-read.mjs` reads the PDF back), the component tests in
+  `review.spec.ts` and `careers.spec.ts`, and in the browser `test/timeline-check.mjs`.
+
 ## Progress between saves
 
 Squad Hub's tab **Progress**, for a saved game: the players of a club or a Short List in two saves of one career, what they
@@ -3902,6 +3918,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   after the save is deleted; two clubs in one season, and the two halves of one; a season still without its final table; an iPhone that asks before the heavy read, and what Delete of a save
   says before and after it; no room for a note, a save that can't be read brought back; Delete account at the start box, in a
   tab beside the game and after a failed start; forty careers and sixty seasons, in German too.
+- `NODE_PATH=$(npm root -g) node web/test/timeline-check.mjs [folder]` (the same build): the timeline in Season review and in Careers, its
+  Review and the way back, the PDF read back and the picture opened, Share, one season and forty with long names on a laptop and a phone both ways, the
+  plain list before its day, and nothing of it while not released.
 - `NODE_PATH=$(npm root -g) node web/test/careers-account-check.mjs` (the same build): the diary in the account, with the
   real server and the stand-ins of Google and the store: a career and its notes between a computer and a phone, Delete
   account with the phone still open and writing, and the same Google account made anew.

@@ -240,6 +240,21 @@ const CASES = {
     await installs.openSteps(o.p);
     return { ...o, seen: await o.p.locator('#install li').count() > 0 };
   },
+  // The timeline of a career, and its PDF and picture made.
+  async timeline(b) {
+    const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await careerSave() } });
+    await o.p.click('#saves-open');
+    await o.p.click('#saves-list tr:has-text("Leeds.sav") button[data-review]');
+    await o.p.waitForSelector('#review .stop .review');
+    await o.p.click('#review [data-story-share]');
+    const names = [];
+    for (const what of ['save-pdf', 'save-picture']) {
+      await o.p.waitForSelector(`#review [data-story="${what}"]:not([aria-disabled])`);
+      const [d] = await Promise.all([o.p.waitForEvent('download'), o.p.click(`#review [data-story="${what}"]`)]);
+      names.push(d.suggestedFilename());
+    }
+    return { ...o, seen: names[0].endsWith('.pdf') && names[1].endsWith('.png') };
+  },
   // A season with its table and facts, and the picture drawn.
   async review(b) {
     const o = await careers.openPage(sites.careers, await context(b), { saves: { 'Leeds.sav': await careerSave() } });

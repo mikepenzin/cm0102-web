@@ -62,9 +62,11 @@ async function openTimeline(p, made) {
   await p.click('#cd-tab-timeline');
   await p.waitForSelector('#cd-timeline .stop');
 }
+// Opens Share the story, and waits until it stands: a second press would close it.
+async function openShare(p) { await p.click('[data-story-share]'); await p.waitForSelector('#story-files'); }
 // Presses a button of Share the story and gives the file that comes: { name, bytes }.
 async function save(p, what) {
-  if (await p.getAttribute('[data-story-share]', 'aria-expanded') === 'false') await p.click('[data-story-share]');
+  if (!await p.isVisible('#story-files')) await openShare(p);
   await p.waitForSelector(`[data-story="${what}"]:not([aria-disabled])`);
   const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-story="${what}"]`)]);
   const bytes = readFileSync(await d.path());
@@ -107,7 +109,7 @@ const inReview = () => inPage('Season review', LAPTOP, { who: 'story', saves: { 
 
   const sent = [];
   p.on('request', (r) => { if (r.method() !== 'GET' || !r.url().startsWith(site.BASE)) sent.push(`${r.method()} ${r.url()} ${r.postData()?.slice(0, 200) ?? ''}`); });
-  check('a browser without a share sheet for files has the two Save buttons only', (await p.click('[data-story-share]'), await p.locator('#story-files button').count()) === 2);
+  check('a browser without a share sheet for files has the two Save buttons only', (await openShare(p), await p.locator('#story-files button').count()) === 2);
   await shot(p, 'share');
   const pdf = await save(p, 'save-pdf'), pages = textsOf(readPdf(pdf.bytes)), all = pages.flat().join('\n');
   check('Save as PDF gives a PDF with every season', pdf.name === 'Anna Testa, 2001-02 - 2003-04.pdf' && ['Anna Testa', '2001/02', '2002/03', '2003/04', 'Champions', 'Harbour City', 'cm0102.app'].every((x) => all.includes(x)), [pdf.name, all]);
@@ -150,7 +152,7 @@ const phone = (dev, name) => { const m = made(long(40)); return inPage(name, dev
   const small = await p.locator('#cd-timeline button').evaluateAll((all) => all.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 37.5).map((b) => b.textContent));
   check(`${name}: the buttons are large enough for a finger`, !small.length, small);
   await shot(p, name);
-  await p.tap('[data-story-share]');
+  await openShare(p);
   check(`${name}: four buttons with a share sheet that takes files`, await p.locator('#story-files button').count() === 4 && !(await sideways(p, '#saves')).length, await sideways(p, '#saves'));
   await p.tap('[data-story="share-pdf"]');
   check(`${name}: a share sheet that wants another press: the page says so`, /Your PDF is ready: press Share PDF again\./.test(await says(p, '#toasts, .toast', /ready/)));
@@ -160,6 +162,16 @@ const phone = (dev, name) => { const m = made(long(40)); return inPage(name, dev
   check(`${name}: the next press shares it, small`, shared?.[0][1] === 'application/pdf' && shared[0][2] < 150_000, shared);
   const seen = await pictureOf(p, (await save(p, 'save-picture')).bytes);
   check(`${name}: the picture of forty seasons is one, within an iPhone's canvas beside the game`, seen.width * seen.height <= 6_000_100 && seen.width >= 700 && seen.foot > 200, seen);
+}); };
+
+// The narrowest phone in a language with long words: the buttons in their box, no club's name cut in a word.
+const narrow = () => { const m = made(long(40)); return inPage('320 px in French', { ...PHONE, viewport: { width: 320, height: 640 } }, { who: 'story', made: m, share: 'yes', lang: 'fr' }, async ({ p }) => {
+  await openTimeline(p, long(40));
+  await openShare(p);
+  const out = await p.evaluate(() => { const box = document.querySelector('#story-files').getBoundingClientRect(); return [...document.querySelectorAll('#story-files button')].filter((b) => b.getBoundingClientRect().right > box.right - 8).map((b) => b.textContent); });
+  check('320 px in French: the four buttons stay in their box, nothing wider than the screen', await p.locator('#story-files button').count() === 4 && !out.length && !(await sideways(p, '#saves')).length, [out, await sideways(p, '#saves')]);
+  const cut = await p.evaluate(() => [...document.querySelectorAll('cm-timeline h3')].filter((h) => { const words = h.textContent.split(' '), lines = new Set(), r = document.createRange(), n = h.firstChild; let at = 0; for (const x of words) { r.setStart(n, at); r.setEnd(n, at + x.length); if (new Set([...r.getClientRects()].map((q) => q.top)).size > 1) lines.add(x); at += x.length + 1; } return lines.size; }).map((h) => h.textContent));
+  check('320 px in French: no club’s name is cut in a word', !cut.length, cut);
 }); };
 
 const one = () => { const c = career(HARTLEY.slice(0, 1), { name: 'Aleksandra Wiśniewska-Kowalczyk' }); return inPage('one season', LAPTOP, { who: 'open', made: made(c) }, async ({ p }) => {
@@ -188,7 +200,7 @@ const hidden = () => { const m = madeUp(); return inPage('not released', LAPTOP,
   check('not released: Careers has its two tabs', (await p.locator('#careers [role=tab]').allInnerTexts()).join() === 'Seasons,Hall of fame');
 }); };
 
-for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, () => phone(SIDEWAYS, 'a phone sideways')]]) await Promise.all(some.map((f) => f()));
+for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow, () => phone(SIDEWAYS, 'a phone sideways')]]) await Promise.all(some.map((f) => f()));
 await browser.close();
 site.close?.();
 console.log(ok ? 'timeline check: all ok' : 'timeline check: FAILED');

@@ -402,7 +402,7 @@ try {
   const { p: p2 } = await pageWith(ctx2, { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { legend: true, features: { 'season-review': LATER } } });
   await p2.click('#saves-open');
   await p2.click(`${JUVE_ROW} button[data-review]`);
-  await p2.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+  await p2.waitForSelector('#review[open] rv-seasons li', { timeout: 15000 });
   check('a Club Legend: the review, with the Early access badge', Boolean(await p2.$('#review-title .early-badge')));
   await ctx2.close();
   // Download for the PC game (pcsave.js, features.js 'plain-pc-download'): from a save's ⋯ menu, a copy whose merged
