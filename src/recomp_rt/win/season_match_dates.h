@@ -29,6 +29,7 @@ int season_cup_phases_dates(uint32_t obj, int now, SeasonDates *d);     /* seaso
 int season_cup_groups_dates(uint32_t cup, int now, SeasonDates *d);     /* season_cup_groups.c */
 int season_chain_dates(uint32_t cup, int now, SeasonDates *d);          /* season_club_chain_game.c */
 int season_club_world_dates(uint32_t cup, int now, SeasonDates *d);     /* season_kind_club_world.c */
+int season_cc26_dates(uint32_t cup, int now, SeasonDates *d);           /* season_concacaf26.c */
 /* The zone's name for a stage of a chain that is a knockout of one zone, or 0. */
 int season_chain_stage_name(uint32_t cup, int stage);
 
@@ -36,6 +37,7 @@ int season_chain_stage_name(uint32_t cup, int stage);
 uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at);
 /* F177: 1 when the list made last has the days of matches of a qualifying competition that are in the fixture store. */
 int season_match_dates_found(void);
+int season_qualifying_conf(uint32_t comp);    /* SEASON_CONF_... of a qualifying competition of national sides, -1 for another */
 /* 1 for a match of two national sides (clubs) in a competition (record) that is no finals tournament (season_friendly_dates.c). */
 int season_fifa_qualifier(uint32_t record, uint32_t home, uint32_t away);
 /* The days that a draw on day `made` would give the n match days own[] of a stage of a qualifying competition of confederation conf (SEASON_CONF_AFRICA...; from 1 January 1970, in

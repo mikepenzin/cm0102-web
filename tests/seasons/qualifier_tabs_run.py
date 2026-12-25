@@ -13,6 +13,8 @@ matches that are made. The table has a line for each edition of each competition
     never   days of the tab that are over and had no match
     ahead   match days that are made and are not in the tab
     empty   days of the tab before the last match that is made, without a match
+A competition with no draw and no match has no days there ("has not been scheduled yet"), so none is counted; one that has days and
+never plays them is a fault, also when it has no match at all.
 "ok" is none of the four at every check. "before the draw" counts the days that the tab gave for a stage with no match yet, and
 those of them on which that round then had one: the game chooses the day when it draws.
 --reload also saves each career after 200 days and plays the save on in a new program. --old saves with another program (a career

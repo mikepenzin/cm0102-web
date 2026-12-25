@@ -39,6 +39,7 @@ int season_changing_rules(void) { return 0; }
 int season_cup_forms_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_cup_groups_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_chain_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
+int season_cc26_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_club_world_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 static int qualifier = 1;
 int season_fifa_qualifier(uint32_t r, uint32_t h, uint32_t a) { (void)r, (void)h, (void)a; return qualifier; }

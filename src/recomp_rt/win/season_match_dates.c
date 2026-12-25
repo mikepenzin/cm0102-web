@@ -135,6 +135,7 @@ static int planned(uint32_t comp, int now, SeasonDates *d)
     if (!own && !rt_unwinding) own = season_cup_groups_dates(comp, now, d);
     if (!own && !rt_unwinding) own = season_chain_dates(comp, now, d);
     if (!own && !rt_unwinding) own = season_club_world_dates(comp, now, d);
+    if (!own && !rt_unwinding) own = season_cc26_dates(comp, now, d);
     return own;
 }
 
@@ -422,7 +423,7 @@ static int stored_days(uint32_t comp, const Stored *all, int count, SeasonDates 
 }
 
 /* The confederation of a qualifying competition of national sides (before a draw there is no match that tells), -1 for another. */
-static int qualifying_conf(uint32_t comp)
+int season_qualifying_conf(uint32_t comp)
 {
     static const struct { const char *file; int conf; } FILES[] = {
         {"wc_african_cup", SEASON_CONF_AFRICA}, {"new_acn_qual", SEASON_CONF_AFRICA}, {"wc_asia_league", SEASON_CONF_ASIA},
@@ -571,7 +572,7 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     int matches = international && !rt_unwinding ? stored(comp, d, days) : 0;
     changed |= d->n > before && (count || matches);
     if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
-    int conf = international && (count || matches) && !rt_unwinding ? qualifying_conf(comp) : -1;
+    int conf = international && (count || matches) && !rt_unwinding ? season_qualifying_conf(comp) : -1;
     if (conf >= 0) changed |= planned_days(comp, conf, days, matches, d);
     if (!changed || rt_unwinding) {
         free(d);

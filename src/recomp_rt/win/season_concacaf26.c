@@ -47,6 +47,7 @@
 #include "season_wcq26.h"
 #include "season_concacaf26.h"
 #include "season_concacaf26_days.h"
+#include "season_match_dates.h"
 #include "season_uefa_days.h"
 
 #include <stdio.h>
@@ -499,6 +500,26 @@ RT_WRAP(00917060, cc26_advance)
     if (now == -1) second_round(cc);
     else if (now == SECOND_GROUPS - 1) third_round(cc);
     if (!rt_unwinding) rt_ret_cdecl(0);
+}
+
+/* F177: the days of the groups that are not made yet, for the Schedule tab (the class gives the stages of 2002). Returns 2, as
+ * season_cup_groups_dates: the class's rows of the first round stay. */
+int season_cc26_dates(uint32_t cc, int now, SeasonDates *d)
+{
+    SeasonCc26Days days;
+    if (!season_cc26_on(cc) || !season_cc26_days(year_of(cc) + 2, fifa_day, NULL, &days)) return 0;
+    int every = d->every;
+    d->every = 1;                                       /* a row for each group, as the groups that are made */
+    for (int s = now < 0 ? 0 : now + 1; s < STAGES; s++) {
+        int third = s >= SECOND_GROUPS, n = third ? SEASON_CC26_THIRD : SEASON_CC26_SECOND;
+        for (int r = 0; r < n; r++) {
+            int y, m, day;
+            season_from_abs_day(third ? days.third[r] : days.second[r], &y, &m, &day);
+            season_dates_add(d, s, r, y, m - 1, day, SEASON_DATES_GROUPS, 0);
+        }
+    }
+    d->every = every;
+    return 2;
 }
 
 /* ---- The stage of a team for the original's switches ---- */

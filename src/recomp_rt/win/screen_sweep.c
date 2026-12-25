@@ -528,11 +528,11 @@ static Played plan[PLANS];
 static int plans;
 static void planned_days(uint32_t rec, int edition, uint32_t list, int count, const Match *m, int n, long now)
 {
-    static Played all[QDAYS + 8000];            /* the match days of this edition */
+    static Played all[QDAYS + 8000];            /* the match days of this competition, every edition */
     static int done[PLANS];
     int have = 0;
-    for (int k = 0; k < plays; k++) if (played[k].rec == rec && played[k].edition == edition) all[have++] = played[k];
-    for (int k = 0; k < n; k++) if (m[k].rec == rec && m[k].edition == edition) all[have++] = (Played){rec, m[k].stage, edition, m[k].code, m[k].day};
+    for (int k = 0; k < plays; k++) if (played[k].rec == rec) all[have++] = played[k];
+    for (int k = 0; k < n; k++) if (m[k].rec == rec) all[have++] = (Played){rec, m[k].stage, m[k].edition, m[k].code, m[k].day};
     for (int i = 0; i < plans; i++) done[i] = 0;
     for (int i = 0; i < plans; i++) {
         Played p = plan[i];
@@ -540,19 +540,19 @@ static void planned_days(uint32_t rec, int edition, uint32_t list, int count, co
         long most = 0, end = 0;
         if (done[i] || p.rec != rec) continue;
         for (int k = 0; k < have; k++)
-            if (all[k].stage == p.stage && all[k].code == p.code && ++made && all[k].day > end) end = all[k].day;
+            if (all[k].edition == p.edition && all[k].stage == p.stage && all[k].code == p.code && ++made && all[k].day > end) end = all[k].day;
         if (!made && !over) continue;
         for (int j = i; j < plans; j++) {
             if (plan[j].rec != rec || plan[j].edition != p.edition || plan[j].stage != p.stage || plan[j].code != p.code) continue;
             if (!over && plan[j].day > end + 14) continue;     /* made later: a stage that gets its groups after its ties */
-            long off = over ? 9999 : 100000;
-            for (int k = 0; k < have && !over; k++)
-                if (all[k].stage == p.stage && all[k].code == p.code && labs(all[k].day - plan[j].day) < off) off = labs(all[k].day - plan[j].day);
+            long off = 9999;
+            for (int k = 0; k < have; k++)
+                if (all[k].edition == p.edition && all[k].stage == p.stage && all[k].code == p.code && labs(all[k].day - plan[j].day) < off) off = labs(all[k].day - plan[j].day);
             days++, right += !off, done[j] = 1;
             if (off > most) most = off;
         }
         if (days) fprintf(stderr, "recomp: screen sweep: planned %s edition %d stage %d round %d: %d match days made, %d planned, %d right, %d wrong, up to %ld days\n",
-                season_change_file(rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec))), p.edition, p.stage, p.code, over ? 0 : made, days, right, days - right, most);
+                season_change_file(rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec))), p.edition, p.stage, p.code, made, days, right, days - right, most);
     }
     int keep = 0;
     for (int i = 0; i < plans; i++) if (!done[i]) plan[keep++] = plan[i];
@@ -562,7 +562,7 @@ static void planned_days(uint32_t rec, int edition, uint32_t list, int count, co
         long on = day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
         Played p = {rec, (int)rd32(g_mem, e), edition, (int16_t)rd16(g_mem, e + 0x12), on};
         int has = on < now;
-        for (int k = 0; k < have && !has; k++) has = all[k].stage == p.stage && all[k].code == p.code;
+        for (int k = 0; k < have && !has; k++) has = all[k].edition == edition && all[k].stage == p.stage && all[k].code == p.code;
         for (int i = 0; i < plans && !has; i++) has = plan[i].rec == rec && plan[i].edition == edition && plan[i].stage == p.stage && plan[i].code == p.code && plan[i].day == on;
         if (!has) plan[plans++] = p;
     }
@@ -599,7 +599,7 @@ static void sweep_qualifiers(void)
         state[i] = is;
         if (!due && !drawn) continue;
         if (!ready++) n = matches_between(now, now + 800, m, 8000);
-        int own = 0;
+        int own = season_qualifying_conf(all[i]) >= 0;          /* those too that never play: their days must not pass */
         int edition = (int16_t)rd16(g_mem, all[i] + 0x40);
         for (int k = 0; k < n && !own; k++) own = m[k].rec == rec && m[k].edition == edition;
         for (int k = 0; k < plays && !own; k++) own = played[k].rec == rec && played[k].edition == edition;
@@ -609,6 +609,9 @@ static void sweep_qualifiers(void)
         uint32_t at = cpu.esp, a[1] = {at}, list = call_this(MATCH_DATES, all[i], 1, a);
         if (rt_unwinding) return;
         int count = list ? (int)rd32(g_mem, at) : 0;
+        /* No draw and no match: the tab says that it has not been scheduled yet (0x494855, schedule_tab_round_name), no days. So does
+         * a section that a career from the last season of its cycle never plays. */
+        if (!rd32(g_mem, all[i] + 0x45) && !season_match_dates_found()) count = 0;
         cpu.esp = esp;
         char text[4][400] = {"", "", "", ""};
         int bad[4] = {0}, days = 0;
