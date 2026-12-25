@@ -719,6 +719,61 @@ static void split(uint32_t obj, const SeasonSplit *sp)
     game_free(dates);
 }
 
+/* 1 when the store holds a match of the league's own table after today (fixture: the record at +0x14, the stage at +0x42, -1
+ * for the table and for the sections of make_section). The store [0xae2a58] is a ring of year blocks: 366 days of 3 times, each
+ * a list of fixtures for each type (checks_core.c, invariant 10). */
+#define FIXTURES 0xae2a58u
+#define FIXTURE_TYPES 0xb64738u     /* s8 */
+#define NEXT_YEAR 0x112cu
+#define BLOCK_YEAR 0x1130u          /* s16 */
+#define FIX_RECORD 0x14u
+#define FIX_STAGE 0x42u             /* s8 */
+static int matches_to_come(uint32_t obj)
+{
+    uint32_t first = rd32(g_mem, FIXTURES), block = first, rec = rd32(g_mem, obj + COMP_RECORD);
+    int today = (int16_t)rd16(g_mem, TODAY), this_year = (int16_t)rd16(g_mem, TODAY + 2u), types = (int8_t)g_mem[FIXTURE_TYPES];
+    for (int b = 0; b < 8 && readable(block); b++) {
+        int year = (int16_t)rd16(g_mem, block + BLOCK_YEAR);
+        for (int i = year < this_year ? 366 * 3 : year == this_year ? 3 * (today + 1) : 0; i < 366 * 3; i++) {
+            uint32_t lists = rd32(g_mem, block + 4u * (uint32_t)i);
+            for (int t = 0; readable(lists) && t < types; t++) {
+                uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2) : 0;
+                for (int k = 0; readable(node) && k < 5000; node = rd32(g_mem, node + 6), k++) {
+                    uint32_t f = rd32(g_mem, node);
+                    if (readable(f) && rd32(g_mem, f + FIX_RECORD) == rec && (int8_t)g_mem[f + FIX_STAGE] == -1) return 1;
+                }
+            }
+        }
+        block = rd32(g_mem, block + NEXT_YEAR);
+        if (block == first) break;
+    }
+    return 0;
+}
+
+/* F169: a save made on the day that an older build asked such a league for its match dates (the Schedule tab, a scout) says "not
+ * split" with its sections made: the question put the row's meetings back at +0x3c. The sections would be made again, and halved
+ * points halved again. Every club has played its table, so a club with more matches than the table's, or a match of the
+ * table to come, is a section's: only the marker and the order go back. Before the day's update, whose sort would write
+ * today's place over the place after match N of a club that has not played since (rt_league_keep_split_place). */
+static void split_before(uint32_t obj)
+{
+    SeasonSplit sp;
+    if (!season_sizes_on() || state(obj, &sp) != 1) return;
+    uint32_t t = rd32(g_mem, obj + COMP_TABLE);
+    int n = (int16_t)rd16(g_mem, obj + COMP_CLUBS), more = 0;
+    for (int i = 0; i < n; i++) {
+        int played = (int8_t)g_mem[t + (uint32_t)i * ROW_SIZE + ROW_PLAYED];
+        if (played < sp.after) return;
+        more |= played > sp.after;
+    }
+    if (!more && !matches_to_come(obj)) return;
+    wr16(g_mem, obj + COMP_MEETINGS, (uint16_t)sp.marker);
+    wr32(g_mem, obj + COMP_ORDER, order_fn());
+    forget(obj);
+    fprintf(stderr, "recomp: league sizes: %s split %d: made before, not again (%.50s)\n", season_change_file(obj),
+            (int16_t)rd16(g_mem, obj + COMP_YEAR), record_name(obj));
+}
+
 void season_split_update(uint32_t obj)
 {
     if (!season_sizes_on()) return;
@@ -784,6 +839,7 @@ void o_006847c0(void);
 RT_WRAP(006847c0, league_update_for_date)
 {
     uint32_t self = cpu.ecx;
+    split_before(self);
     o_006847c0();
     if (rt_unwinding) return;
     Cpu saved = cpu;
