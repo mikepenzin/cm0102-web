@@ -73,6 +73,7 @@ CALLBACKS = {
     0x48F4A0: ("81ecf0000000558b", "comp_screens_open_comp_screen (record, int, int, keep)"),
     0x498780: ("81ecf0000000558b", "comp_screens_open_history_screen (record, keep)"),
     0x497dd0: ("64a1000000006aff", "comp_screens_handle_schedule_tab_click (widget)"),
+    0x48d500: ("6aff684d60950064", "Comp::build_match_date_list (int *count), thiscall"),
     0x55F7C0: ("81ec000200005355", "the reset of a screen manager before a build (thiscall, 1)"),
     0x55F300: ("51558be957b95044", "the screen draw of a screen manager (thiscall, -1, -1, -1, -1)"),
     # Slice 28 (season_nl.c): the UEFA Nations League, an object of the class euro_champ_qual.

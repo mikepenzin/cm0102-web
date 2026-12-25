@@ -188,7 +188,9 @@ RT_WRAP(0048d500, match_date_list)
 {
     uint32_t count = rt_arg(0);
     season_cup_engine_listing(1);
+    season_sizes_listing(1);
     o_0048d500();
+    season_sizes_listing(0);
     season_cup_engine_listing(0);
     if (schedule_tab && !rt_unwinding && !cpu.eax && readable(count)) wr32(g_mem, count, 0);
 }

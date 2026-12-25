@@ -899,6 +899,16 @@ if(NOT WIN32)
     target_link_options(season_dates_at_top_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_dates_at_top COMMAND season_dates_at_top_test)
+    # F169: asking a league that splits for its match dates changes nothing, and an old save does not split again.
+    add_executable(season_split_asked_test tests/recomp/season_english_stub.c tests/seasons/test_season_split_asked.c
+        src/recomp_rt/win/season_sizes.c src/recomp_rt/win/season_split.c src/recomp_rt/win/season_split_share.c
+        src/recomp_rt/win/season_template.c src/recomp_rt/win/season_size_wraps.c src/recomp_rt/win/season_league.c
+        src/recomp_rt/win/season_rules.c src/recomp_rt/win/season_league_table.c src/recomp_rt/host/posix.c)
+    target_include_directories(season_split_asked_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_split_asked_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_split_asked COMMAND season_split_asked_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    set_tests_properties(season_split_asked PROPERTIES FIXTURES_REQUIRED rules_table)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
