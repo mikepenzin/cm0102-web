@@ -4,6 +4,7 @@
 Usage:
     python3 tests/seasons/bra_states_run.py <program> <game folder> [--only a,b] [--jobs n] [--keep folder]
     python3 tests/seasons/bra_states_run.py <program> <game folder> --old <program of a build before F178> [--keep folder]
+    python3 tests/seasons/bra_states_run.py <program> <game folder> --places 2001-2025 [--databases <folder>] [--jobs n]
 
 Runs (Brazil selected, RECOMP_BRA_STATES_LOG=1):
     2001-on   the 3.9.68 data, 2001/02 with changing rules on, to 2002/03
@@ -25,6 +26,9 @@ With more clubs than places no club of Série A, B or C is left out for a club w
 2002) and in the off season (September 2002); the new build plays each on to 2004. The running season keeps its clubs, the
 eight championships go to the edition of the Paraense at the change of January 2003, their match days are after that
 day, and the history holds one champion a year.
+
+--places (F184): one new game a start year, ended at its start, and a table of the clubs that get a place by their national
+division and those that give one up. With --databases (the folder of the season databases) the years that have one there use it (Summer 2002, 2004 and 2006 too), the others play the 3.9.68 data; each line names its data.
 """
 import collections
 import concurrent.futures
@@ -82,7 +86,7 @@ def check_rows(name, text, table, start, rules):
     return fails
 
 
-def check_log(name, text, base):
+def check_log(name, text, base, seasons=2):
     fails = []
     boxes = BOX.findall(text)
     fails += [f"{name}: message box {b}" for b in boxes]
@@ -121,7 +125,7 @@ def check_log(name, text, base):
     want = last.get("Brazilian North State Championship")
     fails += [f"{name}: {record} ends in the edition {year}, the Paraense in {want}" for record, year in last.items()
               if want and year != want]
-    if len(by_year) < 2 and name != "load":
+    if len(by_year) < seasons and name != "load":
         fails.append(f"{name}: the state championships picked in one year only (the season did not change)")
     return fails
 
@@ -231,6 +235,42 @@ def run_old(old, program, game, keep):
     return fails
 
 
+MOVED = re.compile(r"recomp: brazil states: ([A-Z]{2}): (.+?) (gets|gives up) a place by its division \((\w+)\)")
+
+
+def places_of(program, game, year, databases, keep):
+    """The rows of one start year (state, clubs that get a place, clubs that give one up) and the faults."""
+    start = {**rrc.OWN_DATABASES, **rrc.SEASON_DATABASES}.get(year)
+    db = next((n for n in sorted(os.listdir(databases)) if start and n.startswith(start)
+               and os.path.isdir(os.path.join(databases, n))), None) if databases else None
+    work = os.path.join(keep or tempfile.mkdtemp(prefix="cm0102-bra-places-"), str(year))
+    rrc.run(program, game, year, year, os.path.join(databases, db) if db else None, ["Brazil"], [], work, 3600,
+            options_more={"changing_rules": "on"}, env_more={"RECOMP_BRA_STATES_LOG": "1"}, start_only=True)
+    text = open(os.path.join(work, "stderr.txt"), encoding="cp1252", errors="replace").read()
+    rows = collections.defaultdict(lambda: ([], []))
+    for state, club, how, division in MOVED.findall(text):
+        side = rows[state][how != "gets"]
+        name = club if division == "none" else f"{club} (Série {division})"
+        if name not in side:
+            side.append(name)
+    fails = check_log(str(year), text, False, seasons=1)
+    return db or "3.9.68", rows, fails
+
+
+def run_places(program, game, years, databases, jobs, keep):
+    first, last = (int(y) for y in (years.split("-") * 2)[:2])
+    failed = []
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        runs = [(y, pool.submit(places_of, program, game, y, databases, keep)) for y in range(first, last + 1)]
+        for year, run in runs:
+            db, rows, fails = run.result()
+            failed += fails
+            print(f"{year} ({db}): " + ("no change" if not rows else ""), flush=True)
+            for state, (get, lose) in sorted(rows.items()):
+                print(f"  {state}: in: {', '.join(get)}; out: {', '.join(lose)}", flush=True)
+    return failed
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__)
@@ -243,6 +283,9 @@ def main(argv):
     failed = []
     if "--old" in argv:
         failed, names = run_old(os.path.abspath(rrc.arg(argv, "--old")), program, game, keep), []
+    if "--places" in argv:
+        names = []
+        failed = run_places(program, game, rrc.arg(argv, "--places"), rrc.arg(argv, "--databases"), jobs, keep)
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         for f in [pool.submit(run_one, program, game, n, keep) for n in names]:
             failed += f.result()
