@@ -62,7 +62,7 @@ static int readable(uint32_t p) { return rt_readable(p); }
  * (0x51c54d..0x51c596), so the draw waits for the tie (slice 21b). */
 static int apply_row(uint32_t table, int n, const SeasonCupRow *row)
 {
-    if (n != row->rounds || !readable(table) || !readable(table + (uint32_t)n * ROUND_SIZE)) return -1;
+    if (n != row->rounds || !readable(table) || !readable(table + (uint32_t)n * ROUND_SIZE - 1)) return -1;
     int changed = 0;
     for (int i = 0; i < n; i++) {
         uint32_t at = table + (uint32_t)i * ROUND_SIZE;

@@ -24,6 +24,7 @@
  * meets it. The news screen build calls only write_text, get_action_button and NewsItem::get_date 0x789280
  * with an item. */
 #include "win.h"
+#include "season_english.h"
 #include "season_subgroups.h"
 #include "season_den_groups.h"
 #include "season_comps.h"
@@ -38,6 +39,7 @@
 #include "season_rules.h"
 #include "season_intl.h"
 #include "season_uefa_league.h"
+#include "season_uefa.h"
 #include "caps_wide.h"
 
 #include <stdarg.h>
@@ -421,13 +423,17 @@ const char *season_change_data_name(uint32_t rec)
     uint32_t index;
     if (!record_index(rec, &index)) return NULL;
     const SeasonRename *r = rename_of(index);
-    return r ? r->original : win_str(rec + NAME_AT);
+    /* The data is English: a rename in a game in another language kept that language's name (F161). */
+    return r ? season_english_text(rec + NAME_AT, r->original) : season_english(rec + NAME_AT);
 }
 
 void o_0060efd0(void);
 
 /* match_club_comp_key_id, cdecl (name, index): a renamed record is matched by its name in the data. The two
- * other callers (0x60400e, 0x6041b7) pass names that they read from a file, which never match a record. */
+ * other callers (0x60400e, 0x6041b7) pass names that they read from a file, which never match a record.
+ * The key names are English, and set_key_ids 0x601a40 comes here with the records when the names of the save are English
+ * (0x603c52). A career that was renamed in a game in German and saved in one in English kept "Deutschlands 1.Liga": every
+ * later load showed the box index..cpp 5809 (C532, F170). So the name goes in as English. */
 RT_WRAP(0060efd0, match_comp_key_id)
 {
     uint32_t name = rt_arg(0), index;
@@ -439,7 +445,7 @@ RT_WRAP(0060efd0, match_comp_key_id)
     }
     static uint32_t buf;
     if (!buf) buf = win_static_alloc(NAME_ROOM);
-    win_put_str(buf, r->original, NAME_ROOM);
+    win_put_str(buf, season_english_text(name, r->original), NAME_ROOM);
     uint32_t slot = cpu.esp + 4;
     wr32(g_mem, slot, buf);
     o_0060efd0();
@@ -915,9 +921,11 @@ void season_change_new_game(void)
 
 void season_change_loaded(void)
 {
-    if (!season_code_on()) return;
+    season_playoffs_loaded();
+    if (rt_unwinding || !season_code_on()) return;
     if (season_point < season_start_year()) season_point = season_start_year();   /* a version 1 part */
     if (!kinds_on()) return;
+    season_uefa_super_cup_loaded();
     for (int k = 0; k < KIND_COUNT && !rt_unwinding; k++)
         if (season_rule_kinds[k]->loaded) season_rule_kinds[k]->loaded(season_start_year());
 }

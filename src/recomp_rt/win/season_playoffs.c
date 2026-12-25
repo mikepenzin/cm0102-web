@@ -97,6 +97,8 @@
 #define ENTRY_UPDATE_DAY 0x15u          /* s16 day of the year of the season change (compared at 0x5d5bc8) */
 #define LATE_DAY 273                    /* 1 October: an update day from here is a calendar-year change */
 #define WAIT_DAYS SEASON_PLAYOFFS_WAIT_DAYS /* the longest wait of a season change for a play-off (season_playoffs.h) */
+#define COMP_MATCHES 0xa7u              /* s16 matches a club of a league (0x689b1d) */
+#define ROW_PLAYED 0x11u                /* u8 matches played of a table row */
 
 #define COMP_RECORD 4u
 #define COMP_STAGES 0xcu                /* the stage array */
@@ -195,11 +197,12 @@ static int group_form(uint32_t obj);
  * that reads it (group_settle). */
 static int marked(uint32_t obj)
 {
-    int places = (int8_t)g_mem[obj + UP_PLAYOFF], count = (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT);
-    return (plain_league(obj) && count == 1 &&
-            (places == PLAYOFF_CLUBS || places == SIX_CLUBS || places == FIVE_CLUBS)) ||
-           (count == GROUP_STAGES && places == PLAYOFF_CLUBS && plain_league(obj) && group_form(obj)) ||
-           cross_marked(obj) || season_ladder_marked(obj);
+    if (plain_league(obj)) {                /* its places and stages only then: a small Comp ends before +0xbf (F179) */
+        int places = (int8_t)g_mem[obj + UP_PLAYOFF], count = (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT);
+        if (count == 1 && (places == PLAYOFF_CLUBS || places == SIX_CLUBS || places == FIVE_CLUBS)) return 1;
+        if (count == GROUP_STAGES && places == PLAYOFF_CLUBS && group_form(obj)) return 1;
+    }
+    return cross_marked(obj) || season_ladder_marked(obj);
 }
 
 /* The encoded row of a file and season (season_league_table.c), or NULL. */
@@ -2812,25 +2815,34 @@ static int entry_playoffs(int e, int year, const char **file)
     return seen;
 }
 
+static int net_league(uint32_t obj, int year)
+{
+    return plain_league(obj) && !marked(obj) && !season_bel_po_holds(obj) && !season_europe_po_holds(obj) &&
+           !season_uk_po_holds(obj) && !season_den_holds(obj) && !season_por_third_live(obj) && !season_gre_po_live(obj) &&
+           (int16_t)rd16(g_mem, obj + COMP_YEAR) < year;
+}
+
+static int is_complete(uint32_t obj)            /* check_complete(1, 1) */
+{
+    uint32_t args[2] = {1, 1};
+    return (call_this(rd32(g_mem, rd32(g_mem, obj) + 0x10), obj, 2, args) & 0xff) != 0;
+}
+
 /* The net of O288 (den-stall-2, lead 4 under O259: it must never act). A plain league of an entry that is not
  * complete on the entry's update day misses the change and runs a season late (the Danish leagues in gate (a) runs 7
  * and 8: a league match moved past the update day). fixture_season_end.c keeps the moves of the game before the
  * update day at the source. If a plain league is still not complete, the entry waits as for a play-off (at most
- * WAIT_DAYS), with a line "season change net" that soak_run.py counts as a failed leg. 0: no plain league in the
+ * WAIT_DAYS), with a line "season change net" that soak_run.py counts as a failed leg. A weather postponement can start
+ * it: MATCH_DAY's call of the date search 0x5ab510 (0x6b3d5f) keeps no bound at the update day. 0: no plain league in the
  * wait; 1: all are complete; 2: one is not (*file gets its file). */
 static int entry_unfinished(int e, int year, const char **file)
 {
     uint32_t buf[COMPS_MAX];
     int n = season_change_entry_comps(e, buf, COMPS_MAX), seen = 0;
     for (int i = 0; i < n && !rt_unwinding; i++) {
-        if (!plain_league(buf[i]) || marked(buf[i]) || season_bel_po_holds(buf[i]) || season_europe_po_holds(buf[i]) ||
-            season_uk_po_holds(buf[i]) || season_den_holds(buf[i]) ||
-            season_por_third_live(buf[i]) || season_gre_po_live(buf[i]) ||
-            (int16_t)rd16(g_mem, buf[i] + COMP_YEAR) >= year)
-            continue;
+        if (!net_league(buf[i], year)) continue;
         seen = 1;
-        uint32_t vt = rd32(g_mem, buf[i]), args[2] = {1, 1};
-        if (!(call_this(rd32(g_mem, vt + 0x10), buf[i], 2, args) & 0xff)) {   /* check_complete(1, 1) */
+        if (!is_complete(buf[i])) {
             *file = season_change_file(buf[i]);
             return 2;
         }
@@ -2838,19 +2850,61 @@ static int entry_unfinished(int e, int year, const char **file)
     return seen;
 }
 
-/* 1 when an entry holds a league that stalled in an earlier season (season_sizes_cro_behind). */
-static int entry_behind(int e, int year)
+/* A load: held_net is not in the save, so the wait is found again in the game's state. After its update day an entry
+ * whose season change went through has leagues of this year, and a league that stands a season behind has begun its
+ * table again. So an entry waits when a league still has last season's year and at least three quarters of its matches
+ * are played (League +0xa7 matches a club), and it is not complete, or was completed today (the day's update pass comes
+ * after its matches). */
+static int waits_since(int e, int year, int today)
 {
     uint32_t buf[COMPS_MAX];
     int n = season_change_entry_comps(e, buf, COMPS_MAX);
-    for (int i = 0; i < n && !rt_unwinding; i++)
-        if (season_sizes_cro_behind(buf[i], year)) return 1;
+    for (int i = 0; i < n && !rt_unwinding; i++) {
+        if (!net_league(buf[i], year)) continue;
+        int clubs, matches = (int16_t)rd16(g_mem, buf[i] + COMP_MATCHES), played = 0;
+        uint32_t table = st_table_of(buf[i], &clubs);
+        for (int c = 0; c < clubs; c++) played += g_mem[table + (uint32_t)c * ST_ROW_SIZE + ROW_PLAYED];
+        if (clubs < 1 || matches < 1 || played * 4 < clubs * matches * 3) continue;
+        if (!is_complete(buf[i]) || season_ned_playoff_match_on(buf[i], -1, year, today)) return 1;
+    }
     return 0;
 }
 
+void season_playoffs_loaded(void)
+{
+    memset(held_net, 0, sizeof held_net);
+    if (!season_game_changes()) return;
+    int today = (int16_t)rd16(g_mem, GAME_DATE), year = (int16_t)rd16(g_mem, GAME_DATE + 2);
+    for (int e = 0; e < ENTRY_COUNT && !rt_unwinding; e++) {
+        int upd = (int16_t)rd16(g_mem, ENTRIES + (uint32_t)e * ENTRY_SIZE + ENTRY_UPDATE_DAY);
+        if (upd < 0 || upd >= LATE_DAY || today <= upd || today - upd > WAIT_DAYS || !waits_since(e, year, today)) continue;
+        held_net[e] = 1;
+        fprintf(stderr, "recomp: season change net: entry %d still waits after the load (update day %d, today %d of %d)\n",
+                e, upd, today, year);
+    }
+}
+
+/* 1 when an entry holds a league that stalled in an earlier season (season_sizes_cro_behind, season_ned_playoff_late).
+ * On the update day itself the Dutch leagues that are further behind rejoin. */
+static int entry_behind(int e, int year, int upd, int today, int classic)
+{
+    uint32_t buf[COMPS_MAX];
+    int n = season_change_entry_comps(e, buf, COMPS_MAX);
+    for (int i = 0; i < n && !rt_unwinding; i++) {
+        if (today == upd) season_ned_playoff_rejoin(buf[i], year);
+        else if ((!classic && today > upd && season_sizes_cro_behind(buf[i], year)) ||
+                 season_ned_playoff_late(buf[i], today, year, upd))
+            return 1;
+    }
+    return 0;
+}
+
+/* With changing rules off only the Dutch leagues of F160 are held; everything else is the original's. */
 int season_playoffs_hold(void)
 {
-    if (!season_game_changes()) return 0;
+    int classic = !season_game_changes();
+    if (classic && !season_code_on()) return 0;
+    season_ned_playoff_again();
     int today = (int16_t)rd16(g_mem, GAME_DATE), year = (int16_t)rd16(g_mem, GAME_DATE + 2), any = 0;
     for (int e = 0; e < ENTRY_COUNT && !rt_unwinding; e++) {
         uint32_t at = ENTRIES + (uint32_t)e * ENTRY_SIZE;
@@ -2859,7 +2913,7 @@ int season_playoffs_hold(void)
         /* A save of a game whose Croatian leagues stalled (0.7.2 and 0.7.3 before the fix in season_sizes_cro_loaded:
          * the HNL holds last season's edition after its update day). The entry changes its season today, as on its own
          * day, once the South has its table back. */
-        if (upd >= 0 && upd < LATE_DAY && today > upd && entry_behind(e, year)) {
+        if (upd >= 0 && upd < LATE_DAY && entry_behind(e, year, upd, today, classic)) {
             held_day[e] = (int16_t)upd;
             held[e] = 1;
             wr16(g_mem, at + ENTRY_UPDATE_DAY, (uint16_t)today);
@@ -2870,7 +2924,7 @@ int season_playoffs_hold(void)
             any = 1;
             continue;
         }
-        if (upd < 0 || upd >= LATE_DAY || today < upd || today - upd > WAIT_DAYS) continue;
+        if (classic || upd < 0 || upd >= LATE_DAY || today < upd || today - upd > WAIT_DAYS) continue;
         const char *file = "";
         int p = playoffs_on() ? entry_playoffs(e, year, &file) : 0;
         /* Item 104: the I liga's play-off, made late after the Ekstraklasa's spring stage (season_pol_playoff.c). It is

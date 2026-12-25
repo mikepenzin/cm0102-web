@@ -72,6 +72,8 @@ CALLBACKS = {
     # Slice 30a (screen_sweep.c, RECOMP_SCREEN_SWEEP): the competition and history screens of every competition.
     0x48F4A0: ("81ecf0000000558b", "comp_screens_open_comp_screen (record, int, int, keep)"),
     0x498780: ("81ecf0000000558b", "comp_screens_open_history_screen (record, keep)"),
+    0x497dd0: ("64a1000000006aff", "comp_screens_handle_schedule_tab_click (widget)"),
+    0x48d500: ("6aff684d60950064", "Comp::build_match_date_list (int *count), thiscall"),
     0x55F7C0: ("81ec000200005355", "the reset of a screen manager before a build (thiscall, 1)"),
     0x55F300: ("51558be957b95044", "the screen draw of a screen manager (thiscall, -1, -1, -1, -1)"),
     # Slice 28 (season_nl.c): the UEFA Nations League, an object of the class euro_champ_qual.
@@ -201,6 +203,8 @@ CALLBACKS = {
     0x5A8F60: ("c390909090909090", "the empty function (compared with vtable +0x28, wrapped in season_uefa_cup.c)"),
     0x686940: ("8a4424083c057519", "League +0x44, base (compared with vtable +0x44, wrapped in season_playoffs.c)"),
     # Issue 150 (season_ned_playoff.c): the news of a club that goes up or down.
+    0x5F6720: ("6aff687cad950064", "HolFirst::create_play_off_groups (), thiscall: a play-off made again (F160)"),
+    0x685D30: ("81ec100200005657", "League::add_result (match, stats), thiscall: a play-off result counted later (F160)"),
     0x869480: ("6aff68962b960064", "news: a club wins promotion, thiscall (club, record, code)"),
     0x86A1C0: ("6aff68062c960064", "news: a club goes down, thiscall (club, record)"),
     # Gap row 11 (season_playoffs.c): ScoFirst's own play-off slots, wrapped for the cross play-off.

@@ -1,5 +1,6 @@
 /* League sizes, promotion and relegation in existing divisions (season_sizes.h). */
 #include "win.h"
+#include "season_english.h"
 #include "season_bel_third.h"
 #include "../rt_host.h"
 #include "season.h"
@@ -494,6 +495,7 @@ static int earlier_of(const char *file)
     return kor ? kor : season_sizes_bra_earlier(file);
 }
 
+static int listing;         /* in Comp::build_match_date_list 0x48d500: a question, no set-up (season_sizes_listing) */
 static int probe_made;      /* 1 when the probe's wrap gave the dates after the table's rounds */
 
 /* The template builder of the Argentine Primera (season_sizes_arg.c): the plan of season_template_plan_from, built as
@@ -502,7 +504,7 @@ uint32_t season_sizes_build_template(uint32_t self, const char *file, uint32_t o
 {
     int base = (int16_t)rd16(g_mem, self + COMP_YEAR), n = league_count(self, file, NULL, NULL);
     if (have < 1 || have > SEASON_TEMPLATE_MAX || rounds < 1 || rounds > SEASON_TEMPLATE_MAX || !readable(old) ||
-        !readable(old + (uint32_t)have * DATE_SIZE))
+        !readable(old + (uint32_t)have * DATE_SIZE - 1))
         return 0;
     int days[SEASON_TEMPLATE_MAX];
     for (int i = 0; i < have; i++) {
@@ -555,13 +557,13 @@ uint32_t season_sizes_build_template(uint32_t self, const char *file, uint32_t o
     return tmpl;
 }
 
-void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
+static void schedule(uint32_t self, int stage, uint32_t count_at)
 {
     if (!sizes_on() || !readable(self)) return;
     /* A class of halves makes the dates of each half itself (the Argentine Primera, slice 15). */
     const SeasonGrown *gh = grown_of(season_change_file(self));
     if (gh && gh->mode == SEASON_TEMPLATE_HALVES) {
-        if (stage == -1) size_step_run(self);
+        if (stage == -1 && !listing) size_step_run(self);
         if (!rt_unwinding) season_arg_schedule(self, stage, count_at);
         return;
     }
@@ -571,16 +573,16 @@ void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
         return;
     }
     /* 0.7.3 slice 7: the A-League's clubs of the new edition, before the dates count them. */
-    if (!probe_meetings) season_closed_rules(self);
+    if (!probe_meetings && !listing) season_closed_rules(self);
     if (rt_unwinding) return;
-    size_step_run(self);
+    if (!listing) size_step_run(self);
     const char *file = season_change_file(self);
     const SeasonGrown *g = grown_of(file);
     if (!g) return;
     int probe = probe_meetings;
     if (!probe) {
         keep(self, 0);
-        season_split_new_edition(self);
+        if (!listing) season_split_new_edition(self);
     }
     int class_meetings = (int16_t)rd16(g_mem, self + COMP_MEETINGS);
     int meetings = probe ? probe : grown_meetings(self, file);
@@ -591,7 +593,7 @@ void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
     int have = readable(count_at) ? (int16_t)rd16(g_mem, count_at) : 0;
     int n = league_count(self, file, NULL, NULL);
     if (n < MIN_CLUBS || !readable(old) || have < 1 || have > SEASON_TEMPLATE_MAX ||
-        !readable(old + (uint32_t)have * DATE_SIZE))
+        !readable(old + (uint32_t)have * DATE_SIZE - 1))
         return;
     /* A class that sets its meetings by its count in create_table (IreFirst, slice 13): a row with no meetings value
      * takes the class's meetings for this count, not the value set_up_rules wrote for another count. */
@@ -747,6 +749,26 @@ void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
         log_days(base, new_days, added, total);
         fprintf(stderr, "\n");
     }
+}
+
+/* F169: Comp::build_match_date_list 0x48d500 (the Schedule tab, the scout duty) only asks for the dates. Before, its
+ * question set the league up again as at the start of an edition: the meetings +0x3c went back to the row's, which
+ * is the state before the split (season_split.c), so the next day made the matches after the split a second time. */
+void season_sizes_listing(int on) { listing = on; }
+
+void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
+{
+    if (!listing || !readable(self)) {
+        schedule(self, stage, count_at);
+        return;
+    }
+    uint16_t meetings = rd16(g_mem, self + COMP_MEETINGS), matches = rd16(g_mem, self + COMP_MATCHES);
+    int was_kept = kept_at(self);
+    schedule(self, stage, count_at);
+    if (rt_unwinding) return;
+    wr16(g_mem, self + COMP_MEETINGS, meetings);
+    wr16(g_mem, self + COMP_MATCHES, matches);
+    keep(self, was_kept);
 }
 
 uint32_t season_sizes_split_dates(uint32_t obj, int meetings, int *count, uint32_t *code)
@@ -1537,7 +1559,7 @@ static int lost_licence(const char *file, int edition, uint32_t club)
 {
     for (size_t i = 0; i < sizeof licence_lost / sizeof licence_lost[0]; i++)
         if (file && !strcmp(file, licence_lost[i].file) && edition == licence_lost[i].edition &&
-            !strncmp(win_str(club + CLUB_NAME), licence_lost[i].club, 52))
+            !strncmp(season_english(club + CLUB_NAME), licence_lost[i].club, 52))
             return 1;
     return 0;
 }
@@ -1656,8 +1678,8 @@ int season_sizes_is_human(uint32_t club) { return is_human(club); }
 
 static int up_ok(uint32_t club, uint32_t rec)
 {
-    if (season_clubs_reserve_name(win_str(club + CLUB_NAME))) return 0;
-    if (!strcmp(win_str(rec + CLUB_NAME), KOR_LEAGUE_RECORD) && !season_places_kor_club(win_str(club + CLUB_NAME))) return 0;
+    if (season_clubs_reserve_name(season_english(club + CLUB_NAME))) return 0;
+    if (!strcmp(season_english(rec + CLUB_NAME), KOR_LEAGUE_RECORD) && !season_places_kor_club(season_english(club + CLUB_NAME))) return 0;
     if (season_second_barred(club, rec) || season_fin_barred(club, rec) || season_bel_barred(club, rec)) return 0;
     if (!season_bel_third_takes(club, rec)) return 0;           /* 0.7.4 slice 13b: Fourth Division clubs only */
     return !season_esp_barred(club, rec, current_division);
@@ -1708,7 +1730,7 @@ static int pool_division(uint32_t c, uint32_t now)
     return season_clubs_in_spare(c) || season_arg_third(now) || season_sizes_in_nation_lower(now) ||
            season_sizes_gre_lower(now) || season_sizes_rus_zone(now) || season_bel_third_pool(now) ||
            /* X20: Sangmoo (Gwangju Sangmu from 2003) is in the Korean Amateur League of the base data */
-           (!strcmp(win_str(now + CLUB_NAME), KOR_AMATEUR_RECORD) && season_places_kor_club(win_str(c + CLUB_NAME)));
+           (!strcmp(season_english(now + CLUB_NAME), KOR_AMATEUR_RECORD) && season_places_kor_club(season_english(c + CLUB_NAME)));
 }
 
 /* The clubs with no division (or in a spare division) of the nation of record rec that the step may take into it:
@@ -1839,8 +1861,8 @@ static void lone_send(uint32_t self, const char *file, int i, int down, uint32_t
         if (nlone_down < STEP_MAX_ROWS) lone_down[nlone_down++] = c;
         if (logging())
             fprintf(stderr, "recomp: league sizes: %s (%.50s) %d: %.50s goes down to %s%.50s\n", file,
-                    record_name(self), step_seen[i].year, win_str(c + CLUB_NAME), to ? "the " : "no division",
-                    to ? win_str(to + 4) : "");
+                    record_name(self), step_seen[i].year, season_english(c + CLUB_NAME), to ? "the " : "no division",
+                    to ? season_english(to + 4) : "");
     }
     /* Each club that stays is paired with a club above the places that went in its place, in order. */
     int repl[STEP_MAX_ROWS], nrepl = 0;
@@ -1850,8 +1872,8 @@ static void lone_send(uint32_t self, const char *file, int i, int down, uint32_t
         uint32_t c = club[kept[j]], went = j < nrepl ? club[repl[j]] : 0;
         if (logging())
             fprintf(stderr, "recomp: league sizes: %s (%.50s) %d: %.50s stays, its manager is a player: %.50s goes "
-                    "down in its place\n", file, record_name(self), step_seen[i].year, win_str(c + CLUB_NAME),
-                    went ? win_str(went + CLUB_NAME) : "no club");
+                    "down in its place\n", file, record_name(self), step_seen[i].year, season_english(c + CLUB_NAME),
+                    went ? season_english(went + CLUB_NAME) : "no club");
         lone_stay_note(self, c, went);
     }
 }
@@ -1915,7 +1937,7 @@ static int step_up_ok(const StepDivision *div, int ndiv, StepClub *club, int ncl
         if (at[k] == tie_loser && club[k].div == tie_div) {
             club[k].up_ok = 0;
             if (logging())
-                fprintf(stderr, "recomp: league sizes: %.50s lost the tie and stays in %s\n", win_str(at[k] + CLUB_NAME),
+                fprintf(stderr, "recomp: league sizes: %.50s lost the tie and stays in %s\n", season_english(at[k] + CLUB_NAME),
                         season_change_file(step_seen[tie_div].obj));
         }
         if (rt_unwinding) return 0;
@@ -2143,8 +2165,8 @@ static void size_step_run(uint32_t trigger)
             call_this(F_RELEGATION_CLAUSES, rd32(g_mem, CONTRACTS), 2, a);
         }
         if (logging())
-            fprintf(stderr, "recomp: league sizes: step: %.50s from %.50s to %.50s\n", win_str(c + CLUB_NAME),
-                    old ? win_str(old + 4) : "no division", to ? win_str(to + 4) : "no division");
+            fprintf(stderr, "recomp: league sizes: step: %.50s from %.50s to %.50s\n", season_english(c + CLUB_NAME),
+                    old ? season_english(old + 4) : "no division", to ? season_english(to + 4) : "no division");
     }
     for (int d = 0; d < ndiv && !rt_unwinding; d++) {
         if (div[d].want < 0) continue;

@@ -331,9 +331,50 @@ static uint32_t carve(uint32_t *room)
     return a;
 }
 
+/* RECOMP_BLOCK_ENDS=1 (a test switch): each block of the heap has 256 bytes more, all of them 1, behind the size that was
+ * asked for. A write past the end of a block that changes one of them is told when the block is freed and at the test
+ * save (rt_heap_ends_check), whatever block the game would have there: the tie of F179 lost its club only in the careers where it
+ * lay behind the object. A read past the end, and a write of a 1, are not seen. The blocks get other addresses. */
+#define ENDS 256u
+static uint32_t ends_told, ends_blocks;
+
+static uint32_t ends(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *v = getenv("RECOMP_BLOCK_ENDS");
+        on = v && !strcmp(v, "1");
+    }
+    return on ? ENDS : 0;
+}
+
+static void ends_set(uint32_t a, uint32_t size) { memset(g_mem + a + size, 1, ENDS); }
+
+static void ends_check(uint32_t a)
+{
+    uint32_t size = h_size(a);
+    ends_blocks++;
+    for (uint32_t i = 0; i < ENDS; i++)
+        if (g_mem[a + size + i] != 1) {
+            if (ends_told++ < 50)
+                fprintf(stderr, "recomp: block ends: a block of %#x bytes (its first word %#x) was written past its end, at "
+                        "+%#x: %#x\n", size, rd32(g_mem, a), size + i, g_mem[a + size + i]);
+            return;
+        }
+}
+
+/* Every block in use, from the first to the top (before a join at the end of the arena). */
+void rt_heap_ends_check(void)
+{
+    if (!ends() || rt_heap_bump || joined) return;
+    for (uint32_t a = RT_HEAP_BASE + HDR; a < heap_top; a += h_room(a) + HDR)
+        if (h_state(a) == MAGIC_USED) ends_check(a);
+    fprintf(stderr, "recomp: block ends: %u blocks looked at, %u written past the end\n", ends_blocks, ends_told);
+}
+
 static uint32_t list_alloc(uint32_t size, uint32_t want)
 {
-    uint32_t room = ((want ? want : 1) + 15) & ~15u;
+    uint32_t room = ((want ? want : 1) + ends() + 15) & ~15u;
     uint32_t a;
     if (room <= SMALL_MAX) {
         uint32_t c = room / 16;
@@ -376,6 +417,7 @@ static uint32_t list_alloc(uint32_t size, uint32_t want)
         rt_fatal("heap full");
     }
     h_set(a, size, room, MAGIC_USED);
+    if (ends()) ends_set(a, size);
     return a;
 }
 
@@ -435,6 +477,7 @@ static void list_free(uint32_t a)
         rt_fatal("free of %#x, which is not a heap block (from %#x)", a, rd32(g_mem, cpu.esp));
     }
     uint32_t room = h_room(a);
+    if (ends()) ends_check(a);
     if (room == 64) freed_note(a);
     if (room <= SMALL_MAX) {
         h_set(a, 0, room, MAGIC_FREE);
@@ -595,8 +638,10 @@ uint32_t rt_realloc(uint32_t addr, uint32_t size, int in_place_only)
         rt_free(addr);
         return n;
     }
-    if (rt_heap_bump ? size <= old : size <= h_room(addr)) {
+    uint32_t behind = rt_heap_bump || in_zone(addr) ? 0 : ends();
+    if (rt_heap_bump ? size <= old : size + behind <= h_room(addr)) {
         rt_set_block_size(addr, size);
+        if (behind) ends_set(addr, size);
         return addr;
     }
     if (in_place_only) return 0;

@@ -20,9 +20,11 @@
  * 0.6.2 Q28), so the last row's venue is not kept to 2300.
  * The base game and RECOMP_SEASON_CODE=off get the original's round (season_uefa_row gives NULL). */
 #include "win.h"
+#include "season_english.h"
 #include "season_nl.h"                     /* slice 28: the Finalissima */
 #include "season.h"
 #include "season_uefa.h"
+#include "season_change.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -59,7 +61,7 @@ static int find_stadium(const char *name, size_t n)
     while (n && name[n - 1] == ' ') n--;
     for (int32_t i = 0; n && readable(table) && i < count && i < 100000; i++) {
         char rec[52];
-        snprintf(rec, sizeof rec, "%.51s", win_str(table + STADIUM_SIZE * (uint32_t)i + 4));
+        snprintf(rec, sizeof rec, "%.51s", season_english(table + STADIUM_SIZE * (uint32_t)i + 4));
         if (strlen(rec) == n && same_name(name, rec, n)) return i;
     }
     return -1;
@@ -87,7 +89,7 @@ static int national_stadium_of_city(const char *city, char *nation_name, size_t 
     if (!readable(ct) || !readable(nt)) return -1;
     for (int32_t i = 0; i < cities && i < 100000; i++) {
         char rec[32];
-        snprintf(rec, sizeof rec, "%.27s", win_str(ct + CITY_SIZE * (uint32_t)i + 4));
+        snprintf(rec, sizeof rec, "%.27s", season_english(ct + CITY_SIZE * (uint32_t)i + 4));
         if (strlen(rec) != strlen(city) || !same_name(city, rec, strlen(city))) continue;
         int32_t nation = record_index(rd32(g_mem, ct + CITY_SIZE * (uint32_t)i + 0x1f), nt, NATION_SIZE, nations);
         if (nation < 0) continue;
@@ -172,4 +174,74 @@ RT_WRAP(0057a3c0, super_cup_round_table)
     rt_callback(F_MATCH_DATE, 9, m);
     if (rt_unwinding) return;
     cpu = saved;
+}
+
+/* ---- A Super Cup tie that lost its home club (F179) ----
+ *
+ * With France's leagues, the rules of Ligue 1 ran on two small placeholders and cleared a byte of 1 in the block behind
+ * one of them (season_playoffs.c tie_rules, the class names of make_comp_classes.py). In some careers that block was the
+ * tie of this cup, whose first byte is the home club's place in the cup's list: "1 v 0" became "0 v 0", and the day of
+ * the match stops at "Cup..cpp 1187" (Cup::find_tie 0x519c90 finds no tie with the match's home club, 0x51a39b). The save
+ * keeps the damage, so a load puts it right, and only when all the rest is whole and says the same: a cup of one round
+ * with one tie and two clubs, the tie made as "0 v 0" with no match played, and one match of the cup still to come,
+ * whose home club is the second of the list and whose away club is the first. Anything else stays as it is. */
+#define CUP_ROUND_COUNT 0x3cu       /* s16; the rounds at +0xa3 (0x68 bytes, the ties of a round s16 +0x1a, legs +0x21) */
+#define CUP_CLUB_COUNT 0x3eu        /* s16; the list at +0xa7 (6 bytes a club, the club at +0) */
+#define TIE_PLAYED 0x32u            /* the legs with a result, +0x33 those of a replay (0x51a3ce..0x51a3e5) */
+#define TIE_DRAWN 0x34u             /* 3: drawn and its matches made (0x51cc79) */
+#define FIXTURES 0xae2a58u          /* the fixture store: year blocks, as season_split.c matches_to_come */
+#define FIXTURE_TYPES 0xb64738u     /* s8 */
+#define TODAY 0xae2c90u             /* s16 the day of the year, s16 the year */
+
+/* The one match of record rec that is still to come and has no result, or 0 (none, or more than one). */
+static uint32_t match_to_come(uint32_t rec)
+{
+    uint32_t first = rd32(g_mem, FIXTURES), block = first, found = 0;
+    int today = (int16_t)rd16(g_mem, TODAY), this_year = (int16_t)rd16(g_mem, TODAY + 2u), types = (int8_t)g_mem[FIXTURE_TYPES];
+    for (int b = 0; b < 8 && readable(block); b++) {
+        int year = (int16_t)rd16(g_mem, block + 0x1130u);
+        for (int i = year < this_year ? 366 * 3 : year == this_year ? 3 * today : 0; i < 366 * 3; i++) {
+            uint32_t lists = rd32(g_mem, block + 4u * (uint32_t)i);
+            for (int t = 0; readable(lists) && t < types; t++) {
+                uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2u) : 0;
+                for (int k = 0; readable(node) && k < 5000; node = rd32(g_mem, node + 6u), k++) {
+                    uint32_t f = rd32(g_mem, node);
+                    if (!readable(f) || rd32(g_mem, f + 0x14u) != rec || (int8_t)g_mem[f + 0x43u] != -1) continue;
+                    if (found) return 0;
+                    found = f;
+                }
+            }
+        }
+        block = rd32(g_mem, block + 0x112cu);
+        if (block == first) break;
+    }
+    return found;
+}
+
+static void put_right(uint32_t cup)
+{
+    uint32_t rounds = rd32(g_mem, cup + 0xa3u), list = rd32(g_mem, cup + 0xa7u), ties = rd32(g_mem, cup + 0xadu);
+    if ((int16_t)rd16(g_mem, cup + CUP_ROUND_COUNT) != 1 || (int16_t)rd16(g_mem, cup + CUP_CLUB_COUNT) != 2 ||
+        !readable(rounds) || !readable(list) || !readable(ties) || (int16_t)rd16(g_mem, rounds + 0x1au) != 1 ||
+        g_mem[rounds + 0x21u] != 1)
+        return;
+    uint32_t tie = rd32(g_mem, ties), a = rd32(g_mem, list), b = rd32(g_mem, list + 6u);
+    if (!readable(tie) || rd32(g_mem, tie) != 0 || g_mem[tie + TIE_DRAWN] != 3 || g_mem[tie + TIE_PLAYED] ||
+        g_mem[tie + TIE_PLAYED + 1u] || !readable(a) || !readable(b) || a == b)
+        return;
+    uint32_t f = match_to_come(rd32(g_mem, cup + 4u));
+    if (!f || (int16_t)rd16(g_mem, f + 0x34u) != 0 || rd32(g_mem, f + 0x1cu) != b || rd32(g_mem, f + 0x20u) != a ||
+        rd32(g_mem, f + 0xcu) != rd32(g_mem, b) || rd32(g_mem, f + 0x10u) != rd32(g_mem, a))
+        return;
+    wr16(g_mem, tie, 1);
+    fprintf(stderr, "recomp: uefa: Super Cup %d: its tie had the same club twice, put right from its match (F179)\n",
+            (int16_t)rd16(g_mem, cup + 0x40u));
+}
+
+void season_uefa_super_cup_loaded(void)
+{
+    uint32_t all[1024];
+    int n = season_change_comps(all, 1024);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(season_change_file(all[i]), "eur_super_cup")) put_right(all[i]);
 }

@@ -6,8 +6,9 @@ Usage:
         [--reuse] [--timeout <seconds>] [--seed <n>]
     python3 tests/seasons/ned_playoff_run.py --list
 
-Each run starts a new game with the Netherlands, changing rules on, plays on holiday with no match engine and saves
+Each run starts a new game with the Netherlands, changing rules on (off in the runs f<year>), plays on holiday with no match engine and saves
 after 365 days, in July of the next year (soak_run.py). The checks of each run:
+    dropped  no match result of a stage is dropped (F160);
     box      no message box of the game, and the program saves and ends with code 0;
     drawn    the brackets of the season, each with its clubs;
     ties     each tie of the log is the tie of the plan (list places of the drawn line, winners of the round before),
@@ -16,10 +17,11 @@ after 365 days, in July of the next year (soak_run.py). The checks of each run:
              the Eerste Divisie when a lower club won; the Eredivisie keeps 18 clubs; the clubs that change division
              are the direct places of the season and the lower clubs that won a bracket, as many up as down
              (2003/04: the direct place and at most the two group places);
+    again    a play-off in order is never made again or counted later; the runs of STUCK show the careers that need it;
     entrants no Jong side plays the knockout;
     none     2003/04 plays the groups and 2019/20 no play-off: no knockout line;
-    load     the run r2012 saves after the first draw of the play-off, a new program loads the save and plays the
-             later rounds.
+    load     the runs r2005 and r2012 save after the first draw of the play-off, a new program loads the save and plays
+             the later rounds.
 --seed <n> plays another game (a folder per seed), so that both an Eredivisie club and a lower club win a bracket.
 A run takes 5 to 60 minutes. --reuse checks the folders in --keep again.
 """
@@ -54,6 +56,9 @@ PLACES = {id(TEN): [[7, 4, -1, 3, 0], [6, 5, -1, 2, 1]], id(SEVEN): [[5, 0, 4, 1
 RUNS = {
     "n2003": (2003, "2003/04: the groups of four stay", None, 0, 0, 0),
     "n2005": (2005, "2005/06: the first knockout, with six periods", TEN, 2, 5, 2),
+    "n2008": (2008, "2008/09: the last season with six periods", TEN, 2, 5, 2),
+    "f2005": (2005, "2005/06 with changing rules off: six periods, the groups of four stay", None, 0, 0, 0),
+    "f2008": (2008, "2008/09 with changing rules off: six periods, the groups of four stay", None, 0, 0, 0),
     "n2012": (2012, "2012/13: two brackets of five", TEN, 2, 5, 2),
     "n2018": (2018, "2018/19: the last season of two brackets", TEN, 2, 5, 2),
     "n2019": (2019, "2019/20: abandoned, no play-off", None, 0, 0, 0),
@@ -61,10 +66,23 @@ RUNS = {
     "n2022": (2022, "2022/23: seven clubs, two legs", SEVEN, 1, 7, 2),
     "n2025": (2025, "2025/26: four rounds, the Eredivisie 16th in the final", LADDER, 1, 7, 2),
     "n2026": (2026, "2026/27: seven clubs, two legs", SEVEN, 1, 7, 2),
+    "r2005": (2005, "2005/06: a save during the play-off after six periods, loaded and played on", TEN, 2, 5, 2),
     "r2012": (2012, "2012/13: a save during the play-off, loaded and played on", TEN, 2, 5, 2),
 }
+# The careers that builds of 10 to 24 December 2026 left (F160): run: (start year, rules, what it shows, the days with the
+# results dropped, the days after the load, the editions of both leagues at the ends of the seasons after the load). With
+# changing rules on both brackets are made again; with them off the 12 results of each group are counted.
+STUCK = {
+    "s2005": (2005, "on", "2005/06 dropped, loaded in July: both brackets again, 2006/07 starts late", 365, 760,
+              {2006: 2006, 2007: 2007}),
+    "sm2005": (2005, "on", "saved between the legs of the first ties, the first legs dropped", 309, 450, {2006: 2006}),
+    "sf2005": (2005, "off", "changing rules off, loaded in November: the results of the groups count", 490, 640,
+               {2006: 2006, 2007: 2007}),
+    "sl2005": (2005, "on", "loaded two seasons late, in August 2007: the leagues go on in 2008/09", 765, 700, {2008: 2008}),
+}
 # run: the game days before the save, after the first draw of the play-off and before the later draws.
-SAVE_IN_PLAYOFF = {"r2012": 306}
+SAVE_IN_PLAYOFF = {"r2005": 306, "r2012": 306}
+RULES_OFF = {"f2005", "f2008"}
 
 
 def direct_places(year):
@@ -126,6 +144,9 @@ def check(name, work, loaded=None):
         box = soak_run.first_box(log)
         if box:
             failed.append(f"message box: {box}")
+        with open(log, encoding="latin-1") as f:
+            failed += [f"dropped: {x.strip()}" for x in f if "are dropped, with no result" in x][:1]
+        failed += [f"a play-off in order was changed: {x}" for x in lines_of(log) if x[0] in ("again", "counted", "rejoin")]
     report = os.path.join(work, "report.tsv")
     if not os.path.isfile(report):
         return failed + ["no report"]
@@ -187,10 +208,53 @@ def check(name, work, loaded=None):
     went_up = [c["name"] for c in dutch if c["division"] == lower_id and division.get(c["club"]) == upper_id]
     went_down = [c["name"] for c in dutch if c["division"] == upper_id and division.get(c["club"]) == lower_id]
     want = direct_places(year) + sum(x[4] == "goes up" for x in winners)
-    most = want + 2 if year <= 2004 else want
+    most = want + 2 if year <= 2004 or name in RULES_OFF else want
     print(f"  {year}: up {went_up}, down {went_down}, want {want} to {most} each")
     if len(went_up) != len(went_down) or not want <= len(went_up) <= most:
         failed.append(f"moves: {len(went_up)} up and {len(went_down)} down, want {want} to {most} each")
+    return failed
+
+
+def play_stuck(name, program, game, keep, timeout, seed):
+    """The faults of a run of STUCK: a career with the results dropped, then loaded without the test switch."""
+    year, rules, _what, before, after, editions = STUCK[name]
+    work = os.path.join(keep, name)
+    o = {"program": program, "game": game, "start": year, "last": year + 1, "seed": seed, "nations": NATIONS,
+         "database": rrc.season_database(year), "rules": rules, "extra": [], "timeout": timeout}
+    if before > 400:
+        o["last"] = year + 3
+    os.environ["RECOMP_TEST_NED_DROP"] = "1"
+    try:
+        soak_run.wait_for_room()
+        code, secs, _box = soak_run.new_game_leg(o, work, before)
+    finally:
+        del os.environ["RECOMP_TEST_NED_DROP"]
+    if code:
+        return [f"the career with the results dropped: exit {code}"]
+    log = open(os.path.join(work, "stderr.txt"), encoding="latin-1").read()
+    if "are dropped, with no result" not in log:
+        return ["no result was dropped: the test switch does nothing"]
+    loaded = work + "-loaded"
+    o["last"] = max(editions)
+    code, more, _box = soak_run.load_leg(o, loaded, os.path.join(work, "user", "samesave.sav"), after)
+    print(f"{name}: code {code}, {(secs + more) / 60:.0f} minutes")
+    failed = [f"exit {code}"] if code else []
+    path = os.path.join(loaded, "stderr.txt")
+    box = soak_run.first_box(path)
+    if box:
+        failed.append(f"message box: {box}")
+    if name == "sm2005" and "a second leg with no result of its first leg" not in open(path, encoding="latin-1").read():
+        failed.append("no second leg without its first: the save is not between the legs")
+    healed = [x for x in lines_of(path) if x[0] in ("again", "counted")]
+    want = "again" if rules == "on" else "counted"
+    if [x[0] for x in healed] != [want, want] or (rules == "off" and any(": 12 results" not in x[2] for x in healed)):
+        failed.append(f"lines of the two stages: {healed}, want '{want}' for each")
+    _seasons, comps = rrc.read_report(os.path.join(loaded, "report.tsv"))
+    for file in ("hol_prm", "hol_first"):
+        for season, want in editions.items():
+            got = [c["year"] for c in comps if (c["file"], c["season"], c["phase"]) == (file, season, "end")]
+            if got != [want]:
+                failed.append(f"{file} at the end of {season}: edition {got}, want {want}")
     return failed
 
 
@@ -198,18 +262,25 @@ def main(argv):
     if "--list" in argv:
         for name, row in RUNS.items():
             print(f"{name}\t{row[0]}\t{row[1]}")
+        for name, row in STUCK.items():
+            print(f"{name}\t{row[0]}\t{row[2]}")
         return 0
     if len(argv) < 3:
         print(__doc__)
         return 2
     program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
     only = soak_run.arg(argv, "--only")
-    names = only.split(",") if only else list(RUNS)
+    names = only.split(",") if only else list(RUNS) + list(STUCK)
     keep = os.path.abspath(soak_run.arg(argv, "--keep")) if "--keep" in argv else tempfile.mkdtemp(prefix="nedpo-")
     timeout = int(soak_run.arg(argv, "--timeout", 7200))
     seed = int(soak_run.arg(argv, "--seed", 1))
     bad = 0
     for name in names:
+        if name in STUCK:
+            failed = play_stuck(name, program, game, keep, timeout, seed)
+            print("\n  ".join([f"{name}: {'FAIL' if failed else 'ok'}"] + failed))
+            bad += bool(failed)
+            continue
         year = RUNS[name][0]
         database = None if year in rrc.BASE_DATA_YEARS else rrc.season_database(year)
         work = os.path.join(keep, name if seed == 1 else f"{name}-s{seed}")
@@ -218,7 +289,7 @@ def main(argv):
         if "--reuse" not in argv:
             soak_run.wait_for_room()
             o = {"program": program, "game": game, "start": year, "last": year + 1, "seed": seed, "nations": NATIONS,
-                 "database": database, "rules": "on", "extra": [], "timeout": timeout}
+                 "database": database, "rules": "off" if name in RULES_OFF else "on", "extra": [], "timeout": timeout}
             code, secs, _box = soak_run.new_game_leg(o, work, days or 365)
             print(f"{name}: code {code}, {secs / 60:.0f} minutes")
             if code == 0 and days:

@@ -84,6 +84,7 @@
  * (more than three: the path after the call); RECOMP_TEST_RUS_SECOND_NO_MARK=1 gives no mark before 0x684cd0, as a save made after the table was complete,
  * so that the season change hands the places on. */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_names.h"
 #include "season_second_teams.h"
@@ -144,7 +145,7 @@ static int russian(uint32_t club) { return st_readable(club) && st_nation_is(clu
 /* The first NAME_ROOM bytes of a club's name, ended. */
 static void name_of(uint32_t club, char *out)
 {
-    const char *s = win_str(club + ST_CLUB_NAME);
+    const char *s = season_english(club + ST_CLUB_NAME);
     size_t n = 0;
     while (n < NAME_ROOM && s[n]) out[n] = s[n], n++;
     out[n] = 0;
@@ -407,7 +408,7 @@ static int stay_up(uint32_t league, int k, uint32_t skip)
         if (g_mem[row + ST_ROW_STATUS] != ST_DOWN || club == skip || barred_up(club)) continue;
         g_mem[row + ST_ROW_STATUS] = ST_NONE;
         done++;
-        if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s stays up in the Premier League\n", win_str(club + ST_CLUB_NAME));
+        if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s stays up in the Premier League\n", season_english(club + ST_CLUB_NAME));
     }
     return done;
 }
@@ -427,7 +428,7 @@ static void test_parent_down(uint32_t prm)
             if (!stay_up(prm, 1, parent)) return;
             g_mem[row + ST_ROW_STATUS] = ST_DOWN;
             fprintf(stderr, "recomp: " TAG ": test: %.51s goes down from the Premier League (its second team %.51s)\n",
-                    win_str(parent + ST_CLUB_NAME), win_str(rd32(g_mem, first + (uint32_t)i * ST_ROW_SIZE) + ST_CLUB_NAME));
+                    season_english(parent + ST_CLUB_NAME), season_english(rd32(g_mem, first + (uint32_t)i * ST_ROW_SIZE) + ST_CLUB_NAME));
             return;
         }
     }
@@ -449,17 +450,17 @@ static void before_chain(uint32_t league)
         if (!barred_up(club)) continue;
         if (g_mem[row + ST_ROW_STATUS] == ST_DOWN) {
             if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s goes down from the Premier League by its place\n",
-                                  win_str(club + ST_CLUB_NAME));
+                                  season_english(club + ST_CLUB_NAME));
             continue;
         }
         if (!stay_up(league, 1, 0)) {
             if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s stays in the Premier League one more season (no "
-                                  "place goes down for it)\n", win_str(club + ST_CLUB_NAME));
+                                  "place goes down for it)\n", season_english(club + ST_CLUB_NAME));
             continue;
         }
         g_mem[row + ST_ROW_STATUS] = ST_DOWN;
         if (log_on()) fprintf(stderr, "recomp: " TAG ": %.51s goes down from the Premier League\n",
-                              win_str(club + ST_CLUB_NAME));
+                              season_english(club + ST_CLUB_NAME));
     }
 }
 
@@ -535,7 +536,7 @@ RT_WRAP(007ebe20, rus_second_exchange)
         uint32_t club = table + (uint32_t)i * ST_CLUB_SIZE;
         if (ndown == MAX_DOWN) {
             if (log) fprintf(stderr, "recomp: " TAG ": %.51s stays in the First Division one more season (more than %d "
-                             "second teams)\n", win_str(club + ST_CLUB_NAME), MAX_DOWN);
+                             "second teams)\n", season_english(club + ST_CLUB_NAME), MAX_DOWN);
             continue;
         }
         down[ndown++] = club;
@@ -568,7 +569,7 @@ RT_WRAP(007ebe20, rus_second_exchange)
         wr32(g_mem, row, club);
         nrows++;
         if (log) fprintf(stderr, "recomp: " TAG ": %.51s takes row %d of the First Division for the zone exchange in "
-                         "place of %.51s\n", win_str(club + ST_CLUB_NAME), slot + 1, win_str(displaced + ST_CLUB_NAME));
+                         "place of %.51s\n", season_english(club + ST_CLUB_NAME), slot + 1, season_english(displaced + ST_CLUB_NAME));
     }
     o_007ebe20();
     /* The rows back as they were (neither move of 0x7ebe20 writes the table): the team to its own row, the displaced
@@ -583,8 +584,8 @@ RT_WRAP(007ebe20, rus_second_exchange)
         if (log) {
             uint32_t parent = season_rus_parent(club), pd = rd32(g_mem, parent + ST_CLUB_DIVISION);
             fprintf(stderr, "recomp: " TAG ": %.51s stays in %.51s (its club %.51s plays in %.51s)\n",
-                    win_str(club + ST_CLUB_NAME), win_str(div_of[k] + 4), win_str(parent + ST_CLUB_NAME),
-                    st_readable(pd) ? win_str(pd + 4) : "no division");
+                    season_english(club + ST_CLUB_NAME), season_english(div_of[k] + 4), season_english(parent + ST_CLUB_NAME),
+                    st_readable(pd) ? season_english(pd + 4) : "no division");
         }
     }
     if (!rt_unwinding) {
@@ -606,17 +607,17 @@ RT_WRAP(007ebe20, rus_second_exchange)
             uint32_t b[3] = {table + (uint32_t)best * ST_CLUB_SIZE, first, 1};
             st_call_this(F_MOVE_UP, self, 3, b);
             if (log) fprintf(stderr, "recomp: " TAG ": %.51s goes up to the First Division in place of %.51s\n",
-                             win_str(b[0] + ST_CLUB_NAME), win_str(extra[k] + ST_CLUB_NAME));
+                             season_english(b[0] + ST_CLUB_NAME), season_english(extra[k] + ST_CLUB_NAME));
         }
         for (int k = 0; log && k < ndown; k++)
-            fprintf(stderr, "recomp: " TAG ": %.51s %s\n", win_str(down[k] + ST_CLUB_NAME),
+            fprintf(stderr, "recomp: " TAG ": %.51s %s\n", season_english(down[k] + ST_CLUB_NAME),
                     rd32(g_mem, down[k] + ST_CLUB_DIVISION) == first ?
                     "stays in the First Division (a barred second team)" : "went down from the First Division");
         for (int i = 0; log && i < count; i++) {
             uint32_t club = table + (uint32_t)i * ST_CLUB_SIZE;
             if (was[i] == 1 || rd32(g_mem, club + ST_CLUB_DIVISION) != first) continue;
             uint32_t parent = season_rus_parent(club);
-            fprintf(stderr, "recomp: " TAG ": %.51s goes up to the First Division%s\n", win_str(club + ST_CLUB_NAME),
+            fprintf(stderr, "recomp: " TAG ": %.51s goes up to the First Division%s\n", season_english(club + ST_CLUB_NAME),
                     !parent ? "" : barred_first(club) ? " (a barred second team)" : " (a second team)");
         }
         if (log && !on)
@@ -624,7 +625,7 @@ RT_WRAP(007ebe20, rus_second_exchange)
                 uint32_t club = table + (uint32_t)i * ST_CLUB_SIZE;
                 if (rd32(g_mem, club + ST_CLUB_DIVISION) == first && barred_first(club))
                     fprintf(stderr, "recomp: " TAG ": %.51s stays in the First Division (a barred second team)\n",
-                            win_str(club + ST_CLUB_NAME));
+                            season_english(club + ST_CLUB_NAME));
             }
         census("after");
         if (old_left > 0) old_left--;

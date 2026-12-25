@@ -30,9 +30,15 @@
  * RECOMP_SCREEN_SWEEP=no-rounds does the same, and each group's own count of rounds (+0xa9) is 0 while its table is
  * built: a group that its class does not know then has no rounds at all (stage_schedule.c).
  *
+ * RECOMP_SCREEN_SWEEP=schedules opens the Schedule tab (view 4) of every competition at the first human turn of October
+ * and of February, in the middle of a season, and then ends the program. A line for each says what the tab shows: its
+ * dates, and whether it has the text "The competition has not been scheduled yet." (0x99c2bc); the first and the last
+ * date on the screen are pressed, and the view that each opened is named (tests/seasons/schedule_tabs_run.py, F162).
+ *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
 #include "win.h"
+#include "../rt_host.h"
 #include "season_change.h"
 
 #include <stdio.h>
@@ -164,6 +170,11 @@ static void sweep_stages(void)
         if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
         uint32_t rec = rd32(g_mem, all[i] + 4), array = rd32(g_mem, all[i] + 0xcu);
         int stages = readable(array) ? (int32_t)rd32(g_mem, all[i] + 0x2cu) : 0;
+        /* A play-off can lie past the count (the Eerste Divisie after six periods, F160): the screen shows a stage up to
+         * the current one (0x48d2c8), so the sweep does too, inside the array's own block. */
+        int now = (int32_t)rd32(g_mem, all[i] + 0x30u);
+        if (readable(array) && now >= stages && now < 64 && rt_is_block(array) &&
+            (uint32_t)(now + 1) * 4u <= rt_block_size(array)) stages = now + 1;
         for (int k = 0; k < stages; k++) {
             uint32_t st = rd32(g_mem, array + 4u * (uint32_t)k), a[4] = {rec, 0xfffffffeu, 0xfffffffeu, 0};
             if (!readable(st) || g_mem[st + 0x43u] != 2) continue;
@@ -199,8 +210,165 @@ static void sweep_stages(void)
     exit(0);
 }
 
+#define SCHEDULE_CLICK 0x00497dd0u  /* cdecl (widget): a date of the Schedule tab was pressed (action id 0x14, 0x497e5c) */
+#define SCHEDULE_DATE 0x14
+#define NOT_SCHEDULED 0x0099c2bcu   /* "The competition has not been scheduled yet." (0x494880) */
+#define WIDGETS 0xba95eu            /* Display + this: widget 0; 0x18c bytes each, +8 the action id, +0x80 the text (keys.c) */
+#define WIDGET_SIZE 0x18cu
+#define WIDGETS_USED 0x12e9a0u      /* Display + this: s16, the widgets in use */
+
+static uint32_t slot_value(uint32_t slot) { return call_this(GET_SLOT, SCREENS, 1, &slot); }
+
+/* Presses date widget w of the Schedule tab: the view that the original opens, 2 the results, 3 the fixtures (4: it stays). */
+static int press_date(int w)
+{
+    uint32_t view[3] = {1, 4, 0}, a[1] = {(uint32_t)w};
+    call_this(SET_SLOT, SCREENS, 3, view);
+    if (rt_unwinding) return 0;
+    call(SCHEDULE_CLICK, 1, a);
+    return rt_unwinding ? 0 : (int)slot_value(1);
+}
+
+/* F169: asking a competition for its match dates (Comp::build_match_date_list 0x48d500: the Schedule tab 0x4948d4, the scout
+ * duty 0x7aec36 and 0x7f7111) must change nothing in the game. On every human turn each competition is asked, and the game's
+ * own data from before is compared with the data after: the globals, the clubs, and of each competition the object, its table
+ * and its stages. Not compared: free memory, the lists themselves, and SCRATCH below, which the original's own code writes on
+ * the way: the result dates of Date::add_days 0x54c5b0 and sub_days 0x54c8e0, the text buffers, and the place in the table of
+ * random numbers (utils_random 0x90cfc0), which moves with every screen that is opened, as in the original. */
+static const struct { uint32_t from, to; } SCRATCH[] = {
+    {0xae2420u, 0xae2428u}, {0xae24c0u, 0xae24c8u}, {0xb66174u, 0xb6696cu}, {0xde1f5cu, 0xde2734u}};
+static int scratch(uint32_t at)
+{
+    for (size_t i = 0; i < sizeof SCRATCH / sizeof SCRATCH[0]; i++)
+        if (at >= SCRATCH[i].from && at < SCRATCH[i].to) return 1;
+    return 0;
+}
+#define MATCH_DATES 0x0048d500u     /* thiscall on a competition (int *count): a new block, or 0 */
+#define FREE 0x009452cau            /* cdecl (block) */
+#define GLOBALS 0x00987000u         /* the .data section */
+#define GLOBALS_END 0x00de463cu
+#define CLUBS 0x00ae23b4u
+#define CLUB_COUNT 0x00ae235cu
+#define CLUB_SIZE 0x245u
+#define STAGES 0xcu                 /* the stages of any competition; the count at +0x2c (season_cup_engine.c) */
+typedef struct { uint32_t at, size; const char *what; int comp; uint8_t *was; } Part;
+
+static int add_part(Part *part, int n, uint32_t at, uint32_t size, const char *what, int comp)
+{
+    if (n >= 8 * MAX_OBJECTS || !size || !readable(at) || !readable(at + size - 1)) return n;
+    part[n] = (Part){at, size, what, comp, malloc(size)};
+    if (!part[n].was) return n;
+    memcpy(part[n].was, g_mem + at, size);
+    return n + 1;
+}
+
+/* A competition or a stage: the whole block, whose size differs by class (a Cup_Stage 0xb2 bytes, a
+ * League_Stage 0xee). A stage slot can still hold the address of a block that is freed (the African Nations Cup): not compared. */
+static int add_block(Part *part, int n, uint32_t at, const char *what, int comp)
+{
+    return rt_heap_live(at) ? add_part(part, n, at, rt_block_size(at), what, comp) : n;
+}
+
+static void ask_dates(const uint32_t *all, int n, int y, int m, int d)
+{
+    static Part part[8 * MAX_OBJECTS];
+    int parts = add_part(part, 0, GLOBALS, GLOBALS_END - GLOBALS, "the globals", -1), asked = 0;
+    parts = add_part(part, parts, rd32(g_mem, CLUBS), rd32(g_mem, CLUB_COUNT) * CLUB_SIZE, "the clubs", -1);
+    for (int i = 0; i < n; i++) {
+        int clubs = (int16_t)rd16(g_mem, all[i] + 0x3eu), stages = (int32_t)rd32(g_mem, all[i] + 0x2cu);
+        parts = add_block(part, parts, all[i], "the object", i);
+        if (clubs > 0 && clubs <= 64) parts = add_part(part, parts, rd32(g_mem, all[i] + 0xb1u), (uint32_t)clubs * 0x3bu, "the table", i);
+        uint32_t list = rd32(g_mem, all[i] + STAGES);
+        for (int k = 0; readable(list) && k < stages && k < 32; k++)
+            parts = add_block(part, parts, rd32(g_mem, list + 4u * (uint32_t)k), "a stage", i);
+    }
+    for (int i = 0; i < n; i++) {
+        if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
+        uint32_t esp = cpu.esp;
+        cpu.esp -= 16;
+        uint32_t a[1] = {cpu.esp}, list = call_this(MATCH_DATES, all[i], 1, a);
+        if (!rt_unwinding && list) call(FREE, 1, &list);
+        if (rt_unwinding) return;
+        cpu.esp = esp;
+        asked++;
+    }
+    static int told;
+    for (int i = 0; i < parts; i++) {
+        for (uint32_t k = 0; k < part[i].size && told < 200; k++)
+            if (part[i].was[k] != g_mem[part[i].at + k] && !scratch(part[i].at + k)) {
+                fprintf(stderr, "recomp: screen sweep: asking for the match dates on %02d.%02d.%04d changes %s +0x%x of %s: %d to %d\n", d, m, y,
+                        part[i].what, k, part[i].comp < 0 ? "the game" : season_change_file(all[part[i].comp]), part[i].was[k],
+                        g_mem[part[i].at + k]);
+                told++;
+                k |= 3;
+            }
+        free(part[i].was);
+    }
+    static int days;
+    if (!(days++ % 30))
+        fprintf(stderr, "recomp: screen sweep: %d competitions asked for their match dates on %02d.%02d.%04d, %d parts compared\n", asked, d, m, y, parts);
+}
+
+static void sweep_schedules(void)
+{
+    static int passes = -1;
+    if (passes < 0) {
+        const char *v = getenv("RECOMP_SCREEN_SWEEP");
+        passes = v && !strcmp(v, "schedules") ? 0 : 2;
+    }
+    int y = 0, m = 0, d = 0;
+    if (passes > 1 || !win_game_date(&y, &m, &d)) return;
+    uint32_t all[MAX_OBJECTS];
+    int n = season_change_comps(all, MAX_OBJECTS), tabs = 0;
+    ask_dates(all, n, y, m, d);
+    if (rt_unwinding || (passes == 0 ? m < 10 : m < 2 || m > 6)) return;
+    passes++;
+    const char *dump = getenv("RECOMP_SCREEN_SWEEP_DUMP");
+    for (int i = 0; i < n; i++) {
+        if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
+        uint32_t rec = rd32(g_mem, all[i] + 4), a[4] = {rec, 0xfffffffeu, 0xfffffffeu, 0}, view[3] = {1, 4, 0};
+        call(OPEN_COMP, 4, a);
+        if (rt_unwinding) return;
+        call_this(SET_SLOT, SCREENS, 3, view);
+        if (rt_unwinding) return;
+        screen_sweep_build_now();
+        if (rt_unwinding) return;
+        uint32_t disp = rd32(g_mem, SCREENS + RECORD_SIZE * (uint32_t)(int16_t)rd16(g_mem, SCREENS + CHANNEL) + REC_DISPLAY);
+        int used = (int16_t)rd16(g_mem, disp + WIDGETS_USED), dates = 0, first = -1, last = -1, not_scheduled = 0;
+        for (int w = 0; w < used; w++) {
+            uint32_t at = disp + WIDGETS + WIDGET_SIZE * (uint32_t)w;
+            if (rd32(g_mem, at + 8) == SCHEDULE_DATE) {
+                if (!dates++) first = w;
+                last = w;
+            }
+            if (!strcmp(win_str(at + 0x80), win_str(NOT_SCHEDULED))) not_scheduled = 1;
+        }
+        if (dump && *dump) {
+            char path[1024];
+            snprintf(path, sizeof path, "%s/schedule-%d-%d.bmp", dump, m, (int)rd32(g_mem, rec));
+            win_dump_screen(path);
+        }
+        uint32_t list = slot_value(0x1a);
+        int count = rt_unwinding ? 0 : (int)slot_value(0x1b), one = 0, two = 0;
+        if (rt_unwinding) return;
+        if (dates) one = press_date(first);
+        if (rt_unwinding) return;
+        if (dates) two = press_date(last);
+        if (rt_unwinding) return;
+        fprintf(stderr, "recomp: screen sweep: schedule %02d.%02d.%04d %s (%.51s): %s, drawn %u, list %s %d, %d on the screen, "
+                        "pressed %d %d\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
+                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two);
+        tabs++;
+    }
+    fprintf(stderr, "recomp: screen sweep: %d schedule tabs drawn on %02d.%02d.%04d\n", tabs, d, m, y);
+    if (passes < 2) return;
+    if (rt_on_fatal) rt_on_fatal();
+    exit(0);
+}
+
 void screen_sweep_turn(void)
 {
+    sweep_schedules();
     sweep_stages();
     if (!sweep_on()) return;
     int y = 0, m = 0, d = 0;

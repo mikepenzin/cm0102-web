@@ -605,6 +605,13 @@ if(NOT WIN32)
         src/recomp_rt/win/season_cup_sizes_uk.c)
     target_include_directories(season_cup_sizes_uk_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_cup_sizes_uk COMMAND season_cup_sizes_uk_test)
+    # The lower clubs of the US Open Cup when a division has fewer than 10 (F164).
+    add_executable(season_open_cup_test tests/recomp/heap_top_stub.c tests/recomp/season_english_stub.c tests/seasons/test_season_open_cup.c
+        src/recomp_rt/win/season_mls.c src/recomp_rt/win/season_closed.c)
+    target_include_directories(season_open_cup_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_open_cup_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_open_cup COMMAND season_open_cup_test)
     # The rest of the domestic cups (0.6.0 slice 21c): four-club super cups, group stages and new cups.
     add_executable(season_cups_more_test tests/seasons/test_season_cups_more.c
         src/recomp_rt/win/season_cups_more.c src/recomp_rt/win/season_academy_table.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
@@ -753,6 +760,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_round_names.c src/recomp_rt/win/season_round_names_table.c)
     target_include_directories(season_round_names_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_round_names COMMAND season_round_names_test)
+    # The rounds tab and the schedule tab of the competition screen: which competitions they show as not drawn (F162).
+    add_executable(competition_tabs_test tests/seasons/test_competition_tabs.c
+        src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
+    target_include_directories(competition_tabs_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME competition_tabs COMMAND competition_tabs_test)
     # The state of a Brazilian club (0.6.0 slice 20e, Q600): the committed table matches bra-city-states.tsv, and its
     # lookup.
     add_test(NAME season_bra_form_rows COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/check_bra_states.py")
@@ -834,14 +846,76 @@ if(NOT WIN32)
         src/recomp_rt/win/season_intl_qual.c)
     target_include_directories(season_asia_partner_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_asia_partner COMMAND season_asia_partner_test)
+    # A fixture of a stage past the stage count: the Eerste Divisie's play-off with six periods (F160).
+    add_executable(season_stage_past_count_test tests/recomp/heap_top_stub.c
+        tests/seasons/test_season_stage_past_count.c tests/seasons/season_load_stubs.c src/recomp_rt/win/season_load.c)
+    target_include_directories(season_stage_past_count_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_stage_past_count COMMAND season_stage_past_count_test)
     # The English names of the nations are forgotten before and after a data load (C228). season_comps.c names every
     # competition of the season code, so what the test does not reach stays unresolved.
-    add_executable(season_lng_load_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
+    add_executable(season_lng_load_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
         src/recomp_rt/win/season_comps.c)
     target_include_directories(season_lng_load_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     target_link_options(season_lng_load_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_lng_load COMMAND season_lng_load_test)
+    # The names of the other records in a game in another language (F161). It writes its .lng files into its own folder.
+    add_executable(season_english_test tests/recomp/heap_top_stub.c tests/seasons/test_season_english.c
+        src/recomp_rt/win/season_english.c)
+    target_include_directories(season_english_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_english_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
+    add_test(NAME season_english COMMAND season_english_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
+    # The key nations of a load in another language (F157). Not position independent: with symbols left unresolved some
+    # loaders refuse the other form ("unexpected PLT reloc type").
+    add_executable(season_key_nation_test tests/recomp/heap_top_stub.c tests/seasons/test_season_key_nation.c
+        src/recomp_rt/win/season_intl.c src/recomp_rt/win/season_intl_rules.c)
+    target_include_directories(season_key_nation_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_key_nation_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_key_nation COMMAND season_key_nation_test)
+    # A cup's round table at the end of the heap, as after a load (F155). Linked as season_key_nation.
+    add_executable(season_cup_phases_top_test tests/seasons/test_season_cup_phases_top.c)
+    target_include_directories(season_cup_phases_top_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_cup_phases_top_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_cup_phases_top COMMAND season_cup_phases_top_test)
+    # The .lng files fitted to a season database (F163). It writes its .lng files into its own folder.
+    add_executable(season_lng_fit_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_fit.c
+        src/recomp_rt/win/season_lng.c src/recomp_rt/win/season_closed.c)
+    target_include_directories(season_lng_fit_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_lng_fit_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_lng_fit)
+    add_test(NAME season_lng_fit COMMAND season_lng_fit_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_lng_fit)
+    # A league's dates at the end of the heap (usa_mls..cpp 95 in a new game). Not position independent: with symbols
+    # left unresolved some loaders refuse the other form ("unexpected PLT reloc type").
+    add_executable(season_dates_at_top_test tests/recomp/season_english_stub.c
+        tests/seasons/test_season_dates_at_top.c src/recomp_rt/win/season_sizes.c
+        src/recomp_rt/win/season_template.c)
+    target_include_directories(season_dates_at_top_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_dates_at_top_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_dates_at_top COMMAND season_dates_at_top_test)
+    # F181: a cup of the engine loaded before its draw gets the class's stage slots.
+    add_executable(season_cup_load_before_draw_test tests/recomp/season_english_stub.c
+        tests/seasons/test_season_cup_load_before_draw.c src/recomp_rt/win/season_cup_engine.c)
+    target_include_directories(season_cup_load_before_draw_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_cup_load_before_draw_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_cup_load_before_draw COMMAND season_cup_load_before_draw_test)
+    # F169: asking a league that splits for its match dates changes nothing, and an old save does not split again.
+    add_executable(season_split_asked_test tests/recomp/season_english_stub.c tests/seasons/test_season_split_asked.c
+        src/recomp_rt/win/season_sizes.c src/recomp_rt/win/season_split.c src/recomp_rt/win/season_split_share.c
+        src/recomp_rt/win/season_template.c src/recomp_rt/win/season_size_wraps.c src/recomp_rt/win/season_league.c
+        src/recomp_rt/win/season_rules.c src/recomp_rt/win/season_league_table.c src/recomp_rt/host/posix.c)
+    target_include_directories(season_split_asked_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_split_asked_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_split_asked COMMAND season_split_asked_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    set_tests_properties(season_split_asked PROPERTIES FIXTURES_REQUIRED rules_table)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
@@ -850,7 +924,8 @@ if(NOT WIN32)
     add_test(NAME season_club_editions COMMAND season_club_editions_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
     set_tests_properties(season_club_editions PROPERTIES FIXTURES_REQUIRED rules_table)
     # The whole season part of a save (0.6.1 items 4 and 10): its write keeps inside its size.
-    add_executable(season_part_test tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
+    add_executable(season_part_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
         src/recomp_rt/win/season_change.c src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_years.c
         src/recomp_rt/win/season_stage_plan.c src/recomp_rt/win/season_tie_legs.c
         src/recomp_rt/win/caps_wide.c src/recomp_rt/win/season_intl_marks.c

@@ -399,7 +399,8 @@ who holds the lock (`navigator.locks.query`, stillMine) and stops the tab when i
 
 The browser may delete the saves by itself, without asking: when the disk runs low (unless it agreed to keep the
 site's storage, `navigator.storage.persist`, see `keepAsk` in `saves.js`: Firefox asks the player, so it is asked with the first save
-of a visit and not over the game in full screen, the others at the start, which never waits more than two seconds for an answer), when browsing data is cleared, when a private window closes, and in
+of a visit and not over the game in full screen, the others at the start, which never waits more than two seconds for an answer, and again after a save, a sign-in, an install and
+back on the tab, as one that said no may say yes later), when browsing data is cleared, when a private window closes, and in
 Safari after 7 days without a visit unless the page is on the home screen. Saved games and Help say so
 (`storageWarning`, `saves.js`), with the advice to download the saves to keep or to use Cloud Saves.
 
