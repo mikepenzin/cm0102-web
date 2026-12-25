@@ -31,6 +31,12 @@ int season_chain_dates(uint32_t cup, int now, SeasonDates *d);          /* seaso
 long season_chain_draw_day(uint32_t cup, int stage);                    /* the day on which a chain draws a stage, 0 for another cup */
 int season_club_world_dates(uint32_t cup, int now, SeasonDates *d);     /* season_kind_club_world.c */
 int season_cc26_dates(uint32_t cup, int now, SeasonDates *d);           /* season_concacaf26.c */
+/* The Nations Leagues (season_nl.c), F177. waits: 1 from the end of an edition to the draw of the next one, while the object still has the
+ * stages of the edition that is over; dates: then the days of the next one, 0 at any other time; draw_abs: the day of that draw, else 0. */
+int season_nl_waits(uint32_t comp);
+int season_nl_dates(uint32_t comp, SeasonDates *d);
+long season_nl_draw_abs(uint32_t comp);
+void season_nl_march_dates(uint32_t comp, int now, SeasonDates *d);
 /* The zone's name for a stage of a chain that is a knockout of one zone, or 0. */
 int season_chain_stage_name(uint32_t cup, int stage);
 

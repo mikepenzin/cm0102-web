@@ -136,6 +136,7 @@ static int planned(uint32_t comp, int now, SeasonDates *d)
     if (!own && !rt_unwinding) own = season_chain_dates(comp, now, d);
     if (!own && !rt_unwinding) own = season_club_world_dates(comp, now, d);
     if (!own && !rt_unwinding) own = season_cc26_dates(comp, now, d);
+    if (!own && !rt_unwinding) own = season_nl_dates(comp, d);
     return own;
 }
 
@@ -482,8 +483,9 @@ static void set_day(SeasonDate *r, long day)
 static long made_day(uint32_t comp, const SeasonDates *d, int stage, long first, long now)
 {
     const char *file = season_change_file(comp);
-    long at = now, chain = season_chain_draw_day(comp, stage);
+    long at = now, chain = season_chain_draw_day(comp, stage), draw = season_nl_draw_abs(comp);
     if (chain > at) at = chain;
+    if (draw > at) at = draw;
     if (file && !strcmp(file, "wc_asia_league") && !rd32(g_mem, comp + COMP_DRAWN)) {
         long draw = season_abs_day((int16_t)rd16(g_mem, comp + COMP_YEAR) + (int16_t)rd16(g_mem, comp + 0xb8u), 1, 1) + (int16_t)rd16(g_mem, comp + 0xb6u);
         if (draw > at && draw < first) at = draw;
@@ -505,7 +507,7 @@ static long round_draw(uint32_t comp, int stage, int code)
 {
     uint32_t stages = rd32(g_mem, comp + COMP_STAGES), st = comp;
     if (stage >= 0) st = stage <= (int32_t)rd32(g_mem, comp + COMP_STAGE_NOW) && readable(stages) ? rd32(g_mem, stages + 4u * (uint32_t)stage) : 0;
-    if (!readable(st) || (stage >= 0 && rd32(g_mem, st) != VT_CUP_STAGE)) return 0;
+    if (!readable(st) || (stage >= 0 && rd32(g_mem, st) != VT_CUP_STAGE) || season_nl_waits(comp)) return 0;
     int n = (int16_t)rd16(g_mem, st + ROUND_COUNT);
     uint32_t t = rd32(g_mem, st + ROUNDS);
     for (int i = 0; readable(t) && i < n && i < 32; i++, t += ROUND_SIZE)
@@ -611,14 +613,14 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
         d->n = 0;
         for (int i = 0; i < count && i < SEASON_DATES_MAX; i++) d->row[d->n++] = row_of(list + ROW_SIZE * (uint32_t)i);
     }
-    if (own) made_stages(comp, now, year, 0, d);
+    if (own && !season_nl_waits(comp)) made_stages(comp, now, year, 0, d);
     int rounds = (int16_t)rd16(g_mem, comp + ROUND_COUNT);      /* the class's later rounds are not played (season_cup_groups.c) */
     for (int i = 0; own == 2 && i < count && d->n < SEASON_DATES_MAX; i++) {
         SeasonDate row = row_of(list + ROW_SIZE * (uint32_t)i);
         if (row.stage == -1 && row.round < rounds) d->row[d->n++] = row;
     }
     int before = d->n;
-    if (international && !own) made_stages(comp, now, year, 1, d);
+    if (international && !own) made_stages(comp, now, year, 1, d), season_nl_march_dates(comp, now, d);
     static Stored days[STORED_MAX];
     int matches = international && !rt_unwinding ? stored(comp, d, days) : 0;
     changed |= d->n > before && (count || matches);

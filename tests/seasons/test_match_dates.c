@@ -42,6 +42,10 @@ int season_chain_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now
 static long chain_draw;
 long season_chain_draw_day(uint32_t c, int stage) { (void)c, (void)stage; return chain_draw; }
 int season_cc26_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
+int season_nl_waits(uint32_t comp) { (void)comp; return 0; }
+int season_nl_dates(uint32_t comp, SeasonDates *d) { (void)comp, (void)d; return 0; }
+long season_nl_draw_abs(uint32_t comp) { (void)comp; return 0; }
+void season_nl_march_dates(uint32_t comp, int now, SeasonDates *d) { (void)comp, (void)now, (void)d; }
 int season_club_world_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 static int qualifier = 1;
 int season_fifa_qualifier(uint32_t r, uint32_t h, uint32_t a) { (void)r, (void)h, (void)a; return qualifier; }
