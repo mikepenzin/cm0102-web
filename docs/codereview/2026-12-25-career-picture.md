@@ -1,7 +1,7 @@
 # Review: claude/career-timeline @ 9b2d5bab (Career story: a picture that reads in a chat, and the share box on a phone)
 
 - 25 December 2026 (UTC). One commit on main 304faba0. New work on the old branch name; the first part is in `2026-12-25-career-timeline.md`.
-- **Verdict: C529, C544 and C545 are Fixed on 73c5e4e3, and the new PDF that came with them has no finding. Ready once CI is green there and the owner has said yes to what goes (the end of this file).** The first look, at 9b2d5bab, follows.
+- **Verdict: C529, C544 and C545 are Fixed, and the new PDF that came with them has no finding. Ready on a7ac9ca9 once CI is green there and the owner has said yes to what goes (the end of this file).** The first look, at 9b2d5bab, follows.
 - C544 and C545 were called C538 and C539 for half an hour; those numbers belong to other findings.
 - Read: the whole difference, with `storypicture.js` and `highlightsOf` line by line.
 
@@ -113,3 +113,13 @@ Small point (no answer needed): on a page that ends with the line about a year w
 
 - In the PDF: "2, 3, 4 … league titles in a row" at each season of a run; only the last season of the run says the number.
 - In the picture: each season's top scorer, signings and lost finals, the line about years without a club, and some seasons of a very long career, which are counted. All of that is in the PDF and on the screen.
+
+## Third look: a7ac9ca9
+
+One commit on 73c5e4e3, asked for by the orchestrator. **No finding.**
+
+- "and N more seasons" and "and N more trophies" no longer say "in the PDF", in all ten languages (the small point above).
+- "Worst place in the …" is said only from 13th down. The rule does what its comment says; the author says too that a true last place in a small league is no longer named.
+- On a merge with main c9c3ab0a: the unit tests of the story and the languages pass, `timeline-check` all ok.
+
+**One more line for the owner's list**, and it touches the timeline on the screen, which players have already: "Worst place in the …" goes for every place from 1st to 12th. In a league of 12 clubs or fewer (Scotland's or Denmark's top league) it is never said any more, not of a last place either. The season then shows its next event or its top scorer in that line.
