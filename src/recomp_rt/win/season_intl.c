@@ -2074,6 +2074,14 @@ static void intl_season(int season)
     }
 }
 
+/* The names of the nations after a change of the game's language (season_change_language_changed). */
+void season_intl_language_changed(int season)
+{
+    if (!season_intl_on()) return;
+    nations_rename(season, 0);
+    sides_rename();
+}
+
 /* Each league table entry on its update day, with changing rules on: Australia moves on the first one from
  * 1 January 2006. */
 static void intl_entry(const SeasonChange *c)

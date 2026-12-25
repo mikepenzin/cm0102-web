@@ -216,6 +216,11 @@ int season_change_late_start(uint32_t comp);
 /* season_starts.c calls it around each start_new_season (this, 0 before and 1 after). */
 int season_change_start(uint32_t comp, int after);   /* 1 before: a kind skips this season */
 
+/* The language of the names has changed (0x5339a0): a load in another language, or the player's choice in a career. The
+ * names of <lang>.lng are those of the data ("English Premier Division", "Yugoslavia"), so each competition and nation
+ * takes the name of the season it is in again, by the hooks that gave it at its season change, without news (F171). */
+void season_change_language_changed(void);
+
 /* season.c calls these. */
 void season_change_new_game(void);                            /* a new game is made */
 void season_change_creating(int on);                          /* 1 before create_game runs, 0 after it */

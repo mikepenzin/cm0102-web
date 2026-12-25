@@ -937,6 +937,33 @@ void season_change_loaded(void)
         if (season_rule_kinds[k]->loaded) season_rule_kinds[k]->loaded(season_start_year());
 }
 
+/* The season that a competition is in: the one of the last update day of its entry (update_pass gives the season). A
+ * competition in no entry keeps the names of the start. */
+static int season_of(uint32_t comp)
+{
+    int start = season_start_year(), due_day = season_change_start_day(comp), day = game_day();
+    if (due_day < 0 || !season_changing_rules()) return start;
+    int season = game_year() - (day <= due_day) + (due_day >= LATE_DAY);    /* the pass runs at the end of the day */
+    return season > start ? season : start;
+}
+
+/* See season_change.h. */
+void season_change_language_changed(void)
+{
+    if (!season_game_on() || creating || in_pass || !kinds_on()) return;
+    static uint32_t comps[MAX_COMPS];
+    int n = season_change_comps(comps, MAX_COMPS);
+    /* Each season in turn, as the career went through them: a season with no name leaves the last one. A start in 2001
+     * runs no hooks for its first season (season_hooks_due). hook_season is -1 here: no news. */
+    for (int i = 0; i < n && !rt_unwinding; i++)
+        for (int s = season_start_year(), last = season_of(comps[i]); s <= last; s++) {
+            SeasonChange c = {s, comps[i], season_change_file(comps[i]), -1, 0, 0, 0, 0};
+            if (season_hooks_due(s)) season_kind_comps.after(&c);
+            season_kind_names.after(&c);
+        }
+    season_intl_language_changed(season_changing_rules() && season_point > season_start_year() ? season_point : season_start_year());
+}
+
 void o_005d5ae0(void);
 
 static void update_pass(void);

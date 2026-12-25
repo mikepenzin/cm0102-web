@@ -15,7 +15,9 @@ With --save the chains begin with a save that exists (--begun: the language of i
 matter, the name is for the output only), and every language of a chain is a load: a save that an older engine left broken.
 
 The pass rule of each step: code 0, no message box, no stop of the browser's address limits, saved; the save holds the same
-clubs, nations and competitions as the one before.
+clubs, nations and competitions as the one before. A chain that begins and ends in English has at its end the names of the
+same career that stayed in English (F171): the change wrote the names of the data, "English Premier Division" for "FA Premier
+League" and "Yugoslavia" for "Serbia and Montenegro", until the next season change.
 """
 import concurrent.futures
 import os
@@ -60,6 +62,25 @@ def counts(save):
     return {part: len(parts[part][0]) // size for part, size in SIZES.items()}
 
 
+def names_of(save):
+    """The long and short names of the competitions, the nations and their sides."""
+    parts = smoke_run.save_files(save)
+    text = lambda b: b.split(b"\0")[0].decode("cp1252")  # noqa: E731
+    return {(part, i // size): (text(parts[part][0][i + 4:i + 55]), text(parts[part][0][i + 0x38:i + 0x52]))
+            for part, size in SIZES.items() if part != "club.dat" for i in range(0, len(parts[part][0]) - size + 1, size)}
+
+
+def last_save(keep, names):
+    return os.path.join(keep, "-".join(names), f"{len(names) - 1}-{names[-1]}", "user", "samesave.sav")
+
+
+def other_names(keep, names):
+    """What the chain has for a name, against the career that stayed in English."""
+    have, want = names_of(last_save(keep, names)), names_of(last_save(keep, ["English"] * len(names)))
+    lost = [f"{have.get(k)} for {want[k]}" for k in want if have.get(k) != want[k]]
+    return [f"{len(lost)} names differ from those of the career in English: " + "; ".join(lost[:3])] if lost else []
+
+
 def chain(program, game, keep, start, rules, db, names, save):
     load = fixtures.LOAD_STEPS                                        # with a game.cfg there are no settings to answer
     load = ["1000 click 400 300"] + [x for x in load[load.index("wait setup"):] if x != "wait first-news"] + ["600000 quit"]
@@ -90,11 +111,15 @@ def main(argv):
     save, begun = arg(argv, "--save", None), arg(argv, "--begun", "an older career")
     keep = os.path.abspath(arg(argv, "--keep", None) or tempfile.mkdtemp(prefix="cm0102-language-switch-"))
     chains = [c.split("-") for c in arg(argv, "--chains", "English" if save else CHAINS).split(",")]
+    named = [] if save else [c for c in chains if c[0] == c[-1] == "English" and set(c) != {"English"}]
+    chains = [c for c in (["English"] * n for n in sorted({len(c) for c in named})) if c not in chains] + chains
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(int(arg(argv, "--jobs", "2"))) as jobs:
         for names, steps in zip(chains, jobs.map(
                 lambda c: chain(program, game, keep, start, rules, db, c, save and os.path.abspath(save)), chains)):
             fails = steps[-1][1]
+            if not fails and names in named and os.path.exists(last_save(keep, ["English"] * len(names))):
+                fails = other_names(keep, names)
             bad += bool(fails)
             print(f"{'FAIL' if fails else 'ok  '}  {start}, rules {rules}{', ' + db if db else ''}: "
                   f"{f'{begun}, then ' if save else ''}{', '.join(names)}" +

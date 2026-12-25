@@ -5,6 +5,7 @@
 #include "inflation.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_nl.h"
 #include "season_comps.h"
 #include "season_rules.h"
 #include "season_uefa.h"
@@ -959,5 +960,17 @@ static void hidden_once(void (*fn)(void))
 }
 
 RT_WRAP(00601a40, set_key_ids) { hidden_once(o_00601a40); }
-RT_WRAP(005339a0, database_load_language_names) { hidden_once(o_005339a0); }
+
+/* Config::apply_and_save calls it (0x5d85bd) after a load and at a choice of the player, and it writes names only when the
+ * language is another one (0x5339db). */
+RT_WRAP(005339a0, database_load_language_names)
+{
+    uint32_t was = rd32(g_mem, 0x9b5984u);
+    uint32_t nl = lng_depth ? 0 : season_nl_record();
+    hidden_once(o_005339a0);
+    if (lng_depth || rt_unwinding || rd32(g_mem, 0x9b5984u) == was) return;
+    if (nl) season_nl_history_record(nl);      /* its short name again, not "Asian Cup Quals" */
+    season_change_language_changed();
+}
+
 RT_WRAP(00544fc0, eng_lng_load_tables) { hidden_once(o_00544fc0); }
