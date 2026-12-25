@@ -1460,6 +1460,18 @@ band in six leagues, three seeds each).
     (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
     saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
     report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
+    Where the visit was last is also in IndexedDB (`createLastNote`, database `cm0102-lastnote`: "here", "away" or
+    "closed", written only at a change): Chrome writes localStorage to disk 5 s after a change and at most 60 times an
+    hour, so a player who swiped Chrome away on a phone left a mark that still said "on screen", or one that had been
+    taken off, and a close was reported as a sudden stop (`docs/research/2026-12-23-android-stops.md`). A mark whose
+    note says closed is dropped; one with a cloud save coming is a log line only, no report, whether the note says closed or
+    away (`isSuddenStop`), and the save still stays in the cloud with its line; one whose note says away is the log
+    line only, without the start box's "Your phone closed the game" (`byNote`). A mark that is older than the note
+    of a later visit is an old one that was still on the disk (a reload, played on, then the browser swiped away): that later visit judged it
+    when it began, so it is no stop, unless the later visit itself was on screen. A stop that is told is noted as told, for its removal
+    waits for the disk too; in both cases a cloud save that was coming still stays in the cloud. A mark that was alive after the note, or
+    that itself says away, is told as if there were no note: browsers close a page's database by themselves in the
+    background, and then a word is lost until the next one opens it again. Players see no change.
     Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
     progress lines, the mark also takes the log's last 30 lines (a line repeated in a row once, with its count; folded
     and scrubbed again only when the log has a new line), how long the visit has run and the device's memory (Chrome

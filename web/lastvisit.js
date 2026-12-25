@@ -35,10 +35,62 @@ function foldTail(lines, n) {
 // for hours) keeps its first at; only seenAt moves.
 const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
-// scrub(lines): the tail as it may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
-export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {}, scrub = (l) => l } = {}) {
+// The last note: where the visit was last ("here", "away" in the background, "closed"; "told": its stop was told), kept in IndexedDB beside the mark.
+// Chrome keeps localStorage in the browser's own process and writes it to disk 5 s after a change, and at most 60 times an
+// hour, so with a mark that changes every 5 s the last one waits up to a minute. A player who swipes Chrome away on a phone
+// kills that process: the mark on disk was then one of a visit on screen, and a close was told as a sudden stop
+// (docs/research/2026-12-23-android-stops.md). A transaction of IndexedDB is with the system once it is committed.
+// Opened at the page's start, so that a note at pagehide has only to be put. Diagnostics: any failure is no note.
+const NOTE_DB = 'cm0102-lastnote', NOTE_STORE = 's';
+export function createLastNote({ idb = globalThis.indexedDB, now = () => Date.now() } = {}) {
+  let db = null, opening = null, want = null;
+  // One opening at a time. Browsers close a page's database by themselves (WebKit in the background, Chrome on Android for
+  // memory: diarystore.js, vault.js), so the next word opens it again (review C324).
+  const open = () => (opening ??= new Promise((ok) => {
+    try {
+      const r = idb.open(NOTE_DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(NOTE_STORE);
+      r.onsuccess = () => {
+        const d = r.result;
+        d.onversionchange = () => { d.close(); if (db === d) db = null; };
+        d.onclose = () => { if (db === d) db = null; };
+        db = d; ok();
+      };
+      r.onerror = (e) => { e?.preventDefault?.(); ok(); };
+    } catch { ok(); }
+  }).then(() => { opening = null; }));
+  // The newest word not yet written. again: the database may have closed without a word.
+  const put = (again) => {
+    if (!want) return;
+    try {
+      const t = db.transaction(NOTE_STORE, 'readwrite');
+      t.onabort = t.onerror = (e) => e?.preventDefault?.();
+      t.objectStore(NOTE_STORE).put(want, 'last');
+      t.commit?.();                                    // at once: the page may be gone before the request's answer
+      want = null;
+    } catch { if (again) { if (!opening) db = null; open().then(() => put(false)); } }
+  };
+  const opened = open();
+  // The note as this page found it, read before the page writes one of its own.
+  const found = opened.then(() => new Promise((ok) => {
+    try {
+      const r = db.transaction(NOTE_STORE).objectStore(NOTE_STORE).get('last');
+      r.onsuccess = () => ok(r.result ?? null);
+      r.onerror = () => ok(null);
+    } catch { ok(null); }
+  }));
+  return {
+    last: (ms = 1000) => Promise.race([found, new Promise((ok) => setTimeout(() => ok(null), ms))]),
+    say(id, how) { want = { id, how, at: now() }; put(true); },
+  };
+}
+
+// note: the last note (createLastNote), or none. scrub(lines): the tail as it may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
+export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {}, scrub = (l) => l, note = null } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
   let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null, dl = null;
+  let said = null;                                     // what the last note says of this visit
+  const say = (how) => { if (how !== said) { said = how; note?.say(id, how); } };
   // batch(fn): the writes of fn as one (the heartbeat's breadcrumb and tail every 5 s, a progress line's step and tail).
   let held = 0, pending = false;
   const write = () => { if (held) { pending = true; return; } writeNow(); };
@@ -46,26 +98,36 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
-    // taken off, so it is told once.
-    takeLastStop() {
+    // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (one
+    // with a cloud save coming is still given, with closed: true, so that the save stays in the cloud), and one that had gone to the
+    // background is away (byNote: the mark itself did not know). A mark that was alive after the note knows better: the
+    // later notes were not kept (review C324). One that itself says away is told as such, whatever the note says.
+    takeLastStop(last = null) {
       const found = read();
       if (!found || found.id === id) return null;
       try { storage?.removeItem(KEY); } catch { /* told once anyway */ }
+      // The removal reaches the disk as late as any write there: the browser killed before that, and the mark is back at the
+      // next start. The note says that it was told.
+      note?.say(found.id, 'told');
+      // A later visit's note: the mark is an old one that the disk still had, as that visit's own had not reached it (a reload, then the
+      // browser swiped away). That visit judged this mark when it began. It counts only when that visit itself was on screen.
+      const judged = last?.id === found.id ? last.how === 'told' && !(lastSeen(found) > last.at) : last?.at > lastSeen(found) && last.how !== 'here';
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
-      const { id: _, ...last } = found;
-      return last;
+      const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
+      if (judged || how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
+      return how === 'away' ? { ...stop, away: true, byNote: true } : stop;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
-    begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
+    begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); say(away ? 'away' : 'here'); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).
     step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: String(step).slice(0, 120), at: now() }; write(); },
     // The page closes (pagehide) or stops on its own: no sudden stop. hide: a page that may come back (the browser's
     // back-forward cache) keeps its mark in memory, and resume() writes it again.
-    end({ hide = false } = {}) { const kept = mark; mark = null; takeOff(); if (hide && kept) mark = { ...kept, hidden: true }; },
-    resume() { if (mark?.hidden) { const { hidden, ...m } = mark; mark = { ...m, at: now() }; write(); } },
+    end({ hide = false } = {}) { const kept = mark; mark = null; takeOff(); if (kept && !kept.hidden) say('closed'); if (hide && kept) mark = { ...kept, hidden: true }; },
+    resume() { if (mark?.hidden) { const { hidden, ...m } = mark; mark = { ...m, at: now() }; write(); say(away ? 'away' : 'here'); } },
     // The page went to the background (another app, another tab) or came back. iOS closes a tab in the background to
     // free memory without a pagehide: a mark that says away is that, not a stop the player saw.
-    away(isAway) { away = Boolean(isAway); if (mark && !mark.hidden) write(); },
+    away(isAway) { away = Boolean(isAway); if (mark && !mark.hidden) { write(); say(away ? 'away' : 'here'); } },
     // The page is alive (every few seconds while marked): the last lines of its log and what goes with them ({ ran,
     // memory }) go with the mark, so the report of a sudden stop says what the page did last (reports of 4 December
     // 2026: three stops in the game with an empty log). seenAt: when it was last alive. same: the log did not change
@@ -101,6 +163,11 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     get currentStep() { return mark?.step ?? null; },
   };
 }
+
+// Whether a stop (takeLastStop) goes to the developer as a sudden stop: not a page that had closed, nor one in the
+// background. With a cloud save coming, a tab that the system closed in the background does: the save may be why (an
+// iPhone, 18 November 2026). Not where the whole browser went after it (byNote): most often the player closed it.
+export const isSuddenStop = (stop) => Boolean(stop) && !stop.closed && (!stop.away || Boolean(stop.cloudFile && !stop.byNote));
 
 // The sudden stops in a row while a new game was being made (the start box's iPhone line). An iPhone's tab has
 // less memory than making a new game can need: players tried again and again, each time stopping at the same step
