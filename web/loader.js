@@ -2818,7 +2818,7 @@ function runEngine(files, info) {
       setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
-      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'),
+      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'), account,
         onCareer: (career) => yearLedger?.fillFrom(career), });     // the year ledger's facts of its seasons (yearbook.js)
       reviewPart = review.part;
       account.onAccountChange(review.accountChanged);
@@ -2827,7 +2827,7 @@ function runEngine(files, info) {
       diary = createDiary({ FS, dir: SAVE_DIR, log, saving: () => crumbs.saving(), phone: () => appleMobile() !== null, running: () => running,
         allowed: () => (account.me ? !diaryLocked() : diaryWho() !== null),
         channel: typeof BroadcastChannel === 'function' ? new BroadcastChannel('cm0102-diary') : null });
-      careersPart = { diary, share: createCareerShare({ log, toast }), openReview: ({ save, ...season }) => review.open(save, season) };
+      careersPart = { diary, share: createCareerShare({ log, toast, account }), openReview: ({ save, ...season }) => review.open(save, season) };
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);

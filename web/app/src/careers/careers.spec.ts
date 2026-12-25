@@ -213,6 +213,34 @@ describe('the Careers screen', () => {
     expect(s.sends[1]()).toBe(false);
   });
 
+  it('a picture still being made: Share works at once for what shows now, and nothing is for a closed window', async () => {
+    let cup = 'FA Cup';
+    const stills: (() => boolean)[] = [];
+    const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.map((x, i) => (x.gap || i ? x : { ...x, results: { value: { w: 1, d: 0, l: 0, over: true, cups: [{ id: 5, name: cup }] } } })) }) } });
+    const share = s.page.careers.share;
+    share.send = (_, how) => { stills.push(how.still); return new Promise(() => {}); };      // a PNG or an upload that takes long
+    share.save = async (_c, _a, still) => { stills.push(still!); };
+    await s.open();
+    s.el.querySelector<HTMLElement>('#cd-share')!.click();
+    await s.shown();
+    const at = s.el.querySelector('cd-picture')!;
+    await s.press('Share', at);
+    await s.press('Share', at);                             // the same picture: it is on its way
+    expect(stills.length).toBe(1);
+    cup = 'League Cup';
+    s.f.componentInstance['changed']();
+    await s.shown();
+    await s.press('Share', at);
+    await s.press('Save picture', at);
+    expect(stills.map((f) => f())).toEqual([false, true, true]);
+    const dialog = document.createElement('dialog');
+    s.el.before(dialog); dialog.append(s.el); dialog.setAttribute('open', '');
+    expect(stills[2]()).toBe(true);
+    dialog.removeAttribute('open');                         // its close event, which takes the screen away, is still to come
+    expect(stills.map((f) => f())).toEqual([false, false, false]);
+    dialog.remove();
+  });
+
   it('C314, C267: what a career in the list still needs of its save', async () => {
     const line = async (part: object) => { const s = await screen({ tweak: { row: (id: string) => ({ ...s0.real.row(id), needsPeople: false, needsResults: false, early: [], ...part }) } }); return text(s.el.querySelector('.where')); };
     const s0 = await screen();

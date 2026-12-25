@@ -1557,7 +1557,9 @@ picture. A phone gives the text with the link to its share sheet; a computer cop
 only (a Club Legend while `season-review` is early), at most 30 links a day and 100 kept for an account (a newer one
 removes the oldest), deleted with the account; the links name `CM_PUBLIC_URL`. Without a link (signed out, or the
 server did not take it) a phone shares the picture file with the text, and a computer saves the picture and copies
-the text. Where each fact is in the save: docs/research/2026-12-03-season-review-in-save.md; the design:
+the text. Making the PNG and the upload take time: after every wait, `sharing.js` goes on only while the same picture is
+still shown in an open window, in the same language and to the same account (there and back is another one). Else there
+is no sheet, download, copied text, link or message. A screen says what it shows with `still()`. Where each fact is in the save: docs/research/2026-12-03-season-review-in-save.md; the design:
 docs/superpowers/specs/2026-12-03-season-review-design.md.
 
 A save with no finished season shows the button dimmed (aria-disabled): a press says why. To know it, the page reads a
@@ -3917,7 +3919,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   account with the phone still open and writing, and the same Google account made anew.
 - `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
   a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
-  season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's
+  season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), a picture still
+  being made when the window closes or another account signs in (nothing is downloaded; `test/sharing-left.test.js` has
+  every such case), Squad Hub's
   button; both halves of a league with two tables a season; the locked line for a player who has it not yet, and a Club
   Legend's badge.
 - `NODE_PATH=$(npm root -g) node web/test/release-check.mjs [screenshot folder]`: every key of `features.js` in Chromium: with it not released and

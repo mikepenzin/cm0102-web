@@ -159,7 +159,7 @@ export const shareItem = (r, at, { canvas, still, onLink }) => ({ key: `${at.fil
 // featureAccess). onCareer(career): a career opened (the year ledger's facts, yearbook.js). part: what the screen gets
 // (web/app/src/review/types.ts). known(file) and check(files, onLearn): for the button of Saved games, dimmed when the save
 // has no finished season.
-export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens, access, onCareer = () => {} }) {
+export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens, access, account, onCareer = () => {} }) {
   const badge = () => { $('review-badge').innerHTML = access().badge ?? ''; };
   onLanguage(badge);
   $('review-close').onclick = () => $('review').close();
@@ -169,7 +169,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens,
     version(file) { try { const st = FS.stat(`${dir}/${file}`); return `${st.size}|${+new Date(st.mtime)}`; } catch { return ''; } },
     read: async (file) => openCareer(await readBlob(FS, `${dir}/${file}`)),
     opened(career) { try { onCareer(career); } catch { /* the review first */ } },
-    share: createSharer({ log, toast, what: 'season review' }),
+    share: createSharer({ log, toast, what: 'season review', account }),
   };
 
   // Which saves have a finished season, by name, size and time (a save written again is read again). Kept in this

@@ -126,6 +126,45 @@ describe('Season review', () => {
     expect(s.page.toasts).toEqual([]);
   });
 
+  const inDialog = (el: HTMLElement) => { const d = document.createElement('dialog'); el.before(d); d.append(el); d.setAttribute('open', ''); return d; };
+
+  it('a picture still being made is no longer shown once the window is closed', async () => {
+    const sent: Item[] = [], saved: Item[] = [];
+    const share: ReviewPart['share'] = { send: async (it) => { sent.push(it); }, save: async (it) => { saved.push(it); }, made: () => undefined };
+    const s = await screen({ part: { share } }), dialog = inDialog(s.el);
+    await s.press('[data-review-year="2001"]');
+    await s.press('[data-review-picture]');
+    await s.press('[data-review-share]');
+    await s.press('[data-review-save]');
+    const still = () => [...sent, ...saved].map((it) => (it as unknown as { still(): boolean }).still());
+    expect(still()).toEqual([true, true]);
+    dialog.removeAttribute('open');                         // its close event, which takes the screen away, is still to come
+    expect(still()).toEqual([false, false]);
+    dialog.remove();
+  });
+
+  it('a link of the account before is not in the text for the next one', async () => {
+    const sent: Item[] = [];
+    const share: ReviewPart['share'] = { send: async (it) => { sent.push(it); }, save: async () => {}, made: () => undefined };
+    const s = await screen({ part: { share } });
+    s.page.account = { user: { id: 'a' } };
+    s.page.changed();
+    await s.press('[data-review-year="2001"]');
+    await s.press('[data-review-picture]');
+    await s.press('[data-review-share]');
+    const link = (url: string) => (sent[0] as unknown as { onLink(u: string): void }).onLink(url);
+    link('https://x.test/s/1');
+    await s.shown();
+    expect(s.text('#review-text')).toContain('https://x.test/s/1');
+    s.page.account = { user: { id: 'b' } };
+    s.page.changed();
+    await s.shown();
+    expect(s.text('#review-text')).not.toContain('https://x.test/s/1');
+    link('https://x.test/s/2');                             // the first account's link comes late
+    await s.shown();
+    expect(s.text('#review-text')).not.toContain('https://x.test/s/2');
+  });
+
   it('puts the link into the text of its own season and language only', async () => {
     const sent: Item[] = [];
     const share: ReviewPart['share'] = { send: async (it) => { sent.push(it); }, save: async () => {}, made: () => undefined };
