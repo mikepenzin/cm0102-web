@@ -27,7 +27,7 @@
  * block is often the freed older copy of the club records (realloc at 0x4527ea). So a new game had levels below 0 and
  * above 100. daily_update adds the level, times two, to the chance in a hundred of the next injury (0x62b97c), and the
  * match engine (0x6cff72), the board (0x696c46) and the clubs' lists (0x83d335) read it through 0x62ece0. While
- * init_records runs, each new block is 0. */
+ * init_records runs, each new block is 0. The test switch RECOMP_ORIGINAL_FAULTS=keep:injury_levels leaves that out. */
 #include "win.h"
 #include "rt_host.h"
 #include "season_names.h"
@@ -51,9 +51,10 @@ RT_WRAP(0062cf70, injury_init_records)
     in_init = season_game_changes();
     loop_row = -1;
     depth = 0;
-    if (in_init) rt_heap_new_blocks(0);
+    int levels = in_init && rt_injury_levels();
+    if (levels) rt_heap_new_blocks(0);
     o_0062cf70();
-    if (in_init) rt_heap_new_blocks(-1);
+    if (levels) rt_heap_new_blocks(-1);
     in_init = 0;
     depth = 0;
 }

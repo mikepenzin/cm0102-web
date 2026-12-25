@@ -178,6 +178,8 @@ int win_match_numbers_fix_on(void);
 /* original_faults.c, group stale_terms: 1 when TRANSFER_MANAGER::handle_player_accepted_terms 0x8c2180 is called for
  * a person that is not in the offer at the index (the call is then left out). */
 int rt_stale_terms(uint32_t tm, uint32_t staff, uint32_t index);
+/* original_faults.c, group injury_levels: 1 unless RECOMP_ORIGINAL_FAULTS keeps it (injury_init.c). */
+int rt_injury_levels(void);
 uint32_t win_back_buffer(void);        /* flat address of the RGB565 back buffer, or 0 */
 void win_dump_screen(const char *path);
 extern uint32_t win_wndproc;
