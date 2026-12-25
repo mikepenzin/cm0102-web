@@ -480,6 +480,19 @@ The plan's rule: **a save here never goes over a cloud save that this device doe
   reason, as that is (`cloud.mjs:1285`). "Delete for good" is the Delete of today: at once, with its replaced
   versions. It is for every account with Cloud Saves from its first day, not for Club Legends first: whoever deletes
   must be able to do both (decision 7).
+- **A number for them.** A deleted save frees its place among the 30 of the cloud (`cloud.mjs:159`, `1322-1323`), and
+  is not counted among the replaced versions. Without a limit, saves of up to 400 MB sent and deleted again and again
+  would all be kept for 30 days. So the cloud keeps the last 30 deleted saves of an account, as many as it has places:
+  one whole clearing of a cloud is covered, and an account never holds more than its 30 saves, 30 deleted ones and the
+  10 replaced versions. When a further one is deleted, the oldest kept one goes for good, and the question of that
+  Delete names it before.
+- **The keeping, the question and the two buttons begin on one day.** The question today ends "This cannot be
+  undone; Download keeps a copy first." (`saves.js:1080-1081`). A server that keeps a Delete while the page still
+  says that, and has no "Delete for good", tells the player something untrue and withholds what they asked for. So
+  the server's keeping follows the release of the step's key: on the preview, where no feature is hidden, from the
+  day the step is there; on the main site from the day the owner releases it for everyone (`web/early.mjs:164-171`,
+  `266-271`). The keys of the new start and of the removal name it under `needs`, so the admin page warns before one
+  is released without it, and its release is not taken back while the new start is out.
 
 ### Without a connection, and when Cloud Saves end
 
@@ -632,22 +645,23 @@ never in fewer places than the player was told.**
 - **A level given for a time** (the Christmas week, a prize of the draw) is a Club Legend for early access as well
   (`account.js:951-954`, `965`). The rule of The start keeps such an account on today's way, so early access cannot
   leave its saves only in a cloud that ends on a known day.
-- **The two safety parts** are no new thing to use: what keeps a save that is on no device (step 3: the 30 days of
-  a deleted save with "Bring back" and "Delete for good", "Bring all here" when Cloud Saves end, Delete account's
-  count) and the full disk (step 7). The owner chose "not early access" for such a part before (`web/README.md:954`,
-  6 December 2026). Step 3 cannot be Club Legends first in any case: a Delete is kept for every account from the day
-  the server has it, so every account needs the two buttons. If the owner takes decision 7, each gets a key that is
+- **The two safety parts** are no new thing to use: what keeps a save that is on no device (step 3: the 30 days of a
+  deleted save with "Bring back" and "Delete for good", "Bring all here" when Cloud Saves end, Delete account's count)
+  and the full disk (step 7). The owner chose "not early access" for such a part before (`web/README.md:954`, 6
+  December 2026). Step 3 should not be Club Legends first: a member whose level falls in those two weeks would have
+  saves on no device and a Delete that is at once again. If the owner takes decision 7, each gets a key that is
   everyone's from its first day (`everyone: true`, `web/features.js:6-7`, `212`), for example `cloud-deleted-kept` and
   `cloud-full-disk`: not released at first as any key, then one day for every account, never a locked line.
 - **The server's new calls** (the read-back, the second name, Bring back, Delete for good) check their key as well
-  (skill, step 3). The keeping of a Delete itself is no call of the page and has a setting of the server.
+  (skill, step 3). The keeping of a Delete follows the release of its key in the same way (A deleted save is kept
+  for 30 days).
 - **One area, one window.** Everything is in Saved games. The bar gets no button and Settings no tab; the bar's cloud
   note gets one more state. `web/test/uiarea.test.js` stays as it is.
 - **The checks of early access** (skill, step 6): a line for each key in `PLACES` of `web/test/release-check.mjs`;
   in `cloud-check.mjs` the four cases (a Club Legend with the badge; a Squad Player with the locked line, and no fetch
   when its action is called; signed out; open) and the "it is there" check (a row that is not here, with its size and
   Play); a row for each key in `web/README.md`, Features and their checks.
-- **Texts in ten languages** (skill `web-languages`): about 45 new English texts and 9 changed ones, each in the nine
+- **Texts in ten languages** (skill `web-languages`): about 47 new English texts and 11 changed ones, each in the nine
   tables and pushed with the English. Drafts of the main ones (the words are the owner's decision 4):
 
 | Where | English draft |
@@ -678,6 +692,8 @@ never in fewer places than the player was told.**
 | The same name | {name} was also saved on another device. That version is kept as {other}. (it exists, `account.js:580`) |
 | Delete of a save not here | Delete {name}? It is in your cloud and not on this device. It can be brought back for 30 days. |
 | A deleted save, under the list | Deleted on {date}, kept until {date}: {name} · Bring back · Delete for good |
+| Delete of a save that is here and in the cloud | Delete {name} here and in the cloud? Your cloud keeps its copy for 30 days, and Saved games can bring it back. |
+| The 31st deleted save | Your cloud keeps the last 30 deleted saves. The oldest, {name}, deleted on {date}, goes for good now. |
 | The newest save, without a connection | Your newest saved game, {name}, is in your cloud. It needs a connection. · Start without it |
 | Cloud Saves ended | {n} saved games are only in your cloud. They go on {date}: bring them here or download them. |
 | A day is known on which they end | Your Cloud Saves end on {date}. Until then every save is kept on this device too, and none can be removed from it. |
@@ -689,7 +705,9 @@ never in fewer places than the player was told.**
   Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you
   made elsewhere." (`account.js:978-979`); "Your saves stay in this browser, and Saved games downloads them as
   files." (`account.js:1016`); "Still in your cloud, coming back: {names}" (`gonesaves.js:95`); "In Cloud Saves: it
-  comes back at the next start." (`web/notkept.js:146`); "{name} stays in the cloud on this device for now, so the
+  comes back at the next start." (`web/notkept.js:146`); the two questions of a Delete that name the cloud, "Delete
+  {name} here and in the cloud? This cannot be undone; Download keeps a copy first." and the one with its older
+  copies (`saves.js:1080-1081`), once the cloud keeps the save; "{name} stays in the cloud on this device for now, so the
   game can start; Account has it, with "Get it here"." (`loader.js:3599`); and in the email when Cloud Saves end,
   "Saved games downloads only what is in that browser: files that are only in the cloud download from Account. The
   saves in your browsers stay." (`web/drawmail.js:158`). Checks that wait for these exact words must be changed with
@@ -759,7 +777,8 @@ list or a write $0.005 for 1,000; a read $0.0005 for 1,000; traffic out of the s
   members with 10 saves of 200 MB each are 86 GB, $1.62 a month; with 30 each, 258 GB, $5.06.
 - **New, small:** one read of the save by the server for each removal from a device, and some seconds of the
   server's work; a deleted save kept for 30 days (a member who deletes five saves of 200 MB in a month: 0.43 GB for a
-  month, under one cent).
+  month, under one cent). With the limit of 30 kept of an account, the very worst is 30 saves of the largest size
+  the cloud takes, 12 GB packed, 24 cents for that month; 30 saves of 200 MB are 2.6 GB, 5 cents.
 - How many members there are, how many saves they have and how large was not read: the live site's admin was not
   called for this plan. The owner can put the real numbers into the table from the admin page.
 
@@ -772,7 +791,7 @@ Each step is a branch of its own, reviewed by itself, with the checks of the ski
 |---|---|---|---|---|---|---|
 | 1 | The fetch | Today's download of one save gets progress, a Cancel, the check of the length, the look at the room before, and the note for a tab that closes. Its first user is Account's existing "Get it here". No rule changes, and no key: it improves a control that exists | Low | `test/cloudsync.test.js`, `cloud.test.js`; `cloud-check.mjs`; `upload-memory-check.mjs`, `memory-check.mjs`; `vault-check.cjs` | With nothing passed it is the old call | S |
 | 2 | The rules, not wired | `planSync` gets the choice "on demand": a save that is not here is a row, not a download; a save here never goes over a cloud save that the device does not hold; the cloud's names are taken; the server's call that gives a cloud save its second name; today's way where the vault is off or a day is known on which Cloud Saves end. Every branch is a row of a table test, each new rule with a test that fails first | Medium: this function decides what is sent over what. Nothing calls the new choice yet | `npm test` (`cloudsync.test.js`, `cloudrace.test.js`, `cloud.test.js`, `saves.test.js`) | Not wired: no player runs it | M |
-| 3 | What keeps a save that is on no device, for every account with Cloud Saves | The cloud keeps a deleted save for 30 days: the server's Delete, and "Bring back" and "Delete for good" in Saved games (decision 6). When Cloud Saves end: "Bring all here" in Account's box, Delete account's question with its count, the email's sentence, the terms' three sentences after Max's yes (decision 5). The server's half goes out first, to the main site and to the preview | Medium: a kept save must go on its day and with the account, and "Delete for good" must be at once | `cloud.test.js`, `cloudbackup.test.js`, `cloudend.test.js`; `cloud-check.mjs`; the language checks; today's page against the new server, and the new page against today's server | A setting of the server switches the keeping off, and then step 4 is not released. The texts and the buttons are harmless by themselves | M |
+| 3 | What keeps a save that is on no device, for every account with Cloud Saves | The cloud keeps a deleted save for 30 days: the server's Delete, and "Bring back" and "Delete for good" in Saved games (decision 6). When Cloud Saves end: "Bring all here" in Account's box, Delete account's question with its count, the email's sentence, the terms' three sentences after Max's yes (decision 5). Server and page go together: on the preview first, then on the main site on one day, released for every member that day | Medium: a kept save must go on its day and with the account, "Delete for good" must be at once, and no more than 30 are kept of an account | `cloud.test.js`, `cloudbackup.test.js`, `cloudend.test.js`; `cloud-check.mjs`; the language checks; today's page against the new server, and the new page against today's server | The key: not released, a Delete is at once as today. It is not taken back while step 4 is released anywhere; the admin page warns through `needs` | M |
 | 4 | The list and the start, behind `cloud-on-demand`. Released only when step 3 is live on both servers | Saved games' rows, Play and Get it here, Bring all here, the device's choice, which devices start with which and where that is kept (decision 3), the start without downloads, the offer of the newest save before the game starts, Host again's look at the cloud, the day on a row when Cloud Saves have ended, the honest lines (Download all, Squad Hub, Add leagues, Progress, the year story), the card after a clearing, the rows without a connection, a save of a newer release left apart, the texts in ten languages, the early-access checks | Medium: a player may not find a save that used to be in the game's Load window. No save can be lost by it | `cloud-check.mjs` (new flows, one save of a newer release among them), `early-check.mjs`, `release-check.mjs`, `gonesaves-check.mjs`, `savesroom-check.mjs`, `smalldisk-check.cjs`, the language checks, `uiarea.test.js`; once on the real engine, both engines | The key: taken back or locked, the device plans as today and the next start brings what it lacks. For one player: "every save of my cloud" | M to L |
 | 5 | The server's read-back | A call that reads a cloud save back, unpacks all of it and answers its length and fingerprint | Medium: the server's work for large saves | `cloud.test.js`; `cloud-check.mjs`; one run against a real store on the preview with a save of 690 MB | Server only, on both servers. A setting switches it off; without the read-back no removal is allowed | S to M |
 | 6 | Remove from this device, behind `cloud-remove-here` | The button, the seven conditions, the order of the steps, Make room's list, the note of when a save was last played here | **The highest: the only step in which bytes leave a device** | A test for each condition that fails first; the page stopped between each two steps of the order, then a new start; `vault-check.cjs`, `vault-keep-check.cjs`, `gonesaves-check.mjs`, `notkept-check.mjs`, `cloudrace.test.js` (two devices), `lowdisk-check.cjs`; a real iPhone | Its own key, taken back alone. A save that was removed is a row in the cloud and comes back with Play | M |
@@ -794,10 +813,16 @@ Each step is a branch of its own, reviewed by itself, with the checks of the ski
   answer to C548, near the end.
 - **The preview first.** Steps 2, 4 and 6 change saves and how they travel between devices, so by CLAUDE.md they go
   to the preview first, for admins, and to the main site once the owner says go. Step 3 changes what Delete does for
-  every member, so its page half goes the same way; its server half is on both servers from the start, and must keep
-  every Delete, whichever page sent it. Until the page half follows on the main site, a Delete there is kept for 30
-  days without the two buttons: an admin can bring it back, the player cannot yet, and nothing makes it final sooner.
-  The privacy page covers that as it stands (`privacy.html:176-177`). The window should be days, not weeks.
+  every member, so it goes the same way, whole: the preview's server keeps a Delete from the day the step is there,
+  and the main site's still deletes at once. That difference is harmless while step 4 is nowhere, because every save
+  is then still on its devices as today. Then step 3 goes to the main site, and on the day the owner releases it
+  there the keeping, the new question and the two buttons begin together, for every member. Only after that day is
+  step 4 put on the preview.
+- **The other order, which I would not take:** the main site's server keeps every Delete from its deploy, and the
+  page's half follows later. It is the safe way round, since nothing is lost and an admin can bring a save back. Its
+  price is the player's: in those days the main site still asks "Delete {name} here and in the cloud? This cannot be
+  undone" (`saves.js:1080-1081`) while the server keeps the save for 30 days, and nobody can have a save gone at
+  once. The privacy page covers the keeping (`privacy.html:176-177`), not the untrue sentence. Decision 6.
 - **What only a real iPhone can show:**
   - whether a fetch of 100 to 300 MB packed runs to its end while a game runs, without iOS closing the tab for its
     memory. The parts keep the page's memory small, but the phone was the place of every earlier surprise
@@ -895,13 +920,20 @@ Each with my recommendation.
    the decision of 23 December, the only protection left is the question itself ("This is the only copy. It cannot
    be brought back."), and one wrong press then costs a career. I would not release the new start on that alone, and
    would not build the removal at all.
+   *How it begins on the main site is part of this decision.* I would have the keeping, the new question and the two
+   buttons begin there on one day, the day the owner releases the step for every member. The other order (the server
+   keeps first, the page follows) has days on which the main site still says "This cannot be undone" about a save
+   that is kept for 30 days, and on which a member cannot have a save gone at once. And a number: the cloud keeps
+   the last 30 deleted saves of an account, as many as it has places; a further Delete says which one then goes for
+   good.
 7. **The two safety parts: for every account with Cloud Saves at once, or Club Legends first.** The kept copy of a
-   deleted save with its two buttons, and "Bring all here" when Cloud Saves end (step 3): *at once, and it cannot be
-   otherwise.* The server keeps every Delete from its first day, so every account needs "Bring back" and "Delete for
-   good". The full-disk part (step 7): *at once,* as the owner chose for the last safety part of Cloud Saves on 6
-   December: it only keeps what would be refused. By the skill `early-access` this is the owner's call alone; each
-   part then has a key that is everyone's from its first day, which the owner releases on the day the server's half
-   is switched on, with its check as any other.
+   deleted save with its two buttons, and "Bring all here" when Cloud Saves end (step 3): *at once.* It could follow
+   the two days of the new start, but a member whose level falls between them would then have saves on no device
+   and a Delete that is at once again; for every member at once there is no such corner. The full-disk part (step
+   7): *at once,* as the owner chose for the last safety part of Cloud Saves on 6 December: it only keeps what would
+   be refused. By the skill `early-access` this is the owner's call alone; each part then has a key that is
+   everyone's from its first day, with its check as any other, and the server's keeping of a Delete begins with
+   that release (decision 6).
 8. **Account's list "Left in the cloud on this device".** With this feature those saves are ordinary rows of Saved
    games. *I would replace the list by one line that leads to Saved games, once the feature is open to everyone;*
    until then it stays.
@@ -989,7 +1021,7 @@ and on the preview before the part of the page that relies on it is shown on eit
 | A cloud save that got a second name | One more save in the cloud: it comes down | The new page asks its own server, which has the call |
 | The read-back before a removal | - | A server without it answers nothing: no removal (condition 5) |
 | A Delete on a device of today's page | Sends today's Delete | **Deletes at once. No copy is left anywhere** when the save was on no device. Hence the keeping on both servers first |
-| The same Delete, once both servers keep it | Sends today's Delete, and has no button for the kept copy until its half of step 3 arrives | Keeps it for 30 days |
+| The same Delete, once step 3 is released on the main site | A page of before, in a tab left open, sends today's Delete and still says "This cannot be undone" until it is loaded again; the save then stands under the list as kept | Keeps it for 30 days |
 | A deleted save in its 30 days, kept by the new server | Does not list it | Removes it on its 30th day and with the account, without knowing it: the hourly job and Delete account work on the whole backup store (`cloud.mjs:1798-1800`, `1666-1670`). Its list of replaced versions does not count it (`cloud.mjs:1222`). To be shown by a test with today's server code before the step goes out |
 | The key taken back | The device plans as today again | - |
 
@@ -1023,13 +1055,13 @@ do not move.
 ### C554: the safeguards came with the removal, but a save can be on no device from the first release on
 
 **Taken, and the order of the steps is changed.** The finding is right from the plan's own rules: with the list and
-the start alone, a save made on the laptop never reaches the phone by itself, and a cleared browser no longer gets
-its saves back by itself. So what keeps such a save is step 3 now, before the list and the start (step 4): the
-cloud's 30 days of a deleted save with "Bring back" and "Delete for good", and for the end of Cloud Saves "Bring all
-here" in Account's box, Delete account's count, the email's sentence and the terms' three sentences. Its server half
-is live on both servers before step 4 is shown to anyone. Decisions 5 and 6 say "before the first release", and
-decision 6 says what is left if the owner keeps the decision of 23 December. The rule that an account with a known
-end day keeps today's way is part of step 2's rules and step 4's start, as before.
+the start alone, a save made on the laptop never reaches the phone by itself, and a cleared browser no longer gets its
+saves back by itself. So what keeps such a save is step 3 now, before the list and the start (step 4): the cloud's 30
+days of a deleted save with "Bring back" and "Delete for good", and for the end of Cloud Saves "Bring all here" in
+Account's box, Delete account's count, the email's sentence and the terms' three sentences. It is released on the main
+site, and live on the preview, before step 4 is shown to anyone. Decisions 5 and 6 say "before the first release", and
+decision 6 says what is left if the owner keeps the decision of 23 December. The rule that an account with a known end
+day keeps today's way is part of step 2's rules and step 4's start, as before.
 
 ### C555: "a device in use keeps today's way" does not hold after its storage is cleared
 
@@ -1051,6 +1083,18 @@ wish are in the plan: the newest save is offered before the game starts, where "
 today (`loader.js:2700-2703`), with "Get it and play" and "Start without it", so the game's button never opens an
 older save without the player having been asked. One case stays as it is today: no connection, and another device
 saved since this one's last run.
+
+### The third look, at `fa53284d`: no open finding
+
+The reviewer found all five Fixed (`6df5400b` on `claude/code-review`) and asked for three additions, which are in:
+
+- **The days between the server's half and the page's half of step 3.** I had the server keep first and the page
+  follow. The reviewer's point: in those days the main site would still say "This cannot be undone" about a save that
+  is kept, and nobody could have a save gone at once. The plan now takes the other way: the keeping, the question and
+  the two buttons begin on one day on the main site (A deleted save is kept for 30 days; section 7, The preview
+  first), and decision 6 puts both orders before the owner.
+- **"This cannot be undone"** is in the list of sentences that change (section 5).
+- **A number for the kept deleted saves:** the last 30 of an account (the same part, and section 6 for its cost).
 
 ### The small points of both reviews
 
