@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Cloud saves on demand: a sketch</title>
+<style>
+:root{--bg:#0b0d10;--panel:#151a20;--raised:#1d242c;--text:#e8ebef;--muted:#97a2af;--line:#29313b;--accent:#35b673;--ink:#06140c;--warn:#e3b341}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;padding:28px}
+main{max-width:1080px;margin:auto}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:30px 0 10px}p{margin:0 0 10px}.m{color:var(--muted)}.s{font-size:13px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.top b{font-size:18px}
+button{font:inherit;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:6px 12px;white-space:nowrap}.p{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:600}
+table{width:100%;border-collapse:collapse}th{font-weight:500;color:var(--muted);text-align:left;font-size:13px;padding:6px 8px}td{border-top:1px solid var(--line);padding:9px 8px;vertical-align:middle}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.a{text-align:right;white-space:nowrap}.a button{margin-left:4px}.here{color:var(--accent)}.cl{color:#8ab8ff}.w{color:var(--warn)}
+.foot{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin-top:14px}.bar{height:8px;border-radius:4px;background:var(--raised);overflow:hidden;margin:12px 0 6px}.bar i{display:block;height:100%;background:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start}.menu{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:6px;width:290px}.menu div{padding:8px 10px;border-radius:6px}.menu .on{background:#2a343f}
+.r{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.off{opacity:.5}
+@media(max-width:600px){body{padding:14px}.wide{display:none}.box{padding:14px}table,tbody,tr,td{display:block}tr:first-child{display:none}tr{border-top:1px solid var(--line);padding:10px 0}td{border:0;padding:2px 0;text-align:left}.n{text-align:left;color:var(--muted);font-size:13px}.a{text-align:left;padding-top:6px}.a button{margin:0 4px 0 0}}
+</style><main>
+<h1>Cloud saves on demand: a sketch</h1><p class="m">Drawn for the plan, not the real page. All names are invented. The words are drafts.</p>
+<h2>1. Saved games lists every save</h2>
+<div class="box"><div class="top"><b>Saved games</b><button>Close</button></div>
+<p class="s m">2 saves on this device, 120 MB · 3 more in your cloud, 322 MB: each comes when you play it.</p>
+<table><tr><th>Save</th><th class="n">Size</th><th class="n">Saved</th><th>Cloud</th><th></th></tr>
+<tr><td>Harbour City 2004.sav</td><td class="n">82 MB</td><td class="n">24 Dec, 21:10</td><td class="here">On this device and in the cloud</td><td class="a"><button class="p">Play</button><button>Download</button><button>⋯</button></td></tr>
+<tr><td>Northgate Rovers.sav</td><td class="n">38 MB</td><td class="n">22 Dec, 18:42</td><td class="here">On this device and in the cloud</td><td class="a"><button class="p">Play</button><button>Download</button><button>⋯</button></td></tr>
+<tr><td>Millbrook Town 2009.sav</td><td class="n">200 MB</td><td class="n">15 Dec, 09:05</td><td class="cl">In the cloud, not on this device</td><td class="a"><button class="p">Play</button><button>Download</button><button>⋯</button></td></tr>
+<tr><td>Eastvale first try.sav</td><td class="n">40 MB</td><td class="n">2 Dec, 20:31</td><td class="cl">In the cloud, not on this device</td><td class="a"><button class="p">Play</button><button>Download</button><button>⋯</button></td></tr>
+<tr><td>Summer career.sav</td><td class="n">82 MB</td><td class="n">11 Nov, 17:20</td><td class="cl">In the cloud, not on this device</td><td class="a"><button class="p">Play</button><button>Download</button><button>⋯</button></td></tr></table>
+<div class="foot"><button class="p">Upload a save…</button><button>Download all</button><label class="s"><input type="checkbox"> Keep all my saves on this device</label></div></div>
+<h2>2. Play gets it first. The game's own Load window shows the same box</h2>
+<div class="grid"><div class="box"><b>Getting Millbrook Town 2009.sav</b><p class="s m">From your cloud. Next time it opens at once.</p><div class="bar"><i style="width:46%"></i></div><p class="s">39 of 85 MB · about 9 seconds left</p><div class="r"><button>Cancel</button></div></div>
+<div class="box"><b>Millbrook Town 2009.sav did not come</b><p class="s m">The connection was lost. The save is safe in your cloud, and nothing on this device has changed.</p><div class="r"><button class="p">Try again</button><button>Close</button></div></div></div>
+<h2>3. Remove from this device</h2>
+<div class="grid"><div class="menu"><div>Edit in Squad Hub</div><div>Download for the PC game</div><div class="on">Remove from this device<br><span class="s m">Frees 38 MB. It stays in your cloud.</span></div><div style="color:#ff7b72">Delete here and in the cloud…</div></div>
+<div class="box"><b class="w">There is little room on this device</b><p class="s">Millbrook Town 2009.sav needs 200 MB. You have not played these lately:</p><p class="s m">Summer career.sav · Eastvale first try.sav · 4 more</p><div class="r"><button class="p">Remove 6 saves from this device (512 MB)</button><button>Not now</button></div><p class="s m" style="margin-top:10px">They stay in your cloud.</p></div></div>
+<h2>4. When something is in the way</h2>
+<div class="grid"><div class="box"><b class="w">Your disk is full</b><p class="s">Harbour City 2004.sav is not in this browser: it is going to your cloud. You can go on playing; keep this page open until it says Saved to the cloud.</p><div class="r"><button class="p">Make room</button><button>Download</button></div></div>
+<div class="box"><b>No internet</b><p class="s off">Millbrook Town 2009.sav · 200 MB</p><p class="s m">Needs the internet: it is in your cloud. The saves on this device play as always.</p></div>
+<div class="box"><b class="w">Your membership ends on 14 January</b><p class="s">3 saves are only in your cloud (322 MB).</p><div class="r"><button class="p">Get them on this device</button></div></div></div>
+</main></html>
