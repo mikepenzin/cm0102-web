@@ -812,7 +812,7 @@ the same count on an open cause, and at Fixed a ready answer in the box, which g
 `CM_SUPPORT_ANSWERS=1`; then a developer's session may answer one report by its key: `PUT /api/admin/report-answer { key, text, email? }`
 with the support token. Only a report that the player sent, or that came with the error box that stopped the game (`where` is `fail`; not a sudden
 stop, which is a guess), of the last 30 days. The reply: `{ key, saved, mail }`, mail being `sent`, `already` (an email of this report
-went, or may have gone: none goes again), `limit`, `no account`, `stopped` or `failed`, and nothing of the player, as the log. One email a
+went, or may have gone: none goes again), `limit`, `in Help only` (the player was signed out: it shows in Help in that browser), `stopped` or `failed`, and nothing of the player, as the log. One email a
 report, 20 a day (UTC) for all players and both servers, in `reports/support-answers.json` (the reports' keys and times, 30 days), written before
 an email goes: what cannot be written is not sent; one that the mail service refused may be tried again. The same text again sends nothing. The
 admin's word stands: an answer of the admin, or one the admin edited, is not written over (409), and one the admin took back stays away. The list

@@ -259,9 +259,13 @@ test('support: only a report that the player sent, or an error that stopped the 
   assert.equal(f.mails.length, 1);
 });
 
-test('support: no account, stopped by the player, failed; a refused email can be tried again, one that may have gone cannot', async (t) => {
+test('support: signed out, stopped by the player, failed; a refused email can be tried again, one that may have gone cannot', async (t) => {
   const f = await fixture(t, { supportAnswers: true }), say = async (key) => f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT);
-  assert.deepEqual(await say((await f.report({}, null)).key).then((r) => [r.status, r.saved, r.mail]), [200, true, 'no account']);
+  // Sent signed out: no email; the answer shows in Help in that browser, and only there.
+  const guest = (await f.report({}, null)).key;
+  assert.deepEqual(await say(guest), { status: 200, key: guest, saved: true, mail: 'in Help only' });
+  const help = async (anon) => (await (await fetch(`${f.base}/api/report/answers?anon=${anon}`, { headers: { 'x-cm': '1' } })).json()).answers;
+  assert.deepEqual((await help(A)).map((x) => x.text), ['Yes']); assert.deepEqual(await help(A.replace('1111', '2222')), []);
   await f.stats.mailStop('42', true);
   const { key } = await f.report();
   assert.equal((await say(key)).mail, 'stopped');

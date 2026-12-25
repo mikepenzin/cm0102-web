@@ -22,7 +22,7 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
   async function send(key, { support = false } = {}) {
     if (!on) return { error: 'this server sends no emails' };
     const r = await stats.reportFile(key), sub = subOf(r?.id);
-    if (!sub) return { how: 'no account', error: 'the report has no account: the answer is in Help, in that browser' };
+    if (!sub) return { how: 'in Help only', error: 'the report has no account: the answer is in Help, in that browser' };
     if (await stats.mailStopped(sub)) return { how: 'stopped', error: 'this player stopped emails with answers: the answer is in Help' };
     const who = await cloud.adminIdentity(sub).catch(() => null);
     if (!who?.email) return { error: 'the account has no address, or it could not be read' };
@@ -48,8 +48,8 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
     return sent ? { at } : { error: why };
   }
   // The support token's answer to one report, and its email when asked: { status, body }. The body says that the answer is saved and what
-  // became of the email, in one word: sent, already (one went, or may have gone, for this report), limit (of the day), no account, stopped,
-  // failed. Never whose report it is, nor why it failed.
+  // became of the email, in one word: sent, already (one went, or may have gone, for this report), limit (of the day), in Help only (sent signed
+  // out: it shows in that browser), stopped, failed. Never whose report it is, nor why it failed.
   async function bySupport({ key, text, email } = {}) {
     const no = (r) => ({ status: r.status ?? 400, body: { error: r.error } });
     if (typeof text !== 'string' || !text.trim()) return no({ error: 'an answer needs a text' });
