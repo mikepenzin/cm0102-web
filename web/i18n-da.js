@@ -2042,6 +2042,7 @@ export default {
   "Careers": "Karrierer",
   "Every career you play here, kept also when its save is gone.": "Alle karrierer, du spiller her, bevaret også når deres gemte spil er væk.",
   "← Careers": "← Karrierer",
+  "← Saved games": "← Gemte spil",
   "Its save is not on this device, so Season review can't open these seasons. This is what the diary kept.": "Dens gemte spil er ikke på denne enhed, så Sæsonoversigt kan ikke åbne disse sæsoner. Dette er, hvad dagbogen har bevaret.",
   "Version shown: {version}": "Version, der vises: {version}",
   "its save is not on this device": "dens gemte spil er ikke på denne enhed",

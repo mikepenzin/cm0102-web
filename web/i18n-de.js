@@ -2042,6 +2042,7 @@ export default {
   "Careers": "Karrieren",
   "Every career you play here, kept also when its save is gone.": "Jede Karriere, die du hier spielst, auch dann noch da, wenn ihr Spielstand weg ist.",
   "← Careers": "← Karrieren",
+  "← Saved games": "← Spielstände",
   "Its save is not on this device, so Season review can't open these seasons. This is what the diary kept.": "Ihr Spielstand ist nicht auf diesem Gerät, daher kann Saisonrückblick diese Saisons nicht öffnen. Das hier hat das Tagebuch behalten.",
   "Version shown: {version}": "Gezeigte Version: {version}",
   "its save is not on this device": "ihr Spielstand ist nicht auf diesem Gerät",

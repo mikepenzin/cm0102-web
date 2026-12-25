@@ -164,6 +164,23 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens,
   onLanguage(badge);
   $('review-close').onclick = () => $('review').close();
 
+  // The way back at the review's top. from: { to: 'saves' | 'careers' | 'hub', go? }. Saved games closed for the review, so
+  // saves.js gives go(), which opens it again. Careers and Squad Hub stay under it: back to them, at the button that opened
+  // the review, or to Saved games if their window went meanwhile. The button pressed last is it: Safari gives a pressed
+  // button no focus.
+  let pressed = null;
+  document.addEventListener('click', (e) => { pressed = e.target.closest?.('button') ?? pressed; }, true);
+  const under = { careers: 'saves', hub: 'editor' };
+  const wayBack = ({ to, go }) => {
+    const opener = pressed;
+    return { to, go() {
+      $('review').close();
+      if (go) go();
+      else if (!$(under[to]).open) $('saves-open').click();
+      else if (opener?.isConnected) opener.focus({ preventScroll: true });
+    } };
+  };
+
   const part = {
     // The save's version (its size and time): a save replaced under the same name gets links of its own.
     version(file) { try { const st = FS.stat(`${dir}/${file}`); return `${st.size}|${+new Date(st.mtime)}`; } catch { return ''; } },
@@ -182,7 +199,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, screens,
   return {
     part,
     // season: { place, year, club, half, comp }: at once that season of the manager in that place of the game (Careers).
-    open(file, season = null) { badge(); artOnItsWay(access()); return screens.open('review', { data: { file, season } }); },
+    open(file, season = null, from = null) { badge(); artOnItsWay(access()); return screens.open('review', { data: { file, season, from: from && wayBack(from) } }); },
     accountChanged: badge,
     // true, false, or undefined while not known.
     known: (f) => known[sig(f)],

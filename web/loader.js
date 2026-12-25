@@ -2828,7 +2828,7 @@ function runEngine(files, info) {
       diary = createDiary({ FS, dir: SAVE_DIR, log, saving: () => crumbs.saving(), phone: () => appleMobile() !== null, running: () => running,
         allowed: () => (account.me ? !diaryLocked() : diaryWho() !== null),
         channel: typeof BroadcastChannel === 'function' ? new BroadcastChannel('cm0102-diary') : null });
-      careersPart = { diary, share: createCareerShare({ log, toast, account }), openReview: ({ save, ...season }) => review.open(save, season) };
+      careersPart = { diary, share: createCareerShare({ log, toast, account }), openReview: ({ save, ...season }) => review.open(save, season, { to: 'careers' }) };
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
@@ -2857,7 +2857,7 @@ function runEngine(files, info) {
         // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
-      const editor = mountEditor({ hub, screens: appScreens, opensAlone, backToGame: editorAlone ? gameAgain : null, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
+      const editor = mountEditor({ hub, screens: appScreens, opensAlone, backToGame: editorAlone ? gameAgain : null, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name, null, { to: 'hub' }),
         onPageKey,
         coloursAccess: () => featureAccess('attribute-colours'),
         onColoursChange: () => gameColours.refresh() });

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { draw, fakePage } from '../testing';
 import { Review } from './review';
 import type { StoryPart } from '../timeline/types';
-import type { Career, Item, Reviewed, ReviewPart, Season, Which } from './types';
+import type { Career, Item, Opening, Reviewed, ReviewPart, Season, Which } from './types';
 
 const season = (year: number, more: Partial<Season> = {}): Season => ({ year, club: 1, clubName: 'Leeds', called: `${year}/0${year - 1999}`, comp: 7, compName: 'Premier Division', pos: 2, endYear: year + 1, ...more });
 const line = (club: number, clubName: string, pos: number, pts: number) => ({ club, clubName, pos, p: 38, w: 20, d: 8, l: 10, gf: 60, ga: 40, pts });
@@ -14,7 +14,7 @@ const reviewed = (s: Season, more: Partial<Reviewed> = {}): Omit<Reviewed, 'mana
   signing: null, sale: null, unsure: null, ...more,
 });
 
-async function screen({ career = {} as Partial<Career>, part = {} as Partial<ReviewPart>, at = null as Which | null, settle = true, locked = false, timeline = false, files = (async () => { throw new Error('no files'); }) as StoryPart['files'] } = {}) {
+async function screen({ career = {} as Partial<Career>, part = {} as Partial<ReviewPart>, at = null as Which | null, settle = true, locked = false, timeline = false, from = undefined as Opening['from'], files = (async () => { throw new Error('no files'); }) as StoryPart['files'] } = {}) {
   TestBed.resetTestingModule();
   const page = fakePage(), opened: Career[] = [], asked: unknown[][] = [];
   const of: Record<number, ReturnType<Career['seasons']>> = {
@@ -32,7 +32,7 @@ async function screen({ career = {} as Partial<Career>, part = {} as Partial<Rev
   if (locked) page.features['season-review'] = { state: 'locked', badge: '', locked: 'Club Legends have it now' };
   if (!timeline) page.features['career-timeline'] = { state: 'locked', badge: '', locked: 'the timeline later' };
   Object.defineProperty(page, 'story', { value: { light: () => false, files } });
-  const { f, el } = await draw(Review, { page, data: { file: 'Leeds.sav', season: at } });
+  const { f, el } = await draw(Review, { page, data: { file: 'Leeds.sav', season: at, from } });
   const shown = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => { setTimeout(r); }); await f.whenStable(); } };
   if (settle) await shown();
   const press = async (what: string) => { const b = el.querySelector<HTMLElement>(what); if (!b) throw new Error(`no ${what}`); b.focus(); b.click(); await shown(); };
@@ -167,6 +167,33 @@ describe('Season review', () => {
     link('https://x.test/s/2');                             // the first account's link comes late
     await s.shown();
     expect(s.text('#review-text')).not.toContain('https://x.test/s/2');
+  });
+
+  it('has one way back at the top: to where it was opened from, then a step at a time', async () => {
+    for (const [to, words] of [['saves', '← Saved games'], ['careers', '← Careers'], ['hub', '← Squad Hub']] as const) {
+      const went: string[] = [];
+      const s = await screen({ from: { to, go: () => { went.push(to); } } });
+      const back = () => [...s.el.querySelectorAll<HTMLElement>('[data-review-back]')].map((b) => b.textContent!.trim());
+      expect(back()).toEqual([words]);
+      expect(s.el.firstElementChild!.querySelector('[data-review-back]')).not.toBeNull();      // the first thing of the window
+      await s.press('[data-review-year="2001"]');
+      expect(back()).toEqual(['← Seasons']);
+      await s.press('[data-review-picture]');
+      expect(back()).toEqual(['← Review']);
+      await s.press('[data-review-back]');
+      await s.press('[data-review-back]');
+      expect(back()).toEqual([words]);
+      await s.press('[data-review-back]');
+      expect(went).toEqual([to]);
+    }
+  });
+
+  it('has the way back also while the save is read, for a save that cannot be reviewed and when it is locked', async () => {
+    const from = { to: 'saves' as const, go: () => {} };
+    for (const how of [{ settle: false }, { locked: true }, { part: { read: async () => { throw new Error('broken'); } } }]) {
+      const s = await screen({ from, ...how });
+      expect(s.el.querySelector('[data-review-back]')!.textContent!.trim()).toBe('← Saved games');
+    }
   });
 
   it('puts the link into the text of its own season and language only', async () => {

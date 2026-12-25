@@ -2042,6 +2042,7 @@ export default {
   "Careers": "Karriärer",
   "Every career you play here, kept also when its save is gone.": "Alla karriärer du spelar här, bevarade även när sparfilen är borta.",
   "← Careers": "← Karriärer",
+  "← Saved games": "← Sparade spel",
   "Its save is not on this device, so Season review can't open these seasons. This is what the diary kept.": "Dess sparfil finns inte på den här enheten, så Säsongsöversikt kan inte öppna de här säsongerna. Det här är vad dagboken har bevarat.",
   "Version shown: {version}": "Version som visas: {version}",
   "its save is not on this device": "dess sparfil finns inte på den här enheten",

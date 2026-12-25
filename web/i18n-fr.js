@@ -2042,6 +2042,7 @@ export default {
   "Careers": "Carrières",
   "Every career you play here, kept also when its save is gone.": "Chaque carrière que vous jouez ici, gardée même quand sa sauvegarde n'existe plus.",
   "← Careers": "← Carrières",
+  "← Saved games": "← Mes parties",
   "Its save is not on this device, so Season review can't open these seasons. This is what the diary kept.": "Sa sauvegarde n'est pas sur cet appareil : Bilan de saison ne peut donc pas ouvrir ces saisons. Voici ce que le journal a gardé.",
   "Version shown: {version}": "Version affichée : {version}",
   "its save is not on this device": "sa sauvegarde n'est pas sur cet appareil",
