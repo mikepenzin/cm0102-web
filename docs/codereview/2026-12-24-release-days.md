@@ -1,6 +1,12 @@
-# Review: claude/release-days @ f14bb982, then 6acc2881, then 81935864
+# Review: claude/release-days @ f14bb982, then 6acc2881, then 81935864, then 621f04e1
 
 24 December 2026 (UTC). A feature is released in two steps, to Club Legends and then to everyone, on Admin, Early access; a new one is not released until the owner says so. Against origin/main 643f9743.
+
+**Verdict after the fourth look (621f04e1, 25 December): ready to merge.** Looked at: the author's own commit 621f04e1 and the join.
+- **`add-leagues`, the 28th new key:** not released, its row at Squad Hub's start is gone, and its window closes when it is taken back. A run under way stops with the window (the screen aborts it when it goes) and nothing is stored, as when the player closes it. `RELEASED_BEFORE` is still the live site's 41.
+- **6697390b** joins 1860e928 exactly as git does by itself. Of what it brings, Add leagues (b2e66d47), the competitions' names (b21e52d1) and the season's wait after a load (f8073657) have their own reviews by others; I did not read them again. bbd5cdc7 (a test script and a line of research, no game code) has no review I could find.
+
+Run here on this head: `release-check`, `addleagues-check`, `early-check`, all ok; 143 unit tests, all pass. No CI on this head yet. Not run: the same-save checks for the engine code that the join brings, and `locks-check`: both need the game files.
 
 **Verdict after the third look (81935864): ready to merge.** The first small point is taken: after a way back, a tab that was open on this build keeps hidden what waits (`withNoDays`, five lines). What this browser's player had stays there until a reload, also after a sign-out in that tab; its server routes are not there any more, so that is only the page. Run here on this head: `release-check` with its new case and `careers-account-check`, all ok; the unit tests of early access, What's new and the preview, all pass. No CI on this head yet; `locks-check` still to run with the game files, as below.
 
