@@ -1,0 +1,34 @@
+# F168: the first round of our own play-offs is no longer the "Eleventh Round"
+
+`claude/play-off-round-names` `9d4c4048`, three commits on main `643f9743`, for main only. CI green.
+
+**Verdict: NOT YET. One finding, C533, in the second part.** The first part is right.
+
+## C533 (MEDIUM): in the nine other languages, the results screens lose the round names they had in the player's language
+
+**A player sees:** a career in German, 2005/06, Champions League, Results, 7 March 2006. Before: "Zweitrunden-Rückspiel". Now: "Round of 16 Second Leg".
+
+**Why:** the names in `round-names.tsv` are English only, and `name_round` writes them as they are. The five functions that now set the competition (0x4bffc0 for three screens, 0x49d380, 0x4b0b80) had none before, so there the original's name in the player's language stood. All 48 rows are concerned: UEFA cups, World Cup, European, African and Asian championships, Argentina.
+
+**Run:** one save (German, 2005 database, 20 April 2006), the same clicks, `9d4c4048` against `7f903473` (live-next-3, without F168):
+
+| Screen | Without F168 | With F168 |
+|---|---|---|
+| Champions League, Results, 21 February | Zweitrunden-Hinspiel | Round of 16 First Leg |
+| Champions League, Results, 7 March | Zweitrunden-Rückspiel | Round of 16 Second Leg |
+| The menu of rounds, Champions League and UEFA Cup | Round of 16, Round of 32 | the same: English already |
+
+So the results screen is seen. The day's results, the latest scores and the news of a cup tie are by reading: they go through the same function. In the news an English name would stand inside a German sentence.
+
+**Asked for:** in a game that is not in English, the calls that are new here keep the original's name, and take only the code of the first round (110 to 10), which the original translates. Or give the table names in the nine languages; that would also mend the places that are English already. A test with the language set to German.
+
+## Read and run, right
+
+- The registers at the three return addresses: the fixture in esi (0x490e78, 0x7185ee) and ebx (0x7247fb), the competition's record at +0x14 (used so by the original at 0x724836). The width of the line under the name is measured from the text (0x5e5ad0), so a longer name fits. The news has 100 bytes for the name (0x4b0e65) and the longest is shorter.
+- The changed third argument stays inside the call: each caller drops it after the return.
+- The author's run, `play_off_round_names_run.py`: ok for Norway 2020 and Holland 2005 here too.
+- English career, Arsenal 2005/06: Results of the UEFA Cup, "Round of 16 First Leg", as the Next Match screen says. That is an improvement.
+
+Not run: the unit tests (CI has them), the same-save set. The names are written for the screen only; the author's two saves of 340 days are the same as main's.
+
+What a player can no longer see: the round names in the player's own language on the screens above (C533).
