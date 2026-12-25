@@ -6,7 +6,7 @@ the owner decides. From the code and git; what was tried and what was only read 
 
 ## In short
 
-1. 27 new features, and **none of them shows to any player by itself**: since `claude/release-days` a new feature is not released until the owner
+1. 28 new features, and **none of them shows to any player by itself**: since `claude/release-days` a new feature is not released until the owner
    releases it, to Club Legends and then to everyone, on the admin page's Early access tab (part 3, A). So the version can go live on any day,
    and the features come out in waves.
 2. For everyone at once: saves are safer (a full disk, two devices, a browser that keeps nothing), and the game's own rules are nearer to real life.
@@ -27,6 +27,7 @@ levels. "Everyone": from the first minute.
 | **Careers**: a diary of every career, kept also when its save is gone; notes, trophies, a picture to share | Saved games, a new tab | `career-diary` |
 | **Squad planner**: your squad by position, contracts, loans and gaps | Squad Hub of a save, the new tab Planner | `squad-planner` |
 | **Injuries and bans**: who can't play for you and for your next opponent | The same tab | `injuries-bans` |
+| **Add leagues**: more countries in a career you already have, as a new save beside the old one; Chrome and Edge on a computer | Squad Hub, its start | `add-leagues` |
 | **Progress**: who grew and who faded between two saves | Squad Hub of a save, a new tab | `squad-progress` |
 | **Install the game** as an app | Help; the tip on a phone | `install-app` |
 | **Your reports**: what you sent, and how each report stands | Help | `my-reports` |
@@ -136,7 +137,7 @@ The terms, refunds, pricing and draw rules pages do not change.
 
 ### Before the deploy
 
-**A. Which features come when.** After the deploy the 27 new features stand under Not released on Admin, Early access: only admins see them, with a
+**A. Which features come when.** After the deploy the 28 new features stand under Not released on Admin, Early access: only admins see them, with a
 "Not released" badge, so the owner can try each on the main site. The 41 the site has now keep their days exactly.
 - Release one, or several as a wave, to Club Legends: now or on a day (00:00 UTC). The day for everyone is filled in 14 days later; change it or
   leave it empty.
@@ -144,7 +145,7 @@ The terms, refunds, pricing and draw rules pages do not change.
   UTC); those below Club Legend then lose it until its day for everyone. From 2 January on nobody loses anything.
 - An option on Settings, Patches needs Game options, and some parts of online play need Online play: the page asks before releasing half a feature.
 - **A proposal for the waves** (a suggestion, by judgement and not by any count of what players ask for; the owner changes it as they like). A week apart, each for everyone
-  14 days after Club Legends. The 27 keys, each once:
+  14 days after Club Legends. The 28 keys, each once:
 
   | Wave | Club Legends | Everyone | What | Why together |
   |---|---|---|---|---|
@@ -153,6 +154,9 @@ The terms, refunds, pricing and draw rules pages do not change.
   | 3. Rules for a new game | 16 January | 30 January | `substitutes`, `european-squad-30`, `national-squads`, `basque-any-player`, `foreign-limits-in`, `loans-end` | All chosen when a new game starts: one reason to start one |
   | 4. What you see in the game | 23 January | 6 February | `attribute-display`, `middle-scores`, `tactics-positions`, `clear-future-line`, `facilities-number`, `any-squad-status`, `auto-save-own-file`, `compare-without-asking` | Small options for a career that already runs |
   | 5. Money and a harder game | 30 January | 13 February | `more-offer-amounts`, `no-price-complaints`, `restricted-tactics`, `manager-potential-200`, `marking-limit` | They change how hard the game is |
+  | 6. More leagues in a career | 6 February | 20 February | `add-leagues` | The strongest, and the only one that makes a new save out of a career: alone, so a fault is seen at once and taken back alone |
+
+  Wave 6 stands last so that the dates of the other five stay; it needs none of them, so the owner can move it to any earlier day.
 
   All the options need `game-options`, which the site has already. If the version goes live later than 2 January, every day moves with it.
 - **Right after the deploy**, look that the list Not released holds what it should: a day that somebody saved on the preview's admin page for a new
@@ -323,7 +327,7 @@ The levels are a proposal; **the owner confirms or changes them before the day.*
 | | Admin, Error reports, Causes: the ones with no state, newest first | Causes known from before | A new one from three or more people: read its log |
 | **After 1 hour**, then 3, 6 and 24 | Overview, Versions: the newest line | See the levels | See the levels |
 | | The three signs of a lost save (below) | None | One: stop and look |
-| **The next morning** | The same, and Early access: the 27 new features stand under Not released, or on the days the owner gave; the older ones have their days as before | They do | Correct them on that page |
+| **The next morning** | The same, and Early access: the 28 new features stand under Not released, or on the days the owner gave; the older ones have their days as before | They do | Correct them on that page |
 
 **Levels, by the Versions panel** (at least 50 visits; below that the panel says so itself, and only single reports count):
 

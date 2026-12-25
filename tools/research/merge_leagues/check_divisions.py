@@ -17,7 +17,7 @@ def leagues(s):
     out = {k: collections.defaultdict(list) for k in on}
     for c in range(len(club) // 581):
         n, d = I(club, 581 * c + 0x53), I(club, 581 * c + 0x57)
-        if n in on and d >= 0: out[n][d].append(club[581 * c + 4:581 * c + 55].split(b"\0")[0])
+        if n in on and d >= 0: out[n][d].append(savio.club_name(club[581 * c + 4:581 * c + 55].split(b"\0")[0]))
     return {n: {d: sorted(v) for d, v in x.items()} for n, x in out.items()}
 
 

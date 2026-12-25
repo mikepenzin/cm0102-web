@@ -49,7 +49,9 @@ const JOINED = { Belgium: [107, [2, 3]], Germany: [105, [18, 19, 20, 21]] };
 // The parts that addLeagues reads (SaveFile.load before it, for a saved game read from a Blob), and those of the database.
 // SEASON is in the saved games of the Bosman Edition only.
 const SEASON = 'bosman_season.dat';
-export const PARTS = [SEASON, 'general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat'];
+const OPTIONS = 'bosman_rules.dat', EVERY_PLAYER = 30;            // the rule options of a career: a byte each from +8, by their number (rules_list.h)
+const ENGLISH = 'eng.lng', LANGUAGE_FILES = [ENGLISH, 'fra.lng', 'ger.lng', 'ita.lng', 'esp.lng', 'dan.lng', 'hol.lng', 'nor.lng', 'por.lng', 'swe.lng'];
+export const PARTS = [SEASON, OPTIONS, 'general.dat', 'index.dat', 'nation.dat', 'continent.dat', 'club.dat', 'club_comp_history.dat', 'staff.dat', 'awards.dat', 'discipline.dat', ...LANGUAGE_FILES];
 export const DATABASE_PARTS = ['club.dat', 'club_comp.dat', 'club_comp_history.dat'];
 export const SAME_CLUBS = 0.95;           // the share of the career's clubs that must have their name in the database (databaseFits)
 
@@ -128,12 +130,42 @@ const text = (b, o) => { let s = ''; for (let i = o; i < o + 51 && b[i]; i++) s 
 const joined = (list) => { const out = new Uint8Array(list.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of list) { out.set(x, o); o += x.length; } return out; };
 const put = (file, name, data) => { const m = file.member(name); m.data = data; m.changed = true; };
 
-// The nations of the saved game's table by name: { id, at (its row), byte (the league byte), continent }.
+// The English name of a club or a nation in a saved game. A game in another language writes the names of its file over the records (0x5339a0), a save holds
+// them so, with all ten files (C530). As the engine does (src/recomp_rt/win/season_english.c): where the record has the text of its row in the language's file, the
+// name is that row of eng.lng; else the text stays, a name that the file leaves empty or that the season rules gave. The rows: a nation's id, a club's id in the database.
+const LANGUAGE_ROWS = [[0, 0x4f], [1, 0xba], [2, 0x53], [3, 0x6d]];        // season_lng.c: [the count in the header, bytes a row]: clubs, continents, competitions of nations, nations
+function languageRows(file, name) {
+  if (!file.ready(name)) return null;
+  const b = file.read(name), dv = dvOf(b), at = [];
+  let end = 32;
+  if (b.length < end) return null;
+  for (const [k, size] of LANGUAGE_ROWS) { const count = dv.getInt32(4 * k, true); if (count < 0 || end + count * size > b.length) return null; at.push([end, size, count]); end += count * size; }
+  const row = ([from, size, count]) => (i) => (i >= 0 && i < count ? text(b, from + size * i) : '');
+  return { club: row(at[0]), nation: row(at[3]) };
+}
+const names = new WeakMap();                                 // file: { club(row, text), nation(row, text) }
+function englishNames(file) {
+  if (names.has(file)) return names.get(file);
+  const table = file.read('nation.dat'), dv = dvOf(table), said = [], as = (kind, from, to) => (row, name) => (name && from[kind](row) === name && to[kind](row)) || name;
+  for (let at = 0; at + NATION_SIZE <= table.length; at += NATION_SIZE) said.push([dv.getInt32(at, true), text(table, at + 4)]);
+  // The language of the records: the file that most nations have their name from, its own or, where its row is empty, the English one. Without the second count
+  // a Norwegian or a Swedish save is taken for a Danish one.
+  const english = languageRows(file, ENGLISH), same = (rows) => said.filter(([row, name]) => name === (rows.nation(row) || english.nation(row))).length;
+  let own = null, most = english ? same(english) : said.length;
+  if (most < said.length * 0.9) for (const l of LANGUAGE_FILES.slice(1)) { const rows = languageRows(file, l), n = rows ? same(rows) : 0; if (n > most) { own = rows; most = n; } }
+  const out = own ? { club: as('club', own, english), nation: as('nation', own, english) } : { club: (_, name) => name, nation: (_, name) => name };
+  names.set(file, out);
+  return out;
+}
+
+// The nations of the saved game's table by English name: { id, at (its row), byte (the league byte), continent }.
 const NEW_NAMES = { 'Türkiye': 'Turkey' };                  // the 2026 data; the row (id 192) is the same nation
 export function nationsOf(file) {
-  const b = file.read('nation.dat'), dv = dvOf(b), out = new Map();
-  for (let at = 0; at + NATION_SIZE <= b.length; at += NATION_SIZE)
-    out.set(NEW_NAMES[text(b, at + 4)] ?? text(b, at + 4), { id: dv.getInt32(at, true), at, byte: b[at + LEAGUES], continent: dv.getInt32(at + 0x71, true) });
+  const b = file.read('nation.dat'), dv = dvOf(b), english = englishNames(file), out = new Map();
+  for (let at = 0; at + NATION_SIZE <= b.length; at += NATION_SIZE) {
+    const id = dv.getInt32(at, true), name = english.nation(id, text(b, at + 4));
+    out.set(NEW_NAMES[name] ?? name, { id, at, byte: b[at + LEAGUES], continent: dv.getInt32(at + 0x71, true) });
+  }
   return out;
 }
 
@@ -243,11 +275,13 @@ function wholeDatabase(database) {
 // another one a load can stop the game (0x5dc7d4). Of the 7,500 clubs of a career of the base data, all have their name
 // there, 6,722 in November 2007 and 997 in October 2024. A player renames a few, or makes one (Create club). October 2003
 // and September 2005 have 7,489 and 7,426 of them: too near to tell, so the caller must know the career's data set.
-function databaseFits(clubs, fromDatabase, db) {
+const OTHER_DATABASE = 'this is not the database that the career was made from';
+function databaseFits(file, fromDatabase, db) {
   const ddv = dvOf(db), names = new Map();
   for (let at = 0; at + CLUB_SIZE <= db.length; at += CLUB_SIZE) names.set(ddv.getInt32(at, true), text(db, at + 4));
-  const same = fromDatabase.filter((id, i) => names.get(id) === text(clubs, i * CLUB_SIZE + 4)).length;
-  if (same < fromDatabase.length * SAME_CLUBS) throw fail('this is not the database that the career was made from');
+  const clubs = file.read('club.dat'), english = englishNames(file), other = (id, i) => names.get(id) !== english.club(id, text(clubs, i * CLUB_SIZE + 4)), same = fromDatabase.filter((id, i) => !other(id, i)).length;
+  if (same < fromDatabase.length * SAME_CLUBS) throw fail(OTHER_DATABASE);
+  return fromDatabase.filter((id, i) => names.has(id) && other(id, i)).length;
 }
 
 // Which award objects and rule bodies a saved game has, by name; with `adding`, those that it has after the merge.
@@ -330,7 +364,7 @@ function careerOf(file, database) {
   wholeSave(file); wholeDatabase(database);
   const nations = nationsOf(file), tables = tablesOf(file.read('index.dat')), count = (id) => tables[id].count;
   const fromDatabase = databaseClubs(file.read('index.dat'), count(0), count(1));
-  databaseFits(file.read('club.dat'), fromDatabase, database['club.dat']);
+  databaseFits(file, fromDatabase, database['club.dat']);
   const staff = file.read('staff.dat'), sdv = dvOf(staff), squad = new Uint32Array(count(0));
   for (let at = 0; at + STAFF_SIZE <= staff.length; at += STAFF_SIZE)
     if (sdv.getInt32(at + STAFF_PLAYER, true) >= 0) { const c = sdv.getInt32(at + STAFF_CLUB, true); if (c >= 0 && c < squad.length) squad[c]++; }
@@ -338,7 +372,10 @@ function careerOf(file, database) {
   return { nations, count, fromDatabase, squad, ...calendarOf(file), clubs: clubRows(file, all, database, fromDatabase) };
 }
 
-const calendarOf = (file) => {
+// Is the career one with the rule option load_all_players? Everyone is in it already, so the clubs that the game founds have no squad to bring (Australia, 2005).
+export const everyPlayer = (file) => file.has(OPTIONS) && file.read(OPTIONS)[8 + EVERY_PLAYER] > 0;
+
+export const calendarOf = (file) => {
   const general = dvOf(file.read('general.dat')), date = (at) => ({ day: general.getInt16(at, true), year: general.getInt16(at + 2, true) });
   const bosman = file.has(SEASON) ? dvOf(file.read(SEASON)) : null;
   return { today: date(TODAY), first: date(FIRST_DAY), season: { start: bosman?.getInt32(8, true) ?? DATA_SEASON, rules: !!bosman?.getInt32(12, true) } };
@@ -378,6 +415,23 @@ export function monthAgainst(nation, { day, year }, rules, table = rules ? MONTH
   const date = new Date(Date.UTC(year, 0, 1 + day));
   return table[nation]?.[year]?.[date.getUTCMonth()] === '+' ? null
     : fail('the leagues of {nation} cannot be added in {month} yet', { nation, month: date.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }) });
+}
+
+// The first month from this day on in which the nation can be added, { month (0 January), year }, or null: none that was measured.
+export function openMonth(nation, { day, year }, table = MONTHS) {
+  const now = new Date(Date.UTC(year, 0, 1 + day)).getUTCMonth();
+  for (let k = now; k < now + 24; k++) if (table[nation]?.[year + Math.floor(k / 12)]?.[k % 12] === '+') return { month: k % 12, year: year + Math.floor(k / 12) };
+  return null;
+}
+
+// Was the career made from another data set than this database? An Error with key and vars, or null. Careers of the original's own data have no club of it under
+// another name, also ten seasons on; the Library's databases of October 2003 and September 2005 have 4 and 25 of 2,090 (review C458). One may differ: a name
+// changed with another program.
+export function dataSetAgainst(file, database) {
+  try {
+    const tables = tablesOf(file.read('index.dat')), ids = databaseClubs(file.read('index.dat'), tables[0].count, tables[1].count);
+    return databaseFits(file, ids, database['club.dat']) > 1 ? fail(OTHER_DATABASE) : null;
+  } catch (e) { if (e.key) return e; throw e; }
 }
 
 // Why this nation cannot join this career (an Error with key and vars), or null.

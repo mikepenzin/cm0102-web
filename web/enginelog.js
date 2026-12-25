@@ -1,7 +1,7 @@
 // What the game's log says is wrong in a run that makes or loads a career for Add leagues (addleagues.js). A run with a line
 // that looks like a complaint and is not in KNOWN is refused: nobody reads the log of a player's phone.
 // The tools use it too: node web/enginelog.js < log, one bad line per line, exit code 1 when there is one.
-const COMPLAINT = /FAULT|FAILED|message box from|not applied|too few|too many|empty places?\b|places? .*\bempty|cannot|could not|not made|no tie with|does not relegate|not found|no balanced|error|refus|missing|no clubs \(/i;
+const COMPLAINT = /\bfault|FAILED|message box from|not applied|too few|too many|empty places?\b|places? .*\bempty|cannot|could not|not made|no tie with|does not relegate|not found|no balanced|error|refus|missing|no clubs \(/i;
 const NONE = /\b0 (?:names|rows|clubs)[^,;(]*not found/g;           // "0 names not found" is good news
 const TABLE = /^recomp: rules table: \d+ rows/;
 

@@ -2,7 +2,7 @@
 of the new save as it was written? A plain career comes back byte for byte. In a career with added leagues only these may
 differ: memory addresses (some rows hold them: 0x70000000 and up, 0x30000000 and up in the browser), and the parts that the added nations' matches of days
 gone by go into at the load (fixtures, club_dates.tmp, tactics.dat), the names of the leagues in general.dat, the running
-places in index.dat, the order of the rows of the two histories (one list in the game), and club +0x64 (professional or not), which the engine
+places in index.dat, the news of the day that the load writes (savio.new_news), the order of the rows of the two histories (one list in the game), and club +0x64 (professional or not), which the engine
 sets at every load. In 2001 the load itself moves the added nations' clubs to that season's divisions (Turkey, Spain, Belgium,
 Germany: the constructors that make them), so there a club's division (+0x57 to +0x63) may differ if it is the donor's. Anything else was put in a wrong place: this found
 the club fines table (Fine::load 0x5a5180), which stands after a list that is empty on the first day only. A table that is
@@ -75,6 +75,7 @@ for m in new.members:
     mine = {"general.dat": lambda p: 4 <= p < 520, "club.dat": lambda p: p % 581 == 0x64,
             "index.dat": lambda p: p < 8 + 67 * 22 and 0x3b <= (p - 8) % 67 < 0x3f}.get(m.name, lambda p: False)
     d = [p for p in d if not mine(int(p))]
+    if m.name == "news.dat": d = [p for p in d if not savio.new_news(x, y)(int(p))]
     other = [int(p) for p in d if not any(0 <= q <= len(x) - 4 and heap(x, q) and heap(y, q) for q in range(p - 3, p + 1))]
     if other:
         print(f"  {m.name}: {len(other)} bytes, first at {other[:5]}, of {len(x)}"); faults += 1
