@@ -15,6 +15,7 @@
 #include "season_comps.h"
 #include "season_rules.h"
 #include "season_con_champ.h"
+#include "season_match_dates.h"
 #include "season_cups.h"
 #include "season_nat_qual.h"
 #include "season_ofc_champ.h"
@@ -1345,4 +1346,44 @@ RT_WRAP(00442e80, chain_record_comp_season)
                     season_english(rd32(g_mem, comp + 4u) + 4u), object_year(comp), n);
     }
     o_00442e80();
+}
+
+/* ---- The match days (season_match_dates.h) ---- */
+
+#define NAME_EAST 0x480                 /* the stage names of AsianClubChamp::create_schedule (0x40b17e, 0x40b2f3) */
+#define NAME_WEST 0x481
+
+static int zone_name(const ChainStep *s, char zone)
+{
+    return s->kind != 'K' ? SEASON_DATES_GROUPS : zone == 'W' ? NAME_WEST : zone == 'E' ? NAME_EAST : 0;
+}
+
+int season_chain_stage_name(uint32_t cup, int stage)
+{
+    const SeasonChain *c = season_chain_playing(cup, season_change_file(cup));
+    for (int ph = 0; c && ph < c->phases; ph++)
+        for (int k = 0; k < c->steps[ph]; k++) {
+            const ChainStep *s = &c->step[ph][k];
+            if (stage >= s->stage && stage < s->stage + s->stages && s->kind == 'K') return zone_name(s, s->zone);
+        }
+    return 0;
+}
+
+/* The days of the steps that are not drawn yet. */
+int season_chain_dates(uint32_t cup, int now, SeasonDates *d)
+{
+    const SeasonChain *c = season_chain_playing(cup, season_change_file(cup));
+    if (!c) return 0;
+    for (int ph = 0; ph < c->phases; ph++)
+        for (int k = 0; k < c->steps[ph]; k++) {
+            const ChainStep *s = &c->step[ph][k];
+            if (s->stage <= now) continue;
+            for (int east = s->zone == 'E' && s->days_e; east <= (s->zone != 'W' && s->days_e > 0); east++)
+                for (int i = 0, n = east ? s->days_e : s->days; i < n; i++) {
+                    GameDay g = game_day(season_chain_abs(east ? &s->day_e[i] : &s->day[i], object_year(cup)), object_year(cup));
+                    int code = s->kind != 'K' ? 0 : round_code(cup, c, ph, s) + (n == 2 ? 3 + i : 0);
+                    season_dates_add(d, s->stage, s->kind == 'K' ? 0 : i, object_year(cup) + g.year, g.month, g.day, zone_name(s, s->zone), code);
+                }
+        }
+    return 1;
 }
