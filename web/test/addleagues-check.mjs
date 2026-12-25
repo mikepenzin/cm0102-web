@@ -169,7 +169,7 @@ await scene('Safari on a Mac', { ...base, agent: 'Mozilla/5.0 (Macintosh; Intel 
 
 await scene('an Android phone with Cloud Saves', { ...base, cloud: true, size: { width: 390, height: 844 }, agent: 'Mozilla/5.0 (Linux; Android 16; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' }, async ({ p, text, shot }) => {
   await p.locator('#editor-leagues').click();
-  await p.locator('#leagues-back').waitFor();
+  await p.locator('#leagues-elsewhere').waitFor();
   check('a phone: the save comes back through Cloud Saves, no choice', /Chrome and Edge.*Cloud Saves are on.*comes to this device/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
   await shot('phone');
 });
