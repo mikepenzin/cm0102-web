@@ -29,6 +29,6 @@ So the results screen is seen. The day's results, the latest scores and the news
 - The author's run, `play_off_round_names_run.py`: ok for Norway 2020 and Holland 2005 here too.
 - English career, Arsenal 2005/06: Results of the UEFA Cup, "Round of 16 First Leg", as the Next Match screen says. That is an improvement.
 
-Not run: the unit tests (CI has them), the same-save set. The names are written for the screen only; the author's two saves of 340 days are the same as main's.
+Not run: the unit tests (CI has them), the same-save set. The author reports two saves of 340 days that are the same as main's.
 
 What a player can no longer see: the round names in the player's own language on the screens above (C533).
