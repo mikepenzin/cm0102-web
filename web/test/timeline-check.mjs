@@ -63,10 +63,10 @@ async function openTimeline(p, one) {
   await p.waitForSelector('#cd-timeline .stop');
 }
 // Opens Share the story, and waits until it stands: a second press would close it.
-async function openShare(p) { await p.click('[data-story-share]'); await p.waitForSelector('#story-files'); }
+async function openShare(p) { await p.click('[data-story-share]'); await p.waitForSelector('[data-story-box]'); }
 // Presses a button of Share the story and gives the file that comes: { name, bytes }.
 async function save(p, what) {
-  if (!await p.isVisible('#story-files')) await openShare(p);
+  if (!await p.isVisible('[data-story-box]')) await openShare(p);
   await p.waitForSelector(`[data-story="${what}"]:not([aria-disabled])`);
   const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-story="${what}"]`)]);
   const bytes = readFileSync(await d.path());
@@ -109,7 +109,7 @@ const inReview = () => inPage('Season review', LAPTOP, { who: 'story', saves: { 
 
   const sent = [];
   p.on('request', (r) => { if (r.method() !== 'GET' || !r.url().startsWith(site.BASE)) sent.push(`${r.method()} ${r.url()} ${r.postData()?.slice(0, 200) ?? ''}`); });
-  check('a browser without a share sheet for files has the two Save buttons only', (await openShare(p), await p.locator('#story-files button').count()) === 2);
+  check('a browser without a share sheet for files has the two Save buttons only', (await openShare(p), await p.locator('[data-story-box] button').count()) === 2);
   await shot(p, 'share');
   const pdf = await save(p, 'save-pdf'), pages = textsOf(readPdf(pdf.bytes)), all = pages.flat().join('\n');
   check('Save as PDF gives a PDF with every season', pdf.name === 'Anna Testa, 2001-02 - 2003-04.pdf' && ['Anna Testa', '2001/02', '2002/03', '2003/04', 'Champions', 'Harbour City', 'cm0102.app'].every((x) => all.includes(x)), [pdf.name, all]);
@@ -152,7 +152,7 @@ const phone = (dev, name) => { const m = made(long(40)); return inPage(name, dev
   await shot(p, name);
   check(`${name}: the record signing is told`, /Record signing: Aleksandr Vyacheslavovich Ivanov, £23\.4m/.test(await text(p, '#cd-timeline')));
   await openShare(p);
-  check(`${name}: four buttons with a share sheet that takes files`, await p.locator('#story-files button').count() === 4 && !(await sideways(p, '#saves')).length, await sideways(p, '#saves'));
+  check(`${name}: four buttons with a share sheet that takes files`, await p.locator('[data-story-box] button').count() === 4 && !(await sideways(p, '#saves')).length, await sideways(p, '#saves'));
   await p.tap('[data-story="share-pdf"]');
   check(`${name}: a share sheet that wants another press: the page says so`, /Your PDF is ready: press Share PDF again\./.test(await says(p, '#toasts, .toast', /ready/)));
   await p.waitForSelector('[data-story="share-pdf"]:not([aria-disabled])');
@@ -167,8 +167,8 @@ const phone = (dev, name) => { const m = made(long(40)); return inPage(name, dev
 const narrow = () => { const m = made(long(40)); return inPage('320 px in French', { ...PHONE, viewport: { width: 320, height: 640 } }, { who: 'story', made: m, share: 'yes', lang: 'fr' }, async ({ p }) => {
   await openTimeline(p, long(40));
   await openShare(p);
-  const out = await p.evaluate(() => { const box = document.querySelector('#story-files').getBoundingClientRect(); return [...document.querySelectorAll('#story-files button')].filter((b) => b.getBoundingClientRect().right > box.right - 8).map((b) => b.textContent); });
-  check('320 px in French: the four buttons stay in their box, nothing wider than the screen', await p.locator('#story-files button').count() === 4 && !out.length && !(await sideways(p, '#saves')).length, [out, await sideways(p, '#saves')]);
+  const out = await p.evaluate(() => { const box = document.querySelector('[data-story-box]').getBoundingClientRect(); return [...document.querySelectorAll('[data-story-box] button')].filter((b) => b.getBoundingClientRect().right > box.right - 8).map((b) => b.textContent); });
+  check('320 px in French: the four buttons stay in their box, nothing wider than the screen', await p.locator('[data-story-box] button').count() === 4 && !out.length && !(await sideways(p, '#saves')).length, [out, await sideways(p, '#saves')]);
   const cut = await p.evaluate(() => [...document.querySelectorAll('cm-timeline h3')].filter((h) => { const words = h.textContent.split(' '), lines = new Set(), r = document.createRange(), n = h.firstChild; let at = 0; for (const x of words) { r.setStart(n, at); r.setEnd(n, at + x.length); if (new Set([...r.getClientRects()].map((q) => q.top)).size > 1) lines.add(x); at += x.length + 1; } return lines.size; }).map((h) => h.textContent));
   check('320 px in French: no club’s name is cut in a word', !cut.length, cut);
 }); };
@@ -182,6 +182,31 @@ const tapped = () => { const c = winner(2); return inPage('trophies on a phone',
 }); };
 
 // The fonts held back, so that a file takes long to make: what changes meanwhile leaves it unmade, and the next one is the right one.
+// The list of saves is there, nothing is pressed: the review's files come, as a save has a finished season. Not with data saving on, nor for who has no review.
+const nearby = () => inPage('the review got ready', LAPTOP, { who: 'story', saves: { [SAVE]: real } }, async ({ p }) => {
+  const came = () => p.evaluate(() => performance.getEntriesByType('resource').some((r) => /\/app\/review-/.test(r.name)));
+  check('Season review is not fetched before Saved games is opened', !await came());
+  await p.click('#saves-open');
+  await p.locator(`#saves-list tr:has-text("${SAVE}") button[data-review]`).waitFor();
+  let there = false;
+  for (let i = 0; i < 40 && !there; i++) { await p.waitForTimeout(100); there = await came(); }
+  check('and is ready once its list shows a save with a finished season', there && !await p.isVisible('#review'));
+});
+
+// Season review over Careers, both with a timeline: a screen reader is told each one's own club.
+const over = () => inPage('review over Careers', LAPTOP, { who: 'story', saves: { [SAVE]: real } }, async ({ p }) => {
+  await openTab(p);
+  await p.locator('#careers .car', { hasText: 'Anna Testa' }).locator('.act button').first().click();
+  await p.click('#cd-tab-timeline');
+  await p.locator('#cd-timeline .review').first().click();
+  await p.waitForSelector('#review .rv-facts');
+  await p.click('#review [data-review-back]');
+  await p.waitForSelector('#review .stop');
+  const said = await p.evaluate(() => { const ids = [...document.querySelectorAll('cm-timeline [id]')].map((e) => e.id); return { two: document.querySelectorAll('cm-timeline').length, twice: ids.filter((x, i) => ids.indexOf(x) !== i),
+    wrong: [...document.querySelectorAll('cm-timeline section.club')].filter((s) => document.getElementById(s.getAttribute('aria-labelledby')) !== s.querySelector('h3')).length }; });
+  check('two timelines in the page: no id twice, each club named by its own heading', said.two === 2 && !said.twice.length && !said.wrong, said);
+});
+
 const slow = () => { const m = madeUp(); return inPage('a slow file', LAPTOP, { who: 'story', made: m, saves: { [SAVE]: real } }, async ({ p, ctx }) => {
   let free = () => {}, held = new Promise((r) => { free = r; });
   await ctx.route('**/fonts/*.ttf', async (r) => { await held; await r.continue(); });
@@ -239,7 +264,7 @@ const hidden = () => { const m = madeUp(); return inPage('not released', LAPTOP,
   check('not released: Careers has its two tabs', (await p.locator('#careers [role=tab]').allInnerTexts()).join() === 'Seasons,Hall of fame');
 }); };
 
-for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow], [() => phone(SIDEWAYS, 'a phone sideways'), slow, tapped]]) await Promise.all(some.map((f) => f()));
+for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow], [() => phone(SIDEWAYS, 'a phone sideways'), slow, tapped, nearby, over]]) await Promise.all(some.map((f) => f()));
 await browser.close();
 site.close?.();
 console.log(ok ? 'timeline check: all ok' : 'timeline check: FAILED');

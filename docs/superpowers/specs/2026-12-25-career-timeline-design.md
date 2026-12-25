@@ -25,7 +25,9 @@ another trophy stands out, one with nothing but its place is small. Years withou
 
 ## The main events
 
-`eventsOf` in `web/story.js`, tested in `web/test/story.test.js`. At most three a season, the most important first:
+`eventsOf` in `web/story.js`, tested in `web/test/story.test.js`. At most three a season, the most important first. Promoted and relegated come from the level each league has in the
+game's own data (`web/leaguelevels.js`, made by `web/test/leaguelevels-make.mjs` from `docs/research/rules-0.6.0`), never from a word in its name; where a name has been
+at two levels, nothing is said:
 
 1. three trophies or more in the season
 2. the first league title; the same league won two times or more one after another

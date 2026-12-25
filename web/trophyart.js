@@ -227,25 +227,6 @@ export function isAbroad(comp) {
   const [place, kind] = trophyOf(comp).key.split(':');
   return ['ucl', 'uel', 'uec', 'ecw', 'int', 'lib', 'sud', 'acl', ...WORLD].includes(place) || (REGIONS.has(place) && kind === 'c');
 }
-// How a club moved that was in league a and is in league b a year later: 'up', 'down', or null when these names and numbers don't say
-// it for sure. A league counts as a country's top one only by its number or a famous name, never because its name says no more.
-export function moveOf(a, b) {
-  const level = (comp) => {
-    const { key, mark } = trophyOf(comp, true), [place, kind, state] = key.split(':'), home = HOME[place] ?? place;
-    if (state !== undefined) return null;
-    if (LEAGUES.includes(place)) return { home, at: 0 };
-    if (place === 'efl') return { home, at: 1 };
-    if (kind === '1') return BY_ID[comp.id] === key ? { home, at: 0 } : null;
-    const digit = /^\d/.exec(mark)?.[0], letter = /^([A-D])(\d?)$/.exec(mark);
-    return { home, at: digit ? 1 + Number(digit) : letter ? 20 + 3 * letter[1].charCodeAt(0) + Number(letter[2] || 0) : null };
-  };
-  const x = level(a), y = level(b);
-  if (!x || !y || x.home !== y.home || x.at === y.at) return null;
-  if (x.at === 0 || y.at === 0) return x.at === 0 ? 'down' : 'up';
-  if (x.at === null || y.at === null || (x.at > 20) !== (y.at > 20)) return null;
-  return x.at > y.at ? 'up' : 'down';
-}
-
 const drawn = new Map();
 // What to draw of a trophyOf: the list described at the top.
 export function drawingOf({ key, mark = '' }) {

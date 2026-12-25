@@ -40,7 +40,6 @@ test('up and down: only the same club, the next year, and leagues whose levels a
   const two = (a, b, club = NORBRIDGE, year = 2002) => kinds([seasonOf(2001, NORBRIDGE, a, 5), seasonOf(year, club, b, 5)])[0];
   assert.deepEqual([two(FIRST, PREM), two(PREM, FIRST)], [['up'], ['down']]);
   assert.deepEqual([two(FIRST, PREM, ALMENDRAL), two(FIRST, PREM, NORBRIDGE, 2003), two(PREM, LIGA), two({ id: 990, name: 'Somewhere League' }, PREM)], [[], [], [], []]);
-  assert.equal(art.moveOf({ id: 990, name: 'Somewhere Second Division' }, { id: 991, name: 'Elsewhere First Division' }), null);
   assert.deepEqual([CL, FA, PREM, { id: 0, name: 'Spanish Super Cup' }].map((x) => art.isAbroad(x)), [true, false, false, false]);
 });
 
@@ -88,6 +87,17 @@ test('a career that won nothing has a line on top too, of what is true', () => {
   assert.equal(praiseOf(storyOf('T', BARE, art)), 'Promoted to the English Premier Division · 9th in the English Premier Division');
   assert.equal(praiseOf(storyOf('T', [at(2001, 5)], art)), '5th in the English Premier Division');
   assert.equal(praiseOf(storyOf('T', [at(2001, 5, { lost: [FA] })], art)), '5th in the English Premier Division · Final lost: English FA Cup');
+});
+
+test('the number of trophies in a season is said only while all its cups are known', () => {
+  const won = (known) => at(2001, 1, { won: [FA, CL], known });
+  assert.deepEqual([kinds([won(true)])[0].includes('haul'), kinds([won(false)])[0].includes('haul')], [true, false]);
+});
+
+test('relegated in Spain to Primera Federación, and back', () => {
+  const two = { id: 53, name: 'Segunda División' }, three = { id: 103, name: 'Primera Federación' };
+  assert.deepEqual(eventsOf([seasonOf(2023, ALMENDRAL, two, 21), seasonOf(2024, ALMENDRAL, three, 1, { won: [] }), seasonOf(2025, ALMENDRAL, two, 9)]).slice(0, 2).map((l) => l.map(eventText).filter((x) => /Promoted|Relegated/.test(x))),
+    [['Relegated to the Primera Federación'], ['Promoted to the Segunda División']]);
 });
 
 test('the seasons of the diary: its facts, and never a note', () => {

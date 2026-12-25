@@ -3,6 +3,7 @@
 // a save (fromCareer) or the Career diary kept (fromDiary); the main events of a season by one written rule (eventsOf). What is
 // not certain is left out, and a player's own note is never read here. No page in it: storydraw.js and the screen draw it.
 // A feature in early access (features.js 'career-timeline').
+import { moveOf } from './leaguelevels.js';
 import { language, t, tn } from './i18n.js';
 import { feeText, finishText, matchText, monthOf } from './review.js';
 import { seasonName } from './seasonrules.js';
@@ -85,11 +86,11 @@ export function fromDiary(career) {
 
 // Of a career's seasons (the first one first), for each at most MOST events: { kind, ... }, the most important first. The order of
 // importance, and when each one counts:
-//  haul       three trophies or more in the season
+//  haul       three trophies or more in the season, when all its cups are known
 //  title      the career's first league title; streak: the same league won two times or more one after another
 //  abroad     the first trophy of a continent (the European Cup, the Copa Libertadores …)
 //  cup        the first cup (not said beside abroad). Both only when every season before is known
-//  up, down   the club's next season, a year later under the same manager, is in a higher or lower league, and the drawings know which (trophyart.js moveOf)
+//  up, down   the club's next season, a year later under the same manager, is in a higher or lower league, as the game's own data have it (leaguelevels.js)
 //  final      a final lost, the most important competition first
 //  best, worst  the place in the league the career has most seasons in (four at least): the first time of the best one, unless it is
 //             the first place (the title says that), and the worst one when there is only one such
@@ -97,7 +98,7 @@ export function fromDiary(career) {
 //  goals      the most league goals of one player in a season, when nobody of another season can have as many
 //  win        the biggest win of the career, when all its matches were seen
 //  scorer     the season's top scorer, one that is certain, where there is room; without one the player of the season, then the biggest signing
-// art: trophyart.js, or null while (or because) it is not there: without it no abroad and no up or down.
+// art: trophyart.js, or null while (or because) it is not there: without it no abroad.
 const ORDER = ['haul', 'title', 'streak', 'abroad', 'cup', 'up', 'down', 'final', 'best', 'worst', 'signing', 'sale', 'goals', 'win', 'scorer', 'player', 'bought'];
 export function eventsOf(seasons, art = null) {
   const out = seasons.map(() => []), add = (i, kind, more = {}) => out[i].push({ kind, ...more });
@@ -106,7 +107,7 @@ export function eventsOf(seasons, art = null) {
   const rows = new Map();                                    // a league's titles one after another: { n, at: the last season's index }
   seasons.forEach((s, i) => {
     const cupsWon = s.won.filter((x) => !x.league), far = art ? cupsWon.filter((x) => art.isAbroad(x)) : [];
-    if (s.won.length >= 3) add(i, 'haul', { n: s.won.length });
+    if (s.known && s.won.length >= 3) add(i, 'haul', { n: s.won.length });
     if (s.champion) {
       const last = rows.get(s.comp.id), next = last && s.year - seasons[last.at].year <= 1 && !seasons.slice(last.at + 1, i).some((x) => x.comp.id === s.comp.id);
       const n = next ? last.n + 1 : 1;
@@ -118,8 +119,8 @@ export function eventsOf(seasons, art = null) {
     cups += cupsWon.length; abroad += far.length;
     known &&= s.known;
     const next = seasons[i + 1];
-    if (art && next && next.club.id === s.club.id && next.year === s.year + 1 && next.comp.id !== s.comp.id) {
-      const way = art.moveOf(s.comp, next.comp);
+    if (next && next.club.id === s.club.id && next.year === s.year + 1 && next.comp.id !== s.comp.id) {
+      const way = moveOf(s.comp, next.comp);
       if (way) add(i, way, { comp: next.comp });
     }
     const lost = art ? [...s.lost].sort((a, b) => art.trophyOf(a).rank - art.trophyOf(b).rank) : s.lost;
@@ -195,7 +196,8 @@ export function totalsOf(story, art = null) {
 
 // ---- Its words ----
 
-const number = (n) => new Intl.NumberFormat(language() === 'en' ? 'en-GB' : language()).format(n);
+// Under a thousand (a place, a count) a number looks the same in all ten languages, and the first Intl.NumberFormat of a page takes a slow phone 10 ms.
+const number = (n) => (n < 1000 ? String(n) : new Intl.NumberFormat(language() === 'en' ? 'en-GB' : language()).format(n));
 const rating = (r) => r.toLocaleString(language() === 'en' ? 'en-GB' : language(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function eventText({ kind, season: s, comp, n }) {
   switch (kind) {

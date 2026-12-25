@@ -11,7 +11,6 @@ p, ol, ul { margin: 0; padding: 0; list-style: none; }
 .share .acts { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .share button { position: relative; }
 @container (max-width: 21em) { .share > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
-.share[hidden] { display: none; }
 
 .club { margin-top: 22px; }
 .club > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }

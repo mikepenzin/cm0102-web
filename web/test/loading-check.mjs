@@ -96,8 +96,6 @@ for (const [what, before, go, at] of [
     await p.evaluate(watchPlace, at);
     await p.evaluate((q) => document.querySelector(q).click(), go);
     const came = await p.waitForSelector(`${at} .cm-app`, { timeout: 12000, state: 'attached' }).then(() => true, () => false);
-    // The timeline in Season review is a file of its own, as late as the first (it stands under the ring until then).
-    await p.waitForFunction((q) => ![...document.querySelectorAll(`${q} .cm-wait:not(.over)`)].some((e) => e.checkVisibility()), at, { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(700);
     const all = await p.evaluate(() => window.place_), from = all[0]?.t, coming = all.filter((f) => !f.stands), early = coming.filter((f) => f.t - from < 280), late = coming.filter((f) => f.t - from > 600);
     check(`${what}, its files late: nothing at first, then the ring until the screen stands`, came && early.every((f) => !f.ring) && late.length > 5 && late.every((f) => f.ring), { came, early: early.filter((f) => f.ring).length, late: [late.filter((f) => f.ring).length, late.length] });

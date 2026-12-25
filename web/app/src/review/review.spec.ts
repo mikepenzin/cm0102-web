@@ -174,6 +174,7 @@ describe('Season review', () => {
     await till(s, () => Boolean(s.el.querySelector('.stop')) && reads === 1);
     expect(s.text('cm-timeline cm-loading')).toContain('Reading the players of your seasons');
     expect(s.el.querySelectorAll('.stop').length).toBe(4);
+    await s.press('[data-story-share]');
     expect(s.el.querySelector('[data-story="save-pdf"]')!.getAttribute('aria-disabled')).toBe('true');
     give();
     await till(s, () => !s.el.querySelector('cm-timeline cm-loading'));
@@ -189,7 +190,7 @@ describe('Season review', () => {
     let fails = true;
     const files = (async () => ({ makeFile: async (kind: string, _: unknown, how: unknown) => { if (fails) throw new Error('no font'); asked.push([kind, how]); return new File(['x'], 'a.pdf'); }, saveFile: (x: File) => { saved.push(x); }, shareFile: async () => true })) as unknown as StoryPart['files'];
     const s = await timelined({ files });
-    expect(s.el.querySelector<HTMLElement>('#story-files')!.hidden).toBe(true);
+    expect(s.el.querySelector('[data-story-box]')).toBeNull();
     await s.press('[data-story-share]');
     expect(s.el.querySelector('[data-story-share]')!.getAttribute('aria-expanded')).toBe('true');
     expect([...s.el.querySelectorAll<HTMLElement>('[data-story]')].map((b) => b.dataset['story'])).toEqual(['save-pdf', 'save-picture']);     // no share sheet here

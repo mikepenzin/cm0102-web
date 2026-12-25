@@ -22,6 +22,7 @@ const w = {
   won: drawn((s: Story) => { const all = story.totalsOf(s); return [all.titles ? story.titlesText(all.titles) : '', all.cups ? story.cupsText(all.cups) : ''].filter(Boolean).join(' · '); }),
 };
 
+let made = 0;
 @Component({
   selector: 'cm-timeline',
   imports: [Badge, Loading],
@@ -31,9 +32,9 @@ const w = {
     @if (all.stops.length) {
       <div class="sum">
         <p>@if (!brief()) { <span class="who" data-raw>{{ all.name }}</span>&ngsp;<span>· </span> }<span>{{ w.span(all) }}</span><cm-badge feature="career-timeline" />@if (!brief() && (w.won(all) || (!reading() && w.praise(all))); as won) { <b>{{ won }}</b> }</p>
-        <button type="button" data-story-share [attr.aria-expanded]="sharing()" aria-controls="story-files" (click)="sharing.set(!sharing())">{{ t('Share the story') }}</button>
+        <button type="button" data-story-share [attr.aria-expanded]="sharing()" [attr.aria-controls]="sharing() ? id + '-files' : null" (click)="sharing.set(!sharing())">{{ t('Share the story') }}</button>
       </div>
-      <div class="share" id="story-files" role="group" [attr.aria-label]="t('Share the story')" [hidden]="!sharing()">
+      @if (sharing()) { <div class="share" [id]="id + '-files'" data-story-box role="group" [attr.aria-label]="t('Share the story')">
         <div><span data-raw>PDF</span><span class="acts">
           <button type="button" class="primary" data-story="save-pdf" [attr.aria-disabled]="waits() || null" [attr.aria-busy]="busy() === 'save-pdf' || null" (click)="make('pdf', false)">{{ t('Save as PDF') }}@if (busy() === 'save-pdf') { <cm-loading over /> }</button>
           @if (shares.pdf) { <button type="button" data-story="share-pdf" [attr.aria-disabled]="waits() || null" [attr.aria-busy]="busy() === 'share-pdf' || null" (click)="make('pdf', true)">{{ t('Share PDF') }}@if (busy() === 'share-pdf') { <cm-loading over /> }</button> }
@@ -43,7 +44,7 @@ const w = {
           @if (shares.picture) { <button type="button" data-story="share-picture" [attr.aria-disabled]="waits() || null" [attr.aria-busy]="busy() === 'share-picture' || null" (click)="make('picture', true)">{{ t('Share picture') }}@if (busy() === 'share-picture') { <cm-loading over /> }</button> }
         </span></div>
         <p class="small">{{ t('Made on this device: nothing is sent to our server. Your notes are never in it.') }}</p>
-      </div>
+      </div> }
     }
     @if (reading()) { <cm-loading>{{ t('Reading the players of your seasons…') }}</cm-loading> }
     @for (c of chapters(); track c.key) {
@@ -59,7 +60,7 @@ const w = {
               @let won = trophies(s);
               @let cups = cupsOf(s);
               <li [class]="'stop ' + s.look">
-                <span class="year" [id]="'story-' + s.key">{{ s.called }}@if (s.half) { <small>{{ w.half(s) }}</small> }</span>
+                <span class="year" [id]="id + '-' + s.key">{{ s.called }}@if (s.half) { <small>{{ w.half(s) }}</small> }</span>
                 <span class="mark" aria-hidden="true">@if (won.length) { <img [src]="won[0].src" alt=""> } @else { {{ s.pos ? w.number(s.pos) : '–' }} }</span>
                 <div class="body">
                   @if (s.champion) { <p class="place">{{ t('Champions') }}</p><p class="league" data-raw>{{ s.comp.name }}</p> } @else { <p class="place">{{ w.place(s) }}</p> }
@@ -69,7 +70,7 @@ const w = {
                   }
                   @if (s.events.length) { <ul class="events">@for (e of s.events; track e.kind + $index) { <li [class.more]="FILLERS.includes(e.kind)">{{ w.event(e) }}</li> }</ul> }
                 </div>
-                @if (canReview()(s.ref)) { <button type="button" class="review" [attr.data-review-year]="s.year" [attr.data-review-half]="s.half ?? 0" [attr.data-review-n]="number(s.ref)" [attr.aria-describedby]="'story-' + s.key" (click)="review.emit(s.ref)">{{ t('Review') }}</button> }
+                @if (canReview()(s.ref)) { <button type="button" class="review" [attr.data-review-year]="s.year" [attr.data-review-half]="s.half ?? 0" [attr.data-review-n]="number(s.ref)" [attr.aria-describedby]="id + '-' + s.key" (click)="review.emit(s.ref)">{{ t('Review') }}</button> }
               </li>
             }
           }
@@ -90,6 +91,8 @@ export class Timeline {
 
   private readonly page = inject(PAGE);
   private readonly account = inject(Account);
+  // Two timelines can be in the page at once (Season review opens over Careers): ids of their own.
+  protected readonly id = `story-${++made}`;
   protected readonly t = t;
   protected readonly w = w;
   protected readonly FILLERS = story.FILLERS;
@@ -101,10 +104,10 @@ export class Timeline {
   protected readonly story = computed(() => story.storyOf(this.name(), this.seasons(), pictures()) as unknown as Story);
   // The clubs, the last one first, each with its seasons, the last one first.
   protected readonly chapters = computed(() => {
-    const now = this.running(), all: (Chapter & { key: string; now?: Running })[] = this.story().chapters.map((c, i) => ({ ...c, key: `story-club-${i}`, stops: [...c.stops].reverse() })).reverse();
+    const now = this.running(), all: (Chapter & { key: string; now?: Running })[] = this.story().chapters.map((c, i) => ({ ...c, key: `${this.id}-club-${i}`, stops: [...c.stops].reverse() })).reverse();
     if (!now) return all;
     if (all[0]?.club.id === now.club.id) return [{ ...all[0], now }, ...all.slice(1)];
-    return [{ key: 'story-club-now', club: now.club, from: 0, to: 0, stops: [], now }, ...all];
+    return [{ key: `${this.id}-club-now`, club: { ...now.club, name: story.letters(now.club.name) }, from: 0, to: 0, stops: [], now }, ...all];
   });
   // Whom a file is for: the career that shows, the account and the language. Any of them another one, there and back too, or the window
   // closed: what was being made is dropped. More facts read of the same career, or the same account read again, is no change: the file

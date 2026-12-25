@@ -28,6 +28,8 @@ async function screen({ refused = false } = {}) {
   give(f, 'Ann', A);
   await f.whenStable();
   const el = f.nativeElement as HTMLElement;
+  el.querySelector<HTMLButtonElement>('[data-story-share]')!.click();
+  await f.whenStable();
   const shown = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => { setTimeout(r); }); await f.whenStable(); } };
   const show = async (name: string, whose: object, seasons?: StorySeason[]) => { give(f, name, whose, seasons); await shown(); };
   const button = (what: string) => el.querySelector<HTMLButtonElement>(`[data-story="${what}"]`)!;
@@ -106,6 +108,15 @@ describe('the files of the timeline', () => {
       expect(s.making.length).toBe(2);                      // made anew
       expect(s.shared).toEqual([]);
     }
+  });
+
+  it('two timelines in the page at once: each names its own clubs', async () => {
+    const s = await screen(), other = TestBed.createComponent(Timeline);
+    give(other, 'Ben', B, many(3) as unknown as StorySeason[]);
+    await other.whenStable();
+    const ids = [s.el, other.nativeElement as HTMLElement].flatMap((e) => [...e.querySelectorAll('[id]')].map((x) => x.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const e of [s.el, other.nativeElement as HTMLElement]) for (const c of e.querySelectorAll('section.club')) expect(c.querySelector('h3')!.id).toBe(c.getAttribute('aria-labelledby'));
   });
 
   it('the same career with more facts read, or the same account read again: the file that was asked for comes', async () => {

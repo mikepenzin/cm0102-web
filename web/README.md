@@ -2167,7 +2167,8 @@ Angular is fetched before the game runs.
   first sign that it is wanted (`loader.js` `hubStartAhead`: the pointer over its button, a finger down on it, its focus), and for who has
   opened Squad Hub in this browser before (`cm0102-hub-used` in localStorage) once the game has been quiet for some seconds
   (`hubStartWhenQuiet`). Its list of players comes when it opens, while the player chooses a file; a player's form and the other tabs once
-  a save or a data set is open. `web/test/app-check.mjs --only=ahead`; the times: `app-measure.mjs --home` and `--save`.
+  a save or a data set is open. Season review comes once the list of Saved games shows a save with a finished season (`review.js` check).
+  `web/test/app-check.mjs --only=ahead`; the times: `app-measure.mjs --home` and `--save`.
 - **While a screen comes** (the owner, 24 December 2026: the player is not to see the loading) its place has `data-coming` and
   `aria-busy`: nothing for 300 ms, then one ring (`index.html`), until the screen stands. What the screen reads after that
   goes on under the same ring: `<cm-loading>` in Angular, `waitingHtml` of `ui.js` in the rest of the page, whose line stays
