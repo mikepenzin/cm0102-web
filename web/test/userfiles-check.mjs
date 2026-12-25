@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
-import { fakeDataSet } from './fakes.mjs';
+import { fakeDataSet, fakeSaveBytes } from './fakes.mjs';
 import { writeZip, zipEntries } from '../zip.js';
 
 const require = createRequire(import.meta.url);
@@ -83,6 +83,51 @@ const tabsOf = (p) => p.evaluate(() => [...document.querySelectorAll('#saves .ta
 const tab = async (p, name) => { await p.click(`#saves .tabs [data-tab="${name}"]`); };
 
 try {
+  // An open ⋯ menu when the list draws again (an upload, the cloud, a change of account or of language): it stays, at the same save, whose row
+  // may have moved.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } }), { p, errors } = await pageWith(ctx, OPEN);
+    const save = (name) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(fakeSaveBytes()) }), menu = (list) => p.evaluate((q) => {
+      const m = [...document.querySelectorAll(`${q} .menu`)].filter((x) => x.getClientRects().length), b = m[0]?.previousElementSibling, r = b?.getBoundingClientRect(), at = m[0]?.getBoundingClientRect();
+      return { open: m.length, row: b?.closest('tr').cells[0].textContent, says: b?.getAttribute('aria-expanded'), focus: m[0]?.contains(document.activeElement) ? document.activeElement.textContent : null,
+        near: Boolean(at) && (Math.abs(at.top - r.bottom) < 12 || Math.abs(r.top - at.bottom) < 12), of: m[0]?.querySelector('[data-i]')?.dataset.i ?? m[0]?.querySelector('[data-set-delete]')?.dataset.setDelete, index: b && [...document.querySelectorAll(`${q} [data-more]`)].indexOf(b) }; }, list);
+    const again = async (list, how) => { await p.evaluate((q) => { window.wasRow = document.querySelector(`${q} tr`); }, list); await how(); await p.waitForFunction(() => !window.wasRow.isConnected); };
+    await p.setInputFiles('#saves-file', [save('Leeds.sav')]);
+    await p.waitForSelector('#saves-list tr:has-text("Leeds.sav") [data-more]'); await p.waitForTimeout(1500);
+    await p.click('#saves-list tr:has-text("Leeds.sav") [data-more]'); await p.keyboard.press('Tab');
+    const first = await menu('#saves-list');
+    await again('#saves-list', async () => { await p.setInputFiles('#saves-file', [save('Newer.sav')]); await p.waitForSelector('#saves-list tr:has-text("Newer.sav")'); });
+    const kept = await menu('#saves-list');
+    check('Saved games: an open menu stays open when a new save moves the rows', first.open === 1 && first.row === 'Leeds.sav' && first.index === 0 && kept.open === 1 && kept.row === 'Leeds.sav' && kept.index === 1 && kept.says === 'true' && kept.near, JSON.stringify([first, kept]));
+    check('Saved games: its items are of the same save, with the keyboard at the same one', kept.of === '1' && kept.focus !== null && kept.focus === first.focus, JSON.stringify([first, kept]));
+    await p.keyboard.press('Escape');
+    check('Saved games: Escape still closes it, not the window', (await menu('#saves-list')).open === 0 && await p.isVisible('#saves[open]'));
+    await p.click('#saves-list tr:has-text("Leeds.sav") [data-more]');
+    await p.evaluate(() => window.Module.FS.unlink('/user/Leeds.sav'));
+    await again('#saves-list', () => p.setInputFiles('#saves-file', [save('Third.sav')]));
+    await p.waitForSelector('#saves-list tr:has-text("Third.sav")');
+    check('Saved games: the menu of a save that is gone closes, and no other opens', (await menu('#saves-list')).open === 0);
+    // An older copy and a save of one name (an older copy downloaded and uploaded again): the menu stays the older copy's, else Delete took the save (C523).
+    await p.evaluate(() => { const { FS } = window.Module; FS.mkdirTree('/user/backups'); FS.writeFile('/user/backups/Twin.sav', new Uint8Array(9000)); });
+    await p.setInputFiles('#saves-file', [save('Twin.sav')]); await p.waitForSelector('#saves-list details'); await p.click('#saves-list summary');
+    await p.click('#saves-list details tr:has-text("Twin.sav") [data-more]');
+    await again('#saves-list', () => p.setInputFiles('#saves-file', [save('Fourth.sav')])); await p.waitForSelector('#saves-list tr:has-text("Fourth.sav")');
+    const twin = await p.evaluate(() => { const m = [...document.querySelectorAll('#saves-list .menu:not([hidden])')]; return { open: m.length, older: Boolean(m[0]?.closest('details')?.open), deletes: m[0]?.querySelector('[data-delete]').dataset.delete }; });
+    check('Saved games: an older copy with the name of a save keeps its own menu', twin.open === 1 && twin.older && twin.deletes === 'backup', JSON.stringify(twin));
+    await p.click('#saves-list .menu:not([hidden]) [data-delete]'); await p.waitForFunction(() => !document.querySelector('#saves-list details'));
+    check('Saved games: its Delete deletes the older copy, the save is there', await p.evaluate(() => { const { FS } = window.Module; return FS.readdir('/user').includes('Twin.sav') && !FS.readdir('/user/backups').includes('Twin.sav'); }));
+    await p.click('#saves-list tr:has-text("Newer.sav") [data-more]'); await p.click('#saves-list .menu:not([hidden]) [data-delete]');
+    await p.waitForFunction(() => !/Newer\.sav/.test(document.getElementById('saves-list').textContent));
+    check('Saved games: Delete in the menu deletes that save only, and the menu is closed', /Third\.sav/.test(await p.textContent('#saves-list')) && (await menu('#saves-list')).open === 0);
+    await tab(p, 'sets');
+    await p.setInputFiles('#sets-file', { name: 'Mine.zip', mimeType: 'application/zip', buffer: Buffer.from(await writeZip(Object.entries(fakeDataSet()).map(([name, data]) => ({ name: `Mine/${name}`, data })))) });
+    await p.click('#sets-list tr:has-text("Mine") [data-more]');
+    await again('#sets-list', () => p.evaluate(() => import('/i18n.js').then((m) => m.setLanguage('de', { keep: false }))));
+    const sets = await menu('#sets-list');
+    check('Databases: the same, through a change of language', sets.open === 1 && sets.row === 'Mine' && sets.near, JSON.stringify(sets));
+    check('the menus: no error on the page', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
   // A Club Legend before the day: the tabs, with the badge.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true });

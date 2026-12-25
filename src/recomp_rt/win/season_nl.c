@@ -1848,6 +1848,13 @@ void season_nl_history_record(uint32_t rec)
     if (rec && rec == season_comps_record(season_nl_comp.record)) nl_record_to_europe(&season_nl_comp, rec, 0);
 }
 
+/* The free Asian record when it is the Nations League's (it has its short name, nl_record_to_europe), else 0. */
+uint32_t season_nl_record(void)
+{
+    uint32_t rec = season_comps_on() ? season_comps_record(season_nl_comp.record) : 0;
+    return rec && !strcmp(win_str(rec + REC_SHORT), season_nl_comp.comp) ? rec : 0;
+}
+
 static uint32_t nl_make(const SeasonCompDef *d, uint32_t rec, int year, int loading)
 {
     NlConf *c = conf_of_def(d);

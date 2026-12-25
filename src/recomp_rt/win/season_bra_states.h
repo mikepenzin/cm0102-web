@@ -36,4 +36,7 @@ int season_bra_states_club(uint32_t club, char code[3]);
 /* The clubs of a region object's state in pick order, at most max (0: it keeps its region). */
 int season_bra_states_clubs(uint32_t obj, uint32_t *out, int max);
 
+/* Before the start_new_season of obj for a season; season 0 after it (F178, season_kind_comps). */
+void season_bra_states_starts(uint32_t obj, int season);
+
 #endif

@@ -24,14 +24,15 @@ const why = (e) => t(e.key ?? e.message, e.vars);   // an error in the page's la
 export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () => null, edit, create, changed = () => {}, library = false,
   early = () => ({ signedIn: true, offer: null }), signIn = () => {}, joining = () => {} }) {
   const box = $('sets-list'), note = $('sets-note'), input = $('sets-file'), lib = $('sets-lib');
-  wireMenus(box);
+  const keepMenu = wireMenus(box);
   const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'small bad' : 'small'; };
   let shown = [], using = null, watched = null;
   let entries = [], askedAt = 0;                      // the library's list (showLibrary), and when it was asked
 
   const render = () => { drawOwn(); showLibrary(); };
   // The player's own data sets (the library's list is drawn by showLibrary).
-  function drawOwn() {
+  const drawOwn = () => keepMenu(drawSets);
+  function drawSets() {
     shown = listDataSets(FS, root);
     const c = cloud();
     if (c && c !== watched) { watched = c; c.onChange(() => { if ($('saves').open) render(); }); }
@@ -46,7 +47,7 @@ export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () 
         return `<tr><td>${esc(s.name)}</td><td class="num">${MB(s.size)}</td>${whenCell(s.mtime)}
         ${c ? (fromLibrary(s) ? `<td class="cloud">${esc(t('From the library'))}</td>`
           : `<td class="cloud ${st}">${esc(CLOUD[st]())}${st === 'cloud' ? ` <button class="link" data-set-remove="${i}">${esc(t('Remove'))}</button>` : ''}</td>`) : ''}
-        <td class="acts"><div class="btns"><button class="primary" data-set-use="${i}">${esc(t('Use'))}</button><button data-set-download="${i}">${esc(t('Download'))}</button>${moreHtml(t('More for {name}', { name: s.name }),
+        <td class="acts"><div class="btns"><button class="primary" data-set-use="${i}">${esc(t('Use'))}</button><button data-set-download="${i}">${esc(t('Download'))}</button>${moreHtml(t('More for {name}', { name: s.name }), s.name,
           `<button type="button" role="menuitem" data-set-edit="${i}">${esc(t('Edit in Squad Hub'))}</button><button type="button" role="menuitem" class="danger" data-set-delete="${i}">${esc(t('Delete'))}</button>`)}</div></td></tr>
         ${using === s.name ? `<tr class="use"><td colspan="${c ? 5 : 4}"><div class="use-row"><label>${esc(t('Season of the next new game'))}
           <select id="sets-season">${Array.from({ length: LAST_SEASON - FIRST_SEASON + 1 }, (_, k) => FIRST_SEASON + k)

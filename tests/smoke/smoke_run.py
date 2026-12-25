@@ -1281,8 +1281,11 @@ Q48_SAVE_ROWS = {"start.sav": [Q48_COPA_2001], "prematch.sav": [Q48_COPA_2001]}
 # off); the group's marks keep more players at their clubs, which brings that split inside the 14 days of the check.
 # season-code-off, which a new game compares with history-q48-off, runs with it off too. The group stays on in every
 # other run. Group callup_counts (open item 300) acts only in a season game, so it acts in rules-on and not in
-# history-q48-off. The pair runs with it off too.
-PAIR_KEEP = {"RECOMP_ORIGINAL_FAULTS": "keep:club_regulars,callup_counts"}
+# history-q48-off. The pair runs with it off too. Group injury_levels (F175, injury_init.c) also acts only in a season
+# game: a recurring injury starts at level 0 in rules-on and at what the memory held in history-q48-off, and the levels
+# change the injuries of the first days. The pair runs with it off too, and tests/smoke/injury_levels_run.py checks the
+# fix. rules-on-q48 keeps it on: against a build from before F175 (dfa86a26) that run differs, as planned.
+PAIR_KEEP = {"RECOMP_ORIGINAL_FAULTS": "keep:club_regulars,callup_counts,injury_levels"}
 
 
 # Issue 145 and 165 (0.7.3 slice 15, docs/research/history-rows/): in a new 2001 game with changing rules on, the

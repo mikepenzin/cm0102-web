@@ -415,6 +415,17 @@ static int season_of_date(void)
 
 void o_008386f0(void);
 
+/* The competition objects that the table held when the original had built it. */
+static uint32_t built[MAX_OBJECTS];
+static int built_count;
+
+int season_names_in_table(uint32_t obj)
+{
+    for (int i = 0; i < built_count; i++)
+        if (built[i] == obj) return 1;
+    return 0;
+}
+
 /* build_comp_object_table 0x8386f0, cdecl, no arguments: one slot per club competition record (count
  * 0xae2378). A new game calls it at 0x829640, a load at 0x82c5f6 (return addresses 0x829645 and 0x82c5fb).
  * A load reads the season part before the original's load runs (load_game 0x82a9c0 in season.c), so here the
@@ -429,6 +440,7 @@ RT_WRAP(008386f0, build_comp_table)
     if (rt_unwinding) return;
     o_008386f0();
     if (rt_unwinding) return;
+    built_count = season_comp_objects(built, MAX_OBJECTS);
     if (!season_game_changes()) return;
     if (load && season_change_renames()) {
         int fit = fit_abbreviations(season_changing_rules() ? season_of_date() : season_start_year());
