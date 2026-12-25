@@ -1,4 +1,5 @@
 /* The real round names (Q370): the lookup of the table. ctest season_round_names. */
+#include "season_ned_playoff_plan.h"
 #include "season_round_names.h"
 
 #include <stdio.h>
@@ -49,6 +50,18 @@ int main(void)
     /* After the last row the name stays (Q248). */
     CHECK(is(season_round_name("european_cup", 20, 2099, SEASON_ROUND_NAME_LONG), "Round of 16"));
     for (int i = 0; i < season_round_name_count; i++) CHECK(season_round_name_rows[i].round_code % 10 == 0);
+    /* F168: a round of our own play-offs has no number that the original names "Eighth" to "Eleventh Round". */
+    CHECK(season_round_name_code("hol_first", 110) == 10 && season_round_name_code("hol_first", 113) == 13 &&
+          season_round_name_code("nor_first", 114) == 14);
+    CHECK(season_round_name_code("eng_fa_cup", 110) == 110 && season_round_name_code(NULL, 110) == 110);
+    CHECK(season_round_name_code("hol_first", 120) == 120 && season_round_name_code("hol_first", 10) == 10);
+    for (int form = NED_PO_GROUPS; form <= NED_PO_LADDER; form++)
+        for (int r = 0; r < ned_po_rounds((NedPoForm)form); r++) {
+            NedPoRound o;
+            CHECK(ned_po_round((NedPoForm)form, r, &o));
+            int as = season_round_name_code("hol_first", o.id);
+            CHECK(as == 10 * (r + 1) || as >= 120);
+        }
     if (failures) return 1;
     printf("season_round_names: all checks pass\n");
     return 0;

@@ -1,7 +1,7 @@
 // What the game's log says is wrong in a run that makes or loads a career for Add leagues (addleagues.js). A run with a line
 // that looks like a complaint and is not in KNOWN is refused: nobody reads the log of a player's phone.
 // The tools use it too: node web/enginelog.js < log, one bad line per line, exit code 1 when there is one.
-const COMPLAINT = /FAULT|FAILED|message box from|not applied|too few|too many|empty places?\b|places? .*\bempty|cannot|could not|not made|no tie with|does not relegate|not found|no balanced|error|refus|missing|no clubs \(/i;
+const COMPLAINT = /\bfault|FAILED|message box from|not applied|too few|too many|empty places?\b|places? .*\bempty|cannot|could not|not made|no tie with|does not relegate|not found|no balanced|error|refus|missing|no clubs \(/i;
 const NONE = /\b0 (?:names|rows|clubs)[^,;(]*not found/g;           // "0 names not found" is good news
 const TABLE = /^recomp: rules table: \d+ rows/;
 
@@ -30,13 +30,19 @@ export const KNOWN = [
   [/uefa: (?:Champions|Europa|Conference) League \S+: \d+ free places \(entry code \d+\) stay empty$/, 'places of countries whose league is not in the game'],
 ];
 
+/** "new_cro_super is not played in 2003": right when the line before it says that one club won the league and the cup. */
+const afterDouble = (line, lines) => {
+  const m = line.match(/new cups: (\w+) is not played in (\d+): its clubs are not found /);
+  return !!m && lines.includes(`recomp: new cups: ${m[1]} ${m[2]}: no clubs (one club won both titles)`);
+};
+
 /** A box of the engine that nobody answers in a run without a player: the run would wait in its menu until the script's end. */
 export const stopsTheRun = (line) => /^recomp: message box from /.test(line) && !KNOWN.some(([known]) => known.test(line));
 
 /** The lines of a log (an array or one text) that say something is wrong, and are not known. */
 export function wrongLines(log) {
   const lines = (Array.isArray(log) ? log : log.split('\n')).map((l) => l.trimEnd());
-  const bad = lines.filter((l) => l.startsWith('recomp:') && COMPLAINT.test(l.replace(NONE, '')) && !KNOWN.some(([known]) => known.test(l)));
+  const bad = lines.filter((l) => l.startsWith('recomp:') && COMPLAINT.test(l.replace(NONE, '')) && !KNOWN.some(([known]) => known.test(l)) && !afterDouble(l, lines));
   return lines.some((l) => TABLE.test(l)) ? bad : ['the engine had no rules table', ...bad];
 }
 

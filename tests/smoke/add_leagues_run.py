@@ -7,7 +7,8 @@ A new game of 2014 with every league, saved; then the files of the competitions 
 taken out of the save, as in a career that never had them. The load makes these competitions again:
 1. without the switch as before: no third group of Italy's third tier, no second group of Greece, no play-off places in Spain;
 2. with it: all three, and no fault in the log;
-3. with it, on the save that has all its files: nothing is new, and the save is the same as without it."""
+3. with it, on the save that has all its files: nothing is new, and the save is the same as without it;
+4. Holland taken out and made again with rubbish in the memory: that save loads."""
 import os, shutil, struct, subprocess, sys, tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "research", "merge_leagues"), os.path.join(ROOT, "tools", "save")]
@@ -70,6 +71,13 @@ one, _ = load(full, {})
 two, log = load(full, {"RECOMP_ADD_LEAGUES": "1"})
 check("a save with all its files: nothing new", "is new in this career" not in log)
 check("and the same save", one and one == two)
+m = without(full, {84}, bare)                                   # the count of the Dutch Cup, which its constructor leaves unset
+check("the files of Holland are out", m >= 3, str(m))
+data, log = load(bare, {"RECOMP_ADD_LEAGUES": "1", "RECOMP_TEST_COMP_BLOCKS": "187"})
+again = os.path.join(work, "again.sav"); open(again, "wb").write(data)
+for test in ({}, {"RECOMP_TEST_COMP_BLOCKS": "187"}):
+    back, log = load(again, test)
+    check("the save with a cup that waits for next season loads again" + (", whatever the memory held" if test else ""), back, log[-200:] if not back else "")
 print("FAILED" if bad else "all ok")
 shutil.rmtree(work)
 sys.exit(bool(bad))

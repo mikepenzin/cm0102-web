@@ -26,6 +26,10 @@ FetchContent_Declare(mbedtls
     ${MBEDTLS_FETCH_EXTRA})
 FetchContent_MakeAvailable(mbedtls)
 
+# A call to a function that no header declares is an error, as emcc makes it: gcc only warns, so such a call passed here and
+# stopped the browser build.
+add_compile_options(-Werror=implicit-function-declaration)
+
 # The browser build (web/README.md) makes the recompiled game only: the hand port and its tests need the host's SDL2.
 if(NOT EMSCRIPTEN)
 find_package(SDL2 REQUIRED)
@@ -636,6 +640,10 @@ if(NOT WIN32)
         src/recomp_rt/win/season_cup_forms_clubs.c)
     target_include_directories(season_cup_forms_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_cup_forms COMMAND season_cup_forms_test)
+    # The order of the days for a moved match (F172)
+    add_executable(fixture_search_day_test tests/seasons/test_fixture_search_day.c)
+    target_include_directories(fixture_search_day_test PRIVATE src/recomp_rt/win)
+    add_test(NAME fixture_search_day COMMAND fixture_search_day_test)
     add_test(NAME season_cup_forms_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_new_cup_forms.py" --check)
     add_test(NAME season_cups_more COMMAND season_cups_more_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv"
         "${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/eng-academy.tsv")
@@ -787,7 +795,7 @@ if(NOT WIN32)
     add_test(NAME season_uefa_protect COMMAND season_uefa_protect_test)
     # The real round names (Q370): the committed table matches round-names.tsv, and its lookup.
     add_test(NAME season_round_names_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_round_names.py" --check)
-    add_executable(season_round_names_test tests/seasons/test_season_round_names.c
+    add_executable(season_round_names_test tests/seasons/test_season_round_names.c src/recomp_rt/win/season_ned_playoff_plan.c
         src/recomp_rt/win/season_round_names.c src/recomp_rt/win/season_round_names_table.c)
     target_include_directories(season_round_names_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_round_names COMMAND season_round_names_test)
@@ -1395,10 +1403,10 @@ if(EXISTS "${CM0102_EXE}")
     endif()
     target_compile_definitions(cm0102_recomp PRIVATE CM0102_DEFAULT_EXE="${CM0102_EXE}"
         CM0102_VERSION="${PROJECT_VERSION}")
-    # The generated C: exact integer wrap, no strict aliasing, no warnings (it is not read by people).
+    # The generated C: exact integer wrap, no strict aliasing. It gives no warnings; no -w, which would hide an undeclared call.
     # RECOMP_OPT: the optimisation flags of the game code (speed tests).
     set(RECOMP_OPT "-O1" CACHE STRING "Optimisation flags of the recompiled game")
-    set_source_files_properties(${RECOMP_GEN} PROPERTIES GENERATED TRUE COMPILE_OPTIONS "${RECOMP_OPT};-w")
+    set_source_files_properties(${RECOMP_GEN} PROPERTIES GENERATED TRUE COMPILE_OPTIONS "${RECOMP_OPT}")
     target_compile_options(cm0102_recomp PRIVATE -fno-strict-aliasing -fwrapv ${RECOMP_OPT})
     # ThinLTO on the Mac (0.6.2 item 110): the linker can inline small functions of the original into their
     # callers across the generated files (the CRT float to integer call, the random function, getters), which

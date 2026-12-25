@@ -537,6 +537,7 @@
   #sets .row { margin-top: 10px; flex-wrap: wrap; }
   #sets tr.use .use-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   #sets tr.use .small { display: block; margin-top: 8px; }
+  #leagues[data-foot] > .dlg-foot { display: none; }      /* its screen has the row, with Close in it (web/app/src/leagues) */
   dialog .dlg-foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   #sets:not([hidden]), #tactics:not([hidden]), #saves .uf:not([hidden]), .tab-saves { display: contents; }
   #saves .uf-note { margin: 8px 0 0; white-space: pre-line; }
@@ -803,7 +804,7 @@
   td.acts button.dim:active { transform: none; }
   /* Season review: its window. What is in it: web/app/src/review/review.scss. */
   dialog#review { width: min(760px, calc(100vw - 24px)); }
-  #review h2 .early-badge, #install h2 .early-badge { font-size: 11px; }
+  #review h2 .early-badge, #install h2 .early-badge, #leagues h2 .early-badge { font-size: 11px; }
   /* The ⓘ (info.js): the button, and the one bubble its lines open in. */
   .info-tag { flex: none; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 17px; line-height: 1;
     vertical-align: middle; justify-content: center; }
@@ -1172,6 +1173,7 @@
     #editor-home .ed-files:has(> :nth-child(4)) { min-height: 0; overflow: visible; }
   }
   #editor-home .row { flex-wrap: wrap; }
+  #editor-home #editor-leagues-part { margin-top: 8px; }
   #editor-new-name { min-width: 0; flex: 1 1 12em; }
   /* No player picked yet: say what the pane is for, not an empty half of the dialog. */
   .ed-form:empty { display: grid; place-items: center; }
@@ -1741,6 +1743,13 @@
     <h2><span id="install-title" data-t>Install the game</span> <span id="install-badge"></span></h2>
     <div class="dlg-body" id="install-body" data-app></div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="install-close" data-t>Close</button></div>
+  </dialog>
+
+  <!-- Add leagues to a career (features.js 'add-leagues'): opened from Squad Hub's start; the Angular screen web/app/src/leagues. -->
+  <dialog id="leagues" aria-labelledby="leagues-title">
+    <h2><span id="leagues-title" data-t>Add leagues to a career</span> <span id="leagues-badge"></span></h2>
+    <div class="dlg-body" id="leagues-body" data-app></div>
+    <div class="row dlg-foot"><span class="spacer"></span><button id="leagues-close" data-t>Close</button></div>
   </dialog>
 
   <!-- The icon's shortcut Continue (install.js shortcutOf): asked, never loaded by itself, since any site can link to it. -->
