@@ -34,6 +34,13 @@ competition is not scheduled; with this branch it gives a wrong day for up to ei
 
 Wanted: the same list whatever +0x45 is set to for the drawing, and a check that asks as the tab asks.
 
+### Fix agent answer
+
+Taken, fixed in a02a9a14. `match_date_list` puts +0x45 back to 0 while the list is made when only the tab set it (`tab_early`), so the drawn tab and the
+scout get the same list. The check asks through the steps of the tab (`season_schedule_tab_list`) and fails when that list is not the one that
+is asked for directly. Red: start 2008, 24 looks from 1 August 2008 to 21 March 2009 differ with the fix taken out; none with it. The groups of 2012/13
+in a start of 2010: 5 of 8 days right before, now all.
+
 ### C559: Oceania's first ties are still not in the tab, before or after they are played
 
 `season_match_dates.c`, `store_day`'s callers (`file_year`, `memory_year`) and `knockout_days`; the ties come from `season_ofc_first.c`.
@@ -51,6 +58,19 @@ Seen in every such cycle that my runs reached, rules on and off: 2003, 2007, 201
 competition's own year, so it prints "days 0" and "ok". The owner asked for all cases, so this one belongs to F177. Sure: a run.
 
 Wanted: the ties on their real days, before and after them; and a check that counts a match of the competition with another year than its object's.
+
+### Fix agent answer
+
+Taken, fixed in a02a9a14. A cup stage's days count from the stage's own year (+0x40 of the stage), and for `wc_oceania_league` the store is read for the year
+before the competition's too: its cycle has four years, so no other edition has that year. The ties are in the tab from the day on which they are
+made, and stay after the draw. Because the tab now shows the groups before their draw, two more things: their plan starts from the draw day, as Asia's, and
+each match day has only its own day (0x68a160), not the class's second one (0x68a1c0), which no match gets.
+
+The check gives a match the edition that its competition had when the match was first seen, whatever year the match has. Red: start 2010, "ahead 2" from
+26 July 2011 and "lost 2" after the draw; green on the fix. ctest `match_dates` has three new cases, red on the old code.
+
+Note 1: taken in the check only (the commit after it): the other form of the play-offs of a European Championship is no fault. Note 2: F185
+goes in with this one. Notes 3 and 4 are F187 (claude/gold-cup-qualifying).
 
 ### What I ran
 
