@@ -446,6 +446,16 @@ test('a phone that closed the page in the middle: the next load knows what was b
   assert.equal(takeWork(s, 31 * 60000), null, 'long ago: the game starts as usual');
 });
 
+test('the mark of the visit leaves the last step once the work has ended, however it ended (C521)', async () => {
+  for (const end of ['done', 'failed', 'stopped']) {
+    const steps = [], stop = new AbortController(), part = createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({}), store: async (name) => ({ name, why: null }), playing: () => false, show() {}, close() {}, download() {}, said: () => '',
+      log() {}, load: async () => ({ DATABASE_PARTS: [], addTo: async ({ onStep }) => { onStep('check'); if (end === 'stopped') stop.abort(); if (end === 'failed') throw new Error('x'); return { bytes: 'n', made: {}, added: {} }; } }),
+      phone: { alone: true, storage: storage(), awake: () => () => {}, step: (x) => steps.push(x) } });
+    await part.add('A.sav', ['Holland'], { onStep() {}, stop: stop.signal }).catch(() => {});
+    assert.deepEqual(steps, ['check', null], end);
+  }
+});
+
 test('on a phone the screen stays on while it works, and is let go after', async () => {
   const held = [], part = createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({}), store: async (name) => ({ name, why: null }), playing: () => false, show() {}, close() {}, download() {}, said: () => '',
     log() {}, load: async () => ({ DATABASE_PARTS: [], addTo: async () => { held.push('works'); return { bytes: 'n', made: {}, added: {} }; } }), phone: { alone: true, storage: storage(), awake: () => { held.push('on'); return () => held.push('off'); } } });

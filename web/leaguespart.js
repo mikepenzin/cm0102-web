@@ -57,7 +57,7 @@ export function newName(name, taken) {
 
 // saves(): the names of the saves, the newest first; read(name): a save as a Blob; data(file): the bytes of a file of the original's Data folder; engine():
 // { info, chosen }; store(name, bytes): the new save into this browser under that name, or a free one like it: { name, why: null or why not }; playing(): a game is in play; show(): Saved games;
-// phone, with the test switch on (else null): { alone: this visit is the window on its own, cut: takeWork's, storage: the tab's, open(): loads the page again for it, game(): back to the game, step(s): for the mark of the visit, awake(log) }.
+// phone, with the test switch on (else null): { alone: this visit is the window on its own, cut: takeWork's, storage: the tab's, open(): loads the page again for it, game(): back to the game, step(s): for the mark of the visit (null: the work has ended), awake(log) }.
 // close(): the window; download(name, bytes): the new save as a download; said(err): its sentence in the page's language.
 export function createLeagues({ saves, read, data, engine, store, playing, show, close, download, said, log, phone = null, load = () => import('./leaguesadd.js') }) {
   let database = null;
@@ -83,7 +83,7 @@ export function createLeagues({ saves, read, data, engine, store, playing, show,
         log(`page: leagues: ${to} made in ${secs()} s: ${made.clubs} clubs, ${made.people} people`);
         return { name: to, added };
       } catch (err) { log(`page: leagues: ${stop?.aborted ? 'stopped' : `not made: ${err?.message ?? err}`}, after ${secs()} s`); const said = why(err); throw away && !said?.key ? Object.assign(said, CUT) : said; }
-      finally { off(); if (phone) { globalThis.document?.removeEventListener('visibilitychange', hid); try { phone.storage.removeItem(WORK_KEY); } catch { /* none */ } } }
+      finally { off(); if (phone) { phone.step?.(null); globalThis.document?.removeEventListener('visibilitychange', hid); try { phone.storage.removeItem(WORK_KEY); } catch { /* none */ } } }
     },
   };
 }

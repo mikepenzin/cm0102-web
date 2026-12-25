@@ -204,9 +204,24 @@ for (const [phone, agent] of [['an Android phone', PIXEL], ['an iPhone', IPHONE]
   await p.locator('#leagues-open input').first().check(); await p.locator('#leagues-go').click();
   await p.locator('#leagues-done').waitFor({ timeout: 30000 });
   check(`${phone}: the new save is made`, (await names()).some((n) => /more leagues/.test(n)) && asked.some((u) => /leaguesworker/.test(u)), (await names()).join(', '));
+  const mark = await p.evaluate(() => Object.values(localStorage).filter((v) => /adding leagues|Add leagues on its own/.test(v)).join(' '));
+  check(`${phone}: the visit's mark no longer names a step of the work`, /Add leagues on its own/.test(mark) && !/adding leagues/.test(mark), mark.slice(0, 200));
+  await p.locator('#leagues-body button', { hasText: /^Close$/ }).click(); await p.locator('#alone-leagues').click(); await p.locator('#leagues-save').waitFor();
+  check(`${phone}: opened once more, it does not speak of the interruption again`, !/interrupted/.test(await text('#leagues-body')));
+  await p.locator('#leagues-open input').first().check(); await p.locator('#leagues-go').click(); await p.locator('#leagues-done').waitFor({ timeout: 30000 });
   was = await at(); await p.locator('#leagues-game').click();
   await p.waitForFunction((x) => performance.timeOrigin !== x && window.__fakeAt, was, { timeout: 60000 });
   check(`${phone}: back to the game, which starts`, !(await p.locator('#leagues[open]').count()));
+});
+
+await scene('the switch before the sign-in', { ...base, agent: IPHONE, channel: 'preview', size: { width: 390, height: 844 } }, async ({ p }) => {
+  const no = (r) => r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'preview', preview: true, for: 'players', signedIn: false }) });
+  await p.context().route('**/files.json*', no);
+  await p.goto(new URL('/?leagues=phone', p.url()).href); await p.locator('#preview-signin').waitFor();
+  await p.context().unroute('**/files.json*', no);
+  await p.goto(new URL('/', p.url()).href); await start(p);                     // back from the sign-in: the bare address
+  await p.locator('#editor-open').click(); await p.locator('#editor-leagues').click(); await p.locator('#leagues-alone, #leagues-elsewhere').first().waitFor();
+  check('an iPhone: the switch opened before signing in is on after it (C520)', await p.locator('#leagues-alone').count() === 1);
 });
 
 await scene('a phone on the main site', { ...base, agent: PIXEL, query: '?leagues=phone' }, async ({ p, text }) => {

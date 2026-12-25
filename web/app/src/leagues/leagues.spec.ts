@@ -166,6 +166,23 @@ describe('the Add leagues screen', () => {
     expect(cut.calls).toEqual(['look Old.sav']);
   });
 
+  it('on a phone: an interruption is told once, also when the window opens again (C535)', async () => {
+    const phone = { alone: true, most: 2, cut: { save: 'Old.sav', countries: ['Italy'] }, open: () => {}, game: () => {} };
+    expect(text((await screen({ part: { phone } })).el)).toContain('interrupted');
+    const again = await screen({ part: { phone } });
+    expect(text(again.el)).not.toContain('No new save was made');
+    expect(again.calls).toEqual(['look New.sav']);
+  });
+
+  it('on a phone: a career with no room says why nothing can be ticked (C522)', async () => {
+    const phone = { alone: true, most: 2, cut: null, open: () => {}, game: () => {} };
+    const none = await screen({ look: { ...LOOK, room: 0 }, part: { phone } }), one = await screen({ look: { ...LOOK, room: 1 }, part: { phone } });
+    expect(text(none.el)).toContain('15 countries at most');
+    expect(text(one.el)).not.toContain('15 countries at most');
+    await one.click('#leagues-open input[value="Italy"]');
+    expect(text(one.el)).toContain('15 countries at most');
+  });
+
   it('locked, in another browser, or beside a game: one line and nothing read', async () => {
     const locked = await screen({ locked: true }), other = await screen({ part: { fits: false } }), game = await screen({ part: { playing: () => true } });
     expect(text(locked.el)).toMatch(/^later ?Close$/);

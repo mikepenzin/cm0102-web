@@ -39,7 +39,7 @@ const CUT: Why = { key: 'The work was interrupted: this page has to stay open, w
                 <div class="grid">@for (c of open(); track c) {
                   <label class="check"><input type="checkbox" [value]="c" [checked]="chosen().has(c)" [disabled]="full() && !chosen().has(c)" (change)="toggle(c)"> <span data-raw>{{ c }}</span></label> }</div>
               </fieldset>
-              @if (full() && !phone) { <p class="small" role="status">{{ t('A career can have 15 countries at most.') }}</p> }
+              @if (noRoom()) { <p class="small" role="status">{{ t('A career can have 15 countries at most.') }}</p> }
             } @else { <p id="leagues-none"><b>{{ t('Nothing can be added in {month}.', { month: now() }) }}</b></p> }
             @if (later().length) {
               <section class="not" id="leagues-later"><h3>{{ t('Later in this career') }}</h3>
@@ -139,6 +139,7 @@ export class Leagues {
     return [...months].sort((a, b) => a[0] - b[0]).map(([m, names]) => ({ month: this.month({ month: m % 12, year: Math.floor(m / 12) }), names: names.join(', ') }));
   });
   protected readonly full = computed(() => this.chosen().size >= Math.min(this.look()?.room ?? 0, this.phone?.most ?? Infinity));
+  protected readonly noRoom = computed(() => this.chosen().size >= (this.look()?.room ?? 0));
   protected readonly countries = computed(() => [...this.chosen()].join(', '));
   // Measured in Chromium: 2 min 25 s with two countries, 5 min 25 s with fourteen (docs/research/2026-12-24-add-leagues-by-month.md, In a browser).
   protected readonly minutes = computed(() => { const n = this.chosen().size; return n ? t('Takes about {n} minutes with the countries you ticked.', { n: Math.ceil(2 + n / 4) }) : t('Takes a few minutes, longer with many countries.'); });
@@ -151,7 +152,7 @@ export class Leagues {
     afterNextRender(() => el.closest('dialog')?.setAttribute('data-foot', ''));      // the row at its foot is this screen's own: web/index.html hides the window's
     inject(DestroyRef).onDestroy(() => this.work?.abort());
     const cut = this.phone?.cut;
-    if (cut && this.saves.length && !this.locked()) { this.save.set(this.saves.includes(cut.save) ? cut.save : this.saves[0]!); this.why.set(CUT); this.state.set('failed'); }
+    if (cut && this.saves.length && !this.locked()) { this.phone!.cut = null; this.save.set(this.saves.includes(cut.save) ? cut.save : this.saves[0]!); this.why.set(CUT); this.state.set('failed'); }
     else if (this.saves.length && !this.locked()) void this.pick(this.saves[0]!);
   }
 

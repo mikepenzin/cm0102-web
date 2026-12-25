@@ -2832,8 +2832,8 @@ function runEngine(files, info) {
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
       const leaguesPhone = phoneKind(navigator.userAgent, navigator.maxTouchPoints ?? 0);
-      leaguesPart = createLeagues({ log, playing, phone: leaguesPhone && phoneTest({ search: location.search, channel: info.channel, storage: (() => { try { return localStorage; } catch { return null; } })() })
-        ? { alone: Boolean(editorAlone?.leagues), cut: leaguesCut, storage: tabStorage, step: (s) => visit.step(`adding leagues: ${s}`), game: () => { $('leagues').close(); gameAgain(); },
+      leaguesPart = createLeagues({ log, playing, phone: leaguesPhone && leaguesTest
+        ? { alone: Boolean(editorAlone?.leagues), cut: leaguesCut, storage: tabStorage, step: (s) => visit.step(s ? `adding leagues: ${s}` : 'Add leagues on its own'), game: () => { $('leagues').close(); gameAgain(); },
           open: () => { $('leagues').close(); reloadForEditor('Add leagues', () => askAlone(tabStorage, { leagues: true }), () => t('Add leagues to a career')); } } : null,
         saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readBlob(FS, `${SAVE_DIR}/${name}`),
         data: (file) => readBytes(FS, `/game/Data/${file}`), engine: async () => ({ info, chosen: info.chosen }),
@@ -3443,6 +3443,7 @@ function mountOnline(info) {
     restartTo: (url) => { running = false; leaveStored(() => { location.href = url; }, 15000); } });
 }
 
+let leaguesTest = false;            // Add leagues on a phone: the preview's test switch (leaguespart.js phoneTest)
 async function start() {
   overlay(() => `<div class="row"><i class="spin"></i>${t('Checking the files…')}</div>`);
   status(() => t('Checking the files…'));
@@ -3453,6 +3454,8 @@ async function start() {
     tabGameSet(r.ok ? info?.game ?? null : null);
     appInfoSet(r.ok ? info : null);
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
+    // Read before the preview's box: the sign-in comes back to the bare address (review C520). The box's answer says preview: true.
+    leaguesTest = phoneTest({ search: location.search, channel: info?.preview === true ? 'preview' : info?.channel, storage: (() => { try { return localStorage; } catch { return null; } })() });
     if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
     mountReplay(info);
     mountPretend(info);
