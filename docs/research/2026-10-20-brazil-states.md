@@ -74,7 +74,11 @@ never from November 2020 (2 to 3 percent). Measured on the test databases, 2026-
   the state that the database holds. With no known count: the clubs of the state, at most 16.
 - **Q602 Which clubs.** The clubs of the state with the region's championship record (club +0x60) first, then those
   with the region's lower division record, then those with no state record; within each, the highest reputation
-  first.
+  first. Since 25 December 2026 (F184): when the state has more clubs than the championship has places, the clubs of
+  Série A get a place first, then those of Série B, then Série C (club +0x57), then the others in the order above. In the
+  data most clubs of a state have no state record, so a club of Série C with a low reputation was left out for clubs of no
+  division (Sampaio Corrêa in 2014, Coruripe in 2006). The order of the clubs that play stays the one above. A championship
+  that is under way keeps its clubs: the new order acts when an edition picks its clubs, each January.
 - **Q603 Too few clubs.** A format needs 4 clubs (semi-finals) or 8 (the Central class's knockout of 8), counted on
   the clubs of the state in the database, not on the season's count (a count below the minimum is raised to it). A
   region object whose state has fewer keeps the original's region, and the new objects of that region's other states

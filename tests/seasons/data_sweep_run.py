@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Data sweep of the competitions (0.6.0 slice 30a, check 4 in data form; docs/research/brief-0.6.0/slice-30a.md):
 a season jump with RECOMP_DATA_SWEEP=1, which checks at each start and end report every competition object and its
-stages for round dates outside the edition and for a drawn league with an empty table or row
+stages for round dates outside the edition, a cup round with the flag of a weekday list and no list (F185), and a
+drawn league with an empty table or row
 (src/recomp_rt/win/season_report.c, "RECOMP_DATA_SWEEP").
 
 Usage:

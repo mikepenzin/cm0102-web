@@ -38,4 +38,19 @@ int season_bra_pick_class_acts(int have, int count, int known, int form)
     return have < count || (have > count && known && form);
 }
 
+void season_bra_pick_places(uint32_t *club, const int *level, int have, int places)
+{
+    uint32_t in[64], out[64];
+    int n = 0, m = 0, left[4] = {0};
+    if (have > 64 || places >= have || places < 0) return;
+    for (int i = 0; i < have; i++) left[level[i] < 0 || level[i] > 3 ? 3 : level[i]]++;
+    for (int l = 0, free = places; l < 4; l++) left[l] = left[l] < free ? left[l] : free, free -= left[l];     /* the places of each level */
+    for (int i = 0; i < have; i++) {
+        int l = level[i] < 0 || level[i] > 3 ? 3 : level[i];
+        if (left[l]) in[n++] = club[i], left[l]--;
+        else out[m++] = club[i];
+    }
+    for (int i = 0; i < have; i++) club[i] = i < n ? in[i] : out[i - n];
+}
+
 int season_bra_pick_class_last(int n, int down) { return n > 0 && down >= 0 && down <= n ? n - down : -1; }

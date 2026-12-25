@@ -33,8 +33,10 @@
 #include "season_club_chain_game.h"
 #include "season_comps.h"
 #include "season_intl.h"
+#include "season_match_dates.h"
 #include "season_nl.h"
 #include "season_shape.h"
+#include "season_uefa_days.h"
 #include "season_wcq26.h"
 
 #include <stdio.h>
@@ -613,6 +615,24 @@ static int by_rep(const void *a, const void *b)
     return x->nation - y->nation;
 }
 
+/* F177: a group of League A with less than four nations plays on all six match days (round_template), after the days of the
+ * quarter-finals, which then had no place: the edition went from its groups to the final (a 2024 start with the 3.9.68 data, which has
+ * no Guadeloupe, Martinique and Suriname: groups of 3 and 5). It takes the last nations of the largest group, while that stays the larger. */
+static void even_league_a(int groups)
+{
+    for (int pass = 0; pass < MAX_GROUPS * GROUP_ROOM; pass++) {
+        int small = 0, large = 0;
+        for (int g = 1; g < groups; g++) {
+            if (draw_size[g] < draw_size[small]) small = g;
+            if (draw_size[g] > draw_size[large]) large = g;
+        }
+        if (draw_size[small] >= 4 || draw_size[large] - draw_size[small] < 2) return;
+        draw_team[small][draw_size[small]++] = draw_team[large][--draw_size[large]];
+        fprintf(stderr, "recomp: season nl: League A group %d takes a nation of group %d (%d and %d nations)\n", small + 1, large + 1,
+                draw_size[small], draw_size[large]);
+    }
+}
+
 /* C32: the groups of League A of CONCACAF from 2023-24. The real groups and pots of the table, in pot order. Else the
  * `byes` nations of the highest reputation are not drawn, and the others go to the groups by pots of two. */
 static void draw_league_a(const SeasonNlEdition *e, Entrant *mine, int k)
@@ -629,6 +649,7 @@ static void draw_league_a(const SeasonNlEdition *e, Entrant *mine, int k)
                 draw_team[g][draw_size[g]++] = season_nl_nation_team(mine[i].nation);
                 if (rt_unwinding) return;
             }
+        even_league_a(groups);
         return;
     }
     for (int i = 0; i < k; i++) mine[i].rep = (int16_t)rd16(g_mem, nation_at(mine[i].nation) + NATION_REPUTATION);
@@ -1059,11 +1080,72 @@ static void tie_round(uint32_t rec, SeasonNlDate draw, SeasonNlDate d, int gap, 
 #define LATE_MONTH 12
 static const SeasonNlDate march_draw = {22, 11, 0};
 
+/* F177: the Schedule tab. The object goes to the year of the next edition when an edition ends (next_edition) and keeps its tables
+ * until the draw, months later: the list then had the groups of the edition that is over, with their days a cycle later. */
+static int waits(uint32_t self)
+{
+    uint32_t st0 = stage_at(self, 0);
+    return !rd32(g_mem, self + F_DRAWN) || (readable(st0) && year_of(st0) != year_of(self));
+}
+
+int season_nl_waits(uint32_t self) { return is_nl(self) && waits(self); }
+
+long season_nl_draw_abs(uint32_t self)
+{
+    return season_nl_waits(self) ? season_abs_day(year_of(self) + (int16_t)rd16(g_mem, self + F_DRAW_YEAR), 1, 1) + (int16_t)rd16(g_mem, self + F_DRAW_DAY) : 0;
+}
+
+static void nl_round(SeasonDates *d, int stage, int round, int year, SeasonNlDate on, int gap, int code)
+{
+    if (on.month) season_dates_round(d, stage, round, year + on.year, on.month - 1, on.day, gap ? 2 : 1, gap, 0, code);
+}
+
+/* The quarter-finals and the play-offs of the same March, which round_template knows only while they are made. */
+static void nl_march(const SeasonNlEdition *e, int at, int year, SeasonDates *d)
+{
+    nl_round(d, at, 0, year, e->march1, e->march_gap, 0x78);
+    nl_round(d, at + 1, 0, year, e->march1, e->march_gap, 0xa0);
+}
+
+/* Before the draw: every stage of the edition to come (the ties of March two years later are not sure: late_wait). A group of League A
+ * of CONCACAF has 4 match days, the others 6; a group of nations that the data does not have can have fewer. */
+int season_nl_dates(uint32_t self, SeasonDates *d)
+{
+    NlConf *c = conf_of(self);
+    const SeasonNlEdition *e = c && waits(self) ? edition(c, year_of(self)) : NULL;
+    if (!e) return 0;
+    int groups = group_count(e), year = year_of(self), every = d->every, finals = groups - 1 + (e->byes > 0 ? 1 : e->qf ? 2 : 0);
+    d->every = 1;                                               /* a row for each group, as the groups that are drawn */
+    for (int g = 0; g < groups; g++)
+        for (int i = 0; i < (e->byes && g < e->groups[0] ? 4 : 6); i++)
+            season_dates_add(d, g - 1, i, year + e->md[i].year, e->md[i].month - 1, e->md[i].day, 0x3e9 + g - 1, 0);
+    if (e->byes) nl_round(d, groups - 1, 0, year, e->qf_days[0], e->qf_days[1].day - e->qf_days[0].day, 0x78);
+    else if (e->qf) nl_march(e, groups - 1, year, d);
+    nl_round(d, finals, 0, year, e->sf, 0, 0x82);
+    nl_round(d, finals, 1, year, e->final, 0, 0x96);
+    if (e->byes || e->third) nl_round(d, finals, 2, year, e->byes ? e->third_day : e->final, 0, 0x8c);
+    d->every = every;
+    return 1;
+}
+
+/* After the draw, until they are made: the quarter-finals and play-offs of March. */
+void season_nl_march_dates(uint32_t self, int now, SeasonDates *d)
+{
+    NlConf *c = conf_of(self);
+    const SeasonNlEdition *e = c && !waits(self) ? edition(c, year_of(self)) : NULL;
+    int at = e ? held_groups(self) - 1 : 0;
+    if (!e || !e->qf || march_stages(self) != 2 || now >= at) return;
+    for (int i = 0; i < d->n; i++)
+        if (d->row[i].stage == at || d->row[i].stage == at + 1) return;
+    nl_march(e, at, year_of(self), d);
+}
+
 /* vtable +0x3c, thiscall (stage as a byte, short *rounds, short *code, int *is_league), ret 0x10 (the class's
  * own 0x57d190). A group (stage up to +0xff): six rounds on the matchdays of the edition, home and away (+0x3c
  * = 2); a group of three rests one team each round (create_fixtures rounds the count up, 0x6835e9, class doc
- * 3). The finals: semi-finals and final, one match each with extra time and penalties (flags 3; 0x100
- * and 0x200 as the Euro's rounds: the match-day list and the fixed bracket, sweep-international section 7). */
+ * 3). The finals: semi-finals and final, one match each with extra time and penalties (flags 3; 0x200 the fixed
+ * bracket, sweep-international section 7). Not 0x100, the Euro's list of match weekdays (+0x27, 8 slots of 7 bytes): it was set
+ * here with no list, and 0x51ec47..0x51f07d moved both semi-finals to the weekday of the empty first slot, the Monday (F185). */
 static void round_template(void)
 {
     uint32_t self = cpu.ecx, sp = cpu.esp;
@@ -1104,7 +1186,7 @@ static void round_template(void)
         if (readable(out_rounds)) wr16(g_mem, out_rounds, (uint32_t)rounds);
         if (readable(out_code)) wr16(g_mem, out_code, 0);
         rec = game_malloc((uint32_t)rounds * ROUND_SIZE);
-        if (rec && !rt_unwinding) cup_round(rec, 0, no_date, e->sf, year, 4, 0x82, 0x303, 0);
+        if (rec && !rt_unwinding) cup_round(rec, 0, no_date, e->sf, year, 4, 0x82, 0x203, 0);
         if (rec && !rt_unwinding) cup_round(rec, 1, no_date, e->final, year, 2, 0x96, 0x203, 0);
         /* The third place match is the last record, of round id 0x8c, as in the Africa Cup of Nations (0x4018f3..
          * 0x401994): the fixture tree leaves it out of the links (0x524580, 0x524bb8) and process_fixture gives its

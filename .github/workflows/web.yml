@@ -87,12 +87,12 @@ jobs:
           - name: every feature released and not, the admin page's days, language
             timeout: 20
             checks: release-check.mjs adminearly-check.mjs i18n-check.mjs
-          - name: careers, planner with injuries and bans, progress
+          - name: careers, planner with injuries and bans, progress, saves the browser may delete
             timeout: 20
-            checks: careers-check.mjs timeline-check.mjs loading-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs
-          - name: cloud and draw
+            checks: careers-check.mjs timeline-check.mjs loading-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs notkept-check.mjs
+          - name: cloud, draw, online
             timeout: 20
-            checks: cloud-check.mjs draw-check.mjs
+            checks: cloud-check.mjs draw-check.mjs online-check.mjs
           - name: vault, editor, create club, scout, early
             timeout: 20
             checks: vault-check.cjs vault-keep-check.cjs setsync-check.cjs editor-check.mjs ownclub-check.mjs hub-look-check.mjs scout-check.mjs early-check.mjs previewplayers-check.mjs focus-check.mjs
@@ -101,7 +101,7 @@ jobs:
             checks: typed-check.mjs
           - name: review, end, memory, move, tour, news, settings, backgrounds
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs online-check.mjs
+            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

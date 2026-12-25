@@ -21,6 +21,9 @@
  *     +2 (league_round_set_date 0x68a160 at 0x68a1a5, 0x68a1ac). These are the dates that the Schedule and
  *     Fixtures tabs of the competition screen show. An object waiting for an edition in 2999 or later (slices 21b,
  *     26) is left out;
+ *   - weekdays: a cup round with the flag 0x100 (+0xd), a list of match weekdays, whose slots (+0x27, 7 bytes each) are all
+ *     empty: 0x51ec47..0x51f07d moves a match a slot to a Monday (F185). A slot that a match has taken gets the kind 0xff
+ *     (0x51f0b3), so the kind does not count, and the eighth slot shares its bytes with +0x5c;
  *   - empty: a league (kind league, not the Club World Championship in a form of slice 26) that has drawn its
  *     fixtures (+0x45 1, Comp::Comp 0x48c5bb) while the rules table gives its season clubs, with no club in its
  *     table (+0x3e 0) or an empty row (table +0xb1, rows of 0x3b bytes, the club at +0, 0x6826d0).
@@ -156,6 +159,14 @@ static void sweep_rounds_of(FILE *f, int season, const char *phase, const char *
     sweep_tables++;
     for (int i = 0; i < n; i++) {
         uint32_t r = table + size * (uint32_t)i;
+        int list = !cup || !(rd16(g_mem, r + 0xd) & 0x100);
+        for (uint32_t b = 0; !list && b < 49; b++) list = g_mem[r + 0x27 + b] && b % 7 != 2;
+        if (!list) {
+            char what[160];
+            snprintf(what, sizeof what, "weekdays: %s round %d of %d has the flag of a match weekday list and no list (edition %d)",
+                     holder == owner ? "own" : "stage", i, n, base);
+            sweep_fault(f, season, phase, file, owner, what);
+        }
         int day[2] = {(int16_t)rd16(g_mem, r), cup ? (int16_t)rd16(g_mem, r + 3) : 0};
         int off[2] = {cup ? (int8_t)g_mem[r + 2] : (int16_t)rd16(g_mem, r + 2), cup ? (int8_t)g_mem[r + 5] : 0};
         for (int k = 0; k < (cup ? 2 : 1); k++) {

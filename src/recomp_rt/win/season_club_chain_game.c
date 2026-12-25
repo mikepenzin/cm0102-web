@@ -1254,13 +1254,9 @@ static int draw_league(uint32_t cup, const ChainStep *s, Entrant *e, int n)
     return 1;
 }
 
-void season_chain_advance(uint32_t cup, const SeasonChain *c)
+/* The day from which phase ph is drawn: some days before its first match day. */
+static long draw_day(uint32_t cup, const SeasonChain *c, int ph)
 {
-    int32_t now = (int32_t)rd32(g_mem, cup + CUP_STAGE_NOW);
-    int ph = -1;
-    for (int p = 0; p < c->phases; p++)
-        if (c->step[p][0].stage == now + 1) ph = p;
-    if (ph < 0) return;                                             /* every phase is drawn */
     long first = 0;
     for (int k = 0; k < c->steps[ph]; k++) {
         const ChainStep *s = &c->step[ph][k];
@@ -1268,7 +1264,26 @@ void season_chain_advance(uint32_t cup, const SeasonChain *c)
         if (s->days_e && season_chain_abs(&s->day_e[0], object_year(cup)) < d) d = season_chain_abs(&s->day_e[0], object_year(cup));
         if (!first || d < first) first = d;
     }
-    if (season_chain_today() < first - season_nat_qual_draw_before(cup, ph ? 6 : 10)) return;       /* before the draw */
+    return first - season_nat_qual_draw_before(cup, ph ? 6 : 10);
+}
+
+long season_chain_draw_day(uint32_t cup, int stage)
+{
+    const SeasonChain *c = season_chain_playing(cup, season_change_file(cup));
+    for (int ph = 0; c && ph < c->phases; ph++)
+        for (int k = 0; k < c->steps[ph]; k++)
+            if (stage >= c->step[ph][k].stage && stage < c->step[ph][k].stage + c->step[ph][k].stages) return draw_day(cup, c, ph);
+    return 0;
+}
+
+void season_chain_advance(uint32_t cup, const SeasonChain *c)
+{
+    int32_t now = (int32_t)rd32(g_mem, cup + CUP_STAGE_NOW);
+    int ph = -1;
+    for (int p = 0; p < c->phases; p++)
+        if (c->step[p][0].stage == now + 1) ph = p;
+    if (ph < 0) return;                                             /* every phase is drawn */
+    if (season_chain_today() < draw_day(cup, c, ph)) return;        /* before the draw */
     Cpu saved = cpu;
     for (int k = 0; k < c->steps[ph] && !rt_unwinding; k++) {
         const ChainStep *s = &c->step[ph][k];

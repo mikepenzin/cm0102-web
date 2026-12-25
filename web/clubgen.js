@@ -19,6 +19,7 @@
 //   over (0x539cf9..0x539d38). A run of 100 or fewer: the game takes another nation's run through its group's jump table
 //   (0x539df0..0x539f0e); here a random row of the nation's own run (its names), or of the whole table when it has
 //   none. No pair of first name and surname that a real person of the data has, none twice in the squad.
+//   A nation with no free pair left gives way to the club's nation, then to any.
 // - Nations: the club's; foreigners at the league's own share, of the nations of the league's foreign players.
 
 export const STYLES = ['pro', 'semi', 'amateur', 'youth'];
@@ -253,10 +254,13 @@ export function makePlayer(ds, id, slot, { style, seed, squad = [], attrs = [], 
   const used = new Set(squad.map((p) => `${p.names.first},${p.names.second}`)), real = data.pairs;
   const firsts = nameTable(ds, 13), seconds = nameTable(ds, 14);
   let names = null;
-  for (let n = 0; n < 200 && !names; n++) {
-    const f = pickName(firsts, nation, rng, { first: true }), s = pickName(seconds, nation, rng);
-    const key = `${f},${s}`;
-    if (f >= 0 && s >= 0 && !used.has(key) && !real.has(key)) names = { first: f, second: s, common: 0 };
+  // A nation can run out of free names (code review C547): then the club's nation's, then any nation's (NaN has no run).
+  for (const of of [nation, prof.nation, NaN]) {
+    for (let n = 0; n < 200 && !names; n++) {
+      const f = pickName(firsts, of, rng, { first: true }), s = pickName(seconds, of, rng);
+      const key = `${f},${s}`;
+      if (f >= 0 && s >= 0 && !used.has(key) && !real.has(key)) names = { first: f, second: s, common: 0 };
+    }
   }
   if (!names) throw Object.assign(new Error('no free name for a made player'), { key: 'no free name for a made player' });
   const pos = positions([slot.pos, slot.side], rng);
