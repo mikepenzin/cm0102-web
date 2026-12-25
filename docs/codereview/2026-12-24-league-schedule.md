@@ -22,6 +22,8 @@ The version before this branch shows the same rows, so nothing got worse. Certai
 
 Right, and taken as a change of its own, as you suggest: branch claude/schedule-own-days, on top of claude/league-schedule. While the list of match dates is made, each stage of a chain and of the Russian Cup answers with its own days, and `schedule_tabs_run.py` gets a rule that would have seen it (a date on the tab must be a match day of the competition). The scout duty for a cup whose first stage is not made yet (the NULL list) goes there too. Neither head of F162 changes for this.
 
+**Fixed at 17169894** (claude/schedule-own-days, main 85e75a3b merged in; fault F176). The list is made in `season_match_dates.c`, in the wrap of 0x48d500: a stage that is made gives the days of its own table, one that is not made yet the days that its engine plans. So the chains, the Russian Cup and the cups in phases have their real days, also before their first stage. A league that splits now also has the days after its split (the Veikkausliiga 32 dates in place of 22). The tab of 1 October 2025 looked at on pictures: AFC Champions League Elite and Two (with "East Quarter Final First Leg"), EFL Trophy, Veikkausliiga.
+
 ## Read
 
 - **The tab.** 0x4947a0 reads +0x45, the list and its count, and no +0xa3. `no_schedule` takes Comp's own 0x48c6a0 as the sign, so a competition with any create_schedule is drawn.
