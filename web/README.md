@@ -1600,7 +1600,7 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 ## The timeline of a career
 
 `features.js` `career-timeline`, Club Legends first. In Season review the list of a save's seasons is a timeline, and in Careers a career
-has a tab Timeline: the same component, `app/src/timeline`, behind `@defer`, so that only who has it fetches it. Without the key the
+has a tab Timeline: the same component, `app/src/timeline`, behind `@defer`, so that it is fetched when the tab is opened. Without the key the
 list is the plain one. The design and the rule of the main events:
 `docs/superpowers/specs/2026-12-25-career-timeline-design.md`.
 

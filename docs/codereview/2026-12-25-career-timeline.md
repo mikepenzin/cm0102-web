@@ -22,4 +22,10 @@ Right, and fixed. Fifteen of the sixteen tests in `timeline.spec.ts` failed befo
 - Tests: for sharing and for saving, another career, there and back, another account, signed out and in, another language, the window closed; a late failure; the new career's own file beside the old
   one; the second press after a change. In the browser (`timeline-check.mjs`, "a slow file") the fonts are held back while the manager changes, and while the window closes.
 
-**The same pattern elsewhere** (read, not changed here): see the handoff to the orchestrator.
+**The same pattern elsewhere** (read, not run, and not changed here): `web/sharing.js` createSharer, used by the season picture (review.js) and the career picture (diarycard.js).
+
+- `send()` asks `still()` after the wait for the link, but not again after `await blobOf(...)` before `navigator.share(data)` (a phone without a link), nor before the save on a computer.
+- `save()` never asks after its `await blobOf(...)`.
+- `still()` knows the picture and the screen, not the account.
+
+It is a much shorter wait there (a drawn canvas turned into a PNG), and the file is of the picture that was pressed. For a branch of its own.

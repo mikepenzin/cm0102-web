@@ -69,8 +69,6 @@ export class Review {
     effect(() => {
       if (this.locked() || reading) return;
       reading = true;
-      // The timeline's file (seasons.ts has it behind @defer) comes while the save is read, not after it.
-      if (untracked(() => this.account.access('career-timeline').state) !== 'locked') void import('../timeline/timeline').catch(() => {});
       void untracked(() => this.read(() => gone));
     });
   }

@@ -10,7 +10,8 @@ Key: `career-timeline` (features.js), Club Legends first, not released until the
   manager is chosen as before. Without the key a player has today's list, unchanged, with the line of early access under it (no
   line while the key is not released). If the timeline's file does not come, the list stands.
 - **Careers**, a career's tab Timeline between Seasons and Hall of fame. The two other tabs and Share stay as they were.
-- One component for both (`web/app/src/timeline`), fetched only by who has it (`@defer`): no second window, no new button on the bar.
+- One component for both (`web/app/src/timeline`), part of Season review's own files there and fetched at the tab's press in Careers (`@defer`, which in the
+  review cost a frame, 70 ms on a slow phone): no second window, no new button on the bar.
 
 **Order.** The page has the newest season first, as the list had: the window is opened for the season just finished, and its Review
 button must be at hand. The PDF and the picture tell the story from its first season. The running season is on the page only.

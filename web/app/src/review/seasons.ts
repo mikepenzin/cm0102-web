@@ -1,5 +1,5 @@
 // The seasons of a save's manager, the newest first; with more than one manager who has a season, which of them. As the timeline of
-// the career (../timeline/, early access 'career-timeline', a file of its own that only who has it fetches); without it a plain list.
+// the career (../timeline/, early access 'career-timeline'); without it a plain list. No @defer here: it draws a frame of its own first, 70 ms on a slow phone.
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { fromCareer, readFacts } from '/story.js';
@@ -32,9 +32,7 @@ const read = new WeakMap<Career, Map<number, Facts>>();
         </label>
       }
       @if (timeline()) {
-        @defer (on immediate) { <cm-timeline [whose]="whose()" [name]="name()" [seasons]="seasons()" [running]="running()" [reading]="reading()" (review)="season.emit(asSeason($event))" /> }
-        @placeholder { <cm-loading>{{ t('Reading the saved game…') }}</cm-loading> }
-        @error { <ng-container [ngTemplateOutlet]="plain" /> }
+        <cm-timeline [whose]="whose()" [name]="name()" [seasons]="seasons()" [running]="running()" [reading]="reading()" (review)="season.emit(asSeason($event))" />
       } @else {
         <ng-container [ngTemplateOutlet]="plain" />
         <cm-locked feature="career-timeline" (leaving)="leaving.emit()" />
