@@ -30,3 +30,7 @@ const CLUBS = ['Borussia Mönchengladbach Amateure', 'Wolverhampton Wanderers', 
 export const many = (n) => Array.from({ length: n }, (_, i) => seasonOf(2001 + i, { id: 9200 + Math.floor(i / 10) % 6, name: CLUBS[Math.floor(i / 10) % 6] }, PREM, 1 + ((i * 7 + 2) % 19),
   { won: i % 6 === 5 ? [FA] : i % 13 === 7 ? [CL, LC, { id: 353, name: 'English Charity Shield' }, { id: 329, name: 'European Super Cup' }] : [], lost: i % 9 === 4 ? [LC] : [],
     scorer: [LONG[i % 5], 11 + (i * 5) % 17], signing: [LONG[(i + 2) % 5], 1000000 + ((i * 37) % 23) * 1000000], win: goal(4 + (i * 3) % 4, i % 2, CLUBS[(i + 3) % 6], i % 3 > 0) }));
+// Ten seasons at one club that won nearly all there is, every season: the picture's hardest career for a chat (the owner's own had this shape).
+const SHIELD = { id: 353, name: 'English Charity Shield' }, SUPER = { id: 329, name: 'European Super Cup' }, WORLD = { id: 330, name: 'World Club Championship' };
+export const TEN = Array.from({ length: 10 }, (_, i) => seasonOf(2001 + i, NORBRIDGE, PREM, i ? 1 : 2, { won: [FA, LC, SHIELD, ...(i > 1 ? [CL, SUPER] : []), ...(i > 3 ? [WORLD] : [])],
+  scorer: ['Mats Ekberg', 21 + (i * 7) % 11], signing: ['Luis Amaro', 9000000 + i * 1500000], win: goal(5 + (i === 6 ? 4 : i % 3), 0, 'Eastmere') }));

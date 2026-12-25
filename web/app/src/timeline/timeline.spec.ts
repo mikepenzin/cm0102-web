@@ -22,7 +22,7 @@ async function screen({ refused = false } = {}) {
     saveFile: (f: File) => { saved.push(f.name); },
     shareFile: async (f: File) => { if (refuse) { refuse = false; return false; } shared.push(f.name); return true; },
   };
-  Object.defineProperty(page, 'story', { value: { light: () => false, files: async () => files } });
+  Object.defineProperty(page, 'story', { value: { files: async () => files } });
   TestBed.configureTestingModule({ providers: [MATERIAL, { provide: PAGE, useValue: page }] });
   const f = TestBed.createComponent(Timeline);
   give(f, 'Ann', A);

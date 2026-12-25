@@ -1,6 +1,6 @@
-// How the story of a career (story.js) is laid out on paper and in the picture: the pages of an A4 PDF, and one tall picture. No
-// canvas and no PDF here: what is drawn is a list of simple things (ops) in points, and storyfile.js paints it on a canvas,
-// storypdf.js writes it into a PDF. So both show the same, and a test reads what is where (test/storydraw.test.js).
+// How the story of a career (story.js) is laid out on paper: the pages of an A4 PDF, with everything (the picture, for a chat, is
+// storypicture.js's). No PDF here: what is drawn is a list of simple things (ops) in points, and storypdf.js writes it into one;
+// storyfile.js paints the picture's on a canvas. So a test reads what is where (test/storydraw.test.js).
 //
 // ops: ['rect', x, y, w, h, r, colour], ['line', x1, y1, x2, y2, width, colour, dash?], ['ring', x, y, r, width, colour], ['dot', x, y, r, colour],
 // ['ground', x, y, w, h, from, to] (a gradient from the top left corner), ['text', x, y, text, size, bold, colour, spacing?] (y: the
@@ -11,12 +11,10 @@ import { t } from './i18n.js';
 import { FILLERS, chapterYears, countText, cupsText, eventText, gapText, halfText, placeText, praiseOf, seasonsText, titlesText, totalsOf, yearsText } from './story.js';
 
 const GOLD = '#e3b341';
-// The paper of the PDF, light to be printed too, and the picture's ground, in the shared pictures' colours. gold: for words.
+// The paper, light to be printed too. gold: for words.
 const PAPER = { ground: '#fbfaf6', text: '#15201a', soft: '#4d5c53', faint: '#6d7a72', gold: '#8a5f00', rail: '#cdd6cf', raised: '#eef1ea' };
-const NIGHT = { ground: '#0a120e', text: '#ffffff', soft: '#c3d3ca', faint: '#93a89c', gold: GOLD, rail: '#2c4a3a', raised: '#16241c' };
 const MEDAL = '#10271c', DEEP = ['#1f4a35', '#08130d'];
 export const PAGE = { width: 595.28, height: 841.89 };
-export const PICTURE_WIDTH = 410;                    // points; the picture's 1080 pixels (storyfile.js)
 const LINE = 1.36;
 
 // A text in lines no wider than max; a word that is wider by itself is cut.
@@ -36,14 +34,14 @@ export function wrap(kit, text, size, bold, max) {
   return line || !lines.length ? [...lines, line] : lines;
 }
 // The largest size up to size at which text is no wider than max, down to least.
-const fit = (kit, text, size, bold, max, least) => { let s = size; while (s > least && kit.measure(text, s, bold) > max) s -= 0.5; return s; };
+export const fit = (kit, text, size, bold, max, least) => { let s = size; while (s > least && kit.measure(text, s, bold) > max) s -= 0.5; return s; };
 
 // ---- The parts under one another: { h, kind, draw(ops, y, { first, last }) } ----
 
 // Where things stand across: the year's right edge, the line, the words. margin: the page's.
 const columns = (width, margin) => ({ left: margin, right: width - margin, year: margin + 52, rail: margin + 78, text: margin + 107, words: width - margin * 2 - 107 });
 
-function seasonPart(kit, c, stop, look, slim = false) {
+function seasonPart(kit, c, stop, look) {
   const { gold, cup, quiet } = { gold: stop.look === 'gold', cup: stop.look === 'cup', quiet: stop.look === 'quiet' };
   const art = kit.art, medal = art && (gold || cup) ? [...stop.won].sort((a, b) => b.league - a.league || art.trophyOf(a).rank - art.trophyOf(b).rank)[0] : null;
   const r = gold ? 18 : cup ? 15 : quiet ? 9.5 : 11, mid = gold ? 23 : cup ? 19 : 15;
@@ -68,7 +66,7 @@ function seasonPart(kit, c, stop, look, slim = false) {
     }
     y += art ? 19 : tall;
   }
-  for (const e of slim && quiet ? [] : stop.events) {
+  for (const e of stop.events) {
     const main = !FILLERS.includes(e.kind);
     y += 1;
     if (main) out.push(['dot', c.text + 2, y - 3.3, 1.7, gold || cup ? look.gold : look.faint]);
@@ -114,8 +112,8 @@ function clubPart(kit, c, chapter, look, { again = false, first = false } = {}) 
 // ---- The cover: who, when, where, and all that was won ----
 
 // The markings of a pitch, faint, at the right: the middle line and the circle on it.
-const pitch = (w, h) => { const x = w * 0.8, y = h * 0.42, r = Math.min(h * 0.36, w * 0.24), k = 'rgba(255, 255, 255, 0.07)'; return [['ring', x, y, r, 1.6, k], ['line', x, 0, x, h, 1.6, k], ['dot', x, y, 3.4, k]]; };
-function cover(kit, story, width, margin, { foot }) {
+export const pitch = (w, h) => { const x = w * 0.8, y = h * 0.42, r = Math.min(h * 0.36, w * 0.24), k = 'rgba(255, 255, 255, 0.07)'; return [['ring', x, y, r, 1.6, k], ['line', x, 0, x, h, 1.6, k], ['dot', x, y, 3.4, k]]; };
+function cover(kit, story, width, margin) {
   const c = { left: margin, right: width - margin }, room = c.right - c.left, art = kit.art, all = totalsOf(story, art), ops = [];
   let y = margin + 4;
   const say = (text, size, bold, colour, by = LINE, spacing = 0) => { for (const l of wrap(kit, text, size, bold, room).map((x) => x.replace(/^[\s·]+/, ''))) { y += size * by; ops.push(['text', c.left, y, l, size, bold, colour, spacing]); } };
@@ -143,13 +141,13 @@ function cover(kit, story, width, margin, { foot }) {
     }
     y += size;
   }
-  const h = y + (foot ? 26 : 20);
-  return { h, draw(out, ground) { if (ground) out.push(['ground', 0, 0, width, h, ...DEEP]); out.push(['clip', 0, 0, width, h, pitch(width, h)], ...ops); if (ground) out.push(['rect', 0, h - 2.4, width, 2.4, 0, GOLD]); } };
+  const h = y + 20;
+  return { h, draw(out) { out.push(['ground', 0, 0, width, h, ...DEEP], ['clip', 0, 0, width, h, pitch(width, h)], ...ops, ['rect', 0, h - 2.4, width, 2.4, 0, GOLD]); } };
 }
 
 // The parts of a story, chapter by chapter.
-const partsOf = (kit, c, story, look, slim) => story.chapters.map((chapter, i) => ({ chapter, head: clubPart(kit, c, chapter, look, { first: i === 0 }),
-  stops: chapter.stops.map((s) => (s.gap ? gapPart : seasonPart)(kit, c, s, look, slim)) }));
+const partsOf = (kit, c, story, look) => story.chapters.map((chapter, i) => ({ chapter, head: clubPart(kit, c, chapter, look, { first: i === 0 }),
+  stops: chapter.stops.map((s) => (s.gap ? gapPart : seasonPart)(kit, c, s, look)) }));
 
 // ---- The PDF's pages: [{ width, height, ops, parts }] ----
 // The cover's band over the first page, then the seasons, each whole on one page; a club's name never alone at a page's end, and
@@ -158,7 +156,7 @@ const partsOf = (kit, c, story, look, slim) => story.chapters.map((chapter, i) =
 const SPREAD = 16;
 export function layPages(story, kit) {
   const { width, height } = PAGE, margin = 48, c = columns(width, margin), look = PAPER, bottom = height - 52, top = 44;
-  const front = cover(kit, story, width, margin, { foot: false }), sheets = [{ y: front.h + 8, parts: [] }];
+  const front = cover(kit, story, width, margin), sheets = [{ y: front.h + 8, parts: [] }];
   const room = (h) => sheets.at(-1).y + h <= bottom, put = (part, how = {}) => { sheets.at(-1).parts.push({ part, how }); sheets.at(-1).y += part.h; };
   const turn = (chapter = null) => { sheets.push({ y: top, parts: [] }); if (chapter) put(clubPart(kit, c, chapter, look, { again: true })); };
   for (const { chapter, head, stops } of partsOf(kit, c, story, look)) {
@@ -174,7 +172,7 @@ export function layPages(story, kit) {
   const pages = sheets.map((sheet, n) => {
     const page = { width, height, ops: [['rect', 0, 0, width, height, 0, look.ground]], parts: [] }, seasons = sheet.parts.filter((x) => x.how.chapter).length;
     const more = n < sheets.length - 1 ? Math.max(0, Math.min(SPREAD, (bottom - sheet.y) / seasons)) : 0;
-    if (!n) front.draw(page.ops, true);
+    if (!n) front.draw(page.ops);
     let y = n ? top : front.h + 8;
     for (const { part, how } of sheet.parts) {
       const extra = how.chapter ? more : 0;
@@ -190,20 +188,4 @@ export function layPages(story, kit) {
       ['text', margin + site + 10, at, said, 8.5, false, look.faint], ['text', width - margin - kit.measure(n, 9, true), at, n, 9, true, look.faint]);
   });
   return pages;
-}
-
-// ---- The picture: { width, height, ops, parts }, one, however long the career ----
-// slim: the quiet seasons without their second line (storyfile.js sheetOf).
-export function layPicture(story, kit, { slim = false } = {}) {
-  const width = PICTURE_WIDTH, margin = 26, c = columns(width, margin), look = NIGHT, ops = [], parts = [], front = cover(kit, story, width, margin, { foot: true });
-  let y = front.h;
-  for (const { head, stops } of partsOf(kit, c, story, look, slim)) {
-    for (const [i, part] of [head, ...stops].entries()) { parts.push({ kind: part.kind, y, h: part.h, key: part.stop?.key ?? null }); part.draw(ops, y, { first: i === 1, last: i === stops.length }); y += part.h; }
-  }
-  const height = Math.ceil(y + 66), said = wrap(kit, t('Championship Manager 01/02, played in the browser'), 9.5, false, width - 2 * margin - kit.measure(SITE, 17, true) - 16);
-  const foot = [['line', margin, height - 50, width - margin, height - 50, 0.8, look.rail], ...said.map((l, i) => ['text', margin, height - 23 - (said.length - 1 - i * 2) * 6.2, l, 9.5, false, look.faint]),
-    ['text', width - margin - kit.measure(SITE, 17, true), height - 21, SITE, 17, true, '#35b673']];
-  const ground = [['rect', 0, 0, width, height, 0, look.ground], ['ground', 0, 0, width, Math.min(height, 620), DEEP[0], look.ground]], front0 = [];
-  front.draw(front0, false);
-  return { width, height, parts, ops: [...ground, ...front0, ...ops, ...foot] };
 }

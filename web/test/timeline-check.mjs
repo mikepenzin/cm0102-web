@@ -245,6 +245,30 @@ const one = () => { const c = career(HARTLEY.slice(0, 1), { name: 'Aleksandra Wi
   check('one season: one page and a small picture, the name in its own letters', pages.length === 1 && pages[0].includes('Aleksandra Wiśniewska-Kowalczyk') && seen.width === 1080 && seen.height < 1000, [pages, seen]);
 }); };
 
+// Share the story on a phone, by its width and in every language: both rows the same two buttons, of one width, their words whole.
+const box = () => { const m = madeUp(); return inPage('the share box', PHONE, { who: 'story', made: m, share: 'taken' }, async ({ p }) => {
+  await openTimeline(p, m.tom);
+  await openShare(p);
+  const wrong = [];
+  for (const code of ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv']) {
+    await p.evaluate(async (c) => { await (await import('/i18n.js')).setLanguage(c, { keep: false }); }, code);
+    for (const width of [320, 360, 390, 430]) {
+      await p.setViewportSize({ width, height: 800 });
+      await p.waitForTimeout(60);
+      const seen = await p.evaluate(() => {
+        const at = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width)]; }, rows = [...document.querySelectorAll('[data-story-box] > div')];
+        const buttons = rows.map((r) => [...r.querySelectorAll('button')]), all = buttons.flat(), space = document.querySelector('[data-story-share]').getBoundingClientRect(), line = document.querySelector('cm-timeline .sum p').getBoundingClientRect();
+        return { shapes: buttons.map((b) => JSON.stringify(b.map(at))), two: buttons.every((b) => b.length === 2 && at(b[0])[1] === at(b[1])[1] && Math.abs(b[0].getBoundingClientRect().top - b[1].getBoundingClientRect().top) < 1),
+          cut: all.filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map((b) => b.innerText), low: all.some((b) => b.getBoundingClientRect().height < 43.5),
+          above: rows.every((r) => r.firstElementChild.getBoundingClientRect().bottom <= r.querySelector('button').getBoundingClientRect().top), space: space.top - line.bottom };
+      });
+      if (new Set(seen.shapes).size !== 1 || !seen.two || seen.cut.length || seen.low || !seen.above || (seen.space > -10 && seen.space < 8)) wrong.push([code, width, seen]);
+      if (width === 390 && ['en', 'de'].includes(code) || width === 320 && code === 'fr') await shot(p, `box-${code}-${width}`);
+    }
+  }
+  check('its two rows have one shape on every phone in every language', wrong.length === 0, wrong);
+}); };
+
 const locked = () => { const m = madeUp(); return inPage('before the day', LAPTOP, { who: 'storyFree', made: m, saves: { [SAVE]: real } }, async ({ p }) => {
   await openReview(p);
   check('before the day: the list as it was, every season with its Review, and the line under it', await p.locator('#review .rv-seasons li button').count() === 3 && !await p.locator('#review cm-timeline').count() && /Club Legends have it now/.test(await text(p, '#review cm-locked')), await text(p, '#review-body'));
@@ -264,7 +288,7 @@ const hidden = () => { const m = madeUp(); return inPage('not released', LAPTOP,
   check('not released: Careers has its two tabs', (await p.locator('#careers [role=tab]').allInnerTexts()).join() === 'Seasons,Hall of fame');
 }); };
 
-for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow], [() => phone(SIDEWAYS, 'a phone sideways'), slow, tapped, nearby, over]]) await Promise.all(some.map((f) => f()));
+for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow, box], [() => phone(SIDEWAYS, 'a phone sideways'), slow, tapped, nearby, over]]) await Promise.all(some.map((f) => f()));
 await browser.close();
 site.close?.();
 console.log(ok ? 'timeline check: all ok' : 'timeline check: FAILED');

@@ -25,9 +25,19 @@ const server = createServer((req, res) => {
     for (const kind of ['pdf', 'picture']) { const t0 = Date.now(), f = await page.evaluate((k) => window.make(k), kind); got[kind] = Buffer.from(f.data, 'base64'); console.log(f.name, got[kind].length, 'bytes', Date.now() - t0, 'ms'); }
     writeFileSync(join(dir, 'story.pdf'), got.pdf);
     execFileSync('pdftoppm', ['-r', '100', '-png', join(dir, 'story.pdf'), join(HERE, 'pdf')]);
-    await page.setViewportSize({ width: 540, height: 1321 });                      // half its size, as a JPEG: the picture itself is 1080 pixels wide
-    await page.setContent(`<style>body{margin:0}img{width:540px;display:block}</style><img src="data:image/png;base64,${got.picture.toString('base64')}">`);
-    await page.screenshot({ path: join(HERE, 'picture.jpg'), type: 'jpeg', quality: 85, fullPage: true });
+    // The picture for a chat, of three careers: two clubs, ten full cabinets at one club, forty seasons.
+    for (const [name, list] of [['picture', 'EIGHT'], ['picture-ten', 'TEN'], ['picture-forty', 'many(40)']]) {
+      await page.goto(url);
+      const png = await page.evaluate(async (which) => {
+        const [{ storyOf }, art, { makeFile }, fake] = await Promise.all(['/story.js', '/trophyart.js', '/storyfile.js', '/test/story-fake.mjs'].map((m) => import(m)));
+        const file = await makeFile('picture', storyOf('Aleksandra Wiśniewska-Kowalczyk', which === 'many(40)' ? fake.many(40) : fake[which], art), { art });
+        return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+      }, list);
+      const plain = await browser.newPage({ viewport: { width: 1080, height: 900 } });
+      await plain.setContent(`<style>body{margin:0}img{display:block}</style><img src="${png}">`);
+      await plain.screenshot({ path: join(HERE, `${name}.jpg`), type: 'jpeg', quality: 85, fullPage: true });
+      await plain.close();
+    }
   }
   await browser.close(); server.close();
 });

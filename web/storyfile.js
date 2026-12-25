@@ -1,25 +1,10 @@
-// The story of a career as files to keep and share: a PDF (storypdf.js) and one tall picture, both laid out by storydraw.js and made
+// The story of a career as files to keep and share: a PDF (storypdf.js, laid out by storydraw.js) and one picture (storypicture.js), made
 // here, in the browser: nothing is sent to our server. Fetched at the first press of one of its buttons, with the fonts.
 import { language, t } from './i18n.js';
-import { layPages, layPicture } from './storydraw.js';
+import { layPages } from './storydraw.js';
 import { lettersOf, readFont, writePdf } from './storypdf.js';
+import { layPicture } from './storypicture.js';
 import { titleText } from './story.js';
-
-// The picture: 1080 pixels wide, the width of a phone's screen. A long career has a tall one, and a canvas has a limit: an iPhone's
-// draws nothing over 16.7 million pixels, and each takes four bytes of its memory. So it is always one picture with all of the
-// career, and over MOST pixels it is drawn smaller, letters and all; beside a running game on a phone LIGHT is the most.
-export const WIDTH = 1080, MOST = 13e6, LIGHT = 6e6, TALLEST = 16000;
-// Under this many pixels across, the small letters are hard to read on a phone. So before a picture gets narrower, the quiet seasons give up their
-// second line (the top scorer), which makes it shorter; what stood out keeps all of its words.
-export const CLEAR = 850;
-export function sheetOf(story, kit, light = false) {
-  const whole = layPicture(story, kit);
-  return whole.width * scaleOf(whole, light) >= CLEAR ? whole : layPicture(story, kit, { slim: true });
-}
-export function scaleOf({ width, height }, light = false) {
-  const full = WIDTH / width;
-  return Math.min(full, Math.sqrt((light ? LIGHT : MOST) / (width * height)), TALLEST / height);
-}
 
 const FAMILY = 'CM Story';
 let fonts = null;
@@ -49,19 +34,19 @@ export function paintOps(c, ops, art) {
     else if (what === 'clip') { c.save(); c.beginPath(); c.rect(x, y, op[3], op[4]); c.clip(); paintOps(c, op[5], art); c.restore(); }
   }
 }
-const canvasOf = ({ width, height, ops }, scale, art) => {
+const canvasOf = ({ width, height, ops }, art) => {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.floor(width * scale); canvas.height = Math.floor(height * scale);
+  canvas.width = width; canvas.height = height;
   const c = canvas.getContext('2d');
-  c.scale(scale, scale); c.lineCap = 'round';
+  c.lineCap = 'round';
   paintOps(c, ops, art);
   return canvas;
 };
 
 const nameOf = (story, end) => `${titleText(story).replace(/\u2013/g, '-').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')}.${end}`;
-// kind: 'pdf' or 'picture'. art: trophyart.js, or null. light: see LIGHT. A File.
-/** @param {'pdf' | 'picture'} kind @param {any} story @param {{ art?: any, light?: boolean, signal?: AbortSignal }} [how] signal: nobody waits for it any more, so it throws before the next piece of work @returns {Promise<File>} */
-export async function makeFile(kind, story, { art = null, light = false, signal } = {}) {
+// kind: 'pdf' or 'picture'. art: trophyart.js, or null. A File.
+/** @param {'pdf' | 'picture'} kind @param {any} story @param {{ art?: any, signal?: AbortSignal }} [how] signal: nobody waits for it any more, so it throws before the next piece of work @returns {Promise<File>} */
+export async function makeFile(kind, story, { art = null, signal } = {}) {
   const both = await getFonts(), kit = kitOf(both, art);
   signal?.throwIfAborted();
   if (kind === 'pdf') {
@@ -69,7 +54,7 @@ export async function makeFile(kind, story, { art = null, light = false, signal 
     signal?.throwIfAborted();
     return new File([bytes], nameOf(story, 'pdf'), { type: 'application/pdf' });
   }
-  const sheet = sheetOf(story, kit, light), canvas = canvasOf(sheet, scaleOf(sheet, light), art);
+  const canvas = canvasOf(layPicture(story, kit), art);
   try {
     const blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('no picture'))), 'image/png'));
     signal?.throwIfAborted();

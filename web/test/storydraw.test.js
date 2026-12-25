@@ -1,11 +1,11 @@
-// The pages of the story's PDF and its picture (storydraw.js, storypdf.js, storyfile.js): what stands where, and that the PDF is one.
+// The pages of the story's PDF (storydraw.js, storypdf.js, storyfile.js): what stands where, and that the PDF is one.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { setLanguage } from '../i18n.js';
 import { storyOf } from '../story.js';
-import { layPages, layPicture, PAGE, wrap } from '../storydraw.js';
-import { CLEAR, MOST, LIGHT, makeFile, scaleOf, sheetOf, TALLEST, WIDTH } from '../storyfile.js';
+import { layPages, PAGE, wrap } from '../storydraw.js';
+import { makeFile } from '../storyfile.js';
 import { lettersOf, pathOf, readFont, writePdf } from '../storypdf.js';
 import * as art from '../trophyart.js';
 import { readPdf, textsOf } from './pdf-read.mjs';
@@ -36,7 +36,7 @@ test('nothing is wider than its page, with the longest names, in ten languages',
   try {
     for (const code of ['en', 'de', 'fr', 'es', 'pt', 'it', 'nl', 'da', 'no', 'sv']) {
       await setLanguage(code, { keep: false });
-      for (const p of [...layPages(story(s, 'Bartholomew Maximilian Fitzgerald-Wiśniewska-Kowalczyk-Żółtowski'), kit), layPicture(story(s), kit)]) {
+      for (const p of layPages(story(s, 'Bartholomew Maximilian Fitzgerald-Wiśniewska-Kowalczyk-Żółtowski'), kit)) {
         for (const [, x, , text, size, heavy] of texts(p.ops)) assert.ok(x >= 0 && x + kit.measure(text, size, heavy) <= p.width - 20, `${code}: ${text}`);
       }
     }
@@ -78,29 +78,8 @@ test('the PDF: its objects where its table says, a page each, both fonts whole, 
   }
 });
 
-test('the picture: always one, with every season, and small enough for an iPhone', () => {
-  for (const n of [1, 8, 40, 120]) {
-    const s = layPicture(story(many(n)), kit), full = scaleOf(s), light = scaleOf(s, true);
-    assert.equal(s.parts.filter((x) => x.kind === 'season').length, n);
-    for (const [scale, most] of [[full, MOST], [light, LIGHT]]) { assert.ok(s.width * scale <= WIDTH + 1e-6 && s.height * scale <= TALLEST + 1e-6 && s.width * s.height * scale * scale <= most * 1.0001); }
-    assert.ok(MOST < 16_777_216);
-    if (n <= 40) assert.equal(full, WIDTH / s.width, 'forty seasons in full size');
-  }
-  assert.ok(layPicture(story(EIGHT), kit).height < 1300);
-});
-
-test('a very long career’s picture gives up the quiet seasons’ second lines before its letters get small; forty seasons keep them', () => {
-  const lines = (sheet) => texts(sheet.ops).filter((op) => op[3].startsWith('Top scorer')).length, across = (sheet, light) => sheet.width * scaleOf(sheet, light);
-  const forty = story(many(40)), eighty = story(many(80));
-  assert.equal(lines(sheetOf(forty, kit)), lines(layPicture(forty, kit)));
-  assert.ok(across(sheetOf(forty, kit)) >= CLEAR && across(sheetOf(forty, kit, true)) >= 800, String(across(sheetOf(forty, kit, true))));
-  const long = sheetOf(eighty, kit, true), whole = layPicture(eighty, kit);
-  assert.ok(lines(long) < lines(whole) && long.height < whole.height);
-  assert.equal(long.parts.length, whole.parts.length, 'every season is there');
-});
-
 test('a career without a trophy: its cover has a line of its own', () => {
-  for (const sheet of [layPicture(story(BARE), kit), layPages(story(BARE), kit)[0]]) assert.ok(texts(sheet.ops).some((op) => op[3].includes('Promoted to the English') && op[4] === 14));
+  assert.ok(texts(layPages(story(BARE), kit)[0].ops).some((op) => op[3].includes('Promoted to the English') && op[4] === 14));
 });
 
 test('a file nobody waits for is not made', async () => {

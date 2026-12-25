@@ -49,17 +49,22 @@ The facts of a save are read a piece at a time after the places stand (`readFact
 
 ## The files
 
-Made in the browser at the press; nothing goes to our server and there is no link page. `storydraw.js` lays the story out once, as a list of
-drawing steps; two painters draw it: `storypdf.js` and the canvas in `storyfile.js`.
+Made in the browser at the press; nothing goes to our server and there is no link page. `storydraw.js` lays the PDF's pages out and
+`storypicture.js` the picture, both as lists of drawing steps; `storypdf.js` writes the first, the canvas in `storyfile.js` paints the second.
 
 - **PDF.** A4, light paper. The cover part is on the first page; a season is never cut by a page's end; the site's name and
   the page's number at the foot. The text is text: it can be selected, copied and searched, in the right letters. About 60 kB for eight seasons and
   75 kB for forty. The writer is ours, not a library: the few things we draw need little code, a library with
   fonts is several hundred kB, and it would still need the fonts.
-- **Picture.** One PNG, dark, 1080 pixels wide. A canvas has a limit, and an iPhone's is 16.7 million pixels. So **it is always one picture with
-  the whole career, never split or shortened; over 13 million pixels it is drawn smaller** (6 million beside a running game on an
-  iPhone or iPad), and never higher than 16,000. Under 850 pixels across, the small letters get hard to read on a phone, so before that the quiet seasons
-  give up their second line (the top scorer), which makes the picture shorter (`sheetOf`). Every season stays.
+- **Picture.** One PNG for a chat, dark (`storypicture.js`; the owner, 25 December 2026, of the first one, which was tall and had every word: "it's
+  unreadable"). 1080 pixels wide, **never higher than 2160, no letter under 28**: a phone shows it about 390 wide, and it reads there without zooming.
+  From the top: the name, the years, the clubs, what was won; the cabinet, each trophy once with its name and how often; a line for each season
+  with its year, place and league, its cups as pictures only; three or four of the best of the career (`highlightsOf`: a run of titles once, with its
+  years). What a season's own line had besides (top scorer, signings, finals) is in the PDF only.
+- **A long career in the picture.** The first of these that fits with every season: one column with the league in each line; one column under a line
+  with the league; two columns; two columns under a smaller cabinet. Else two columns with the seasons that won most, one of each club before a
+  second of any while there is room, the last season always, and the line "and N more seasons: in the PDF". Ten seasons with seven trophies each
+  fit in one column, twenty in two.
 - **Letters.** Inter Regular and Bold (SIL Open Font License, `web/fonts/LICENSE-Inter.txt`), fetched at the first press only.
 - **Share PDF** and **Share picture** are there only where the browser's own share sheet takes such files. When making the file took too long and the
   browser wants another press, the page says so and the next press shares the file already made.

@@ -1619,11 +1619,11 @@ list is the plain one. The design and the rule of the main events:
 
 - `story.js`: the seasons of a save (`fromCareer`, `readFacts` in small pieces) or of the diary (`fromDiary`, no notes) as one shape, the
   events (`eventsOf`), the chapters (`storyOf`) and every word of them.
-- `storyfile.js`, fetched at the press of a file's button: `storydraw.js` lays out the pages and the picture as drawing steps,
+- `storyfile.js`, fetched at the press of a file's button: `storydraw.js` lays out the pages and `storypicture.js` the picture as drawing steps,
   `storypdf.js` writes the PDF (our own writer; the fonts in `fonts/`, Inter, whole letters and their codes, so the text can be selected),
-  the canvas in `storyfile.js` paints the picture (always one; over 13 million pixels smaller, 6 million beside a running game on an iPhone).
+  the canvas in `storyfile.js` paints the picture (for a chat: 1080 wide, at most 2160 high, no letter under 28; seasons it has no room for are counted in a line).
   Nothing of it goes to the server. A file goes only to who asked for it: `timeline.ts` `of` (the career, the account, the language) and `drop`.
-- **Tests:** `test/story.test.js`, `test/storydraw.test.js` (`test/pdf-read.mjs` reads the PDF back), the component tests in
+- **Tests:** `test/story.test.js`, `test/storydraw.test.js` (`test/pdf-read.mjs` reads the PDF back), `test/storypicture.test.js`, the component tests in
   `timeline.spec.ts` (a change while a file is made), `review.spec.ts` and `careers.spec.ts`, and in the browser `test/timeline-check.mjs`.
 
 ## Progress between saves
