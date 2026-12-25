@@ -16,6 +16,7 @@ the Schedule tab of every competition and presses the first and the last date on
     - every stage with matches to come has a match day within 3 days of a date on the tab (C468: a cup whose stages the season code
       plays had the dates of the format of 2001/02). A stage with one match says nothing (a moved match), nor two semi-finals that
       were both moved by one or two whole weeks.
+      In a season game every match day of a national team qualifying competition must be a date of its tab (F177).
       KNOWN has the open faults
     - the last match to come is at most PAST days after the last date of the tab (C468: a league that splits had the dates
       of its first phase only)
@@ -47,7 +48,7 @@ TAB = re.compile(r"recomp: screen sweep: schedule (\S+) (\S+) \((.*)\): (not sch
                  r"(\d+) on the screen, pressed (\d+) (\d+), stages (\d+), far (\d+), past (\d+)$")
 NO_SCHEDULE = {"friendly"}
 PAST = 21          # days: a last match put back for a clash or the weather
-KNOWN = {"wc_african_cup": "F177", "wc_asia_league": "F177"}   # far dates of an open fault: printed, not failed
+KNOWN = {}         # {file: fault}: far dates of an open fault: printed, not failed
 ALWAYS = ("eng_prm", "ita_ser_a", "ger_first", "bra_nat_first", "bel_first", "sco_prm", "eng_cc_cup", "ita_cup", "european_cup")
 DRAWN = {2023: ("wc_south_american_league",)}
 NO_LIST = re.compile(r"recomp: screen sweep: no list of match dates for a scout on (\S+): (\S+)$")

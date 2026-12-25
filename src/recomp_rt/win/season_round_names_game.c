@@ -20,6 +20,7 @@
 #include "season_change.h"
 #include "season_cups.h"
 #include "season_match_dates.h"
+#include "season_nat_qual.h"
 #include "season_mls.h"
 #include "season_round_names.h"
 #include "season_sizes.h"
@@ -222,7 +223,8 @@ static int no_rounds(uint32_t comp)
 static int no_schedule(uint32_t comp)
 {
     uint32_t vtable = readable(comp) ? rd32(g_mem, comp) : 0;
-    return readable(vtable) && rd32(g_mem, vtable + CREATE_SCHEDULE) == COMP_NO_SCHEDULE;
+    /* F177: nor a qualifying with no two teams (the Gold Cup's of 2015 in the 3.9.68 data): its list has the day of the class's own round */
+    return readable(vtable) && (rd32(g_mem, vtable + CREATE_SCHEDULE) == COMP_NO_SCHEDULE || season_nat_qual_nothing(comp));
 }
 
 /* Comp::build_match_date_list, thiscall (int *count) ret 4: the list of the schedule tab and of the scout duty (0x7aec36,
@@ -230,13 +232,17 @@ static int no_schedule(uint32_t comp)
  * rows, not the 1000 of 0x48d556. (The scout duty reads the last row of the list whatever the count, so there the count stays.) */
 void o_0048d500(void);
 static int schedule_tab;
+static uint32_t tab_early;               /* tab_opens: the competition whose +0x45 is 1 only for the tab */
 RT_WRAP(0048d500, match_date_list)
 {
     uint32_t comp = cpu.ecx, count = rt_arg(0);
+    int early = readable(comp) && comp == tab_early;
+    if (early) wr32(g_mem, comp + 0x45, 0);         /* the list needs to know that the groups are not drawn */
     season_sizes_listing(1);
     o_0048d500();
     if (!rt_unwinding) cpu.eax = season_match_dates(comp, cpu.eax, count);
     season_sizes_listing(0);
+    if (early) wr32(g_mem, comp + 0x45, 1);
     if (schedule_tab && !rt_unwinding && !cpu.eax && readable(count)) wr32(g_mem, count, 0);
 }
 
@@ -250,6 +256,39 @@ RT_WRAP(0048f340, first_schedule_date)
     season_sizes_listing(0);
 }
 
+/* F177: 1 when a list of the competition would have days of its matches. */
+static int has_matches(uint32_t comp)
+{
+    uint32_t rec = rd32(g_mem, comp + 4);
+    if (!readable(rec) || readable(rd32(g_mem, rec + 0x5d))) return 0;      /* +0x5d: the nation; only an international one */
+    Cpu saved = cpu;
+    cpu.esp -= 16;
+    uint32_t a[1] = {cpu.esp};
+    cpu.ecx = comp;
+    uint32_t list = rt_callback(0x0048d500u, 1, a);
+    int has = season_match_dates_found();
+    if (!rt_unwinding && list) rt_callback(0x009452cau, 1, &list);
+    if (!rt_unwinding) cpu = saved;
+    return has;
+}
+
+/* F177: the first ties of Asia and Oceania are played before the draw of the groups sets +0x45, and without it the tab says that nothing
+ * is scheduled. So it is 1 while the tab is drawn when there are matches (none: the competition has no schedule). Returns 1 when it was set. */
+static int tab_opens(uint32_t comp, int none)
+{
+    int early = !none && readable(comp) && !rd32(g_mem, comp + 0x45) && has_matches(comp);
+    if (rt_unwinding) return 0;
+    schedule_tab = 1;
+    if (early) wr32(g_mem, comp + 0x45, 1), tab_early = comp;
+    return early;
+}
+
+static void tab_closes(uint32_t comp, int early)
+{
+    if (early) wr32(g_mem, comp + 0x45, 0);
+    schedule_tab = 0, tab_early = 0;
+}
+
 /* comp_screens_draw_cup_rounds_tab, cdecl (comp, top, bottom) */
 RT_WRAP(00492980, rounds_tab_round_name) { view_undrawn(rt_arg(0), no_rounds(rt_arg(0)), o_00492980); }
 /* comp_screens_draw_fixtures_tab, cdecl (comp, top, bottom): calls 0x4bffc0 */
@@ -257,9 +296,26 @@ RT_WRAP(00493ee0, fixtures_tab_round_name) { with_comp(rt_arg(0), o_00493ee0); }
 /* comp_screens_draw_schedule_tab, cdecl (comp, top, bottom): calls 0x4bffc0; the comment above */
 RT_WRAP(004947a0, schedule_tab_round_name)
 {
-    schedule_tab = 1;
-    view_undrawn(rt_arg(0), no_schedule(rt_arg(0)), o_004947a0);
-    schedule_tab = 0;
+    uint32_t comp = rt_arg(0), none = no_schedule(comp);
+    int early = tab_opens(comp, (int)none);
+    if (rt_unwinding) return;
+    view_undrawn(comp, (int)none, o_004947a0);
+    tab_closes(comp, early);
+}
+/* The list as the tab gets it, for the check of F177 (screen_sweep.c). 0 where the tab says that nothing is scheduled yet (0x494855). */
+uint32_t season_schedule_tab_list(uint32_t comp, uint32_t count_at)
+{
+    if (no_schedule(comp)) return 0;
+    int early = tab_opens(comp, 0);
+    uint32_t list = 0, a[1] = {count_at};
+    if (!rt_unwinding && rd32(g_mem, comp + 0x45)) {
+        Cpu saved = cpu;
+        cpu.ecx = comp;
+        list = rt_callback(0x0048d500u, 1, a);
+        if (!rt_unwinding) cpu = saved;
+    }
+    tab_closes(comp, early);
+    return list;
 }
 /* comp_screens_draw_average_points_tab, cdecl (comp, top, bottom) */
 RT_WRAP(00495050, points_tab_round_name)

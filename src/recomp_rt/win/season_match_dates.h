@@ -28,10 +28,30 @@ int season_cup_forms_dates(uint32_t cup, int now, SeasonDates *d);      /* seaso
 int season_cup_phases_dates(uint32_t obj, int now, SeasonDates *d);     /* season_cup_phases.c */
 int season_cup_groups_dates(uint32_t cup, int now, SeasonDates *d);     /* season_cup_groups.c */
 int season_chain_dates(uint32_t cup, int now, SeasonDates *d);          /* season_club_chain_game.c */
+long season_chain_draw_day(uint32_t cup, int stage);                    /* the day on which a chain draws a stage, 0 for another cup */
 int season_club_world_dates(uint32_t cup, int now, SeasonDates *d);     /* season_kind_club_world.c */
+int season_cc26_dates(uint32_t cup, int now, SeasonDates *d);           /* season_concacaf26.c */
+/* The Nations Leagues (season_nl.c), F177. waits: 1 from the end of an edition to the draw of the next one, while the object still has the
+ * stages of the edition that is over; dates: then the days of the next one, 0 at any other time; draw_abs: the day of that draw, else 0. */
+int season_nl_waits(uint32_t comp);
+int season_nl_dates(uint32_t comp, SeasonDates *d);
+long season_nl_draw_abs(uint32_t comp);
+void season_nl_march_dates(uint32_t comp, int now, SeasonDates *d);
 /* The zone's name for a stage of a chain that is a knockout of one zone, or 0. */
 int season_chain_stage_name(uint32_t cup, int stage);
 
 /* After the original: list its list (0 none) and count_at its count. Returns the list to give back. */
 uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at);
+/* F177: 1 when the list made last has the days of matches of a qualifying competition that are in the fixture store. */
+int season_match_dates_found(void);
+/* The list as the Schedule tab gets it, for the check of F177 (season_round_names_game.c, screen_sweep.c): 0 where the tab says that nothing is scheduled. */
+uint32_t season_schedule_tab_list(uint32_t comp, uint32_t count_at);
+int season_qualifying_conf(uint32_t comp);    /* SEASON_CONF_... of a qualifying competition of national sides, -1 for another */
+/* 1 for a match of two national sides (clubs) in a competition (record) that is no finals tournament (season_friendly_dates.c). */
+int season_fifa_qualifier(uint32_t record, uint32_t home, uint32_t away);
+/* The days that a draw on day `made` would give the n match days own[] of a stage of a qualifying competition of confederation conf (SEASON_CONF_AFRICA...; from 1 January 1970, in
+ * order, each once), in plan[]: the stage plan of season_friendly_dates.c. The same for a tie of two legs. They only read. A
+ * match of two sides that have another match near such a day can still go to another one. */
+void season_fifa_plan_days(int conf, long made, const long *own, int n, long *plan);
+void season_fifa_plan_legs(int conf, long made, long leg1, long leg2, long *one, long *two);
 #endif

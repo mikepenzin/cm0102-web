@@ -1164,6 +1164,63 @@ static void tie_snap(uint32_t fix, uint32_t ret)
                 leg1 - l0, leg2 - l0, ly, out1 - l0, out2 - l0, r == 2 ? " (no pair of the window was free)" : "");
 }
 
+int season_fifa_qualifier(uint32_t record, uint32_t home, uint32_t away)
+{
+    if (!readable(record) || !national_side(home) || !national_side(away)) return 0;
+    Cpu saved = cpu;
+    uint32_t a[1] = {record}, finals = rt_callback(F_FINALS, 1, a) & 0xff;
+    if (rt_unwinding) return 0;
+    cpu = saved;
+    return !finals;
+}
+
+/* ---- The days of a stage before its draw (F177: the Schedule tab) ---- */
+/* Two national sides of confederation conf, for the finals' days and the South American match days of the plan. */
+static int plan_pair(int conf, PlanPair *p)
+{
+    uint32_t clubs = rd32(g_mem, CLUBS), want = rd32(g_mem, KEY_CONTINENTS + 4u * (uint32_t)conf);
+    int count = (int32_t)rd32(g_mem, CLUB_COUNT), nations = (int32_t)rd32(g_mem, NATION_COUNT), n = 0;
+    uint32_t side[2] = {0, 0};
+    if (!season_game_changes() || !readable(clubs) || count < 2 * nations) return 0;
+    for (int i = count - 2 * nations; i < count && n < 2; i++) {
+        uint32_t club = clubs + CLUB_SIZE * (uint32_t)i, nation = rd32(g_mem, club + 0x53);
+        uint32_t cont = readable(nation) ? rd32(g_mem, nation + NATION_CONTINENT) : 0;
+        if (readable(cont) && rd32(g_mem, cont) == want && (!n || rd32(g_mem, side[0] + 0x53) != nation)) side[n++] = club;
+    }
+    *p = (PlanPair){side[0], side[1], n == 2 && south_american(side[0], side[1])};
+    return n == 2;
+}
+
+static int plan_season(long z)
+{
+    int y, m, d;
+    season_from_abs_day(z, &y, &m, &d);
+    return m >= 7 ? y : y - 1;
+}
+
+void season_fifa_plan_days(int conf, long made, const long *own, int n, long *plan)
+{
+    PlanPair p;
+    long out[SEASON_STAGE_MAX];
+    for (int i = 0; i < n; i++) plan[i] = own[i];
+    if (n < 1 || n > SEASON_STAGE_MAX || !plan_pair(conf, &p)) return;
+    int y, m, d, doys[FIFA_DOYS_MAX];
+    season_from_abs_day(own[n - 1], &y, &m, &d);
+    int last = day_of_year(y, m, d), e = last, count = fifa_doys(y, doys, FIFA_DOYS_MAX);
+    while (e + 1 < days_in(y) && window_from(doys, count, last, e + 1)) e++;
+    if (season_stage_plan(own, n, made + 2, own[n - 1], season_abs_day(y, 1, 1) + e, plan_day_ok, &p, out) < 0) return;
+    for (int i = 0; i < n; i++)
+        if (!keeps_original(plan_season(own[i]))) plan[i] = out[i];
+}
+
+void season_fifa_plan_legs(int conf, long made, long leg1, long leg2, long *one, long *two)
+{
+    PlanPair p;
+    *one = leg1, *two = leg2;
+    if (keeps_original(plan_season(leg1)) || !plan_pair(conf, &p)) return;
+    if (season_tie_legs(leg1, leg2, made + 2, 0, plan_day_ok, NULL, &p, one, two) <= 0) *one = leg1, *two = leg2;
+}
+
 /* From the add_fixture wrap (season_kind_cup_breaks.c): ret is the return address of the add_fixture call. */
 void season_fifa_snap_fixture(uint32_t fix, uint32_t ret)
 {
