@@ -15,7 +15,7 @@ matches that are made. The table has a line for each edition of each competition
     empty   days of the tab before the last match that is made, without a match
 A competition with no draw and no match has no days there ("has not been scheduled yet"), so none is counted; one that has days and
 never plays them is a fault, also when it has no match at all.
-"ok" is none of the four at every check. "before the draw" counts the days that the tab gave for a stage with no match yet, and
+"ok" is none of the four at every check, and no round that the tab gave days for and that never came. "before the draw" counts the days that the tab gave for a stage with no match yet, and
 those of them on which that round then had one: the game chooses the day when it draws.
 --reload also saves each career after 200 days and plays the save on in a new program. --old saves with another program (a career
 from before the fix). --judge reads the logs of an earlier run in --keep. --all prints every edition, not only the sums and faults.
@@ -35,7 +35,7 @@ import rules_report_check as rrc  # noqa: E402
 
 LINE = re.compile(r"recomp: screen sweep: qualifiers (\S+) (\S+) \((.*)\) edition (-?\d+) drawn (\d+) stage (-?\d+) rows (-?\d+) days (\d+): "
                   r"lost (\d+) never (\d+) ahead (\d+) empty (\d+)(.*)$")
-PLAN = re.compile(r"recomp: screen sweep: planned (\S+) edition (-?\d+) stage (-?\d+)(?: round -?\d+)?: (\d+) match days made, (\d+) planned, (\d+) right, (\d+) wrong, up to (\d+) days$")
+PLAN = re.compile(r"recomp: screen sweep: planned (\S+) edition (-?\d+) stage (-?\d+)(?: round -?\d+)?: (\d+) match days made, (\d+) planned, (\d+) right, (\d+) wrong, up to (\d+) days(?: \|.*)?$")
 WHAT = ("lost", "never", "ahead", "empty")
 SWEEP = {"RECOMP_SCREEN_SWEEP": "qualifiers"}
 SAVED = 200         # days before the save of --reload
@@ -84,7 +84,7 @@ def judge(work, everything):
         lines = f.read().splitlines()
     bad = [] if code == "0" else [f"code {code}"]
     bad += [line for line in lines if "message box" in line or "qualifiers: no result" in line]
-    editions, plans = collections.OrderedDict(), collections.defaultdict(lambda: [0, 0])
+    editions, plans = collections.OrderedDict(), collections.defaultdict(lambda: [0, 0, 0])
     for line in lines:
         m = LINE.match(line)
         if m:
@@ -93,19 +93,22 @@ def judge(work, everything):
         if p:
             plans[p[1], int(p[2])][0] += int(p[5])
             plans[p[1], int(p[2])][1] += int(p[6])
+            plans[p[1], int(p[2])][2] += int(p[5]) if p[4] == "0" else 0
     faults = days = checks = 0
     for (file, name, edition), found in editions.items():
         wrong = [m for m in found if any(int(m[i]) for i in range(9, 13))]
         checks += len(found)
         days += max(int(m[8]) for m in found)
-        planned, right = plans[file, edition]
-        text = (f"  {'FAULT' if wrong else 'ok   '} {file} {edition} ({name}): {found[0][1]} to {found[-1][1]}, {len(found)} checks, "
+        planned, right, none = plans[file, edition]
+        text = (f"  {'FAULT' if wrong or none else 'ok   '} {file} {edition} ({name}): {found[0][1]} to {found[-1][1]}, {len(found)} checks, "
                 f"{max(int(m[8]) for m in found)} match days" + (f"; before the draw {right} of {planned} days right" if planned else ""))
+        if none:
+            text += f", {none} days of rounds that never came"
+        faults += bool(wrong or none)
         if wrong:
-            faults += 1
             text += "".join(f", {what} {max(int(m[9 + i]) for m in found)}" for i, what in enumerate(WHAT) if any(int(m[9 + i]) for m in found))
             text += f"\n        first on {wrong[0][1]}, stage:days from then{wrong[0][13][:300]}"
-        if wrong or everything:
+        if wrong or none or everything:
             print(text)
     if not editions:
         bad.append("no qualifying competition was checked")

@@ -437,6 +437,27 @@ int season_qualifying_conf(uint32_t comp)
     return -1;
 }
 
+/* A career that starts in the middle of a cycle does not play what is left of some editions: the World Cup's last play-off of a 2001
+ * start, the groups of the European Championship of a 2003 start, whose play-offs it does play. A table has all its matches at
+ * once, so where the days began before today and no match is made, none will come: of the whole edition, or of a stage that is made
+ * as a table. Their days from today on go. */
+static int never_played(uint32_t comp, const Stored *all, int count, SeasonDates *d)
+{
+    long now = season_abs_day((int16_t)rd16(g_mem, GAME_DATE + 2), 1, 1) + (int16_t)rd16(g_mem, GAME_DATE);
+    int changed = 0;
+    for (int stage = count ? 0 : -2; stage < 64; stage++) {     /* -2: every stage */
+        int begun = 0, has = 0, keep = 0;
+        if (stage == -1 || (stage >= 0 && made(comp, stage) != VT_LEAGUE_STAGE)) continue;
+        for (int i = 0; i < count; i++) has |= all[i].stage == stage;
+        for (int i = 0; i < d->n; i++) begun |= (stage < 0 || d->row[i].stage == stage) && season_abs_day(d->row[i].year, 1, 1) + d->row[i].day < now;
+        if (has || !begun) continue;
+        for (int i = 0; i < d->n; i++)
+            if ((stage >= 0 && d->row[i].stage != stage) || season_abs_day(d->row[i].year, 1, 1) + d->row[i].day < now) d->row[keep++] = d->row[i];
+        changed |= keep < d->n, d->n = keep;
+    }
+    return changed;
+}
+
 static void set_day(SeasonDate *r, long day)
 {
     int month, dom;
@@ -571,8 +592,9 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     static Stored days[STORED_MAX];
     int matches = international && !rt_unwinding ? stored(comp, d, days) : 0;
     changed |= d->n > before && (count || matches);
-    if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
     int conf = international && (count || matches) && !rt_unwinding ? season_qualifying_conf(comp) : -1;
+    if (conf >= 0) changed |= never_played(comp, days, matches, d);
+    if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
     if (conf >= 0) changed |= planned_days(comp, conf, days, matches, d);
     if (!changed || rt_unwinding) {
         free(d);

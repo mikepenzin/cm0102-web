@@ -182,6 +182,14 @@ static void qualifiers(void)
     wr16(g_mem, TODAY, 100), wr32(g_mem, CUP + 0x45, 0), empty_store(), match(2, 1, 31), match(2, 1, 32);
     want("ties on their own days before the draw", run(0, 2), "-1.0 200/2027 0:10, -1.1 230/2027 0:20, 0.0 250/2027 1152:0, 0.1 257/2027 1152:0, "
                                                               "1.0 300/2027 1055:0, 1.1 5/2028 1055:0, 2.0 31/2028 0:130, 2.0 32/2028 0:130");
+    /* A start in the middle of a cycle: the days of matches that this career never makes do not stay ahead. */
+    file = "wc_oceania_league", wr32(g_mem, CUP + 0x45, 1), wr16(g_mem, TODAY, 240), empty_store();
+    want("an edition that is never played", run(0, -1), "-1.0 200/2027 0:10, -1.1 230/2027 0:20");
+    file = "euro_champ_qual", start = 2028, wr16(g_mem, TODAY, 305), match(2, 1, 31), match(2, 1, 32);      /* two groups, on days 300 and 5 */
+    want("groups that are never played, before play-offs that are", run(0, 2), "-1.0 200/2027 0:10, -1.1 230/2027 0:20, 1.0 300/2027 1055:0, 0.0 300/2027 1152:0, "
+                                                                               "2.0 31/2028 0:130, 2.0 32/2028 0:130");
+    start = 2027;
+    file = "x";
     wr16(g_mem, TODAY, 256);
     /* Asia: no draw, no list, but a stage of ties that are made. */
     wr32(g_mem, CUP + 0x45, 0), wr32(g_mem, COUNT, 1000), wr32(g_mem, CUP + 0x30, 2), own = 0;

@@ -525,6 +525,7 @@ static int no_tab(uint32_t obj)
  * days were right, and how far the others were from the nearest match of the stage. */
 #define PLANS 6000
 static Played plan[PLANS];
+static long plan_seen[PLANS];           /* the day on which the list had it first */
 static int plans;
 static void planned_days(uint32_t rec, int edition, uint32_t list, int count, const Match *m, int n, long now)
 {
@@ -538,6 +539,7 @@ static void planned_days(uint32_t rec, int edition, uint32_t list, int count, co
         Played p = plan[i];
         int made = 0, right = 0, days = 0, over = p.edition != edition;
         long most = 0, end = 0;
+        char off_text[500] = "";
         if (done[i] || p.rec != rec) continue;
         for (int k = 0; k < have; k++)
             if (all[k].edition == p.edition && all[k].stage == p.stage && all[k].code == p.code && ++made && all[k].day > end) end = all[k].day;
@@ -545,17 +547,21 @@ static void planned_days(uint32_t rec, int edition, uint32_t list, int count, co
         for (int j = i; j < plans; j++) {
             if (plan[j].rec != rec || plan[j].edition != p.edition || plan[j].stage != p.stage || plan[j].code != p.code) continue;
             if (!over && plan[j].day > end + 14) continue;     /* made later: a stage that gets its groups after its ties */
-            long off = 9999;
+            long off = 9999, near = 0;
             for (int k = 0; k < have; k++)
-                if (all[k].edition == p.edition && all[k].stage == p.stage && all[k].code == p.code && labs(all[k].day - plan[j].day) < off) off = labs(all[k].day - plan[j].day);
+                if (all[k].edition == p.edition && all[k].stage == p.stage && all[k].code == p.code && labs(all[k].day - plan[j].day) < off) off = labs(all[k].day - plan[j].day), near = all[k].day;
+            if (off) {
+                size_t t = strlen(off_text);
+                snprintf(off_text + t, sizeof off_text - t, " %ld/%ld:%+ld", plan_seen[j] - now, plan[j].day - now, near ? near - plan[j].day : 9999);
+            }
             days++, right += !off, done[j] = 1;
             if (off > most) most = off;
         }
-        if (days) fprintf(stderr, "recomp: screen sweep: planned %s edition %d stage %d round %d: %d match days made, %d planned, %d right, %d wrong, up to %ld days\n",
-                season_change_file(rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec))), p.edition, p.stage, p.code, made, days, right, days - right, most);
+        if (days) fprintf(stderr, "recomp: screen sweep: planned %s edition %d stage %d round %d: %d match days made, %d planned, %d right, %d wrong, up to %ld days%s%s\n",
+                season_change_file(rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec))), p.edition, p.stage, p.code, made, days, right, days - right, most, *off_text ? " | first seen/day:off" : "", off_text);
     }
     int keep = 0;
-    for (int i = 0; i < plans; i++) if (!done[i]) plan[keep++] = plan[i];
+    for (int i = 0; i < plans; i++) if (!done[i]) plan_seen[keep] = plan_seen[i], plan[keep++] = plan[i];
     plans = keep;
     for (int r = 0; r < count && plans < PLANS; r++) {
         uint32_t e = list + 0x14u * (uint32_t)r;
@@ -564,7 +570,7 @@ static void planned_days(uint32_t rec, int edition, uint32_t list, int count, co
         int has = on < now;
         for (int k = 0; k < have && !has; k++) has = all[k].edition == edition && all[k].stage == p.stage && all[k].code == p.code;
         for (int i = 0; i < plans && !has; i++) has = plan[i].rec == rec && plan[i].edition == edition && plan[i].stage == p.stage && plan[i].code == p.code && plan[i].day == on;
-        if (!has) plan[plans++] = p;
+        if (!has) plan_seen[plans] = now, plan[plans++] = p;
     }
 }
 
