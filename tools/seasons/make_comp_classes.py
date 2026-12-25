@@ -11,7 +11,9 @@ object holds its class as the vtable pointer at +0. This tool finds the vtable o
 - A constructor stores its vtable with "mov dword ptr [reg], imm32" after the call of the constructor of its
   base class (for example EngPrm::EngPrm 0x573380 calls League::League 0x682200 at 0x5733a3 and stores
   0x969d1c at 0x5733d0). The constructors are the functions "X::X" of the function map
-  (docs/research/function-map/names.tsv). The last such store of .rdata in the constructor is its vtable.
+  (docs/research/function-map/names.tsv). The first such store of .rdata after that call is its vtable: a later one
+  can be the vtable of another object that the constructor makes (FraFirst::FraFirst 0x5bb160 stores its own 0x96aa24
+  at 0x5bb1a7, then makes two objects with operator new and stores 0x96a994 and 0x96a904 in them).
 - The kind of a class follows the first call of its constructor down to Comp::Comp 0x48c580 (the vtable
   0x9689e8 at 0x48c587), League::League 0x682200 (0x96d020 at 0x68227e) or Cup::Cup 0x518640 (0x9693c8 at
   0x51864a). A league holds its club count at +0x3e and its matches per club at +0xa7 (League::check_complete
@@ -20,6 +22,11 @@ object holds its class as the vtable pointer at +0. This tool finds the vtable o
 - The file of a class is the file of its constructor in the function map. The function map takes the file
   from the assert strings of the original. Its names are hints: the tool only takes the file and the
   constructor address from it, and reads the code itself.
+
+- One file name is one class: the season code finds a league by the file name of its class (season_change_file) and then
+  reads and writes the fields of that league. A small class inside a league's file gets a name of its own (OWN_FILE):
+  fra_first.cpp also holds the placeholders of the French CFA and the lower divisions, Comp objects of 0xa3 bytes that
+  were taken for Ligue 1 and cleared a byte of the block behind them (F177). A second class in a file stops the tool.
 
 The output is C for the build folder. It is not committed: it holds addresses of the original only.
 The stop rule: no constructor found, two files for one vtable, or a base kind that the tool cannot follow,
@@ -42,6 +49,12 @@ RDATA = (0x967000, 0x987000)
 BASES = {0x48c580: "comp", 0x682200: "league", 0x518640: "cup"}
 VTABLE_OF_BASE = {0x48c580: 0x9689e8, 0x682200: 0x96d020, 0x518640: 0x9693c8}
 STORE = re.compile(r"^dword ptr \[e[a-z]{2}\], (0x[0-9a-f]+)$")
+
+
+# Classes in the file of another class -> the file name that the season code knows them by. No row of the rules has it.
+OWN_FILE = {"FraCfaStubComp": "fra_cfa_stub",      # 0x5bb1d9, operator new of 0xa3 bytes at 0x5bb1b8
+            "FraLowerStubComp": "fra_lower_stub"}  # 0x5bb238, 0x5bb217
+SHARED = {"record_utils"}                          # ReserveComp and its two parts: the season code leaves them out by name
 
 
 def fail(text):
@@ -73,7 +86,7 @@ def main(argv):
             if ins.mnemonic == "call" and first is None and ins.op_str.startswith("0x"):
                 first = int(ins.op_str, 16)
             s = STORE.match(ins.op_str) if ins.mnemonic == "mov" else None
-            if s and RDATA[0] <= int(s.group(1), 16) < RDATA[1]:
+            if s and vtable is None and (first is not None or at in BASES) and RDATA[0] <= int(s.group(1), 16) < RDATA[1]:
                 vtable = int(s.group(1), 16)
         if vtable is not None:
             ctors[at] = (r["file"], m.group(1), vtable, first)
@@ -123,7 +136,12 @@ def main(argv):
             continue
         k = {0x689ad0: "league", 0x521e00: "cup"}.get(img.u32(vt + 0x10), "comp")
         file = r["file"][:-4] if r["file"].endswith(".cpp") else r["file"]
-        table[vt] = (file, r["name"].split("::")[0], k, ins.address)
+        cls = r["name"].split("::")[0]
+        table[vt] = (OWN_FILE.get(cls, file), cls, k, ins.address)
+    first_of = {}
+    for vt, (file, cls, _, _) in sorted(table.items()):
+        if file not in SHARED and first_of.setdefault(file, cls) != cls:
+            fail(f"two classes with the file {file}: {first_of[file]} and {cls} (give the small one a name in OWN_FILE)")
     if len(table) < 100:
         fail(f"only {len(table)} competition classes found")
     lines = [

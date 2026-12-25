@@ -198,11 +198,12 @@ static int group_form(uint32_t obj);
  * that reads it (group_settle). */
 static int marked(uint32_t obj)
 {
-    int places = (int8_t)g_mem[obj + UP_PLAYOFF], count = (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT);
-    return (plain_league(obj) && count == 1 &&
-            (places == PLAYOFF_CLUBS || places == SIX_CLUBS || places == FIVE_CLUBS)) ||
-           (count == GROUP_STAGES && places == PLAYOFF_CLUBS && plain_league(obj) && group_form(obj)) ||
-           cross_marked(obj) || season_ladder_marked(obj);
+    if (plain_league(obj)) {                /* its places and stages only then: a small Comp ends before +0xbf (F177) */
+        int places = (int8_t)g_mem[obj + UP_PLAYOFF], count = (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT);
+        if (count == 1 && (places == PLAYOFF_CLUBS || places == SIX_CLUBS || places == FIVE_CLUBS)) return 1;
+        if (count == GROUP_STAGES && places == PLAYOFF_CLUBS && group_form(obj)) return 1;
+    }
+    return cross_marked(obj) || season_ladder_marked(obj);
 }
 
 /* The encoded row of a file and season (season_league_table.c), or NULL. */
