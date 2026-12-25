@@ -188,8 +188,8 @@ try {
   await waitFor('the other device\'s version kept, this one\'s refused', async () => cloudBytes(cutOther)?.equals(cutTheirs)
     && /Cut 2001-09-01\.sav up: HTTP 502; it goes at the next sync/.test(await a.textContent('#log')), 60000);
   await waitFor('the bar\'s note', () => a.isVisible('#cloud-status'), 10000);
-  check('a save the cloud did not take: the bar says Not in the cloud yet, its title names it',
-    await a.isVisible('#cloud-status') && /Cut 2001-09-01\.sav is not in the cloud yet\. Keep this page open/.test(await a.getAttribute('#cloud-status', 'title') ?? ''),
+  check('a save the cloud did not take: the bar says Not in the cloud yet, its title is one short line',
+    await a.isVisible('#cloud-status') && /^1 save is not in the cloud yet: keep this page open$/.test(await a.getAttribute('#cloud-status', 'title') ?? ''),
     await a.getAttribute('#cloud-status', 'title'));
   check('one cloud note in the bar: its label says Not in the cloud yet; Saved games tells it too (#saves-behind)', (await a.textContent('#cloud-status-label')) === 'Not in the cloud yet'
     && !(await a.locator('#cloud-behind, #cloud-elsewhere, #cloud-reload').count()) && /Cut 2001-09-01\.sav is not in the cloud yet/.test(await a.textContent('#saves-behind') ?? ''));
@@ -225,13 +225,47 @@ try {
   const awayText = "Away 2001-09-04.sav on iPhone (Safari) isn't in the cloud yet. Open the game there to finish uploading it.";
   await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(66));                 // a save: a sync, and the cloud's list
   await waitFor('the other device\'s note in the bar', () => a.isVisible('#cloud-status'), 20000);
-  check('the bar says a save on another device is not in the cloud yet, its title the whole sentence',
-    await a.isVisible('#cloud-status') && (await a.getAttribute('#cloud-status', 'title')) === awayText, await a.getAttribute('#cloud-status', 'title'));
+  check('the bar says a save on another device is not in the cloud yet, its title one short line',
+    await a.isVisible('#cloud-status') && (await a.getAttribute('#cloud-status', 'title')) === '1 save on another device not uploaded', await a.getAttribute('#cloud-status', 'title'));
   await a.click('#cloud-status');
   await a.waitForSelector('#saves[open]');
-  check('Saved games shows the same warning, asks nothing, and has no Early access badge', (await a.isVisible('#saves-elsewhere')) && (await a.textContent('#saves-elsewhere')).trim() === awayText
-    && !(await a.$('#saves-elsewhere button')) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
+  const lines = () => a.$$eval('#saves-elsewhere p', (l) => l.map((x) => x.textContent.trim())), FOLD = '[data-fold="elsewhere"]';
+  check('Saved games: one line, folded, muted, whose X is that save\'s', (await a.innerText(FOLD)).trim() === '1 save on another device not uploaded' && (await lines()).length === 0 && await a.getAttribute(FOLD, 'aria-expanded') === 'false'
+    && /^Hide this message\. Away 2001-09-04\.sav on iPhone/.test(await a.getAttribute('#saves-elsewhere [data-note-hide="all"]', 'aria-label')));
+  await shot(a, 'unsent-note-folded');
+  await a.click(FOLD);
+  check('opened, it shows the save and its device, says that other saves still upload, and has no Early access badge', (await a.isVisible('#saves-elsewhere'))
+    && JSON.stringify(await lines()) === JSON.stringify([awayText, 'This does not stop your other saves from uploading.']) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
   await shot(a, 'unsent-note');
+  // Its X: only an icon, which says what it does; it hides that one message for the account.
+  const second = 'Second 2001-09-04.sav', noteAgain = (n, saved) => a.evaluate(([name, at]) => fetch(`/api/saves/${encodeURIComponent(name)}?unsent`, { method: 'POST',
+    headers: { 'x-cm': '1', 'content-type': 'application/json' }, body: JSON.stringify({ device: 'otherphone-0123456789', deviceName: 'iPhone (Safari)', saved: at }) }).then((r) => r.status), [n, saved]);
+  await noteAgain(second, awaySaved);
+  await a.click('#saves-close');
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(69));
+  await waitFor('the second note', async () => (await lines()).length === 3, 20000);
+  await a.click('#saves-open');
+  check('two of them are still one line', (await a.innerText(FOLD)).trim() === '2 saves on another device not uploaded' && (await lines()).length === 0);
+  await a.click(FOLD);
+  const X = `#saves-elsewhere button[aria-label="Hide this message. ${second} on iPhone (Safari) stays as it is."]`;
+  check('each warning has an X, an icon with a name and a tooltip', (await a.$$('#saves-elsewhere .unfolded [data-note-hide]')).length === 2 && (await a.innerText(X)) === '' && (await a.getAttribute(X, 'title')) === (await a.getAttribute(X, 'aria-label')));
+  await shot(a, 'unsent-notes');
+  await a.route(/unsent=hide/, (r) => r.fulfill({ status: 503, body: '{}' }));
+  await a.click(X);
+  const refused = await waitFor('the message', () => a.evaluate(() => window.__toasts.includes('The message was not hidden. Try again.')), 20000);     // after those before it
+  check('the server did not take it: a message says so, and the warning stays', refused && (await lines()).length === 3 && await a.isEnabled(X), await a.evaluate(() => window.__toasts.slice(-5)));
+  await a.unroute(/unsent=hide/);
+  await a.click(X);
+  await waitFor('the warning hidden', async () => (await lines()).length === 2, 5000);
+  check('the X hides that one, at once, also from the bar; the focus stays in the window', (await lines())[0] === awayText && (await a.getAttribute('#cloud-status', 'title')) === '1 save on another device not uploaded'
+    && await a.evaluate(() => document.activeElement?.matches('#saves-elsewhere .fold')), await lines());
+  await noteAgain(second, awaySaved);                                          // that device's page starts again
+  await a.click('#saves-close');
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(70));
+  await waitFor('the save up while a warning stands', () => cloudBytes('Nudge 2001-09-05.sav')?.equals(fakeSaveBytes(70)), 20000);
+  await a.waitForTimeout(1500);
+  check('left again for the same version: still hidden; a save of this device goes up meanwhile', (await lines()).length === 2, await lines());
+  await a.click('#saves-open');
   await a.click('#saves-close');
   // The other device's upload lands (that version, as its page would send it): the next sync's list has no note.
   await putFromElsewhere(away, fakeSaveBytes(67), awaySaved);
@@ -380,6 +414,38 @@ try {
   check('a tactic deleted here leaves the cloud, with the time of its removal',
     !cloudTactics()?.tactics?.some((t) => t.name === 'Cloud 4-4-2.tct') && cloudTactics()?.removed?.['Cloud 4-4-2.tct'] > 0, JSON.stringify(cloudTactics()));
   await b.tap('#saves-close');
+  // The X of the warnings about other devices' saves under a finger, on a small phone's width; then a save deleted here takes this
+  // device's own note of it away.
+  {
+    const post = (n, device) => b.evaluate(([name, dev]) => fetch(`/api/saves/${encodeURIComponent(name)}?unsent`, { method: 'POST', headers: { 'x-cm': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ device: dev ?? localStorage.getItem('cm-device'), deviceName: 'iPhone (Safari)', saved: Date.now() + 600000 }) }).then((r) => r.status), [n, device]);
+    const noteKeys = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('unsent/')).map((k) => Buffer.from(k.split('/').pop().split('.')[0], 'base64url').toString());
+    const xs = () => b.$$eval('#saves-elsewhere .unfolded [data-note-hide]', (l) => l.length), mine = 'Only on this iPad.sav';
+    await post('Old phone 1.sav', 'oldphone-0123456789'); await post('Old phone 2.sav', 'oldphone-0123456789');
+    check('this device leaves a note of its own', await post(mine) === 204 && noteKeys().includes(mine), noteKeys().join(', '));
+    await b.evaluate(([n, bytes]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(bytes)), [mine, [...fakeSaveBytes(90)]]);
+    await waitFor('the two warnings', async () => /^2 saves/.test((await b.textContent('#saves-elsewhere .fold').catch(() => '')) ?? ''), 30000);
+    await b.setViewportSize({ width: 360, height: 740 });
+    await b.tap('#saves-open');
+    await b.tap('[data-fold="elsewhere"]');
+    const finger = await b.$$eval('#saves-elsewhere [data-note-hide]', (l) => l.map((x) => { const r = x.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      return [[0, 0], [-21, 0], [21, 0], [0, -21], [0, 21]].every(([dx, dy]) => document.elementFromPoint(cx + dx, cy + dy) === x); }));
+    check('on a phone each X takes a finger over 44 px, and none lies on the other\'s', finger.length === 3 && finger.every(Boolean), finger);
+    check('and the window is no wider than the phone', await b.evaluate(() => document.getElementById('saves').scrollWidth <= document.getElementById('saves').clientWidth));
+    await shot(b, 'unsent-notes-phone');
+    await b.tap('#saves-elsewhere .unfolded [data-note-hide="0"]');
+    await waitFor('one warning hidden', async () => /^1 save /.test((await b.textContent('#saves-elsewhere .fold').catch(() => '')) ?? ''), 5000);
+    await post('Old phone 3.sav', 'oldphone-0123456789'); await post('Old phone 4.sav', 'oldphone-0123456789');
+    await b.evaluate(([n, bytes]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(bytes)), ['Nudge note.sav', [...fakeSaveBytes(91)]]);
+    await waitFor('three warnings', async () => /^3 saves/.test((await b.textContent('#saves-elsewhere .fold').catch(() => '')) ?? ''), 30000);
+    check('the X of the line says that it hides them all and leaves the saves', (await b.getAttribute('#saves-elsewhere [data-note-hide="all"]', 'aria-label')) === 'Hide these messages. The saves on your other devices stay as they are.');
+    await b.tap('#saves-elsewhere [data-note-hide="all"]');
+    check('one press hides them all: nothing is left of the line, nor in the bar', await waitFor('the line gone', async () => !(await b.isVisible('#saves-elsewhere')), 5000) && (!(await b.isVisible('#cloud-status')) || (await b.getAttribute('#cloud-status', 'data-state')) !== 'elsewhere'));
+    await b.evaluate((n) => { const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes(n)); row.querySelector('button[data-delete="save"]').click(); }, mine);
+    check('a save deleted here takes this device\'s own note away', await waitFor('the note gone', () => !noteKeys().includes(mine), 20000).then(() => !noteKeys().includes(mine)), noteKeys().join(', '));
+    await b.tap('#saves-close');
+    await b.setViewportSize({ width: 1180, height: 820 });
+  }
   // Sign out: the saves stay, the cloud column goes.
   await b.tap('#account-open');
   await b.tap('#account-signout');
@@ -1255,8 +1321,8 @@ try {
     const tabGame = await p.evaluate(async () => (await (await fetch('/files.json')).json()).game);
     await waitFor('the pause', async () => p.isVisible('#cloud-status'));
     check('a tab of another release: the sync names the tab\'s release on each call', games.length > 0 && games.every((g) => g === tabGame), `${games.join(', ')} (tab ${tabGame})`);
-    check('the bar shows Reload to sync, its title the whole sentence', await p.isVisible('#cloud-status')
-      && /Cloud sync is paused until you reload the page/.test(await p.getAttribute('#cloud-status', 'title') ?? '') && (await p.textContent('#cloud-status-label')) === 'Reload to sync');
+    check('the bar shows Reload to sync, its title one short line', await p.isVisible('#cloud-status')
+      && (await p.getAttribute('#cloud-status', 'title')) === 'Cloud sync is paused' && (await p.textContent('#cloud-status-label')) === 'Reload to sync');
     // The owner, 16 December 2026: Reload to sync stays one click: the bar's button reloads (the page asks first, the game runs).
     holdReload = true;
     await p.click('#cloud-status');

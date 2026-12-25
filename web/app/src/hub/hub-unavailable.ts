@@ -2,6 +2,7 @@
 // for the club it plays next. It reads the save that is open there and changes nothing.
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { loadUnavailable, today, unavailable } from '/unavailable.js';
+import { Loading } from '../loading';
 import { Badge, Locked } from '../early';
 import { Account } from '../page';
 import { t } from '../texts';
@@ -12,14 +13,14 @@ import * as w from './unavailable/words';
 
 @Component({
   selector: 'cm-hub-unavailable',
-  imports: [Badge, Locked, Missing],
+  imports: [Badge, Loading, Locked, Missing],
   styleUrl: './hub-unavailable.scss',
   template: `
     @if (locked()) {
       <p>{{ t("Who can't play for your club and for your next opponent, and how long it still takes.") }}</p>
       <cm-locked feature="injuries-bans" />
     } @else if (read.isLoading()) {
-      <p class="small" role="status">{{ t('Reading the saved game…') }}</p>
+      <cm-loading>{{ t('Reading the saved game…') }}</cm-loading>
     } @else if (read.error()) {
       <p role="alert">{{ t('The injuries and bans of this save could not be read.') }}</p>
     } @else if (read.value(); as r) {

@@ -74,6 +74,7 @@
  * the First Division gets the points of the middle club, so an old save's reserve side is still there at the next
  * change). */
 #include "win.h"
+#include "season_english.h"
 #include "season_cro_po.h"
 #include "season.h"
 #include "season_clubs.h"
@@ -138,7 +139,7 @@ static int croatian(uint32_t club) { return st_readable(club) && st_nation_is(cl
 
 static uint32_t division_of(uint32_t club) { return rd32(g_mem, club + ST_CLUB_DIVISION); }
 
-static const char *name_of(uint32_t club) { return win_str(club + ST_CLUB_NAME); }
+static const char *name_of(uint32_t club) { return season_english(club + ST_CLUB_NAME); }
 
 /* 0 the First Division, 1 North or South, LEVELS any other. */
 static int level_of(uint32_t div)
@@ -523,7 +524,7 @@ RT_WRAP(00514ed0, cro_second_exchange)
     for (int k = 0; k < nheld; k++) {
         wr32(g_mem, held[k] + ST_CLUB_DIVISION, held_div[k]);
         if (log_on()) fprintf(stderr, "recomp: cro second: %.51s stays in %.51s\n", name_of(held[k]),
-                              win_str(held_div[k] + 4));
+                              season_english(held_div[k] + 4));
     }
     /* Places left over: the club of the list with the highest reputation goes up into North (as 0x515031; the
      * original shuffles the top band, this takes no random number), never a club that was in the divisions above. */

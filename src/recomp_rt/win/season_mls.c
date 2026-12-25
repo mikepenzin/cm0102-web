@@ -19,6 +19,7 @@
  *   with fewer clubs (the original splits group 0x47b 2 and 2).
  * The base game holds only the 12 known clubs, so it never reaches the new path. */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "season_calendar_move.h"
 #include "season_change.h"
@@ -220,8 +221,8 @@ uint32_t rt_mls_round_flags(uint32_t flags)
  * (season_closed.h). */
 static const char *club_real_name(uint32_t club)
 {
-    const char *name = win_str(club + CLUB_NAME);
-    if (season_changing_rules()) name = season_closed_real_name("usa_mls", name, win_str(club + CLOSED_SHORT));
+    const char *name = season_english(club + CLUB_NAME);
+    if (season_changing_rules()) name = season_closed_real_name("usa_mls", name, season_english(club + CLOSED_SHORT));
     return name;
 }
 
@@ -301,11 +302,8 @@ static void game_free(uint32_t p)
  * edition's (the edition Y of the MLS is the real season Y, season_mls_plan.h). */
 static int form_season(uint32_t obj)
 {
-    int edition = !season_changing_rules() || season_change_is_creating() ? season_start_year()
-                                                                          : (int16_t)rd16(g_mem, obj + COMP_YEAR);
-    /* 0.7.4 slice 22: from the calendar move edition Y is the season Y-Y+1, the real season after the sprint season of
-     * 2027 for Y 2027 (season_calendar_move.h), so its form is that of the year it ends in. */
-    return edition + (season_move_state_of(obj, "usa_mls") == SEASON_MOVE_AFTER);
+    return season_mls_form_season(season_changing_rules(), season_change_is_creating(), season_start_year(),
+                                  (int16_t)rd16(g_mem, obj + COMP_YEAR), season_move_state_of(obj, "usa_mls"));
 }
 
 /* The play-off of the edition; a save of an earlier build keeps its own (season_mls_playoff_saved). A season of
@@ -682,7 +680,7 @@ static int make_season(uint32_t obj)
                 (int16_t)rd16(g_mem, last));
         for (int i = 0; i < n; i++)
             fprintf(stderr, "recomp: mls: %d: division %s: %.40s\n", year, season_mls_division_name(plan.conf[i]),
-                    win_str(clubs[i] + CLUB_NAME));
+                    season_english(clubs[i] + CLUB_NAME));
         return 1;
     }
     /* The conference tables. */
@@ -1173,7 +1171,7 @@ static int round_winners(uint32_t obj, const MlsPlayoff *p, const Brackets *left
         bad++;
         if (log)
             fprintf(stderr, "recomp: mls: stage %d, %s tie %d: %d clubs go on (%.30s, %.30s)\n", index,
-                    c ? "West" : "East", k, won, win_str(a + CLUB_NAME), win_str(b + CLUB_NAME));
+                    c ? "West" : "East", k, won, season_english(a + CLUB_NAME), season_english(b + CLUB_NAME));
     }
     out->n[c] = n2;
     for (int i = 0; i < n2; i++) out->club[c][i] = next[i];
@@ -1324,8 +1322,8 @@ static int build_series_game(uint32_t obj, const MlsPlayoff *p, int index, int f
                          p->points ? (decides ? LEVEL_GOLDEN : LEVEL_DRAW) : LEVEL_PENS);
     fprintf(stderr, "recomp: mls: %d: series round to %d a conference, game %d: %d matches\n", year, t, g + 1, k / 2);
     for (int i = 0; i + 1 < k; i += 2)
-        fprintf(stderr, "recomp: mls: %d: game %d: %.30s v %.30s\n", year, g + 1, win_str(list[i] + CLUB_NAME),
-                win_str(list[i + 1] + CLUB_NAME));
+        fprintf(stderr, "recomp: mls: %d: game %d: %.30s v %.30s\n", year, g + 1, season_english(list[i] + CLUB_NAME),
+                season_english(list[i + 1] + CLUB_NAME));
     return ok;
 }
 
@@ -1342,11 +1340,11 @@ static int build_playoff(uint32_t obj, int index)
         division_winners(obj, win);
         for (int d = 0; d < MLS_MAX_GROUPS; d++)
             fprintf(stderr, "recomp: mls: %d: %s Division winner %.40s (Division Series %d points, one table %d)\n",
-                    year, season_mls_division_name(d), win[d] ? win_str(win[d] + CLUB_NAME) : "none",
+                    year, season_mls_division_name(d), win[d] ? season_english(win[d] + CLUB_NAME) : "none",
                     table_points(stage_at(obj, 0), win[d]), table_points(stage_at(obj, 1), win[d]));
         for (int i = 0; i < all.n[0]; i++)
             fprintf(stderr, "recomp: mls: %d: seed %d %.40s (one table %d)\n", year, i + 1,
-                    win_str(all.club[0][i] + CLUB_NAME), overall(obj, all.club[0][i]) + 1);
+                    season_english(all.club[0][i] + CLUB_NAME), overall(obj, all.club[0][i]) + 1);
     }
     uint32_t list[2 * MLS_MAX_CLUBS];
     int k = 0;
@@ -1368,8 +1366,8 @@ static int build_playoff(uint32_t obj, int index)
             list[1] = b;
             int ok = build_stage(obj, index, list, 2, 1, 3, p->final_neutral ? 4 : 0, 2, 0x14, 0,
                                  p->points || form_season(obj) == MLS_GOLDEN_2003 ? LEVEL_GOLDEN : LEVEL_TEMPLATE);
-            fprintf(stderr, "recomp: mls: %d: final %.40s v %.40s\n", year, win_str(a + CLUB_NAME),
-                    win_str(b + CLUB_NAME));
+            fprintf(stderr, "recomp: mls: %d: final %.40s v %.40s\n", year, season_english(a + CLUB_NAME),
+                    season_english(b + CLUB_NAME));
             return ok;
         }
         int t = targets[r], legs = round_legs(obj, p, t, rounds);
@@ -1387,8 +1385,8 @@ static int build_playoff(uint32_t obj, int index)
                         int side = series_side(obj, p, first, games, x, y, res);
                         char word[MLS_POINTS_GAMES + 1] = "";
                         for (int g = 0; g < games; g++) word[g] = "-WLD"[res[g]], word[g + 1] = 0;
-                        fprintf(stderr, "recomp: mls: %d: series %.30s v %.30s: %s, %.30s\n", year, win_str(x + CLUB_NAME),
-                                win_str(y + CLUB_NAME), word, side < 0 ? "open" : win_str((side ? y : x) + CLUB_NAME));
+                        fprintf(stderr, "recomp: mls: %d: series %.30s v %.30s: %s, %.30s\n", year, season_english(x + CLUB_NAME),
+                                season_english(y + CLUB_NAME), word, side < 0 ? "open" : season_english((side ? y : x) + CLUB_NAME));
                     }
                 }
             }
@@ -1401,8 +1399,8 @@ static int build_playoff(uint32_t obj, int index)
                 uint32_t better = left.club[c][pairs[2 * i]], worse = left.club[c][pairs[2 * i + 1]];
                 by_seed(&all, c, &better, &worse);
                 fprintf(stderr, "recomp: mls: %d: %s tie to %d: seed %d %.30s v seed %d %.30s\n", year, c ? "West" : "East",
-                        t, seed_of(&all, c, better) + 1, win_str(better + CLUB_NAME), seed_of(&all, c, worse) + 1,
-                        win_str(worse + CLUB_NAME));
+                        t, seed_of(&all, c, better) + 1, season_english(better + CLUB_NAME), seed_of(&all, c, worse) + 1,
+                        season_english(worse + CLUB_NAME));
                 /* the first listed club plays at home in the first match: the better club in a one-match tie, the
                  * worse club in a two-leg tie (the better hosts the second leg) */
                 list[k++] = legs == 2 ? worse : better;
@@ -1611,12 +1609,83 @@ RT_WRAP(00909dd0, mls_club_progress)   /* (club, stage, result, position, finish
 void o_0090b530(void);
 
 #define OPEN_CUP_MLS 12
+#define OPEN_CUP_LOWER 10           /* the need of 0x90b5f0 and 0x90b603 */
+#define COMPS 0xae23d0u             /* the club_comp table (0x6b bytes a record) */
+#define COMP_COUNT 0xae2378u
+#define NATION_COUNT 0xae2350u      /* the last 2 x nations rows of the club table are national teams */
+#define KEY_A_LEAGUE 0x9cf594u      /* American A-League (0x90b54a) */
+#define KEY_D3_PRO 0x9cf598u        /* D3-Pro League (0x90b567) */
+#define KEY_LOWER 0x9cf764u         /* A Lower Division, a spare division as A Premier Division */
+#define KEY_PREMIER 0x9cf6b8u
+#define CLUB_NATION 0x53u
+#define CLUB_REPUTATION 0x80u       /* s16 */
+#define COMP_NATION 0x5du
+
+static uint32_t comp_of_key(uint32_t key)
+{
+    int32_t id = (int32_t)rd32(g_mem, key), n = (int32_t)rd32(g_mem, COMP_COUNT);
+    uint32_t comps = rd32(g_mem, COMPS);
+    return readable(comps) && id >= 0 && id < n ? comps + (uint32_t)id * 0x6bu : 0;
+}
+
+/* F164: 0x90b530 takes 10 clubs of each of the two lower divisions, and 0x4afbd0 boxes "comp_util..cpp 241" with
+ * fewer (0x4afbec); the cup then takes 10 entries of the stack list all the same, the last ones stale (0x90b6a3). A
+ * start with changing rules off has moved clubs of the A-League into the MLS, and closed_moves (season_clubs.c),
+ * which fills their places, runs with changing rules on only: from 2023 9 clubs are left. For the call the missing
+ * places go to the best clubs that have no division, a spare one, or the other lower division while that keeps 10
+ * (the 3.9.68 data has 20 in the D3-Pro League and no free club), and then to the MLS clubs that the cup leaves out
+ * (after the first 12). With 10 clubs nothing is lent. */
+typedef struct { int n; uint32_t club[2 * OPEN_CUP_LOWER], division[2 * OPEN_CUP_LOWER]; } Lent;
+
+static void lend_open_cup(uint32_t key, uint32_t other_key, Lent *lent)
+{
+    uint32_t clubs = rd32(g_mem, CLUBS), div = comp_of_key(key), other = comp_of_key(other_key),
+             spare1 = comp_of_key(KEY_LOWER), spare2 = comp_of_key(KEY_PREMIER), mls = comp_of_key(KEY_MLS);
+    int n = (int32_t)rd32(g_mem, CLUB_COUNT) - 2 * (int32_t)rd32(g_mem, NATION_COUNT), have = 0, others = 0, given = 0;
+    if (!div || !readable(clubs)) return;
+    for (int i = 0; i < n; i++) {
+        uint32_t d = rd32(g_mem, clubs + (uint32_t)i * CLUB_SIZE + CLUB_DIVISION);
+        have += d == div;
+        others += d && d == other;
+    }
+    int held = have;
+    for (int late = 0; have < OPEN_CUP_LOWER; ) {       /* late: the MLS clubs after the first 12 */
+        uint32_t best = 0;
+        for (int i = 0, seen = 0; i < n; i++) {
+            uint32_t club = clubs + (uint32_t)i * CLUB_SIZE, d = rd32(g_mem, club + CLUB_DIVISION);
+            if (late ? !d || d != mls || ++seen <= OPEN_CUP_MLS
+                     : d && d != spare1 && d != spare2 && (d != other || others <= OPEN_CUP_LOWER)) continue;
+            if (rd32(g_mem, club + CLUB_NATION) != rd32(g_mem, div + COMP_NATION)) continue;
+            if (best && (int16_t)rd16(g_mem, club + CLUB_REPUTATION) <= (int16_t)rd16(g_mem, best + CLUB_REPUTATION)) continue;
+            const char *name = season_english(club + CLUB_NAME);
+            if (!late && (season_clubs_reserve_name(name) || season_closed_all_star(club) ||
+                          season_closed_club("usa_mls", name, season_english(club + CLOSED_SHORT)) >= 0)) continue;
+            best = club;
+        }
+        if (!best && late) break;
+        if (!best) { late = 1; continue; }
+        uint32_t d = rd32(g_mem, best + CLUB_DIVISION);
+        others -= d && d == other;
+        lent->club[lent->n] = best;
+        lent->division[lent->n++] = d;
+        wr32(g_mem, best + CLUB_DIVISION, div);
+        have++, given++;
+    }
+    if (given)
+        fprintf(stderr, "recomp: mls: the US Open Cup: %d clubs in %s, %d lent to it\n", held, win_str(div + 4), given);
+}
 
 RT_WRAP(0090b530, mls_open_cup_entrants)
 {
     uint32_t clubs = rd32(g_mem, CLUBS), key = rd32(g_mem, KEY_MLS);
     int n = (int32_t)rd32(g_mem, CLUB_COUNT), seen = 0, hidden = 0;
     static uint32_t held[MLS_MAX_CLUBS * 4], held_div[MLS_MAX_CLUBS * 4];
+    /* First, for a hidden club has no division either. */
+    Lent lent = {0};
+    if (season_sizes_on()) {
+        lend_open_cup(KEY_A_LEAGUE, KEY_D3_PRO, &lent);
+        lend_open_cup(KEY_D3_PRO, KEY_A_LEAGUE, &lent);
+    }
     for (int i = 0; readable(clubs) && i < n && hidden < MLS_MAX_CLUBS * 4; i++) {
         uint32_t club = clubs + (uint32_t)i * CLUB_SIZE, div = rd32(g_mem, club + CLUB_DIVISION);
         if (!readable(div) || rd32(g_mem, div) != key || ++seen <= OPEN_CUP_MLS) continue;
@@ -1625,6 +1694,7 @@ RT_WRAP(0090b530, mls_open_cup_entrants)
         wr32(g_mem, club + CLUB_DIVISION, 0);
     }
     o_0090b530();
+    for (int i = lent.n - 1; i >= 0; i--) wr32(g_mem, lent.club[i] + CLUB_DIVISION, lent.division[i]);
     for (int i = 0; i < hidden; i++) wr32(g_mem, held[i] + CLUB_DIVISION, held_div[i]);
     if (hidden && !rt_unwinding)
         fprintf(stderr, "recomp: mls: the US Open Cup takes the first %d of %d MLS clubs\n", OPEN_CUP_MLS, seen);

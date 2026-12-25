@@ -51,7 +51,7 @@ const blobOf = (canvas, type, quality) => new Promise((res, rej) => canvas.toBlo
 // the link. The functions take an item, { key, canvas(), title(), text(url?), file(), fileTitle(), label (the log's),
 // still() (the player still sees this picture), onLink(url) (show the text with it) }.
 export function createSharer({ log, toast, what, kind = '', linkInLog = true }) {
-  const links = new Map(), keyOf = (it) => `${it.key}|${language()}`;
+  const links = new Map(), ready = new Set(), keyOf = (it) => `${it.key}|${language()}`;
   function linkFor(it) {
     const key = keyOf(it);
     if (!links.has(key)) {
@@ -78,8 +78,13 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
+  // The upload may take the press's moment: a browser opens the share sheet only for some seconds after a press, then it wants another one.
+  // ready: the pictures without a link whose sheet was refused so. The next press opens it at once, with no upload to wait for again.
+  const again = (url) => toast(url ? t('Your link is ready: press Share again.') : t('Your picture is ready: press Share again.'));
+  const refused = (err) => err?.name === 'NotAllowedError';
+
   async function send(it) {
-    const link = linkFor(it), left = () => log(`page: share of ${it.label} left before its link came`);
+    const link = ready.delete(keyOf(it)) ? Promise.resolve(null) : linkFor(it), left = () => log(`page: share of ${it.label} left before its link came`);
     if (phone()) {
       let url = null;
       try { url = await link; } catch { /* no link: the picture itself */ }
@@ -88,8 +93,7 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
         it.onLink(url);
         try { await navigator.share({ title: it.title(), text: it.text(url) }); log(`page: ${what} link shared (${it.label})`); }
         catch (err) {
-          // The upload took the press's moment: the browser wants a press of its own for the share sheet.
-          if (err?.name === 'NotAllowedError') toast(t('Your link is ready: press Share again.'));
+          if (refused(err)) again(url);
           else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`);
         }
         return;
@@ -97,7 +101,7 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
       const data = { files: [new File([await blobOf(it.canvas(), 'image/png')], it.file(), { type: 'image/png' })], text: it.text(), title: it.fileTitle() };
       if (navigator.canShare?.(data)) {
         try { await navigator.share(data); log(`page: ${what} shared (${it.label})`); }
-        catch (err) { if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
+        catch (err) { if (refused(err)) { ready.add(keyOf(it)); again(null); } else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
         return;
       }
     }
@@ -118,8 +122,9 @@ export function createSharer({ log, toast, what, kind = '', linkInLog = true }) 
     } catch (err) { log(`page: share: the clipboard took nothing: ${err?.message}`); }
     if (!it.still()) return;
     await save(it);
-    try { await navigator.clipboard.writeText(it.text()); } catch { /* the text is on the page */ }
-    toast(t('Picture saved and text copied: add both to your post.'), { ms: 6000 });
+    let copied = true;
+    try { await navigator.clipboard.writeText(it.text()); } catch { copied = false; }
+    toast(copied ? t('Picture saved and text copied: add both to your post.') : t('Picture saved, but the text was not copied: press Copy text, then add both to your post.'), { ms: 6000 });
   }
 
   // made(it): the promise of a link made before for this item, or undefined.

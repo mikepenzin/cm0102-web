@@ -28,6 +28,7 @@
  * Test switch: RECOMP_TEST_SCO_PYRAMID=out or stay makes the 10th lose or win on paper at the season change; =human has a
  * person's club of League Two play it in place of the 10th, and lose. */
 #include "win.h"
+#include "season_english.h"
 #include "game_marks.h"
 #include "season.h"
 #include "season_change.h"
@@ -90,7 +91,7 @@ static uint32_t call(uint32_t fn, uint32_t self, int nargs, const uint32_t *args
     return r;
 }
 
-static const char *name_of(uint32_t club) { return readable(club) ? win_str(club + CLUB_NAME) : "?"; }
+static const char *name_of(uint32_t club) { return readable(club) ? season_english(club + CLUB_NAME) : "?"; }
 static int edition(uint32_t league) { return (int16_t)rd16(g_mem, league + COMP_YEAR); }
 
 static int is_third(uint32_t league)
@@ -373,8 +374,8 @@ void season_sco_pyramid_exchange(uint32_t lower)
     }
     told.league = lower;
     told.moved = won != tenth;
-    snprintf(told.in, sizeof told.in, "%.50s", name_of(won));
-    snprintf(told.out, sizeof told.out, "%.50s", name_of(tenth));
+    snprintf(told.in, sizeof told.in, "%.50s", win_str(won + CLUB_NAME));     /* the news: the shown names */
+    snprintf(told.out, sizeof told.out, "%.50s", win_str(tenth + CLUB_NAME));
     if (won == tenth) return;
     /* The club that goes out takes the other's old place: no division, or the spare division of the later databases
      * ("A Lower Division", which counts as no division: Q279). */

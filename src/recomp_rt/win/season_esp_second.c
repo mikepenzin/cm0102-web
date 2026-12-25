@@ -98,6 +98,7 @@
  * RECOMP_TEST_ESP_SECOND_OLD=<n> (tests only) plays as the original until n season changes of each nation are done,
  * as a game of an older build. */
 #include "win.h"
+#include "season_english.h"
 #include "season_divisions.h"
 #include "season_esp_second.h"
 #include "season_spa_groups.h"
@@ -191,7 +192,7 @@ static int rule_on(const Nation *n)
     return !off && n && (!old_changes() || n->changes > old_changes()) && season_game_changes();
 }
 
-static const char *name_of(uint32_t club) { return win_str(club + CLUB_NAME); }
+static const char *name_of(uint32_t club) { return season_english(club + CLUB_NAME); }
 
 /* The length of a name without trailing spaces (at most 51). */
 static size_t name_len(const char *s)
@@ -615,7 +616,7 @@ static void old_save_down(const Nation *n, uint32_t league, int tier)
         down++;
         if (log_on())
             fprintf(stderr, "recomp: esp second: %.51s goes down from %.51s (a club above it plays there or "
-                    "higher)\n", name_of(club), win_str(rd32(g_mem, club + CLUB_DIVISION) + 4));
+                    "higher)\n", name_of(club), season_english(rd32(g_mem, club + CLUB_DIVISION) + 4));
         if (tier > 1 && up_status(s)) first_row(league, ST_NONE, s, up_skip);
     }
     for (int k = 0; k < down && tier < 3; k++)          /* the best placed club of status 3 stays up */
@@ -639,7 +640,7 @@ static void census(const Nation *n, const char *when)
         if (too_high(n, club)) {
             high++;
             fprintf(stderr, "recomp: esp second: %s: %.51s is too high in %.51s\n", n->name, name_of(club),
-                    win_str(rd32(g_mem, club + CLUB_DIVISION) + 4));
+                    season_english(rd32(g_mem, club + CLUB_DIVISION) + 4));
         }
     }
     fprintf(stderr, "recomp: esp second: census %s %s: reserve sides tier 1 %d, tier 2 %d, tier 3 %d; too high %d\n",

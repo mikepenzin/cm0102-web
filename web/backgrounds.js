@@ -5,6 +5,7 @@
 // chosen pictures into the engine's file system as RGN files of the screen's size and a pics.cfg whose pool names them
 // (bgpics.js). A feature of features.js ('backgrounds'): Club Legends first; own pictures stay a Club Legend's.
 import { onLanguage, t } from './i18n.js';
+import { waitingHtml } from './ui.js';
 import { DIM, coverCrop, pictureFrame, picsCfgWith, rgnOf, startShares } from './bgpics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -163,6 +164,7 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     const mine = ++draws;
     const a = access();
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
+    if (!sets && !box.childElementCount) box.innerHTML = waitingHtml();
     const list = sets ?? await loadSets();
     const own = await ownPictures(owner());
     if (mine !== draws) return;

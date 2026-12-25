@@ -59,7 +59,8 @@ async function visit(label, dev, { who = 'legend', lang = 'en', save = one } = {
     await p.waitForSelector('#editor-open:not([hidden])', { state: 'attached' });
     await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent);
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(b)), [...save]);
-    await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); });
+    await p.evaluate(() => document.getElementById('editor-open').click());
+    await p.click('#editor-home [data-open-save="Career.sav"]');
     await p.waitForSelector('#editor-results .ed-row');
     await fn(p);
     if (shots) await p.screenshot({ path: join(shots, `${label.replace(/\W+/g, '-')}.png`) });
@@ -90,7 +91,8 @@ const legend = () => visit('Club Legend', LAPTOP, {}, async (p) => {
   // The keyboard: the arrows go through the tabs, and to this one and on from it.
   await p.focus(TAB);
   await p.keyboard.press('ArrowLeft');
-  check('the arrows leave the tab, and its screen goes', await p.getAttribute('#editor-tab-scout', 'aria-selected') === 'true' && await p.locator('#editor .cm-app').count() === 0);
+  await p.waitForSelector('#editor-scout .cm-app');              // the Scout is a screen too, mostly there at once
+  check('the arrows leave the tab, and its screen goes', await p.getAttribute('#editor-tab-scout', 'aria-selected') === 'true' && await p.locator('#editor-planner .cm-app').count() === 0);
   await p.keyboard.press('ArrowRight'); await ready(p);
   check('and come back to it, to the same view, the focus on the tab', await p.evaluate(() => document.activeElement.id) === 'editor-tab-planner' && (await rows(p, 0)).length === 4);
 });

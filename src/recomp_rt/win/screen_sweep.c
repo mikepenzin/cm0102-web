@@ -30,6 +30,11 @@
  * RECOMP_SCREEN_SWEEP=no-rounds does the same, and each group's own count of rounds (+0xa9) is 0 while its table is
  * built: a group that its class does not know then has no rounds at all (stage_schedule.c).
  *
+ * RECOMP_SCREEN_SWEEP=schedules opens the Schedule tab (view 4) of every competition at the first human turn of October
+ * and of February, in the middle of a season, and then ends the program. A line for each says what the tab shows: its
+ * dates, and whether it has the text "The competition has not been scheduled yet." (0x99c2bc); the first and the last
+ * date on the screen are pressed, and the view that each opened is named (tests/seasons/schedule_tabs_run.py, F162).
+ *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
 #include "win.h"
@@ -204,8 +209,83 @@ static void sweep_stages(void)
     exit(0);
 }
 
+#define SCHEDULE_CLICK 0x00497dd0u  /* cdecl (widget): a date of the Schedule tab was pressed (action id 0x14, 0x497e5c) */
+#define SCHEDULE_DATE 0x14
+#define NOT_SCHEDULED 0x0099c2bcu   /* "The competition has not been scheduled yet." (0x494880) */
+#define WIDGETS 0xba95eu            /* Display + this: widget 0; 0x18c bytes each, +8 the action id, +0x80 the text (keys.c) */
+#define WIDGET_SIZE 0x18cu
+#define WIDGETS_USED 0x12e9a0u      /* Display + this: s16, the widgets in use */
+
+static uint32_t slot_value(uint32_t slot) { return call_this(GET_SLOT, SCREENS, 1, &slot); }
+
+/* Presses date widget w of the Schedule tab: the view that the original opens, 2 the results, 3 the fixtures (4: it stays). */
+static int press_date(int w)
+{
+    uint32_t view[3] = {1, 4, 0}, a[1] = {(uint32_t)w};
+    call_this(SET_SLOT, SCREENS, 3, view);
+    if (rt_unwinding) return 0;
+    call(SCHEDULE_CLICK, 1, a);
+    return rt_unwinding ? 0 : (int)slot_value(1);
+}
+
+static void sweep_schedules(void)
+{
+    static int passes = -1;
+    if (passes < 0) {
+        const char *v = getenv("RECOMP_SCREEN_SWEEP");
+        passes = v && !strcmp(v, "schedules") ? 0 : 2;
+    }
+    int y = 0, m = 0, d = 0;
+    if (passes > 1 || !win_game_date(&y, &m, &d) || (passes == 0 ? m < 10 : m < 2 || m > 6)) return;
+    passes++;
+    uint32_t all[MAX_OBJECTS];
+    int n = season_change_comps(all, MAX_OBJECTS), tabs = 0;
+    const char *dump = getenv("RECOMP_SCREEN_SWEEP_DUMP");
+    for (int i = 0; i < n; i++) {
+        if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
+        uint32_t rec = rd32(g_mem, all[i] + 4), a[4] = {rec, 0xfffffffeu, 0xfffffffeu, 0}, view[3] = {1, 4, 0};
+        call(OPEN_COMP, 4, a);
+        if (rt_unwinding) return;
+        call_this(SET_SLOT, SCREENS, 3, view);
+        if (rt_unwinding) return;
+        screen_sweep_build_now();
+        if (rt_unwinding) return;
+        uint32_t disp = rd32(g_mem, SCREENS + RECORD_SIZE * (uint32_t)(int16_t)rd16(g_mem, SCREENS + CHANNEL) + REC_DISPLAY);
+        int used = (int16_t)rd16(g_mem, disp + WIDGETS_USED), dates = 0, first = -1, last = -1, not_scheduled = 0;
+        for (int w = 0; w < used; w++) {
+            uint32_t at = disp + WIDGETS + WIDGET_SIZE * (uint32_t)w;
+            if (rd32(g_mem, at + 8) == SCHEDULE_DATE) {
+                if (!dates++) first = w;
+                last = w;
+            }
+            if (!strcmp(win_str(at + 0x80), win_str(NOT_SCHEDULED))) not_scheduled = 1;
+        }
+        if (dump && *dump) {
+            char path[1024];
+            snprintf(path, sizeof path, "%s/schedule-%d-%d.bmp", dump, m, (int)rd32(g_mem, rec));
+            win_dump_screen(path);
+        }
+        uint32_t list = slot_value(0x1a);
+        int count = rt_unwinding ? 0 : (int)slot_value(0x1b), one = 0, two = 0;
+        if (rt_unwinding) return;
+        if (dates) one = press_date(first);
+        if (rt_unwinding) return;
+        if (dates) two = press_date(last);
+        if (rt_unwinding) return;
+        fprintf(stderr, "recomp: screen sweep: schedule %02d.%02d.%04d %s (%.51s): %s, drawn %u, list %s %d, %d on the screen, "
+                        "pressed %d %d\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
+                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two);
+        tabs++;
+    }
+    fprintf(stderr, "recomp: screen sweep: %d schedule tabs drawn on %02d.%02d.%04d\n", tabs, d, m, y);
+    if (passes < 2) return;
+    if (rt_on_fatal) rt_on_fatal();
+    exit(0);
+}
+
 void screen_sweep_turn(void)
 {
+    sweep_schedules();
     sweep_stages();
     if (!sweep_on()) return;
     int y = 0, m = 0, d = 0;

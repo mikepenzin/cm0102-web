@@ -1074,19 +1074,27 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // tab closes while a save is only in that browser leaves one (?unsent, a keepalive request: no save bytes): the save's
   // name, the time of its version, and the device ({ device: its id, deviceName }). The account's other devices see them
   // in the list. A note goes once the cloud has that version or a newer one (an upload clears it, and the list drops one
-  // the cloud has caught up with), and NOTE_DAYS after it was left.
-  const NOTE_DAYS = 14;
+  // the cloud has caught up with), and NOTE_DAYS after it was left. The player's X hides one (?unsent=hide), and a device that
+  // deletes a save takes its own away (?unsent=gone). A hidden one stays as { name, device, saved, at, hidden } for HIDDEN_DAYS,
+  // so that the same version, left again when that device's page starts, stays hidden; a newer one is told again. It has no
+  // deviceName: a server from before this lists it, and the page passes over a note without one. POST for all three: such a
+  // server answers 400, where a DELETE would have deleted the save.
+  const NOTE_DAYS = 14, HIDDEN_DAYS = 90;
   // At most this many notes per account (a few devices for each save it may keep; code review C19): a note past it is
   // refused (507), one already there may be left again, and a list reads no more than this many.
   const maxNotes = maxSaves * 4;
+  const deviceOf = (body) => (typeof body?.device === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.device) ? body.device : null);
+  const savedOf = (body) => (Number.isFinite(Number(body?.saved)) && Number(body.saved) > 0 ? Math.floor(Number(body.saved)) : null);
+  const noteBody = (req) => readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+  const storedNote = async (key) => { try { return JSON.parse((await s3.getBuffer(key)).toString()); } catch (err) { if (err instanceof S3Error) throw err; return null; } };
+  const putNote = (key, note) => s3.put(key, Buffer.from(JSON.stringify({ ...note, at: Date.now() })), { type: 'application/json' });
   const noteOf = (body) => {
-    const device = typeof body?.device === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.device) ? body.device : null;
+    const device = deviceOf(body), saved = savedOf(body);
     const deviceName = typeof body?.deviceName === 'string' ? body.deviceName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) : '';
-    const saved = Number(body?.saved);
-    return device && deviceName && Number.isFinite(saved) && saved > 0 ? { device, deviceName, saved: Math.floor(saved) } : null;
+    return device && deviceName && saved ? { device, deviceName, saved } : null;
   };
   async function writeNote(req, res, user, name) {
-    const note = noteOf(await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null));
+    const note = noteOf(await noteBody(req));
     if (!note) { send(res, 400, { error: 'a note names its device ({ device, deviceName }) and the time of the save (saved)' }); return; }
     const h = await s3.head(saveKey(user.sub, name));
     if (!(Number(h?.metadata.saved) >= note.saved)) {
@@ -1095,8 +1103,23 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         send(res, 507, { error: `an account keeps ${maxNotes} notes of saves not in the cloud at most` });
         return;
       }
-      await s3.put(key, Buffer.from(JSON.stringify({ name, ...note, at: Date.now() })), { type: 'application/json' });
+      await inTurn(key, async () => {
+        const was = await storedNote(key);
+        await putNote(key, was?.hidden && note.saved <= was.saved ? { name, device: note.device, saved: was.saved, hidden: true } : { name, ...note });
+      });
     }
+    send(res, 204);
+  }
+  // how: 'hide' (saved: the version that the player saw; a newer note left since stays) or 'gone'. The save itself is not touched.
+  async function endNote(req, res, user, name, how) {
+    const body = await noteBody(req), device = deviceOf(body), saved = savedOf(body);
+    if (!device || (how === 'hide' && !saved)) { send(res, 400, { error: 'name the device of the note, and to hide it the time of the save (saved)' }); return; }
+    const key = noteKey(user.sub, name, device);
+    await inTurn(key, async () => {
+      if (how === 'gone') { await s3.delete(key); return; }
+      const was = await storedNote(key);
+      if (was && was.saved <= saved) await putNote(key, { name, device, saved: was.saved, hidden: true });
+    });
     send(res, 204);
   }
   async function notesOf(sub, prefix = `unsent/${sub}/`) {
@@ -1105,13 +1128,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }));
     return notes.filter(Boolean);
   }
-  // The account's notes for the list: one of NOTE_DAYS ago, or of a version the cloud has (saves: the list), is deleted.
+  // The account's notes for the list: one of NOTE_DAYS ago (hidden: HIDDEN_DAYS), or of a version the cloud has (saves: the list), is deleted.
   async function listNotes(user, saves) {
     const saved = new Map(saves.map((s) => [s.name, s.saved ?? 0]));
     const out = [];
     for (const n of await notesOf(user.sub)) {
-      if (!(n.at > Date.now() - NOTE_DAYS * 86400e3) || saved.get(n.name) >= n.saved) await s3.delete(n.key).catch(() => {});
-      else out.push({ name: n.name, device: n.device, deviceName: n.deviceName, saved: n.saved, at: n.at });
+      if (!(n.at > Date.now() - (n.hidden ? HIDDEN_DAYS : NOTE_DAYS) * 86400e3) || saved.get(n.name) >= n.saved) await s3.delete(n.key).catch(() => {});
+      else if (!n.hidden) out.push({ name: n.name, device: n.device, deviceName: n.deviceName, saved: n.saved, at: n.at });
     }
     return out;
   }
@@ -1986,7 +2009,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!validSaveName(name)) { req.resume(); send(res, 400, { error: 'not a save name' }); return; }
       if (url.searchParams.has('back') && method === 'POST') return playerBringsBack(req, res, user, name, url.searchParams.get('back'));
       if (url.searchParams.has('forget') && method === 'POST') return playerForgets(req, res, user, name);
-      if (url.searchParams.has('unsent') && method === 'POST') return writeNote(req, res, user, name);
+      if (url.searchParams.has('unsent') && method === 'POST') {
+        const how = url.searchParams.get('unsent');
+        return ['hide', 'gone'].includes(how) ? endNote(req, res, user, name, how) : writeNote(req, res, user, name);
+      }
       if (url.searchParams.has('direct')) {
         const how = url.searchParams.get('direct'), body = await directBody(req, method), step = () => directSave(req, res, user, name, how, method, body);
         return how === 'done' ? inTurn(saveKey(user.sub, name), step) : step();

@@ -27,7 +27,9 @@ import { mountUserFiles } from './userfiles.js';
 import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
+import './ownclub.js';                                // for its screen (web/app/src/hub/hub-ownclub.ts)
 import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
+import './playerwords.js';                              // for the player's and the staff's forms (web/app/src/hub/)
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
@@ -40,7 +42,7 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
-import { mountInfo } from './info.js';
+import { mountInfo, infoTag, infoRedrawn } from './info.js';
 import { createKeeper, keepAsk, keptHtml, storageOpens, whyNot } from './notkept.js';
 import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, isWebKit, keepTip, storageNow } from './gonesaves.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
@@ -760,13 +762,13 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('close',
 $('help-open').onclick = () => openModal($('help'));
 // Saved games in tabs (index.html): Saves, Careers, Tactics, Training, Searches, Printouts, Databases. The tab chosen stays for the visit.
 function showSavesTab(tab) {
-  const d = $('saves');
+  const d = $('saves'), high = Math.min(d.querySelector('.dlg-body').clientHeight, innerHeight * .6);
   d.dataset.tab = tab;
   for (const b of d.querySelectorAll('.tabs [data-tab]')) {
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     b.tabIndex = b.dataset.tab === tab ? 0 : -1;       // one stop in the Tab order; the arrows go between the tabs
   }
-  if (tab === 'careers') openCareers(); else closeCareers();
+  if (tab === 'careers') openCareers(high); else closeCareers();
 }
 let openCareers = () => {}, closeCareers = () => {};   // the Angular screen of that tab, once the page's account is there (below)
 showSavesTab('saves');
@@ -895,10 +897,12 @@ async function openShortcut(player) {
   $('continue-go').onclick = () => { $('continue').close(); player.play(last.name); };
   openModal($('continue'));
 }
-openCareers = () => {
+// high: of the tab that was open. The window keeps it until the screen is there, so it does not close up and open again.
+openCareers = (high) => {
   if (!careersPart || $('careers').querySelector('.cm-app')) return;
   artOnItsWay(featureAccess('career-diary'));
-  appScreens.open('careers', { host: $('careers') });
+  $('careers').style.minHeight = `${high}px`;
+  appScreens.open('careers', { host: $('careers') }).finally(() => { $('careers').style.minHeight = ''; });
 };
 closeCareers = () => appScreens.close($('careers'));
 // Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in
@@ -1099,23 +1103,22 @@ const cloudBar = { paused: null, behind: [], behindShown: false, elsewhere: [] }
 function drawCloudBar() {
   const el = $('cloud-status');
   const lines = [];
-  if (cloudBar.paused) lines.push(['reload', t('Reload to sync'), pausedText(cloudBar.paused)]);
-  if (cloudBar.behind.length && cloudBar.behindShown) lines.push(['behind', t('Not in the cloud yet'), behindText(cloudBar.behind)]);
-  if (cloudBar.elsewhere.length) lines.push(['elsewhere', t('On another device'), cloudBar.elsewhere.map(elsewhereText).join('\n')]);
+  if (cloudBar.paused) lines.push(['reload', t('Reload to sync'), pausedShort()]);
+  if (cloudBar.behind.length && cloudBar.behindShown) lines.push(['behind', t('Not in the cloud yet'), behindShort(cloudBar.behind.length)]);
+  if (cloudBar.elsewhere.length) lines.push(['elsewhere', t('On another device'), elsewhereShort(cloudBar.elsewhere.length)]);
   el.hidden = !lines.length;
   if (!lines.length) return;
-  el.dataset.state = lines[0][0];
-  $('cloud-status-label').textContent = lines[0][1];
-  el.title = lines.map((x) => x[2]).join('\n');
-  el.setAttribute('aria-label', el.title);
+  const [state, label, line] = lines[0];                 // one sign, one short line: the first of them; Saved games tells the others
+  el.dataset.state = state;
+  $('cloud-status-label').textContent = label;
+  el.title = line;
+  el.setAttribute('aria-label', line);
 }
 let behindTimer = null;
 function drawBehind() {
   const names = cloud && !cloud.stopped ? cloud.behind() : [];
   cloudBar.behind = names;
-  const box = $('saves-behind');
-  box.hidden = !names.length;
-  box.innerHTML = names.length ? `<p>${esc(behindText(names))}</p>` : '';
+  drawNotices();
   if (!names.length) { clearTimeout(behindTimer); behindTimer = null; cloudBar.behindShown = false; drawCloudBar(); return; }
   if (!cloudBar.behindShown && !behindTimer) behindTimer = setTimeout(() => { behindTimer = null; if (cloud?.behind().length) { cloudBar.behindShown = true; drawCloudBar(); } }, 4000);
   drawCloudBar();
@@ -1181,12 +1184,10 @@ const pausedText = (p) => notKeptLine() ?? t('The site now runs another version 
 let pausedToast = false;
 function drawPaused() {
   const p = cloud && !cloud.stopped ? cloud.paused : null;
-  const box = $('saves-reload');
   cloudBar.paused = p;
   drawCloudBar();
-  box.hidden = !p;
+  drawNotices();
   if (!p) return;
-  box.innerHTML = `<p>${esc(pausedText(p))}</p><div class="row"><button class="primary" data-reload>${esc(t('Reload'))}</button></div>`;
   if (!pausedToast) { pausedToast = true; toast(pausedText(p), { kind: 'bad', ms: 12000 }); }
 }
 function reloadForSync() {
@@ -1194,7 +1195,6 @@ function reloadForSync() {
   log('page: reloaded for the cloud sync (the site runs another release)');
   leaveStored(() => location.reload(), 15000);
 }
-$('saves-reload').addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reloadForSync(); });
 onLanguage(drawPaused);
 account.onAccountChange(drawPaused);
 // A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
@@ -1207,19 +1207,68 @@ const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open 
 const newerText = (n) => (n.withdrawn
   ? t('{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.', { name: n.name, release: n.game })
   : t('{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.', { name: n.name, release: n.game }));
-let newerShown = [];                                 // the held saves drawn in Saved games, for their Download
-function drawElsewhere() {
-  const newer = cloud && !cloud.stopped ? cloud.newer() : [];
-  const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
-  const box = $('saves-elsewhere');
-  cloudBar.elsewhere = notes;
-  drawCloudBar();
-  box.hidden = !notes.length && !newer.length;
-  box.innerHTML = [...notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`), ...newer.map((n, i) => `<p data-newer>${esc(newerText(n))} <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`)].join('');
+// The cloud's messages over the list of Saved games (web/README.md, "Saved games on a small screen"): a line each, the one that
+// asks something of the player first; more than two: the first, and one line for the others. Lines open, and are folded at each opening.
+const pausedShort = () => notKeptLine() ?? t('Cloud sync is paused');
+const behindShort = (n) => tn(n, { one: '{n} save is not in the cloud yet: keep this page open', other: '{n} saves are not in the cloud yet: keep this page open' });
+const elsewhereShort = (n) => tn(n, { one: '{n} save on another device not uploaded', other: '{n} saves on another device not uploaded' });
+const newerShort = (n) => tn(n, { one: '{n} save made on the preview', other: '{n} saves made on the preview' });
+const ICON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+const unfolded = new Set();                          // 'more', 'elsewhere', 'newer'
+let newerShown = [], notesShown = [];                // the held saves drawn in Saved games, for their Download, and the notes, for their X
+const foldLine = (id, text, x = '') => `<div class="msg"><button type="button" class="fold" data-fold="${id}" aria-expanded="${unfolded.has(id)}">${esc(text)} ${ICON('M6 9l6 6 6-6')}</button>${x}</div>`;
+const noteX = (i, says) => `<button type="button" class="msg-x" data-note-hide="${i}" aria-label="${esc(says)}" title="${esc(says)}">${ICON('M6 6l12 12M18 6L6 18')}</button>`;
+function drawNotices() {
+  const on = cloud && !cloud.stopped, paused = cloudBar.paused, behind = cloudBar.behind, notes = cloudBar.elsewhere, newer = on ? cloud.newer() : [];
   newerShown = newer;
+  notesShown = notes;
+  const hideOne = (n) => t('Hide this message. {name} on {device} stays as it is.', { name: n.name, device: n.deviceName });
+  const html = {
+    reload: paused ? `<div class="msg act"><span>${esc(pausedShort())}</span>${infoTag('sync-paused', t('About this message'), [pausedText(paused)])}<button class="primary" data-reload>${esc(t('Reload'))}</button></div>` : '',
+    behind: behind.length ? `<div class="msg act"><span>${esc(behindShort(behind.length))}</span>${infoTag('sync-behind', t('About this message'), [behindText(behind)])}</div>` : '',
+    elsewhere: notes.length ? foldLine('elsewhere', elsewhereShort(notes.length), noteX('all', notes.length === 1 ? hideOne(notes[0]) : t('Hide these messages. The saves on your other devices stay as they are.')))
+      + (unfolded.has('elsewhere') ? `<div class="unfolded">${notes.map((n, i) => `<p class="note"><span>${esc(elsewhereText(n))}</span>${notes.length > 1 ? noteX(i, hideOne(n)) : ''}</p>`).join('')}<p>${esc(t('This does not stop your other saves from uploading.'))}</p></div>` : '') : '',
+    newer: newer.length ? foldLine('newer', newerShort(newer.length))
+      + (unfolded.has('newer') ? `<div class="unfolded">${newer.map((n, i) => `<p data-newer><span>${esc(newerText(n))}</span> <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`).join('')}</div>` : '') : '',
+  };
+  const kinds = Object.keys(html).filter((k) => html[k]), many = kinds.length > 2;
+  html.more = many ? foldLine('more', t('{n} more messages', { n: kinds.length - 1 })) : '';
+  if (many && $('saves-more').previousElementSibling.id !== `saves-${kinds[0]}`) $(`saves-${kinds[0]}`).after($('saves-more'));
+  for (const [k, h] of Object.entries(html)) {
+    const box = $(`saves-${k}`);
+    if (box.drawn !== h) { box.drawn = h; box.innerHTML = h; }      // the same again: the keyboard's focus stays
+    box.hidden = !h || (many && k !== 'more' && k !== kinds[0] && !unfolded.has('more'));
+  }
+  infoRedrawn();
 }
-$('saves-open').addEventListener('click', () => { drawElsewhere(); drawBehind(); });
-$('saves-elsewhere').addEventListener('click', async (e) => {
+function drawElsewhere() {
+  cloudBar.elsewhere = cloud && !cloud.stopped ? cloud.elsewhere() : [];
+  drawCloudBar();
+  drawNotices();
+}
+$('saves-open').addEventListener('click', () => { unfolded.clear(); drawElsewhere(); drawBehind(); });
+async function hideNotes(x, which) {
+  const chosen = which === 'all' ? notesShown : [notesShown[Number(which)]].filter(Boolean);
+  x.disabled = true;
+  const went = await Promise.allSettled(chosen.map((n) => cloud.hideNote(n)));
+  went.forEach((r, i) => log(`page: cloud saves: the message about ${chosen[i].name} on another device ${r.status === 'fulfilled' ? 'hidden' : `not hidden: ${r.reason?.message}`}`));
+  if (went.some((r) => r.status === 'rejected')) { x.disabled = false; toast(t('The message was not hidden. Try again.'), { kind: 'bad' }); }
+  if (x.isConnected) return;
+  const left = [...document.querySelectorAll('#saves-elsewhere .unfolded [data-note-hide]')];
+  (left[Math.min(Number(which) || 0, left.length - 1)] ?? $('saves-elsewhere').querySelector('.fold') ?? $('saves-close')).focus({ focusVisible: false });
+}
+$('saves-notices').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-reload]')) return reloadForSync();
+  const fold = e.target.closest('[data-fold]')?.dataset.fold;
+  if (fold) {
+    const open = !unfolded.has(fold);
+    for (const k of fold === 'more' ? ['more', 'elsewhere', 'newer'] : [fold]) unfolded[open ? 'add' : 'delete'](k);
+    drawNotices();
+    $(`saves-${fold}`).querySelector('.fold').focus({ focusVisible: false });
+    return;
+  }
+  const x = e.target.closest('[data-note-hide]');
+  if (x) return hideNotes(x, x.dataset.noteHide);
   const b = e.target.closest('[data-newer-download]');
   const n = b && newerShown[Number(b.dataset.newerDownload)];
   if (!n) return;
@@ -1760,6 +1809,22 @@ async function keepAppFiles(info) {
   copying = copying.then(() => keepCopyNow(info, true, false, saveData)).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
   await copying;
   if (kept) log(`page: the Angular screens are kept for a start without a connection: ${kept} files`);
+}
+// Squad Hub's start (an Angular screen, web/app/src/hub/hub-home.ts) got ready before its button is pressed, so that it opens
+// whole: at the first sign (the pointer over the button, a finger down on it, the focus), and for who has opened it in this
+// browser before, once the page has been quiet for a while. Not with data saving on (appscreens.js ahead).
+const HUB_KEY = 'cm0102-hub-used', HUB_QUIET_S = 4;
+const hubStartAhead = () => appScreens.ahead('hub-home');
+function hubStartWhenQuiet() {
+  if (!noted(HUB_KEY)) return;
+  // The game runs, and not in a long job (a save's load, a new game); before the first one it waits in its menu.
+  const busy = () => !running || storing || syncing || crumbs.saving() || document.hidden || document.querySelector('[data-app][aria-busy]')
+    || /^(Loading game data|Processing, Please Wait)/.test(visit.currentStep) || NEW_GAME_STEP.test(visit.currentStep);
+  let quiet = 0;
+  const look = setInterval(() => {
+    quiet = busy() ? 0 : quiet + 1;
+    if (quiet > HUB_QUIET_S) { clearInterval(look); hubStartAhead(); }
+  }, 1000);
 }
 // Where this tab's page came from, as the service worker noted it: { note: { from: 'copy' | 'server', release }, current }.
 function whence() {
@@ -2746,9 +2811,11 @@ function runEngine(files, info) {
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
-      // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
+      // What is open in Squad Hub (hub.js), for its window (editor.js) and its Angular screens (page.hub).
       hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
-        onSetChange: () => setSync?.run(), onShowPlayer: (row, how) => editor.showPlayer(row, how) });
+        onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()),
+        onOpen: (kind, name) => (kind === 'set' ? editor.openSet(name) : editor.openSave(name)), onShowPlayer: (row, how) => editor.showPlayer(row, how), onClosePlayer: () => editor.closePlayer(),
+        openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); } });
       // Its tab Progress (squadbook.js): two saves compared, each read from the browser's stored copy, one at a time. On an iPhone
       // a save that is in the game's memory only is not copied for it.
       progressPart = {
@@ -2757,28 +2824,19 @@ function runEngine(files, info) {
         // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
-      const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
-        access: () => scoutAccess(account.me, keptMember()), invite: () => account.open(), onPageKey,
-        // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
-        // Scout a player: the same, 'scout-request'.
-        shortlistAccess: () => featureAccess('shortlist'),
-        requestAccess: () => featureAccess('scout-request'),
-        nationAccess: () => featureAccess('nationality'),
-        leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
-        playerAccess: () => featureAccess('player-details'),
-        ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
+      const editor = mountEditor({ hub, screens: appScreens, opensAlone, backToGame: editorAlone ? gameAgain : null, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
+        onPageKey,
         coloursAccess: () => featureAccess('attribute-colours'),
-        onColoursChange: () => gameColours.refresh(),
-        joining: () => account.waitForLegend(),
-        onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()) });
+        onColoursChange: () => gameColours.refresh() });
       // The colours of the game's attribute numbers, from Help (gamecolours.js), with Squad Hub's: early access 'game-colours'.
       const gameColours = mountGameColours({ module: () => (editorAlone ? null : window.Module), access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
       $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings
-      account.onAccountChange(() => editor.redraw());      // joined or signed out: the open Scout follows
+      account.onAccountChange(() => editor.redraw());      // joined or signed out: its colours of the numbers follow
       $('editor-open').hidden = false;
-      $('editor-open').onclick = () => editor.open();
+      $('editor-open').onclick = () => { try { localStorage.setItem(HUB_KEY, '1'); } catch { /* storage off: not known next time */ } editor.open(); };
+      for (const sign of ['pointerenter', 'pointerdown', 'focus']) $('editor-open').addEventListener(sign, hubStartAhead, { passive: true });
       // With no game (the editor on its own), Use writes the choice into settings.txt for the next start.
       const sets = mountSetsPanel({ FS, root: SAVE_DIR, sync, log, toast, module: () => (editorAlone ? null : window.Module), cloud: () => setSync,
         edit: (name) => editor.openSet(name), create: () => editor.open(), changed: () => setSync?.run(), library: Boolean(info.library),
@@ -2858,6 +2916,7 @@ function runEngine(files, info) {
       document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); });
       keepCopyWhenQuiet();
       if (editorAlone) { aloneStarted(editor); return; }
+      hubStartWhenQuiet();
       keyboard = mountKeyboard({ log, layout, toast });
       // What the engine says about itself, a few times a second: the size of its picture, and the text entry that takes
       // keys (user32.c). An engine built before these calls has neither; the page then works without them.

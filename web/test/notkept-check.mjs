@@ -126,8 +126,8 @@ try {
       await e.close();
     }
     // Reload of the paused sync, inside Saved games (C412): the question is in front of the window, not behind it.
-    await p.evaluate(() => { document.getElementById('saves-reload').innerHTML = '<button data-reload>Reload</button>'; document.getElementById('saves-reload').hidden = false; });
     if (!await p.locator('#saves[open]').count()) await p.click('#saves-open');
+    await p.evaluate(() => { document.getElementById('saves-reload').innerHTML = '<button data-reload>Reload</button>'; document.getElementById('saves-reload').hidden = false; });
     const yes = (d) => d.accept();
     p.on('dialog', yes);
     await p.click('#saves-reload [data-reload]');

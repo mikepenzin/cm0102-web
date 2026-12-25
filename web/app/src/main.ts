@@ -1,5 +1,5 @@
 // The entry of the page's Angular screens (web/README.md, "Angular screens"). web/appscreens.js imports it when the first
-// screen is opened, never before. The build keeps the names of its exports because it is the entry.
+// screen is opened, or about to be. The build keeps the names of its exports because it is the entry.
 import { type ApplicationRef, type ComponentRef, ErrorHandler, createComponent } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import { MATERIAL, mount, unmount } from './in-screen';
@@ -26,13 +26,21 @@ let app: Promise<ApplicationRef> | null = null;        // one application, made 
 // long stop, a third longer than its longest part (web/test/app-measure.mjs).
 const turn = () => new Promise<void>((r) => setTimeout(r));
 
+const made = (page: Page): Promise<ApplicationRef> => app ??= start(page).catch((err) => { app = null; throw err; });
+
+// What an opening of that screen needs, before it: the application and the screen's code. Draws nothing.
+export async function getReady(name: string, page: Page): Promise<void> {
+  await made(page);
+  await turn();
+  await SCREENS[name]?.();
+}
+
 // Draws the screen of that name in host and gives back the call that takes it away. data: what belongs to this opening,
 // for a screen that declares it (readonly data = input.required<…>()). ended: closed meanwhile, so it is not made at all.
 export async function openScreen(name: string, host: HTMLElement, page: Page, data?: unknown, ended: () => boolean = () => false): Promise<() => void> {
   const load = SCREENS[name];
   if (!load) throw new Error(`no Angular screen is called ${name}`);
-  app ??= start(page).catch((err) => { app = null; throw err; });
-  const [ref, screen] = await Promise.all([app, load()]);
+  const [ref, screen] = await Promise.all([made(page), load()]);
   await turn();
   if (ended()) return () => {};
   const el = document.createElement('div');

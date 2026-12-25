@@ -63,6 +63,7 @@
  * The base game (2001/02, changing rules off) and RECOMP_SEASON_CODE=off get none of it (Q152, Q342): the table has no
  * row before 2002 and every entry tests season_code_on(). RECOMP_CUPS=off turns it off (the test switch of slice 21). */
 #include "win.h"
+#include "season_english.h"
 #include "season.h"
 #include "game_marks.h"
 #include "season_change.h"
@@ -260,8 +261,8 @@ static int never_topped_up(uint32_t club)
 static int second_team(uint32_t club)
 {
     uint32_t d = rd32(g_mem, club + CLUB_DIVISION);
-    return (season_clubs_reserve_name(win_str(club + CLUB_NAME)) && strcmp(win_str(club + CLUB_NAME), "Willem II")) ||
-           (readable(d) && !strncmp(win_str(d + RECORD_NAME), "Reserve", 7));
+    return (season_clubs_reserve_name(season_english(club + CLUB_NAME)) && strcmp(season_english(club + CLUB_NAME), "Willem II")) ||
+           (readable(d) && !strncmp(season_english(d + RECORD_NAME), "Reserve", 7));
 }
 
 /* The nation whose football a club belongs to: the nation of its division (the division record's nation, +0x5d), or its
@@ -357,9 +358,9 @@ int season_cup_engine_field(uint32_t cup, uint32_t *out, int n, int want)
     for (int k = 0; k < total && k < 200000 && m < FIELD_POOL; k++) {
         uint32_t c = table + CLUB_SIZE * (uint32_t)k;
         if (!can_play(c, nation)) continue;
-        int real = season_cup_field_names_club(names, win_str(c + CLUB_NAME));
-        if (!real && (second_team(c) || season_cup_field_second(win_str(c + CLUB_NAME)) ||
-                      season_cup_field_second(win_str(c + CLUB_SHORT))))
+        int real = season_cup_field_names_club(names, season_english(c + CLUB_NAME));
+        if (!real && (second_team(c) || season_cup_field_second(season_english(c + CLUB_NAME)) ||
+                      season_cup_field_second(season_english(c + CLUB_SHORT))))
             continue;
         uint32_t d = rd32(g_mem, c + CLUB_DIVISION);
         const char *div = readable(d) ? season_change_data_name(d) : NULL;
@@ -528,9 +529,9 @@ static int last_place(uint32_t club)
 /* 1 for a club that the page names and whose real club is not in the list under another name. */
 static int named_free(const SeasonCupFieldNames *names, uint32_t club, const uint32_t *list, int n)
 {
-    int x = season_cup_field_names_club(names, win_str(club + CLUB_NAME));
+    int x = season_cup_field_names_club(names, season_english(club + CLUB_NAME));
     for (int i = 0; i < n && x; i++)
-        if (season_cup_field_names_club(names, win_str(list[i] + CLUB_NAME)) == x) return 0;
+        if (season_cup_field_names_club(names, season_english(list[i] + CLUB_NAME)) == x) return 0;
     return x != 0;
 }
 
@@ -812,8 +813,8 @@ void season_cup_engine_drawn(uint32_t cup, int round)
                 if (north[i] == want) out[m++] = e[i];
     } else if (away) {                                  /* a second team at home to a first team changes sides */
         for (int i = 0; i < n; i += 2) {
-            int swap = season_clubs_reserve_name(win_str(e[i].club + CLUB_NAME)) &&
-                       !season_clubs_reserve_name(win_str(e[i + 1].club + CLUB_NAME));
+            int swap = season_clubs_reserve_name(season_english(e[i].club + CLUB_NAME)) &&
+                       !season_clubs_reserve_name(season_english(e[i + 1].club + CLUB_NAME));
             out[i] = e[i + swap], out[i + 1] = e[i + 1 - swap];
         }
     } else {
@@ -1137,8 +1138,40 @@ RT_WRAP(0066cad0, engine_kor_advance)
  * group's match days) and 0, for which the class gives a group table (stage below 7, 0x63ec5a). Here stage -1 gives no
  * match day, and stage 0 a copy of the knockout's rounds (the stage's +0xa3, +0x3c rounds). set_up_rules (0x63f38b,
  * 0x5f3eb6) asks -1 with the count at +0xa9 before the season's groups or knockout are made, so it keeps its table.
- * In a season of phases (slice 23) a stage that is a knockout gives its rounds and a group stage none (its match days
- * are the League_Stage's own). */
+ * In a season of phases (slice 23) a stage that is a knockout gives its rounds. A group stage gives its match days to the list
+ * of match dates (F162) and to no other caller: the League_Stage's table +0xba, 0x41 bytes a day, the count at +0xa9, with
+ * *out 1 and a stage name as *first. For the groups that is 0x41f, as ItaCCup::create_schedule gives for its own (0x63cfd2), which
+ * the Schedule tab shows as "Group Stage" (0x4b0251, 0x4b02cf); the stage's own name +0x3a (0x68b211: 0x43d to 0x444, Group A to
+ * H) would be "Phase 1 Group Stage" there (0x4b029d). One table for all keeps its name, "League Phase". Without these days the tab
+ * of such a cup had only the knockouts drawn so far, and before the first of them the list was NULL. */
+#define GROUP_DAYS 0xbau
+#define GROUP_DAY_COUNT 0xa9u
+#define GROUP_NAME 0x3au
+#define NAME_GROUP_A 0x43du
+#define NAME_GROUP_H 0x444u
+#define NAME_GROUPS 0x41fu
+#define GROUP_DAY_SIZE 0x41u
+static int listing;             /* in Comp::build_match_date_list 0x48d500 */
+void season_cup_engine_listing(int now) { listing = now; }
+
+static void group_match_days(uint32_t st, uint32_t count_ptr, uint32_t first_ptr, uint32_t out_ptr, uint32_t was)
+{
+    int n = (int16_t)rd16(g_mem, st + GROUP_DAY_COUNT);
+    uint32_t from = rd32(g_mem, st + GROUP_DAYS);
+    wr16(g_mem, count_ptr, 0);
+    if (n < 1 || n > 128 || !readable(from) || !readable(first_ptr) || !readable(out_ptr)) return;
+    uint32_t t = game_malloc((uint32_t)n * GROUP_DAY_SIZE);
+    if (!t || rt_unwinding) return;
+    memcpy(g_mem + t, g_mem + from, (size_t)n * GROUP_DAY_SIZE);
+    game_free(was);
+    if (rt_unwinding) return;
+    cpu.eax = t;
+    wr16(g_mem, count_ptr, (uint16_t)n);
+    uint32_t name = rd16(g_mem, st + GROUP_NAME) & 0xffffu;
+    wr16(g_mem, first_ptr, (uint16_t)(name >= NAME_GROUP_A && name <= NAME_GROUP_H ? NAME_GROUPS : name));
+    wr32(g_mem, out_ptr, 1);
+}
+
 static uint32_t knockout_rounds(uint32_t ko, uint32_t count_ptr, uint32_t first_ptr, uint32_t out_ptr, uint32_t was)
 {
     int n = (int16_t)rd16(g_mem, ko + CUP_ROUND_COUNT);
@@ -1170,7 +1203,12 @@ void season_cup_engine_schedule(uint32_t self, uint32_t stage, uint32_t count_pt
         return;
     }
     uint32_t st = readable(stages) ? rd32(g_mem, stages + 4u * (uint32_t)s) : 0;
-    if (!readable(st) || (!ko_layout(self) && season_cup_phases_stage_kind(self, s) != 'K')) {
+    int kind = ko_layout(self) ? 'K' : season_cup_phases_stage_kind(self, s);
+    if (listing && readable(st) && kind == 'G') {
+        group_match_days(st, count_ptr, first_ptr, out_ptr, cpu.eax);
+        return;
+    }
+    if (!readable(st) || kind != 'K') {
         wr16(g_mem, count_ptr, 0);                      /* a group stage, or a stage not made yet: no round */
         return;
     }

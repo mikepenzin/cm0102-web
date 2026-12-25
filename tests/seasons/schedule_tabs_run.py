@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""The Schedule tab of every competition in the middle of a season (F162, docs/faults/faults.tsv).
+
+Usage:
+    python3 tests/seasons/schedule_tabs_run.py <cm0102_recomp> <game folder> [--years 2001,2008,2025] [--rules on,off]
+        [--nations all] [--jobs 2] [--keep <folder>] [--pictures] [--judge]
+
+From 12 November to 24 December 2026 the Schedule tab of every league said "The competition has not been scheduled yet.": a
+guard for the Friendly competition took a league for a cup without rounds. No check looked at what the tab shows.
+
+Each run starts a game and plays to October and to February (RECOMP_SCREEN_SWEEP=schedules, screen_sweep.c). There it opens
+the Schedule tab of every competition and presses the first and the last date on the screen. The pass rules:
+    - the program ends with code 0 after the two passes, with no message box
+    - every competition whose draw is made has dates on the tab and not the text, but Friendly, which makes no schedule: it has
+      the text and no dates
+    - ALWAYS, leagues with and without a split and cups, has dates in both passes (with --nations all)
+    - some dates open the results and some the fixtures (0x497dd0); a date with no match of the competition opens nothing
+--judge reads the logs of an earlier run in --keep and plays nothing. --pictures keeps a picture of each tab there.
+A run with all nations takes about 40 minutes. RECOMP_GUARD=1 in the environment sets the browser's address limits.
+"""
+import concurrent.futures
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "smoke"))
+import rules_report_check as rrc  # noqa: E402
+
+TAB = re.compile(r"recomp: screen sweep: schedule (\S+) (\S+) \((.*)\): (not scheduled|dates), drawn (\d+), list (yes|no) (-?\d+), "
+                 r"(\d+) on the screen, pressed (\d+) (\d+)$")
+NO_SCHEDULE = {"friendly"}
+ALWAYS = ("eng_prm", "ita_ser_a", "ger_first", "bra_nat_first", "bel_first", "sco_prm", "eng_cc_cup", "ita_cup", "european_cup")
+DONE = re.compile(r"recomp: screen sweep: (\d+) schedule tabs drawn on (\S+)$")
+
+
+def one(program, game, year, rules, nations, keep, pictures):
+    work = os.path.join(keep, f"{year}-{rules}")
+    shutil.rmtree(work, ignore_errors=True)
+    env = {"RECOMP_SCREEN_SWEEP": "schedules"}
+    if pictures:
+        env["RECOMP_SCREEN_SWEEP_DUMP"] = work + "-pictures"
+        os.makedirs(work + "-pictures", exist_ok=True)
+    code, _ = rrc.run(program, game, year, year if year != 2001 else None, None, nations, [], work, 5400,
+                      {"changing_rules": rules}, env, stop_on_box=True)
+    with open(os.path.join(work, "code.txt"), "w") as f:
+        f.write(str(code))
+
+
+def judge(work, everything):
+    """The findings of one run and a line that sums it up."""
+    with open(os.path.join(work, "code.txt")) as f:
+        code = f.read().strip()
+    with open(os.path.join(work, "stderr.txt"), encoding="latin-1") as f:
+        lines = f.read().splitlines()
+    bad = [] if code == "0" else [f"code {code}"]
+    bad += [line for line in lines if "message box" in line]
+    passes = [m.groups() for m in map(DONE.match, lines) if m]
+    if len(passes) != 2:
+        bad.append(f"{len(passes)} passes, not 2")
+    tabs = [m.groups() for m in map(TAB.match, lines) if m]
+    for count, day in passes:
+        here = [t for t in tabs if t[0] == day]
+        if len(here) != int(count):
+            bad.append(f"{day}: {len(here)} lines for {count} tabs")
+        dated = set()
+        for _, file, name, text, drawn, there, n, shown, _, _ in here:
+            if file in NO_SCHEDULE:
+                if text == "dates" or shown != "0":
+                    bad.append(f"{day} {file} ({name}): {shown} dates of a competition that makes no schedule")
+            elif drawn != "0" and (text != "dates" or shown == "0" or there == "no"):
+                bad.append(f"{day} {file} ({name}): no dates ({text}, list {there} {n}, {shown} on the screen)")
+            elif text == "dates":
+                dated.add(file)
+        bad += [f"{day} {file}: not among the tabs with dates" for file in ALWAYS if everything and file not in dated]
+        opened = {v for t in here for v in t[8:]}
+        bad += [f"{day}: no date opens the {what}" for v, what in (("2", "results"), ("3", "fixtures")) if v not in opened]
+    return bad, f"{len(tabs)} tabs, {sum(t[3] == 'dates' for t in tabs)} with dates, on {' and '.join(d for _, d in passes)}"
+
+
+def main(argv):
+    if len(argv) < 3:
+        print(__doc__)
+        return 2
+
+    def arg(name, default):
+        return argv[argv.index(name) + 1] if name in argv else default
+    program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
+    keep = os.path.abspath(arg("--keep", "") or tempfile.mkdtemp(prefix="cm0102-schedules-"))
+    os.makedirs(keep, exist_ok=True)
+    runs = [(int(y), r) for y in arg("--years", "2001,2008,2025").split(",") for r in arg("--rules", "on,off").split(",")]
+    nations = arg("--nations", "all").split(",")
+    if "--judge" not in argv:
+        with concurrent.futures.ThreadPoolExecutor(int(arg("--jobs", "2"))) as pool:
+            list(pool.map(lambda x: one(program, game, *x, nations, keep, "--pictures" in argv), runs))
+    failed = 0
+    for year, rules in runs:
+        bad, line = judge(os.path.join(keep, f"{year}-{rules}"), nations == ["all"])
+        failed += bool(bad)
+        print(f"{'FAIL' if bad else 'ok  '} {year}, changing rules {rules}: {line}")
+        for b in bad:
+            print("     ", b)
+    print("schedule tabs:", f"{failed} of {len(runs)} runs failed" if failed else "all ok", keep)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

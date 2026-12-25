@@ -96,7 +96,7 @@ describe('Season review', () => {
     expect(s.text('.bad')).toContain('This saved game cannot be reviewed');
     let give = (_: Career): void => {};
     const late = await screen({ part: { read: () => new Promise<Career>((r) => { give = r; }) } });
-    expect(late.text('p')).toBe('Reading the saved game…');
+    expect(late.text('cm-loading')).toBe('Reading the saved game…');
     late.f.destroy();
     give({} as Career);
     await new Promise((r) => { setTimeout(r); });

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "season_calendar_move.h"
 #include "season_mls_plan.h"
 
 static int fails;
@@ -333,8 +334,21 @@ static void test_2027_28(void)
     check_plan(s, 29, conf, 2029, 0);
 }
 
+/* F166: a career of 2026 in Norwegian or Swedish begins in March 2027, so its first edition is the sprint season. */
+static void test_form_season(void)
+{
+    CHECK(season_mls_form_season(1, 1, 2024, 2024, SEASON_MOVE_BEFORE) == 2024, "a new game plays its start year's form");
+    CHECK(season_mls_form_season(1, 1, 2010, 2011, SEASON_MOVE_BEFORE) == 2010, "also when it begins in the next spring");
+    CHECK(season_mls_form_season(1, 1, 2026, 2027, SEASON_MOVE_LONG) == 2027, "but the sprint season keeps its 14 rounds");
+    CHECK(season_mls_form_season(1, 0, 2026, 2027, SEASON_MOVE_LONG) == 2027, "as in a game that reaches it");
+    CHECK(season_mls_form_season(1, 0, 2026, 2027, SEASON_MOVE_AFTER) == 2028, "edition 2027 after it is 2027-28");
+    CHECK(season_mls_form_season(0, 1, 2026, 2027, SEASON_MOVE_BEFORE) == 2026, "fixed rules keep the start year");
+    CHECK(season_mls_form_season(0, 0, 2026, 2031, SEASON_MOVE_BEFORE) == 2026, "in every season");
+}
+
 int main(void)
 {
+    test_form_season();
     test_2027_28();
     test_table();
     test_playoff_shape();
