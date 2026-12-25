@@ -359,7 +359,7 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
       res.setHeader('Cache-Control', 'no-store');
       // mail: whether an answer can come by email too (to a signed-in player: unless stopped), for the words of the report box.
       const answers = await stats.answersOf(idsOf(url.searchParams.get('anon')));
-      json(res, 200, { answers: answerMail?.supportAi ? answers.map((a) => (a.site ? { ...a, ai: true } : a)) : answers, mail: Boolean(answerMail?.on) && !(user && await answerMail.stopped(user.sub)) });
+      json(res, 200, { answers, mail: Boolean(answerMail?.on) && !(user && await answerMail.stopped(user.sub)) });
       return;
     }
     if (path === '/api/report/mine' && req.method === 'GET') {
@@ -1378,7 +1378,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // is where the player plays: a report of the preview, on the preview; any other, on the main site.
   const ownSite = (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, '');
   const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: mailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
-    from: process.env.CM_ANSWER_FROM || ANSWER_FROM, supportAnswers: { 1: 'help', email: 'email' }[process.env.CM_SUPPORT_ANSWERS] ?? false, supportAi: process.env.CM_SUPPORT_AI === '1',
+    from: process.env.CM_ANSWER_FROM || ANSWER_FROM, supportAnswers: { 1: 'help', email: 'email' }[process.env.CM_SUPPORT_ANSWERS] ?? false,
     playSite: (r) => (channel === 'preview' && r.channel !== 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
     langOf: async (sub) => { const b = await store?.getBuffer(`draw/entries/${sub}.json`); return (b && JSON.parse(b.toString()).lang) || 'en'; } }) : null;
   if (answerMail) {

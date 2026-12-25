@@ -375,17 +375,11 @@ fly ssh console -a cm0102-web-preview -C "node web/mailtest.mjs you@example.com 
 fly secrets set -a cm0102-web-preview CM_SUPPORT_ANSWERS=email
 ```
 
-**The line "This answer was written with an AI assistant."**, on and off:
-
-```bash
-fly secrets set -a cm0102-web-preview CM_SUPPORT_AI=1
-fly secrets unset -a cm0102-web-preview CM_SUPPORT_AI
-```
-
-It is in the emails at once. The Help of the main site shows it only when the main app runs this version and has the same setting.
+**Edit or take back such an answer in the preview's Admin** (https://preview.cm0102.app/admin, Error reports), not in the main site's until that runs
+this version too: the main site's Admin does not write down that you took an answer of your own back, so the session could answer that report again.
 
 **Off.** The first line stops only the emails, the second the answers too; the third takes the token away (it also reads the reports). What was answered stays, and is
-taken back one by one on the admin page.
+taken back one by one in the preview's Admin.
 
 ```bash
 fly secrets set -a cm0102-web-preview CM_SUPPORT_ANSWERS=1

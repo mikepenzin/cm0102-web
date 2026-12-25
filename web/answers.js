@@ -9,10 +9,10 @@ import { onModal } from './modal.js';
 
 const CHANGE = { 'content-type': 'application/json', 'x-cm': '1' };
 
-// box: Help's section; list: its list; helpOpen: Help's button (its dot); help: the Help dialog; who(): { anon } or {};
+// box: Help's section; list: its list; lead: the line over it; helpOpen: Help's button (its dot); help: the Help dialog; who(): { anon } or {};
 // toast(text, opts); log(line).
 // signedIn(): an account is signed in (its answers come by its session). With none and no browser id, nothing is asked.
-export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), signedIn = () => false, toast = () => {}, log = () => {} }) {
+export function mountAnswers({ box, list, lead = null, helpOpen, help, who = () => ({}), signedIn = () => false, toast = () => {}, log = () => {} }) {
   // gen: the account the page asks for now; an answer to a request of an earlier one (signed out, another account
   // since) is dropped, so one account's answers never show for another.
   let answers = [], told = false, asking = null, gen = 0;
@@ -40,7 +40,6 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
     if (!box || !list) return;
     box.hidden = !answers.length;
     // "The developer read what you sent and answered": not over an answer that is not the developer's.
-    const lead = box.querySelector('#help-answers-lead');
     if (lead) lead.hidden = answers.some((a) => a.site);
     list.replaceChildren(...answers.map((a) => {
       const li = document.createElement('li');
@@ -54,18 +53,12 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
       text.setAttribute('data-raw', '');                     // the developer's text as written: no translation
       text.textContent = a.text;
       li.append(when, text);
-      // site: not the developer's own words (the support token's, stats.mjs answersOf); ai: and the site says so (CM_SUPPORT_AI).
+      // site: not the developer's own words (the support token's, stats.mjs answersOf).
       if (a.site) {
         const head = document.createElement('b');
         head.className = 'answer-by small';
-        head.textContent = t('Answer from CM 01/02 Web');
+        head.textContent = t('Answer from the CM 01/02 Web team');
         text.before(head);
-      }
-      if (a.site && a.ai) {
-        const ai = document.createElement('div');
-        ai.className = 'answer-ai small muted';
-        ai.textContent = t('This answer was written with an AI assistant.');
-        li.append(ai);
       }
       return li;
     }));

@@ -14,16 +14,16 @@ const A = '11111111-2222-4333-8444-555555555555', ADMIN = 'a'.repeat(32), SUPPOR
 const memoryStore = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); },
   list: async (p) => [...m.keys()].filter((k) => k.startsWith(p)).map((key) => ({ key })), delete: async (k) => { m.delete(k); } }; };
 
-async function fixture(t, { lang = 'en', on = true, playSite, contact = 'dev@example.test', supportAnswers = false, supportAi = false } = {}) {
+async function fixture(t, { lang = 'en', on = true, playSite, contact = 'dev@example.test', supportAnswers = false } = {}) {
   const clock = { t: Date.parse('2026-12-23T10:00:00Z') }, store = memoryStore(), mails = [], logs = [], say = (l) => logs.push(l), mode = { fail: null, wait: null };
   const stats = createStats({ store, now: () => clock.t, log: say });
   const mail = { on, send: async (m) => { await mode.wait; if (mode.fail) { m.onFail(mode.fail, { maybe: Boolean(mode.maybe) }); return false; } mails.push(m); return true; } };
   let address = 'player@example.com';
   const cloud = { userOf: (r) => ({ admin: { sub: '1', email: 'boss@example.com' }, player: { sub: '42', email: 'player@example.com' } })[r.headers.cookie] ?? null,
     hasAccount: async (sub) => { if (mode.unread) throw new Error('the store has a bad moment'); return sub === '42' && Boolean(address); },
-    adminIdentity: async (sub) => (sub === '42' && address ? { sub, email: address } : null), directReady: Promise.resolve(false), planOf: async () => null };
+    adminIdentity: async (sub) => ((sub === '42' || sub === mode.also) && address ? { sub, email: address } : null), directReady: Promise.resolve(false), planOf: async () => null };
   cloud.liveUserOf = async (r) => cloud.userOf(r);
-  const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, ...(playSite ? { playSite } : {}), contact, supportAnswers, supportAi, log: say });
+  const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, ...(playSite ? { playSite } : {}), contact, supportAnswers, log: say });
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-answermail-'));
   mkdirSync(join(tmp, 'game')); writeFileSync(join(tmp, 'manifest.tsv'), '');
   const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), stats, cloud, answerMail,
@@ -212,7 +212,7 @@ test('support: answers a report and has it emailed, once; the reply and the log 
   assert.ok(!f.logs.some((l) => /@example\.com|six seasons|Which save|g:42/.test(l)), f.logs.join('\n'));
   assert.ok(f.logs.some((l) => /^support: an answer to report/.test(l)) && f.logs.some((l) => /^support: the answer to report .* sent by email/.test(l)));
   // Not the developer's words: the email and Help say whose they are.
-  for (const w of [f.mails[0].text, f.mails[0].html]) assert.ok(w.includes('Answer from CM 01/02 Web') && !/The developer answers|AI assistant/.test(w));
+  for (const w of [f.mails[0].text, f.mails[0].html]) assert.ok(w.includes('Answer from the CM 01/02 Web team') && !/The developer/.test(w));
   assert.deepEqual((await f.stats.answersOf(['g:42'])).map(({ site, by }) => [site, by]), [[true, undefined]]);
   await f.answer({ key, text: 'Which save was it, please?', email: true });
   assert.ok(f.mails[1].text.includes('The developer answers:') && !f.mails[1].text.includes('Answer from'), 'edited by the owner: the owner\'s');
@@ -289,15 +289,33 @@ test('support: signed out, stopped by the player, failed; a refused email can be
   assert.equal((await say((await f.report()).key)).mail, 'failed', 'the address could not be read');
 });
 
-test('support: 20 emails a day in all, then the answer is saved without one, until the next day', async (t) => {
-  const f = await fixture(t, { supportAnswers: 'email' }), keys = [];
-  const S = { sub: '42', email: 'player@example.com' };
-  for (let n = 0; n < 22; n++) { if (n === 15) f.clock.t += DAY; keys.push((await f.stats.send({ anon: A, note: `n${n}`, log: [] }, S)).key); }
-  const got = [];
-  for (const key of keys) { f.clock.t += 1000; got.push((await f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT)).mail); }
-  assert.deepEqual(got, [...Array(20).fill('sent'), 'limit', 'limit']); assert.equal(f.mails.length, 20);
+test('support: 20 emails a day in all, and 20 answers written or changed; the next day again', async (t) => {
+  const f = await fixture(t, { supportAnswers: 'email' }), keys = [], S = (n) => ({ sub: `9${n % 3}`, email: 'player@example.com' });
+  for (let n = 0; n < 24; n++) keys.push((await f.stats.send({ anon: A, note: `n${n}`, log: [] }, S(n))).key);
+  const put = async (key, body) => { f.clock.t += 1000; const r = await f.answer({ key, ...body }, BY_SUPPORT); return r.mail ?? (r.saved ? 'saved' : r.status); };
+  const run = async (list, body) => { const out = []; for (const k of list) out.push(await put(k, body)); return out; };
+  assert.deepEqual(await run(keys.slice(0, 19), { text: 'Yes' }), Array(19).fill('saved'));
+  assert.equal(await put(keys[0], { text: 'Yes' }), 'saved', 'the same text again is no new one');
+  assert.equal(await put(keys[0], { text: 'Yes, now' }), 'saved', 'a change is');
+  assert.equal(await put(keys[1], { text: 'Yes, now' }), 429); assert.equal(await put(keys[19], { text: 'Yes' }), 429);
+  assert.equal((await f.stats.errorsList()).find((r) => r.key === keys[19]).answer, undefined);
   f.clock.t += DAY;
-  assert.equal((await f.answer({ key: keys[20], text: 'Yes', email: true }, BY_SUPPORT)).mail, 'sent');
+  const mails = await run([...keys.slice(1, 19), ...keys.slice(19, 24)], { text: 'Yes', email: true });
+  assert.deepEqual([mails.filter((x) => x === 'failed').length, mails.length], [23, 23], 'these accounts are gone: nothing is counted');
+});
+
+test('support: 20 emails a day in all, then the answer is saved without one', async (t) => {
+  const f = await fixture(t, { supportAnswers: 'email' }), keys = [];
+  for (let n = 0; n < 22; n++) { if (n === 15) f.clock.t += DAY; keys.push((await f.stats.send({ anon: A, note: `n${n}`, log: [] }, { sub: n === 1 ? '43' : '42', email: 'player@example.com' })).key); }
+  f.mode.also = '43';                                   // of another player: a player keeps 20 answers
+  const put = async (key, body) => { f.clock.t += 1000; return f.answer({ key, text: 'Yes', ...body }, BY_SUPPORT); };
+  for (const key of keys.slice(0, 11)) await put(key, {});
+  f.clock.t += DAY;
+  const got = []; for (const key of [...keys.slice(2, 22)]) got.push((await put(key, { email: true })).mail);
+  assert.deepEqual(got, Array(20).fill('sent')); assert.equal(f.mails.length, 20);
+  assert.deepEqual(await put(keys[1], { email: true }), { status: 200, key: keys[1], saved: true, mail: 'limit' });
+  f.clock.t += DAY;
+  assert.equal((await put(keys[1], { email: true })).mail, 'sent');
 });
 
 test('support: what cannot be written down is not sent', async (t) => {
@@ -327,15 +345,61 @@ test('support: answers in Help only (CM_SUPPORT_ANSWERS=1): an email asked for i
   }
 });
 
-test('support: the line about the AI assistant, only with its setting, in the email and for Help, and never on the owner\'s answers', async (t) => {
-  const mine = async (f) => (await (await fetch(`${f.base}/api/report/answers`, { headers: { cookie: 'player', 'x-cm': '1' } })).json()).answers;
-  const f = await fixture(t, { supportAnswers: 'email', supportAi: true }), { key } = await f.report(), { key: own } = await f.report();
-  await f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT); f.clock.t += 1000;
-  await f.answer({ key: own, text: 'Mine', email: true });
-  for (const w of [f.mails[0].text, f.mails[0].html]) assert.ok(w.includes('This answer was written with an AI assistant.'));
-  assert.ok(!/AI assistant/.test(f.mails[1].text + f.mails[1].html));
-  assert.deepEqual((await mine(f)).map((a) => [a.text, a.site, a.ai]), [['Mine', undefined, undefined], ['Yes', true, true]]);
-  const off = await fixture(t, { supportAnswers: 'email' }), r = await off.report();
-  await off.answer({ key: r.key, text: 'Yes', email: true }, BY_SUPPORT);
-  assert.deepEqual((await mine(off)).map((a) => [a.site, a.ai]), [[true, undefined]]);
+test('support: no way out of the site in the text, for Help and email alike (review C368)', async (t) => {
+  const f = await fixture(t, { supportAnswers: 'email' }), { key } = await f.report();
+  const bad = { link: ['See https://evil.example/x', 'http://cm0102.app/', 'https://cm0102.app.evil.example/', 'https://cm0102.app@evil.example/', 'https://evil.example/https://cm0102.app/', 'https://cm0102.app:8443/', 'https://cm0102.app\\@evil.example', 'ftp://cm0102.app/x', 'HTTPS://EVIL.EXAMPLE', '//evil.example/a', 'https://preview.cm0102.app/'],
+    'web address': ['go to evil.example', 'www.evil.example', 'evil.com/login', 'evil。com', 'ｅｖｉｌ．ｃｏｍ', 'пример.рф', 'evil.xn--p1ai', 'evil.com.sav', 'cm0102.app', '10.20.30.40', 'my.zip'],
+    email: ['write to a@evil.example', 'a@b', 'support@cm0102.app.evil.example', 'xsupport@cm0102.app', 'mailto:support'], 'phone number': ['call +44 20 7946 0958', '020 7946 0958', '(555) 123-4567', 'tel:12345'],
+    invisible: ['evil\u200b.com', 'a\u202eb'], characters: ['x'.repeat(1001)] };
+  for (const [rule, list] of Object.entries(bad)) for (const text of list) for (const email of [false, true]) {
+    const r = await f.answer({ key, text, email }, BY_SUPPORT);
+    assert.equal(r.status, 400, text); assert.match(r.error, new RegExp(rule), `${text}: ${r.error}`);
+  }
+  assert.equal((await f.stats.errorsList())[0].answer, undefined); assert.equal(f.mails.length, 0);
+  const good = 'It is fixed in version 0.8.1 of 25 December 2026 (2026-12-25 17:40, 25/12/2026).\nOpen "Leeds 2004.sav" again: https://cm0102.app/?help=answers. It costs 1,000,000, e.g. a player... 2004/05 too!\nWrite to support@cm0102.app, or see https://cm0102.app.';
+  assert.deepEqual(await f.answer({ key, text: good, email: true }, BY_SUPPORT), { status: 200, key, saved: true, mail: 'sent' });
+  assert.ok(f.mails[0].text.includes(good));
+  // The admin's own are as before.
+  assert.equal((await f.answer({ key, text: 'See https://example.org' })).status, 200);
+});
+
+test('support: an answer that an admin took back never comes again, whoever wrote it (review C369)', async (t) => {
+  const f = await fixture(t, { supportAnswers: 'email' }), { key } = await f.report();
+  await f.answer({ key, text: 'Mine' }); await f.answer({ key, text: '' });
+  assert.equal((await f.answer({ key, text: 'Again', email: true }, BY_SUPPORT)).status, 409); assert.equal(f.mails.length, 0);
+  // At the same moment: whichever comes first, it is not there in the end.
+  for (const [first, start] of [['By support', BY_SUPPORT], ['By the admin', undefined]]) for (let n = 0; n < 40; n++) {
+    const { key: k } = await f.report(); f.clock.t += DAY;            // a day each: the day's limit is another test's
+    const { get, put } = f.store, slow = (fn, d) => async (...a) => { for (let i = 0; i < d(); i++) await null; return fn(...a); };
+    await f.answer({ key: k, text: first }, start);
+    let x = n * 7 + 1; const d = () => (x = (x * 31 + 7) % 97) % 9;
+    f.store.get = slow(get, d); f.store.put = slow(put, d);
+    const [, r] = await Promise.all([f.answer({ key: k, text: '' }), f.answer({ key: k, text: 'Changed' }, BY_SUPPORT)]);
+    f.store.get = get; f.store.put = put;
+    assert.equal((await f.stats.answers(true))[k], undefined, `${first} ${n}: ${JSON.stringify(r)}`);
+    assert.equal((await f.answer({ key: k, text: 'Once more' }, BY_SUPPORT)).status, 409);
+    f.clock.t -= DAY / 2;
+  }
+});
+
+test('support: after an admin emailed the token\'s answer, no second email of that report (review C370)', async (t) => {
+  const f = await fixture(t, { supportAnswers: 'email' }), { key } = await f.report();
+  await f.answer({ key, text: 'Yes' }, BY_SUPPORT);
+  f.clock.t += 1000; assert.ok((await f.answer({ key, text: 'Yes', email: true })).mail.at);
+  f.clock.t += 1000; assert.equal((await f.answer({ key, text: 'Yes, now', email: true }, BY_SUPPORT)).mail, 'already');
+  assert.equal(f.mails.length, 1);
+});
+
+test('support: a text of control characters alone is no text (review C371)', async (t) => {
+  const f = await fixture(t, { supportAnswers: 'email' }), { key } = await f.report();
+  assert.equal((await f.answer({ key, text: '\u0001', email: true }, BY_SUPPORT)).status, 400);
+  await f.answer({ key, text: 'Yes' }, BY_SUPPORT);
+  assert.equal((await f.answer({ key, text: '\u0001\u007f' }, BY_SUPPORT)).status, 400);
+  assert.equal((await f.stats.errorsList())[0].answer.text, 'Yes');
+});
+
+test('the mailer: a 5xx may have gone; the address is out of the log also in another case or cut in half', async () => {
+  const logs = [], how = [], mail = createMailer({ apiKey: 're_x', log: (l) => logs.push(l), fetch: async () => ({ ok: false, status: 502, text: async () => `${'x'.repeat(190)}Player@Example.com refused` }) });
+  await mail.send({ to: 'player@example.com', subject: 's', text: 't', as: 'the player', onFail: (w, x) => how.push(x?.maybe) });
+  assert.deepEqual(how, [true]); assert.ok(!/player@|example/i.test(logs.join()), logs.join());
 });

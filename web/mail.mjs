@@ -1,6 +1,6 @@
 // Emails from the site (the draw's: draw.mjs), by Resend's API (RESEND_API_KEY; the domain verified at resend.com).
 // Without a key nothing is sent, and the log says what would have gone.
-export const ANSWER_FROM = 'CM 01/02 Web <support@cm0102.app>';   // the answers to reports (CM_ANSWER_FROM): people reply to these
+export const ANSWER_FROM = 'CM 01/02 Web team <support@cm0102.app>';   // the answers to reports (CM_ANSWER_FROM): people reply to these
 export function createMailer({ apiKey = null, from = 'CM 01/02 Web <draw@cm0102.app>', fetch: doFetch = globalThis.fetch, log = () => {} } = {}) {
   return {
     on: Boolean(apiKey),
@@ -15,9 +15,11 @@ export function createMailer({ apiKey = null, from = 'CM 01/02 Web <draw@cm0102.
           headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
           body: JSON.stringify({ from: sender, to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(headers ? { headers } : {}) }) });
         if (!r.ok) {
-          const said = (await r.text().catch(() => '')).slice(0, 200);
-          log(`mail: "${subject}" to ${as} refused: ${r.status} ${as === to ? said : said.replaceAll(to, 'the address')}`);
-          onFail(r.status === 429 ? 'the mail service takes no more for now (429)' : `the mail service refused it (${r.status})`);
+          // The address goes before the cut, which could leave half of it, and in any case of its letters.
+          let said = await r.text().catch(() => '');
+          if (as !== to) said = said.replace(new RegExp(to.replace(/[^\w@]/g, '\\$&'), 'gi'), 'the address');
+          log(`mail: "${subject}" to ${as} refused: ${r.status} ${said.slice(0, 200)}`);
+          onFail(r.status === 429 ? 'the mail service takes no more for now (429)' : `the mail service refused it (${r.status})`, { maybe: r.status >= 500 });
           return false;
         }
         log(`mail: "${subject}" sent to ${as}`);

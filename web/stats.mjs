@@ -49,8 +49,10 @@ export const SUPPORT = 'support';                  // who wrote an answer, of th
 const NO_MAIL = 'reports/nomail.json';            // the accounts that stopped emails with answers (mailStop)
 const SUPPORT_ANSWERS = 'reports/support-answers.json';   // the reports answered with the support token, and the emails (supportClaim)
 export const SUPPORT_MAILS_A_DAY = 20;            // emails with answers of the support token, all players together
+export const SUPPORT_SAVES_A_DAY = 20;            // answers it writes or changes
 const SUPPORT_DAYS = 30;                          // it answers reports this young
 const MAIL_CLAIM_MS = 60000;                      // an answer's email on its way: no second one meanwhile
+export const cleanAnswer = (text) => String(text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
 export const MAX_ANSWER = 2000;                   // characters of an answer
 const ANSWERS_A_PLAYER = 20;                      // answers kept for one id, the newest
 export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
@@ -1104,9 +1106,10 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   }
   // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again; the same one stays as it is.
   // emailed: when an email with it went last (answermail.mjs). own: only where there is no answer, or one by the same (the support
-  // token's, which never writes over the admin's).
-  async function setAnswer(key, textIn, by, { own = false } = {}) {
-    const t = String(textIn ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
+  // token's, which never writes over the admin's); must: only over one that is there still. An admin's taking away is noted first, so the
+  // support token never writes that one again (supportAnswer).
+  async function setAnswer(key, textIn, by, { own = false, must = false } = {}) {
+    const t = cleanAnswer(textIn);
     if (t.length > MAX_ANSWER) return { error: `an answer may have ${MAX_ANSWER} characters at most`, status: 400 };
     if (!REPORT_KEY.test(String(key)) || !store && !data.reports.some((r) => r.key === key)) return { error: 'no such report', status: 404 };
     let id = data.reports.find((r) => r.key === key)?.id;
@@ -1118,10 +1121,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (!/^g:[0-9A-Za-z_-]{1,64}$/.test(String(id)) && !(String(id).startsWith('a:') && ANON.test(String(id).slice(2)))) {
       return { error: 'this report has no player id: an answer cannot reach anyone', status: 400 };
     }
+    if (!t && !own && await supportEntry(key, ['ok'], (e) => { e.taken = true; return 'ok'; }) !== 'ok') return { error: 'the answers could not be read or changed meanwhile; try again', status: 503 };
     let entry = null, taken = false;
     const done = await answersFile.change((all) => {
       const had = (all[id] ?? []).find((a) => a.key === key);
-      taken = own && Boolean(had) && had.by !== by;
+      taken = own && (had ? had.by !== by : must);
       if (taken) return false;
       const list = (all[id] ?? []).filter((a) => a.key !== key);
       entry = !t ? null : had?.text === t ? had : { key, text: t, at: new Date(now()).toISOString(), seen: false, by: String(by ?? ''), ...(had?.emailed ? { emailed: had.emailed } : {}), ...(had?.mailing ? { mailing: had.mailing } : {}) };
@@ -1130,7 +1134,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       return true;
     });
     if (!done) return { error: 'the answers could not be read or changed meanwhile; try again', status: 503 };
-    if (taken) return { error: 'the owner answered this report: that answer stays', status: 409 };
+    if (taken) return { error: 'an admin answered this report or took the answer back meanwhile: that stays', status: 409 };
     return { key, answer: entry && { text: entry.text, at: entry.at, seen: entry.seen, ...(entry.emailed ? { emailed: entry.emailed } : {}) } };
   }
   // The email of an answer (answermail.mjs). mailClaim: the answer to send, marked as on its way, so two presses or two servers
@@ -1150,39 +1154,68 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (await changeAnswer(key, (a) => { delete a.mailing; if (sent) a.emailed = at; return true; }) === null && sent) log('stats: an answer went by email, but that was not written down');
     return at;
   };
-  // What the support token did (answermail.mjs bySupport): { [report's key]: { at, mailed? } }, no player. It outlives an answer that
-  // the owner takes back, so that one is not written or sent again. Two servers count together. As long as such a report can be answered.
+  // What the support token did (answermail.mjs bySupport), and what an admin took back: { [report's key]: { at, done?, saves?: { [day]: n },
+  // mailed?, taken? } }, no player. It outlives the answer, so that one taken back is not written again. Two servers count together. As
+  // long as such a report can be answered.
   const supportFile = sharedFile({ store, key: SUPPORT_ANSWERS, name: 'answers of the support token', log, now,
     prune: (all) => { const from = supportFrom(); for (const k of Object.keys(all)) if (all[k].at < from) delete all[k]; } });
   const supportFrom = () => new Date(now() - SUPPORT_DAYS * 86400000).toISOString();
   // The report it may answer, or { error, status }: one the player sent, or the page with an error box that stopped the game (loader.js
-  // fail()). Not a sudden stop: that is a guess of the next visit, and the player may have closed the tab. taken: answered by it before,
-  // and the answer is gone.
+  // fail()). Not a sudden stop: that is a guess of the next visit, and the player may have closed the tab.
   async function supportReport(key) {
     const r = typeof key === 'string' && REPORT_KEY.test(key) ? await reportFile(key).catch(() => null) : null;
     if (!r) return { error: 'no such report', status: 404 };
     if (!r.sent && r.where !== 'fail') return { error: 'only a report that the player sent, or an error that stopped the game', status: 403 };
     if (!(r.at >= supportFrom())) return { error: `only a report of the last ${SUPPORT_DAYS} days`, status: 403 };
-    try {
-      const [did, ans] = await Promise.all([supportFile.fresh(), answers(true)]);
-      if (Object.hasOwn(did, key) && !ans[key]) return { error: 'the owner took the answer back: it stays away', status: 409 };
-    } catch { return { error: 'the answers could not be read; try again', status: 503 }; }
     return { ok: true };
   }
-  const supportNote = (key) => supportFile.change((all) => (all[key] ? false : Boolean(all[key] = { at: new Date(now()).toISOString() })));
-  // Its email of a report, written down before it goes: 'ok', 'already' (one went, or may have gone), 'limit' (of the day) or
-  // 'failed' (not written, so not sent). supportRelease: the mail service refused it, so it may be tried again.
-  async function supportClaim(key) {
+  // One change of its entry of a report. fn(entry, all) says what came of it: a word of `write` is written down. 'failed': it was not.
+  async function supportEntry(key, write, fn) {
     let out = 'failed';
-    const at = new Date(now()).toISOString(), today = at.slice(0, 10);
+    const at = new Date(now()).toISOString();
     const done = await supportFile.change((all) => {
-      out = all[key]?.mailed ? 'already' : Object.values(all).filter((x) => x.mailed?.startsWith(today)).length >= SUPPORT_MAILS_A_DAY ? 'limit' : 'ok';
-      if (out === 'ok') all[key] = { at, ...all[key], mailed: at };
-      return out === 'ok';
+      const entry = { ...all[key], at };
+      out = fn(entry, all, at.slice(0, 10));
+      if (write.includes(out)) all[key] = entry;
+      return write.includes(out);
     }).catch(() => false);
     return done ? out : 'failed';
   }
-  const supportRelease = (key) => supportFile.change((all) => Boolean(all[key]?.mailed) && delete all[key].mailed).catch(() => false);
+  // The support token's answer to a report, saved: { answer } or { error, status }. Only where nobody answered, or over its own that no admin
+  // edited; never where an admin took one back, whoever wrote it. SUPPORT_SAVES_A_DAY new or changed ones a day, counted before they are saved.
+  async function supportAnswer(key, text) {
+    const taken = { error: 'an admin took the answer to this report back: it stays away', status: 409 }, unread = { error: 'the answers could not be read or changed; try again', status: 503 };
+    let had;
+    try { had = (await answers(true))[key]; } catch { return unread; }
+    if (had && had.by !== SUPPORT) return { error: 'the owner answered this report: that answer stays', status: 409 };
+    const same = had?.text === text;
+    const may = await supportEntry(key, same ? [] : ['ok'], (e, all, today) => {
+      if (e.taken || (e.done && !had)) return 'taken';            // gone: also one that a version of before this took back
+      if (same) return 'ok';
+      if (Object.values(all).reduce((n, x) => n + (x.saves?.[today] ?? 0), 0) >= SUPPORT_SAVES_A_DAY) return 'limit';
+      e.saves = { ...e.saves, [today]: (e.saves?.[today] ?? 0) + 1 };
+      return 'ok';
+    });
+    if (may === 'taken') return taken;
+    if (may === 'limit') return { error: `${SUPPORT_SAVES_A_DAY} answers a day at most: nothing was saved; try again tomorrow (UTC)`, status: 429 };
+    if (may !== 'ok') return unread;
+    const r = await setAnswer(key, text, SUPPORT, { own: true, must: Boolean(had) });
+    if (r.error) return r;
+    // Taken back meanwhile, where there was no answer of the token's to miss: what was just written goes again.
+    const noted = await supportEntry(key, ['ok'], (e) => (e.taken ? 'taken' : (e.done = true, 'ok')));
+    if (noted === 'ok') return r;
+    await setAnswer(key, '', SUPPORT, { own: true });
+    return noted === 'taken' ? taken : unread;
+  }
+  // Its email of a report, written down before it goes: 'ok', 'already' (one went, or may have gone), 'limit' (of the day) or
+  // 'failed' (not written, so not sent). supportRelease: the mail service refused it, so it may be tried again.
+  const supportClaim = (key) => supportEntry(key, ['ok'], (e, all, today) => {
+    if (e.mailed) return 'already';
+    if (Object.values(all).filter((x) => x.mailed?.startsWith(today)).length >= SUPPORT_MAILS_A_DAY) return 'limit';
+    e.mailed = e.at;
+    return 'ok';
+  });
+  const supportRelease = (key) => supportEntry(key, ['ok'], (e) => { delete e.mailed; return 'ok'; });
   const noMailFile = sharedFile({ store, key: NO_MAIL, name: 'who stopped emails with answers', log, now });
   // Read fresh before each email: a stop counts at once. Not read: as stopped, for no email goes on a guess.
   const mailStopped = async (sub) => { try { return Object.hasOwn(await noMailFile.fresh(), `g:${sub}`); } catch { return true; } };
@@ -1389,7 +1422,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportNote, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportAnswer, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 
