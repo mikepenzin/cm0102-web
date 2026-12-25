@@ -7,7 +7,8 @@ import { SaveFile, tablesOf } from '../savedit.js';
 import { dateAgainst, careerAgainst, monthAgainst, AWARD_SLOTS, CUPS, NATIONS, RULE_BODIES, addLeagues, freshAwards, nationsOf, nationsToAdd, openMonth, pastWinners, readAwards, readBodies, selection } from '../addleagues.js';
 import { TAIL, text, NATION, historyRow, rows, career, pack } from './addleagues-career.mjs';
 import { LEFT_OUT, addTo, careerIn } from '../leaguesadd.js';
-import { createLeagues, fits, newName } from '../leaguespart.js';
+import { createLeagues, fits, newName, phoneTest, takeWork } from '../leaguespart.js';
+import { askAlone, takeEditorAlone } from '../bigset.js';
 
 const add = (c, names) => {
   const file = new SaveFile(c.bytes), result = addLeagues(file, names, c.database);
@@ -401,6 +402,66 @@ test('Chrome and Edge on a computer', () => {
   assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'));
   assert.ok(!on('Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'));
   assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143 Chrome/143 Safari/605', 5), 'an iPad that calls itself a Mac');
+});
+
+const storage = (kept = {}) => ({ kept, getItem: (k) => kept[k] ?? null, setItem(k, v) { kept[k] = String(v); }, removeItem(k) { delete kept[k]; } });
+
+test('a phone: only with the test switch, which is an address of the preview', () => {
+  const at = (search, channel, s = storage()) => phoneTest({ search, channel, storage: s });
+  assert.ok(!at('', 'preview'));
+  assert.ok(!at('?leagues=phone', null), 'never on the main site');
+  const kept = storage();
+  assert.ok(at('?leagues=phone', 'preview', kept));
+  assert.ok(at('', 'preview', kept), 'it stays on in this browser');
+  assert.ok(!at('', null, kept));
+  assert.ok(!at('?leagues=off', 'preview', kept));
+  assert.ok(!at('', 'preview', kept));
+  const iphone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1', maxTouchPoints: 5 };
+  assert.ok(!fits(iphone));
+  assert.ok(fits(iphone, 'iPhone'));
+});
+
+test('the page loads again with this window only, once', () => {
+  const s = storage();
+  assert.ok(askAlone(s, { leagues: true }, 1000));
+  assert.deepEqual(takeEditorAlone(s, 2000), { leagues: true });
+  assert.equal(takeEditorAlone(s, 2000), null);
+  assert.ok(askAlone(s, { set: 'Big' }, 1000));
+  assert.deepEqual(takeEditorAlone(s, 2000), { set: 'Big' });
+});
+
+test('a phone that closed the page in the middle: the next load knows what was being made, once', async () => {
+  const s = storage(), hung = new Promise(() => {}), stop = new AbortController();
+  const part = (addTo) => createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({}), store: async (name) => ({ name, why: null }), playing: () => false, show() {}, close() {}, download() {}, said: () => '',
+    log() {}, load: async () => ({ DATABASE_PARTS: [], addTo }), phone: { alone: true, storage: s, now: () => 5000, awake: () => () => {} } });
+  void part(() => hung).add('A.sav', ['Holland'], { onStep() {}, stop: stop.signal });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(takeWork(s, 6000), { save: 'A.sav', countries: ['Holland'] });
+  assert.equal(takeWork(s, 6000), null);
+  await part(async () => ({ bytes: 'n', made: { clubs: 1, people: 1 }, added: {} })).add('A.sav', ['Holland'], { onStep() {}, stop: stop.signal });
+  assert.equal(takeWork(s, 6000), null, 'done: nothing was interrupted');
+  await assert.rejects(part(async () => { throw new Error('x'); }).add('A.sav', ['Holland'], { onStep() {}, stop: stop.signal }));
+  assert.equal(takeWork(s, 6000), null, 'it said itself why it stopped');
+  s.setItem('cm0102-leagues-work', JSON.stringify({ save: 'A.sav', countries: ['Holland'], at: 0 }));
+  assert.equal(takeWork(s, 31 * 60000), null, 'long ago: the game starts as usual');
+});
+
+test('the mark of the visit leaves the last step once the work has ended, however it ended (C521)', async () => {
+  for (const end of ['done', 'failed', 'stopped']) {
+    const steps = [], stop = new AbortController(), part = createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({}), store: async (name) => ({ name, why: null }), playing: () => false, show() {}, close() {}, download() {}, said: () => '',
+      log() {}, load: async () => ({ DATABASE_PARTS: [], addTo: async ({ onStep }) => { onStep('check'); if (end === 'stopped') stop.abort(); if (end === 'failed') throw new Error('x'); return { bytes: 'n', made: {}, added: {} }; } }),
+      phone: { alone: true, storage: storage(), awake: () => () => {}, step: (x) => steps.push(x) } });
+    await part.add('A.sav', ['Holland'], { onStep() {}, stop: stop.signal }).catch(() => {});
+    assert.deepEqual(steps, ['check', null], end);
+  }
+});
+
+test('on a phone the screen stays on while it works, and is let go after', async () => {
+  const held = [], part = createLeagues({ saves: () => ['A.sav'], read: async () => 'blob', data: async (n) => n, engine: async () => ({}), store: async (name) => ({ name, why: null }), playing: () => false, show() {}, close() {}, download() {}, said: () => '',
+    log() {}, load: async () => ({ DATABASE_PARTS: [], addTo: async () => { held.push('works'); return { bytes: 'n', made: {}, added: {} }; } }), phone: { alone: true, storage: storage(), awake: () => { held.push('on'); return () => held.push('off'); } } });
+  await part.add('A.sav', ['Holland'], { onStep() {}, stop: new AbortController().signal });
+  assert.deepEqual(held, ['on', 'works', 'off']);
+  assert.deepEqual([part.phone.alone, part.phone.most], [true, 2]);
 });
 
 test('the page stores the new save beside the old one, or says why it did not', async () => {
