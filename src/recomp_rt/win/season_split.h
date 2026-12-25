@@ -67,4 +67,8 @@ int season_split_meetings(uint32_t obj);
 /* At each create_schedule of a grown league for stage -1 (a new edition): the table order of the original again. */
 void season_split_new_edition(uint32_t obj);
 
+/* The match days after the split of a league in *day (year, day of the year from 0), whether it is made or not. Returns
+ * their count, 0 for a league with no split. */
+int season_split_days(uint32_t obj, int (*day)[2], int max);
+
 #endif

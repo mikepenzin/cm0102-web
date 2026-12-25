@@ -21,6 +21,7 @@
 #include "season.h"
 #include "season_change.h"
 #include "season_match_dates.h"
+#include "season_split.h"
 #include "season_uefa_days.h"
 
 #include <stdlib.h>
@@ -158,7 +159,7 @@ static int holds_rounds(const SeasonDate *t, int m, const SeasonDate *class, int
  * table that the matches were drawn from. That table is in the object: a cup's rounds at +0xa3 (0x4c160d), a league's match
  * days at +0xba, and the same in a stage. It takes the place of the class's rows where it has each of their rounds
  * (holds_rounds). Else the class's rows stay: for a stage that is not made yet, a league whose table ends at its split, and a
- * competition of one match, which has no table there. Returns 0 when no stage changes: the original's list stays then. */
+ * competition of one match, which has no table there. A league with a split also gets the days after it. Returns 0 when no stage changes: the original's list stays then. */
 static int drawn_days(uint32_t comp, int now, int year, uint32_t list, int count, SeasonDates *d)
 {
     uint32_t stages = rd32(g_mem, comp + COMP_STAGES);
@@ -190,6 +191,11 @@ static int drawn_days(uint32_t comp, int now, int year, uint32_t list, int count
         d->n = was;
         for (int i = 0; i < n && d->n < SEASON_DATES_MAX; i++) d->row[d->n++] = class[i];
     }
+    /* A league that splits after its table: the days after the split follow the table's, which are all that the class gives. */
+    int day[64][2], more = d->n ? season_split_days(comp, day, 64) : 0, round = 0;
+    for (int i = 0; i < d->n; i++) round += d->row[i].stage == -1;
+    for (int i = 0; i < more && d->n < SEASON_DATES_MAX; i++, changed = 1)
+        d->row[d->n++] = (SeasonDate){-1, round + i, day[i][0], day[i][1], d->row[0].first, 0};
     free(class);
     return changed;
 }

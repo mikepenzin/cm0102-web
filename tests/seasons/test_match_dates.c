@@ -32,6 +32,13 @@ int season_changing_rules(void) { return 0; }
 int season_cup_forms_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_cup_groups_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_chain_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
+static int split_days;          /* a league with a split: two days after it */
+int season_split_days(uint32_t c, int (*day)[2], int max)
+{
+    (void)c, (void)max;
+    day[0][0] = day[1][0] = 2028, day[0][1] = 100, day[1][1] = 107;
+    return split_days;
+}
 int season_chain_stage_name(uint32_t c, int s) { (void)c, (void)s; return 0; }
 /* The plan: a final in stage 3, over two legs across the end of February of a leap year. */
 int season_cup_phases_dates(uint32_t c, int now, SeasonDates *d)
@@ -106,6 +113,9 @@ int main(void)
     if (run(0, -1) != LIST || freed) fails++, printf("FAIL the class says the same days: its list changed\n");
     wr16(g_mem, OWN + 3, 100), wr16(g_mem, CUP + 0x3c, 1);
     if (run(0, -1) != LIST || freed) fails++, printf("FAIL a table with fewer rounds: a round is gone\n");
+    split_days = 2;
+    want("a split", run(0, -1), "-1.0 200/2027 0:10, -1.1 230/2027 0:20, 0.0 250/2027 1152:0, 0.1 257/2027 1152:0, -1.2 100/2028 0:0, -1.3 107/2028 0:0");
+    split_days = 0;
     wr16(g_mem, CUP + 0x3c, 1);
     uint32_t t = run(2, 2);
     if (t != HEAP || freed != 1) fails++, printf("FAIL the list %x, the old one freed %d times\n", t, freed);
