@@ -139,10 +139,13 @@ export async function noteRoom() {
     room = e && e.quota > 0 ? { left: Math.max(0, e.quota - (e.usage ?? 0)), quota: e.quota } : null;
   } catch { room = null; }
 }
-// QuotaExceededError (by name) as a text a player can act on, else null.
+// QuotaExceededError (by name) as a text a player can act on, else null. The figures only where they agree with the refusal: Chrome
+// names 10 GB more than the site uses, however full the disk is, so a player read "no room left: 10240 MB of the 10566 MB
+// it gives the site" (23 December 2026). No file here is near ROOM_ENOUGH.
+const ROOM_ENOUGH = 2 ** 30;
 export function quotaText(e) {
   if (e?.name !== 'QuotaExceededError') return null;
-  return room
+  return room && room.left < ROOM_ENOUGH
     ? { key: 'The browser has no room left for this site: {left} of the {quota} it gives the site. Free some space on the disk, or leave a private window.', vars: { left: mb(room.left), quota: mb(room.quota) } }
     : { key: 'The browser has no room left for this site. Free some space on the disk, or leave a private window.' };
 }
