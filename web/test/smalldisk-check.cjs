@@ -223,12 +223,12 @@ function cloudKit() {
         await p.evaluate(async () => { window.v = await visit(); });
       };
       await start();
-      await p.evaluate(async () => {                              // the career as it was, here and in the cloud
+      await p.evaluate(async (free) => {                              // the career as it was, here and in the cloud
         v.FS.writeFile('/user/New.sav', version(3, 30)); v.FS.utime('/user/New.sav', THEN, THEN);
-        v.FS.writeFile('/user/Other.sav', version(6, 5));
+        v.FS.writeFile('/user/Other.sav', version(6, free === 20 ? 25 : 5));
         await v.vault.persist({ force: true });
         await cloudOf(v).run();
-      });
+      }, free);
       // From one visit to the next: the notes of the sync and the cloud come along, the saves are in the browser's storage.
       const again = async () => {
         await p.evaluate(() => keepNotes(v));
@@ -240,18 +240,19 @@ function cloudKit() {
         await p.evaluate(async ({ files }) => { const notes = await keptNotes(); if (notes) v.FS.writeFile('/user/.cloud-sync.json', notes); for (const [n, o] of files) cloud.set(n, { ...o, bytes: version(o.version, SIZES[o.version]) }); }, had);
       };
       fillUp(disk, free);
-      const r = await p.evaluate(async (free) => {                // and played on
+      const r = await p.evaluate(async () => {                    // and played on
         const sync = cloudOf(v);
         v.FS.unlink('/user/New.sav');                            // as the game writes: a new file under the name
         v.FS.writeFile('/user/New.sav', version(4, 60)); v.FS.utime('/user/New.sav', THEN + 9000, THEN + 9000);
-        // A second one: with 0 bytes left its write closes the storage. Not with 20 MB: Chromium then at times empties the whole
-        // storage of the site, and a save that is only there is gone, whatever the page does.
-        if (!free) { v.FS.writeFile('/user/Small.sav', version(5, 1)); v.FS.utime('/user/Small.sav', THEN + 9000, THEN + 9000); }
+        // A second one: with 0 bytes left its write closes the storage. With 20 MB it is stored, and then Chromium deletes the
+        // whole storage of the site, as the 60 MB find no room: by then it is in the cloud.
+        v.FS.writeFile('/user/Small.sav', version(5, 1)); v.FS.utime('/user/Small.sav', THEN + 9000, THEN + 9000);
         const jobs = await sync.run();
         window.syncNow = sync;
-        return { failed: jobs ? [...jobs.failed] : 'the whole sync', whole: await cloudHas(4), stored: v.vault.stores('/user/New.sav'), lines: v.lines };
-      }, free);
+        return { failed: jobs ? [...jobs.failed] : 'the whole sync', whole: await cloudHas(4), stored: v.vault.stores('/user/New.sav'), small: cloud.get('Small.sav')?.version === 5, lines: v.lines };
+      });
       check(`${free} MB free, a save of 60 MB played on: the browser does not keep it, the cloud gets it whole`, r.whole && !r.stored && r.failed.length === 0, `${r.whole ? 'whole' : 'NOT WHOLE'}, ${r.stored ? 'KEPT IN THE BROWSER' : 'not kept'}, failed: ${r.failed}${r.whole && !r.stored && !r.failed.length ? '' : `\n     ${r.lines.join('\n     ')}`}`);
+      check(`${free} MB free: the small save made with it is in the cloud too`, r.small, r.small ? 'there' : 'NOT THERE');
       // A little room comes back: the notes of the sync are stored, the save still is not. The tab closes; the next start.
       if (free < 8) truncateSync(join(disk, 'fill'), statSync(join(disk, 'fill')).size - (8 - free) * MB);
       await p.evaluate(() => syncNow.run());
