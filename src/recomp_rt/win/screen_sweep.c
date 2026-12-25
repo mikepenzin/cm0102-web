@@ -243,9 +243,16 @@ static long day_number(int y, int d) { return y * 365L + (y - 1) / 4 + d; }
 /* The stages (fixture +0x42) of the competition of record rec with a match on day now or after it, and in *far how many of them
  * have no match day near a date of the tab's list (count entries of 0x14 bytes: s16 day +0xc, s16 year +0xe). One match alone
  * can be far from every date (moved for a clash or the weather), a stage cannot: its other matches, back to 60 days before now,
- * count. A stage with one match in all that time says nothing. */
-static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *far)
+ * count. A stage with one match in all that time says nothing. In *past the days
+ * from the last date of the tab to the last match to come (0: none after it). */
+static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *far, long *past)
 {
+    long end = 0, last = 0;
+    for (int k = 0; readable(list) && k < count; k++) {
+        uint32_t e = list + 0x14u * (uint32_t)k;
+        long day = day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
+        if (day > end) end = day;
+    }
     char coming[256] = {0}, near[256] = {0};
     int matches[256] = {0};
     int types = (int8_t)g_mem[FIXTURE_TYPES], blocks = 0, stages = 0;
@@ -267,6 +274,7 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
                     uint32_t f = rd32(g_mem, node);
                     if (!readable(f) || rd32(g_mem, f + 0x14) != rec) continue;
                     coming[g_mem[f + 0x42]] |= at >= now;
+                    if (at >= now && at > last) last = at;
                     near[g_mem[f + 0x42]] |= on;
                     matches[g_mem[f + 0x42]]++;
                 }
@@ -274,8 +282,14 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
         }
         block = rd32(g_mem, block + NEXT_YEAR);
     } while (block != first && ++blocks < 8);
+    *past = end && last > end ? last - end : 0;
     *far = 0;
-    for (int s = 0; s < 256; s++) stages += coming[s], *far += coming[s] && !near[s] && matches[s] > 1;
+    for (int s = 0; s < 256; s++) {
+        stages += coming[s];
+        if (!coming[s] || near[s] || matches[s] < 2) continue;
+        fprintf(stderr, "recomp: screen sweep: %d matches of stage %d of %.51s are far from every date of the tab\n", matches[s], (int8_t)s, win_str(rec + 4));
+        ++*far;
+    }
     return stages;
 }
 
@@ -415,10 +429,11 @@ static void sweep_schedules(void)
         if (dates) two = press_date(last);
         if (rt_unwinding) return;
         long now = day_number((int16_t)rd16(g_mem, GAME_DAY + 2), (int16_t)rd16(g_mem, GAME_DAY));
-        int far = 0, stages = match_stages(rec, list, count, now, &far);
+        long past = 0;
+        int far = 0, stages = match_stages(rec, list, count, now, &far, &past);
         fprintf(stderr, "recomp: screen sweep: schedule %02d.%02d.%04d %s (%.51s): %s, drawn %u, list %s %d, %d on the screen, "
-                        "pressed %d %d, stages %d, far %d\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
-                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two, stages, far);
+                        "pressed %d %d, stages %d, far %d, past %ld\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
+                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two, stages, far, past);
         tabs++;
     }
     fprintf(stderr, "recomp: screen sweep: %d schedule tabs drawn on %02d.%02d.%04d\n", tabs, d, m, y);

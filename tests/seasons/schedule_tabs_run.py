@@ -16,6 +16,8 @@ the Schedule tab of every competition and presses the first and the last date on
     - every stage with matches to come has a match day within 3 days of a date on the tab (C468: a cup whose stages the season code
       plays had the dates of the format of 2001/02). A stage with one match says nothing (a moved match).
       KNOWN has the open faults
+    - the last match to come is at most PAST days after the last date of the tab (C468: a league that splits had the dates
+      of its first phase only)
     - every competition but Friendly has a list of match dates on every day from the start on, for the scout duty, which reads it without a test (0x7aec41, 0x7f7118)
     - ALWAYS, leagues with and without a split and cups, has dates in both passes (with --nations all)
     - some dates open the results and some the fixtures (0x497dd0); a date with no match of the competition opens nothing
@@ -38,8 +40,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "smoke"))
 import rules_report_check as rrc  # noqa: E402
 
 TAB = re.compile(r"recomp: screen sweep: schedule (\S+) (\S+) \((.*)\): (not scheduled|dates), drawn (\d+), list (yes|no) (-?\d+), "
-                 r"(\d+) on the screen, pressed (\d+) (\d+), stages (\d+), far (\d+)$")
+                 r"(\d+) on the screen, pressed (\d+) (\d+), stages (\d+), far (\d+), past (\d+)$")
 NO_SCHEDULE = {"friendly"}
+PAST = 21          # days: a last match put back for a clash or the weather
 KNOWN = {"wc_african_cup": "F168", "wc_asia_league": "F168"}   # far dates of an open fault: printed, not failed
 ALWAYS = ("eng_prm", "ita_ser_a", "ger_first", "bra_nat_first", "bel_first", "sco_prm", "eng_cc_cup", "ita_cup", "european_cup")
 NO_LIST = re.compile(r"recomp: screen sweep: no list of match dates for a scout on (\S+): (\S+)$")
@@ -86,7 +89,7 @@ def judge(work, everything):
         if len(here) != int(count):
             bad.append(f"{day}: {len(here)} lines for {count} tabs")
         dated = set()
-        for _, file, name, text, drawn, there, n, shown, _, _, _, far in here:
+        for _, file, name, text, drawn, there, n, shown, _, _, _, far, past in here:
             if file in NO_SCHEDULE:
                 if text == "dates" or shown != "0":
                     bad.append(f"{day} {file} ({name}): {shown} dates of a competition that makes no schedule")
@@ -96,6 +99,8 @@ def judge(work, everything):
                 print(f"known {day} {file} ({name}): {far} stages far from every date of the tab, {KNOWN[file]}")
             elif far != "0":
                 bad.append(f"{day} {file} ({name}): {far} stages with matches to come have no match day near a date of the tab")
+            elif int(past) > PAST:
+                bad.append(f"{day} {file} ({name}): the last match to come is {past} days after the last date of the tab")
             elif text == "dates":
                 dated.add(file)
         bad += [f"{day} {file}: not among the tabs with dates" for file in ALWAYS if everything and file not in dated]
