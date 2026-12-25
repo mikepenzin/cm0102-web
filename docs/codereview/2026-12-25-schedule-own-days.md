@@ -1,5 +1,20 @@
 # The Schedule tab with the days on which a cup really plays (C468, C534; `claude/schedule-own-days`)
 
+## Head `38a6351f` (25 December 2026): READY. C540 Fixed, C539 Accepted
+
+**C539: Accepted.** It is F182 now, with a branch of its own.
+
+**C540: Fixed.** Read, and run where the author did not: a log line of mine writes the tab's list on every day of the game.
+
+| Start (England) | Days before the draw | Days after it, and the days of the made edition |
+|---|---|---|
+| 2005, rules on: 6 clubs in 2005 and 2006 | 11, 14, 18 and 18 December 2005; 10, 13, 17 and 17 December 2006 | the same |
+| 2005, rules off: 6 clubs in both | 11, 14, 18 and 18 December in both | the same |
+| 2020, rules on: 6 clubs in 2020, then 7 in 2021 | 4, 7, 11 and 11 February 2021; 3, 6, 9, 12 and 12 February 2022 | the same |
+
+The change of June gives the next edition's days at once (5 rounds for 2007, with 7 clubs). No day of the class's groups in any of
+them. What can a player no longer see or do: nothing but the wrong days.
+
 ## Head `bf12529b` (25 December 2026), against main `0c10a652`: READY. C468 and C534 Fixed; two small ones, both older than the branch: C539, C540
 
 **Read.** The list is made after the original's own and only given to the caller, which frees it. The planned stages come from the engine that plays them, the made ones from their own table. In a league with a split, the moved block of dates is a copy that is freed. The code that moves the dates is the same as before, now a function. No undeclared call.
