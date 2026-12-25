@@ -368,17 +368,35 @@ RT_WRAP(00682e10, league_pay_prize_money)
  * the South (CroA2a::set_up_rules 0x515e54..0x515e79). So after a load the Croatian leagues never started a new season
  * (release set sp2021: the HNL and the Prva NL held edition 2022 at the end of 2023/24). The South gets back the table
  * of no row that CroA2b::create_table 0x516dd0 made for it: SOUTH_ROWS empty rows, as its malloc at the new game. */
+static void empty_south_table(uint32_t table)
+{
+    for (uint32_t i = 0; i < SOUTH_ROWS * ROW_SIZE; i++) g_mem[table + i] = 0;
+}
+
 void season_sizes_cro_loaded(void)
 {
     uint32_t south = season_sizes_on() ? league_at(CRO_A2B) : 0;
     if (!south || !rt_cro_south_empty(south) || rd32(g_mem, south + COMP_TABLE)) return;
     uint32_t table = season_sizes_game_malloc(SOUTH_ROWS * ROW_SIZE);
     if (!table) return;
-    for (uint32_t i = 0; i < SOUTH_ROWS * ROW_SIZE; i++) g_mem[table + i] = 0;
+    empty_south_table(table);
     wr32(g_mem, south + COMP_TABLE, table);
     /* Always logged (once per load), so a test of a loaded game shows that the table came back. */
     fprintf(stderr, "recomp: league sizes: cro_a2b %d: no club, the load gives it back its table of no row\n",
             (int16_t)rd16(g_mem, south + COMP_YEAR));
+}
+
+/* A new game too (F173): CroA2b::create_table 0x516dd0 takes the table from malloc (0x516de8) and fills a row for each club
+ * (0x516e92), so the empty South's rows held what the memory held before. League::record_season_honours 0x684640 writes the
+ * clubs of rows 0 and 1 into the history all the same (+0 at 0x68465b, +0x3b at 0x684658): clubs that never played there. */
+void o_00516dd0(void);
+RT_WRAP(00516dd0, cro_a2b_create_table)
+{
+    uint32_t south = cpu.ecx;
+    o_00516dd0();
+    if (rt_unwinding || !rt_cro_south_empty(south)) return;
+    uint32_t table = rd32(g_mem, south + COMP_TABLE);
+    if (readable(table)) empty_south_table(table);
 }
 
 /* 1 for the First Division of a game whose Croatian leagues stalled before this fix: a season of one group, the

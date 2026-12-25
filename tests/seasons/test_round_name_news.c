@@ -1,7 +1,8 @@
 /* ctest round_name_news (C446): the group text of a news item, 0x4b4590, names the league phase as the competition's own
  * screens do. The name of a stage (0x4b4850) knows no competition, so 0x4b4590 sets the one of its argument 2.
  * And the draw flag +0x45 that the rounds tab 0x492980 and the schedule tab 0x4947a0 see (F162): the schedule tab of a league,
- * of a competition with groups and of a cup has its dates; Friendly, which makes no schedule and has no rounds, has neither. */
+ * of a competition with groups and of a cup has its dates; Friendly, which makes no schedule and has no rounds, has neither.
+ * And the callers that name the round of a fixture (F168). */
 #include "win.h"
 #include "../rt.h"
 
@@ -50,7 +51,6 @@ void o_0048cab0(void) {}
 void o_00491380(void) {}
 void o_00493ee0(void) {}
 void o_00495050(void) {}
-void o_004bfa30(void) {}
 void o_00586fa0(void) {}
 void o_007d8120(void) {}
 uint32_t rt_callback(uint32_t a, int n, const uint32_t *v) { (void)a, (void)n, (void)v; return 0; }
@@ -58,10 +58,36 @@ void season_arg_second_averages_draw(uint32_t c) { (void)c; }
 const char *season_arg_stage_name(uint32_t c, int code) { (void)c, (void)code; return NULL; }
 const char *season_bel_third_name(int code) { (void)code; return NULL; }
 const char *season_bra_third_name(int code) { (void)code; return NULL; }
-const char *season_change_file(uint32_t c) { (void)c; return ""; }
+static uint32_t named_for;              /* the competition that the name function knows */
+const char *season_change_file(uint32_t c) { named_for = c; return ""; }
+int season_round_name_code(const char *f, int code) { (void)f; return code == 110 ? 10 : code; }
+/* F168: the results screens, the latest scores, the menu of stages and the news of a cup tie ask for the name of round 110. */
+static int got;                         /* the code that reaches the original */
+void f_004b4850(void);
+static void ask(void)
+{
+    Cpu saved = cpu;
+    uint32_t a[4] = {TEXT, 100, 110, 0};
+    cpu.esp -= 0x40u;
+    for (int i = 0; i < 4; i++) wr32(g_mem, cpu.esp + 4u + 4u * (uint32_t)i, a[i]);
+    f_004b4850();
+    got = (int)rd32(g_mem, cpu.esp + 12u), cpu = saved;
+}
+void o_004bffc0(void) { ask(); }
+void o_004bfa30(void) { ask(); }
+void o_0049d380(void) { ask(); }
+void o_004b0b80(void) { ask(); }
+void f_004bffc0(void);
+void f_0049d380(void);
+void f_004b0b80(void);
 const char *season_cup_phases_name(int code) { (void)code; return NULL; }
 const char *season_mls_stage_name(uint32_t c, int code) { (void)c, (void)code; return NULL; }
-const char *season_round_name(const char *f, int code, int s, int set) { (void)f, (void)code, (void)s, (void)set; return NULL; }
+static int table_name;                  /* 1: the table has an English name for every round */
+const char *season_round_name(const char *f, int code, int s, int set)
+{
+    (void)f, (void)code, (void)s, (void)set;
+    return table_name ? "Round of 16" : NULL;
+}
 const char *season_sizes_period_name(int code, int a) { (void)code, (void)a; return NULL; }
 const char *season_swe_groups_name(int code) { (void)code; return NULL; }
 void season_table_view_before(uint32_t l) { (void)l; }
@@ -74,7 +100,9 @@ void o_00492980(void) { seen = rd32(g_mem, rd32(g_mem, cpu.esp + 4u) + 0x45u); }
 static uint32_t rows;
 void f_0048d500(void);
 /* The schedule tab asks for its list as at 0x4948d4; here the competition has none (NULL, and the count of 0x48d556). */
-void o_0048d500(void) { wr32(g_mem, rd32(g_mem, cpu.esp + 4u), 1000), cpu.eax = 0; }
+static int only_asks, set_ups;      /* F169: the class is asked for its schedule here, and must know that it is only asked */
+void season_sizes_listing(int on) { only_asks = on; }
+void o_0048d500(void) { set_ups += !only_asks, wr32(g_mem, rd32(g_mem, cpu.esp + 4u), 1000), cpu.eax = 0; }
 void season_cup_engine_listing(int now) { (void)now; }
 static void list(void)
 {
@@ -109,6 +137,50 @@ static void item(uint32_t record, const char *want)
     if (strcmp((char *)g_mem + TEXT, want)) fails++, printf("FAIL \"%s\", not \"%s\"\n", (char *)g_mem + TEXT, want);
 }
 
+static void round_of(const char *what, void (*call)(void), uint32_t ret, uint32_t want)
+{
+    named_for = 0, got = 0;
+    wr32(g_mem, cpu.esp, ret);
+    call();
+    if (named_for != want || got != (want ? 10 : 110))
+        fails++, printf("FAIL %s: named for %x, not %x, code %d\n", what, named_for, want, got);
+}
+
+static void rounds_of_fixtures(void)
+{
+    uint32_t fixture = RECORD + 0x400u, other = RECORD + 0x500u;
+    wr32(g_mem, fixture + 0x14u, RECORD), wr32(g_mem, other + 0x14u, RECORD + 0x100u);
+    cpu.esp = 0x8000u, cpu.esi = fixture, cpu.ebx = other;
+    round_of("the results of a competition", f_004bffc0, 0x490e93u, OBJECT);
+    round_of("the results of a day", f_004bffc0, 0x718609u, OBJECT);
+    round_of("the latest scores", f_004bffc0, 0x724815u, OTHER);
+    round_of("another call", f_004bffc0, 0x4a5d19u, 0);
+    wr32(g_mem, cpu.esp + 4u, OTHER);
+    round_of("the menu of stages", f_0049d380, 0, OTHER);
+    wr32(g_mem, cpu.esp + 8u, fixture);
+    round_of("the news of a cup tie", f_004b0b80, 0, OBJECT);
+}
+
+/* C533: the table's names are English. In a German game the calls that are new with F168 leave the original's name, which is
+ * German; the first round of a play-off still takes the number 10. The calls from before keep the table's name. */
+void f_004bfa30(void);
+static void in_german(int language, const char *want_new, const char *what)
+{
+    uint32_t fixture = RECORD + 0x400u;
+    wr32(g_mem, 0x9eb2dcu, (uint32_t)language), table_name = 1;
+    wr32(g_mem, fixture + 0x14u, RECORD);
+    cpu.esp = 0x8000u, cpu.esi = fixture;
+    wr32(g_mem, cpu.esp, 0x490e93u), g_mem[TEXT] = 0, f_004bffc0();
+    if (strcmp((char *)g_mem + TEXT, want_new)) fails++, printf("FAIL %s: results \"%s\", not \"%s\"\n", what, (char *)g_mem + TEXT, want_new);
+    wr32(g_mem, cpu.esp + 4u, OBJECT), g_mem[TEXT] = 0, f_0049d380();
+    if (strcmp((char *)g_mem + TEXT, want_new)) fails++, printf("FAIL %s: menu \"%s\"\n", what, (char *)g_mem + TEXT);
+    wr32(g_mem, cpu.esp + 8u, fixture), g_mem[TEXT] = 0, f_004b0b80();
+    if (strcmp((char *)g_mem + TEXT, want_new)) fails++, printf("FAIL %s: news \"%s\"\n", what, (char *)g_mem + TEXT);
+    wr32(g_mem, cpu.esp + 4u, RECORD), g_mem[TEXT] = 0, f_004bfa30();
+    if (strcmp((char *)g_mem + TEXT, "Round of 16")) fails++, printf("FAIL %s: label \"%s\"\n", what, (char *)g_mem + TEXT);
+    table_name = 0;
+}
+
 int main(void)
 {
     wr32(g_mem, 0xadadfcu, SLOTS), wr32(g_mem, 0xadadf8u, 2);
@@ -127,6 +199,12 @@ int main(void)
     if (rows != 0) fails++, printf("FAIL no list: the tab reads %u rows, not 0\n", rows);
     list();
     if (rows != 1000) fails++, printf("FAIL no list: the scout duty's count is %u, not the original's 1000\n", rows);
+    if (set_ups || only_asks) fails++, printf("FAIL the list of match dates sets the league up again (F169)\n");
+    rounds_of_fixtures();
+    wr32(g_mem, 0x9eb2dcu, 3), rounds_of_fixtures();
+    in_german(-1, "Round of 16", "no language");
+    in_german(1, "Round of 16", "English");
+    in_german(3, "Group A", "German");      /* the stand-in's text of the original */
     printf(fails ? "round_name_news: %d failed\n" : "round_name_news: ok\n", fails);
     return fails != 0;
 }
