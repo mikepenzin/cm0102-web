@@ -27,7 +27,7 @@ levels. "Everyone": from the first minute.
 | **Careers**: a diary of every career, kept also when its save is gone; notes, trophies, a picture to share | Saved games, a new tab | `career-diary` |
 | **Squad planner**: your squad by position, contracts, loans and gaps | Squad Hub of a save, the new tab Planner | `squad-planner` |
 | **Injuries and bans**: who can't play for you and for your next opponent | The same tab | `injuries-bans` |
-| **Add leagues**: more countries in a career you already have, as a new save beside the old one; Chrome and Edge on a computer | Squad Hub, its start | `add-leagues` |
+| **Add leagues**: more countries in a career you already have, as a new save beside the old one; Chrome, Edge and Firefox (from 115) on a computer | Squad Hub, its start | `add-leagues` |
 | **Progress**: who grew and who faded between two saves | Squad Hub of a save, a new tab | `squad-progress` |
 | **Install the game** as an app | Help; the tip on a phone | `install-app` |
 | **Your reports**: what you sent, and how each report stands | Help | `my-reports` |
