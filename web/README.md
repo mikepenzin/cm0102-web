@@ -403,6 +403,11 @@ copy to make in the browser: it goes too.
   database that does not open is no answer, not an empty one (C362). In the open page the vault's round sees that its records are
   gone (`onLost`): the card comes at once and says to save in the game now. A file still in memory is stored again; where that fails it is
   only in this tab, so it gets the card with the download (C363).
+- *What is not in the cloud yet* (25 December 2026). The deletion comes at once after a write that met the full disk, so also in the middle of a
+  sync. It is Chromium's own deletion of a site, not an error of the storage that the page answers: measured with 20 MB free on a disk of
+  900 MB, IndexedDB, OPFS and Cache API went together and localStorage stayed, in 10 of 10 runs of the whole Chromium without the promise and in
+  0 of 5 with it. A small save that waited behind a large one was then in neither place. So the sync sends before it gets anything, the small saves
+  first (`planSync`, `account.js`; `test/smalldisk-check.cjs`), and a save whose record is gone does not hold up the others (review C560). A save deleted before its sync begins is still lost.
 - *A full disk.* With no room at all Chromium does not open the storage, though the saves may well be there. The card and Saved games then
   say so, instead of an empty list, and the list stays as it is.
 
