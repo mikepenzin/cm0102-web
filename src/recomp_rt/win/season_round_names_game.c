@@ -19,6 +19,7 @@
 #include "season.h"
 #include "season_change.h"
 #include "season_cups.h"
+#include "season_match_dates.h"
 #include "season_mls.h"
 #include "season_round_names.h"
 #include "season_sizes.h"
@@ -225,19 +226,28 @@ static int no_schedule(uint32_t comp)
 }
 
 /* Comp::build_match_date_list, thiscall (int *count) ret 4: the list of the schedule tab and of the scout duty (0x7aec36,
- * 0x7f7111). The group stages of a cup in phases answer only here (season_cup_engine.c). For the tab a list that stays NULL has no
+ * 0x7f7111). A cup whose stages the season code plays gets their days (season_match_dates.c). For the tab a list that stays NULL has no
  * rows, not the 1000 of 0x48d556. (The scout duty reads the last row of the list whatever the count, so there the count stays.) */
 void o_0048d500(void);
 static int schedule_tab;
 RT_WRAP(0048d500, match_date_list)
 {
-    uint32_t count = rt_arg(0);
-    season_cup_engine_listing(1);
+    uint32_t comp = cpu.ecx, count = rt_arg(0);
     season_sizes_listing(1);
     o_0048d500();
+    if (!rt_unwinding) cpu.eax = season_match_dates(comp, cpu.eax, count);
     season_sizes_listing(0);
-    season_cup_engine_listing(0);
     if (schedule_tab && !rt_unwinding && !cpu.eax && readable(count)) wr32(g_mem, count, 0);
+}
+
+/* Comp::get_first_schedule_date, thiscall (Date *) ret 4: the staff of a club (0x5d03e1, 0x5d045f) and the board (0x697e20,
+ * 0x697ea4) ask the class for the schedule of stage -1 at 0x48f38a and take its first day: a question too (F169). */
+void o_0048f340(void);
+RT_WRAP(0048f340, first_schedule_date)
+{
+    season_sizes_listing(1);
+    o_0048f340();
+    season_sizes_listing(0);
 }
 
 /* comp_screens_draw_cup_rounds_tab, cdecl (comp, top, bottom) */

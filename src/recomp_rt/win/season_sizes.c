@@ -757,6 +757,7 @@ static void schedule(uint32_t self, int stage, uint32_t count_at)
  * question set the league up again as at the start of an edition: the meetings +0x3c went back to the row's, which
  * is the state before the split (season_split.c), so the next day made the matches after the split a second time. */
 void season_sizes_listing(int on) { listing = on; }
+int season_sizes_asked(void) { return listing; }
 
 void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
 {

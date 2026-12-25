@@ -778,6 +778,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
     target_include_directories(round_name_news_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME round_name_news COMMAND round_name_news_test)
+    # The match days of a cup whose stages the season code plays (C468).
+    add_executable(match_dates_test tests/seasons/test_match_dates.c src/recomp_rt/win/season_match_dates.c
+        src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c tests/recomp/heap_top_stub.c)
+    target_include_directories(match_dates_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME match_dates COMMAND match_dates_test)
     # The Polish play-off with a place still open, changing rules off (F152).
     add_executable(pol_playoff_test tests/seasons/test_pol_playoff.c src/recomp_rt/win/season_pol_playoff.c
         tests/recomp/heap_top_stub.c)
@@ -875,6 +880,12 @@ if(NOT WIN32)
         src/recomp_rt/win/season_intl_qual.c)
     target_include_directories(season_asia_partner_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_asia_partner COMMAND season_asia_partner_test)
+    # C534: asking the South American World Cup qualifying for its match dates keeps the day its fixtures are made.
+    add_executable(conmebol_asked_test tests/recomp/heap_top_stub.c tests/seasons/test_conmebol_asked.c
+        src/recomp_rt/win/season_intl_qual.c src/recomp_rt/win/season_conmebol_days.c
+        src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c)
+    target_include_directories(conmebol_asked_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME conmebol_asked COMMAND conmebol_asked_test)
     # A fixture of a stage past the stage count: the Eerste Divisie's play-off with six periods (F160).
     add_executable(season_stage_past_count_test tests/recomp/heap_top_stub.c
         tests/seasons/test_season_stage_past_count.c tests/seasons/season_load_stubs.c src/recomp_rt/win/season_load.c)

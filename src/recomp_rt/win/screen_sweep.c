@@ -33,7 +33,9 @@
  * RECOMP_SCREEN_SWEEP=schedules opens the Schedule tab (view 4) of every competition at the first human turn of October
  * and of February, in the middle of a season, and then ends the program. A line for each says what the tab shows: its
  * dates, and whether it has the text "The competition has not been scheduled yet." (0x99c2bc); the first and the last
- * date on the screen are pressed, and the view that each opened is named (tests/seasons/schedule_tabs_run.py, F162).
+ * date on the screen are pressed, and the view that each opened is named; "stages" counts the stages with a match to
+ * come, and "far" those of them with no match day near a date of the tab. From the first turn on, another line names each
+ * competition that has no list for the scout duty (tests/seasons/schedule_tabs_run.py, F162, C468).
  *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
@@ -229,6 +231,78 @@ static int press_date(int w)
     return rt_unwinding ? 0 : (int)slot_value(1);
 }
 
+#define GAME_DAY 0xae2c90u          /* s16 day of the year, s16 year */
+#define FIXTURES 0xae2a58u          /* the year blocks: checks_core.c */
+#define FIXTURE_TYPES 0xb64738u
+#define NEXT_YEAR 0x112cu
+#define BLOCK_YEAR 0x1130u
+#define NEAR 3                      /* days */
+
+static long day_number(int y, int d) { return y * 365L + (y - 1) / 4 + d; }
+
+/* The stages (fixture +0x42) of the competition of record rec with a match on day now or after it, and in *far how many of them
+ * have no match day near a date of the tab's list (count entries of 0x14 bytes: s16 day +0xc, s16 year +0xe). One match alone
+ * can be far from every date (moved for a clash or the weather), a stage cannot: its other matches, back to 60 days before now,
+ * count. A stage with one match in all that time says nothing, nor one with up to 4 matches that all
+ * are one or two whole weeks after a date: two semi-finals can both be moved out of a week of the European cups (the EFL Cup
+ * of 2025/26: drawn for 28 January and 18 February, played on 4 February and 4 March). In *past the days
+ * from the last date of the tab to the last match to come (0: none after it). */
+static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *far, long *past)
+{
+    long end = 0, last = 0;
+    for (int k = 0; readable(list) && k < count; k++) {
+        uint32_t e = list + 0x14u * (uint32_t)k;
+        long day = day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
+        if (day > end) end = day;
+    }
+    char coming[256] = {0}, near[256] = {0};
+    int matches[256] = {0}, late[256] = {0};
+    long on_day[256][6];                /* of the first matches of a stage, for the line below */
+    int types = (int8_t)g_mem[FIXTURE_TYPES], blocks = 0, stages = 0;
+    uint32_t first = rd32(g_mem, FIXTURES), block = first;
+    do {
+        if (!readable(block)) break;
+        int year = (int16_t)rd16(g_mem, block + BLOCK_YEAR);
+        for (int i = 0; i < 366 * 3; i++) {
+            long at = day_number(year, i / 3);
+            uint32_t lists = at < now - 60 || at > now + 300 ? 0 : rd32(g_mem, block + 4u * (uint32_t)i);
+            int on = 0, moved = 0;
+            for (int k = 0; readable(list) && readable(lists) && k < count && !on; k++) {
+                uint32_t e = list + 0x14u * (uint32_t)k;
+                long after = at - day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc));
+                on = labs(after) <= NEAR;
+                moved |= after == 7 || after == 14;
+            }
+            for (int t = 0; readable(lists) && t < types; t++) {
+                uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2) : 0;
+                for (int n = 0; readable(node) && n < 5000; node = rd32(g_mem, node + 6), n++) {
+                    uint32_t f = rd32(g_mem, node);
+                    if (!readable(f) || rd32(g_mem, f + 0x14) != rec) continue;
+                    coming[g_mem[f + 0x42]] |= at >= now;
+                    if (at >= now && at > last) last = at;
+                    near[g_mem[f + 0x42]] |= on;
+                    late[g_mem[f + 0x42]] += moved;
+                    if (matches[g_mem[f + 0x42]] < 6) on_day[g_mem[f + 0x42]][matches[g_mem[f + 0x42]]] = at - now;
+                    matches[g_mem[f + 0x42]]++;
+                }
+            }
+        }
+        block = rd32(g_mem, block + NEXT_YEAR);
+    } while (block != first && ++blocks < 8);
+    *past = end && last > end ? last - end : 0;
+    *far = 0;
+    for (int s = 0; s < 256; s++) {
+        stages += coming[s];
+        if (!coming[s] || near[s] || matches[s] < 2 || matches[s] <= 4 && late[s] == matches[s]) continue;
+        fprintf(stderr, "recomp: screen sweep: %d matches of stage %d of %.51s are far from every date of the tab, in days from today:", matches[s],
+                (int8_t)s, win_str(rec + 4));
+        for (int i = 0; i < matches[s] && i < 6; i++) fprintf(stderr, " %ld", on_day[s][i]);
+        fprintf(stderr, "\n");
+        ++*far;
+    }
+    return stages;
+}
+
 /* F169: asking a competition for its match dates (Comp::build_match_date_list 0x48d500: the Schedule tab 0x4948d4, the scout
  * duty 0x7aec36 and 0x7f7111) must change nothing in the game. On every human turn each competition is asked, and the game's
  * own data from before is compared with the data after: the globals, the clubs, and of each competition the object, its table
@@ -269,8 +343,12 @@ static int add_block(Part *part, int n, uint32_t at, const char *what, int comp)
     return rt_heap_live(at) ? add_part(part, n, at, rt_block_size(at), what, comp) : n;
 }
 
+/* The scout duty also reads the first and the last row of the list without a test (0x7aec41, 0x7f7118), so on every day a
+ * competition must have a list. One line for each that has none, on the first day of it. */
 static void ask_dates(const uint32_t *all, int n, int y, int m, int d)
 {
+    static uint32_t without[MAX_OBJECTS];
+    static int none;
     static Part part[8 * MAX_OBJECTS];
     int parts = add_part(part, 0, GLOBALS, GLOBALS_END - GLOBALS, "the globals", -1), asked = 0;
     parts = add_part(part, parts, rd32(g_mem, CLUBS), rd32(g_mem, CLUB_COUNT) * CLUB_SIZE, "the clubs", -1);
@@ -291,6 +369,11 @@ static void ask_dates(const uint32_t *all, int n, int y, int m, int d)
         if (rt_unwinding) return;
         cpu.esp = esp;
         asked++;
+        int known = list != 0 || none == MAX_OBJECTS;
+        for (int k = 0; k < none; k++) known |= without[k] == all[i];
+        if (known) continue;
+        without[none++] = all[i];
+        fprintf(stderr, "recomp: screen sweep: no list of match dates for a scout on %02d.%02d.%04d: %s\n", d, m, y, season_change_file(all[i]));
     }
     static int told;
     for (int i = 0; i < parts; i++) {
@@ -355,9 +438,12 @@ static void sweep_schedules(void)
         if (rt_unwinding) return;
         if (dates) two = press_date(last);
         if (rt_unwinding) return;
+        long now = day_number((int16_t)rd16(g_mem, GAME_DAY + 2), (int16_t)rd16(g_mem, GAME_DAY));
+        long past = 0;
+        int far = 0, stages = match_stages(rec, list, count, now, &far, &past);
         fprintf(stderr, "recomp: screen sweep: schedule %02d.%02d.%04d %s (%.51s): %s, drawn %u, list %s %d, %d on the screen, "
-                        "pressed %d %d\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
-                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two);
+                        "pressed %d %d, stages %d, far %d, past %ld\n", d, m, y, season_change_file(all[i]), win_str(rec + 4),
+                not_scheduled ? "not scheduled" : "dates", rd32(g_mem, all[i] + 0x45), list ? "yes" : "no", count, dates, one, two, stages, far, past);
         tabs++;
     }
     fprintf(stderr, "recomp: screen sweep: %d schedule tabs drawn on %02d.%02d.%04d\n", tabs, d, m, y);

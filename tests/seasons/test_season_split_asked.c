@@ -7,6 +7,7 @@
 #include "season_league.h"
 #include "season_rules.h"
 #include "season_sizes.h"
+#include "season_split.h"
 #include "season_template.h"
 
 #include <stdio.h>
@@ -27,6 +28,9 @@
 #define CLUB_TABLE 0x50000u
 #define HEAP 0x100000u
 #define TOP 0x900000u
+#define NODES 0x60000u      /* the matches of a whole table */
+#define CLASS 0x68000u      /* the vtable */
+#define SCHEDULE 0x700000u  /* its create_schedule */
 #define HAVE 44            /* the dates of the class: enough for every league */
 
 Cpu cpu;
@@ -73,9 +77,16 @@ void season_bel_po_update(uint32_t o) { (void)o; }
 void season_bel_third_update(uint32_t o) { (void)o; }
 uint32_t rt_host_fn(const char *name, RtFn fn) { (void)name, (void)fn; return 0x63000000u; }
 
-/* malloc 0x944e46 and free 0x9452ca; the class's create_schedule (the dates of the sections) gives no dates. */
+/* malloc 0x944e46 and free 0x9452ca; the class's create_schedule (the dates of the sections) gives dates only where `gives` is set. */
+static int gives;
+static void class_dates(uint32_t count_at);
 uint32_t rt_callback(uint32_t fn, int n, const uint32_t *args)
 {
+    if (fn == SCHEDULE && gives) {
+        class_dates(args[1]);
+        season_sizes_schedule(OBJ, -1, args[1]);
+        return cpu.eax;
+    }
     if (fn != 0x944e46u || n != 1 || heap + args[0] > TOP) return 0;
     uint32_t p = heap;
     heap += (args[0] + 15u) & ~15u;
@@ -92,16 +103,21 @@ static void check(int ok, const char *what, int season)
     if (!ok && fails++ < 40) printf("FAIL %s %d: %s\n", file, season, what);
 }
 
-static uint32_t ask(int have)
+static void class_dates(uint32_t count_at)
 {
-    heap = HEAP;
-    memset(g_mem + DATES, 0, (size_t)have * 0x41);
-    for (int k = 0; k < have; k++) {
+    memset(g_mem + DATES, 0, HAVE * 0x41);
+    for (int k = 0; k < HAVE; k++) {
         int day = 210 + 7 * k;
         wr16(g_mem, DATES + (uint32_t)k * 0x41u, (uint16_t)(day % 365)), wr16(g_mem, DATES + (uint32_t)k * 0x41u + 2, (uint16_t)(day / 365));
     }
-    wr16(g_mem, COUNT_AT, (uint16_t)have);
+    wr16(g_mem, count_at, HAVE);
     cpu.eax = DATES;
+}
+
+static uint32_t ask(void)
+{
+    heap = HEAP;
+    class_dates(COUNT_AT);
     season_sizes_schedule(OBJ, -1, COUNT_AT);
     return cpu.eax;
 }
@@ -123,6 +139,44 @@ static void played(int n, int first, int others)
     for (int i = 0; i < n; i++) g_mem[ROWS + 0x3bu * (uint32_t)i + 0x11u] = (uint8_t)(i ? others : first);
 }
 
+/* The store with a table of n matches, all on one day of the edition. */
+static void table_on(int day, int n)
+{
+    int off, doy;
+    season_template_split(start, day, &off, &doy);
+    memset(g_mem + BLOCK, 0, 0x2400);
+    wr16(g_mem, BLOCK + 0x1130u, (uint16_t)(start + off)), wr32(g_mem, BLOCK + 0x112cu, BLOCK);
+    wr32(g_mem, BLOCK + 4u * (uint32_t)(3 * doy), LISTS);
+    wr32(g_mem, LISTS + 4u, LIST), wr32(g_mem, LIST + 2u, NODES);
+    for (int i = 0; i < n; i++) wr32(g_mem, NODES + 10u * (uint32_t)i, FIXTURE), wr32(g_mem, NODES + 10u * (uint32_t)i + 6u, i + 1 < n ? NODES + 10u * (uint32_t)(i + 1) : 0);
+    wr32(g_mem, FIXTURE + 0x14u, REC), g_mem[FIXTURE + 0x42u] = 0xff;
+}
+
+static int first_day(int (*day)[2]) { return season_template_day(start, day[0][0] - start, day[0][1]); }
+
+/* C468: the days after the split are in the list, before it and after it; a split that came late moved them on. */
+static void days_of(int meetings, int marker, int matches, int after, int n, int season)
+{
+    int plan[64][2], made[64][2];
+    gives = 1, heap = HEAP;
+    wr32(g_mem, OBJ, CLASS), wr32(g_mem, CLASS + 0x3cu, SCHEDULE);
+    wr16(g_mem, OBJ + 0x3cu, (uint16_t)meetings), wr16(g_mem, OBJ + 0xa7u, (uint16_t)matches), wr32(g_mem, OBJ + 0xa3u, 0);
+    uint8_t was[0xe0];
+    memcpy(was, g_mem + OBJ, sizeof was);
+    season_sizes_listing(1);
+    int before = season_split_days(OBJ, plan, 64);
+    check(before >= matches - after, "no days after the split", season);
+    check(!memcmp(was, g_mem + OBJ, sizeof was), "the days after the split change the league", season);
+    wr16(g_mem, OBJ + 0x3cu, (uint16_t)marker);
+    int first = first_day(plan);
+    table_on(first - 5, n * after / 2);
+    check(season_split_days(OBJ, made, 64) == before && !memcmp(plan, made, (size_t)before * sizeof *plan), "a split in time moves its days", season);
+    table_on(first + 2, n * after / 2);
+    check(season_split_days(OBJ, made, 64) == before && first_day(made) == first + 3, "the days of a late split are not after it", season);
+    season_sizes_listing(0);
+    gives = 0;
+}
+
 static int splits;
 static void season_of(const SeasonLeagueRule *r, int season)
 {
@@ -140,7 +194,7 @@ static void season_of(const SeasonLeagueRule *r, int season)
     for (int i = 0; i < n; i++) wr32(g_mem, CLUB_TABLE + 0x245u * (uint32_t)i + 0x57u, REC);
     for (int i = 0; i < n; i++) wr32(g_mem, ROWS + 0x3bu * (uint32_t)i + 9u, PLACES + 0x80u * (uint32_t)i);
     /* The set-up of the season; +0xa9 is the count of set_up_rules. */
-    ask(HAVE);
+    ask();
     rounds = meetings * (n + (n & 1) - 1);
     if (s16(0x3c) != meetings || s16(0xa7) <= after) {
         printf("no split in this game: %s %d, %d clubs, meetings %d, matches %d, the table %d\n", file, season, n, s16(0x3c), s16(0xa7), after);
@@ -153,21 +207,24 @@ static void season_of(const SeasonLeagueRule *r, int season)
     /* Asked before the split and after it: every field of the league stays, and the dates are the same. */
     uint8_t was[0xe0];
     memcpy(was, g_mem + OBJ, sizeof was);
+    wr32(g_mem, 0xae2a58u, BLOCK), g_mem[0xb64738u] = 3;
     set_ups = 0;
     season_sizes_listing(1);
-    ask(HAVE);
+    ask();
     int dates = (int16_t)rd16(g_mem, COUNT_AT);
     check(!memcmp(was, g_mem + OBJ, sizeof was), "asked before the split, the league changes", season);
     wr16(g_mem, OBJ + 0x3cu, (uint16_t)marker), memcpy(was, g_mem + OBJ, sizeof was);
-    uint32_t list = ask(HAVE);
+    uint32_t list = ask();
     season_sizes_listing(0);
     check(!memcmp(was, g_mem + OBJ, sizeof was), "asked after the split, the league changes", season);
     check(!set_ups, "a question runs a step of a new season", season);
     check(dates == rounds && (int16_t)rd16(g_mem, COUNT_AT) == rounds && list, "the dates are not those of the table", season);
 
+    days_of(meetings, marker, matches, after, n, season);
+    wr32(g_mem, OBJ, 0);
+
     /* The ordinary split comes when every club has played its table, whatever other matches there are. */
     wr16(g_mem, 0xae2c90u, 100), wr16(g_mem, 0xae2c92u, (uint16_t)season);
-    wr32(g_mem, 0xae2a58u, BLOCK), g_mem[0xb64738u] = 3;
     wr16(g_mem, OBJ + 0x3cu, (uint16_t)meetings);
     fixture(3, REC, -1), played(n, after - 1, after), next_day();
     check(s16(0x3c) == meetings && s16(0xa7) == matches, "the split comes before the end of the table", season);

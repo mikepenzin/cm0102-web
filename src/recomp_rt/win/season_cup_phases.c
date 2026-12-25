@@ -42,6 +42,7 @@
 #include "season_cups.h"
 #include "season_shape.h"
 #include "season_cup_engine.h"
+#include "season_match_dates.h"
 #include "season_uefa_league.h"
 
 #include <stdio.h>
@@ -1065,4 +1066,30 @@ void season_cup_phases_after_load(uint32_t self)
     Layout L;
     if (!owned(self, &L)) return;
     if (!big_array(self, L.stages)) return;
+}
+
+/* The days of the phases that are not built yet, from the plan (season_match_dates.h). */
+int season_cup_phases_dates(uint32_t obj, int now, SeasonDates *d)
+{
+    Layout L;
+    if (!owned(obj, &L)) return 0;
+    Plan *P = malloc(sizeof *P);
+    if (!P) return 0;
+    int year = (int16_t)rd16(g_mem, obj + COMP_YEAR), K = season_cup_engine_ko_rounds(L.row), ok = make_plan(obj, &L, P);
+    for (int i = 0; ok && i < L.n; i++) {
+        const SeasonCupPhase *p = &L.ph[i];
+        int slot = L.slot[i], y = 0, m = 0, day = 0;
+        if (slot <= now || slot < 0) continue;          /* made, or the cup's own rounds */
+        for (int k = 0; k < p->days && p->kind == 'G'; k++) {
+            season_cup_day_date(P->day[p->word][k], year, &day, &m, &y);
+            season_dates_add(d, slot, k, year + y, m, day, SEASON_DATES_GROUPS, 0);
+        }
+        for (int r = 0; r < p->rounds && p->kind == 'K'; r++) {
+            const uint8_t *rec = P->rec[p->ko_first + r];
+            season_cup_day_date(P->ko[p->ko_first + r].match, year, &day, &m, &y);
+            season_dates_round(d, slot, r, year + y, m, day, rec[0x21], rec[0x22], 0, season_cup_engine_code(K, p->ko_first + r));
+        }
+    }
+    free(P);
+    return L.own ? 2 : 1;
 }
