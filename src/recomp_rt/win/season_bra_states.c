@@ -60,7 +60,6 @@
 #define ROW_SIZE 0x3bu
 #define ROUND_SIZE 0x41u
 #define COMP_OBJECTS 0xadadfcu      /* g_comp_object_table, by record id */
-#define KEY_NORTH 0x9cf994u
 static const uint32_t REGION_KEYS[3] = {0x9cf994u, 0x9cf9a4u, 0x9cf998u};   /* North, Northeast, Central */
 
 #define F_MALLOC 0x00944e46u        /* cdecl (size), as 0x435d98 */
@@ -583,10 +582,12 @@ RT_WRAP(004307b0, bra_central_schedule) { schedule(&CENTRAL, o_004307b0); }
 
 /* ---- The 12 new objects (slice 26's module) ---- */
 
-/* An object of the North class (0xee bytes, BraRegNorth 0x435340: the semi-finals and final format). The year is
- * that of the original's North object (create_brazilian_comps gives its objects one year, 0x832a1f), so the new
- * championships play in the same calendar year. A state with fewer clubs than the
- * class needs (4) gets no object (Q603). */
+/* An object of the North class (0xee bytes, BraRegNorth 0x435340: the semi-finals and final format). The year is that of
+ * the new game or of the season that begins, as for every new competition. Not that of the North object: at a season change
+ * the new competitions come before the original's objects step, so it still has the year before, and as start_new_season
+ * adds 1 (0x435ee0) the new championships of a 2001 start stayed a year behind for good, with all their match days in
+ * the past (F178). A state with fewer clubs than the class needs (4) gets no object
+ * (Q603). */
 static uint32_t state_make(const SeasonCompDef *d, uint32_t rec, int year, int loading)
 {
     const State *st = NULL;
@@ -608,10 +609,6 @@ static uint32_t state_make(const SeasonCompDef *d, uint32_t rec, int year, int l
             fprintf(stderr, "recomp: brazil states: %s: %d clubs of %s, no championship\n", d->record, have, st->code);
             return 0;
         }
-        int32_t id = (int32_t)rd32(g_mem, KEY_NORTH);
-        uint32_t table = rd32(g_mem, COMP_OBJECTS);
-        uint32_t north = id >= 0 && readable(table) ? rd32(g_mem, table + 4u * (uint32_t)id) : 0;
-        if (readable(north)) year = (int16_t)rd16(g_mem, north + COMP_YEAR);
     }
     uint32_t na[1] = {NORTH_SIZE};
     uint32_t obj = call_cdecl(F_NEW, 1, na);

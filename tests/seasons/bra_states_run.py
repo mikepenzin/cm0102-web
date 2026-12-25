@@ -13,8 +13,9 @@ Runs (Brazil selected, RECOMP_BRA_STATES_LOG=1):
 
 A run passes when it ends with no error box, each of the 15 state objects that is made picks only clubs of its
 state, no club is in two of the 15 state championships of one year (a region object that keeps its region logs its
-clubs with the state "RG"), the three region objects take their state, and the championships of the next calendar
-year pick again (the season changed).
+clubs with the state "RG"), the three region objects take their state, the championships of the next calendar
+year pick again (the season changed), and every championship ends the run in the edition of the Paraense (F178: in a
+2001 start the new ones stayed a year behind).
 """
 import collections
 import concurrent.futures
@@ -71,6 +72,12 @@ def check_log(name, text, base):
                     fails.append(f"{name}: {year}: {c} in {seen[c]} and {record}")
                 seen[c] = record
         print(f"  {name}: {year}: {len(objects)} state championships, {sum(len(v[1]) for v in objects.values())} clubs")
+    last = {}
+    for record, year, *_ in picks:
+        last[record] = max(year, last.get(record, 0))
+    want = last.get("Brazilian North State Championship")
+    fails += [f"{name}: {record} ends in the edition {year}, the Paraense in {want}" for record, year in last.items()
+              if want and year != want]
     if len(by_year) < 2 and name != "load":
         fails.append(f"{name}: the state championships picked in one year only (the season did not change)")
     return fails
