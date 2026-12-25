@@ -187,8 +187,8 @@ way. With a game in play the page asks first ("The game in play closes"), keeps 
 minutes, restarts as Restart Game does, and asks the engine again once it has started. When a step does not come (no
 start screen in five minutes, no step forward for 30 seconds) the engine says so through `Module.rtPlay`. An engine
 built before Play has no `rt_web_play`, and the page shows no Play button. Tests: `tests/smoke/play_run.py` (native:
-a Köln and a Greek name, a second start with the entry filled, a refused name, widescreen) and the page check (the
-stand-in engine).
+a Köln and a Greek name, a second start with the entry filled, a refused name, widescreen),
+`tests/smoke/play_keys_run.py` (native: a key pressed before or during Play, F180) and the page check (the stand-in engine).
 
 The saves stay in IndexedDB, not localStorage: localStorage holds a few MB of text per site, and a save holds the
 whole game world. A new or changed save goes to IndexedDB about 2 seconds after the game finished writing it. Use
