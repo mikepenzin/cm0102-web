@@ -678,7 +678,7 @@ A change of the page alone brings no new engine: its counts stay with the versio
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
 The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
-token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
+token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, with up to 50 set to it that have left the list, `older: true`, `stats.mjs` `errorsOfState`; the report's window on the admin page shows its key, with Copy key; `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count; `GET /api/admin/errors?causes=1` adds the causes and the versions a fix can name), `GET /api/admin/report-save?key=` (the
@@ -781,7 +781,7 @@ the bucket (a link for an hour) and unpacks it under its own name. Reports and s
 Answer button on each report: the text (2000 characters at most, English as written, no personal data: the box says
 so) goes to `reports/answers.json`, by the id the report itself carries (`g:<sub>` for an account, `a:<uuid>` for a
 browser); a report with no id (`a:unknown`) can't be answered. `PUT /api/admin/report-answer { key, text }` (an empty
-text takes it away) is the admin's only: the admin page (`x-cm`, same site) or the admin token, not the support token.
+text takes it away) is the admin's: the admin page (`x-cm`, same site) or the admin token; the support token's only with its switch (below).
 The page asks `GET /api/report/answers` (its `mail`: whether an answer can come by email too) at its start and at each change of account: the signed-in account's answers by
 its session, and this browser's by its id (`?anon=`, sent only when the statistics are allowed, as the reports). An
 answer not seen yet gives a toast once a visit and the dot on Help's button; Help lists the answers (as text, never
@@ -792,19 +792,47 @@ deleted. The log names the report, never the text or the player. Support for eve
 **Answers by email (`answermail.mjs`, `drawmail.js` `answerMail`; 23 December 2026).** An answer in Help reaches only a player who comes
 back. Beside Save answer, for a report of an account, "Also send it by email" (ticked for a report the player sent, not for
 an automatic one, nor when an answer is edited) sends it once, at that press: `PUT /api/admin/report-answer { key, text, email: true }`
-from the admin page of a signed-in admin only; a token or the MCP saves the answer and sends nothing. The email: the report's day,
+from the admin page of a signed-in admin only; the admin token or the MCP saves the answer and sends nothing (the support token: below). The email: the report's day,
 the player's words (500 characters; else the error's, with the names taken out), the answer as written, a link to Help
 (`/?help=answers` opens it; from the preview to a player of the main site, the plain address), a stop link; no log, no save's name, no picture. In the language of the account's draw entry, else
 English. The answer is saved first and stays: a failed email is said in the box, which stays open to try again; `emailed` is
-kept with the answer and shown in the list. Two presses, or two servers, send one (`mailClaim`). The stop link
+kept with the answer and shown in the list. Two presses, or two servers, send one (`mailClaim`). Right before it goes, the player's stop, the account and the answer are read again: one
+stopped, deleted or taken back meanwhile gets no email. The stop link
 (`/api/report/mail-off`, a sealed token; also a mail app's one click) asks on a GET, stops on a POST and can start them again;
 who stopped is in `reports/nomail.json` by account id until the account goes: Stop in an email of a deleted account writes nothing, and the ids of accounts that a server
 of before deleted are cleared at each server's start and once a day (`tidy`). The log names neither the address nor the player.
-It needs `RESEND_API_KEY`, `CM_PUBLIC_URL` and `CM_SESSION_SECRET` (`CM_MAIL_FROM`, `CM_CONTACT` as for the others); without them the box
+These emails come from `CM_ANSWER_FROM`, by default support@cm0102.app (Resend verifies the domain, not each address:
+resend.com/docs, "Sender email addresses in Resend"); a reply goes to `CM_CONTACT`.
+It needs `RESEND_API_KEY`, `CM_PUBLIC_URL` and `CM_SESSION_SECRET` (`CM_CONTACT` as for the others); without them the box
 says that the server sends none. Send to the developer says how an answer would come (Help, email, or none: a guest with the
 statistics off). The Errors tab: "Sent, not answered" (every state but No need to fix, the oldest first; its count is on the tab),
 the same count on an open cause, and at Fixed a ready answer in the box, which goes only when it is saved. Tests:
 `test/answermail.test.js`, `early-check.mjs`.
+
+**Answers with the support token (`answermail.mjs` `bySupport`, `stats.mjs` `supportAnswer`; 25 December 2026).** Off unless
+`CM_SUPPORT_ANSWERS` is `1` (in Help only: a request with `email` is refused, 403, and nothing is saved) or `email` (by email too). Then a
+developer's session may answer one report by its key: `PUT /api/admin/report-answer { key, text, email? }` with the support token.
+- *Which reports:* one that the player sent, or that came with the error box that stopped the game (`where` is `fail`; not a sudden stop,
+  which is a guess), of the last 30 days.
+- *The reply:* `{ key, saved, mail }`, mail being `sent`, `already` (an email of this report went, or may have gone: none goes again),
+  `limit`, `in Help only` (the player was signed out: it shows in Help in that browser), `no account` (deleted), `stopped` or `failed`, and
+  nothing of the player, as the log.
+- *The text (`supportTextRule`):* 1000 characters; links only to `https://cm0102.app`, no other web address, no email address but
+  support@cm0102.app, no phone number, and no character but the letters of the site's languages, digits, usual marks and
+  pictures (one that shows nothing could hide an address). The refusal says which rule. It goes out in the site's name, and whoever holds the
+  token reads what strangers wrote in their reports; no filter keeps one player's words from another, so that stays the session's duty.
+- *The limits:* 20 answers written or changed a day (UTC), 20 emails a day, one email a report, for all players and both servers, in
+  `reports/support-answers.json` (the reports' keys and times, 30 days), counted before an answer is saved or an email goes: what cannot be written
+  is not sent. An email that the mail service refused may be tried again; one that may have gone (no answer in time, a 5xx) not. The same text again changes nothing.
+- *An admin's word stands:* an answer of an admin, or one an admin edited, is not written over, and a report whose answer an admin took back gets
+  no other (409). A version of before this does not note that an admin took back their own answer: use the Admin of a site that runs this one.
+- *What is shown:* the list says "Answered by support"; Edit answer and Remove the answer work as for any other. The player reads "Answer from the
+  CM 01/02 Web team", in Help and in the email, not "The developer answers", until an admin edits it. A page of before 25 December shows it
+  without that head, and its message and the line over the list say that the developer answered.
+
+The MCP can't send. **The preview sends no other email**, also with the mail key (`mail.mjs` `mailersOf`): no welcome, draw or membership email. Its
+emails with answers link to the main site; only their stop link is the preview's, for it works where it was made. **Before emails are on, the paragraph on answers by email in the main site's privacy page** ("Emails from the site") must be there,
+agreed by the owner. The owner's commands: `web/deploy/README.md`, "Answers with the support token". Tests: `test/answermail.test.js`, early-check.mjs.
 
 **All reports of a person (`stats.mjs` `personReports`; 23 December 2026).** The list keeps the last 200 reports (and the last
 200 sent ones); the files stay 90 days. On the admin page, People, a person's details, All reports (with the person's count; also the button where the Errors tab,
@@ -1117,6 +1145,8 @@ route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way t
 | `CM_PUBLIC_URL` | the site's address, `https://<your-app>.fly.dev` (default: the address the browser used); `www.` of it goes on to it |
 | `RESEND_API_KEY` | the key of Resend (resend.com): the draw's emails ("The monthly draw"); unset: none sent |
 | `CM_MAIL_FROM` | the sender of the emails (default `CM 01/02 Web <draw@cm0102.app>`; its domain verified at Resend) |
+| `CM_ANSWER_FROM` | the sender of the emails with answers to reports (default `CM 01/02 Web team <support@cm0102.app>`) |
+| `CM_SUPPORT_ANSWERS` | `1`: the support token may answer a report, in Help only; `email`: by email too ("Answers with the support token"); unset: it may not |
 | `CM_CLOUD_GRACE_FROM` | the day the two weeks after Cloud Saves end start, YYYY-MM-DD (default 2026-12-29; the terms name it); `CM_CLOUD_GRACE=off`: no deletion |
 | `CM_DIARY_SYNC` | `on`: the Career diary's copy in the account (`careers.mjs`); unset: off, the diary stays in each browser |
 | `CM_DRAW_FIRST` | the first month the draw draws, YYYY-MM (default 2026-11, drawn on 1 December 2026); `CM_DRAW=off`: no draw |

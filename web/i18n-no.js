@@ -4,6 +4,8 @@ export default {
   "On {date} you sent this report:": "Den {date} sendte du denne rapporten:",
   "On {date} the game stopped, and this report came:": "Den {date} stoppet spillet, og denne rapporten kom:",
   "The developer answers:": "Utvikleren svarer:",
+  "Answer from the CM 01/02 Web team": "Svar fra teamet bak CM 01/02 Web",
+  "Your report has an answer: open Help to read it.": "Rapporten din har fått et svar: åpne Hjelp for å lese det.",
   "The answer is also in Help on the site, when you are signed in.": "Svaret er også i Hjelp på nettstedet, når du er logget inn.",
   "You get this email because of a report from your account on {site}.": "Du får denne e-posten på grunn av en rapport fra kontoen din på {site}.",
   "Stop emails with answers": "Stopp e-poster med svar",

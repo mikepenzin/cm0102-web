@@ -232,9 +232,10 @@ export function christmasMail(t, { until, email, careers = 0, onlyCareers = fals
 
 // The developer's answer to a report (answermail.mjs), sent by an admin's own click. sent: the player sent the report (else the
 // page did, after an error); said: the player's words, or the error's; helpUrl: the site, with ?help=answers where that opens Help; on: the report's day. The answer is as written.
-export function answerMail(t, { on, sent, said, answer, helpUrl, stopUrl, site, contact }) {
+// bySite: written with the support token, so not "The developer answers".
+export function answerMail(t, { on, sent, said, answer, helpUrl, stopUrl, site, contact, bySite = false }) {
   const title = t('An answer to your report'), lead = sent ? t('On {date} you sent this report:', { date: on }) : t('On {date} the game stopped, and this report came:', { date: on });
-  const says = t('The developer answers:'), again = t('The answer is also in Help on the site, when you are signed in.');
+  const says = bySite ? t('Answer from the CM 01/02 Web team') : t('The developer answers:'), again = t('The answer is also in Help on the site, when you are signed in.');
   const ask = contact ? t('Questions or ideas? Just reply to this email.') : '', sign = t('The CM 01/02 Web team');
   const footer = t('You get this email because of a report from your account on {site}.', { site }), stop = t('Stop emails with answers');
   return {
