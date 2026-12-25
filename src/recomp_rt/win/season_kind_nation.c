@@ -507,7 +507,7 @@ RT_WRAP(008cf6b0, restriction_lookup)
     if (!readable(obj)) return;
     const char *file = season_change_file(obj);
     /* The matches of the French CFA and of the lower divisions keep the limit that they always had here, Ligue 1's: until
-     * F177 their placeholders went by its file name. Another answer would change the course of a running career. */
+     * F179 their placeholders went by its file name. Another answer would change the course of a running career. */
     if (!strcmp(file, "fra_cfa_stub") || !strcmp(file, "fra_lower_stub")) file = "fra_first";
     int season = current_season();
     int top = 0;

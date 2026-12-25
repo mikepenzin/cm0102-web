@@ -176,7 +176,7 @@ RT_WRAP(0057a3c0, super_cup_round_table)
     cpu = saved;
 }
 
-/* ---- A Super Cup tie that lost its home club (F177) ----
+/* ---- A Super Cup tie that lost its home club (F179) ----
  *
  * With France's leagues, the rules of Ligue 1 ran on two small placeholders and cleared a byte of 1 in the block behind
  * one of them (season_playoffs.c tie_rules, the class names of make_comp_classes.py). In some careers that block was the
@@ -234,7 +234,7 @@ static void put_right(uint32_t cup)
         rd32(g_mem, f + 0xcu) != rd32(g_mem, b) || rd32(g_mem, f + 0x10u) != rd32(g_mem, a))
         return;
     wr16(g_mem, tie, 1);
-    fprintf(stderr, "recomp: uefa: Super Cup %d: its tie had the same club twice, put right from its match (F177)\n",
+    fprintf(stderr, "recomp: uefa: Super Cup %d: its tie had the same club twice, put right from its match (F179)\n",
             (int16_t)rd16(g_mem, cup + 0x40u));
 }
 

@@ -333,7 +333,7 @@ static uint32_t carve(uint32_t *room)
 
 /* RECOMP_BLOCK_ENDS=1 (a test switch): each block of the heap has 256 bytes more, all of them 1, behind the size that was
  * asked for. A write past the end of a block that changes one of them is told when the block is freed and at the test
- * save (rt_heap_ends_check), whatever block the game would have there: the tie of F177 lost its club only in the careers where it
+ * save (rt_heap_ends_check), whatever block the game would have there: the tie of F179 lost its club only in the careers where it
  * lay behind the object. A read past the end, and a write of a 1, are not seen. The blocks get other addresses. */
 #define ENDS 256u
 static uint32_t ends_told, ends_blocks;

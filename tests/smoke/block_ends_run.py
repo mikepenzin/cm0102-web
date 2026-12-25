@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""No write past the end of a block in a new game, and a Super Cup tie that such a write damaged (F177).
+"""No write past the end of a block in a new game, and a Super Cup tie that such a write damaged (F179).
 
 python3 tests/smoke/block_ends_run.py <cm0102_recomp> <game folder> [<nations> <start season> <language> <days>]...
 
