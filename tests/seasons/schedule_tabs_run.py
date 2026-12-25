@@ -14,7 +14,8 @@ the Schedule tab of every competition and presses the first and the last date on
     - every competition whose draw is made has dates on the tab and not the text, but Friendly, which makes no schedule: it has
       the text and no dates
     - every stage with matches to come has a match day within 3 days of a date on the tab (C468: a cup whose stages the season code
-      plays had the dates of the format of 2001/02). A stage with one match says nothing (a moved match).
+      plays had the dates of the format of 2001/02). A stage with one match says nothing (a moved match), nor two semi-finals that
+      were both moved by one or two whole weeks.
       KNOWN has the open faults
     - the last match to come is at most PAST days after the last date of the tab (C468: a league that splits had the dates
       of its first phase only)
