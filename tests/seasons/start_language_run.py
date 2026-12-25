@@ -43,6 +43,7 @@ STARTS = list(range(2001, 2027))
 DRAWN = {"gre_second"}
 # The end of its groups gives a place more, to a best third (0x5e1b27), and falls between the start dates of 2001.
 PLACES_CHANGE = {"goldcup"}
+NEXT = "the edition of the next season"
 WEEKS = 5
 LATER = "English later"     # the same career five weeks on: the competitions that begin in the weeks between the start dates
 
@@ -78,6 +79,8 @@ def state(work, start):
                          if k != "up" or r["file"] not in PLACES_CHANGE]
                 if r["file"] not in DRAWN:
                     leagues.add(r["record"])
+        elif r["year"] == str(start + 1):
+            form += [NEXT]
         comps[r["record"], r["file"]] = tuple(form)
     clubs = {tuple(r[3:5]) for r in report if r[0] == "club" and r[3] in leagues}
     assert divisions and comps and clubs
@@ -114,14 +117,16 @@ def undrawn(form):
     return [x for x in form if not x.startswith(("clubs ", "matches "))]
 
 
-def differences(have, want, later):
+def differences(have, want, later, after=None):
+    """after: the English career of the next season. A career that begins in March 2016 is one of 2015, and the last Swedish
+    Super Cup was in November 2015: a competition that this career does not have either is not missing."""
     fails = []
     far = have[4] > want[4] + datetime.timedelta(weeks=WEEKS)
     moved = [c for c in want[0] if have[0].get(c) != want[0][c]]
     if moved or len(have[0]) != len(want[0]):
         fails.append(f"{len(moved)} clubs in another division: " + ", ".join(
             f"club {c} {have[0].get(c)} ({want[0][c]})" for c in moved[:3]))
-    for what, a, b, known in (("missing", want, have, ()), ("too many", have, want, later[3])):
+    for what, a, b, known in (("missing", want, have, {r for r, f in want[1].keys() - after[1].keys()} if far and after else ()), ("too many", have, want, later[3])):
         if far and what == "too many":
             continue
         gone = sorted(f"{f} {r}" for r, f in a[1].keys() - b[1].keys() if r not in known)
@@ -131,7 +136,9 @@ def differences(have, want, later):
         return fails
     # The report is of the start: the career that starts first can have a competition whose clubs are not drawn yet.
     first, second = (want, have) if want[4] < have[4] else (have, want)
+    # And one that starts later can be past the end of an edition: the Copa do Nordeste of 2018 begins in the summer of 2017.
     other = [k for k in want[1] if k in have[1] and have[1][k] != want[1][k] and not (
+        want[4] != have[4] and have[1][k][0] == want[1][k][0] and (NEXT in have[1][k]) != (NEXT in want[1][k])) and not (
         want[4] != have[4] and "clubs 0" in first[1][k] and "clubs 0" not in second[1][k] and
         undrawn(first[1][k]) == undrawn(second[1][k]))]
     if other:
@@ -167,7 +174,12 @@ def main(argv):
             for n in languages:
                 have, fails = runs[s, n].result()
                 if have and want and later:
-                    fails = fails + differences(have, want, later)
+                    after = None
+                    if have[4] > want[4] + datetime.timedelta(weeks=WEEKS) and s + 1 in STARTS:
+                        if (s + 1, "English") not in runs:
+                            runs[s + 1, "English"] = jobs.submit(one, program, game, keep, s + 1, "English", rules, db, not kept)
+                        after, _ = runs[s + 1, "English"].result()
+                    fails = fails + differences(have, want, later, after)
                 elif not fails:
                     fails = ["no English run to compare with"]
                 print(f"{'FAIL' if fails else 'ok  '}  {s} {n}: " +

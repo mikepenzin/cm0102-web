@@ -2615,4 +2615,10 @@ export default {
   "Some of their cups have begun without them and are played from next season.": "Sommige van hun bekers zijn zonder hen begonnen en worden vanaf volgend seizoen gespeeld.",
   "Begun already, so played from next season: {cups}": "Al begonnen, dus gespeeld vanaf volgend seizoen: {cups}",
   "This career was started with Load every player on, and that cannot be changed later. For now, leagues can be added only to one with it off: choose another save.": "Deze carrière is begonnen met Alle spelers laden aan, en dat kan later niet meer worden veranderd. Voorlopig kunnen competities alleen worden toegevoegd aan een carrière waarin dat uit staat: kies een andere save.",
+  "Not released": "Niet uitgebracht",
+  "Club Legends have it now · no day for everyone yet": "Club Legends hebben het al · nog geen datum voor iedereen",
+  "To host a game, open this page on a computer.": "Open deze pagina op een computer om een spel te starten.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account.": "Speel met vrienden. Doe mee met het spel van een vriend met een code of link, gratis en zonder account.",
+  "No day yet": "Nog geen datum",
+  "{file} holds training schedules or searches, which cannot be uploaded here.": "{file} bevat trainingsschema's of zoekopdrachten, die je hier niet kunt uploaden.",
 };

@@ -28,7 +28,7 @@ const SHEET = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
       @if (cut(); as c) {
         @if (c.rows.length) {
           @if (exportOpen()) { <div class="scout-export"><button id="scout-export" type="button" (click)="save()">{{ t('Export to a spreadsheet') }}</button><cm-badge feature="scout-export" /></div> }
-          @else { <div class="scout-export" id="scout-export-locked"><span>{{ t('Export to a spreadsheet') }}</span><cm-locked feature="scout-export" /></div> }
+          @else { <div class="scout-export" id="scout-export-locked" data-gate="scout-export"><span>{{ t('Export to a spreadsheet') }}</span><cm-locked feature="scout-export" /></div> }
         }
         @if (locked(); as feature) { <cm-locked [feature]="feature" /> }
         @for (x of c.rows; track x.row) {
@@ -66,7 +66,7 @@ export class HubScout {
   protected readonly exportOpen = computed(() => this.account.access('scout-export').state !== 'locked');
   protected readonly lists = computed(() => this.s.managers().length > 0);
   // One locked line when a feature is early and the player is no Club Legend: the shortlist's, else the scouts'.
-  protected readonly locked = computed(() => (!this.lists() ? null : !this.s.listOpen() ? 'shortlist' : !this.s.askOpen() ? 'scout-request' : null));
+  protected readonly locked = computed(() => (!this.lists() ? null : ['shortlist', 'scout-request'].find((key) => { const a = this.account.access(key); return a.state === 'locked' && !a.hidden; }) ?? null));
   protected readonly cut = computed(() => {
     const f = this.s.found();
     if (!f) return null;

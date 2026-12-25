@@ -361,7 +361,7 @@ test('upload, database, background, opening: validate bytes, thumbnails and perm
         return { id, ok: true };
       }
       return p === 'early'
-        ? { features: [{ key: 'preview', legends: true }, { key: 'x' }] }
+        ? { features: [{ key: 'preview', only: 'legends' }, { key: 'x' }] }
         : p === 'library'
           ? { entries: [{ id, season: 2001, name: 'Test' }] }
           : { sets: [{ id, pictures: [{ id }] }] };
@@ -757,7 +757,7 @@ test('SDK integration through real panel services and fake S3: content, reports,
         stats,
         library: createLibrary({ s3 }),
         backgrounds: createBackgrounds({ s3 }),
-        early: createEarly({ s3, features: [{ key: 'demo', name: 'Demo' }] }),
+        early: createEarly({ s3, features: [{ key: 'demo', name: 'Demo' }], before: ['demo'] }),
         draw: createDraw({ s3, cloud }),
         gameDir: '/tmp',
         buildDir: '/tmp',
@@ -821,7 +821,7 @@ test('SDK integration through real panel services and fake S3: content, reports,
   await apply(f, 'background', { action: 'upload', id: set.id, uploads: [await put('picture', img)] });
   assert.equal((await f.call('backgrounds')).sets[0].pictures.length, 1);
   await apply(f, 'opening', { kind: 'feature', key: 'demo', day: '2027-01-01' });
-  assert.equal((await f.call('early')).features[0].day, '2027-01-01');
+  assert.equal((await f.call('early')).features[0].everyone, '2027-01-01');
   await apply(f, 'draw_action', { action: 'pause' });
   assert.ok((await f.call('draw')).paused);
 });
@@ -1480,7 +1480,7 @@ test('G11 row assertions: library metadata and changes, background set changes, 
   await apply(f, 'opening', { kind: 'database', key: id, day: '2027-02-01' });
   assert.deepEqual(last(), ['library/' + id, 'PATCH', { early: '2027-02-01' }]);
   await apply(f, 'opening', { kind: 'feature', key: 'x', day: null });
-  assert.deepEqual(last(), ['early', 'PUT', { key: 'x', day: null }]);
+  assert.deepEqual(last(), ['early', 'PUT', { key: 'x', day: null, was: { legends: null, everyone: null } }], 'with the days that were seen');
   // Open now on a database writes today's UTC date, as the panel's Open now does (admin.html setDay), so it stays in
   // the Early tab's "Open to everyone" list.
   await apply(f, 'opening', { kind: 'database', key: id, day: null });

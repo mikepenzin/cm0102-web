@@ -18,6 +18,7 @@ export interface Me {
 // loader.js featureAccess: badge and locked are ready HTML (web/early.js, which escapes what it puts in).
 export interface FeatureAccess {
   state: 'open' | 'early' | 'locked';
+  hidden?: boolean;                               // not released to this player: locked, with no line; nothing of it shows (data-gate="<key>" takes off what is around it)
   badge: string;
   locked: string;
 }

@@ -351,7 +351,7 @@ export function createAdminMcp({
         await record('executing');
         try {
           await valid(v.grant);
-          const result = await action.apply(v.args).finally(release);
+          const result = await action.apply(v.args, v.preview.current).finally(release);
           await record('completed', result);
           return html('<h1>Completed</h1><pre>' + escape(JSON.stringify(sanitize(result), null, 2)) + '</pre>');
         } catch (e) {

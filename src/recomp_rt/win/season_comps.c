@@ -564,6 +564,13 @@ uint32_t season_comps_make_late(const SeasonCompDef *d, int season)
     return 0;
 }
 
+int season_comps_not_held(uint32_t comp, int season)
+{
+    for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++)
+        if (comp && objects[i] == comp) return season_comps_def_held(def_at(i), season) == 0;
+    return 0;
+}
+
 int season_comps_made_in(uint32_t comp)
 {
     for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++)

@@ -14,7 +14,6 @@
 // page keeps the diary in its browser. The preview and the live site share one store.
 import { MAX_ACCOUNT, MAX_CAREER, MAX_CAREERS, MAX_REMOVED, VERSION, bytesOf, cleanCareer, isRemoved, validId } from './diary.js';
 import { careersCount, careersPrefix } from './careerfiles.mjs';
-import { isEarly } from './early.mjs';
 
 const FEATURE = 'career-diary';
 // The store's list writes an ETag as XML does, its other answers in quotes: one form for both, so the page can compare.
@@ -36,14 +35,15 @@ async function readBody(req, limit) {
 }
 
 // idOf(sub): the account's id on the page; sinceOf(sub): its record's created; hasAccount(sub): whether it is there now,
-// read fresh; levelOf(user): its level; early: early.mjs's, or null.
-export function createCareers({ s3, on = false, idOf, sinceOf = async () => null, hasAccount = async () => true, levelOf = async () => 'free',
+// read fresh; levelOf(user): its level; isAdmin(user); early: early.mjs's, or null.
+export function createCareers({ s3, on = false, idOf, sinceOf = async () => null, hasAccount = async () => true, levelOf = async () => 'free', isAdmin = () => false,
   early = null, now = () => Date.now(), log = () => {} }) {
   const keyOf = (sub, id) => `${careersPrefix(sub)}${id}.json`;
-  // A Club Legend's while it is early, also before the site knows the feature at all (features.js).
+  // An admin's only until it is released, then a Club Legend's while it is early, also before the site knows the feature at
+  // all (features.js).
   async function allowed(user) {
-    const known = early?.features?.some((f) => f.key === FEATURE), days = known ? await early.dates().catch(() => ({})) : {};
-    return (known && !isEarly(days[FEATURE], now())) || (await levelOf(user).catch(() => 'free')) === 'legend';
+    const level = await levelOf(user).catch(() => 'free');
+    return early ? early.allows(FEATURE, { level, admin: isAdmin(user) }) : level === 'legend';
   }
 
   async function put(req, res, user, id) {

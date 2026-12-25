@@ -356,7 +356,7 @@ export function reads(register, api, cloud, now) {
     defaultEarly: addDays(todayUTC(now()), EARLY_DAYS),
   }));
   register('backgrounds', 'List background sets, publication and picture metadata.', {}, () => api('backgrounds'));
-  register('early', 'UTC availability and permanent restrictions.', {}, async () => {
+  register('early', 'Each feature: state (hidden: not released, legends, open), its UTC day for Club Legends and for everyone (null: none yet).', {}, async () => {
     const r = await api('early');
     return { ...r, databases: (await api('library')).entries.filter((e) => e.early) };
   });

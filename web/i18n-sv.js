@@ -2615,4 +2615,10 @@ export default {
   "Some of their cups have begun without them and are played from next season.": "Några av deras cuper har börjat utan dem och spelas från nästa säsong.",
   "Begun already, so played from next season: {cups}": "Redan börjat, så de spelas från nästa säsong: {cups}",
   "This career was started with Load every player on, and that cannot be changed later. For now, leagues can be added only to one with it off: choose another save.": "Den här karriären startades med Ladda alla spelare på, och det går inte att ändra senare. Tills vidare kan ligor bara läggas till i en där det är av: välj en annan sparfil.",
+  "Not released": "Inte släppt",
+  "Club Legends have it now · no day for everyone yet": "Club Legends har det redan · inget datum för alla ännu",
+  "To host a game, open this page on a computer.": "Öppna den här sidan på en dator för att skapa ett spel.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account.": "Spela med vänner. Gå med i en väns spel med en kod eller länk, gratis och utan konto.",
+  "No day yet": "Inget datum ännu",
+  "{file} holds training schedules or searches, which cannot be uploaded here.": "{file} innehåller träningsscheman eller sökningar, som inte kan laddas upp här.",
 };

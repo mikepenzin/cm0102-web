@@ -272,7 +272,8 @@ extern const int season_intl_rename_count;
 
 /* The name that a rename gives in another language of the game (2 to 10, game.cfg +8), or NULL when the nation keeps its
  * name there. adjective: NULL when it stays. short_name: NULL when it is the long one; the tables show it, in some 200 of
- * 800 pixels, and leave out the words that do not fit. */
+ * 800 pixels, and leave out the words that do not fit. The header of a match (build_match_screen 0x718e90) shows it too:
+ * the score covers what goes past 277 pixels, and a name of some 300 loses its last word. */
 typedef struct {
     const char *name, *adjective;
     int gender;

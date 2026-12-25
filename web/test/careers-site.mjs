@@ -98,8 +98,10 @@ export async function toGame(p) {
   await p.waitForFunction(() => window.__fake && document.getElementById('careers')?.hidden === false && !document.querySelector('.box')?.offsetParent, null, { timeout: 15000 });
 }
 export async function openTab(p) {
-  await p.click('#saves-open');
-  await p.click('#tab-careers');
+  // A phone is tapped: a mouse click leaves the pointer where the window opens, and over its ⓘ that opens the bubble (info.js).
+  const press = await p.evaluate(() => navigator.maxTouchPoints > 0) ? 'tap' : 'click';
+  await p[press]('#saves-open');
+  await p[press]('#tab-careers');
   await p.waitForSelector('#careers .cm-app cd-careers > *');
 }
 export const openCareer = async (p, id) => { await p.click(`#cd-open-${id}`); await p.waitForSelector('#careers cd-career .big'); };
