@@ -222,14 +222,14 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
     const focus = doc.activeElement && el.contains(doc.activeElement) ? focusOf(doc.activeElement) : null;
     el.innerHTML = `${data.readOnly ? `<div class="panel" id="early-readonly"><p style="margin:0 0 6px"><b>This list is about the main site, not about this preview.</b> Whoever plays on the preview has every feature already, whatever stands here.</p>
         <p style="margin:0">${away ? `The main site does not have the new version yet. The ${away} features marked "not on the main site yet" come with it. You can plan their days here: a plan does nothing until the new version is on the main site, and counts from then on.
-          A feature whose day has passed by then comes out together with the new version, and to everyone at once if everyone's day has passed too. The features that the main site has already are changed on` : 'The days are changed on'}
+          A feature whose day has passed by then comes out together with the new version. If the day for everyone has passed too, it opens to all players at once, and Club Legends do not have it first. The features that the main site has already are changed on` : 'The days are changed on'}
         <a href="${esc(data.main ?? '')}">the main site's admin page</a>, not here.</p></div>` : ''}
       <p id="early-said" class="${said.bad ? 'bad' : 'good'}" role="status">${esc(said.text)}</p>
       <div class="panel" id="early-plan"><h2>What comes when${ro ? ' on the main site' : ''}</h2>
         <p style="margin:0 0 8px">${of('hidden').length} not released${away ? ` (${all.filter((f) => f.away && f.legends).length} of them planned)` : ''}, ${of('legends').length} with Club Legends, ${of('open').length} open to everyone.</p>
         ${planHtml ? `<ul class="plan">${planHtml}</ul>` : '<p class="muted" style="margin:0">Nothing has a day ahead.</p>'}
         ${plan.withLegends.length ? `<p style="margin:8px 0 0"><b class="small">With the new version, to Club Legends:</b> ${esc(names(plan.withLegends))}</p>` : ''}
-        ${plan.withEveryone.length ? `<p style="margin:8px 0 0"><b class="small">With the new version, to everyone at once:</b> ${esc(names(plan.withEveryone))}</p>` : ''}
+        ${plan.withEveryone.length ? `<p style="margin:8px 0 0"><b class="small">With the new version, to everyone at once:</b> ${esc(names(plan.withEveryone))}. Club Legends do not have ${plan.withEveryone.length > 1 ? 'these' : 'this'} first.</p>` : ''}
         ${plan.noDay.length ? `<p style="margin:8px 0 0"><b class="small">No day for everyone yet:</b> ${esc(names(plan.noDay))}</p>` : ''}
         <p class="small muted" style="margin:8px 0 0">A day opens at 00:00 UTC.${ro ? '' : ' Players see a change within about a minute.'}${data.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p></div>
       ${group('hidden', 'Not released', of('hidden'), away ? 'Plan a day for one, or select several for one wave. With no day a feature stays hidden there, but for admins, until you release it.' : ro ? 'Not released on the main site. The newest may not be there yet: they come to its admin page with its next version.' : 'Admins only: no player sees anything of these. A new feature starts here and waits for you.', 'Everything is released.')}

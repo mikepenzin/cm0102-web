@@ -203,7 +203,7 @@ async function run(label, viewport, phone) {
     await talk.waitFor();
     await press(talk.locator('button', { hasText: 'Go on without' }));
     say('plans: both days are here: to everyone at once, in the row and above (C367)', await a.waitForFunction((k) => /comes to everyone with the new version/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), option).then(() => true, () => false)
-      && (await words(a.locator('#early-plan'))).includes('With the new version, to everyone at once:'), await words(row(option)));
+      && (await words(a.locator('#early-plan'))).includes('Club Legends do not have this first.') && /opens to all players at once, and Club Legends do not have it first/.test(await words(top)), await words(row(option)));
     await press(row(TWO).locator('[data-back]'));
     await a.waitForFunction((k) => !/planned for/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), TWO);
     say('plans: cleared, with no question, for nobody loses it', (await plans())[TWO].legends === null && !await talk.count());

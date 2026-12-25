@@ -160,7 +160,9 @@ The terms, refunds, pricing and draw rules pages do not change.
 
   All the options need `game-options`, which the site has already. If the version goes live later than 2 January, every day moves with it.
 - **The days can be planned before the deploy**, on the preview's admin page, Early access: for the 28 new features only, one or a wave. A plan does nothing until the big
-  version is on the main site; a day that has passed by then means that the feature comes out with it, so look at the plan just before the deploy. The version that goes
+  version is on the main site; a day that has passed by then means that the feature comes out with it, and to all
+  players at once if the day for everyone has passed too. **Before the big version goes live, look at the plan and ask the owner about every planned day that has passed or falls
+  within the next days.** The version that goes
   live must have this in it (`withPlans` in `web/early.mjs`; `--promote` of the preview has): one from before takes the file with the plan for unreadable.
 - **Right after the deploy**, look that the list Not released holds what it should: a day that somebody saved on the preview's admin page for a new
   feature before then counts as released.
