@@ -180,3 +180,13 @@ The author found it, I had missed it. `season_calendar_game.c` 140 calls `season
 `d8a942aa` adds that one `#include` and nothing else. Run: every C file that the branch changes against main, parsed with implicit declarations, wrong pointer types and wrong integer conversions as errors. At `32e15717` this one line fails; at `d8a942aa` all 11 files pass, and the native engine builds. The runs in the table above hold for `d8a942aa`: the call and its argument are the same.
 
 Not run by me: the web build itself, and the four runs in a real browser with the real game. The author has both running. The author's same-save runs (a selection: `normal,again,off,rules-on` on a loaded save and `normal,again,rules-on` on a new game, against `d310bf56`, 14 days) are reported as PASS; `--match` was not run.
+
+## Head `a935d5f6` (25 December 2026): READY once its CI is green
+
+New since `d8a942aa`: the months measured until 25 December, and a second sentence for a browser or phone that cannot do the work. The author has run the web build in a real browser, with both engines.
+
+- The list of months is what the results give (`proven.py --check`: ok).
+- "The new save comes to this device the next time the game starts here" is true by the code: `planSync` in `web/account.js` brings a save that is only in the cloud ("only in the cloud", down). Two devices were not tried, by the author or by me.
+- `addleagues-check.mjs`: all ok, the phone with Cloud Saves included. No undeclared call in the runtime.
+- What a player can no longer see or do: nothing.
+- The two red tests that the author had on a loaded machine (careers.spec.ts, the Scout's time budget): CI's unit tests and Angular tests are green on this head. The browser checks of CI were still running when this was written.
