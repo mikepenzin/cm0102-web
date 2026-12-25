@@ -190,3 +190,7 @@ New since `d8a942aa`: the months measured until 25 December, and a second senten
 - `addleagues-check.mjs`: all ok, the phone with Cloud Saves included. No undeclared call in the runtime.
 - What a player can no longer see or do: nothing.
 - The two red tests that the author had on a loaded machine (careers.spec.ts, the Scout's time budget): CI's unit tests and Angular tests are green on this head. The browser checks of CI were still running when this was written.
+
+### Head `040fcfa1`: READY, CI green
+
+On top of `a935d5f6`: the new line has an id of its own, `i18n-check` runs in another group of CI, and `release-check` waits until the menu of a save stays open. Read only; all ten jobs of CI are green on this head.
