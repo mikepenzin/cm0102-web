@@ -28,6 +28,7 @@ int season_cup_forms_dates(uint32_t cup, int now, SeasonDates *d);      /* seaso
 int season_cup_phases_dates(uint32_t obj, int now, SeasonDates *d);     /* season_cup_phases.c */
 int season_cup_groups_dates(uint32_t cup, int now, SeasonDates *d);     /* season_cup_groups.c */
 int season_chain_dates(uint32_t cup, int now, SeasonDates *d);          /* season_club_chain_game.c */
+long season_chain_draw_day(uint32_t cup, int stage);                    /* the day on which a chain draws a stage, 0 for another cup */
 int season_club_world_dates(uint32_t cup, int now, SeasonDates *d);     /* season_kind_club_world.c */
 int season_cc26_dates(uint32_t cup, int now, SeasonDates *d);           /* season_concacaf26.c */
 /* The zone's name for a stage of a chain that is a knockout of one zone, or 0. */

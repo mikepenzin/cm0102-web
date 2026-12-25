@@ -39,6 +39,8 @@ int season_changing_rules(void) { return 0; }
 int season_cup_forms_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_cup_groups_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_chain_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
+static long chain_draw;
+long season_chain_draw_day(uint32_t c, int stage) { (void)c, (void)stage; return chain_draw; }
 int season_cc26_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_club_world_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 static int qualifier = 1;
@@ -177,7 +179,17 @@ static void qualifiers(void)
     row(0, -1, 0, 230, 2027, 0, 23), row(1, -1, 0, 237, 2027, 0, 24), own = 0, wr32(g_mem, COUNT, 2), wr32(g_mem, CUP + 0x45, 1);
     season_match_dates(CUP, LIST, COUNT);
     if (plan_made[1] != season_abs_day((int16_t)rd16(g_mem, CUP + 0x40), 1, 1) + 210) fails++, printf("FAIL the draw of a round: %ld\n", plan_made[1] - jan);
-    wr32(g_mem, CUP + 0xa3, rounds), wr16(g_mem, CUP + 0x3c, many), wr32(g_mem, CUP + 0x45, drawn), file = "x";
+    wr32(g_mem, CUP + 0xa3, rounds), wr16(g_mem, CUP + 0x3c, many), wr32(g_mem, CUP + 0x45, drawn);
+    /* A chain draws its groups on its own day, not today. */
+    file = "new_goldcup_qual", chain_draw = jan + 240, empty_store();
+    run(0, -1);
+    if (plan_made[0] != jan + 240) fails++, printf("FAIL the draw day of a chain: %ld\n", plan_made[0] - jan);
+    chain_draw = 0;
+    /* The play-off of Asia with Oceania after a stage that ends late: 8 and 12 days after that end's next day (the plan adds 1). */
+    file = "wc_asia_league", row(0, 11, 0, 291, 2027, 0, 23), row(1, 11, 0, 294, 2027, 0, 24), row(2, 12, 0, 282, 2027, 0, 3), row(3, 12, 0, 317, 2027, 0, 4);
+    own = 0, wr32(g_mem, COUNT, 4), wr32(g_mem, CUP + 0x30, 0xffffffffu);
+    want("a play-off after a late stage", season_match_dates(CUP, LIST, COUNT), "11.0 291/2027 0:23, 11.0 295/2027 0:24, 12.0 304/2027 0:3, 12.0 309/2027 0:4");
+    file = "x";
     /* Asia: the class's table has the groups in stage 0 to come, and the first ties of stage 2 lie on their own days (no move). */
     wr16(g_mem, TODAY, 100), wr32(g_mem, CUP + 0x45, 0), empty_store(), match(2, 1, 31), match(2, 1, 32);
     want("ties on their own days before the draw", run(0, 2), "-1.0 200/2027 0:10, -1.1 230/2027 0:20, 0.0 250/2027 1152:0, 0.1 257/2027 1152:0, "

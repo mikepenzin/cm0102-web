@@ -513,6 +513,13 @@ static int year_loaded(int year)
     return 0;
 }
 
+static int day_year(long day)
+{
+    int year = 1980;
+    while (day_number(year + 1, 0) <= day) year++;
+    return year;
+}
+
 static void day_text(char *to, size_t size, int stage, long day, long now) { size_t n = strlen(to); snprintf(to + n, size - n, " %d:%+ld", stage, day - now); }
 
 static int no_tab(uint32_t obj)
@@ -546,7 +553,7 @@ static void planned_days(uint32_t rec, int edition, uint32_t list, int count, co
         if (!made && !over) continue;
         for (int j = i; j < plans; j++) {
             if (plan[j].rec != rec || plan[j].edition != p.edition || plan[j].stage != p.stage || plan[j].code != p.code) continue;
-            if (!over && plan[j].day > end + 14) continue;     /* made later: a stage that gets its groups after its ties */
+            if (!over && (plan[j].day > end + 14 || !year_loaded(day_year(plan[j].day)))) continue;     /* made later (a stage that gets its groups after its ties), or not in memory */
             long off = 9999, near = 0;
             for (int k = 0; k < have; k++)
                 if (all[k].edition == p.edition && all[k].stage == p.stage && all[k].code == p.code && labs(all[k].day - plan[j].day) < off) off = labs(all[k].day - plan[j].day), near = all[k].day;

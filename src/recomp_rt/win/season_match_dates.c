@@ -466,12 +466,13 @@ static void set_day(SeasonDate *r, long day)
 }
 
 /* The day that a stage with its first day `first` will be made: the draw day of the Asian groups (update_for_date 0x913140 draws them
- * on day +0xb6 of year +0x40 + +0xb8 while +0x45 is 0), else the day after the last match of the stages that end before it, and never
+ * on day +0xb6 of year +0x40 + +0xb8 while +0x45 is 0), that of a chain (season_chain_draw_day), else the day after the last match of the stages that end before it, and never
  * before today. */
 static long made_day(uint32_t comp, const SeasonDates *d, int stage, long first, long now)
 {
     const char *file = season_change_file(comp);
-    long at = now;
+    long at = now, chain = season_chain_draw_day(comp, stage);
+    if (chain > at) at = chain;
     if (file && !strcmp(file, "wc_asia_league") && !rd32(g_mem, comp + COMP_DRAWN)) {
         long draw = season_abs_day((int16_t)rd16(g_mem, comp + COMP_YEAR) + (int16_t)rd16(g_mem, comp + 0xb8u), 1, 1) + (int16_t)rd16(g_mem, comp + 0xb6u);
         if (draw > at && draw < first) at = draw;
@@ -504,6 +505,21 @@ static long round_draw(uint32_t comp, int stage, int code)
 
 /* The stages without a match, all[] the days of the store: the draw will put their match days on FIFA days by a plan, so the
  * tab has the days of that plan. Returns 1 when a row changes. */
+/* The play-off with another confederation (Asia's stage 12, Oceania's stage 2) when the stages before it end on or after its real draw
+ * day, 7 days before its first leg: tie_dates_of (season_intl_qual.c) then plays it 8 and 12 days after the day on which it is made
+ * (the World Cup of 2010: Asia's own play-off ends on 22 October 2009, the real first leg was on the 10th). That day, else 0. */
+static long late_tie(uint32_t comp, const SeasonDates *d, int stage, long leg)
+{
+    const char *file = season_change_file(comp);
+    long last = 0;
+    if (!file || !((!strcmp(file, "wc_asia_league") && stage == 12) || (!strcmp(file, "wc_oceania_league") && stage == 2))) return 0;
+    for (int i = 0; i < d->n; i++) {
+        long day = season_abs_day(d->row[i].year, 1, 1) + d->row[i].day;
+        if (d->row[i].stage < stage && day > last) last = day;
+    }
+    return last && last + 1 >= leg - 7 ? last + 1 : 0;
+}
+
 static int planned_days(uint32_t comp, int conf, const Stored *all, int count, SeasonDates *d)
 {
     long now = season_abs_day((int16_t)rd16(g_mem, GAME_DATE + 2), 1, 1) + (int16_t)rd16(g_mem, GAME_DATE);
@@ -532,7 +548,8 @@ static int planned_days(uint32_t comp, int conf, const Stored *all, int count, S
                 }
         }
     }
-    for (int i = 0; i < d->n; i++) {            /* the two legs of a round: code + 3 and + 4 (season_dates_round) */
+    for (int at = 0; at < 2 * d->n; at++) {     /* the two legs of a round: code + 3 and + 4 (season_dates_round), a late tie last */
+        int i = at % d->n;
         SeasonDate *a = &d->row[i];
         int has = a->code % 10 != 3;
         for (int k = 0; k < count && !has; k++) has = all[k].stage == a->stage && all[k].code == a->code;
@@ -540,7 +557,9 @@ static int planned_days(uint32_t comp, int conf, const Stored *all, int count, S
             SeasonDate *b = &d->row[k];
             long one = season_abs_day(a->year, 1, 1) + a->day, two = season_abs_day(b->year, 1, 1) + b->day, x, y;
             if (b->stage != a->stage || b->round != a->round || b->code != a->code + 1 || one < now || two <= one || two - one > 60) continue;
-            long made = made_day(comp, d, a->stage, one, now), draw = round_draw(comp, a->stage, a->code);
+            long made = made_day(comp, d, a->stage, one, now), draw = round_draw(comp, a->stage, a->code), late = late_tie(comp, d, a->stage, one);
+            if (!late != (at < d->n)) break;
+            if (late) made = late, draw = 0, one = late + 8, two = one + 4, set_day(a, one), set_day(b, two), changed = 1;
             season_fifa_plan_legs(conf, draw > made ? draw : made, one, two, &x, &y);
             if (x != one || y != two) set_day(a, x), set_day(b, y), changed = 1;
             break;
