@@ -268,7 +268,7 @@ try {
     await openPicture();
     await press();
     await ctx.unroute('**/api/me');
-    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, user: { id: 'other', email: 'other@example.com' } }) }));
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, user: { id: 'other', email: 'other@example.com' }, early: { legend: false, features: { 'career-timeline': LATER } } }) }));
     const asked = p.waitForResponse('**/api/me');
     await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
     await asked; await p.waitForTimeout(300);
