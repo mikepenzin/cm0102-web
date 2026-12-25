@@ -2295,6 +2295,7 @@ fastest. The sample screen, which players do not have and which carries more of 
 680 ms in the container where the screens are written, on every build since 22 December 2026: read it as a comparison, and hold
 a real screen to the limits. Season review (`--review`, 23 December 2026, three runs of 10): 404 to 452 ms, again 113 to 141,
 the longest stop 63 to 73; as plain code it was 143 to 197, again 107 to 118, 30 to 38.
+With the timeline (25 December 2026, a slower machine, 6 visits each): 583 ms, again 166, the longest stop 91; the plain list there 461 to 531, 149 to 156, 79 to 93.
 
 ## Settings
 

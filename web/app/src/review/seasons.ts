@@ -88,6 +88,8 @@ export class Seasons {
         this.facts.set(kept);
         this.reading.set(!kept);
         if (kept) return;
+        await new Promise((r) => { setTimeout(r, 100); });          // the timeline is drawn first
+        if (mine !== turn) return;
         const t0 = Date.now();
         try {
           const got = await readFacts(career, manager, { pause: () => new Promise<void>((r) => { setTimeout(r); }), gone: () => mine !== turn });

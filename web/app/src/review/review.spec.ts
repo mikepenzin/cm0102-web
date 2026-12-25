@@ -151,7 +151,8 @@ describe('Season review', () => {
 
   // ---- The timeline (features.js 'career-timeline') ----
 
-  const timelined = async (more = {}) => { const s = await screen({ timeline: true, ...more }); for (let i = 0; i < 30 && !s.el.querySelector('.stop') || s.el.querySelector('cm-timeline cm-loading'); i++) await s.shown(); return s; };
+  const till = async (s: { shown(): Promise<void> }, there: () => boolean) => { for (const end = Date.now() + 3000; !there() && Date.now() < end;) await s.shown(); expect(there()).toBe(true); };
+  const timelined = async (more = {}) => { const s = await screen({ timeline: true, ...more }); await till(s, () => Boolean(s.el.querySelector('.stop')) && !s.el.querySelector('cm-timeline cm-loading')); return s; };
 
   it('the timeline: the running season on top, then the newest, each finished one with its Review and the way back to it', async () => {
     const s = await timelined();
@@ -170,12 +171,12 @@ describe('Season review', () => {
   it('the timeline: the places at once, the files only when the players are read; the facts are read once', async () => {
     let give = (): void => {}, reads = 0;
     const s = await screen({ timeline: true, career: { readPeople: () => { reads++; return new Promise<void>((r) => { give = r; }); } } });
-    for (let i = 0; i < 30 && !s.el.querySelector('.stop'); i++) await s.shown();
+    await till(s, () => Boolean(s.el.querySelector('.stop')) && reads === 1);
     expect(s.text('cm-timeline cm-loading')).toContain('Reading the players of your seasons');
     expect(s.el.querySelectorAll('.stop').length).toBe(4);
     expect(s.el.querySelector('[data-story="save-pdf"]')!.getAttribute('aria-disabled')).toBe('true');
     give();
-    for (let i = 0; i < 30 && s.el.querySelector('cm-timeline cm-loading'); i++) await s.shown();
+    await till(s, () => !s.el.querySelector('cm-timeline cm-loading'));
     expect(s.el.querySelector('[data-story="save-pdf"]')!.getAttribute('aria-disabled')).toBeNull();
     expect(s.text('.events')).toContain('Al Good');
     await s.press('[data-review-year="2001"]');
