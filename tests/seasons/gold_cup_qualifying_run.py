@@ -51,6 +51,11 @@ def planned():
         for n, phase in enumerate(spec.split("|")):
             day, month, later = re.search(r"@(\d+)\.(\d+)(\+*)", phase).groups()
             out[FILES[name], int(year), n] = datetime.date(int(year) + len(later), int(month), int(day))
+    for file in FILES.values():                 # the last row of a file holds for the editions after it too
+        last = max(y for f, y, _ in out if f == file)
+        rows = [(n, d) for (f, y, n), d in out.items() if (f, y) == (file, last)]
+        for add in range(1, 80):
+            out.update({(file, last + add, n): d.replace(year=d.year + add) for n, d in rows})
     return out
 
 
