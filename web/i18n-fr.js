@@ -2566,4 +2566,10 @@ export default {
   "The disk is full, so the browser cannot open its storage: saves kept in this browser cannot be read now. Free some room on the disk, then load the page again.": "Le disque est plein et le navigateur ne peut pas ouvrir son stockage : les sauvegardes gardées dans ce navigateur sont illisibles pour l'instant. Libérez de la place sur le disque, puis rechargez la page.",
   "Your browser now keeps these saves when the disk runs low.": "Votre navigateur garde maintenant ces sauvegardes quand le disque manque de place.",
   "Load the page again": "Recharger la page",
+  "Not released": "Pas encore sorti",
+  "Club Legends have it now · no day for everyone yet": "Les Club Legends l'ont déjà · pas encore de date pour tous",
+  "To host a game, open this page on a computer.": "Pour créer une partie, ouvrez cette page sur un ordinateur.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account.": "Jouez avec des amis. Rejoignez la partie d'un ami avec un code ou un lien, gratuitement et sans compte.",
+  "No day yet": "Pas encore de date",
+  "{file} holds training schedules or searches, which cannot be uploaded here.": "{file} contient des programmes d'entraînement ou des recherches, qui ne peuvent pas être envoyés ici.",
 };

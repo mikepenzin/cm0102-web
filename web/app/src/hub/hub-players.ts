@@ -25,7 +25,7 @@ const kept = new WeakMap<OpenFile, WritableSignal<Asked>>();
   styles: ':host { display: contents; }',
   template: `
     <div class="ed-search"><input id="editor-search" type="search" [placeholder]="t('Search a player or a club')" [attr.aria-label]="t('Search a player or a club')" autocomplete="off" spellcheck="false" [value]="first" (input)="type($event)">
-      @if (set) { <button id="editor-add" type="button" (click)="hub.part.showPlayer(null, { beside: true })">{{ t('Add a player') }}</button> }</div>
+      @if (set) { <button id="editor-add" [attr.data-gate]="madeNew ? 'own-club' : null" type="button" (click)="hub.part.showPlayer(null, { beside: true })">{{ t('Add a player') }}</button> }</div>
     @if (nationOpen() || leagueOpen()) {
       <div class="ed-filters">
         @if (nationOpen()) {
@@ -39,7 +39,7 @@ const kept = new WeakMap<OpenFile, WritableSignal<Asked>>();
             @for (c of clubs(); track c.id) { <option [value]="c.id" [selected]="'' + c.id === asked().club" data-raw>{{ c.name }}</option> }</select>
         }<span id="editor-league-badge">@if (leagueOpen()) {<cm-badge feature="league-club" />}</span></div>
     }
-    @if (!leagueOpen()) { <div id="editor-league-locked" class="small"><cm-locked feature="league-club" /></div> }
+    @if (!leagueOpen()) { <div id="editor-league-locked" data-gate="league-club" class="small"><cm-locked feature="league-club" /></div> }
     <div id="editor-results">
       @for (x of drawn(); track x.row) {
         <button type="button" class="ed-row" [class.edited]="hub.isChanged(x.row)" [class.on]="hub.player() === x.row" [attr.data-row]="x.row" (click)="hub.part.showPlayer(x.row, { beside: true })"><b data-raw>{{ name(x) }}</b><span>@if (x.club) {<bdi data-raw>{{ x.club }}</bdi>} @else {{{ t('No club') }}} · <bdi data-raw>{{ x.pos }}</bdi> · {{ x.born || '' }}</span><i>{{ x.ca }}/{{ x.pa }}</i></button>
@@ -53,6 +53,8 @@ export class HubPlayers {
   private readonly account = inject(Account);
   private readonly file = this.hub.open();                 // the tab lives within one open file
   protected readonly set = this.file.kind === 'set';
+  // A new player in a data set of format 2 (the Update Team's) comes with Create club (hub-player.ts no()).
+  protected readonly madeNew = this.set && (this.file.model as { format?: number }).format === 2;
   protected readonly asked = kept.get(this.file) ?? signal<Asked>({ text: '', nation: '', league: '', club: '' });
   protected readonly first = this.asked().text;
   protected readonly nationOpen = computed(() => this.account.access('nationality').state !== 'locked');

@@ -816,14 +816,16 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     // Download for the PC game: the item, with the Early access badge for a Club Legend; locked: its name dimmed and the
     // locked line, no button (it does nothing).
     const pcItem = (i) => {
-      const a = pc.access(), label = esc(tx({ key: 'Download for the PC game (without the Bosman Edition)' }));
+      const a = pc.access();
+      if (a.hidden) return '';                       // not released (early.js)
+      const label = esc(tx({ key: 'Download for the PC game (without the Bosman Edition)' }));
       return a.state === 'locked' ? `<span class="pc-locked" role="none"><span class="dim">${label}</span>${a.locked}</span>`
         : `<button type="button" role="menuitem" data-pc="${i}">${label}${a.badge ?? ''}</button>`;
     };
     // Season review: dimmed (aria-disabled, still focusable: a press says why) for a save with no finished season.
     const reviewButton = (f, i) => (review.known(f) === false
-      ? `<button class="dim" aria-disabled="true" data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}" title="${esc(tx({ key: 'No finished season yet: the first review comes at the end of the season' }))}">${reviewLabel()}</button>`
-      : `<button data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}">${reviewLabel()}</button>`);
+      ? `<button class="dim" data-gate="season-review" aria-disabled="true" data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}" title="${esc(tx({ key: 'No finished season yet: the first review comes at the end of the season' }))}">${reviewLabel()}</button>`
+      : `<button data-gate="season-review" data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}">${reviewLabel()}</button>`);
     function reviewLabel() { return twoLabels(esc(tx({ key: 'Season review' })), esc(tx({ key: 'Review' }))); }
     // A save the browser can no longer read: marked, with what to do, and Remove (nothing goes by itself).
     lost = unreadableSaves().filter((x) => !shown.saves.some((f) => f.name === x.name));   // a copy uploaded since: that one
@@ -1169,7 +1171,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const restored = {};
       const extra = { training: sorted.training ?? [], searches: sorted.searches ?? [] };
       if (!userFiles() && (extra.training.length || extra.searches.length)) {
-        notes.push({ key: '{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.', vars: { file: file.name } });
+        notes.push(userFiles.hidden?.() ? { key: '{file} holds training schedules or searches, which cannot be uploaded here.', vars: { file: file.name } }
+          : { key: '{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.', vars: { file: file.name } });
       }
       for (const [tab, list, out] of [['training', extra.training, trainingDone], ['searches', extra.searches, searchesDone]]) {
         const kind = KINDS.find((k) => k.tab === tab);

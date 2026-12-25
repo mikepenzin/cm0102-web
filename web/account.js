@@ -17,6 +17,7 @@ import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, m
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
+import { hiddenKeys, rememberFeatures, withNoDays } from './early.js';
 import { toDisk } from './disk.js';
 import { pageRemoved, pageWrote } from './midsave.js';
 import { writeZip } from './zip.js';
@@ -37,7 +38,7 @@ const when = (time) => new Date(time).toLocaleString(dateLocale(), { dateStyle: 
 export async function fetchMe(timeoutMs = 8000) {
   try {
     const r = await fetch('/api/me', { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
-    return r.ok ? await r.json() : null;
+    return r.ok ? withNoDays(await r.json()) : null;
   } catch {
     return null;
   }
@@ -1210,11 +1211,12 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
   }
 
   // What the listeners follow: the account, Membership, and the level (a Squad Player who becomes a Club Legend keeps
-  // Membership, and an early thing unlocks).
-  const key = (m) => `${m?.user?.email ?? ''}|${Boolean(m?.user?.cloud)}|${m?.user?.level ?? ''}|${Boolean(m?.early?.legend)}|${m?.user?.stats}`;
+  // Membership, and an early thing unlocks), and what is released to this player.
+  const key = (m) => `${m?.user?.email ?? ''}|${Boolean(m?.user?.cloud)}|${m?.user?.level ?? ''}|${Boolean(m?.early?.legend)}|${m?.user?.stats}|${hiddenKeys(m)}|${m?.early?.unreleased ?? ''}`;
   async function refresh() {
     const before = key(me);
     me = (await fetchMe()) ?? me;
+    rememberFeatures(me);
     setPretend(me?.pretend ?? null);              // an admin's pretend day (Help, the preview): christmas.js's clock
     render();
     if (key(me) !== before) for (const f of listeners) f(me);

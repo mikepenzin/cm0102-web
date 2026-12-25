@@ -2566,4 +2566,10 @@ export default {
   "The disk is full, so the browser cannot open its storage: saves kept in this browser cannot be read now. Free some room on the disk, then load the page again.": "De schijf is vol, dus de browser kan zijn opslag niet openen: saves in deze browser kunnen nu niet worden gelezen. Maak ruimte vrij op de schijf en laad de pagina dan opnieuw.",
   "Your browser now keeps these saves when the disk runs low.": "Je browser bewaart deze saves nu ook als de schijf bijna vol is.",
   "Load the page again": "Pagina opnieuw laden",
+  "Not released": "Niet uitgebracht",
+  "Club Legends have it now · no day for everyone yet": "Club Legends hebben het al · nog geen datum voor iedereen",
+  "To host a game, open this page on a computer.": "Open deze pagina op een computer om een spel te starten.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account.": "Speel met vrienden. Doe mee met het spel van een vriend met een code of link, gratis en zonder account.",
+  "No day yet": "Nog geen datum",
+  "{file} holds training schedules or searches, which cannot be uploaded here.": "{file} bevat trainingsschema's of zoekopdrachten, die je hier niet kunt uploaden.",
 };

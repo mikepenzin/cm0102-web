@@ -30,7 +30,7 @@ import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import './ownclub.js';                                // for its screen (web/app/src/hub/hub-ownclub.ts)
 import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
 import './playerwords.js';                              // for the player's and the staff's forms (web/app/src/hub/)
-import { badgeHtml, earlyState, lockedHtml } from './early.js';
+import { applyGates, badgeHtml, earlyState, isHidden, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
 import { phoneKind } from './phonehost.js';
@@ -780,6 +780,9 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 
 const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = !keeper.atRisk().length; }, notKept: () => notKeptLine(),
   onDeleted: (id) => forgetDiary(id) });
+// What is not released to this player is off the page (early.js): first of all, before any other part hears of a change.
+applyGates(account.me);
+account.onAccountChange(() => applyGates(account.me));
 // After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
@@ -790,11 +793,12 @@ account.ready?.then((me) => {
   const date = new Date(k.until).toLocaleDateString(language() === 'en' ? undefined : language(), { dateStyle: 'medium', timeZone: 'UTC' });
   toast(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date }), { ms: 12000 });
 }).catch(() => {});
-// A feature of features.js: its early-access state, its badge and its locked line (early.js).
+// A feature of features.js: its early-access state, its badge and its locked line (early.js). hidden: not released, so it is
+// locked and nothing of it shows, no locked line either.
 const featureAccess = (key) => {
   const state = earlyState(account.me, key);
-  return { state, badge: state === 'early' ? ` ${badgeHtml()}` : '',
-    locked: state === 'locked' ? lockedHtml(account.me.early.features[key], { signedIn: Boolean(account.me?.user), offer: account.me?.offer ?? null }) : '' };
+  return { state, hidden: isHidden(account.me, key), badge: state === 'early' ? ` ${badgeHtml(account.me, key)}` : '',
+    locked: state === 'locked' ? lockedHtml(account.me?.early?.features?.[key], { signedIn: Boolean(account.me?.user), offer: account.me?.offer ?? null }) : '' };
 };
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
@@ -864,7 +868,8 @@ async function takeFiles() {
     await Promise.race([account.ready?.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
     const free = $('saves').open || (!playing() && await nothingOpen());   // the action's own address opens Saved games too
     if (!running || handedOver) return;
-    if (featureAccess(INSTALL_KEY).state === 'locked') { filesToTake.length = 0; if (free) helpAt('help-install'); return; }
+    const a = featureAccess(INSTALL_KEY);
+    if (a.state === 'locked') { filesToTake.length = 0; if (free && !a.hidden) helpAt('help-install'); return; }
     while (filesToTake.length) {
       const files = filesToTake.shift();
       log(`page: ${files.length} file${files.length === 1 ? '' : 's'} opened with the installed app`);
@@ -885,7 +890,8 @@ async function openShortcut(player) {
   if (filesToTake.length) { await takeFiles(); return; }
   if (!await nothingOpen()) return;                      // a game began behind it: no window over that
   log(`page: opened with the icon's shortcut ${to}`);
-  if (featureAccess(INSTALL_KEY).state === 'locked') { helpAt('help-install'); return; }
+  const a = featureAccess(INSTALL_KEY);
+  if (a.state === 'locked') { if (!a.hidden) helpAt('help-install'); return; }
   if (to === 'online' && onlineUi) { $('online-open').click(); return; }
   if (to !== 'continue') { $('saves-open').click(); return; }
   const last = listSaves(window.Module.FS).saves[0];
@@ -1402,13 +1408,14 @@ const yearSaves = async () => (gameFS
   : savesInStorage());
 const yearCard = mountYearCard({ saves: yearSaves, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
 // The card's opening is also a look of the year ledger (yearbook.js), which records what it has not seen yet.
+const yearStoryOn = () => cardOn() && !isHidden(account.me, 'year-story');       // its days, and released (early.js)
 const openYearCard = (opts) => { yearLedger?.refresh(); yearCard?.open(opts); };
 // The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
 // never over the game picture.
 const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
 account.ready?.then(() => snow.redraw()).catch(() => {});
 snowBusy = () => snow.gameBusy();
-const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
+const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && yearStoryOn()); };
 $('help-yearcard').onclick = () => { $('help').close(); openYearCard({ from: $('help-open') }); };
 account.ready?.then(yearCardRow).catch(() => {});
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
@@ -2866,7 +2873,7 @@ function runEngine(files, info) {
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
         pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open(), joining: () => account.waitForLegend() },
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
-        userFiles: () => featureAccess('user-files').state !== 'locked',
+        userFiles: Object.assign(() => featureAccess('user-files').state !== 'locked', { hidden: () => featureAccess('user-files').hidden }),
         keepCareer: (name) => (diary && !diaryLocked() ? diary.keepWhole(name) : null) });
       savesRedraw = () => savesPanel.redraw();
       savesTake = (files) => savesPanel.take(files);
@@ -3134,7 +3141,7 @@ let startBoxUp = false;
 function yearWayIn() {
   let had = false, closed = false;
   try { had = localStorage.getItem(INVITE_KEY) === '1'; closed = localStorage.getItem(STRIP_KEY) === 'closed'; } catch { /* not kept: not shown */ }
-  return cardOn() && !yearInviteOff && yearSavesHere > 0 && had && !closed;
+  return yearStoryOn() && !yearInviteOff && yearSavesHere > 0 && had && !closed;
 }
 function yearPill() { $('year-pill').hidden = startBoxUp || !yearWayIn(); }
 const yearChip = () => (yearWayIn()
@@ -3156,7 +3163,7 @@ async function yearInvite(info) {
 }
 async function yearInviteStep(info) {
   yearInviteOff = info?.yearInvite === false;
-  if (!cardOn() || yearInviteOff) return;
+  if (!yearStoryOn() || isHidden(account.me, 'year-invite') || yearInviteOff) return;
   // The lookup has YEAR_SAVES_MS (the owner, 11 December 2026: a stuck browser storage must never keep a player from
   // the game): past it, no invite and no chip this time, not marked as had (it may show next visit); its late answer
   // is dropped.
