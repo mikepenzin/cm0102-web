@@ -42,6 +42,7 @@
 #include "season_calendar_move.h"
 #include "season_names.h"
 #include "season_uefa_league.h"
+#include "season_uefa.h"
 #include "caps_wide.h"
 
 #include <stdarg.h>
@@ -935,6 +936,7 @@ void season_change_loaded(void)
     if (rt_unwinding || !season_code_on()) return;
     if (season_point < season_start_year()) season_point = season_start_year();   /* a version 1 part */
     if (!kinds_on()) return;
+    season_uefa_super_cup_loaded();
     for (int k = 0; k < KIND_COUNT && !rt_unwinding; k++)
         if (season_rule_kinds[k]->loaded) season_rule_kinds[k]->loaded(season_start_year());
 }

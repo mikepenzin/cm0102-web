@@ -58,6 +58,7 @@ int rt_heap_live(uint32_t addr);   /* a heap block in use (heap.c) */
 /* The game code that last freed the 64-byte block addr (callers[0] the caller of free, then return addresses of the
  * stack), as many as max; 0 when none of the last 256 such frees was of addr (heap.c). */
 int rt_heap_freed_by(uint32_t addr, uint32_t *callers, int max);
+void rt_heap_ends_check(void);        /* RECOMP_BLOCK_ENDS=1, a test: tells the blocks written past their end */
 /* Also not RT_HOST_FROM to RT_HOST_TO (rt_layout.h: 0x21000000 to 0x60000000 on the desktop, 0x01000000 to 0x10000000
  * in the browser's compact layout): no block of the game lies there (the native RECOMP_GUARD protects the range), but
  * in the browser it holds the engine's own data, C stack and heap (host/web.c), so a sum of money in that range taken
