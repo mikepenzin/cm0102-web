@@ -267,13 +267,16 @@ static int field_known(uint32_t obj, int state)
 static int state_clubs(uint32_t obj, int state, uint32_t *out, int n)
 {
     if (!strcmp(STATE[state].uf, "ce")) {       /* a region object: the clubs of Ceará (season_bra_states.c) */
-        uint32_t all[64], back[BRA_CLUBS_MAX];
+        uint32_t all[64], back[BRA_CLUBS_MAX], rest[64];
         int k = season_bra_states_clubs(obj, all, 64), m = 0, j = 0, known = field_known(obj, state);
         for (int i = 0; i < k; i++) {
             if (known && j < BRA_CLUBS_MAX && in_list(last_field[state].down, last_field[state].down_n, all[i]))
                 back[j++] = all[i];
-            else if (m < n) out[m++] = all[i];
+            else rest[m++] = all[i];
         }
+        season_bra_states_places(rest, m, n);           /* the clubs of Série A, B and C first (F184) */
+        if (m > n) m = n;
+        memcpy(out, rest, sizeof *out * (size_t)m);
         for (int i = 0; i < j && m < n; i++) out[m++] = back[i];
         return m;
     }

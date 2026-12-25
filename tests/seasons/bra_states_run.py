@@ -19,6 +19,7 @@ clubs with the state "RG"), the three region objects take their state, the champ
 year pick again (the season changed), and every championship ends the run in the edition of the Paraense (F178: in a
 2001 start the new ones stayed a year behind). The row count of each line is that of the rules table: with changing rules on the
 row of the edition's real season (edition 2015: 2014/15), with it off the row of the start season in every edition (Q232, C543).
+With more clubs than places no club of Série A, B or C is left out for a club with no division (F184).
 
 --old (F178, running careers): the old build plays a 2001 career and saves it in the middle of the state tables (January
 2002) and in the off season (September 2002); the new build plays each on to 2004. The running season keeps its clubs, the
@@ -53,6 +54,7 @@ REGIONS = {"Brazilian North State Championship": "PA", "Brazilian Northeast Stat
            "Brazilian Central State Championship": "MT"}
 PICK = re.compile(r"recomp: brazil states: (.+?) (\d{4}): (\d+) clubs of ([A-Z]{2}) \(row (-?\d+), (\d+) in the data\):(.*)")
 FORM = re.compile(r"recomp: brazil states: ([a-z]{2}) (\d{4}): the real form, ")     # its clubs have no PICK line (season_bra_champ.c)
+PLACES = re.compile(r"recomp: brazil states: ([A-Z]{2}): (\d+) places for (\d+) clubs: (\d+) of Serie A to C out, (\d+) of none in")
 BOX = re.compile(r"message box from 0x[0-9a-f]+: (.*)")
 
 
@@ -107,6 +109,8 @@ def check_log(name, text, base):
                     fails.append(f"{name}: {year}: {c} in {seen[c]} and {record}")
                 seen[c] = record
         print(f"  {name}: {year}: {len(objects)} state championships, {sum(len(v[1]) for v in objects.values())} clubs")
+    fails += [f"{name}: {m[1]}: {m[4]} clubs of Série A to C have no place and {m[5]} without a division have one (F184)"
+              for m in PLACES.finditer(text) if int(m[4]) and int(m[5])]
     last = {}
     for record, year, *_ in picks:
         last[record] = max(year, last.get(record, 0))

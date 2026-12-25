@@ -35,6 +35,9 @@ int season_bra_states_other_state(uint32_t rec, uint32_t club);
 int season_bra_states_club(uint32_t club, char code[3]);
 /* The clubs of a region object's state in pick order, at most max (0: it keeps its region). */
 int season_bra_states_clubs(uint32_t obj, uint32_t *out, int max);
+/* Puts the clubs that get the places first when there are more clubs than places: those of Série A, B and C, then the pick
+ * order (F184, season_bra_pick_places). */
+void season_bra_states_places(uint32_t *club, int have, int places);
 
 /* Before the start_new_season of obj for a season; season 0 after it (F178, season_kind_comps). */
 void season_bra_states_starts(uint32_t obj, int season);
