@@ -91,7 +91,8 @@ test('a save that cannot be packed, on the disk or in memory: it waits, the othe
 test('a save whose record the browser deleted does not hold up the others', async () => {
   room = 1 << 30;
   const bytes = career(), sent = cloudOf(), { FS, sync, lines } = visit({ 'Career.sav': bytes, 'Gone.sav': fakeSaveBytes(51) });
-  FS.lookupPath('/user/Gone.sav').node.vault = 'out';
+  const look = FS.lookupPath;
+  FS.lookupPath = (path) => (path === '/user/Gone.sav' ? { node: { vault: 'out' } } : look(path));       // its contents are in the storage only
   useVault({ active: false, blob: async () => { throw new Error('the browser\'s storage no longer has Gone.sav'); } });
   try {
     const jobs = await sync.run({ replace: false });
