@@ -144,3 +144,31 @@ What a player can no longer see or do: nothing. The old save is only read.
 - `a85f0cd8`: a supercup left out counts as no fault only when the log has the line "one club won both titles" for the same cup and the same year (the text the engine writes, `season_new_cups.c` 617); the test covers another year and no such line. The changes in `monkey.c` are reached only with `RECOMP_MONKEY`. `npm test` passes at this head.
 
 What a player can no longer see or do: nothing, as nobody has the feature yet.
+
+## Third look: `ac23ceba`, and `32e15717` for its check
+
+**READY at `32e15717`. No new finding.** What changed since `b2e66d47`: a load that adds leagues clears the memory of the competitions it makes; the page loads the new save once more before it gives it out; the save's own parts and the manager's number in the scout ratings; Brisbane Roar under its older name.
+
+**At `ac23ceba` alone the check of the page failed** (CI and here): `addleagues-check.mjs` waited for three runs of the engine, and there are four now. The feature was right, the check was old. `32e15717` corrects it, and it passes here.
+
+**It needs the repair of C532 (F170).** A career started in German in 2001 and opened by this feature, Holland and Scotland added: with `ac23ceba` alone the engine stops at "index..cpp 5809" and the page refuses; with `01f57d65` merged in, every check passes. `32e15717` has that repair. So do not take `ac23ceba` without it.
+
+Read:
+
+- `season_comps_making`: on in the wrap of 0x669180, off in the wrap of 0x8386f0, which both a new game and a load reach. If the load is given up between the two, the filling stays on, but only in the program that adds leagues, which then ends. Without the two switches a new block is as before.
+- The rows of the scout ratings begin at 16 + 16 x the count at +8, with the manager in the first column: as `player_log.h` says. `bosman_marks.dat` holds bits only, `bosman_squads.dat` the ids of clubs and players: no national team in them.
+
+Run, with the engine of `ac23ceba` (the page's own `careerIn` and `addTo`, my own careers):
+
+| Career (England) | Added | Result |
+|---|---|---|
+| September 2002, the case of the fault | Germany and Holland | every check passes, loads again; then 330 days on, past the season change to July 2003, saved and loaded again: no box |
+| October 2014 | 14 countries, then Australia | every check passes, loads again, both times |
+| October 2001, in German | Holland and Scotland | refused without F170, passes with it (above) |
+
+- An ordinary career (England 2002, 55 days) is the same save, to the byte, with the engine of `ac23ceba` and that of `01f57d65`. This is one career, not the full same-save set, which nobody has run for this change.
+- `add_leagues_run.py`: all ok, the new fourth case too (memory filled with 187). `npm test` at `32e15717`: 1960 pass. The Python tools: 75 pass. `proven.py --check` ok.
+
+Not run: the fourth run of the engine in a real browser with the real game (the page's check plays the engine). Not reviewed here: `32e15717` also brings claude/release-days (the days of early access) and other branches; I looked at them only where they touch Add leagues.
+
+What a player can no longer see or do: nothing from this change. The work takes one more load of the game before the save is given out.

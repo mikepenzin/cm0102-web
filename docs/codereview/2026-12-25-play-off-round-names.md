@@ -2,7 +2,7 @@
 
 `claude/play-off-round-names` `9d4c4048`, three commits on main `643f9743`, for main only. CI green.
 
-**Verdict: NOT YET. One finding, C533, in the second part.** The first part is right.
+**Verdict: READY at `077b4b8c`** (second look, 25 December 2026). First look: not yet, one finding, C533, in the second part; the first part was right.
 
 ## C533 (MEDIUM): in the nine other languages, the results screens lose the round names they had in the player's language
 
@@ -32,6 +32,14 @@ Taken, as asked, in 077b4b8c. The new calls (the three screens, the menu, the cu
 
 Not done: the names in the nine languages. The places that were English before F168 are still English.
 
+**Fixed.** Read: the three new callers go through `known_now`, a call inside an older one keeps what that one has, and an older one inside a new one takes the names again. The code 110 to 10 is asked for in every language. Run with `077b4b8c`:
+
+- My German save of the table above, the same clicks: "Zweitrunden-Hinspiel" on 21 February and "Zweitrunden-Rückspiel" on 7 March, as before F168. The menu of rounds is as it was (Round of 16, in English before F168 too).
+- The English career, Results of the UEFA Cup: "Round of 16 Second Leg" and "Round of 32 Second Leg" as in the first look.
+- `round_name_news` and `season_round_names` pass here.
+
+Not repeated: the author's run for Norway and Holland, and the comparison of saves. Not looked at on screen: the news of a cup tie and the latest scores in German (the unit test covers the news).
+
 ## Read and run, right
 
 - The registers at the three return addresses: the fixture in esi (0x490e78, 0x7185ee) and ebx (0x7247fb), the competition's record at +0x14 (used so by the original at 0x724836). The width of the line under the name is measured from the text (0x5e5ad0), so a longer name fits. The news has 100 bytes for the name (0x4b0e65) and the longest is shorter.
@@ -41,4 +49,4 @@ Not done: the names in the nine languages. The places that were English before F
 
 Not run: the unit tests (CI has them), the same-save set. The author reports two saves of 340 days that are the same as main's.
 
-What a player can no longer see: the round names in the player's own language on the screens above (C533).
+What a player can no longer see: at `9d4c4048` the round names in the player's own language on the screens above (C533); at `077b4b8c` nothing.
