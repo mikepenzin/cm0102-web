@@ -9,6 +9,22 @@ from months import Run, faults, next_day
 D = datetime.date
 
 
+class LoadsAgain(unittest.TestCase):
+    def test_a_save_that_the_game_cannot_load_again_is_a_fault(self):               # England 2002 with Germany and Holland: every check of its bytes passed
+        for answer in (0, 1):
+            with tempfile.TemporaryDirectory() as t:
+                run = Run("p", "g", t, os.path.join(t, "r.tsv")); calls = []
+                def do(*cmd, **more):
+                    calls.append([str(x) for x in cmd])
+                    if cmd[0] == "run.py" and len(calls) > 5 and answer: return 1, "no save (code 70)"
+                    if cmd[0] == "run.py": os.makedirs(run.at("load"), exist_ok=True); open(run.at("load/samesave.sav"), "wb").write(b"new")
+                    return 0, "nation 84 today 2002-09-06; faults none" if cmd[0] == "check_fixtures.py" else ""
+                run.do = do; open(run.at("donor-2002-84.sav"), "w").close()
+                found = run.add("a.sav", datetime.date(2002, 9, 6), ["Holland"], {"Holland": 84})
+                self.assertEqual(found, {"Holland": "ok", "lot": "loaded again: no save (code 70)"} if answer else {"Holland": "ok"})
+                self.assertEqual(sum(c[0] == "run.py" for c in calls), 2)
+
+
 class Months(unittest.TestCase):
     def test_the_next_measured_day(self):
         self.assertEqual(next_day(D(2001, 7, 14)), D(2001, 7, 22))                 # the first month of a career counts too

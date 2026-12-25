@@ -4,7 +4,7 @@
 // every check goes over what it writes (docs/research/2026-12-23-add-leagues-stage3.md). A save that fails one check is not given out.
 import { SaveFile } from './savedit.js';
 import { DATABASE_PARTS, MAX_NATIONS, NATIONS, PARTS, calendarOf, careerAgainst, dataSetAgainst, everyPlayer, nationsOf, openMonth } from './addleagues.js';
-import { careerRun, donorRun, firstRun } from './leaguesrun.js';
+import { careerRun, donorRun, firstRun, loadRun } from './leaguesrun.js';
 
 export { DATABASE_PARTS };
 const HOME = 'England';                                  // the careers that were measured
@@ -64,7 +64,7 @@ function maker(stop) {
 export const STEPS = ['read', 'season', 'merge', 'load', 'check'];
 // The save (a Blob) with these nations' leagues, as bytes: { bytes, made, added: { countries: [{ name, first }], cups: the names of those that wait, or null: some do } }. onStep(step): as each of STEPS begins; stop: an AbortSignal. An error of the
 // engine or of a check has log: its lines, for the page's log.
-export async function addTo({ blob, names, database, info, chosen, onStep = () => {}, onLog = () => {}, stop = null, runs = { careerRun, donorRun, firstRun }, make = maker }) {
+export async function addTo({ blob, names, database, info, chosen, onStep = () => {}, onLog = () => {}, stop = null, runs = { careerRun, donorRun, firstRun, loadRun }, make = maker }) {
   const bytes = new Uint8Array(await blob.arrayBuffer()), file = new SaveFile(bytes), no = against(file, database) ?? (names.some((n) => LEFT_OUT.includes(n)) ? why('left out') : careerAgainst(file, names));
   if (no) throw no;
   const table = nationsOf(file), ids = names.map((n) => table.get(n).id), season = calendarOf(file).today.year, more = { stop, onLog };
@@ -81,6 +81,7 @@ export async function addTo({ blob, names, database, info, chosen, onStep = () =
     onStep('check');
     const { faults, told } = await work.check({ done: first.done, doneMap: first.map });
     if (faults.length) throw Object.assign(new Error(`the new save has ${faults.length} faults: ${faults[0]}`), { log: faults });
+    await runs.loadRun(info, chosen, first.done, more);                                 // what no check of its bytes says: that the game loads it again
     // The engine says how many cups it did not make because their day is past (one whose clubs are not in the game is in no new game either); their names are told when that is how many the checks found.
     const waits = first.log.filter((l) => /new cups: \w+ \d+ not made, its first match is past/.test(l)).length;
     return { bytes: first.done, made: merged.made, added: { countries: names.map((name, i) => ({ name, first: told.first[i] })), cups: told.cups.length === waits ? told.cups : null } };

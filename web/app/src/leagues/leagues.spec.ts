@@ -2,6 +2,7 @@ import { setLanguage } from '/i18n.js';
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage } from '../testing';
 import { Leagues } from './leagues';
+import type { Me } from '../page';
 import type { Added, Country, LeaguesPart, Look, Step } from './types';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -9,7 +10,7 @@ const COUNTRIES: Country[] = [{ name: 'Belgium', state: 'later', from: { month: 
   { name: 'Italy', state: 'open', from: null }, { name: 'Sweden', state: 'no', from: null }, { name: 'Wales', state: 'later', from: { month: 0, year: 2016 } }];
 const LOOK: Look = { day: { day: 295, year: 2015 }, no: null, countries: COUNTRIES, room: 14 };
 
-async function screen({ look = LOOK as Look | Error, part = {} as Partial<LeaguesPart>, saves = ['New.sav', 'Old.sav'], locked = false } = {}) {
+async function screen({ look = LOOK as Look | Error, part = {} as Partial<LeaguesPart>, saves = ['New.sav', 'Old.sav'], locked = false, me = null as Me | null } = {}) {
   TestBed.resetTestingModule();
   const calls: string[] = [], work: { step: (s: Step) => void; done: (made: { name: string; added: Added }) => void; fail: (err: unknown) => void; stop: AbortSignal; countries: string[] }[] = [];
   const all: LeaguesPart = { fits: true, playing: () => false, saves: () => saves, newName: (n) => n, said: (w) => w.key ?? w.message, show: () => { calls.push('show'); }, close: () => { calls.push('close'); },
@@ -17,6 +18,7 @@ async function screen({ look = LOOK as Look | Error, part = {} as Partial<League
     add: (_, countries, { onStep, stop }) => new Promise((done, fail) => { work.push({ step: onStep, done, fail, stop, countries }); }), ...part };
   const page = Object.defineProperty(fakePage(), 'leagues', { value: all });
   if (locked) page.features['add-leagues'] = { state: 'locked', badge: '', locked: '<i>later</i>' };
+  if (me) page.me = () => me;
   const { f, el } = await draw(Leagues, { page });
   const settle = async () => { for (let i = 0; i < 3; i++) { await new Promise((r) => { setTimeout(r); }); await f.whenStable(); } };
   await settle();
@@ -128,6 +130,13 @@ describe('the Add leagues screen', () => {
     await s.click('#leagues-open input[value="Italy"]');
     expect((s.at('#leagues-open input[value="France"]') as HTMLInputElement).disabled).toBe(true);
     expect(text(s.el)).toContain('15 countries at most');
+  });
+
+  it('on a phone: that a computer can do it, and how the new save comes back, with Cloud Saves and without', async () => {
+    const user = (cloud: boolean) => ({ user: { cloud } }) as unknown as Me, there = (await screen({ part: { fits: false }, me: user(true) })).el, file = (await screen({ part: { fits: false }, me: user(false) })).el, out = (await screen({ part: { fits: false } })).el;
+    expect(text(there)).toContain('Cloud Saves are on');
+    expect(text(there)).toContain('comes to this device the next time the game starts');
+    for (const el of [file, out]) { expect(text(el)).toContain('Download the save'); expect(text(el)).not.toContain('Cloud Saves are on'); }
   });
 
   it('locked, in another browser, or beside a game: one line and nothing read', async () => {

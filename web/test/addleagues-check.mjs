@@ -21,8 +21,8 @@ const site = await startDemoSite({ appDir: join(dirname(fileURLToPath(import.met
 
 const CHROME = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version().split('.')[0]}.0.0.0 Safari/537.36`;
 const LATER = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
-const me = (who) => ({ auth: true, offer: { price: '$5 a month', coffee: true, url: 'https://example.com/coffee' }, early: { legend: who === 'legend', features: who === 'open' ? {} : { [KEY]: LATER } },
-  user: who === 'out' ? null : { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: who === 'legend' ? 'legend' : 'free', cloud: false, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } });
+const me = (who, cloud = false) => ({ auth: true, offer: { price: '$5 a month', coffee: true, url: 'https://example.com/coffee' }, early: { legend: who === 'legend', features: who === 'open' ? {} : { [KEY]: LATER } },
+  user: who === 'out' ? null : { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: who === 'legend' ? 'legend' : 'free', cloud, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } });
 // The engine's worker: each run gives its files, and the page's window hears what was asked. The merge's worker: the faults that the scene wants.
 const ENGINE = `onmessage = ({ data }) => { new BroadcastChannel('ran').postMessage({ env: data.env, save: data.save?.bytes.length ?? 0 });
   const save = data.save?.bytes, made = new Uint8Array((save?.length ?? 9) + (data.env.RECOMP_ADD_LEAGUES ? 20 : 0)).fill(7); if (save) made.set(save);        // the first load's own save: 20 bytes more
@@ -39,11 +39,11 @@ async function start(p) {
   if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
   await p.waitForFunction(() => window.__fake && !document.getElementById('editor-open').hidden && !document.querySelector('.box')?.offsetParent);
 }
-async function scene(label, { who = 'legend', saves = {}, database, faults = [], wait = 30, agent = CHROME, lang = 'en', marked = false, size = { width: 1280, height: 860 } } = {}, fn) {
+async function scene(label, { who = 'legend', saves = {}, database, faults = [], wait = 30, agent = CHROME, lang = 'en', marked = false, size = { width: 1280, height: 860 }, cloud = false } = {}, fn) {
   const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: shots ? 2 : 1, serviceWorkers: 'block', userAgent: agent });
   try {
     ctx.setDefaultTimeout(15000);
-    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me(who)) }));
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me(who, cloud)) }));
     for (const [name, body] of [['leaguesworker', ENGINE.replace('WAIT', wait)], ['leaguesmaker', MAKER.replace('FAULTS', JSON.stringify(faults))]]) await ctx.route(`**/${name}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body }));
     if (marked) await ctx.route(`**/i18n-${lang}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body: MARKED() }));
     await ctx.addInitScript((l) => { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1'], ['cm0102-lang', l]]) localStorage.setItem(k, v);
@@ -93,7 +93,8 @@ await scene('Club Legend', base, async ({ p, text, shot, names, bytes }) => {
   check('the new save is what the engine wrote at the first load', (await bytes('Leeds more leagues.sav')) === Buffer.from(mine.bytes).toString('latin1') + '\x07'.repeat(20));
   check('the old save is as it was, to the byte', await bytes('Leeds.sav') === Buffer.from(mine.bytes).toString('latin1'));
   const ran = await p.evaluate(() => window.ran.map(({ env, save }) => [env.RECOMP_DONOR_LEAGUES ?? '', env.RECOMP_START_SEASON ?? '', env.RECOMP_ADD_LEAGUES ?? '', save > 0]));
-  check('three runs of the engine: the career, the second game of its season, the first load', JSON.stringify(ran) === JSON.stringify([['', '', '', true], ['1', '2001', '', false], ['', '', '1', true]]), ran);
+  check('four runs of the engine: the career, the second game of its season, the first load, and the new save once more', JSON.stringify(ran) === JSON.stringify([['', '', '', true], ['1', '2001', '', false], ['', '', '1', true], ['', '', '', true]]), ran);
+  check('the last run loads the new save itself', await p.evaluate(() => window.ran.at(-1).save) === mine.bytes.length + 20);
   check('what was added, its first match, and the cups that wait', /Holland first league match 8 October 2001 Begun already, so played from next season: Dutch Super Cup/.test(await text('#leagues-added')), await text('#leagues-added'));
   await shot('done');
   await p.locator('#leagues-show').click();
@@ -163,7 +164,14 @@ await scene('after its day', { ...base, who: 'open' }, async ({ p, text }) => {
 await scene('Safari on a Mac', { ...base, agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' }, async ({ p, text }) => {
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-browser').waitFor();
-  check('a browser it was not measured in: one line, no choice', /Chrome and Edge/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  check('a browser it was not measured in: a computer can do it, no choice', /Chrome and Edge.*Download the save/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+});
+
+await scene('an Android phone with Cloud Saves', { ...base, cloud: true, size: { width: 390, height: 844 }, agent: 'Mozilla/5.0 (Linux; Android 16; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' }, async ({ p, text, shot }) => {
+  await p.locator('#editor-leagues').click();
+  await p.locator('#leagues-elsewhere').waitFor();
+  check('a phone: the save comes back through Cloud Saves, no choice', /Chrome and Edge.*Cloud Saves are on.*comes to this device/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  await shot('phone');
 });
 
 await scene('another language', { ...base, lang: 'de', marked: true }, async ({ p }) => {

@@ -138,7 +138,7 @@ export function places(career, donor, save) {
     const club = a.clubs[xn.i4(1947 + 4 * k)] ?? null, ground = a.grounds[cn.i4(k * CLUB + 0x69)] ?? null;
     const ok = (theirs.get(key(cn, k)) ?? []).some((r) => {
       const g = d.grounds[cd.i4(r * CLUB + 0x69)] ?? null;
-      return d.clubs[xd.i4(1947 + 4 * r)] === club && (ground === null ? g === null || !held.has(g) : g === ground);
+      return clubName(d.clubs[xd.i4(1947 + 4 * r)]) === clubName(club) && (ground === null ? g === null || !held.has(g) : g === ground);
     });
     if (!ok) out.push(`${text(cn.b, k * CLUB + 4)}: ${club}, ${ground}: not the donor's club or ground`);
   }

@@ -58,6 +58,8 @@ names = as_[110 * ME + 4:110 * ME + 16]; stats = 8 + 32 * I(get(A, 'player stats
 COLUMN = {'club.dat': (0, 581, range(0x9b, 0x1db, 4)), 'Preferences.dat': (0, 52, range(28, 52, 4)), 'scout_manager.dat': (102004, 680, (0,)),
           'staff records.dat': (0, 210, (134,)), 'fog.dat': (5, 1 << 30, (0,)), 'club history.tmp': (0, 53, (9,)), 'staff history.tmp': (0, 57, (17,)),
           'past_year_awards.tmp': (0, 78, (14, 38, 62)), 'player stats.dat': (spoken, 6, (0,))}
+LOG = 'bosman_player_log.dat'                          # the last scout ratings, after the clean sheets (player_log.h)
+if any(m.name == LOG for m in A.members): COLUMN[LOG] = (16 + 16 * I(get(A, LOG), 8), 16, (0,))
 for m in list(A.members):
     if m.name in ('index.dat', 'staff.dat', 'general.dat') or m.name.endswith(('.lng', '_names.dat', '.parts')): continue
     b = get(A, m.name); raw = struct.pack('<i', ME); q = b.find(raw); start, w, cols = COLUMN.get(m.name, (0, 1, ())); done = []

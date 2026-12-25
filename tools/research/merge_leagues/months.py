@@ -10,6 +10,7 @@ import datetime
 import glob
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -105,6 +106,9 @@ class Run:
                      ("check_divisions.py", loaded, donor, *ids)):
             code, text = self.do(*step)
             if code: others.append(f"{step[0]}: " + " | ".join(x.strip() for x in text.splitlines() if "none" not in x and "the same" not in x)[:250])
+        again = self.at("again-HOLIDAY.sav"); shutil.copyfile(loaded, again)             # what no check of its bytes says: that the game loads it again
+        code, text = self.do("run.py", self.program, self.game, again, self.at("again"), 0, "--stall", 5)
+        if code: others.append("loaded again: " + (text.splitlines() or ["?"])[-1])
         return faults(self.do("check_fixtures.py", new, loaded, donor, *ids)[1], others, dict(zip(ids, names)))
 
     def year(self, career, year):

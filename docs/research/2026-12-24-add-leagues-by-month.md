@@ -11,6 +11,8 @@ were right. A month without a run is closed, and so is one with a fault that no 
 **Being measured again.** The merge was repaired on 24 December (the people and clubs, C458 to C462, and the clubs of one start season, below). The results
 hold only runs of the merge after that; a month without one is closed, whatever an earlier run said, and more come as they are measured. Start years 2001 and
 2002 ran on the engine of `0bb5b806`, from 2003 on that of `d5816292`, with main's changes for the ten languages in it.
+Since then the merge itself has changed in one place only (the last scout ratings move with the manager's number), so these results stand. None of the runs of the
+morning of 25 December loaded the finished save once more; the page does so on the player's own save, and `months.py` does since then.
 
 **What it does not say.** The careers are in England, played by the computer, in their first season; the day is the 22nd but for the sample below. **All were
 made with the game's own data (3.9.68).** A month that is open is therefore no promise, so the page checks every new save itself, on the player's own
@@ -172,3 +174,16 @@ division (`foundedElsewhere`). Normal, 21 February 2006, 14 countries: all right
 
 One fault was in the tool: a club missing from the career's names was guessed by its place between two others, so from January 2011 Iraklis Psachna got the name
 and ground of NK Dugopolje. Now the guess needs a club that the career holds, of the same country (`savio_test.py`).
+
+## A save that passed every check and did not load (25 December 2026)
+
+An England career of 2002 with Germany and Holland added: all checks right, and the next load ended with "heap full: a block of 3992977408 bytes" at `0x5f4f47`.
+`HolCup::HolCup` `0x5f3450` does not set its count of clubs `+0xf2`, and operator new `0x944cf1` does not clear. A new game sets the count before a save is made; a cup that
+was added waits for the next season, and `HolCup::save_extra_data` `0x5f5070` writes what the memory held. So it was chance, not that pair of countries.
+
+- The engine clears each block that it hands out while it makes the competitions, only with `RECOMP_ADD_LEAGUES=1` (`season_comps_making`).
+- The page and `months.py` load the finished save once more, as the last check.
+
+**What else is unset.** `RECOMP_TEST_COMP_BLOCKS=<byte>` fills those blocks, so two runs with 0 and 187 differ where a constructor sets nothing. Fourteen countries added in September
+2002, without the clearing: rows of tables that are not in use (`0x4ac921`, `0x521523`, `0x6897ce` and the like), and three fields: the Dutch Cup's, and `+0xee` of the Belgian Second and Third Division
+(`0x420edc`, `0x4242cc`), which an ordinary game leaves unset too and which only the save and the load read. The career with the fourteen, loaded with 187, went past its season's end.

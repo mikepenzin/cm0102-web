@@ -439,10 +439,12 @@ export function addPeople(career, donor, ids) {
 
 // The human manager's id moves with the row. Where it stands: columns of person ids, and in the news the id with the three
 // name numbers of the person's row after it. Returns the other places that hold the number: [part, offset].
-function moveManager(A, from, to, row) {
+const LOG = 'bosman_player_log.dat';
+export function moveManager(A, from, to, row) {
   const ps = view(A, 'player stats.dat'), stats = 8 + 32 * ps.i4(4), spoken = stats + 4 + 39 * ps.i4(stats) + 44, all = 2 ** 30;
   const COLUMN = { 'club.dat': [0, CLUB, range(0x9b, 0x1db, 4)], 'Preferences.dat': [0, 52, range(28, 52, 4)], 'scout_manager.dat': [102004, 680, [0]], 'staff records.dat': [0, 210, [134]],
-    'fog.dat': [5, all, [0]], 'club history.tmp': [0, 53, [9]], 'staff history.tmp': [0, 57, [17]], 'past_year_awards.tmp': [0, 78, [14, 38, 62]], 'player stats.dat': [spoken, 6, [0]] };
+    'fog.dat': [5, all, [0]], 'club history.tmp': [0, 53, [9]], 'staff history.tmp': [0, 57, [17]], 'past_year_awards.tmp': [0, 78, [14, 38, 62]], 'player stats.dat': [spoken, 6, [0]],
+    [LOG]: [A.has(LOG) ? 16 + 16 * view(A, LOG).i4(8) : 0, 16, [0]] };                 // the last scout ratings, after the clean sheets (player_log.h)
   const left = [], number = bytesOf(new Uint8Array(4));
   number.put4(0, from);
   for (const name of A.names) {
