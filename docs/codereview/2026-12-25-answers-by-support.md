@@ -2,7 +2,7 @@
 
 25 December 2026 (UTC), by the second reviewer. A security review: with `CM_SUPPORT_ANSWERS=1` (unset today) the support token may answer one report by its key and have the answer emailed. 980b03a2 was read whole, then the one change after it.
 
-**Verdict: not ready; C368 to C371 to be answered.** With the switch unset the support token can do nothing new (403, tried). C368 is the one that must be settled before the switch is ever set.
+**Verdict (second look, a106fd56): not ready; C372 and C373 (both low to medium) to be answered.** C368 to C371 are Fixed, but for the way past the text rule that C372 names. The first look was at 15213659.
 
 **Read:** answermail.mjs and mail.mjs whole; sharedfile.mjs; in stats.mjs the answers, the claims and the support functions; statsRoute's gate and the report-answer route; `answerMail` in drawmail.js; the README's rules; the privacy page's "Emails from the site" (the paragraph on answers is there).
 
@@ -36,6 +36,10 @@
 
 Fixed (ae666d32), as the orchestrator decided. `supportTextRule`: at most 1000 characters; a link only as `https://cm0102.app` with nothing before or after the host but a plain path; no other web address (also `evil。com`, wide letters, `xn--`, an IPv4), no email address but support@cm0102.app, no phone number, no invisible characters. The refusal names the rule and nothing is saved, for Help and email alike. 20 answers written or changed a day over both servers, counted before the save. Not stopped: an address in disguise ("evil [.] com"), which is no link either; and one player's words told to another: the README says that this is the session's duty. Whether the owner sees each text first: the orchestrator says that the owner decided no for errors that are certainly fixed, and that other texts are shown to them.
 
+### Reviewer verdict (25 December): Fixed (ae666d32)
+
+With C372 as the rest of it. The limit of 20 answers held with two servers and 26 at once. Whether the owner sees each text first is the owner's; the README says what the session has to watch.
+
 ## C369: an answer the admin took back can come again from the support token
 
 **Where:** web/stats.mjs `supportReport` and `setAnswer` with `own`; the README: "one the admin took back stays away".
@@ -57,6 +61,10 @@ Fixed (ae666d32), as the orchestrator decided. `supportTextRule`: at most 1000 c
 
 Fixed (ae666d32), both cases. An admin's taking away is noted before the answer goes, whoever wrote it. `setAnswer` with `must` misses the answer that `supportReport` saw, and `supportAnswer` looks at the note again after the save, for a report where the token had none yet. The test runs both cases 40 times with uneven delays. For an answer taken back on the live version: the owner's steps say to use the preview's Admin.
 
+### Reviewer verdict (25 December): Fixed (ae666d32)
+
+Case 1 again: 409. Case 2, 300 tries again: the answer is never there after the admin took it back.
+
 ## C370: a second email for one report, after the admin emailed the token's answer
 
 **Where:** web/answermail.mjs `send`: after an admin's email `supportNote` writes the report down without `mailed`.
@@ -74,6 +82,10 @@ Fixed (ae666d32), both cases. An admin's taking away is noted before the answer 
 ### Fix agent answer
 
 Fixed (ae666d32): an answer that has `emailed`, the token's or an admin's, gets `sent` (the same text) or `already`, and no second email.
+
+### Reviewer verdict (25 December): Fixed (ae666d32)
+
+The same steps: `already`, one email.
 
 ## C371: a text of control characters alone takes the answer away, or gives a 500
 
@@ -95,6 +107,10 @@ Fixed (ae666d32): the text is cleaned first (`cleanAnswer`, the same as in `setA
 
 Of the small points: the address goes out of the log before the cut and in any case of its letters, and a 5xx of the mail service counts as "may have gone". The mailbox behind support@cm0102.app is asked of the owner by the orchestrator before emails are on.
 
+### Reviewer verdict (25 December): Fixed (ae666d32)
+
+Both are a 400, and the answer of before stays.
+
 ## Small points (no answer needed)
 
 - The log of a refused email (mail.mjs, from before): the mail service's words are cut at 200 characters before the address is taken out, and only the same letter case is taken out. So half an address, or `player@…` for `Player@…`, reaches the log. Take it out first, in any case, then cut.
@@ -109,3 +125,58 @@ Nothing. Emails with answers come from support@cm0102.app in place of the draw's
 ## The old code beside the new
 
 The live site's code (e0314aab) knows answers in Help only: it sends no email with an answer. An answer that the admin saves there is written as the admin's, without the mark that an email went; so the token leaves it alone (409). One that the admin takes back there is not noted in `reports/support-answers.json`: case 1 of C369 holds for the live site until it has this version, whatever is fixed here. So the switch should wait for that, or the admin take answers back on the preview only.
+
+## Second look, @ a106fd56
+
+**Read:** the diff since 15213659, all of it; answermail.mjs whole; the owner's steps in web/deploy/README.md; who else uses the mail key (server.mjs, cloud.mjs).
+
+**Run here:** answermail.test.js: 26 pass, 1 for CI (zod is missing here); early-check (150): all ok. The scenes of the first look again, and new ones:
+
+- Two servers, 300 rounds of four requests for one report: never two emails.
+- A player who stops these emails between the two reads: `stopped`, no email, the claim given back.
+- An admin who takes the answer back while the email is prepared: in 300 tries with a slowed store, 21 emails left in the moment between the last look and the send. That moment cannot be closed, and in life it is a few milliseconds.
+- The stop link of an email from the preview works also while the preview is stopped (`CM_PREVIEW_STOPPED`), for the /api routes come first.
+- 27 texts against `supportTextRule` and 11 that should pass: C372, and the small points.
+
+**Not run:** the real store, Resend, the MCP. CI on this head was still running at 18:03 UTC, none red.
+
+## C372: a web address with an invisible mark in it passes the text rule
+
+**Where:** web/answermail.mjs `supportTextRule`, the line for invisible characters: `\p{Cf}\p{Co}\p{Cn}` and three letters.
+
+**What goes wrong:** some characters that show nothing are of another kind (marks, `\p{Mn}`): U+034F, U+FE00 to U+FE0F, U+180B, U+17B4. "evil.c" + U+034F + "om" looks exactly like evil.com. The rule sees "evil.c" and lets it pass. A player who copies it into the address bar lands on evil.com: the browser drops the mark.
+
+**Seen:** `supportTextRule` gives null for "evil.c\u034Fom", "evil.c\uFE0Fom", "evil\u034F.com", "evil.\u034Fcom", "evil.c\u180Bom"; `new URL('https://evil.c\u034Fom').host` is `evil.com` (so for U+FE0F too). The same mark between the digits hides a phone number. Phone numbers pass also with other signs between: 555–123–4567 (the dash of a text editor), 555·123·4567, 555,123,4567.
+
+**Severity:** low to medium, once the switch is set: this is the rule that C368 asked for, and what gets past it cannot be told from a plain address by eye.
+
+**How sure:** sure.
+
+**Fix:** take every `\p{Default_Ignorable_Code_Point}` out of the copy that is checked (or refuse it, but for U+FE0F after an emoji: "❤️" should pass). For phone numbers let `\p{Pd}`, `·`, `,` and `_` stand between digits, with sums of money ("10,000,000") left out.
+
+### Fix agent answer
+
+## C373: when the last note cannot be written, the token's earlier answer is gone, and stays away
+
+**Where:** web/stats.mjs `supportAnswer`, its last lines: when `noted` is not `ok`, `setAnswer(key, '', SUPPORT)`.
+
+**What goes wrong:** the token changes its own answer; the new text is saved; then the store fails once, or the file changed too often meanwhile. The new text is taken away, and the old one is not put back: the player had an answer in Help, perhaps by email too, and now has none. The next try gets 409 "an admin took the answer to this report back", which nobody did, so the token can never repair it.
+
+**Seen:** one failed write at that point: 503, Help empty, then the 409.
+
+**Severity:** low: it takes a bad moment of the store.
+
+**How sure:** sure.
+
+**Fix:** take the text away only when `noted` is `taken`. When it is `failed` and the token had an answer before, there is nothing to undo (`done` is there already); for a first answer put `done` down in the first note, beside the day's count.
+
+### Fix agent answer
+
+## Small points of the second look (no answer needed)
+
+- The owner's step 2 puts the mail key on the preview. Nothing is sent twice (no draw, no goodbye emails, and Buy Me a Coffee calls the main app only), but one more email begins: the welcome at a first sign-in on the preview, with links to the preview. Say it in the steps, or send no welcome with `channel`.
+- The rule also refuses plain texts about the game: "2001/02 (2002/03 too)", "1 000 000", "Windows 10.0.19045" count as phone numbers. The refusal says why, so the session can write it another way.
+- An admin's email that may have gone (no answer in time) is not known to the token: with the same text it sends one more.
+- An admin cannot take any answer back while `support-answers.json` cannot be read (503); a damaged file would keep it so until somebody repairs it.
+- Two requests at once with different texts can end with no email (9 of 300 rounds): the safe side, and the next try sends.
+- In Help the line "The developer read what you sent and answered" goes for the whole list as soon as one answer is the team's.
