@@ -437,25 +437,36 @@ int season_qualifying_conf(uint32_t comp)
     return -1;
 }
 
-/* A career that starts in the middle of a cycle does not play what is left of some editions: the World Cup's last play-off of a 2001
- * start, the groups of the European Championship of a 2003 start, whose play-offs it does play. A table has all its matches at
- * once, so where the days began before today and no match is made, none will come: of the whole edition, or of a stage that is made
- * as a table. Their days from today on go. */
+/* A career that starts in the middle of a cycle does not play what is left of some editions. A table has all its matches at once, and
+ * a stage is made when the one before it ends, so none will come and the days from today on go
+ * - of the whole edition, where its days began before today and it has no match (a 2005 start, the World Cup of 2006);
+ * - of a stage that is made as a table, the same (a 2003 start: the groups of the European Championship, whose play-offs it does
+ *   play); the first group is the competition's own table, stage -1;
+ * - of the stages to come, where every match was played before the career (a 2001 start: Oceania's play-off of November 2001). A chain
+ *   makes its stages by the date. */
 static int never_played(uint32_t comp, const Stored *all, int count, SeasonDates *d)
 {
-    long now = season_abs_day((int16_t)rd16(g_mem, GAME_DATE + 2), 1, 1) + (int16_t)rd16(g_mem, GAME_DATE);
-    int changed = 0;
-    for (int stage = count ? 0 : -2; stage < 64; stage++) {     /* -2: every stage */
-        int begun = 0, has = 0, keep = 0;
-        if (stage == -1 || (stage >= 0 && made(comp, stage) != VT_LEAGUE_STAGE)) continue;
-        for (int i = 0; i < count; i++) has |= all[i].stage == stage;
-        for (int i = 0; i < d->n; i++) begun |= (stage < 0 || d->row[i].stage == stage) && season_abs_day(d->row[i].year, 1, 1) + d->row[i].day < now;
-        if (has || !begun) continue;
-        for (int i = 0; i < d->n; i++)
-            if ((stage >= 0 && d->row[i].stage != stage) || season_abs_day(d->row[i].year, 1, 1) + d->row[i].day < now) d->row[keep++] = d->row[i];
-        changed |= keep < d->n, d->n = keep;
+    long now = season_abs_day((int16_t)rd16(g_mem, GAME_DATE + 2), 1, 1) + (int16_t)rd16(g_mem, GAME_DATE), career = season_abs_day(season_start_year(), 7, 1);
+    int drawn = rd32(g_mem, comp + COMP_DRAWN) != 0, last = (int32_t)rd32(g_mem, comp + COMP_STAGE_NOW), begun[66] = {0}, has[66] = {0}, cup[66] = {0}, any = 0, keep = 0;
+    int over = drawn && count && !season_chain_draw_day(comp, last + 1);
+    for (int i = 0; i < count; i++) {
+        if (all[i].stage >= -1 && all[i].stage < 64) has[all[i].stage + 1] = 1;
+        over &= all[i].day < career;
     }
-    return changed;
+    for (int i = 0; i < d->n; i++) {
+        int s = d->row[i].stage + 1, past = season_abs_day(d->row[i].year, 1, 1) + d->row[i].day < now;
+        any |= past;
+        if (s >= 0 && s < 65) begun[s] |= past, cup[s] |= d->row[i].code != 0;
+    }
+    int was = d->n;
+    for (int i = 0; i < was; i++) {
+        SeasonDate r = d->row[i];
+        int s = r.stage + 1 < 0 || r.stage > 63 ? 65 : r.stage + 1, table = s ? made(comp, r.stage) == VT_LEAGUE_STAGE : drawn && !cup[0];
+        int gone = count ? !has[s] && ((table && begun[s]) || (over && r.stage > last)) : any;
+        if (!gone || season_abs_day(r.year, 1, 1) + r.day < now) d->row[keep++] = r;
+    }
+    d->n = keep;
+    return keep < was;
 }
 
 static void set_day(SeasonDate *r, long day)

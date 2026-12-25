@@ -200,6 +200,16 @@ static void qualifiers(void)
     file = "euro_champ_qual", start = 2028, wr16(g_mem, TODAY, 305), match(2, 1, 31), match(2, 1, 32);      /* two groups, on days 300 and 5 */
     want("groups that are never played, before play-offs that are", run(0, 2), "-1.0 200/2027 0:10, -1.1 230/2027 0:20, 1.0 300/2027 1055:0, 0.0 300/2027 1152:0, "
                                                                                "2.0 31/2028 0:130, 2.0 32/2028 0:130");
+    /* Every match of the edition was played before the career: the stage after them is never made. */
+    file = "wc_oceania_league", wr16(g_mem, TODAY, 240), empty_store(), match(-1, 0, 201), match(-1, 0, 229);
+    want("a stage after an edition that is over before the career", run(0, -1), "-1.0 201/2027 0:10, -1.1 229/2027 0:20");
+    start = 2027;
+    want("the same in a running career", run(0, -1), "-1.0 201/2027 0:10, -1.1 229/2027 0:20, 0.0 252/2027 1152:0, 0.1 259/2027 1152:0");
+    /* The first group is the competition's own table (stage -1). */
+    file = "euro_champ_qual", start = 2028, wr16(g_mem, TODAY, 256), empty_store(), match(0, 0, 260), match(0, 0, 264);
+    own = 0, wr32(g_mem, COUNT, 4), wr32(g_mem, CUP + 0x30, 0xffffffffu);
+    row(0, -1, 0, 200, 2027, 0x43d, 0), row(1, -1, 1, 270, 2027, 0x43d, 0), row(2, 0, 0, 260, 2027, 0x480, 0), row(3, 0, 1, 264, 2027, 0x480, 0);
+    want("the first group is never played", season_match_dates(CUP, LIST, COUNT), "-1.0 200/2027 1085:0, 0.0 260/2027 1152:0, 0.1 264/2027 1152:0");
     start = 2027;
     file = "x";
     wr16(g_mem, TODAY, 256);
