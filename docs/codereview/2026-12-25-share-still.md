@@ -1,7 +1,7 @@
 # Review: claude/share-still @ 6e90928c (Share and Save picture: nothing goes out for a picture the player left)
 
 - 25 December 2026 (UTC). A fix in `web/sharing.js`, for the season's and the career's picture. On main 351b5587; main is at 32cc7bd8 now, with the timeline in it.
-- **Verdict: the code is right, no fault found in it. Not ready to merge as it is: with today's main in it, `review-check` fails (C528, the check only).**
+- **Verdict on 6fad172d (second look, 25 December): C528 is Fixed, no finding is open. Ready once CI is green on this head.** The rest of this file is about 6e90928c.
 - CI has not run on this branch.
 - Read: the whole difference. Run: this branch merged with main 32cc7bd8, here only and not pushed.
 
@@ -13,6 +13,17 @@
 - **Severity:** P3. No player meets it, but main's CI would go red.
 - **How sure:** sure. With `early: { legend: false, features: { 'career-timeline': LATER } }` in that answer, the whole check passes on the merged code.
 - **Fix:** merge main into the branch, and that line.
+
+### Fix agent answer
+
+Fixed. main 32cc7bd8 is merged in (f3e9da7f, no conflict). `review-check` then failed here as described (waiting for
+`.rv-seasons li`); with `early: { legend: false, features: { 'career-timeline': LATER } }` in the other account's answer it
+passes. Test only, no product code changed. On the merged code: `npm test` 2019/0, `ng test` 202/0, `review-check`,
+`careers-check`, `timeline-check`, `loading-check`, `release-check` all ok.
+
+### Reviewer verdict (25 December, 6fad172d): Fixed
+
+The head is a plain merge of the reviewed branch with main 32cc7bd8, that one line and this file; no other change. `review-check` passes here. CI has not run on this head.
 
 ## Looked at, and right
 
