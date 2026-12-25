@@ -93,7 +93,8 @@ await scene('Club Legend', base, async ({ p, text, shot, names, bytes }) => {
   check('the new save is what the engine wrote at the first load', (await bytes('Leeds more leagues.sav')) === Buffer.from(mine.bytes).toString('latin1') + '\x07'.repeat(20));
   check('the old save is as it was, to the byte', await bytes('Leeds.sav') === Buffer.from(mine.bytes).toString('latin1'));
   const ran = await p.evaluate(() => window.ran.map(({ env, save }) => [env.RECOMP_DONOR_LEAGUES ?? '', env.RECOMP_START_SEASON ?? '', env.RECOMP_ADD_LEAGUES ?? '', save > 0]));
-  check('three runs of the engine: the career, the second game of its season, the first load', JSON.stringify(ran) === JSON.stringify([['', '', '', true], ['1', '2001', '', false], ['', '', '1', true]]), ran);
+  check('four runs of the engine: the career, the second game of its season, the first load, and the new save once more', JSON.stringify(ran) === JSON.stringify([['', '', '', true], ['1', '2001', '', false], ['', '', '1', true], ['', '', '', true]]), ran);
+  check('the last run loads the new save itself', await p.evaluate(() => window.ran.at(-1).save) === mine.bytes.length + 20);
   check('what was added, its first match, and the cups that wait', /Holland first league match 8 October 2001 Begun already, so played from next season: Dutch Super Cup/.test(await text('#leagues-added')), await text('#leagues-added'));
   await shot('done');
   await p.locator('#leagues-show').click();
