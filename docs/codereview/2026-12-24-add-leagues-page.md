@@ -194,3 +194,27 @@ New since `d8a942aa`: the months measured until 25 December, and a second senten
 ### Head `040fcfa1`: READY, CI green
 
 On top of `a935d5f6`: the new line has an id of its own, `i18n-check` runs in another group of CI, and `release-check` waits until the menu of a save stays open. Read only; all ten jobs of CI are green on this head.
+
+## `claude/add-leagues-phone`, head `830f1ec5` (25 December 2026), against `040fcfa1`: READY for the owner's test on the preview, with C535 to fix before it goes further
+
+Add leagues on a phone, behind the preview's switch `?leagues=phone`. Without the switch, and on the main site, `phoneTest` gives false, so `fits`, the window and its texts are those of `040fcfa1`; no work note is written.
+
+### C535 (LOW, sure): after an interrupted try the window goes on saying "No new save was made", also after the save was made
+
+`web/leaguespart.js` gives the screen `cut` (what `takeWork` found at the page's load) for the whole visit, and `web/app/src/leagues/leagues.ts` reads it in the constructor, which runs at each opening of the window.
+
+Case: the phone closes the page in the middle. The page comes back and says so (right). The player presses Choose again, and this time the new save is made. They press Close, then "Add leagues…" in the box behind it, to add the next two countries. The window says "**No new save was made.** The work was interrupted…". The save is there, but the player reads that it is not, and may do the work of several minutes again.
+
+Run: the branch's own `addleagues-check.mjs` with these clicks added after "the new save is made", with the Android and the iPhone page: both show that sentence. On a phone, where two countries at a time is the limit, opening the window again is the usual way on.
+
+Idea: the cut is told once (the screen takes it, or `add` clears it).
+
+### Run
+
+- `addleagues-check.mjs` of the head: every case of the branch ok (only my own added clicks end otherwise, above). The phone's first page, choice and interruption looked at on screenshots: nothing cut off or out of the window.
+- By reading: `takeEditorAlone` still takes the editor's note as before, and a note of the older form too. `gameAgain` stores the user folder before the page loads again, and asks when a save is only in the tab. A stop of the work, a failure and a finished save each take the work's note off.
+- CI at the time of writing: seven of ten jobs green, three still running.
+
+Not tried: a real phone, Safari, the screen lock (the author says so too). So the memory it needs on an iPhone is still the open question, which this test is for.
+
+What a player can no longer see or do: nothing. The computer's window is the same.
