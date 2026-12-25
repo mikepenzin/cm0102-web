@@ -34,3 +34,29 @@ So it depends on what lies behind the placeholder in memory. 2 of 24 careers wit
 
 - Spain's lower division, which F171 names beside France's CFA, showed no object that short in a career with Spain (2025).
 - F141 and F142 have the same box in other cups, with causes of their own.
+
+## Second look: F179, `ab6d7e43` (claude/live-french-placeholders, on `1d55ba21`) and `3c83772a` (claude/french-placeholders, on main `0c10a652`)
+
+**C537: Fixed. Both READY, no new finding.**
+
+**Read.** The changed lines under `src/`, `tools/` and `tests/` are the same in both forms (compared by a script). The cure is at the root: the two placeholders have class names of their own, so no rule of Ligue 1 reaches them, from any caller. No row of the rules has those names. The limit of non-EU players in matches of the French CFA stays as it was, on purpose, so running careers keep their course. The repair at a load asks for all of it before it writes: one round, one tie, two clubs, the tie "0 v 0", made and not played, and one match of the cup to come with the second club at home. No undeclared call. CI is green on both heads.
+
+**Run** (French careers, rules on, each season's own data):
+
+| Career | Engine before the fix | With the fix |
+|---|---|---|
+| 2025, main's form: made by the old engine, saved on day 3, loaded | box "Cup..cpp 1187" | "put right from its match", 70 days on, no box |
+| 2024, main's form, the same | box | put right, 70 days on, no box |
+| 2025, live form (old engine `1d55ba21`), the same | box | put right, 70 days on, no box |
+| 2024, live form, the same | box | put right, 70 days on, no box |
+| 2025, main's form: saved by the old engine on 11 August, two days before the match, loaded | | put right, played past the match, no box |
+| 2025, main's form, new game | box (above) | 70 days, no box |
+| 2012, France and Italy, game in English, new game, 400 days (past the season change) | saved | the same save, to the byte |
+
+So the live site's version has the fault too, and a player whose career stopped there can go on: load the save after the update.
+
+**What stays:** the byte could fall into another block than the Super Cup's tie. Such damage is not repaired, and nothing would show it; in my 24 careers it did not happen.
+
+**What a player can no longer see or do:** nothing.
+
+Not run: a browser build, the author's all-nations sweep (theirs, still running when they wrote).
