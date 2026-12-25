@@ -47,7 +47,7 @@ async function conflict(max, filled) {
   globalThis.fetch = (url, opts = {}) => (String(url).startsWith('http') ? realFetch(url, opts)
     : realFetch(`${base}${url}`, { ...opts, headers: { ...Object.fromEntries(new Headers(opts.headers ?? {})), cookie } }));
 
-  const toasts = [], device = (FS, id) => createCloudSync({ FS, sync: () => {}, log: process.env.NOTE_LOG ? console.log : () => {}, toast: (text) => toasts.push(text), account: 'player@example.com', device: { id, name: id } });
+  const toasts = [], lines = [], device = (FS, id) => createCloudSync({ FS, sync: () => {}, log: (l) => { lines.push(l); if (process.env.NOTE_LOG) console.log(l); }, toast: (text) => toasts.push(text), account: 'player@example.com', device: { id, name: id } });
   const save = (FS, name, bytes, at) => { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, at, at); };
   const phoneFS = memFS(), laptopFS = memFS();
   save(laptopFS, 'Career.sav', v1, T);
@@ -60,7 +60,7 @@ async function conflict(max, filled) {
   save(laptopFS, 'Small.sav', small, T + 60000);
   const objects = () => [...s3fake.objects].filter(([k]) => /^(saves|backup)\//.test(k));
   const inCloud = (bytes) => objects().filter(([, o]) => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(Buffer.from(bytes)); } catch { return false; } }).map(([k]) => k.split('/').at(-1) && (k.startsWith('backup/') ? 'kept: ' : '') + Buffer.from(k.split('/').at(-1).split('.')[0], 'base64url').toString());
-  return { s3fake, toasts, inCloud, laptopFS, laptop: () => device(laptopFS, 'laptop'), copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
+  return { s3fake, toasts, lines, inCloud, laptopFS, laptop: () => device(laptopFS, 'laptop'), copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
 }
 
 test('one place left, wanted by a new small save too: the other device\'s version gets it', async () => {
@@ -85,6 +85,7 @@ test('no place left: the version written over is kept by the server, once, and t
   const told = c.toasts.filter((x) => x.includes(OTHER));
   assert.equal(told.length, 1);
   assert.match(told[0], /only in this browser/);
+  assert.deepEqual(c.lines.filter((l) => /507; again/.test(l)), [], 'a full cloud is an answer, not a failure to try again 13 s later (the start of the game waits)');
 });
 
 test('no place left, and the sync is cut before the laptop\'s career is up: the next start still has the phone\'s kept', async () => {
@@ -117,17 +118,39 @@ test('no place left, and the server cannot keep the phone\'s version: nothing go
   assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
 });
 
+test('no place left, then the player removes a save from the cloud: the kept copy goes up by itself', async () => {
+  const c = await conflict(2, 1), laptop = c.laptop();
+  await laptop.run({ replace: false });
+  c.laptopFS.unlink('/user/Small.sav');
+  await laptop.remove('Filler 0.sav');
+  await laptop.run({ replace: false });
+  assert.ok(c.inCloud(phones).includes(OTHER), JSON.stringify(c.inCloud(phones)));
+  assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+});
+
+test('the player deletes the copy before the laptop\'s career is up: it does not come back, and the server still keeps the phone\'s', async () => {
+  const c = await conflict(2, 1);
+  Object.assign(c.s3fake.faults, { failPuts: 1000 });
+  await c.laptop().run({ replace: false });
+  c.s3fake.faults.failPuts = 0;
+  c.laptopFS.unlink(`/user/${OTHER}`);
+  await c.laptop().run({ replace: true });
+  assert.deepEqual(c.copies(), []);
+  assert.deepEqual(c.inCloud(phones), ['kept: Career.sav']);
+  assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+});
+
 test('the plan: a place is kept for each conflict before new saves have them, and a version kept here only never goes unkept', () => {
-  const state = { Career: { etag: '"1"', size: 10, mtime: 100 } };
-  const cloud = new Map([['Career', { etag: '"2"', rawSize: 12, saved: 900 }]]);
-  const local = new Map([['New', { size: 5, mtime: 800 }], ['Career', { size: 11, mtime: 500 }], ['Small', { size: 1, mtime: 400 }]]);
-  const order = (places) => planSync(local, cloud, state, { places }).jobs.map((j) => `${j.do} ${j.name}`);
+  const state = { 'Career.sav': { etag: '"1"', size: 10, mtime: 100 } };
+  const cloud = new Map([['Career.sav', { etag: '"2"', rawSize: 12, saved: 900 }]]);
+  const local = new Map([['New.sav', { size: 5, mtime: 800 }], ['Career.sav', { size: 11, mtime: 500 }], ['Small.sav', { size: 1, mtime: 400 }]]);
+  const order = (places) => planSync(local, cloud, state, { places }).jobs.map((j) => `${j.do} ${j.name.slice(0, -4)}`);
   assert.deepEqual(order(3), ['up Small', 'up New', 'both Career']);
   assert.deepEqual(order(2), ['up New', 'both Career', 'up Small'], 'one for the conflict, one for the newest');
   assert.deepEqual(order(1), ['both Career', 'up Small', 'up New'], 'the last one is the conflict\'s');
   // The cloud's is here as a copy of an earlier, cut sync, or of one that found no place: the job says so, and the sync looks after it.
-  local.set('Career (other device)', { size: 12, mtime: 900 });
-  for (const s of [state, {}, { Career: { etag: '"2"', size: 10, mtime: 100, beside: 'Career (other device)' } }]) {
-    assert.equal(planSync(local, cloud, s).jobs.find((j) => j.name === 'Career').beside, 'Career (other device)');
+  local.set('Career (other device).sav', { size: 12, mtime: 900 });
+  for (const s of [state, {}, { 'Career.sav': { etag: '"2"', size: 10, mtime: 100, beside: 'Career (other device).sav' } }]) {
+    assert.equal(planSync(local, cloud, s).jobs.find((j) => j.name === 'Career.sav').beside, 'Career (other device).sav');
   }
 });
