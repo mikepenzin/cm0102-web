@@ -368,6 +368,8 @@ unset T
 **Step 2: emails too.** Only when the main site's privacy page has the paragraph "When you send a report from your account, or the game sends one
 after an error, the developer may send the answer to your email too …" (Emails from the site). The first line takes the main app's mail key to the
 preview without showing it; the second sends a sample to you, from support@cm0102.app; the third turns the emails on.
+With the key the preview sends answers to reports and nothing else. The link that stops these emails goes to preview.cm0102.app and works for every player, also while the
+preview is stopped (`--stop-preview`), but not when its app is gone.
 
 ```bash
 fly secrets set -a cm0102-web-preview RESEND_API_KEY="$(fly ssh console -a cm0102-web -C 'printenv RESEND_API_KEY' | grep -o 're_[A-Za-z0-9_]*')"

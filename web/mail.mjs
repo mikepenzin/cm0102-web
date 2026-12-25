@@ -1,6 +1,12 @@
 // Emails from the site (the draw's: draw.mjs), by Resend's API (RESEND_API_KEY; the domain verified at resend.com).
 // Without a key nothing is sent, and the log says what would have gone.
 export const ANSWER_FROM = 'CM 01/02 Web team <support@cm0102.app>';   // the answers to reports (CM_ANSWER_FROM): people reply to these
+// The server's two: site, for every email but the answers to reports, and answers. The preview has the main site's players, whose emails
+// the main site sends, so its own never sends one, with the key or not.
+export function mailersOf(env, { channel = null, log, fetch } = {}) {
+  const made = (from) => createMailer({ apiKey: env.RESEND_API_KEY || null, from, log, ...(fetch ? { fetch } : {}) });
+  return { site: channel ? { on: false, send: async () => false } : made(env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>'), answers: made(env.CM_ANSWER_FROM || ANSWER_FROM) };
+}
 export function createMailer({ apiKey = null, from = 'CM 01/02 Web <draw@cm0102.app>', fetch: doFetch = globalThis.fetch, log = () => {} } = {}) {
   return {
     on: Boolean(apiKey),

@@ -1204,8 +1204,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     // Taken back meanwhile, where there was no answer of the token's to miss: what was just written goes again.
     const noted = await supportEntry(key, ['ok'], (e) => (e.taken ? 'taken' : (e.done = true, 'ok')));
     if (noted === 'ok') return r;
+    if (noted !== 'taken') return { error: 'the answer is saved, but that was not written down: send the same again', status: 503 };      // it stays (review C373)
     await setAnswer(key, '', SUPPORT, { own: true });
-    return noted === 'taken' ? taken : unread;
+    return taken;
   }
   // Its email of a report, written down before it goes: 'ok', 'already' (one went, or may have gone), 'limit' (of the day) or
   // 'failed' (not written, so not sent). supportRelease: the mail service refused it, so it may be tried again.

@@ -818,7 +818,8 @@ developer's session may answer one report by its key: `PUT /api/admin/report-ans
   `limit`, `in Help only` (the player was signed out: it shows in Help in that browser), `no account` (deleted), `stopped` or `failed`, and
   nothing of the player, as the log.
 - *The text (`supportTextRule`):* 1000 characters; links only to `https://cm0102.app`, no other web address, no email address but
-  support@cm0102.app, no phone number, no invisible characters. The refusal says which rule. It goes out in the site's name, and whoever holds the
+  support@cm0102.app, no phone number, and no character but the letters of the site's languages, digits, usual marks and
+  pictures (one that shows nothing could hide an address). The refusal says which rule. It goes out in the site's name, and whoever holds the
   token reads what strangers wrote in their reports; no filter keeps one player's words from another, so that stays the session's duty.
 - *The limits:* 20 answers written or changed a day (UTC), 20 emails a day, one email a report, for all players and both servers, in
   `reports/support-answers.json` (the reports' keys and times, 30 days), counted before an answer is saved or an email goes: what cannot be written
@@ -829,7 +830,8 @@ developer's session may answer one report by its key: `PUT /api/admin/report-ans
   CM 01/02 Web team", in Help and in the email, not "The developer answers", until an admin edits it. A page of before 25 December shows it
   without that head, and its message and the line over the list say that the developer answered.
 
-The MCP can't send. **Before emails are on, the paragraph on answers by email in the main site's privacy page** ("Emails from the site") must be there,
+The MCP can't send. **The preview sends no other email**, also with the mail key (`mail.mjs` `mailersOf`): no welcome, draw or membership email. Its
+emails with answers link to the main site; only their stop link is the preview's, for it works where it was made. **Before emails are on, the paragraph on answers by email in the main site's privacy page** ("Emails from the site") must be there,
 agreed by the owner. The owner's commands: `web/deploy/README.md`, "Answers with the support token". Tests: `test/answermail.test.js`, early-check.mjs.
 
 **All reports of a person (`stats.mjs` `personReports`; 23 December 2026).** The list keeps the last 200 reports (and the last

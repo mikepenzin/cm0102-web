@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { createStats } from '../stats.mjs';
 import { answerLinks, createApp, statsRoute } from '../server.mjs';
 import { createAnswerMail } from '../answermail.mjs';
-import { createMailer } from '../mail.mjs';
+import { createMailer, mailersOf } from '../mail.mjs';
 
 const A = '11111111-2222-4333-8444-555555555555', ADMIN = 'a'.repeat(32), SUPPORT = 's'.repeat(32), SITE = 'https://example.test';
 const memoryStore = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); },
@@ -83,6 +83,7 @@ test('from the preview to a player of the main site: the plain site, and where t
   const f = await fixture(t, { playSite: () => 'https://main.example' }), { key } = await f.report();
   await f.answer({ key, text: 'Yes', email: true });
   const [m] = f.mails;
+  assert.ok(!m.html.includes(`report from your account on ${SITE.slice(8)}`) && m.text.includes('account on main.example.'), 'it names the plain site');
   assert.ok(m.html.includes('href="https://main.example/"') && m.html.includes('>Open CM 01/02<') && !/help=answers|Open Help/.test(m.html + m.text));
   assert.ok(m.text.includes('The answer is also in Help on the site, when you are signed in.'));
   assert.ok(m.text.includes(`${SITE}/api/report/mail-off?t=`), 'the stop link stays this site\'s, which made it');
@@ -348,9 +349,10 @@ test('support: answers in Help only (CM_SUPPORT_ANSWERS=1): an email asked for i
 test('support: no way out of the site in the text, for Help and email alike (review C368)', async (t) => {
   const f = await fixture(t, { supportAnswers: 'email' }), { key } = await f.report();
   const bad = { link: ['See https://evil.example/x', 'http://cm0102.app/', 'https://cm0102.app.evil.example/', 'https://cm0102.app@evil.example/', 'https://evil.example/https://cm0102.app/', 'https://cm0102.app:8443/', 'https://cm0102.app\\@evil.example', 'ftp://cm0102.app/x', 'HTTPS://EVIL.EXAMPLE', '//evil.example/a', 'https://preview.cm0102.app/'],
-    'web address': ['go to evil.example', 'www.evil.example', 'evil.com/login', 'evil。com', 'ｅｖｉｌ．ｃｏｍ', 'пример.рф', 'evil.xn--p1ai', 'evil.com.sav', 'cm0102.app', '10.20.30.40', 'my.zip'],
-    email: ['write to a@evil.example', 'a@b', 'support@cm0102.app.evil.example', 'xsupport@cm0102.app', 'mailto:support'], 'phone number': ['call +44 20 7946 0958', '020 7946 0958', '(555) 123-4567', 'tel:12345'],
-    invisible: ['evil\u200b.com', 'a\u202eb'], characters: ['x'.repeat(1001)] };
+    'web address': ['go to evil.example', 'www.evil.example', 'evil.com/login', 'évil.com', 'evil.xn--p1ai', 'evil.com.sav', 'cm0102.app', '10.20.30.40', 'my.zip'],
+    email: ['write to a@evil.example', 'a@b', 'support@cm0102.app.evil.example', 'xsupport@cm0102.app', 'mailto:support'], 'phone number': ['call +44 20 7946 0958', '020 7946 0958', '(555) 123-4567', 'tel:12345', '555\u2013123\u20134567', '555\u2014123\u20144567', '555.123.4567', '555_123_4567', '555 * 123 * 4567'],
+    'no character': ['evil\u200b.com', 'a\u202eb', 'evil.c\u034fom', 'evil.c\ufe00om', 'evil.c\ufe0fom', 'evil.c\u180bom', 'evil.c\u17b4om', '555\u034f123\u034f4567', 'evil。com', 'ｅｖｉｌ．ｃｏｍ', 'пример.рф', 'еvil', 'a\u00a0b', 'a\u2028b', 'a\u00adb', '\u{e0061}', '٥٥٥١٢٣٤٥٦٧', 'e\u0301\u0302\u0303'],
+    characters: ['x'.repeat(1001)] };
   for (const [rule, list] of Object.entries(bad)) for (const text of list) for (const email of [false, true]) {
     const r = await f.answer({ key, text, email }, BY_SUPPORT);
     assert.equal(r.status, 400, text); assert.match(r.error, new RegExp(rule), `${text}: ${r.error}`);
@@ -359,6 +361,8 @@ test('support: no way out of the site in the text, for Help and email alike (rev
   const good = 'It is fixed in version 0.8.1 of 25 December 2026 (2026-12-25 17:40, 25/12/2026).\nOpen "Leeds 2004.sav" again: https://cm0102.app/?help=answers. It costs 1,000,000, e.g. a player... 2004/05 too!\nWrite to support@cm0102.app, or see https://cm0102.app.';
   assert.deepEqual(await f.answer({ key, text: good, email: true }, BY_SUPPORT), { status: 200, key, saved: true, mail: 'sent' });
   assert.ok(f.mails[0].text.includes(good));
+  // The ten languages, their quotes, and a heart.
+  for (const ok of ['¿Qué? ¡Sí! «où ça» „Größe“ ‘Æ’ ø å ñ ç ĳ œ Šuker, Hagi Țepeș: 175 £, 20 €… – it’s fine ❤️ 👍', 'cafe\u0301', 'Settings → Options']) assert.equal((await f.answer({ key: (await f.report()).key, text: ok }, BY_SUPPORT)).status, 200, ok);
   // The admin's own are as before.
   assert.equal((await f.answer({ key, text: 'See https://example.org' })).status, 200);
 });
@@ -419,4 +423,28 @@ test('stopped, or the account deleted, while the email is being prepared: nothin
     assert.equal(r.answer.text, 'Yes'); assert.equal(r.answer.emailed, undefined); assert.match(r.mail.error, why); assert.equal(g.mails.length, 0);
     if (name === 'stopped') { await f.stats.mailStop('42', false); assert.equal((await f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT)).mail, 'sent'); }
   }
+});
+
+test('support: a change whose last note cannot be written keeps an answer, and the same again goes through (review C373)', async (t) => {
+  const f = await fixture(t, { supportAnswers: 'email' }), { key } = await f.report(), put = f.store.put, now = async () => (await f.stats.answers(true))[key]?.text;
+  await f.answer({ key, text: 'Old' }, BY_SUPPORT); f.clock.t += 1000;
+  let n = 0;
+  f.store.put = async (k, v) => { if (/support-answers/.test(k) && ++n === 2) throw new Error('the store has a bad moment'); return put(k, v); };
+  assert.equal((await f.answer({ key, text: 'New' }, BY_SUPPORT)).status, 503); assert.equal(await now(), 'New');
+  assert.equal((await f.answer({ key, text: 'New' }, BY_SUPPORT)).status, 200); assert.equal(await now(), 'New');
+  // The answer itself cannot be written: the one there stays.
+  f.store.put = async (k, v) => { if (/answers\.json/.test(k) && !/support/.test(k)) throw new Error('the store has a bad moment'); return put(k, v); };
+  assert.ok((await f.answer({ key, text: 'Newer' }, BY_SUPPORT)).status >= 500); assert.equal(await now(), 'New');
+  f.store.put = put;
+  assert.equal((await f.answer({ key, text: 'Newer' }, BY_SUPPORT)).status, 200); assert.equal(await now(), 'Newer');
+});
+
+test('the preview sends answers to reports and no other email, also with the mail key', async () => {
+  const sent = [], logs = [], fetch = async (u, o) => { sent.push(JSON.parse(o.body).subject); return { ok: true }; };
+  const go = async (env, channel) => { const m = mailersOf(env, { channel, fetch, log: (l) => logs.push(l) }); sent.length = 0;
+    for (const [k, x] of Object.entries(m)) await x.send({ to: 'player@example.com', subject: k, text: 't', as: 'a player' }); return [sent.join(), m.site.on, m.answers.on]; };
+  assert.deepEqual(await go({ RESEND_API_KEY: 're_x' }, 'preview'), ['answers', false, true]);
+  assert.deepEqual(await go({ RESEND_API_KEY: 're_x' }, null), ['site,answers', true, true]);
+  assert.deepEqual(await go({}, 'preview'), ['', false, false]);
+  assert.ok(!logs.some((l) => /@example/.test(l)));
 });

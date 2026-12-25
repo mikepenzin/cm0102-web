@@ -12,12 +12,14 @@ const NO_WORDS = 'No error box: sent from Help';
 // What the support token's text may not have, in words, or null. Its answers go out in the site's name, and whoever writes them reads what
 // strangers sent: so no way out of the site (review C368). Links only to https://cm0102.app, no other address, no phone number.
 const SUPPORT_TEXT = 1000, FILES = /^(?:sav|tct|txt|dat|exe|pdf|csv|cfg|png|jpg)$/i;          // endings of files, none a domain's
+const ALLOWED = '\\n !-~A-Za-zÀ-ÖØ-öø-ÿĀ-ſȘ-ț‘’‚“”„«»‹›–—…•·→×°€£§¡¿ªº²³¼½¾';                       // !-~: the plain signs, digits and letters
 export function supportTextRule(text) {
   if (!text) return 'an answer needs a text';
   if (text.length > SUPPORT_TEXT) return `an answer with the support token may have ${SUPPORT_TEXT} characters at most`;
-  if (/[\p{Cf}\p{Co}\p{Cn}\u115f\u1160\u3164]/u.test(text)) return 'no invisible characters in the text';
-  // As a browser reads an address: wide letters and dots are plain ones.
-  let left = text.normalize('NFKC').replace(/[\u3002\uff61]/g, '.');
+  // Only what the ten languages are written with: anything else, above all a mark that shows nothing, could hide an address (review C372).
+  let left = text.normalize('NFC').replace(/[\p{Extended_Pictographic}--[\u0000-\u00ff]]\ufe0f?/gv, ' * ');
+  const odd = new RegExp(`[^${ALLOWED}]`, 'u').exec(left)?.[0];
+  if (odd) return `no character U+${odd.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} in the text (letters of the site's languages, digits, usual marks)`;
   left = left.replace(/\S*:\/\/\S*/g, (word) => (/^["'(]*https:\/\/cm0102\.app(?:[/?#][\w\-.~/?#=&%+]*)?[)"'.,;:!?]*$/.test(word) ? ' ' : word));
   if (/:\/\/|\/\/|\b(?:https?|ftp):/i.test(left)) return 'no link but to https://cm0102.app in the text';
   left = left.replace(/(?<![\p{L}\p{N}.+_%-])support@cm0102\.app(?![\p{L}\p{N}_@-]|\.[\p{L}\p{N}])/gu, ' ');
@@ -25,8 +27,9 @@ export function supportTextRule(text) {
   for (const [host] of left.matchAll(/[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu)) {
     if (host.split('.').slice(1).some((x) => /^(?:\p{L}[\p{L}\p{M}-]+|xn--.*)$/iu.test(x) && !FILES.test(x)) || /^\d+(?:\.\d+){3}$/.test(host)) return `no web address in the text ("${host.slice(0, 60)}"; a space after a full stop; a link only as https://cm0102.app/...)`;
   }
-  const days = left.replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{4}\b/g, 'x');
-  if (/\b(?:tel|sms):/i.test(days) || [...days.matchAll(/\p{Nd}[\p{Nd}\p{Zs}().+/-]*/gu)].some(([n]) => n.replace(/\P{Nd}/gu, '').length >= 7)) return 'no phone number (seven digits or more in a row) in the text';
+  // Days, times and seasons are no numbers to call; any dash or mark may stand between the digits of one.
+  const rest = left.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4}|(?:19|20)\d{2}[/-]\d{2}|\d{1,2}:\d{2})\b/g, 'x');
+  if (/\b(?:tel|sms):/i.test(rest) || [...rest.matchAll(/\d(?:[^\p{L}\d\n,]{0,3}\d)*/gu)].some(([n]) => n.replace(/\D/g, '').length >= 7)) return 'no phone number (seven digits or more in a row) in the text';
   return null;
 }
 
@@ -66,7 +69,7 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
       // No log and no save's name: the player's own words, or the error's with the names taken out (redact.js).
       const words = r.sent && r.note?.trim() ? r.note.trim() : r.message === NO_WORDS ? '' : withoutNames([r.message ?? ''])[0];
       const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text, bySite: answer.site,
-        helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
+        helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: playSite(r).replace(/^https?:\/\//, ''), contact });
       // Again, right before it goes: a player who stopped these emails or deleted the account meanwhile gets none, nor one with an
       // answer that was taken back or changed.
       const same = (await stats.answers(true))[key]?.text === answer.text, last = same ? await mayGo(sub) : { error: 'the answer was taken back or changed meanwhile' };

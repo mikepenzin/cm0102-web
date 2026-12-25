@@ -45,7 +45,7 @@ import { createDraw, entryKey } from './draw.mjs';
 import { createChristmas, recordKey } from './christmas.mjs';
 import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
-import { ANSWER_FROM, createMailer } from './mail.mjs';
+import { mailersOf } from './mail.mjs';
 import { sealer } from './auth.mjs';
 import { createAnswerMail } from './answermail.mjs';
 import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
@@ -1324,7 +1324,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(library ? 'database library: on (admin page, Library; players: Saved games, Data sets, Get a database)' : 'database library: off (it needs the bucket)');
   // The monthly draw (draw.mjs): with the store and accounts. Its emails by Resend (RESEND_API_KEY, CM_MAIL_FROM); the
   // first month drawn: CM_DRAW_FIRST (YYYY-MM, default 2026-11); CM_DRAW=off: none.
-  const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });
+  const { site: mailer, answers: answerMailer } = mailersOf(process.env, { channel, log: (t) => console.log(t) });       // the preview: answers to reports only
   const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
@@ -1374,12 +1374,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setInterval(purge, 3600000).unref?.();
   }
   // The developer's answers by email (answermail.mjs), at an admin's own press, or with CM_SUPPORT_ANSWERS=email at the support token's
-  // request (1: it answers in Help only); from CM_ANSWER_FROM. The stop link is this site's; the link to Help
-  // is where the player plays: a report of the preview, on the preview; any other, on the main site.
+  // request (1: it answers in Help only); from CM_ANSWER_FROM. The stop link is this site's, whose secret
+  // sealed it; the link to Help is the main site's, from the preview too: the answers are in the store of both.
   const ownSite = (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, '');
-  const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: mailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
-    from: process.env.CM_ANSWER_FROM || ANSWER_FROM, supportAnswers: { 1: 'help', email: 'email' }[process.env.CM_SUPPORT_ANSWERS] ?? false,
-    playSite: (r) => (channel === 'preview' && r.channel !== 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
+  const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: answerMailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
+    supportAnswers: { 1: 'help', email: 'email' }[process.env.CM_SUPPORT_ANSWERS] ?? false,
+    playSite: () => (channel === 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
     langOf: async (sub) => { const b = await store?.getBuffer(`draw/entries/${sub}.json`); return (b && JSON.parse(b.toString()).lang) || 'en'; } }) : null;
   if (answerMail) {
     const tidy = () => answerMail.tidy().catch((e) => console.log(`answers by email: the stops of deleted accounts not looked for: ${e.message}`));
