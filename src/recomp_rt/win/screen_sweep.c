@@ -474,6 +474,19 @@ static Played played[QDAYS];
 static int plays;
 typedef struct { uint32_t rec; int stage, edition, code; long day; int result; } Match;
 
+/* The edition of its competition that a match belongs to: the year +0x40 of the object when a match with the year `edition` was seen first.
+ * The two differ where a stage has a year of its own (Oceania's first ties: season_ofc_first.c). */
+static int edition_of(uint32_t rec, int edition)
+{
+    static struct { uint32_t rec; int edition, of; } seen[4000];
+    static int count;
+    for (int i = 0; i < count; i++) if (seen[i].rec == rec && seen[i].edition == edition) return seen[i].of;
+    uint32_t obj = rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec));
+    int of = readable(obj) ? (int16_t)rd16(g_mem, obj + 0x40) : edition;
+    if (count < 4000) seen[count].rec = rec, seen[count].edition = edition, seen[count++].of = of;
+    return of;
+}
+
 static int matches_between(long from, long to, Match *out, int max)
 {
     int types = (int8_t)g_mem[FIXTURE_TYPES], n = 0, blocks = 0;
@@ -500,6 +513,7 @@ static int matches_between(long from, long to, Match *out, int max)
         }
         block = rd32(g_mem, block + NEXT_YEAR);
     } while (block != first && ++blocks < 8);
+    for (int i = 0; i < n; i++) out[i].edition = edition_of(out[i].rec, out[i].edition);
     return n;
 }
 
@@ -620,12 +634,16 @@ static void sweep_qualifiers(void)
         if (!own) continue;
         uint32_t esp = cpu.esp;
         cpu.esp -= 16;
-        uint32_t at = cpu.esp, a[1] = {at}, list = call_this(MATCH_DATES, all[i], 1, a);
+        uint32_t at = cpu.esp, list = season_schedule_tab_list(all[i], at);
         if (rt_unwinding) return;
         int count = list ? (int)rd32(g_mem, at) : 0;
-        /* No draw and no match: the tab says that it has not been scheduled yet (0x494855, schedule_tab_round_name), no days. So does
-         * a section that a career from the last season of its cycle never plays. */
-        if ((!rd32(g_mem, all[i] + 0x45) && !season_match_dates_found()) || season_nat_qual_nothing(all[i])) count = 0;
+        /* The tab is asked with +0x45 at 1 (tab_opens): that must not change the days. */
+        uint32_t a[1] = {at}, other = list ? call_this(MATCH_DATES, all[i], 1, a) : 0;
+        if (rt_unwinding) return;
+        if (list && (!other || (int)rd32(g_mem, at) != count || memcmp(g_mem + list, g_mem + other, 0x14u * (size_t)count)))
+            fprintf(stderr, "recomp: screen sweep: qualifiers: other days in the tab than in the list, %02d.%02d.%04d, %.51s\n", d, mo, y, win_str(rec + 4));
+        if (other) call(FREE, 1, &other);
+        if (rt_unwinding) return;
         cpu.esp = esp;
         char text[4][400] = {"", "", "", ""};
         int bad[4] = {0}, days = 0;
