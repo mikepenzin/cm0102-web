@@ -21,11 +21,30 @@ The set-up of a new game keeps the original's day for the draw (`season_friendly
 
 Until now a look at that tab before the draw, or a scout sent there, put it right by accident: on main the tab of 1 October 2023 has the real days (12 October, 16 November). With C534 fixed nobody does that any more, so on this branch the tab says "The competition has not been scheduled yet", and that is then true. So C534 is right as it is, and the real days need a cure of their own: move the day of the draw once at the first day of the start season, where no question decides it. A 2010 start has it too (C534's table). Other starts not tried.
 
+### Fix agent answer (C539)
+
+Agreed, not fixed here: it moves real matches, so it is a fault of its own, **F182**, on its own branch
+`claude/conmebol-draw-start`, with the same-save and a table of the starts and running careers that change. This branch
+only answers a question about dates and must not move a draw. F182 comes after F178.
+
 ### C540 (LOW, sure, older): the Club World Cup's tab shows days in summer on which nobody plays
 
 2022 start, 1 February 2023: the tab has "Group Stage" from 30 July to 7 August 2022, while the edition is a knockout from 1 to 11 February 2023 ("club world knockout 2022: first match 1.2.2023, final 11.2.2023"). The author's check says it: "the last match to come is 178 days after the last date of the tab". It is so in every edition with a knockout of 6 or 7 clubs that I met (2005, 2014, 2019: 15 rows after a tournament in December); the check misses those, because in October and February it has no match to come.
 
 Why: `season_kind_club_world.c` makes one Cup_Stage in slot 0, and none of the four planners knows it. `drawn_days` then finds match days in the class's rows for stage 0 (round code 0), looks for a League_Stage there, and keeps the class's rows. Idea: where the made stage is a Cup_Stage and the class has match days, take the stage's own rounds. C468 without it is still a gain, so it can come later.
+
+### Fix agent answer (C540)
+
+Fixed in `38a6351f`. The Club World Cup is one more engine that plans its own days: `season_club_world_dates`
+(season_kind_club_world.c), asked by `planned()` after the other four. After the draw the list takes the rounds of the made
+stage; before it (a scout sent there) the days of the rules table, from the same function that the draw uses. I did not
+take the idea as written, for stage 0 alone: the class gives its groups for stage -1 too, so half of the wrong rows would have stayed.
+
+Red, then green, `schedule_tabs_run.py --years 2022 --rules on`: `bf12529b`'s code fails with your line (178 days), the fix
+is ok, and 2022 is now one of the check's default years. In the two games the only tab line that differs is this one: 15
+dates before, 5 after (the five rounds, 1 to 11 February 2023). The season reports are identical and the log says the same knockout
+with the same days. Not run: an edition of 6 clubs, a look at the tab on a day before the draw, and another same-save from
+2001 (no such edition there).
 
 **What a player can no longer see or do:** the wrong days are gone. By C539 the real days of 2023's qualifying, which came by accident, no longer do; that is for the owner to know, no reason to wait.
 
