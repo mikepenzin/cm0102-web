@@ -19,7 +19,7 @@ const named = (id, name) => ({ id, name: letters(name) });
 const person = (x, more) => (x?.name ? { name: letters(x.name), ...more } : null);
 
 // What the screen gets of the page (web/app/src/page.ts): the files are made by a module of its own, fetched when one is asked for.
-export const storyPart = ({ light }) => ({ light, files: () => import('./storyfile.js') });
+export const storyPart = () => ({ files: () => import('./storyfile.js') });
 
 // ---- A season, as both sources give it ----
 // { ref: what the source's own screen opens it with, key, year, called, half, endYear, endDay, club, comp, pos, champion,
@@ -93,14 +93,16 @@ export function fromDiary(career) {
 //  up, down   the club's next season, a year later under the same manager, is in a higher or lower league, as the game's own data have it (leaguelevels.js)
 //  final      a final lost, the most important competition first
 //  best, worst  the place in the league the career has most seasons in (four at least): the first time of the best one, unless it is
-//             the first place (the title says that), and the worst one when there is only one such
+//             the first place (the title says that), and the worst one when there is only one such and it is below UPPER
 //  signing, sale  the highest fee of the career, when every season's moves are certain
 //  goals      the most league goals of one player in a season, when nobody of another season can have as many
 //  win        the biggest win of the career, when all its matches were seen
 //  scorer     the season's top scorer, one that is certain, where there is room; without one the player of the season, then the biggest signing
 // art: trophyart.js, or null while (or because) it is not there: without it no abroad.
 const ORDER = ['haul', 'title', 'streak', 'abroad', 'cup', 'up', 'down', 'final', 'best', 'worst', 'signing', 'sale', 'goals', 'win', 'scorer', 'player', 'bought'];
-export function eventsOf(seasons, art = null) {
+// A second place is no "worst place" to speak of. How many clubs a season's league had is not known here: up to this place it is the upper half of 24.
+const UPPER = 12;
+export function eventsOf(seasons, art = null, limit = MOST) {
   const out = seasons.map(() => []), add = (i, kind, more = {}) => out[i].push({ kind, ...more });
   const many = seasons.length > 1;
   let known = true, titles = 0, cups = 0, abroad = 0;
@@ -134,7 +136,7 @@ export function eventsOf(seasons, art = null) {
   if (most.length >= ENOUGH) {
     const places = most.map((i) => seasons[i].pos), best = Math.min(...places), worst = Math.max(...places);
     if (best > 1 && best < worst) add(most[places.indexOf(best)], 'best');
-    if (best < worst && places.filter((p) => p === worst).length === 1) add(most[places.indexOf(worst)], 'worst');
+    if (best < worst && worst > UPPER && places.filter((p) => p === worst).length === 1) add(most[places.indexOf(worst)], 'worst');
   }
   // The records of the career: the first season that has one.
   const record = (kind, of, sure) => {
@@ -151,11 +153,11 @@ export function eventsOf(seasons, art = null) {
 
   return seasons.map((s, i) => {
     const list = out[i].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-    if (list.length < MOST && s.whole && !list.some((e) => e.kind === 'goals')) {
+    if (list.length < limit && s.whole && !list.some((e) => e.kind === 'goals')) {
       const kind = s.scorer ? 'scorer' : s.player ? 'player' : s.signing && !list.some((e) => e.kind === 'signing') ? 'bought' : null;
       if (kind) list.push({ kind });
     }
-    return list.slice(0, MOST).map((e) => ({ ...e, season: s }));
+    return list.slice(0, limit).map((e) => ({ ...e, season: s }));
   });
 }
 
@@ -236,6 +238,19 @@ export function praiseOf(story) {
   const count = (s) => seasons.filter((x) => x.comp.id === s.comp.id).length;
   const best = seasons.filter((s) => s.pos).sort((a, b) => count(b) - count(a) || a.pos - b.pos)[0];
   return [...of('up'), ...(best ? [placeText(best)] : []), ...of('final')].slice(0, 2).join(' · ');
+}
+// The best of the whole career, for the picture's foot (storypicture.js), the most important first: [{ kind, years, text }]. Of titles one after
+// another the longest run, once, with its years; of the others the best one of its kind. More than a picture shows.
+export function highlightsOf(story, art = null) {
+  const seasons = story.stops.filter((s) => !s.gap), all = eventsOf(seasons, art, Infinity).flat(), out = [], first = (kind) => all.find((e) => e.kind === kind), rank = (e) => (art ? art.trophyOf(e.comp).rank : 0);
+  const top = (kind) => all.filter((e) => e.kind === kind).sort((a, b) => b.n - a.n)[0], add = (e, years = e?.season.called) => { if (e) out.push({ kind: e.kind, years, text: eventText(e) }); };
+  const run = top('streak');
+  if (run) { const at = seasons.indexOf(run.season), won = seasons.slice(0, at + 1).filter((s) => s.champion && s.comp.id === run.season.comp.id).slice(-run.n); add(run, won[0].called === run.season.called ? run.season.called : `${won[0].called} – ${run.season.called}`); }
+  add(top('haul'));
+  for (const kind of [...(run ? [] : ['title']), 'abroad', 'goals', 'signing', 'win', 'up', 'sale', 'final', 'best']) add(kind === 'final' ? all.filter((e) => e.kind === kind).sort((a, b) => rank(a) - rank(b))[0] : first(kind));
+  // The first of each of three sorts before the second of one: what was won, the players, the rest.
+  const sort = { streak: 0, haul: 0, title: 0, abroad: 0, goals: 1, signing: 1, win: 2, up: 2, sale: 1, final: 2, best: 2 }, seen = [0, 0, 0];
+  return out.map((x) => ({ x, turn: seen[sort[x.kind]]++ })).sort((a, b) => a.turn - b.turn).map(({ x }) => x);
 }
 export function yearsText(story) {
   const all = story.stops.filter((s) => !s.gap), a = all[0]?.called ?? '', b = all.at(-1)?.called ?? '';

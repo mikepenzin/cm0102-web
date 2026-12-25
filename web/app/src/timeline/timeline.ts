@@ -149,7 +149,7 @@ export class Timeline {
       if (left()) return;
       let file = this.made?.of === story && this.made.kind === kind ? this.made.file : null;
       if (!file) {
-        file = await files.makeFile(kind, story, { art: pictures(), light: this.page.story.light(), signal: stop.signal });
+        file = await files.makeFile(kind, story, { art: pictures(), signal: stop.signal });
         if (left()) return;
         this.page.log(`page: career story as ${kind}, ${story.stops.length} stops: ${file.size} bytes in ${Date.now() - t0} ms`);
       }

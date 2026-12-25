@@ -5,12 +5,18 @@ p, ol, ul { margin: 0; padding: 0; list-style: none; }
 .sum p { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
 .sum p span:not(.who) { color: var(--muted); font-weight: 400; }
 .sum p b { display: block; color: var(--warn); }
-.share { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-top: 8px; display: grid; gap: 8px; }
+.share { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-top: 8px; display: grid; gap: 12px; }
 .share > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: center; }
 .share > div > span:first-child { font-weight: 650; }
-.share .acts { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.share button { position: relative; }
-@container (max-width: 21em) { .share > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+/* Two of one width in each row, so that both rows look the same in every language; the longest words go in two lines. */
+.share .acts { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.share button { position: relative; height: auto; min-height: 32px; padding: 4px 8px; justify-content: center; white-space: normal; text-align: center; line-height: 1.25; }
+@media (pointer: coarse) { .share button { min-height: 44px; } }
+@container (min-width: 34.01em) { .share .acts { max-width: 26em; } }
+@container (max-width: 34em) {
+  .sum > button { margin-top: 6px; }
+  .share > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
 
 .club { margin-top: 22px; }
 .club > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }

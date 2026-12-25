@@ -31,7 +31,7 @@ async function screen({ career = {} as Partial<Career>, part = {} as Partial<Rev
   Object.defineProperty(page, 'review', { value: { read: async () => all, version: () => '1|2', opened: (c: Career) => { opened.push(c); }, share, ...part } });
   if (locked) page.features['season-review'] = { state: 'locked', badge: '', locked: 'Club Legends have it now' };
   if (!timeline) page.features['career-timeline'] = { state: 'locked', badge: '', locked: 'the timeline later' };
-  Object.defineProperty(page, 'story', { value: { light: () => false, files } });
+  Object.defineProperty(page, 'story', { value: { files } });
   const { f, el } = await draw(Review, { page, data: { file: 'Leeds.sav', season: at } });
   const shown = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => { setTimeout(r); }); await f.whenStable(); } };
   if (settle) await shown();
@@ -240,7 +240,7 @@ describe('Season review', () => {
     await s.press('[data-story="save-pdf"]');
     expect(saved.length).toBe(2);
     expect(asked.length).toBe(1);                                                                 // the same file, not made again
-    expect(asked[0]).toEqual(['pdf', expect.objectContaining({ light: false })]);
+    expect(asked[0]).toEqual(['pdf', expect.anything()]);
   });
 
   it('without it: the list as it was, and the line of early access under it', async () => {

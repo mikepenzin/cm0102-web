@@ -55,7 +55,7 @@ lines and the last line ("… check: all ok").
 | screen-dump.mjs `<review or hub> <file>` | ~2 min | a window that moves to Angular: what a player sees and can press, on main into the file, then on the branch with `--against` |
 | addleagues-check.mjs | ~40 s | Add leagues to a career (leaguespart.js, leaguesadd.js, addleagues.js, web/app/src/leagues), Squad Hub's start; build first: `node web/build-app.mjs --check` |
 | careers-check.mjs | ~30 s | the Career diary (diarybook.js, web/app/src/careers), Season review's opening on a season; build first: `node web/build-app.mjs --check` |
-| timeline-check.mjs `[folder]` | ~30 s | the career's timeline in Season review and in Careers, its PDF and picture (story.js, storydraw.js, storypdf.js, storyfile.js, web/app/src/timeline); in a folder: its pictures; the same build first |
+| timeline-check.mjs `[folder]` | ~30 s | the career's timeline in Season review and in Careers, its PDF and picture (story.js, storydraw.js, storyblocks.js, storypicture.js, storypdf.js, storyfile.js, web/app/src/timeline); in a folder: its pictures; the same build first |
 | planner-check.mjs | ~30 s | the Squad planner (planner.js, web/app/src/hub/), the row of Squad Hub's tabs; the same build first |
 | loading-check.mjs | ~2 min | what is on its way in Careers and Season review: the trophies' pictures (app/src/trophies.ts, trophyart.js), the loading sign (app/src/loading.ts, ui.js waitingHtml, `data-coming` in index.html), every Angular screen's first opening (appscreens.js); the same build first |
 | careers-account-check.mjs | ~20 s | the Career diary in the account (diarybook.js sync, careers.mjs), Delete account (server.mjs deletionSteps, account.js); the same build first |

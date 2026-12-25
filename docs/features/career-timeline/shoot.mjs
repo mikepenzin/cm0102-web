@@ -1,4 +1,4 @@
-// The pictures of the mockup beside it: NODE_PATH=$(npm root -g) node docs/features/career-timeline/shoot.mjs (pdftoppm for the PDF's page).
+// The pictures of the mockup beside it: NODE_PATH=$(npm root -g) node docs/features/career-timeline/shoot.mjs (pdftoppm for the PDF's pages).
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -21,13 +21,22 @@ const server = createServer((req, res) => {
     await page.goto(url); await page.waitForSelector('.club');
     await page.screenshot({ path: join(HERE, `${name}.png`), fullPage: true });
     if (name === 'phone') continue;
-    const dir = mkdtempSync(join(tmpdir(), 'timeline-')), got = {};
-    for (const kind of ['pdf', 'picture']) { const t0 = Date.now(), f = await page.evaluate((k) => window.make(k), kind); got[kind] = Buffer.from(f.data, 'base64'); console.log(f.name, got[kind].length, 'bytes', Date.now() - t0, 'ms'); }
-    writeFileSync(join(dir, 'story.pdf'), got.pdf);
-    execFileSync('pdftoppm', ['-r', '100', '-png', join(dir, 'story.pdf'), join(HERE, 'pdf')]);
-    await page.setViewportSize({ width: 540, height: 1321 });                      // half its size, as a JPEG: the picture itself is 1080 pixels wide
-    await page.setContent(`<style>body{margin:0}img{width:540px;display:block}</style><img src="data:image/png;base64,${got.picture.toString('base64')}">`);
-    await page.screenshot({ path: join(HERE, 'picture.jpg'), type: 'jpeg', quality: 85, fullPage: true });
+    // The files of three careers: two clubs, ten full cabinets at one club, forty seasons.
+    const dir = mkdtempSync(join(tmpdir(), 'timeline-'));
+    for (const [end, list] of [['', 'EIGHT'], ['-ten', 'TEN'], ['-forty', 'many']]) {
+      await page.goto(url);
+      const [pdf, png] = await page.evaluate(async (which) => {
+        const [{ storyOf }, art, { makeFile }, fake] = await Promise.all(['/story.js', '/trophyart.js', '/storyfile.js', '/test/story-fake.mjs'].map((m) => import(m)));
+        const story = storyOf('Aleksandra Wiśniewska-Kowalczyk', which === 'many' ? fake.many(40) : fake[which], art);
+        return Promise.all(['pdf', 'picture'].map(async (kind) => { const file = await makeFile(kind, story, { art }); return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); }); }));
+      }, list);
+      writeFileSync(join(dir, 'story.pdf'), Buffer.from(pdf.split(',')[1], 'base64'));
+      execFileSync('pdftoppm', ['-r', '90', '-l', '3', '-jpeg', join(dir, 'story.pdf'), join(HERE, `pdf${end}`)]);
+      const plain = await browser.newPage({ viewport: { width: 1080, height: 900 } });
+      await plain.setContent(`<style>body{margin:0}img{display:block}</style><img src="${png}">`);
+      await plain.screenshot({ path: join(HERE, `picture${end}.jpg`), type: 'jpeg', quality: 85, fullPage: true });
+      await plain.close();
+    }
   }
   await browser.close(); server.close();
 });

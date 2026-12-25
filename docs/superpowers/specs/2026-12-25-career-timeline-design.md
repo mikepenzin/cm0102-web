@@ -34,7 +34,7 @@ at two levels, nothing is said:
 3. the first continental trophy; the first cup (only when the cups of every season before are known)
 4. promoted, relegated: the club's next season, a year later under the same manager, is in a league our drawings know to be higher or lower
 5. a final lost
-6. the best and the worst place in the league with the most seasons (four at least)
+6. the best and the worst place in the league with the most seasons (four at least); the worst only from 13th down, so that a second place is never called the worst (how many clubs the league had is not known here)
 7. the record signing and the record sale of the career, when every season's moves are certain
 8. the most league goals of one player in a season, when no other season can hide as many
 9. the biggest win of the career, when all its matches were seen
@@ -49,17 +49,26 @@ The facts of a save are read a piece at a time after the places stand (`readFact
 
 ## The files
 
-Made in the browser at the press; nothing goes to our server and there is no link page. `storydraw.js` lays the story out once, as a list of
-drawing steps; two painters draw it: `storypdf.js` and the canvas in `storyfile.js`.
+Made in the browser at the press; nothing goes to our server and there is no link page. `storydraw.js` lays the PDF's pages out and
+`storypicture.js` the picture, both as lists of drawing steps; `storypdf.js` writes the first, the canvas in `storyfile.js` paints the second.
 
-- **PDF.** A4, light paper. The cover part is on the first page; a season is never cut by a page's end; the site's name and
-  the page's number at the foot. The text is text: it can be selected, copied and searched, in the right letters. About 60 kB for eight seasons and
-  75 kB for forty. The writer is ours, not a library: the few things we draw need little code, a library with
-  fonts is several hundred kB, and it would still need the fonts.
-- **Picture.** One PNG, dark, 1080 pixels wide. A canvas has a limit, and an iPhone's is 16.7 million pixels. So **it is always one picture with
-  the whole career, never split or shortened; over 13 million pixels it is drawn smaller** (6 million beside a running game on an
-  iPhone or iPad), and never higher than 16,000. Under 850 pixels across, the small letters get hard to read on a phone, so before that the quiet seasons
-  give up their second line (the top scorer), which makes the picture shorter (`sheetOf`). Every season stays.
+- **PDF.** A4, a document of its own and not the window's list on paper (the owner, 25 December 2026: "it's ok as list in web itself but not as a shared
+  image or pdf"). **A dark cover** with the picture's own blocks (`storyblocks.js`): name, years, clubs, what was won, the cabinet with every trophy once, the
+  best of the career. **Then a card for each season**, two beside one another, six to eight on a full page, on light paper: the year, the place and league or
+  Champions, the cups with their names, what stood out, the top scorer. The club is a band over its seasons, said again small on the next page. A card is
+  never cut by a page's end; a year without a club is a line. A career whose cards fit under the cover (one to about three seasons) is one page. Of titles one after another
+  only the last season of the run says how many; nothing else the timeline says is left out. No letter under 9 points. The text is text: it can be selected, copied and
+  searched, in the right letters. The writer is ours, not a library: the few things we draw need little code, a library with fonts is
+  several hundred kB, and it would still need the fonts.
+- **Picture.** One PNG for a chat, dark (`storypicture.js`; the owner, 25 December 2026, of the first one, which was tall and had every word: "it's
+  unreadable"). 1080 pixels wide, **never higher than 2160, no letter under 28**: a phone shows it about 390 wide, and it reads there without zooming.
+  From the top: the name, the years, the clubs, what was won; the cabinet, each trophy once with its name and how often; a line for each season
+  with its year, place and league, its cups as pictures only; three or four of the best of the career (`highlightsOf`: a run of titles once, with its
+  years). What a season's own line had besides (top scorer, signings, finals) is in the PDF only.
+- **A long career in the picture.** The first of these that fits with every season: one column with the league in each line; one column under a line
+  with the league; two columns; two columns under a smaller cabinet, with a highlight less if need be. Else that, with the seasons that won most, one of each club before a
+  second of any while there is room, the last season always, and the line "and N more seasons". Ten seasons with seven trophies each
+  fit in one column, about thirty at one club in two. A season in two halves (Argentina) is one season in every count; in two columns its rows say 1/2 and 2/2.
 - **Letters.** Inter Regular and Bold (SIL Open Font License, `web/fonts/LICENSE-Inter.txt`), fetched at the first press only.
 - **Share PDF** and **Share picture** are there only where the browser's own share sheet takes such files. When making the file took too long and the
   browser wants another press, the page says so and the next press shares the file already made.

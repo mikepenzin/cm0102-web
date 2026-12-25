@@ -419,7 +419,7 @@ describe('the Careers screen', () => {
   });
 
   it('the timeline: a tab of its own, its Review opens the season, the arrows go over the three', async () => {
-    const s = await screen({ prepare: (p) => { Object.defineProperty(p, 'story', { value: { light: () => false, files: async () => { throw new Error('none'); } } }); } });
+    const s = await screen({ prepare: (p) => { Object.defineProperty(p, 'story', { value: { files: async () => { throw new Error('none'); } } }); } });
     await s.open();
     const tabs = () => [...s.el.querySelectorAll<HTMLElement>('[role=tab]')];
     expect(tabs().map(text)).toEqual(['Seasons', 'Timeline', 'Hall of fame']);
