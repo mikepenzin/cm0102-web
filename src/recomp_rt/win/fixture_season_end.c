@@ -455,6 +455,8 @@ static int same_day_keeps(uint32_t fix, uint32_t ret)
     return 1;
 }
 
+int match_day_test_day(void);   /* match_day_place.c */
+
 RT_WRAP(005ab510, fixture_new_date)
 {
     uint32_t fix = rt_arg(0), manager = cpu.ecx, ret = rd32(g_mem, cpu.esp);
@@ -467,6 +469,8 @@ RT_WRAP(005ab510, fixture_new_date)
     while (site < SITE_COUNT && SITES[site].new_date != ret) site++;
     if (site == SITE_COUNT || !season_game_changes() || !readable(fix)) {
         o_005ab510();
+        int to = ret == 0x006b3d64u && !rt_unwinding ? match_day_test_day() : -1;     /* a test only */
+        if (to >= 0) wr16(g_mem, fix + FIX_DAY, (uint16_t)to);
         return;
     }
     if (test_mode()) {

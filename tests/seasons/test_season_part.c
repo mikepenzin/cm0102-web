@@ -62,6 +62,7 @@ void season_subgroups_reset(void) {}
 void season_den2_reset(void) {}
 void season_arg_cal_january_day(void) {}
 void season_playoffs_hold(void) {}
+void season_playoffs_loaded(void) {}
 void season_playoffs_release(void) {}
 void season_new_cups_day(void) {}
 void season_move_daily(void) {}
