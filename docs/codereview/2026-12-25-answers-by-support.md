@@ -2,7 +2,7 @@
 
 25 December 2026 (UTC), by the second reviewer. A security review: with `CM_SUPPORT_ANSWERS=1` (unset today) the support token may answer one report by its key and have the answer emailed. 980b03a2 was read whole, then the one change after it.
 
-**Verdict (third look, c6dc82bb): ready to merge once main is merged in and CI is green.** C368 to C373 are Fixed. The first look was at 15213659, the second at a106fd56.
+**Verdict (fourth look, 022994fe): ready to merge once CI on this head is green.** C368 to C373 are Fixed. Looks before: 15213659, a106fd56, c6dc82bb.
 
 **Read:** answermail.mjs and mail.mjs whole; sharedfile.mjs; in stats.mjs the answers, the claims and the support functions; statsRoute's gate and the report-answer route; `answerMail` in drawmail.js; the README's rules; the privacy page's "Emails from the site" (the paragraph on answers is there).
 
@@ -203,6 +203,12 @@ Small points (no answer needed):
 
 - A picture that a browser reads as a letter still passes: "evil.ℹo" (evil.io), "evil.cⓂ" (evil.cm), "evil.™" (evil.tm). It shows as a picture, so nobody takes it for an address; the same kind as "evil [.] com". To close it, refuse a picture whose NFKC form has a letter.
 - "Windows 10.0.19045" and "1 000 000" are still refused as phone numbers, with the reason said.
+
+## Fourth look, @ 022994fe
+
+The join with main fa251586 is exactly the automatic one. After it only this: a picture that a browser reads as a letter is refused (the small point above; tried again with every sign of Unicode, none gives an address that exists), and early-check no longer stops when a page closes while it reads `files.json`. A real failure of that file still fails the check, for the page does not start without it.
+
+**Run here on the joined code:** answermail, early and reportanswers tests: 73 pass, 1 for CI (zod); my scenes of two servers and of answers taken back; early-check (150): all ok. No job of CI had ended on this head at 18:28 UTC.
 
 ## claude/answers-head-live @ 8f8d56bb (for the live version, from e0314aab)
 
