@@ -105,6 +105,8 @@ void season_sizes_listing(int on) { only_asks = on; }
 void o_0048f340(void) { set_ups += !only_asks; }
 void o_0048d500(void) { set_ups += !only_asks, wr32(g_mem, rd32(g_mem, cpu.esp + 4u), 1000), cpu.eax = 0; }
 uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at) { (void)comp, (void)count_at; return list; }
+int season_match_dates_found(void) { return 0; }
+int season_nat_qual_nothing(uint32_t obj) { (void)obj; return 0; }
 static void list(void)
 {
     Cpu saved = cpu;

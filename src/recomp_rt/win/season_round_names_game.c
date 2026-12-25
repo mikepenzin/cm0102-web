@@ -20,6 +20,7 @@
 #include "season_change.h"
 #include "season_cups.h"
 #include "season_match_dates.h"
+#include "season_nat_qual.h"
 #include "season_mls.h"
 #include "season_round_names.h"
 #include "season_sizes.h"
@@ -222,7 +223,8 @@ static int no_rounds(uint32_t comp)
 static int no_schedule(uint32_t comp)
 {
     uint32_t vtable = readable(comp) ? rd32(g_mem, comp) : 0;
-    return readable(vtable) && rd32(g_mem, vtable + CREATE_SCHEDULE) == COMP_NO_SCHEDULE;
+    /* F177: nor a qualifying with no two teams (the Gold Cup's of 2015 in the 3.9.68 data): its list has the day of the class's own round */
+    return readable(vtable) && (rd32(g_mem, vtable + CREATE_SCHEDULE) == COMP_NO_SCHEDULE || season_nat_qual_nothing(comp));
 }
 
 /* Comp::build_match_date_list, thiscall (int *count) ret 4: the list of the schedule tab and of the scout duty (0x7aec36,
@@ -250,6 +252,22 @@ RT_WRAP(0048f340, first_schedule_date)
     season_sizes_listing(0);
 }
 
+/* F177: 1 when a list of the competition would have days of its matches. */
+static int has_matches(uint32_t comp)
+{
+    uint32_t rec = rd32(g_mem, comp + 4);
+    if (!readable(rec) || readable(rd32(g_mem, rec + 0x5d))) return 0;      /* +0x5d: the nation; only an international one */
+    Cpu saved = cpu;
+    cpu.esp -= 16;
+    uint32_t a[1] = {cpu.esp};
+    cpu.ecx = comp;
+    uint32_t list = rt_callback(0x0048d500u, 1, a);
+    int has = season_match_dates_found();
+    if (!rt_unwinding && list) rt_callback(0x009452cau, 1, &list);
+    if (!rt_unwinding) cpu = saved;
+    return has;
+}
+
 /* comp_screens_draw_cup_rounds_tab, cdecl (comp, top, bottom) */
 RT_WRAP(00492980, rounds_tab_round_name) { view_undrawn(rt_arg(0), no_rounds(rt_arg(0)), o_00492980); }
 /* comp_screens_draw_fixtures_tab, cdecl (comp, top, bottom): calls 0x4bffc0 */
@@ -257,8 +275,13 @@ RT_WRAP(00493ee0, fixtures_tab_round_name) { with_comp(rt_arg(0), o_00493ee0); }
 /* comp_screens_draw_schedule_tab, cdecl (comp, top, bottom): calls 0x4bffc0; the comment above */
 RT_WRAP(004947a0, schedule_tab_round_name)
 {
+    uint32_t comp = rt_arg(0), none = no_schedule(comp);
+    int early = !none && readable(comp) && !rd32(g_mem, comp + 0x45) && has_matches(comp);
+    if (rt_unwinding) return;
     schedule_tab = 1;
-    view_undrawn(rt_arg(0), no_schedule(rt_arg(0)), o_004947a0);
+    if (early) wr32(g_mem, comp + 0x45, 1);     /* F177: Asia's first ties are played before the draw of its groups sets +0x45 */
+    view_undrawn(comp, (int)none, o_004947a0);
+    if (early) wr32(g_mem, comp + 0x45, 0);
     schedule_tab = 0;
 }
 /* comp_screens_draw_average_points_tab, cdecl (comp, top, bottom) */

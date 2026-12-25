@@ -121,6 +121,7 @@ static int which(uint32_t obj)
 }
 
 int season_nat_qual_is(uint32_t obj) { return which(obj) >= 0; }
+int season_nat_qual_nothing(uint32_t obj) { return which(obj) >= 0 && g_mem[obj + F_BASE_DONE] && !rd32(g_mem, obj + F_STAGE_COUNT); }
 
 int season_nat_qual_record(uint32_t rec)
 {
