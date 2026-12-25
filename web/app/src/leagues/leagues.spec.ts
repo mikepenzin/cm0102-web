@@ -152,6 +152,7 @@ describe('the Add leagues screen', () => {
     await s.click('#leagues-open input[value="Italy"]'); await s.click('#leagues-open input[value="France"]');
     expect((s.at('#leagues-open input[value="Spain"]') as HTMLInputElement).disabled).toBe(true);
     expect(text(s.el)).not.toContain('15 countries');
+    expect(text(s.el)).not.toContain('Takes about');      // measured on computers only
     await s.click('#leagues-go');
     expect(text(s.at('#leagues-phone'))).toContain('the screen on');
     s.work[0]!.done({ name: 'New more leagues.sav', added: { countries: [], cups: [] } });

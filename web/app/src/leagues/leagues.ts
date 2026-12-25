@@ -55,7 +55,7 @@ const CUT: Why = { key: 'The work was interrupted: this page has to stay open, w
             }
             @if (open().length) {
               <p class="small" id="leagues-cups">{{ t('Most cups of an added country are still played this season. One whose day has passed, a super cup in August for example, comes next season.') }}</p>
-              <p class="small" id="leagues-time">{{ minutes() }}</p>
+              @if (!phone) { <p class="small" id="leagues-time">{{ minutes() }}</p> }
             }
           }
         }
