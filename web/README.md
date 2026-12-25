@@ -325,7 +325,9 @@ Where the storage has no room for both versions, the old one stays, the new one 
 page says so in a card (`notkept.js`, loader.js drawNotKept): the save is only in this tab, a Download, whether the version
 before it is still in this browser, and **Make room**, which opens Saved games (the sizes, and Delete). The browser asks
 before the tab is left; once it is stored the page says so. With Cloud Saves the new version goes up from the tab's
-memory all the same. The sync then notes which version the storage still had (`older` in its state, `account.js`
+memory all the same: packing it writes a file on that same disk, and where that has no room either it is packed once more in the
+page's memory (`gzip`, `account.js`; before 25 December 2026 the whole sync ended there, no other save went, and the page said "no
+connection"). The sync then notes which version the storage still had (`older` in its state, `account.js`
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
 changed here and went up over the newer game in the cloud. Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
