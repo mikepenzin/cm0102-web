@@ -2,7 +2,7 @@
 """The Schedule tab of every competition in the middle of a season (F162, docs/faults/faults.tsv).
 
 Usage:
-    python3 tests/seasons/schedule_tabs_run.py <cm0102_recomp> <game folder> [--years 2001,2008,2010,2025] [--rules on,off]
+    python3 tests/seasons/schedule_tabs_run.py <cm0102_recomp> <game folder> [--years 2001,2008,2010,2022,2025] [--rules on,off]
         [--nations all] [--jobs 2] [--keep <folder>] [--pictures] [--judge]
 
 From 12 November to 24 December 2026 the Schedule tab of every league said "The competition has not been scheduled yet.": a
@@ -123,7 +123,7 @@ def main(argv):
     program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
     keep = os.path.abspath(arg("--keep", "") or tempfile.mkdtemp(prefix="cm0102-schedules-"))
     os.makedirs(keep, exist_ok=True)
-    runs = [(int(y), r) for y in arg("--years", "2001,2008,2010,2025").split(",") for r in arg("--rules", "on,off").split(",")]
+    runs = [(int(y), r) for y in arg("--years", "2001,2008,2010,2022,2025").split(",") for r in arg("--rules", "on,off").split(",")]
     nations = arg("--nations", "all").split(",")
     if "--judge" not in argv:
         with concurrent.futures.ThreadPoolExecutor(int(arg("--jobs", "2"))) as pool:

@@ -129,6 +129,7 @@ static int planned(uint32_t comp, int now, SeasonDates *d)
     if (!own && !rt_unwinding) own = season_cup_phases_dates(comp, now, d);
     if (!own && !rt_unwinding) own = season_cup_groups_dates(comp, now, d);
     if (!own && !rt_unwinding) own = season_chain_dates(comp, now, d);
+    if (!own && !rt_unwinding) own = season_club_world_dates(comp, now, d);
     return own;
 }
 
