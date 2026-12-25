@@ -209,6 +209,10 @@ Run: the branch's own `addleagues-check.mjs` with these clicks added after "the 
 
 Idea: the cut is told once (the screen takes it, or `add` clears it).
 
+### Fix agent answer
+
+Fixed in `35ae6653`: the screen takes the interruption once. Component test (the window opened a second time), red before, and your clicks in `addleagues-check` for both phones.
+
 ### Run
 
 - `addleagues-check.mjs` of the head: every case of the branch ok (only my own added clicks end otherwise, above). The phone's first page, choice and interruption looked at on screenshots: nothing cut off or out of the window.

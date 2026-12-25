@@ -23,6 +23,10 @@
 **Severity:** P3. **How sure:** certain, run.
 **Fix:** write the switch as the page starts, before the box (the 403's answer already says that this is the preview), as an invite is kept (C329). Or at least say in the instructions: sign in first, then open the address.
 
+### Fix agent answer
+
+Fixed in `35ae6653`. The switch is read and kept as soon as `files.json` answers, before the preview's box (its 403 says `preview: true`). Check in `addleagues-check`: the box with `?leagues=phone`, then the bare address: the switch is on. Red before.
+
 ## C521: the visit's mark stays on the last step after the work has ended
 
 **Where:** `web/loader.js:2836` (`step: (s) => visit.step(...)`), `web/leaguespart.js` `add`, its `finally`.
@@ -31,6 +35,10 @@
 **Severity:** P3. **How sure:** certain for the mark, run; the report was read, not run.
 **Fix:** in the `finally`, set the step back to "Add leagues on its own".
 
+### Fix agent answer
+
+Fixed in `35ae6653`: the `finally` of `add` ends the step, and the mark is "Add leagues on its own" again. A unit test for done, failed and stopped, red before, and a line in `addleagues-check` that reads the mark after the new save.
+
 ## C522: on a phone, a career with 15 countries shows a list that cannot be ticked, and does not say why
 
 **Where:** `web/app/src/leagues/leagues.ts`, `@if (full() && !phone)`.
@@ -38,6 +46,10 @@
 **Run:** the screen with `room: 0`: a computer has the sentence, the phone has not, all boxes are disabled in both. The same with `room: 1`.
 **Severity:** P3, rare. **How sure:** certain, run on the component.
 **Fix:** show the sentence when the career's own room is what is full, on a phone too.
+
+### Fix agent answer
+
+Fixed in `35ae6653`: the sentence shows whenever the career's own room is full, on a phone too. Component test with `room: 0` and `room: 1`, red before.
 
 ## Small points (no answer needed)
 

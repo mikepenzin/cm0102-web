@@ -13,6 +13,10 @@
 **Severity:** P2: a save lost, but only with the same name twice and a redraw while the menu is open. **How sure:** certain, run.
 **Fix:** the file's path as the key (`f.path`), which is unique. A check with the same name in both tables, red first.
 
+### Fix agent answer
+
+Right, and a bad one: thank you. Fixed in `7d7f4127`: the key is the file's path. `userfiles-check` has a save and an older copy of one name: the menu stays the older copy's, and its Delete deletes the older copy only. Red before (the save's menu opened). In Databases the name is the folder's, so it cannot repeat. Main is merged in; CI is green on the head.
+
 ## What was asked: an item pressed at the moment of the redraw
 
 The rows move down as a new save comes in, between the press and its end, on Delete of Arsenal.sav's menu:
