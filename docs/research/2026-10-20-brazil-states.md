@@ -57,8 +57,10 @@ never from November 2020 (2 to 3 percent). Measured on the test databases, 2026-
 - The constructor asks for the round table of stage -1 before it calls `create_table` (a test log of the schedule
   wrap: the three region objects asked with no clubs picked yet). So the schedule wrap plans the count itself, and
   `create_table` takes the count the round table was made for.
-- The state objects hold the game year in +0x40: 2001 in a 2001/02 game, whose state championships play in the
-  first months of 2002 (round dates in year +0x40 + 1). The count is that of the row of season +0x40.
+- The state objects hold the year of the edition in +0x40, which is the year its matches are played: the edition 2002
+  plays from February to May 2002. The rules table names a season by its first year, so the edition 2002 (real season
+  2002) is the row of 2001/02. (Until 25 December 2026 this doc said that the edition 2001 plays in 2002 and that the
+  count is that of the row of +0x40. Both were wrong: see "Fault F178" below.)
 - 11 January 2002, the first state match day, stopped at the box "Area..cpp 507" in the day fixtures screen
   (`build_day_fixtures_screen` 0x717db0): `Area::layout` 0x403350 stops when an area wants more than 30 rows on a page
   (+0xbac, 0x4033ec), and with more rows than a page it makes a scrollbar (0x4034bb..0x4034c7). The base game (changing
@@ -110,6 +112,74 @@ never from November 2020 (2 to 3 percent). Measured on the test databases, 2026-
 - Changing rules off: the start season's counts for the whole game (Q232). The base game and
   `RECOMP_SEASON_CODE=off`: nothing changes (Q152).
 
+## Fault F178 (25 December 2026): a year behind, and the count of the next season
+
+In a career from 2001/02 with changing rules on, the 12 new championships are made at the season change of 11 January
+2002, just before the original's own objects step to 2002. `state_make` replaced the year it was given (2002) by the
++0x40 of the North object, which still held 2001. `start_new_season` 0x435e80 adds one a year (`inc` at 0x435ee0), so
+they stayed a year behind in every season: their dates (the template's days in the year +0x40) lay in the year before,
+and the matches went to the first free days, 13 January to 21 February 2002 and about 14 January to 4 February 2003,
+in place of February to May. Careers from a later start do not have it: there the championships are made with the new
+game, when both years are equal.
+
+**The year.** `state_make` now takes the year it is given.
+
+**The count.** `row_count` took the row of the edition's own year, which is the next real season: with the right year the
+Amazonense of 2002 would have had the 6 clubs of 2003. It now asks `season_league_edition_row`, as the leagues do. This
+holds for every start year and also for the Paraense, the Cearense and the Mato-Grossense, which had the right year.
+
+**A running career.** At the next season change of January the year is put right (`put_year_right`), after
+`start_new_season` has filed the finished season (Comp_Stats 0x4a1c50) and stepped the year, and before
+`set_up_rules` 0x439430 asks for the round table (0x4394bc). No match exists yet at that moment. The finished season
+keeps the year it was played under and the year between is in no history. A season that is being played keeps the
+count of its table: `free_table` 0x687970 (called at 0x435e90) clears the table before a new season is planned, so while
+the table is there its count wins over the row.
+
+Club counts by edition, "before → after (real)". The first edition a player plays is 2002 in a start of 2001/02, 2009
+in one of 2008/09, 2011 in 2010/11, 2017 in 2016/17 and 2026 in 2025/26. The editions 2008, 2010, 2016 and 2025 are made
+at the start of those games. Real: the club count of the rules table for that real season; "?" is a season whose
+count the table does not know, which takes the nearest earlier known count (Q248); "none" takes all the clubs of the
+state, at most 16 (Q601).
+
+| Championship | 2002 | 2008 | 2009 | 2010 | 2011 | 2016 | 2017 | 2025 | 2026 | Clubs in the 3.9.68 data |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Paraense | 14 → 14 (14) | 14 → 14 (14) | 14 → 14 (14) | 14 → 14 (14) | 14 → 14 (14) | 10 → 10 (10) | 10 → 10 (10) | 12 → 12 (?) | 12 → 12 (?) | 12 |
+| Cearense | 10 → 10 (10) | 10 → 10 (10) | 12 → 10 (10) | 12 → 12 (12) | 12 → 12 (12) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 |
+| Mato-Grossense | 12 → 12 (12) | 16 → 20 (20) | 15 → 16 (16) | 15 → 15 (15) | 10 → 15 (?) | 10 → 11 (11) | 10 → 10 (10) | 10 → 10 (?) | 10 → 10 (?) | region kept |
+| Amazonense | 6 → 9 (9) | 10 → 10 (?) | 10 → 10 (?) | 9 → 10 (?) | 10 → 9 (9) | 8 → 7 (7) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (8) | 8 |
+| Maranhense | 13 → 12 (12) | 10 → 10 (?) | 9 → 10 (?) | 9 → 9 (9) | 9 → 9 (?) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (?) | 8 → 8 (?) | 7 |
+| Piauiense | 11 → 10 (10) | 12 → 8 (8) | 9 → 12 (12) | 9 → 9 (9) | 8 → 9 (?) | 7 → 8 (8) | 6 → 7 (7) | 8 → 8 (?) | 8 → 8 (?) | 5 |
+| Acriano | 7 → 6 (6) | 10 → 7 (?) | 10 → 10 (10) | 8 → 10 (10) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (8) | 5 |
+| Potiguar | none → none (?) | 11 → none (?) | 11 → 11 (11) | 10 → 11 (?) | 10 → 10 (10) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (?) | 10 |
+| Paraibano | 10 → 15 (15) | 10 → 10 (?) | 10 → 10 (?) | 10 → 10 (?) | 10 → 10 (?) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 7 |
+| Alagoano | 8 → 8 (8) | 10 → 8 (?) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (?) | 9 → 10 (10) | 8 → 9 (?) | 8 → 8 (8) | 8 |
+| Sergipano | 14 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 5 |
+| Brasiliense | none → none (?) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (8) | 12 → 8 (8) | 12 → 12 (12) | 12 → 12 (12) | 10 → 10 (10) | 10 → 10 (?) | region kept |
+| Capixaba | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | 8 → 10 (10) | 10 → 8 (8) | 10 → 10 (?) | 10 → 10 (10) | 10 → 10 (10) | 10 → 10 (10) | region kept |
+| Sul-Mato-Grossense | 14 → 20 (20) | 18 → 16 (16) | 18 → 18 (18) | 16 → 18 (18) | 14 → 16 (16) | 12 → 12 (12) | 10 → 12 (12) | 10 → 10 (10) | 10 → 10 (?) | region kept |
+| Tocantinense | 10 → 10 (10) | 10 → 13 (13) | 8 → 10 (10) | 8 → 8 (8) | 8 → 8 (8) | 8 → 8 (8) | 7 → 8 (8) | 8 → 8 (?) | 8 → 8 (?) | region kept |
+
+The count is then capped at the clubs of the state in the database (Q601), which is the last column for the 3.9.68 data.
+Measured there, in games from 2001, 2008, 2010, 2016 and 2025 with changing rules on, four or five editions each: no
+championship has more clubs than its state has in the data, and before and after differ only in the Amazonense (2002: 6
+before, 8 after; 2003: 8 and 6; 2016: 8 and 7). The season databases have other clubs, so other counts of the table can
+show there; those are not measured.
+
+**The clubs left out.** A count below the clubs of the state leaves out clubs, before and after alike. The order is
+Q602: the clubs with the region's championship record first, then the clubs with its lower division record. With
+`RECOMP_BRA_STATES_LOG` the game names each one. In the five games these are Libermorro and Nacional Fast Club (Amazonas,
+one edition of the 2001 start; Libermorro also in 2016) and Clube Atlético Piranhas and Sport Clube Parnamirim (Rio
+Grande do Norte, every edition from 2016 on, before and after alike). All four have their region's lower division record
+("Brazilian North Lower Division", "Brazilian Northeast Lower Division") and no national division: they stay where the
+original has them, and none with a championship record is left out.
+
+**Real days in 2002** (rsssfbrasil.com, one source, read 25 December 2026): Amazonas 13 January to 30 May, Rio Grande do
+Norte 17 February to 12 June, Alagoas 24 February to 29 June, Sergipe 17 March to 28 July, Paraíba 24 March to 28 July.
+Maranhão, Piauí and Acre were not found. The game keeps the days of the original's template, February to May, for all.
+
+Tests: `bra_states_run.py` fails when a championship ends the run in another edition than the Paraense, and with
+`--old <program of a build before the fix>` it plays careers of that build on (saved in a table and in the off season).
+
 ## Tests (2026-10-20)
 
 - ctest `season_bra_states` (the state of a city code, a city of the table, a club of the table, no state) and
@@ -118,7 +188,7 @@ never from November 2020 (2 to 3 percent). Measured on the test databases, 2026-
   with no club in two of the 15 championships of one year (after the review fixes of 2026-10-20, Q603, Q611).
   - 2001-on (3.9.68 data): the Paraense 12 clubs, the Cearense 10; the Central object keeps its region (5 clubs of
     Mato Grosso, fewer than 8) with its 15 clubs, so the Brasiliense, Capixaba, Sul-Mato-Grossense and Tocantinense
-    are not made; 11 championships in 2001 and again in 2002.
+    are not made; 11 championships in 2001 and again in 2002 (the years of the fault F178; now 2002 and 2003).
   - 2014-on (October 2014): 15 championships, 147 clubs.
   - 2021-on (October 2021, no city codes: the club name codes and the tables): 11 championships, 92 clubs, in 2021,
     2022 and 2023; the Maranhense has its 6 clubs (filed under the Northeast record in the data).
