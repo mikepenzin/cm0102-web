@@ -32,12 +32,13 @@ export function screenOn(log = () => {}, { wakeLock = globalThis.navigator?.wake
   return () => { over = true; doc.removeEventListener('visibilitychange', ask); lock?.release().catch(() => {}); };
 }
 
-// The browsers it is open in: Chrome and Edge on a computer. Firefox waits for the owner's word (the orchestrator, 24 December 2026). Any other gets one line in the screen's place.
+// The browsers it is open in: Chrome, Edge and Firefox on a computer. Firefox from the oldest it was tried in; the merge's module worker needs 114. Any other gets one line in the screen's place.
+const FIREFOX_FROM = 115;
 // phone: 'iPhone', 'iPad' or 'Android' with the test switch on.
 export function fits(nav = navigator, phone = null) {
   if (phone) return true;
   const ua = nav.userAgent ?? '', computer = !/Android|iPhone|iPad|iPod|Mobile/.test(ua) && !(/Macintosh/.test(ua) && nav.maxTouchPoints > 1);
-  return computer && /\b(Chrome|Chromium|Edg)\//.test(ua);
+  return computer && (/\b(Chrome|Chromium|Edg)\//.test(ua) || Number(/\bFirefox\/(\d+)/.exec(ua)?.[1]) >= FIREFOX_FROM);
 }
 
 // Why the work stopped, where it is not the save's fault: the browser had no memory for a second engine, or a file did not come.

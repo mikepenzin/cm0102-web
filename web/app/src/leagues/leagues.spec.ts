@@ -187,7 +187,7 @@ describe('the Add leagues screen', () => {
     const locked = await screen({ locked: true }), other = await screen({ part: { fits: false } }), game = await screen({ part: { playing: () => true } });
     expect(text(locked.el)).toMatch(/^later ?Close$/);
     expect(locked.calls).toEqual([]);
-    expect(text(other.el)).toContain('Chrome and Edge');
+    expect(text(other.el)).toContain('Chrome, Edge and Firefox');
     expect(other.calls).toEqual([]);
     expect(text(game.el)).toContain('A game is running');
   });

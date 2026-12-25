@@ -17,7 +17,7 @@ const CUT: Why = { key: 'The work was interrupted: this page has to stay open, w
     <div class="body">
     @if (phone?.alone && !locked() && (state() === 'work' || (state() === 'choose' && look() && !no() && open().length))) { <p class="warn" id="leagues-phone">{{ t('Keep this page open and the screen on until the new save is ready. On a phone it can take several minutes.') }}</p> }
     @if (locked()) { <cm-locked [feature]="key" /> } @else if (!part.fits) {
-      <p id="leagues-browser">{{ t('For now this works in Chrome and Edge on a computer.') }}</p>
+      <p id="leagues-browser">{{ t('For now this works in Chrome, Edge and Firefox (115 or newer) on a computer.') }}</p>
       <p id="leagues-elsewhere">@if (account.me()?.user?.cloud) { {{ t('Cloud Saves are on: open the game on a computer and add the leagues there. The new save comes to this device the next time the game starts here.') }} } @else { {{ t('Download the save in Saved games, upload it on the computer and add the leagues there. The new save comes back the same way.') }} }</p>
     } @else if (phone && !phone.alone) {
       <p>{{ t('On a phone this needs the memory that the game holds, so the page loads again with this window only.') }}</p>

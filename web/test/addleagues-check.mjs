@@ -172,13 +172,24 @@ await scene('after its day', { ...base, who: 'open' }, async ({ p, text }) => {
 await scene('Safari on a Mac', { ...base, agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' }, async ({ p, text }) => {
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-browser').waitFor();
-  check('a browser it was not measured in: a computer can do it, no choice', /Chrome and Edge.*Download the save/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  check('a browser it was not measured in: a computer can do it, no choice', /Chrome, Edge and Firefox \(115 or newer\).*Download the save/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+});
+
+const FIREFOX = (n) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${n}.0) Gecko/20100101 Firefox/${n}.0`;
+await scene('Firefox on a computer', { ...base, agent: FIREFOX(146) }, async ({ p }) => {
+  await p.locator('#editor-leagues').click();
+  check('Firefox on a computer: the choice', await p.locator('#leagues-save').waitFor().then(() => true) && !(await p.locator('#leagues-browser').count()));
+});
+await scene('a Firefox that is too old', { ...base, agent: FIREFOX(114) }, async ({ p, text }) => {
+  await p.locator('#editor-leagues').click();
+  await p.locator('#leagues-browser').waitFor();
+  check('a Firefox that is too old: the line with the version, no choice', /Firefox \(115 or newer\)/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
 });
 
 await scene('an Android phone with Cloud Saves', { ...base, cloud: true, size: { width: 390, height: 844 }, agent: 'Mozilla/5.0 (Linux; Android 16; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' }, async ({ p, text, shot }) => {
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-elsewhere').waitFor();
-  check('a phone: the save comes back through Cloud Saves, no choice', /Chrome and Edge.*Cloud Saves are on.*comes to this device/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  check('a phone: the save comes back through Cloud Saves, no choice', /Chrome, Edge and Firefox.*Cloud Saves are on.*comes to this device/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
   await shot('phone');
 });
 

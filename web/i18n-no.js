@@ -2599,7 +2599,7 @@ export default {
   "For now, leagues can be added only to a career that has the leagues of England: choose another save.": "Foreløpig kan ligaer bare legges til i en karriere som har Englands ligaer: velg et annet lagret spill.",
   "The leagues of this country cannot be added yet.": "Ligaene i dette landet kan ikke legges til ennå.",
   "This save does not read as the game writes it, so no leagues can be added to it. Load it in the game, save it again, and try once more.": "Dette lagrede spillet leses ikke slik spillet skriver det, så det kan ikke legges til ligaer i det. Last det inn i spillet, lagre det på nytt, og prøv en gang til.",
-  "For now this works in Chrome and Edge on a computer.": "Foreløpig fungerer dette i Chrome og Edge på en datamaskin.",
+  "For now this works in Chrome, Edge and Firefox (115 or newer) on a computer.": "Foreløpig fungerer dette i Chrome, Edge og Firefox (115 eller nyere) på en datamaskin.",
   "Cloud Saves are on: open the game on a computer and add the leagues there. The new save comes to this device the next time the game starts here.": "Skylagring er på: åpne spillet på en datamaskin og legg til ligaene der. Den nye lagringen kommer til denne enheten neste gang spillet starter her.",
   "Download the save in Saved games, upload it on the computer and add the leagues there. The new save comes back the same way.": "Last ned lagringen under Lagrede spill, last den opp på datamaskinen og legg til ligaene der. Den nye lagringen kommer tilbake på samme måte.",
   "On a phone this needs the memory that the game holds, so the page loads again with this window only.": "På en telefon trenger dette minnet som spillet bruker, så siden lastes på nytt med bare dette vinduet.",

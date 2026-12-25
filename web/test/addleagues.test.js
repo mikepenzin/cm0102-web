@@ -395,10 +395,17 @@ test('the new save gets a free name beside the old one', () => {
   assert.equal(newName('Arsenal.SAV', ['arsenal More Leagues.sav', 'Arsenal more leagues 2.sav']), 'Arsenal more leagues 3.sav');
 });
 
-test('Chrome and Edge on a computer', () => {
+test('Chrome, Edge and Firefox on a computer', () => {
   const on = (userAgent, maxTouchPoints = 0) => fits({ userAgent, maxTouchPoints });
   assert.ok(on('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0'));
-  assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0'), 'Firefox: not yet');
+  const firefox = (n, os = 'Macintosh; Intel Mac OS X 10.15') => `Mozilla/5.0 (${os}; rv:${n}.0) Gecko/20100101 Firefox/${n}.0`;
+  assert.ok(on(firefox(146)));
+  assert.ok(on(firefox(115, 'Windows NT 6.1; Win64; x64')), 'the last for older Windows and macOS');
+  assert.ok(!on(firefox(114)), 'older than any that was tried');
+  assert.ok(!on(firefox(78)));
+  assert.ok(!on('Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0'), 'a phone');
+  assert.ok(!on('Mozilla/5.0 (Android 16; Tablet; rv:146.0) Gecko/146.0 Firefox/146.0'), 'a tablet');
+  assert.ok(!on('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/146.0 Mobile/15E148 Safari/605.1.15', 5), 'an iPhone');
   assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'));
   assert.ok(!on('Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'));
   assert.ok(!on('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143 Chrome/143 Safari/605', 5), 'an iPad that calls itself a Mac');

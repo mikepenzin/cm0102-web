@@ -2599,7 +2599,7 @@ export default {
   "For now, leagues can be added only to a career that has the leagues of England: choose another save.": "Per ora si possono aggiungere campionati solo a una carriera che ha i campionati dell'Inghilterra: scegli un altro salvataggio.",
   "The leagues of this country cannot be added yet.": "I campionati di questo paese non si possono ancora aggiungere.",
   "This save does not read as the game writes it, so no leagues can be added to it. Load it in the game, save it again, and try once more.": "Questo salvataggio non si legge come lo scrive il gioco, quindi non vi si possono aggiungere campionati. Caricalo nel gioco, salvalo di nuovo e riprova.",
-  "For now this works in Chrome and Edge on a computer.": "Per ora funziona in Chrome ed Edge su un computer.",
+  "For now this works in Chrome, Edge and Firefox (115 or newer) on a computer.": "Per ora funziona in Chrome, Edge e Firefox (115 o più recente) su un computer.",
   "Cloud Saves are on: open the game on a computer and add the leagues there. The new save comes to this device the next time the game starts here.": "I Salvataggi Cloud sono attivi: apri il gioco su un computer e aggiungi lì i campionati. Il nuovo salvataggio arriva su questo dispositivo al prossimo avvio del gioco qui.",
   "Download the save in Saved games, upload it on the computer and add the leagues there. The new save comes back the same way.": "Scarica il salvataggio in Partite salvate, caricalo sul computer e aggiungi lì i campionati. Il nuovo salvataggio torna allo stesso modo.",
   "On a phone this needs the memory that the game holds, so the page loads again with this window only.": "Su un telefono serve la memoria occupata dal gioco, quindi la pagina si ricarica con questa sola finestra.",
