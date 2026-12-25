@@ -64,7 +64,7 @@ import { inviteForget, inviteTaken, joinWatcher, pendingInvite, takeInvite, wayB
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
-import { MEMORY_KEY, blockedNote } from './blockedtext.js';
+import { MEMORY_KEY, blockedNote, isComputer } from './blockedtext.js';
 import { introSize } from './startintro.js';
 import { ENGINE_NEED_MB, PROBE_MB, growAfterCollection, largestMemoryNow, memoryCheck } from './memcheck.js';
 import { gameFileUnread, refusedLoad } from './endtext.js';
@@ -3219,7 +3219,7 @@ function blocked(problems, note = { key: 'Nothing was downloaded.' }) {
   status(() => t('This browser cannot run the game'));
   const device = appleMobile();
   overlay(() => `<h1>${t('This browser cannot run the game')}</h1><ul>${problems.map((p) => `<li>${esc(shown(p))}</li>`).join('')}</ul>
-    <p>${esc(shown(blockedNote(problems, device)))} ${esc(shown(note))}</p>`, 'error');
+    <p>${esc(shown(blockedNote(problems, device, isComputer(navigator.userAgent, navigator.maxTouchPoints))))} ${esc(shown(note))}</p>`, 'error');
 }
 
 // The download's cuts for WebKit (Safari, every browser of an iPhone or iPad), where the tab's memory runs out first

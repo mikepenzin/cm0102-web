@@ -120,6 +120,10 @@ const NO_CARD = { timeout: 300 };
     check('without a Worker the check runs in the page, and blocks the same way',
       /This browser does not give a page the 896 MB of memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0
         && /page: the memory check \(896 MB at the engine's start, in the page\): could not allocate memory/.test(g.log), g.box.slice(0, 120));
+    check('a computer that refuses the memory is told to close other programs, and nothing of the browser\'s version',
+      !/Chrome 137|Safari 27|TV box/.test(g.box) && /Close other programs and browser tabs/.test(g.box), g.box.slice(0, 400));
+    g = await gate('no memory, a TV box', { init: inWorkersToo(REFUSE_ALL),
+      ctx: { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36' } });
     check('a memory-only block says nothing of the browser\'s version (a TV box with Chrome 158), only that the device cannot give that memory',
       !/Chrome 137|Safari 27/.test(g.box) && /This device can't give a browser page that much memory/.test(g.box), g.box.slice(0, 400));
     g = await gate('no JSPI and no memory', { suspend: 'jspi', init: `delete WebAssembly.Suspending;\n${inWorkersToo(REFUSE_ALL)}` });

@@ -1636,6 +1636,7 @@ export default {
   "Your seasons, your trophies, your hero: your year, slide by slide.": "Deine Saisons, deine Titel, dein Held: dein Jahr, Seite für Seite.",
   "Watch your year": "Dein Jahr ansehen",
   "This device can't give a browser page that much memory: a TV box or an older phone often can't, whatever the browser's version. The game runs on a computer, an iPad, or a recent phone.": "Dieses Gerät kann einer Browserseite nicht so viel Speicher geben: eine TV-Box oder ein älteres Handy kann das oft nicht, egal welche Browserversion. Das Spiel läuft auf einem Computer, einem iPad oder einem neueren Handy.",
+  "This computer has too little free memory for the game right now. Close other programs and browser tabs, or restart the computer, then load this page again.": "Dieser Computer hat gerade zu wenig freien Arbeitsspeicher für das Spiel. Schließe andere Programme und Browser-Tabs oder starte den Computer neu und lade dann diese Seite noch einmal.",
   "The game files are in this browser already, apart from a few small ones ({size}).": "Die Spieldateien sind schon in diesem Browser, bis auf ein paar kleine ({size}).",
   "Squad size limit": "Kadergröße",
   "Up to 60 or 75 players in your club's squad, chosen for each new game. 50 by default.": "Bis zu 60 oder 75 Spieler im Kader deines Vereins, für jedes neue Spiel gewählt. Standard: 50.",
