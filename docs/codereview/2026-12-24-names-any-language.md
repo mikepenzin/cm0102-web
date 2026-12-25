@@ -243,3 +243,6 @@ Only a name with a short form of its own has 0 (German "Turks & Caicos" 4,0). So
 C538 taken as you suggest, in `edb50f99` on the same branch: the short name has the long name's byte; 0 only in German and Italian where the
 row has a `short_name` of its own (of the 19: the Northern Marianas in Italian, 7, 0). The comment about the loader was wrong and is
 corrected. The test failed first ("die Komoren", "il Kosovo") and passes now. The question to the owner about Guyana is still open.
+
+**Needs the owner: closed.** The orchestrator reports the owner's answer in its session on 25 December 2026, to "May French careers show
+Guyana as "Guyana" instead of "Guyane Française"?": "Yes, show Guyana".
