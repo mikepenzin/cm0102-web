@@ -92,6 +92,23 @@ try {
     check('room again: saved, and the card goes', (await toasts(p)).includes(SAID) && await p.locator(CARD).isHidden());
     await ctx.close();
   }
+  // The card is not in the page (one player's browser, 24 December 2026: each round of the saves ended in "Cannot read properties of
+  // null (reading 'dataset')"): the player is still told, and the rounds go on.
+  {
+    const ctx = await browser.newContext({ acceptDownloads: true }), p = await open(ctx);
+    await start(p);
+    await p.waitForTimeout(5000);
+    await p.evaluate(() => { document.getElementById('notkept-card').remove(); window.__toasts.length = 0; });
+    await breakStore(p, 'QuotaExceededError');
+    await save(p, 'Told.sav', 9);
+    const said = await card(p);
+    check('the card is not in the page: it is made again, and says that the save is NOT saved', /NOT saved in this browser/.test(said ?? '') && /Told\.sav/.test(said), said);
+    await p.evaluate(() => { document.getElementById('notkept-card')?.remove(); window.__storeError = null; window.__toasts.length = 0; });
+    await save(p, 'Told.sav', 10);
+    await p.waitForFunction((s) => window.__toasts.includes(s), SAID, { timeout: 25000 }).catch(() => {});
+    check('the card is not in the page, room again: "Saved in this browser"', (await toasts(p)).includes(SAID), (await toasts(p)).join(' | '));
+    await ctx.close();
+  }
   // 3. Chromium's own setting: site data blocked.
   {
     const ctx = await blockedBrowser(), p = await open(ctx);

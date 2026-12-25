@@ -2024,9 +2024,13 @@ const goneCard = () => {
 };
 let notKeptClosed = '';                                // the failure whose card the player closed
 // The tour waits while the card shows (index.html .notkept): it is over the page, and covered the card.
-const showNotKept = (on) => { $('notkept-card').hidden = !on; document.body.classList.toggle('notkept', on); };
+// One browser had a page without the card (24 December 2026, why is not known): each round of the saves then ended in an error, and a
+// save that was not stored would not have been told. So the card is made where it is not there.
+const notKeptCard = () => $('notkept-card') ?? $('stage').appendChild(Object.assign(document.createElement('div'),
+  { id: 'notkept-card', className: 'consent-card move-card notkept-card', role: 'alertdialog', ariaLive: 'assertive', hidden: true }));
+const showNotKept = (on) => { notKeptCard().hidden = !on; document.body.classList.toggle('notkept', on); };
 function drawNotKept() {
-  const rows = keeper.list(), card = $('notkept-card');
+  const rows = keeper.list(), card = notKeptCard();
   if (rows.length) log(`page: ${rows.length} saves are not in the browser's storage (${rows[0].why})`);
   const told = rows.length > 0 && notKeptClosed !== keeper.key(), gone = told ? '' : goneCard();
   showNotKept(told || gone !== '');
