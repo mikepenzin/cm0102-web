@@ -1638,6 +1638,7 @@ export default {
   "Your seasons, your trophies, your hero: your year, slide by slide.": "Dina säsonger, dina troféer, din hjälte: ditt år, sida för sida.",
   "Watch your year": "Se ditt år",
   "This device can't give a browser page that much memory: a TV box or an older phone often can't, whatever the browser's version. The game runs on a computer, an iPad, or a recent phone.": "Den här enheten kan inte ge en webbsida så mycket minne: en tv-box eller en äldre telefon klarar det ofta inte, oavsett webbläsarens version. Spelet fungerar på en dator, en iPad eller en nyare telefon.",
+  "This computer has too little free memory for the game right now. Close other programs and browser tabs, or restart the computer, then load this page again. If that does not help, this computer may have too little memory for the game: it runs on a device with more memory.": "Den här datorn har för lite ledigt minne för spelet just nu. Stäng andra program och flikar i webbläsaren, eller starta om datorn, och ladda sedan den här sidan igen. Om det inte hjälper har den här datorn kanske för lite minne för spelet: det fungerar på en enhet med mer minne.",
   "The game files are in this browser already, apart from a few small ones ({size}).": "Spelfilerna finns redan i den här webbläsaren, förutom några små ({size}).",
   "Squad size limit": "Gräns för truppens storlek",
   "Up to 60 or 75 players in your club's squad, chosen for each new game. 50 by default.": "Upp till 60 eller 75 spelare i din klubbs trupp, vald för varje nytt spel. 50 som standard.",

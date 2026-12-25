@@ -255,6 +255,11 @@ test('QuotaExceededError is said in plain words, with the room when the browser 
   try {
     await noteRoom();
     assert.deepEqual(quotaText(e), { key: 'The browser has no room left for this site: {left} of the {quota} it gives the site. Free some space on the disk, or leave a private window.', vars: { left: '10 MB', quota: '100 MB' } });
+    // Chrome names 10 GB more than the site uses, however full the disk is: a player read "no room left: 10240 MB of the
+    // 10566 MB it gives the site" (two reports, 23 December 2026). A figure that the refusal contradicts is left out.
+    navigator.storage.estimate = async () => ({ usage: 326 * 2 ** 20, quota: 10566 * 2 ** 20 });
+    await noteRoom();
+    assert.deepEqual(quotaText(e), { key: 'The browser has no room left for this site. Free some space on the disk, or leave a private window.' });
   } finally { Object.defineProperty(globalThis, 'navigator', was ?? { configurable: true, value: undefined }); }
 });
 

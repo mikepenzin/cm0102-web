@@ -7,7 +7,7 @@
 //              or the game folder of a Bosman Edition download, which holds the same files
 // CM_WEB_BUILD the browser build folder (default build-web): cm0102_recomp.js, .wasm and seasons/*.tsv
 // CM_ASYNCIFY_READS  how the Asyncify engine reads the large game files (web/README.md, "The game files out of
-//               memory"): webkit (the default: from the browser's cache on an iPhone, iPad or Safari, in memory elsewhere),
+//               memory"): webkit (the default: from the browser's cache on an iPhone, iPad, Safari, Firefox or a device of 2 GB or less, in memory elsewhere),
 //               all (from the cache on every browser), memory (all in memory, as before 8 December 2026). A switch back
 //               without a rebuild: the page reads it from files.json.
 // CM_WEB_BUILD_ASYNCIFY  a second build folder, of the Asyncify build (default build-web-asyncify, when it is there):
@@ -1232,7 +1232,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const second = inv.engines.find((e) => e.dir === asyncifyDir);
   console.log(second ? `second engine, for browsers without JSPI: ${asyncifyDir}/cm0102_recomp.wasm (${mb(second.wasm.size)}, ${second.suspend ?? 'unknown'} build)`
     : 'second engine: none, so Safari and iPad browsers cannot play (web/README.md, "Other browsers")');
-  if (second) console.log(`the Asyncify engine's large game files: ${{ webkit: 'from the browser\'s cache on an iPhone, iPad or Safari, in memory elsewhere', all: 'from the browser\'s cache', memory: 'in memory' }[process.env.CM_ASYNCIFY_READS ?? 'webkit'] ?? 'from the browser\'s cache on an iPhone, iPad or Safari (CM_ASYNCIFY_READS is not webkit, all or memory)'} (CM_ASYNCIFY_READS)`);
+  if (second) console.log(`the Asyncify engine's large game files: ${{ webkit: 'from the browser\'s cache on an iPhone, iPad, Safari, Firefox or a device of 2 GB or less, in memory elsewhere', all: 'from the browser\'s cache', memory: 'in memory' }[process.env.CM_ASYNCIFY_READS ?? 'webkit'] ?? 'from the browser\'s cache on an iPhone, iPad, Safari, Firefox or a device of 2 GB or less (CM_ASYNCIFY_READS is not webkit, all or memory)'} (CM_ASYNCIFY_READS)`);
   // Statistics: in the bucket when there is one (BUCKET_NAME and the keys), else in memory only. CM_STATS=off: none.
   // A notice to the developer for each report a player sends (notify.mjs): CM_REPORT_WEBHOOK. Its link to the admin page
   // is CM_SITE_URL, else CM_PUBLIC_URL, else the app's address on Fly.

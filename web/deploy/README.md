@@ -776,7 +776,7 @@ is small (shared CPU, 512 MB), and `fly.toml` stops it when idle.
 
 Since 8 December 2026 the Asyncify engine (iPhones and iPads before iOS 27, Safari) reads the large game files from
 the browser's cache instead of holding all 467 MB in memory (`web/README.md`, "The game files out of memory"; report
-7ksrt3). The server says where: `webkit` (the default: an iPhone, iPad or Safari), `all`, or `memory` (every file in
+7ksrt3). The server says where: `webkit` (the default: an iPhone, iPad or Safari, Firefox, and a device of 2 GB or less), `all`, or `memory` (every file in
 memory, as before). The way back, one step and no rebuild: `fly secrets set -a cm0102-web CM_ASYNCIFY_READS=memory`
 (`-a cm0102-web-preview` for the preview). The app restarts with it, and each page takes it at its next start
 (files.json). `fly secrets unset -a cm0102-web CM_ASYNCIFY_READS` brings the default back. `fly logs` names the
