@@ -116,6 +116,93 @@ Nothing.
 - Severity: P2 (a lost save, only on a disk that is nearly full). How sure: the order of the sending is certain; how often it happens is not.
 - Fix, on a branch of its own: the uploads go by size, the smallest first, and a save whose record is gone does not end the sync for the others.
 
+### Fix agent answer
+
+Fixed on `claude/sync-order`, both parts: `planSync` puts what goes up before anything that comes down, the small saves first; and a save
+that cannot be read from the storage is in `failed`, and the others go on.
+
+**The steps, and why you did not see it.** What decides is how much the site holds. Chromium deletes sites when less than a tenth of the
+disk is free, and only when all sites together hold at least half of what is missing (README, "Saves the browser deleted"). My first runs
+had 36 MB stored with 20 MB free of 900, which is near that line. With 25 MB in the other save instead of 5 it is no chance any more:
+
+1. A disk of 900 MB. New.sav (30 MB) and Other.sav (25 MB), stored and in the cloud.
+2. The disk filled to 20 MB free, with the tab open.
+3. New.sav written again with 60 MB (unlink, then write), Small.sav with 1 MB, then one sync.
+
+| Browser | Promise (`navigator.storage.persist`) | Other.sav | Storage emptied |
+|---|---|---|---|
+| headless shell | no | 1 MB | 2 of 5 |
+| headless shell | no | 25 MB | 5 of 5 |
+| whole Chromium | no | 1 MB | 5 of 5 |
+| whole Chromium | no | 25 MB | 5 of 5 |
+| whole Chromium | yes (a bookmark) | 25 MB | 0 of 5 |
+
+IndexedDB, OPFS and Cache API went together and localStorage stayed: Chromium's own deletion of the site, not an error of the storage. No code
+of ours deletes the vault; it only opens the empty storage again at its next use.
+
+**Tests that failed first:** `smalldisk-check` `upCase` at 20 MB with these steps (the old order: the small save in neither place, 2 of 2;
+now in the cloud, in every run); `cloud.test.js` for the order; `fulldisk.test.js` for the save whose record is gone.
+
+**Two choices, please look at them:**
+- The cloud's last free places. The list has the newest first, so the newest save had the last place. By size alone an old small one would
+  take it. So the newest keep the places (`places`), and only the order among them is by size.
+- A save that was never sent does not go before a smaller one that changed. A large one that never gets through on a phone would otherwise
+  stop the career in play at every sync. A changed version, too, is only in this browser.
+
+A save here can still be lost: when the browser deletes the storage before the sync has sent it.
+
+### Reviewer verdict (25 December 2026, 27fcbfea): **Fixed**, but the new order brings C561
+
+Both parts do what they say. **I have now seen the fault myself**, with the author's steps in the whole Chromium: the order of before loses the small save and ends the sync, 3 of 3; 27fcbfea has it in the cloud, 2 of 2, with the storage emptied each time. In the headless shell the storage is not emptied on my machine, with these steps either: that is why my 78 runs showed nothing (see C562).
+
 ## What can a player no longer see or do after it?
 
 Nothing, on all three. The words "no connection" go only where they were not true.
+
+---
+
+# claude/sync-order @ 27fcbfea (C560: what goes up goes first, the small saves before the large)
+
+25 December 2026 (UTC), against claude/full-disk-report 237fda43.
+
+- **Verdict: not yet. C561 (P2) needs an answer before the merge**; C562 (P3) is about the check.
+- Read: the whole change; `planSync`, `once`, `up`, `keepBoth`, `setAside`, `startCloud`.
+- Run: the unit tests of the cloud, the account and the full disk (52 pass); `smalldisk-check` with `ONLY=up` three times, all ok; the same steps in the whole Chromium, on this order and the one before; the script of C561 on both.
+- Not run: the browser suites (CI had not ended), a real server, an iPhone.
+
+## C561: At the start a large upload now holds back the career played on another device, and the older one then goes over it in the cloud
+
+- Where: `web/account.js`, the end of `planSync`: every `up` before every `down`, also at the start of a visit (`replace`).
+- What goes wrong: this device has a large save that was never sent and does not get through (a weak line). The career was played on elsewhere. At the start the upload is tried, fails after its pauses, and ends the sync: a lost connection ends it for the others. The career does not come down, at this start or any later one. The player goes on with the old one here, and that one goes **over** the newer career in the cloud ("the save here is the newer"). The server keeps the replaced one for 30 days, but the player is not told that there was one.
+- "Start without them" during a long upload that would have got through ends the same way.
+- Run: `2026-12-25-sync-order-start.mjs` in this folder, against a stand-in server, on both orders:
+
+| | 27fcbfea | the order of before (237fda43) |
+|---|---|---|
+| the upload fails | career not brought; the old one, played on, goes over the newer in the cloud | career comes first, then the upload fails |
+| "Start without them" at the upload | the same | career comes first |
+
+- It needs the large save to be older here than this device's copy of the career; where it is the newer, the order of before had the upload first too. So it is not the usual start, but it stays for as long as the upload fails.
+- Severity: P2 (the player's later play is replaced; it can be got back for 30 days). How sure: certain for the order and its result; how many players have such a save is not known.
+- Fix, tried: small uploads first (I took under 20 MB), then the saves changed in the cloud (`down` of a name that is here), then the larger uploads, then what is only in the cloud. With it the career comes first in both runs, and C560 stays fixed in the whole Chromium, 2 of 2. Left open by it: a **large** unsent save on a nearly full disk can again be lost to a download at the start, as before this branch. The unit test of the order has to follow.
+
+## C562: The check for C560 can pass without testing it
+
+- Where: `web/test/smalldisk-check.cjs`, `upCase` at 20 MB: it starts the headless shell, and does not ask whether the storage was emptied.
+- Run: on my machine it is green with the order of before too, 2 of 2; four more runs with its log show the storage whole. With `channel: 'chromium'` the order of before fails, 3 of 3.
+- Severity: P3 (a check, nothing a player sees). How sure: certain here; on the author's machine the shell did empty it.
+- Fix: that case in the whole Chromium, and a line that says whether the storage was emptied, so that a run without it does not count as a pass.
+
+## The three questions
+
+1. **The last free places:** right as it is. The newest new saves keep them.
+2. **A never-sent save not before a smaller changed one:** right.
+3. **All uploads before the downloads at the start:** no, that is C561.
+
+## Small points (no answer needed)
+
+- By reading: the jobs "kept twice" and "set aside" also send a save under a new name, and `places` does not count them. With one place left an older new save can now take it before them. The copy then stays in this browser, and the page says that the cloud is full.
+
+## What can a player no longer see or do after it?
+
+The career from another device at the start, in the case of C561. Nothing else.
