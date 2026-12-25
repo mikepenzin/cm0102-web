@@ -43,8 +43,9 @@ int season_club_world_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (voi
 static int qualifier = 1;
 int season_fifa_qualifier(uint32_t r, uint32_t h, uint32_t a) { (void)r, (void)h, (void)a; return qualifier; }
 /* The plan puts every match day two days later, and the second leg one. */
-void season_fifa_plan_days(uint32_t r, const long *own, int n, long *plan) { (void)r; for (int i = 0; i < n; i++) plan[i] = own[i] + 2; }
-void season_fifa_plan_legs(uint32_t r, long a, long b, long *one, long *two) { (void)r, *one = a, *two = b + 1; }
+static long plan_made[2];
+void season_fifa_plan_days(int r, long made, const long *own, int n, long *plan) { (void)r, plan_made[0] = made; for (int i = 0; i < n; i++) plan[i] = own[i] + 2; }
+void season_fifa_plan_legs(int r, long made, long a, long b, long *one, long *two) { (void)r, plan_made[1] = made, *one = a, *two = b + 1; }
 static const char *file = "x";
 const char *season_change_file(uint32_t c) { (void)c; return file; }
 static int split_days;          /* a league with a split: two days after it */
@@ -161,8 +162,21 @@ static void qualifiers(void)
     file = "wc_asia_league", wr16(g_mem, TODAY, 100), empty_store(), match(0, 0, 250), match(0, 0, 257);
     row(0, -1, 0, 200, 2027, 0, 0), row(1, 1, 0, 230, 2027, 0, 23), row(2, 0, 0, 250, 2027, 0x480, 0), row(3, 1, 0, 237, 2027, 0, 24);
     own = freed = 0, wr32(g_mem, CUP + 0x30, 0xffffffffu), wr32(g_mem, COUNT, 4);
+    wr16(g_mem, CUP + 0xb6, 120), wr16(g_mem, CUP + 0xb8, (uint16_t)(2027 - (int16_t)rd16(g_mem, CUP + 0x40)));
+    uint32_t drawn = rd32(g_mem, CUP + 0x45);
+    wr32(g_mem, CUP + 0x45, 0);
     want("before the draw", season_match_dates(CUP, LIST, COUNT), "-1.0 202/2027 0:0, 1.0 230/2027 0:23, 1.0 238/2027 0:24, 0.0 250/2027 1152:0, 0.0 257/2027 1152:0");
-    file = "x";
+    /* The groups are drawn on day 120, and the ties are made on the day after the stage before them ends (its day is 202 now). */
+    long season_abs_day(int y, int m, int d), jan = season_abs_day(2027, 1, 1);
+    if (plan_made[0] != jan + 120 || plan_made[1] != jan + 203) fails++, printf("FAIL the days of the draws: %ld %ld\n", plan_made[0] - jan, plan_made[1] - jan);
+    /* A round of the cup's own table is drawn on the day of its record. */
+    uint32_t rounds = rd32(g_mem, CUP + 0xa3), at = NODES + 0x3000;
+    uint16_t many = rd16(g_mem, CUP + 0x3c);
+    wr32(g_mem, CUP + 0xa3, at), wr16(g_mem, CUP + 0x3c, 1), wr16(g_mem, at, 210), g_mem[at + 2] = 0, wr16(g_mem, at + 7, 20);
+    row(0, -1, 0, 230, 2027, 0, 23), row(1, -1, 0, 237, 2027, 0, 24), own = 0, wr32(g_mem, COUNT, 2), wr32(g_mem, CUP + 0x45, 1);
+    season_match_dates(CUP, LIST, COUNT);
+    if (plan_made[1] != season_abs_day((int16_t)rd16(g_mem, CUP + 0x40), 1, 1) + 210) fails++, printf("FAIL the draw of a round: %ld\n", plan_made[1] - jan);
+    wr32(g_mem, CUP + 0xa3, rounds), wr16(g_mem, CUP + 0x3c, many), wr32(g_mem, CUP + 0x45, drawn), file = "x";
     /* Asia: the class's table has the groups in stage 0 to come, and the first ties of stage 2 lie on their own days (no move). */
     wr16(g_mem, TODAY, 100), wr32(g_mem, CUP + 0x45, 0), empty_store(), match(2, 1, 31), match(2, 1, 32);
     want("ties on their own days before the draw", run(0, 2), "-1.0 200/2027 0:10, -1.1 230/2027 0:20, 0.0 250/2027 1152:0, 0.1 257/2027 1152:0, "

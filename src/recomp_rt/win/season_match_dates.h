@@ -38,9 +38,9 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at);
 int season_match_dates_found(void);
 /* 1 for a match of two national sides (clubs) in a competition (record) that is no finals tournament (season_friendly_dates.c). */
 int season_fifa_qualifier(uint32_t record, uint32_t home, uint32_t away);
-/* The days that the draw would give the n match days own[] of a stage of competition record `record` (from 1 January 1970, in
+/* The days that a draw on day `made` would give the n match days own[] of a stage of a qualifying competition of confederation conf (SEASON_CONF_AFRICA...; from 1 January 1970, in
  * order, each once), in plan[]: the stage plan of season_friendly_dates.c. The same for a tie of two legs. They only read. A
  * match of two sides that have another match near such a day can still go to another one. */
-void season_fifa_plan_days(uint32_t record, const long *own, int n, long *plan);
-void season_fifa_plan_legs(uint32_t record, long leg1, long leg2, long *one, long *two);
+void season_fifa_plan_days(int conf, long made, const long *own, int n, long *plan);
+void season_fifa_plan_legs(int conf, long made, long leg1, long leg2, long *one, long *two);
 #endif

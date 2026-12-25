@@ -22,6 +22,7 @@
 #include "../host.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_intl.h"
 #include "season_match_dates.h"
 #include "season_split.h"
 #include "season_uefa_days.h"
@@ -420,16 +421,19 @@ static int stored_days(uint32_t comp, const Stored *all, int count, SeasonDates 
     return changed;
 }
 
-/* The qualifying competitions of national sides: before a draw there is no match that tells. */
-static int national_qualifying(uint32_t comp)
+/* The confederation of a qualifying competition of national sides (before a draw there is no match that tells), -1 for another. */
+static int qualifying_conf(uint32_t comp)
 {
-    static const char *const FILES[] = {"wc_african_cup", "wc_asia_league", "wc_concacaf_cup", "wc_europe_league", "wc_oceania_league",
-                                        "wc_south_american_league", "euro_champ_qual", "new_acn_qual", "new_asian_qual", "new_goldcup_qual",
-                                        "new_ofc_qual", "new_uefa_nations_league", "new_concacaf_nations_league"};
+    static const struct { const char *file; int conf; } FILES[] = {
+        {"wc_african_cup", SEASON_CONF_AFRICA}, {"new_acn_qual", SEASON_CONF_AFRICA}, {"wc_asia_league", SEASON_CONF_ASIA},
+        {"new_asian_qual", SEASON_CONF_ASIA}, {"wc_europe_league", SEASON_CONF_EUROPE}, {"euro_champ_qual", SEASON_CONF_EUROPE},
+        {"new_uefa_nations_league", SEASON_CONF_EUROPE}, {"wc_concacaf_cup", SEASON_CONF_NORTH_AMERICA},
+        {"new_goldcup_qual", SEASON_CONF_NORTH_AMERICA}, {"new_concacaf_nations_league", SEASON_CONF_NORTH_AMERICA},
+        {"wc_oceania_league", SEASON_CONF_OCEANIA}, {"new_ofc_qual", SEASON_CONF_OCEANIA}, {"wc_south_american_league", SEASON_CONF_SOUTH_AMERICA}};
     const char *file = season_change_file(comp);
     for (size_t i = 0; file && i < sizeof FILES / sizeof *FILES; i++)
-        if (!strcmp(file, FILES[i])) return 1;
-    return 0;
+        if (!strcmp(file, FILES[i].file)) return FILES[i].conf;
+    return -1;
 }
 
 static void set_day(SeasonDate *r, long day)
@@ -439,11 +443,47 @@ static void set_day(SeasonDate *r, long day)
     r->day = (int)(day - season_abs_day(r->year, 1, 1));
 }
 
+/* The day that a stage with its first day `first` will be made: the draw day of the Asian groups (update_for_date 0x913140 draws them
+ * on day +0xb6 of year +0x40 + +0xb8 while +0x45 is 0), else the day after the last match of the stages that end before it, and never
+ * before today. */
+static long made_day(uint32_t comp, const SeasonDates *d, int stage, long first, long now)
+{
+    const char *file = season_change_file(comp);
+    long at = now;
+    if (file && !strcmp(file, "wc_asia_league") && !rd32(g_mem, comp + COMP_DRAWN)) {
+        long draw = season_abs_day((int16_t)rd16(g_mem, comp + COMP_YEAR) + (int16_t)rd16(g_mem, comp + 0xb8u), 1, 1) + (int16_t)rd16(g_mem, comp + 0xb6u);
+        if (draw > at && draw < first) at = draw;
+    }
+    for (int s = -1; s < 64; s++) {
+        long last = 0;
+        for (int i = 0; i < d->n && s != stage; i++) {
+            long day = season_abs_day(d->row[i].year, 1, 1) + d->row[i].day;
+            if (d->row[i].stage == s && day > last) last = day;
+        }
+        if (last && last < first && last + 1 > at) at = last + 1;
+    }
+    return at;
+}
+
+/* The draw day of the round whose first leg has the round code `code`, 0 when its stage is not made: Cup::draw_round 0x51c410 draws a
+ * round on the day of the year +0 (year offset +2) of its record. */
+static long round_draw(uint32_t comp, int stage, int code)
+{
+    uint32_t stages = rd32(g_mem, comp + COMP_STAGES), st = comp;
+    if (stage >= 0) st = stage <= (int32_t)rd32(g_mem, comp + COMP_STAGE_NOW) && readable(stages) ? rd32(g_mem, stages + 4u * (uint32_t)stage) : 0;
+    if (!readable(st) || (stage >= 0 && rd32(g_mem, st) != VT_CUP_STAGE)) return 0;
+    int n = (int16_t)rd16(g_mem, st + ROUND_COUNT);
+    uint32_t t = rd32(g_mem, st + ROUNDS);
+    for (int i = 0; readable(t) && i < n && i < 32; i++, t += ROUND_SIZE)
+        if ((int16_t)rd16(g_mem, t + 7) + 3 == code)
+            return season_abs_day((int16_t)rd16(g_mem, comp + COMP_YEAR) + (int8_t)g_mem[t + 2], 1, 1) + (int16_t)rd16(g_mem, t);
+    return 0;
+}
+
 /* The stages without a match, all[] the days of the store: the draw will put their match days on FIFA days by a plan, so the
  * tab has the days of that plan. Returns 1 when a row changes. */
-static int planned_days(uint32_t comp, const Stored *all, int count, SeasonDates *d)
+static int planned_days(uint32_t comp, int conf, const Stored *all, int count, SeasonDates *d)
 {
-    uint32_t rec = rd32(g_mem, comp + COMP_RECORD);
     long now = season_abs_day((int16_t)rd16(g_mem, GAME_DATE + 2), 1, 1) + (int16_t)rd16(g_mem, GAME_DATE);
     int changed = 0;
     for (int stage = -1; stage < 64; stage++) {
@@ -459,7 +499,7 @@ static int planned_days(uint32_t comp, const Stored *all, int count, SeasonDates
             if (n == STAGE_DAYS || (k < n && own[k] == day)) continue;
             memmove(own + k + 1, own + k, sizeof *own * (size_t)(n - k)), own[k] = day, n++;
         }
-        if (n) season_fifa_plan_days(rec, own, n, plan);
+        if (n) season_fifa_plan_days(conf, made_day(comp, d, stage, own[0], now), own, n, plan);
         for (int i = 0; i < d->n && n; i++) {
             SeasonDate *r = &d->row[i];
             long day = season_abs_day(r->year, 1, 1) + r->day;
@@ -478,7 +518,8 @@ static int planned_days(uint32_t comp, const Stored *all, int count, SeasonDates
             SeasonDate *b = &d->row[k];
             long one = season_abs_day(a->year, 1, 1) + a->day, two = season_abs_day(b->year, 1, 1) + b->day, x, y;
             if (b->stage != a->stage || b->round != a->round || b->code != a->code + 1 || one < now || two <= one || two - one > 60) continue;
-            season_fifa_plan_legs(rec, one, two, &x, &y);
+            long made = made_day(comp, d, a->stage, one, now), draw = round_draw(comp, a->stage, a->code);
+            season_fifa_plan_legs(conf, draw > made ? draw : made, one, two, &x, &y);
             if (x != one || y != two) set_day(a, x), set_day(b, y), changed = 1;
             break;
         }
@@ -530,7 +571,8 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     int matches = international && !rt_unwinding ? stored(comp, d, days) : 0;
     changed |= d->n > before && (count || matches);
     if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
-    if (international && (count || matches) && !rt_unwinding && national_qualifying(comp)) changed |= planned_days(comp, days, matches, d);
+    int conf = international && (count || matches) && !rt_unwinding ? qualifying_conf(comp) : -1;
+    if (conf >= 0) changed |= planned_days(comp, conf, days, matches, d);
     if (!changed || rt_unwinding) {
         free(d);
         return list;

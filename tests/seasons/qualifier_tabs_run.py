@@ -14,7 +14,7 @@ matches that are made. The table has a line for each edition of each competition
     ahead   match days that are made and are not in the tab
     empty   days of the tab before the last match that is made, without a match
 "ok" is none of the four at every check. "before the draw" counts the days that the tab gave for a stage with no match yet, and
-those of them on which the stage then had one: the game chooses the day when it draws.
+those of them on which that round then had one: the game chooses the day when it draws.
 --reload also saves each career after 200 days and plays the save on in a new program. --old saves with another program (a career
 from before the fix). --judge reads the logs of an earlier run in --keep. --all prints every edition, not only the sums and faults.
 A season takes about 3 minutes of one processor."""
@@ -33,7 +33,7 @@ import rules_report_check as rrc  # noqa: E402
 
 LINE = re.compile(r"recomp: screen sweep: qualifiers (\S+) (\S+) \((.*)\) edition (-?\d+) drawn (\d+) stage (-?\d+) rows (-?\d+) days (\d+): "
                   r"lost (\d+) never (\d+) ahead (\d+) empty (\d+)(.*)$")
-PLAN = re.compile(r"recomp: screen sweep: planned (\S+) edition (-?\d+) stage (-?\d+): (\d+) match days made, (\d+) planned, (\d+) right, (\d+) wrong, up to (\d+) days$")
+PLAN = re.compile(r"recomp: screen sweep: planned (\S+) edition (-?\d+) stage (-?\d+)(?: round -?\d+)?: (\d+) match days made, (\d+) planned, (\d+) right, (\d+) wrong, up to (\d+) days$")
 WHAT = ("lost", "never", "ahead", "empty")
 SWEEP = {"RECOMP_SCREEN_SWEEP": "qualifiers"}
 SAVED = 200         # days before the save of --reload
