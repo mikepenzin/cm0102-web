@@ -58,7 +58,7 @@ The figures of the free room where the browser names 1 GB or more, which were wr
 
 25 December 2026 (UTC), against main 266bbac0.
 
-- **Verdict: no finding.** Ready once CI is green on this head (it still ran when this was written).
+- **Verdict: no finding.** Ready: CI ended green on this head.
 - Read: the whole change (`web/loader.js`, `web/test/notkept-check.mjs`), every use of the card, `cards.js` (the queue of cards does not hold this one, so a card made later misses nothing there).
 - Run: `notkept-check` whole: 51 ok, no failure. A probe with the card taken out, 1200 and 390 px wide: the made card has the same place, size, role and `aria-live` as the page's own; nothing covers its buttons; Download gives the save, Close closes it.
 - Not run: page-check (CI has it), Firefox, WebKit.
@@ -67,14 +67,16 @@ The figures of the free room where the browser names 1 GB or more, which were wr
 
 An older page with a newer loader. The card came into `index.html` on 23 December (b294b5b7 on the live release), and the error is of 24 December. I ran the live `loader.js` with the page of just before that commit: the game starts, and `notkept-card` is the only element that a change of language then looks for and does not find. `drawNotKept` reads `card.dataset` there, which is the player's message ("reading 'dataset'"). On the live code every round of the vault calls it too.
 
-Not shown: that this player had that pair. The time of the report against the time of that deploy would tell. If so, loading the page again cured it.
+Not shown: that this player had that pair.
+
+**Corrected the same day, after the author compared the reports:** the error is in four visits over about four hours (24 December 20:39 to 25 December 00:31 UTC). So loading the page again did not cure it, and one moment around the deploy does not explain it. An old page with a newer loader gives this error, but why this player had one again and again is not known. The comment in the code stays right.
 
 A blocker of cookie banners that takes out every `.consent-card` is not the cause: the game does not start then, and this player's did.
 
 ## Small points (no answer needed)
 
 - If something takes the card out each time it comes, the player still sees no card. The mark and the title on Saved games do say it.
-- The live site gets this only with main, or with a live form of it.
+- The live site gets this only with main, or with a live form of it. Since the error came back at each visit of that player, it can go on there until then.
 
 ## What can a player no longer see or do after it?
 
