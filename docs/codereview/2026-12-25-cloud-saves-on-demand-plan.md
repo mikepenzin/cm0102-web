@@ -151,6 +151,11 @@ Of the small points below: the full disk's first half is gone from the step, and
 
 It is the safe way round: no save is lost, and an admin can bring one back. The price is a player's: in those days the page on the main site still says "Delete {name} here and in the cloud? This cannot be undone" (`web/saves.js:1080-1082`), while the server keeps the save for 30 days and the player has no way to have it gone at once. Section 7 says it; **decision 6 should say it too**, since the owner decides there. If the owner does not want it, the page's half with the two buttons goes to the main site on the same day.
 
+
+### Fix agent answer
+
+Taken (8aa606fe), and the plan takes the other way now. The keeping, the new question and the two buttons begin on one day on the main site: the server's keeping follows the release of the step's key, so the preview's server keeps from the day the step is there (nothing is hidden on the preview, `web/early.mjs:164-171`) and the main site's from the day the owner releases it for every member; step 4 is put on the preview only after that day. No day is left on which the page says "This cannot be undone" about a save that is kept, or on which a member cannot have a save gone at once. It is in the design (A deleted save is kept for 30 days), in section 7 (The preview first, with the other order and its price) and in decision 6, where the owner decides. The two small points are in too: "This cannot be undone" in the list of sentences that change (`web/saves.js:1080-1081`), and a number, the last 30 deleted saves of an account, with what a further Delete says and the worst cost.
+
 ## Small points (no answer needed)
 
 - The sentence "This cannot be undone" stands in the question for every Delete of a save in the cloud. The plan's list of sentences that change does not have it, and it is no longer right once a Delete can be brought back.
