@@ -96,6 +96,7 @@ void o_005cc510(void);
 
 static uint32_t friendly_obj;            /* the Friendly object of the game (0x5cc510's this) */
 static int moved_season = -1;           /* the season whose start moved the rows */
+static int placed_season = -1;          /* the season whose first running day placed the South American qualifying (F182) */
 static int pending_count;               /* the qualifiers that wait for the first running season (route M) */
 static void move_pending(void);
 
@@ -149,6 +150,9 @@ void season_friendly_dates_day(void)
         snap_rows(friendly_obj);
     }
     if (!rt_unwinding && pending_count) move_pending();
+    if (rt_unwinding || now == placed_season) return;
+    placed_season = now;
+    season_intl_conmebol_day();
 }
 
 void season_fifa_stage_end(void);
@@ -157,7 +161,7 @@ void season_fifa_stage_end(void);
 static int held_count;                   /* item 215: the rows that snap_rows keeps for a Nations League */
 void season_friendly_dates_reset(void)
 {
-    friendly_obj = 0, moved_season = -1, pending_count = 0, held_count = 0;
+    friendly_obj = 0, moved_season = -1, placed_season = -1, pending_count = 0, held_count = 0;
     season_fifa_stage_end();
 }
 

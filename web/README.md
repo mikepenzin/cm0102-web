@@ -1260,6 +1260,17 @@ main site a feature is in one of three states:
   The first run of the main site writes it once: a key with a day in the store, or of `RELEASED_BEFORE`
   (`features.js`: the 41 the live site had), is released, its day for everyone as it stands; every other key is not.
   A day that someone saved for a new key on the preview's admin page before then counts too: look at the list after the first run.
+- **The preview's admin page** lists each feature as it stands on the main site (`early.plan()`), though the preview's players have every one, and its box says so. While
+  the store has no record, the main site has not run a build with releases: the list is then what its first run will write, and each key that is not of
+  `RELEASED_BEFORE` says "not on the main site yet". Afterwards the store does not tell which build the main site runs, so a feature that only the
+  preview has stands under Not released with no mark, and the group's text says that the newest may not be there yet.
+- **Plans.** For those keys alone, and only while there is no record, the preview's admin page takes days (the owner, 25 December 2026): one feature or a wave,
+  or cleared; never "now". They stand in the record's file as `{ planned: { key: { legends, everyone } } }`, written as a change of the record is: one conditional write,
+  `was` compared in it, read back. The build of before reads only `early/features.json`, which the preview never writes, so no player of the main site has anything of a
+  plan, and that build's writes cannot touch one. The main site's first run puts the plans into the record it writes (`withPlans`), above any
+  day the older file has for the key; a day that has passed means that the feature comes out with that version. The preview's own players see nothing of a plan.
+  **A build that knows the record and not the plans (main between `621f04e1` and this) must not go live over one**: it takes the file for unreadable, so what the
+  live site had counts as open to everyone and every new feature as not released.
 - **The copy**, `early/features.json` (`{ key: day for everyone }`), is the older file. It keeps its form, because a build from before reads only it, and this build
   never decides by it. It is written after the record. If that write fails, the change holds all the same, and the next read (within a
   minute) writes it again; a way back in that minute would show the day of before. The key `written by the site` in it holds what this build

@@ -16,7 +16,13 @@
 // NO_DAY stands for "no day yet" inside this file and the page only: it is in no file and no answer. An answer to a page has the
 // key in noday, and beside it a day 14 days on in features, for a page of before in an open tab: without a day it would show the
 // feature as open.
-// The preview (starts: false) shares the store, hides nothing and changes nothing: its admin page only shows the days.
+// The preview (starts: false) shares the store and hides nothing: its admin page shows the main site's days, each feature as it stands THERE
+// (plan). With no features in the record's file the main site has not run a build with releases yet: the page shows what its first run will
+// write, and marks what is not on it (away: every key that is not of RELEASED_BEFORE). For those alone the preview's admin page may PLAN days:
+//   early/release.json    { planned: { <key>: { legends, everyone } } }, until the main site's first run, which puts them into the record it
+//                         writes (withPlans), whatever day they have, also "none". The build of before reads only the copy, so it shows nothing of
+//                         a plan and its writes cannot touch one; the preview never writes the copy. A build that knows features only finds none here
+//                         and takes the file for unread. What the preview's own players get does not come from a plan (cache is without it).
 // A store that does not answer: the last answer read, however old; with none, the features of RELEASED_BEFORE count as open
 // (as before) and every other one as not released.
 // everyone: true (features.js): one day, for every player at once. legends: true: one day, for Club Legends, and never for
@@ -38,10 +44,11 @@ export const isEarly = (day, now = Date.now()) => Boolean(day) && day > todayUTC
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const oneDay = (f) => Boolean(f.everyone || f.legends);
+const THERE = 'the main site has the new version: the days are changed on its admin page';
 const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 
 export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE, starts = true, now = () => Date.now(), log = () => {} }) {
-  let cache = null, readAt = -Infinity;
+  let cache = null, readAt = -Infinity, noRecord = false, plans = null;           // noRecord: the main site has written none yet; plans: what is planned for it then
   const today = () => todayUTC(now());
   const wasOut = new Set(before);
 
@@ -49,7 +56,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     const got = await s3.getWithEtag(key);
     if (!got) return { value: null, etag: null };
     const value = JSON.parse(got.body.toString());
-    if (!isMap(value) || (key === RECORD && !isMap(value.features))) throw new Error(`${key} is not what it should be`);
+    if (!isMap(value) || (key === RECORD && !isMap(value.features) && !(value.features === undefined && isMap(value.planned)))) throw new Error(`${key} is not what it should be`);
     return { value, etag: got.etag };
   }
   const write = (key, value, etag) => s3.put(key, Buffer.from(JSON.stringify(value)), { type: 'application/json', ...(etag ? { ifMatch: etag } : { ifAbsent: true }) });
@@ -73,6 +80,12 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     };
     // before: the file as it was, to know a later change in it by, until this build writes the copy.
     return { features: Object.fromEntries(features.map((f) => [f.key, entry(f)])), before: days };
+  }
+
+  // A first record with the plans of the preview's admin page in it: only for what the main site does not have yet.
+  function withPlans(record, planned) {
+    const day = (d) => (validDay(d) ? d : null), mine = features.filter((f) => !wasOut.has(f.key) && isMap(planned?.[f.key]));
+    return { ...record, features: { ...record.features, ...Object.fromEntries(mine.map((f) => { const { legends, everyone } = planned[f.key]; return [f.key, oneDay(f) ? { legends: day(legends) } : { legends: day(legends), everyone: day(legends) && day(everyone) }]; })) } };
   }
 
   // The copy: what the record says of the day for everyone, beside whatever else is in the file.
@@ -108,7 +121,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
   async function writeCopy() {
     for (let i = 0; i < 4; i++) {
       const [{ value: record }, copy] = await Promise.all([load(RECORD), load(COPY)]);
-      if (!record || changedThere(record, copy).length) return;            // the next read takes that over first
+      if (!record?.features || changedThere(record, copy).length) return;            // the next read takes that over first
       const days = copyOf(record, copy.value);
       if (same(days, plain(copy.value)) && same(days, written(record, copy.value))) return;
       if (await write(COPY, { ...days, [COPY_MARK]: JSON.stringify({ at: new Date(now()).toISOString(), days }) }, copy.etag)) return;
@@ -120,12 +133,16 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     if (!fresh && now() - readAt < FRESH) return cache;
     try {
       let { value: record } = await load(RECORD), copy = null;
+      const planned = record?.features ? null : record?.planned ?? null;
+      if (!record?.features) record = null;
       if (!record || starts) try { copy = await load(COPY); } catch (err) { if (!record) throw err; log(`early access: the copy not read (${err.message})`); }
+      noRecord = !record;
+      plans = planned;
       if (!record) {
         record = firstRecord(plain(copy.value));
         if (starts) {
           const first = record;
-          record = await edit((there) => (there ? null : first));
+          record = await edit((there) => (there?.features ? null : withPlans(first, there?.planned)));
           log(`early access: the record written: ${Object.values(record.features).filter((e) => e.legends).length} out, ${Object.values(record.features).filter((e) => !e.legends).length} not released`);
         }
       }
@@ -144,11 +161,11 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     return cache;
   }
 
-  // One feature as it stands: legends, everyone (days or null), state 'hidden', 'legends' or 'open'.
-  function stand(f, at) {
+  // One feature as it stands: legends, everyone (days or null), state 'hidden', 'legends' or 'open'. here: on this site; false: on the main one.
+  function stand(f, at, here = true) {
     const e = at.features[f.key] ?? {}, day = e.everyone, legends = validDay(e.legends) ? e.legends : null, older = e.older ?? null;
     let everyone = f.legends ? null : f.everyone ? legends : validDay(day) ? day : NO_DAY;
-    if (!starts) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open', older };   // the preview
+    if (!starts && here) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open', older };   // the preview
     if (legends && everyone && everyone < legends) everyone = legends;
     const state = !legends || isEarly(legends, now()) ? 'hidden' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open';
     return { legends, everyone, state, older };
@@ -169,21 +186,29 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
   // server's may lie over this one.
   async function readBack(wanted) {
     let record;
-    try { record = (await load(RECORD)).value; if (!record) throw new Error('nothing there'); } catch (err) {
+    try { record = (await load(RECORD)).value; if (record && !starts) record = { features: record.features ?? record.planned }; if (!record) throw new Error('nothing there'); } catch (err) {
       readAt = -Infinity;
       throw fail(503, `written, but it could not be read back (${err.message}): look at the days again`);
     }
-    cache = record;
-    readAt = now();
+    if (starts) { cache = record; readAt = now(); } else readAt = -Infinity;
     const other = [...wanted.values()].filter(({ f, legends, everyone }) => (record.features[f.key]?.legends ?? null) !== legends || (!oneDay(f) && (record.features[f.key]?.everyone ?? null) !== everyone));
     if (other.length) throw fail(409, `${other.map(({ f }) => f.name).join(', ')}: something else is in the store now, for another change came at the same time: look at the days again`);
+  }
+
+  // The admin page's list: each feature as it stands on the main site, on the preview too. away: not on it yet, so nobody there has it,
+  // whatever day it has (a planned one, or one saved on the preview's admin page of before).
+  async function plan() {
+    let at = await read('must');
+    const waiting = !starts && noRecord;
+    if (waiting) at = withPlans(at, plans);
+    return features.map((f) => { const s = stand(f, at, false); return waiting && !wasOut.has(f.key) ? { ...shown([f, { ...s, state: 'hidden' }]), away: true } : shown([f, s]); });
   }
 
   let turn = Promise.resolve();            // this server's changes, one after another
   const inTurn = (fn) => { const run = turn.then(fn); turn = run.catch(() => {}); return run; };
 
   async function change(list) {
-    if (!starts) throw fail(409, 'the days are changed on the main site\'s admin page');
+    if (!starts) { await read('must'); if (!noRecord) throw fail(409, THERE); }
     if (!Array.isArray(list) || !list.length || list.length > features.length) throw fail(400, 'changes: the features to change');
     const wanted = new Map();
     for (const c of list) {
@@ -198,20 +223,27 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
       if (f.everyone && everyone && everyone !== legends) throw fail(400, `${f.name} opens to every player at once: it has one day`);
       if (everyone && !legends) throw fail(400, `${f.name}: a day for Club Legends first`);
       if (everyone && everyone < legends) throw fail(400, `${f.name}: everyone cannot have it before Club Legends`);
+      if (!starts && wasOut.has(f.key)) throw fail(409, `${f.name} is on the main site already: change its days on the main site's admin page`);
+      if (!starts && [[legends, c.was.legends], [everyone, c.was.everyone]].some(([to, from]) => to && to !== from && to < today())) throw fail(400, `${f.name}: a day that is planned is today or later`);
       wanted.set(f.key, { f, legends, everyone, was: c.was });
     }
     await read('must');                    // the record is there, and what an older build changed is in it
     // Compared in every attempt with what that attempt read, so of two changes of one feature at the same time one is refused, whole.
-    await edit((record) => {
-      if (!record) throw fail(503, 'the store did not answer');
+    await edit((there) => {
+      if (!starts && there?.features) throw fail(409, THERE);
+      const record = starts ? there : withPlans(cache, there?.planned);
+      if (!record?.features) throw fail(503, 'the store did not answer');
       for (const { f, was } of wanted.values()) {
         const s = shown([f, stand(f, record)]);
         if (was.legends !== s.legends || was.everyone !== s.everyone) throw fail(409, `${f.name} was changed meanwhile: look at its days again`);
       }
-      for (const { f, legends, everyone } of wanted.values()) record.features[f.key] = oneDay(f) ? { legends } : { legends, everyone };
+      const days = Object.fromEntries([...wanted.values()].map(({ f, legends, everyone }) => [f.key, oneDay(f) ? { legends } : { legends, everyone }]));
+      if (!starts) return { planned: { ...there?.planned, ...days } };
+      Object.assign(record.features, days);
       return record;
     });
     await readBack(wanted);
+    if (!starts) { log(`early access: planned for the main site: ${[...wanted.values()].map(({ f, legends, everyone }) => `${f.key} ${legends ?? 'no day'} ${everyone ?? ''}`.trim()).join('; ')}`); return plan(); }
     await quietly('the copy not written', writeCopy);
     log(`early access: ${[...wanted.values()].map(({ f, legends, everyone }) => `${f.key} ${legends ? `Club Legends ${legends}, everyone ${f.legends ? 'never' : f.everyone ? legends : everyone ?? 'no day'}` : 'not released'}`).join('; ')}`);
     return all(cache).map(shown);
@@ -249,7 +281,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
         ...(legend && starts ? { released: map(list.filter(([f, s]) => !oneDay(f) && s.state !== 'hidden' && s.legends >= from), (s) => s.legends) } : {}),
         ...(at ? {} : { unknown: true }) };
     },
-    async plan() { return all(await read('must')).map(shown); },
+    plan,
     // [{ key, legends: day | null (not released), everyone: day | null (no day yet), was: { legends, everyone } }], one wave
     // in one change. was: the days the admin saw, always; another admin's change meanwhile is not written over.
     change: (list) => inTurn(() => change(list)),
@@ -259,7 +291,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
       if (!f) throw fail(404, 'no such feature');
       if (oneDay(f)) throw fail(400, f.legends ? 'this feature is the Club Legends\' for good: it has no day' : 'this feature is every player\'s from the start: it has no day');
       if (day !== null && !validDay(day)) throw fail(400, 'day: a day YYYY-MM-DD, or null to open it now');
-      if (!starts) throw fail(409, 'the days are changed on the main site\'s admin page');
+      if (!starts) throw fail(409, 'the day for everyone alone is changed on the main site\'s admin page');
       const s = stand(f, await read('must'));
       if (s.state === 'hidden') throw fail(400, `${f.name} is not released to Club Legends yet`);
       await change([{ key, legends: s.legends, everyone: day ?? today(), was }]);

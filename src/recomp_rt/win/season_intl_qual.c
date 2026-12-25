@@ -585,6 +585,25 @@ static int conmebol_windows(uint32_t self, uint32_t tpl, int rounds)
     return 1;
 }
 
+/* F182: a section that was set up before the first running day (the set-up of a new game, or the start season of a 2001
+ * start) has the original's round table and make day (January of the campaign year), so the rounds of the autumn before
+ * were never played. The first running day of each season (and of a load) looks once more while the section is not made: the
+ * stored table (+0xba, which create_fixtures 0x6835c0 reads, 0x6837bf, count +0xa9) and the make day take the days of
+ * conmebol_windows, the same again where they have them. When the cycle's first real round is not ahead any more, the
+ * section stays as it is. */
+void season_intl_conmebol_day(void)
+{
+    if (!season_intl_on() || season_friendly_keeps_original_now()) return;
+    uint32_t self = comp_of(KEY_SOUTH_AMERICA);
+    if (!readable(self) || rd32(g_mem, self + 0x45u)) return;
+    int y = (int16_t)rd16(g_mem, GAME_DATE + 2), m, d;
+    long first, last;
+    season_from_day_of_year(y, (int16_t)rd16(g_mem, GAME_DATE), &m, &d);
+    season_conmebol_span((int16_t)rd16(g_mem, self + 0x40u) + 2, &first, &last);
+    if (first < season_abs_day(y, m, d) + 2) return;
+    conmebol_windows(self, rd32(g_mem, self + 0xbau), (int16_t)rd16(g_mem, self + 0xa9u));
+}
+
 /* WcSouthAmericanLeague::create_schedule, thiscall (stage, short *round_count, short *, int *) ret 0x10, returns
  * the template. */
 RT_WRAP(00920590, wcq_conmebol_schedule)
