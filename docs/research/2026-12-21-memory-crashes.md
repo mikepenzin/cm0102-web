@@ -134,6 +134,18 @@ season rules. The report's log has no "cup sizes: French Lower Division" line, s
 **Fix.** The fill now runs in every game. A full array is not touched, so a game that was sound stays the same. The unit
 test `season_cup_west` said "the base game keeps the count" and now says that a short base-game array is filled.
 
+**Reproduced (25 December 2026).** The live site's engine, a new game of 2001/02 with every league, changing rules off, seed 1.
+A test page moved one club of the National to the lower division in the game's memory, before the leagues are made: 19 clubs.
+A database with 19 is no way there, since the new game fills the National up to 20 itself.
+
+| Engine, 19 clubs in the National | Result |
+|---|---|
+| the fill off (`RECOMP_LEAGUE_SIZES=off`, which also leaves out the other league and cup sizes) | memory access out of bounds in 0x5be230, called from 0x5bd600, as in the report: Chrome 159 (JSPI) and Chrome 109 (Asyncify) |
+| as shipped | "French Lower Division: 39 clubs, 1 more from below the National", and the new game is made |
+
+With 20 clubs and the fill off the game is made too. The report's stop came at a season change, this one in a new game: the
+same constructor. Playwright's headless shell 159 crashes at this error, where Chrome 159 shows it: use the whole Chromium.
+
 **Not known.** Why that game's National was short, and what database it had. The box fra_third 469 still comes.
 
 ## 4. Firefox: "the engine's run ended with undefined and no error"
