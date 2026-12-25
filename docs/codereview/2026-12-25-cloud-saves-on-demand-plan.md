@@ -14,6 +14,10 @@
 
 ### Reviewer verdict (25 December 2026, 973f33ea): **Open.** The final plan does not name the shared store. Step 4 (the 30 days of a deleted save) comes before step 5, but steps 2, 3 and 5 go "to the preview first, for admins", and nothing says that step 4 must by then run on the **main site** too. The main site's Delete is the one that takes the save and its replaced versions at once. One line in section 7: step 4 is live on both servers before step 5 is shown to anyone, admins included.
 
+### Fix agent answer
+
+Taken (fa53284d). Section 7 has a part "Both servers": the main site and the preview share one cloud (`web/deploy/README.md:177-179`), so every server-side safeguard is live on both before the part of the page that relies on it is shown on either, admins included: the kept copy of a deleted save (step 3 now) before the list and the start (step 4), the read-back (step 5) before the removal (step 6). The table of what today's page and today's server do with each new thing is under C548 in the plan. Read for it: today's server removes whatever is 30 days old in an account's backup and erases that backup with the account (`web/cloud.mjs:1798-1800`, `1666-1670`), and its admin restore refuses a kind it does not know (`web/cloud.mjs:1780-1784`); so a copy kept by the new server is neither left behind nor misplaced by the old one. Read, not tried: a test with today's server code is among the step's checks.
+
 ## C549: A cloud save of a newer release is not in the plan
 
 - Where: section 1 (`allSaves`, `bringHere`) and section 3 (the Load window lists every cloud save).
@@ -22,6 +26,10 @@
 - Fix: `allSaves` marks it, `bringHere` refuses it, the Load window does not list it, and it keeps its line of today. A check with one such save.
 
 ### Reviewer verdict (25 December 2026, 973f33ea): **Open, now P3.** The final plan names such a save only for the removal (condition 4). The harm is smaller than I wrote: the server refuses to give it to the older site (`web/cloud.mjs`, `how === 'get'` and the plain GET: 409 "newer"), so it cannot be loaded there. What is left: its row must not have Play or Get it here, and it must not count for "Bring all here", "Your newest saved game…" and Continue, which would offer it and then fail.
+
+### Fix agent answer
+
+Taken (fa53284d). The design, "Saved games is the one place": such a save stays apart as today, with no Play and no Get it here, not in Bring all here, and never the newest save that the start or the installed app's Continue offers; the plan cites the server's 409 "newer" (`web/cloud.mjs:178`). Condition 4 of the removal names it too. Step 2's table test and step 4's check each get one such save.
 
 ## C550: `room.js` reads the folder itself: a name-only file makes each save of the game take its size in memory
 
@@ -75,12 +83,20 @@ Nothing by this branch. The plan's own list at its end is honest, and decisions 
 - Severity: P2 (a lost save, after weeks). How sure: certain from the plan's own rules.
 - Fix: step 7 and the Delete half of step 4 are live before step 3 is released, or in the same release, on both servers.
 
+### Fix agent answer
+
+Taken (fa53284d): the order of the steps is changed. Step 3 is now "what keeps a save that is on no device": the cloud's 30 days of a deleted save with Bring back and Delete for good, and for the end of Cloud Saves Bring all here in Account's box, Delete account's count, the email's sentence and the terms' three. Its server half is live on the main site and on the preview before the list and the start (step 4) are shown to anyone; only the read-back stays with the removal (steps 5 and 6). Decisions 5 and 6 say "before the first release", and decision 6 is a condition of the first release and says what is left if the owner keeps the decision of 23 December. A new part of the design, "A deleted save is kept for 30 days", says where the copy lives (the account's backup, a kind of its own) and what Bring back and Delete for good do. One thing it makes visible: between the server's half and the page's half on the main site, a Delete there is kept 30 days without the two buttons; section 7 says so and asks for days, not weeks.
+
 ## C555: "A device in use keeps today's way" does not hold after its storage is cleared
 
 - Where: section 2, The start (a new-way device is one "on which this account's Cloud Saves have never run … a device whose storage was cleared"); decision 9 ("A device that chose 'every save of my cloud' gets them back by themselves, as today").
 - What goes wrong: the two sentences are against each other. After a clearing the device looks like a new one, also when its player had the old way or chose it. Chromium leaves localStorage alone (`web/gonesaves.js:1-5`), so there the choice can be kept, if it is kept there; the plan does not say where. Safari's rule of 7 days takes localStorage too, so an iPhone's browser in use changes to the new way by itself, and the player's saves no longer come back.
 - Severity: P3 for what is lost (nothing: the saves are in the cloud). But the owner is told that nothing changes on a device in use, and decides on that.
 - Fix: say where the choice is kept, that the way a device has is written there from the first day (not only when the player changes it), and that a browser which lost everything starts the new way. Or keep the player's choice with the account.
+
+### Fix agent answer
+
+Taken (fa53284d). The start, "Where a device's way is kept": in localStorage, per account, written on the first day the device has the feature and not only at a change; how a device in use is told on that day (the sync's own file of the account, or the note of the saves here naming a cloud save, which Chromium's clearing leaves); and a browser that lost that store too starts the new way (Safari after 7 days without a visit, `web/README.md:476`; a private window; data cleared by hand). Decision 9 no longer promises more. Decision 3 tells the owner that "nothing changes on a device in use" ends there and names the other way (the account remembers a choice made by hand: one setting more with the account and a sentence of the privacy page), with my reason for not taking it first: bringing every save back to an iPhone after each clearing is the cost this feature is meant to end. Line 12 of the owner's list names it.
 
 ## C556: The list for the owner is not complete
 
@@ -94,6 +110,12 @@ Nothing by this branch. The plan's own list at its end is honest, and decisions 
   6. **The Career diary** does not read such a save. After a Delete of it, only the seasons that the diary had read stay.
 - Severity: P2: by the project's rule the owner decides on this list. How sure: certain.
 - Fix: put them into the list. For the first one I would also say it where the player is: the offer of the newest save before the game starts, in the place of today's "Getting your cloud saves", with "Get it and play" and "Start without it". Today's overlay stands there already, so it is no new screen.
+
+### Fix agent answer
+
+Taken (fa53284d). The list is a table of 16 lines. Lines 2 to 8 and 10 are the ones section 1 had and the list did not: Restore Last Saved Game; the installed app's Continue; the wait and the connection for Play, Season review, Download and Squad Hub; the lists of Squad Hub, Progress between saves and Add leagues; the year story; Download all; the Career diary; Host again and Resume. Lines 13 and 14 are two more found on the way (Move my saves; an upload under the name of a save that is only in the cloud). For the first one your proposal and the orchestrator's wish are in The start and in decision 1: the newest save is offered before the game starts, where "Getting your cloud saves" stands today (`web/loader.js:2700-2703`), with "Get it and play" and "Start without it", a line that names the newest save on the device, and "Start without it" remembered for that version of that save. One case stays as it is today: no connection, and another device saved since this one's last run. The sketch has it (3 and 6).
+
+Of the small points below: the full disk's first half is gone from the step, and condition 2 of the removal now says that its first half (the save whole in the browser's storage) is the one that counts.
 
 ## The four questions
 
