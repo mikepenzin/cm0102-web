@@ -174,6 +174,8 @@ int season_sizes_lower_shown(uint32_t obj, const char *file);
  * the meetings of the row (+0x3c), the matches per club (+0xa7) and a template of the rounds of the count, which
  * replaces the class's (the pointer in eax, the count at count_at). */
 void season_sizes_schedule(uint32_t obj, int stage, uint32_t count_at);
+/* 1 while the game asks for the dates only (Comp::build_match_date_list 0x48d500): the schedule changes nothing then. */
+void season_sizes_listing(int on);
 
 /* 1 when the date template of a grown league object this edition is the engine's (a season game with the sizes on,
  * and the template had room for the count): its +0x3c then holds the meetings of the row (slice 13: IreFirst). */

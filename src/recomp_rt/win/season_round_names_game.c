@@ -191,8 +191,10 @@ static int schedule_tab;
 RT_WRAP(0048d500, match_date_list)
 {
     uint32_t comp = cpu.ecx, count = rt_arg(0);
+    season_sizes_listing(1);
     o_0048d500();
     if (!rt_unwinding) cpu.eax = season_match_dates(comp, cpu.eax, count);
+    season_sizes_listing(0);
     if (schedule_tab && !rt_unwinding && !cpu.eax && readable(count)) wr32(g_mem, count, 0);
 }
 

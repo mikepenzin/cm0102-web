@@ -40,6 +40,7 @@
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
 #include "win.h"
+#include "../rt_host.h"
 #include "season_change.h"
 
 #include <stdio.h>
@@ -230,8 +231,6 @@ static int press_date(int w)
     return rt_unwinding ? 0 : (int)slot_value(1);
 }
 
-#define MATCH_DATES 0x0048d500u     /* Comp::build_match_date_list, thiscall (int *count) */
-#define FREE 0x009452cau
 #define GAME_DAY 0xae2c90u          /* s16 day of the year, s16 year */
 #define FIXTURES 0xae2a58u          /* the year blocks: checks_core.c */
 #define FIXTURE_TYPES 0xb64738u
@@ -280,26 +279,93 @@ static int match_stages(uint32_t rec, uint32_t list, int count, long now, int *f
     return stages;
 }
 
-/* The scout duty reads the first and the last row of the list of match dates without a test (0x7aec41, 0x7f7118), so on every
- * day a competition must have a list. One line for each that has none, on the first day of it. */
-static void scout_lists(const uint32_t *all, int n, int y, int m, int d)
+/* F169: asking a competition for its match dates (Comp::build_match_date_list 0x48d500: the Schedule tab 0x4948d4, the scout
+ * duty 0x7aec36 and 0x7f7111) must change nothing in the game. On every human turn each competition is asked, and the game's
+ * own data from before is compared with the data after: the globals, the clubs, and of each competition the object, its table
+ * and its stages. Not compared: free memory, the lists themselves, and SCRATCH below, which the original's own code writes on
+ * the way: the result dates of Date::add_days 0x54c5b0 and sub_days 0x54c8e0, the text buffers, and the place in the table of
+ * random numbers (utils_random 0x90cfc0), which moves with every screen that is opened, as in the original. */
+static const struct { uint32_t from, to; } SCRATCH[] = {
+    {0xae2420u, 0xae2428u}, {0xae24c0u, 0xae24c8u}, {0xb66174u, 0xb6696cu}, {0xde1f5cu, 0xde2734u}};
+static int scratch(uint32_t at)
 {
-    static uint32_t told[MAX_OBJECTS];
-    static int tolds;
+    for (size_t i = 0; i < sizeof SCRATCH / sizeof SCRATCH[0]; i++)
+        if (at >= SCRATCH[i].from && at < SCRATCH[i].to) return 1;
+    return 0;
+}
+#define MATCH_DATES 0x0048d500u     /* thiscall on a competition (int *count): a new block, or 0 */
+#define FREE 0x009452cau            /* cdecl (block) */
+#define GLOBALS 0x00987000u         /* the .data section */
+#define GLOBALS_END 0x00de463cu
+#define CLUBS 0x00ae23b4u
+#define CLUB_COUNT 0x00ae235cu
+#define CLUB_SIZE 0x245u
+#define STAGES 0xcu                 /* the stages of any competition; the count at +0x2c (season_cup_engine.c) */
+typedef struct { uint32_t at, size; const char *what; int comp; uint8_t *was; } Part;
+
+static int add_part(Part *part, int n, uint32_t at, uint32_t size, const char *what, int comp)
+{
+    if (n >= 8 * MAX_OBJECTS || !size || !readable(at) || !readable(at + size - 1)) return n;
+    part[n] = (Part){at, size, what, comp, malloc(size)};
+    if (!part[n].was) return n;
+    memcpy(part[n].was, g_mem + at, size);
+    return n + 1;
+}
+
+/* A competition or a stage: the whole block, whose size differs by class (a Cup_Stage 0xb2 bytes, a
+ * League_Stage 0xee). A stage slot can still hold the address of a block that is freed (the African Nations Cup): not compared. */
+static int add_block(Part *part, int n, uint32_t at, const char *what, int comp)
+{
+    return rt_heap_live(at) ? add_part(part, n, at, rt_block_size(at), what, comp) : n;
+}
+
+/* The scout duty also reads the first and the last row of the list without a test (0x7aec41, 0x7f7118), so on every day a
+ * competition must have a list. One line for each that has none, on the first day of it. */
+static void ask_dates(const uint32_t *all, int n, int y, int m, int d)
+{
+    static uint32_t without[MAX_OBJECTS];
+    static int none;
+    static Part part[8 * MAX_OBJECTS];
+    int parts = add_part(part, 0, GLOBALS, GLOBALS_END - GLOBALS, "the globals", -1), asked = 0;
+    parts = add_part(part, parts, rd32(g_mem, CLUBS), rd32(g_mem, CLUB_COUNT) * CLUB_SIZE, "the clubs", -1);
     for (int i = 0; i < n; i++) {
-        int known = 0;
-        for (int k = 0; k < tolds; k++) known |= told[k] == all[i];
-        if (known || !openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
+        int clubs = (int16_t)rd16(g_mem, all[i] + 0x3eu), stages = (int32_t)rd32(g_mem, all[i] + 0x2cu);
+        parts = add_block(part, parts, all[i], "the object", i);
+        if (clubs > 0 && clubs <= 64) parts = add_part(part, parts, rd32(g_mem, all[i] + 0xb1u), (uint32_t)clubs * 0x3bu, "the table", i);
+        uint32_t list = rd32(g_mem, all[i] + STAGES);
+        for (int k = 0; readable(list) && k < stages && k < 32; k++)
+            parts = add_block(part, parts, rd32(g_mem, list + 4u * (uint32_t)k), "a stage", i);
+    }
+    for (int i = 0; i < n; i++) {
+        if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
         uint32_t esp = cpu.esp;
         cpu.esp -= 16;
-        uint32_t ask[1] = {cpu.esp}, list = call_this(MATCH_DATES, all[i], 1, ask);
+        uint32_t a[1] = {cpu.esp}, list = call_this(MATCH_DATES, all[i], 1, a);
         if (!rt_unwinding && list) call(FREE, 1, &list);
         if (rt_unwinding) return;
         cpu.esp = esp;
-        if (list || tolds == MAX_OBJECTS) continue;
-        told[tolds++] = all[i];
+        asked++;
+        int known = list != 0 || none == MAX_OBJECTS;
+        for (int k = 0; k < none; k++) known |= without[k] == all[i];
+        if (known) continue;
+        without[none++] = all[i];
         fprintf(stderr, "recomp: screen sweep: no list of match dates for a scout on %02d.%02d.%04d: %s\n", d, m, y, season_change_file(all[i]));
     }
+    static int told;
+    for (int i = 0; i < parts; i++) {
+        for (uint32_t k = 0; k < part[i].size && told < 200; k++)
+            if (part[i].was[k] != g_mem[part[i].at + k] && !scratch(part[i].at + k)) {
+                fprintf(stderr, "recomp: screen sweep: asking for the match dates on %02d.%02d.%04d changes %s +0x%x of %s: %d to %d\n", d, m, y,
+                        part[i].what, k, part[i].comp < 0 ? "the game" : season_change_file(all[part[i].comp]), part[i].was[k],
+                        g_mem[part[i].at + k]);
+                told++;
+                k |= 3;
+            }
+        free(part[i].was);
+    }
+    static int days;
+    if (!(days++ % 30))
+        fprintf(stderr, "recomp: screen sweep: %d competitions asked for their match dates on %02d.%02d.%04d, %d parts compared\n", asked, d, m, y, parts);
 }
 
 static void sweep_schedules(void)
@@ -313,7 +379,7 @@ static void sweep_schedules(void)
     if (passes > 1 || !win_game_date(&y, &m, &d)) return;
     uint32_t all[MAX_OBJECTS];
     int n = season_change_comps(all, MAX_OBJECTS), tabs = 0;
-    scout_lists(all, n, y, m, d);
+    ask_dates(all, n, y, m, d);
     if (rt_unwinding || (passes == 0 ? m < 10 : m < 2 || m > 6)) return;
     passes++;
     const char *dump = getenv("RECOMP_SCREEN_SWEEP_DUMP");

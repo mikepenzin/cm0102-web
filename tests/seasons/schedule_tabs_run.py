@@ -19,6 +19,9 @@ the Schedule tab of every competition and presses the first and the last date on
     - every competition but Friendly has a list of match dates on every day from the start on, for the scout duty, which reads it without a test (0x7aec41, 0x7f7118)
     - ALWAYS, leagues with and without a split and cups, has dates in both passes (with --nations all)
     - some dates open the results and some the fixtures (0x497dd0); a date with no match of the competition opens nothing
+    - on every turn of the game each competition is asked for its match dates (Comp::build_match_date_list 0x48d500, as the tab
+      and the scout duty ask), and the globals, the clubs, the competitions, their tables and their stages stay as they were
+      (F169: the question made the Veikkausliiga play its matches after the split a second time)
 --judge reads the logs of an earlier run in --keep and plays nothing. --pictures keeps a picture of each tab there.
 A run with all nations takes about 40 minutes. RECOMP_GUARD=1 in the environment sets the browser's address limits.
 """
@@ -40,6 +43,8 @@ NO_SCHEDULE = {"friendly"}
 KNOWN = {"wc_african_cup": "F168", "wc_asia_league": "F168"}   # far dates of an open fault: printed, not failed
 ALWAYS = ("eng_prm", "ita_ser_a", "ger_first", "bra_nat_first", "bel_first", "sco_prm", "eng_cc_cup", "ita_cup", "european_cup")
 NO_LIST = re.compile(r"recomp: screen sweep: no list of match dates for a scout on (\S+): (\S+)$")
+CHANGES = re.compile(r"recomp: screen sweep: asking for the match dates on (\S+) changes (.*?) (\+\S+) of (.*): (-?\d+) to (-?\d+)$")
+ASKED = re.compile(r"recomp: screen sweep: (\d+) competitions asked for their match dates on (\S+), \d+ parts compared$")
 DONE = re.compile(r"recomp: screen sweep: (\d+) schedule tabs drawn on (\S+)$")
 
 
@@ -65,6 +70,13 @@ def judge(work, everything):
     bad = [] if code == "0" else [f"code {code}"]
     bad += [line for line in lines if "message box" in line]
     bad += [f"{m[1]} {m[2]}: no list of match dates for a scout" for m in map(NO_LIST.match, lines) if m and m[2] not in NO_SCHEDULE]
+    changed = {}
+    for m in filter(None, map(CHANGES.match, lines)):
+        changed.setdefault((m[4], m[2], m[3]), []).append(m)
+    bad += [f"{m[0][1]} {name}: asking for the match dates changes {what} {at}, {m[0][5]} to {m[0][6]} ({len(m)} lines)"
+            for (name, what, at), m in changed.items()]
+    if not any(int(m[1]) > 0 for m in map(ASKED.match, lines) if m):
+        bad.append("no competition was asked for its match dates")
     passes = [m.groups() for m in map(DONE.match, lines) if m]
     if len(passes) != 2:
         bad.append(f"{len(passes)} passes, not 2")
