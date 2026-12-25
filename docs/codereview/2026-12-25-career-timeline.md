@@ -1,7 +1,7 @@
 # Review: claude/career-timeline @ ed020457 (the timeline of a career, its PDF and picture)
 
 - 25 December 2026 (UTC). A new feature, key `career-timeline`, not released. On main 1bec2f7a; main has moved on since, and git merges the two without a conflict.
-- **Verdict on 91c756b0 (second look, 25 December): not ready. C526 is Fixed. C524 (P2), C525 (P3) and C527 (P3) are open: the new head has no answer to them, and C524 now reaches the headline as well.** The rest of this file is about ed020457, except the verdicts under the findings and the part "Second look".
+- **Verdict on 2a56edd7 (third look, 25 December; its code is 32cc7bd8): no finding is open. C524, C525, C526 and C527 are Fixed. Ready once CI is green on this head.** The rest of this file is about ed020457, except the verdicts under the findings and the parts "Second look" and "Third look".
 - **CI has not run on this branch** (`web.yml` starts by itself only on main and on pull requests). It needs one run by hand on the head that is to be merged: `page-check` was not run by the author, and several checks only on the build before the last commit.
 - Read: the whole difference except the pictures and the mockup; of the languages German and French.
 - Run on this head: `timeline-check`, `careers-check` and `release-check`, all ok; 99 unit tests of the parts touched, all pass; and my own cases below.
@@ -30,6 +30,24 @@
 
 No answer, and `trophyart.js` is unchanged. It weighs more now: `praiseOf` puts a promotion on top of a career that won nothing. A career that went from the Segunda División down to the Primera Federación is headed "Promoted to the Spanish Primera Federación · 4th in the Spanish Primera Federación", on the page and on the cover of the PDF and the picture (run with this head's code).
 
+### Fix agent answer (32cc7bd8)
+
+Taken, and fixed. The level no longer comes from a name's words. `web/leaguelevels.js` is a table of names and levels made from the game's own data: the tier of each competition in each season
+(`docs/research/rules-0.6.0`, through `make_rules.py`) and its names (`make_names.py`). `trophyart.js` `moveOf` is gone; `story.js` uses the new one, so promotions no longer wait for the drawings.
+
+- `leaguelevels.test.js` goes through every two leagues of every country, with the names of one season and of one and the next, against the tiers. Under the old rule it fails in England, Scotland, Belgium and France
+  too (League Two after the Third Division was "Promoted"). It also fails when the table is no longer what the data give.
+- A save calls past seasons by today's names, so a name has every level its competition had until then. Where these disagree nothing is said: France's National 2, Poland's I liga, Italy's girone C of the third
+  level, and France's Division 1 and 2 (Sweden had the same names). The test lists them, so a new silent pair fails.
+- The names of the original database that no season's name leads to ("English First Division", "Spanish Second Division B1") are a short list by hand, each with the league it is.
+
+### Reviewer verdict (25 December, 32cc7bd8): Fixed
+
+- I compared the old rule with the new one over every two leagues of the names in `trophies-names.mjs`. 26 pairs now go the other way, in Spain, France and Belgium, and each of them is a correction. (Belgium's "First Amateur Division" is the third level; I had missed it.)
+- The pairs that became silent are, among those I read, cups and leagues the game's data give no level, such as Serie D and the Isthmian League. Silence is what the design wants there. Many real moves are told now that were left out, such as League Two to the National League.
+- `SAME`, the list by hand, read line by line: right. I read the whole table as well and found no wrong level.
+- The headline uses the same events, so it is right with them.
+
 ## C525: Season review opened from Careers gives a screen reader the wrong club
 
 - **Where:** `web/app/src/timeline/timeline.ts`, the fixed ids `story-files`, `story-club-0`, `story-club-1` …
@@ -42,6 +60,14 @@ No answer, and `trophyart.js` is unchanged. It weighs more now: `praiseOf` puts 
 ### Reviewer verdict (25 December, 91c756b0): Open
 
 No answer. The same run gives the same: Juventus is announced as "Leeds United".
+
+### Fix agent answer (32cc7bd8)
+
+Taken, and fixed: each timeline has ids of its own (`timeline.ts` `id`), and Share the story's box is in the page only while it is open. A component test with two timelines, and Season review over Careers in `timeline-check`.
+
+### Reviewer verdict (25 December, 32cc7bd8): Fixed
+
+`timeline-check` now opens Season review over Careers and asks what I had asked: no id twice, each club named by its own heading. It passes here.
 
 ## C526: a file that is being made still comes after the player has gone elsewhere
 
@@ -74,6 +100,16 @@ Read in full. Run in the browser with the fonts 1.5 s late: another manager, ano
 
 No answer, and the code is unchanged: the same season still gives "3 trophies in one season".
 
+### Fix agent answer (32cc7bd8)
+
+Taken, and fixed: `haul` asks `known` of the season. A test with both.
+
+Of the small points: `loading-check`'s wait is out again (Season review draws its timeline with the screen now), and the running season's club goes through `letters()` in the timeline.
+
+### Reviewer verdict (25 December, 32cc7bd8): Fixed
+
+Read, and its test passes here.
+
 ## Second look: what else changed in 91c756b0
 
 - **Trophies by name:** on a computer the names of a season's trophies are now in words. That answers most of the point for the owner below; on a phone it stays where a season has more than one trophy.
@@ -84,6 +120,14 @@ No answer, and the code is unchanged: the same season still gives "3 trophies in
 - **CI has still not run on this branch.** The full `npm test` last ran on ed020457.
 - **Two files of one name:** the branch has its own `docs/codereview/2026-12-25-career-timeline.md`. The two will conflict when both reach main. Take this one onto the branch and answer in it.
 - Small, no answer needed: a season's Review opened while a file is made stops the file too, without a word.
+
+## Third look: what else changed in 32cc7bd8
+
+- **The review's files are fetched ahead** once the list of Saved games shows a save with a finished season: at a quiet moment, not with data saving on, not while the review is locked, and a failure is silent because the opening tries again. Right.
+- **First opening** (`app-measure --review`, three runs here): 345, 360 and 374 ms, limit 600; again 160, 168 and 154, limit 200; the longest stop 115, 137 and 128, limit 400. Part of the gain is the fetching ahead, so a player with data saving on does not get all of it.
+- `loading-check` is as strict as before the branch, and passes.
+- **Run on 32cc7bd8:** `timeline-check`, `loading-check`, `review-check` and `careers-account-check`, all ok; 97 unit tests (levels, story, storydraw, trophies, server, early), all pass. 2a56edd7 changes only this file.
+- **Not run:** `oldbrowsers-check` (Chrome 109 and Firefox 115 are not installed here) and `page-check`. Both are in CI, **which has still not run on this branch**. No real iPhone, no Safari.
 
 ## Looked at, and right
 
