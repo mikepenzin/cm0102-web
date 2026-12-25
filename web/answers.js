@@ -32,13 +32,16 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
     draw();
     const fresh = answers.filter((a) => !a.seen).length;
     if (fresh) log(`page: ${fresh} answer${fresh > 1 ? 's' : ''} of the developer not seen yet`);
-    if (fresh && !told) { told = true; toast(t('The developer answered your report: open Help to read it.'), { ms: 9000 }); }
+    if (fresh && !told) { told = true; toast(answers.some((a) => !a.seen && !a.site) ? t('The developer answered your report: open Help to read it.') : t('Your report has an answer: open Help to read it.'), { ms: 9000 }); }
     if (help?.open) seen();
   }
 
   function draw() {
     if (!box || !list) return;
     box.hidden = !answers.length;
+    // "The developer read what you sent and answered": not over an answer that is not the developer's.
+    const lead = box.querySelector('#help-answers-lead');
+    if (lead) lead.hidden = answers.some((a) => a.site);
     list.replaceChildren(...answers.map((a) => {
       const li = document.createElement('li');
       if (!a.seen) li.className = 'unseen';
@@ -51,6 +54,19 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), sign
       text.setAttribute('data-raw', '');                     // the developer's text as written: no translation
       text.textContent = a.text;
       li.append(when, text);
+      // site: not the developer's own words (the support token's, stats.mjs answersOf); ai: and the site says so (CM_SUPPORT_AI).
+      if (a.site) {
+        const head = document.createElement('b');
+        head.className = 'answer-by small';
+        head.textContent = t('Answer from CM 01/02 Web');
+        text.before(head);
+      }
+      if (a.site && a.ai) {
+        const ai = document.createElement('div');
+        ai.className = 'answer-ai small muted';
+        ai.textContent = t('This answer was written with an AI assistant.');
+        li.append(ai);
+      }
       return li;
     }));
     helpOpen?.classList.toggle('answer', answers.some((a) => !a.seen));

@@ -13,8 +13,9 @@ const NO_WORDS = 'No error box: sent from Help';
 // fresh), hasAccount. mail: mail.mjs. langOf(sub): the language of the site's emails to the account. links: { token(sub), sub(token) }, the stop link's.
 // site: this site's address, where the stop link goes. playSite(report): where its player plays, for the link to Help: on another
 // site than this one the plain address, as that site may run a version whose page does not know /?help=answers. from: the sender
-// of these emails. supportAnswers (CM_SUPPORT_ANSWERS): the support token may answer and send too; without it there is no bySupport.
-export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', from = undefined, supportAnswers = false, log = () => {} }) {
+// of these emails. supportAnswers (CM_SUPPORT_ANSWERS): 'help', the support token may answer, in Help only;
+// 'email', by email too; without it there is no bySupport. supportAi (CM_SUPPORT_AI): its answers say that an AI assistant wrote them.
+export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', from = undefined, supportAnswers = false, supportAi = false, log = () => {} }) {
   const on = Boolean(mail?.on && links?.token && site);
   const subOf = (id) => /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(id ?? ''))?.[1] ?? null;
   // { at } or { error, how }. The answer is saved before, and stays whatever comes of this. support: with the support token, one email
@@ -36,7 +37,7 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
       const lang = await langOf(sub).catch(() => 'en'), t = tOf(lang), stopUrl = `${site}/api/report/mail-off?t=${encodeURIComponent(links.token(sub))}&l=${lang}`;
       // No log and no save's name: the player's own words, or the error's with the names taken out (redact.js).
       const words = r.sent && r.note?.trim() ? r.note.trim() : r.message === NO_WORDS ? '' : withoutNames([r.message ?? ''])[0];
-      const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text,
+      const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text, bySite: answer.site, ai: answer.site && supportAi,
         helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
       sent = await mail.send({ to: who.email, ...(from ? { from } : {}), as: 'the player of a report', timeoutMs: SEND_MS, ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w, x) => { why = w; maybe = Boolean(x?.maybe); },
         headers: { 'List-Unsubscribe': `<${stopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
@@ -53,6 +54,7 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
   async function bySupport({ key, text, email } = {}) {
     const no = (r) => ({ status: r.status ?? 400, body: { error: r.error } });
     if (typeof text !== 'string' || !text.trim()) return no({ error: 'an answer needs a text' });
+    if (email === true && !(supportAnswers === 'email' && on)) return no({ error: 'emails are off for the support token here: ask again without email for an answer in Help only; nothing was saved', status: 403 });
     const may = await stats.supportReport(key);
     if (may.error) return no(may);
     const r = await stats.setAnswer(key, text, SUPPORT, { own: true });
@@ -87,5 +89,5 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
     if (gone.length) log(`answers by email: ${gone.length} stop${gone.length > 1 ? 's' : ''} of deleted accounts cleared`);
     return gone.length;
   }
-  return { on, send, ...(supportAnswers ? { bySupport } : {}), tidy, stopPage, stopped: (sub) => stats.mailStopped(sub) };
+  return { on, send, ...(supportAnswers ? { bySupport } : {}), supportAi, tidy, stopPage, stopped: (sub) => stats.mailStopped(sub) };
 }

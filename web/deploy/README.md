@@ -343,6 +343,56 @@ token, which the proxy cannot send beside the first for the same host.
 Cost: one shared-cpu-1x 512 MB machine that stops when nobody visits (a few Club Legends a day: well under US$1 a
 month), the certificate of one more name, and the image stored once more (about 700 MB).
 
+### Answers with the support token
+
+The owner's commands, in a terminal of your own, each line on its own. They let a developer's session answer reports from the preview, which has
+the main site's reports too (`web/README.md`, "Answers with the support token"). First the preview must run a version that has this. Each `fly
+secrets` command starts the preview again (a minute); no player's game is ended by it, except on the preview.
+
+**Step 1: answers in Help only.** No email can go. The token is made here and never shown; the third line puts it on the clipboard (on a Mac), for the
+secure form where the session asks for it (host `preview.cm0102.app`, Bearer), or the cloud environment's settings, Network secrets. Never in the chat.
+
+```bash
+T="$(openssl rand -hex 32)"
+fly secrets set -a cm0102-web-preview CM_SUPPORT_TOKEN="$T" CM_SUPPORT_ANSWERS=1
+printf %s "$T" | pbcopy
+```
+
+When it is saved there:
+
+```bash
+pbcopy < /dev/null
+unset T
+```
+
+**Step 2: emails too.** Only when the main site's privacy page has the paragraph "When you send a report from your account, or the game sends one
+after an error, the developer may send the answer to your email too …" (Emails from the site). The first line takes the main app's mail key to the
+preview without showing it; the second sends a sample to you, from support@cm0102.app; the third turns the emails on.
+
+```bash
+fly secrets set -a cm0102-web-preview RESEND_API_KEY="$(fly ssh console -a cm0102-web -C 'printenv RESEND_API_KEY' | grep -o 're_[A-Za-z0-9_]*')"
+fly ssh console -a cm0102-web-preview -C "node web/mailtest.mjs you@example.com en answer"
+fly secrets set -a cm0102-web-preview CM_SUPPORT_ANSWERS=email
+```
+
+**The line "This answer was written with an AI assistant."**, on and off:
+
+```bash
+fly secrets set -a cm0102-web-preview CM_SUPPORT_AI=1
+fly secrets unset -a cm0102-web-preview CM_SUPPORT_AI
+```
+
+It is in the emails at once. The Help of the main site shows it only when the main app runs this version and has the same setting.
+
+**Off.** The first line stops only the emails, the second the answers too; the third takes the token away (it also reads the reports). What was answered stays, and is
+taken back one by one on the admin page.
+
+```bash
+fly secrets set -a cm0102-web-preview CM_SUPPORT_ANSWERS=1
+fly secrets unset -a cm0102-web-preview CM_SUPPORT_ANSWERS
+fly secrets unset -a cm0102-web-preview CM_SUPPORT_TOKEN
+```
+
 ## Accounts and cloud saves (optional)
 
 Sign in with Google and cloud saves (`web/README.md`, "Cloud saves") are off until their settings are on the app. Once:

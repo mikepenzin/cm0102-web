@@ -232,16 +232,17 @@ export function christmasMail(t, { until, email, careers = 0, onlyCareers = fals
 
 // The developer's answer to a report (answermail.mjs), sent by an admin's own click. sent: the player sent the report (else the
 // page did, after an error); said: the player's words, or the error's; helpUrl: the site, with ?help=answers where that opens Help; on: the report's day. The answer is as written.
-export function answerMail(t, { on, sent, said, answer, helpUrl, stopUrl, site, contact }) {
+// bySite: written with the support token, so not "The developer answers"; ai: and says that an AI assistant wrote it.
+export function answerMail(t, { on, sent, said, answer, helpUrl, stopUrl, site, contact, bySite = false, ai = false }) {
   const title = t('An answer to your report'), lead = sent ? t('On {date} you sent this report:', { date: on }) : t('On {date} the game stopped, and this report came:', { date: on });
-  const says = t('The developer answers:'), again = t('The answer is also in Help on the site, when you are signed in.');
+  const says = bySite ? t('Answer from CM 01/02 Web') : t('The developer answers:'), aiLine = ai ? t('This answer was written with an AI assistant.') : '', again = t('The answer is also in Help on the site, when you are signed in.');
   const ask = contact ? t('Questions or ideas? Just reply to this email.') : '', sign = t('The CM 01/02 Web team');
   const footer = t('You get this email because of a report from your account on {site}.', { site }), stop = t('Stop emails with answers');
   return {
     subject: title,
-    text: [title, `${lead}${said ? `\n${said}` : ''}`, `${says}\n${answer}`, `${again}\n${helpUrl}`, ask, sign, footer, `${stop}: ${stopUrl}`].filter(Boolean).join('\n\n'),
+    text: [title, `${lead}${said ? `\n${said}` : ''}`, `${says}\n${answer}`, aiLine, `${again}\n${helpUrl}`, ask, sign, footer, `${stop}: ${stopUrl}`].filter(Boolean).join('\n\n'),
     html: card({ emblem: '💬', title, lead, paras: said ? [`“${said}”`] : [], box: { title: says, text: answer }, button: { label: /\?help=/.test(helpUrl) ? t('Open Help') : t('Open CM 01/02'), href: helpUrl },
-      note: [again, ask].filter(Boolean).join(' '), sign, footer, preheader: answer.split('\n')[0], stop: { label: stop, href: stopUrl } }),
+      note: [aiLine, again, ask].filter(Boolean).join(' '), sign, footer, preheader: answer.split('\n')[0], stop: { label: stop, href: stopUrl } }),
   };
 }
 // The page of that email's stop link: asks, stops at a press (a mail scanner opens links), and can start them again.

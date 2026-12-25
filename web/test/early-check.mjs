@@ -1114,6 +1114,7 @@ try {
     await abox.locator('[data-answer-save]').click();
     await p.waitForFunction(() => !document.querySelector('#reports tr.answer-box'));
     check('Errors: edited, it is the admin\'s', await byIt.locator('[data-answer-by]').count() === 0 && /please\?/.test(await byIt.textContent()) && site.mails.length === 2);
+    await fetch(`${BASE}/api/admin/report-answer`, { method: 'PUT', headers: support, body: JSON.stringify({ key: listed.reports.find((r) => r.note === 'The third to wait').key, text: 'It is fixed now.' }) });
     await b.close();
 
     // The player: the email's link opens Help on the answer; before a report is sent, the box says how an answer comes.
@@ -1124,6 +1125,14 @@ try {
       await q.goto(`${BASE}/?help=answers`);
       await q.waitForSelector('#help[open]', { timeout: 30000 });
       if (cookie_) check('the email\'s link opens Help on the answer, and leaves the address clean', /Thank you, <i>looking<\/i> into it\./.test(await q.textContent('#help-answers')) && !/help=/.test(q.url()), q.url());
+      if (cookie_) {
+        const rows = (await q.$$eval('#help-answers-list li', (l) => l.map((x) => [x.querySelector('.answer-text').textContent, x.querySelector('.answer-by')?.textContent ?? '', x.querySelector('.answer-ai')?.textContent ?? ''])));
+        const of = (s) => rows.find(([text]) => text.includes(s))?.slice(1).join('|');
+        check('Help: an answer with the support token says whose it is; the developer\'s own say nothing more', of('It is fixed now.') === 'Answer from CM 01/02 Web|This answer was written with an AI assistant.' && of('looking') === '|' && of('please?') === '|'
+          && !await q.isVisible('#help-answers-lead'), JSON.stringify(rows));
+        await q.locator('#help-answers').scrollIntoViewIfNeeded();
+        await shot(q, 'help-answer-by-support');
+      }
       await q.click('#help-report-open');
       const said = await q.textContent('#report-answer');
       check(`the report box, ${who}: how an answer comes`, want.test(said), said);

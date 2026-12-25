@@ -1144,7 +1144,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     });
     return done ? out : null;
   };
-  const mailClaim = (key) => changeAnswer(key, (a) => (now() - Date.parse(a.mailing ?? 0) < MAIL_CLAIM_MS ? null : (a.mailing = new Date(now()).toISOString(), { text: a.text })));
+  const mailClaim = (key) => changeAnswer(key, (a) => (now() - Date.parse(a.mailing ?? 0) < MAIL_CLAIM_MS ? null : (a.mailing = new Date(now()).toISOString(), { text: a.text, site: a.by === SUPPORT })));
   const mailDone = async (key, sent) => {
     const at = new Date(now()).toISOString();
     if (await changeAnswer(key, (a) => { delete a.mailing; if (sent) a.emailed = at; return true; }) === null && sent) log('stats: an answer went by email, but that was not written down');
@@ -1192,10 +1192,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (stop) all[`g:${sub}`] = new Date(now()).toISOString(); else delete all[`g:${sub}`];
     return true;
   });
-  // The answers of these ids (the page's own: its account, its browser), the newest first.
+  // The answers of these ids (the page's own: its account, its browser), the newest first. site: written with the support token, not
+  // by the developer.
   async function answersOf(ids) {
     const all = await answersFile.read(), out = [];
-    for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen } of all[id]) out.push({ key, text, at, seen });
+    for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen, by } of all[id]) out.push({ key, text, at, seen, ...(by === SUPPORT ? { site: true } : {}) });
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
   }
   // The reports these ids sent themselves (Help, Your reports), the newest first: when, the start of the player's own text (the

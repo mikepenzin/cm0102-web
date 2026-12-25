@@ -358,7 +358,8 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
     if (path === '/api/report/answers' && req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
       // mail: whether an answer can come by email too (to a signed-in player: unless stopped), for the words of the report box.
-      json(res, 200, { answers: await stats.answersOf(idsOf(url.searchParams.get('anon'))), mail: Boolean(answerMail?.on) && !(user && await answerMail.stopped(user.sub)) });
+      const answers = await stats.answersOf(idsOf(url.searchParams.get('anon')));
+      json(res, 200, { answers: answerMail?.supportAi ? answers.map((a) => (a.site ? { ...a, ai: true } : a)) : answers, mail: Boolean(answerMail?.on) && !(user && await answerMail.stopped(user.sub)) });
       return;
     }
     if (path === '/api/report/mine' && req.method === 'GET') {
@@ -1372,12 +1373,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setTimeout(purge, 120000).unref?.();
     setInterval(purge, 3600000).unref?.();
   }
-  // The developer's answers by email (answermail.mjs), at an admin's own press, or with CM_SUPPORT_ANSWERS=1 at the support token's
-  // request; from CM_ANSWER_FROM. The stop link is this site's; the link to Help
+  // The developer's answers by email (answermail.mjs), at an admin's own press, or with CM_SUPPORT_ANSWERS=email at the support token's
+  // request (1: it answers in Help only); from CM_ANSWER_FROM. The stop link is this site's; the link to Help
   // is where the player plays: a report of the preview, on the preview; any other, on the main site.
   const ownSite = (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, '');
   const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: mailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
-    from: process.env.CM_ANSWER_FROM || ANSWER_FROM, supportAnswers: process.env.CM_SUPPORT_ANSWERS === '1',
+    from: process.env.CM_ANSWER_FROM || ANSWER_FROM, supportAnswers: { 1: 'help', email: 'email' }[process.env.CM_SUPPORT_ANSWERS] ?? false, supportAi: process.env.CM_SUPPORT_AI === '1',
     playSite: (r) => (channel === 'preview' && r.channel !== 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
     langOf: async (sub) => { const b = await store?.getBuffer(`draw/entries/${sub}.json`); return (b && JSON.parse(b.toString()).lang) || 'en'; } }) : null;
   if (answerMail) {
@@ -1385,7 +1386,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setTimeout(tidy, 90000).unref?.();
     setInterval(tidy, 86400000).unref?.();
   }
-  console.log(answerMail?.on ? `answers by email: on (an admin sends each${answerMail.bySupport ? ', or the support token' : ''})` : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
+  console.log(answerMail?.on ? `answers by email: on (an admin sends each${process.env.CM_SUPPORT_ANSWERS === 'email' ? ', or the support token' : ''})` : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
+  if (answerMail?.bySupport) console.log(`answers with the support token: on, ${process.env.CM_SUPPORT_ANSWERS === 'email' && answerMail.on ? 'in Help and by email' : 'in Help only'}`);
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
