@@ -3,6 +3,7 @@
 
 Usage:
     python3 tests/seasons/bra_states_run.py <program> <game folder> [--only a,b] [--jobs n] [--keep folder]
+    python3 tests/seasons/bra_states_run.py <program> <game folder> --old <program of a build before F178> [--keep folder]
 
 Runs (Brazil selected, RECOMP_BRA_STATES_LOG=1):
     2001-on   the 3.9.68 data, 2001/02 with changing rules on, to 2002/03
@@ -16,6 +17,11 @@ state, no club is in two of the 15 state championships of one year (a region obj
 clubs with the state "RG"), the three region objects take their state, the championships of the next calendar
 year pick again (the season changed), and every championship ends the run in the edition of the Paraense (F178: in a
 2001 start the new ones stayed a year behind).
+
+--old (F178, running careers): the old build plays a 2001 career and saves it in the middle of the state tables (January
+2002) and in the off season (September 2002); the new build plays each on to 2004. The running season keeps its clubs, the
+eight championships go to the edition of the Paraense at the change of January 2003, their match days are after that
+day, and the history holds one champion a year.
 """
 import collections
 import concurrent.futures
@@ -126,6 +132,67 @@ def run_load(program, game, work):
     return fails
 
 
+STATES = "Maranhense Amazonense Piauiense Acriano Potiguar Paraibano Alagoano Sergipano".split()
+MOVES = re.compile(r"recomp: brazil states: Campeonato (\S+) goes from edition (\d+) to (\d+)")
+ROUNDS = re.compile(r"recomp: brazil states: Campeonato (\S+) (\d{4}): (\d+) clubs, \d+ league rounds \(template \d+\), days (-?\d+) to")
+HISTORY = re.compile(r"recomp: history log turn: Campeonato (\S+):(.*)")
+
+
+def play_save(program, game, save, work, days, env_more):
+    """Loads a save and plays it on with quick results; the log and the new save."""
+    sys.path.insert(0, os.path.join(HERE, "..", "fixtures"))
+    import fixtures
+    import smoke_run
+    user = os.path.join(work, "user")
+    os.makedirs(user)
+    shutil.copyfile(save, os.path.join(user, "states.sav"))
+    fixtures.write_settings(user, "classic", [])
+    table = os.path.join(os.path.dirname(os.path.abspath(program)), "seasons", "rules.tsv")
+    r, _ = fixtures.run(program, game, "classic", user,
+                        smoke_run.scaled_steps("classic", work, fixtures.LOAD_STEPS[:-1] + ["6000000 quit"]),
+                        {"RECOMP_SAVE_AFTER_DAYS": str(days), "RECOMP_RULES_TABLE": table, "RECOMP_SEASON_JUMP": "2009",
+                         "RECOMP_SCREEN_LOG": "1", **env_more}, 7200)
+    with open(os.path.join(work, "stderr.txt"), "w") as f:
+        f.write(r.stderr)
+    return r.returncode, r.stderr, os.path.join(user, smoke_run.SAVE_NAME)
+
+
+def judge_old(name, first, again, third):
+    fails = [f"{name}: message box {b}" for t in (first, again, third) for b in BOX.findall(t)]
+    had = {m[1].replace("Campeonato ", ""): int(m[3]) for m in PICK.finditer(first)}
+    moves = {m[0]: (int(m[1]), int(m[2])) for m in MOVES.findall(again)}
+    fails += [f"{name}: {s} goes from {moves.get(s)}, not from 2002 to 2003" for s in STATES if moves.get(s) != (2002, 2003)]
+    for state, year, clubs, day in ROUNDS.findall(again):
+        if state in STATES and int(year) < 2003 and int(clubs) != had.get(state):
+            fails.append(f"{name}: {state} {year}: {clubs} clubs in a running season of {had.get(state)}")
+        if state in STATES and int(year) >= 2003 and int(day) < 20:     # Brazil's change is on day 11
+            fails.append(f"{name}: {state} {year}: the first match day is day {day}")
+    rows = {s: [r.split()[0] for r in t.split(";") if r.strip()] for s, t in HISTORY.findall(third)}
+    fails += [f"{name}: {s}: champions of the years {rows.get(s)}, not of 2002 and 2003" for s in STATES
+              if rows.get(s) != ["2002", "2003"]]
+    print(f"  {name}: {len(moves)} championships put right, {sum(len(rows.get(s, [])) for s in STATES)} champions")
+    return fails
+
+
+def run_old(old, program, game, keep):
+    fails = []
+    env = {"RECOMP_BRA_STATES_LOG": "1", "RECOMP_HISTORY_LOG": ";".join("Campeonato " + s for s in STATES)}
+    for name, days, more in (("old-table", 200, 720), ("old-off", 440, 480)):
+        import smoke_run
+        work = os.path.join(keep, name) if keep else tempfile.mkdtemp(prefix=f"cm0102-bra-states-{name}-")
+        rrc.run(old, game, 2003, None, None, ["England", "Brazil"], [], work, 7200, options_more={"changing_rules": "on"},
+                env_more={**env, "RECOMP_SAVE_AFTER_DAYS": str(days)})
+        logs = [open(os.path.join(work, "stderr.txt"), encoding="latin-1").read()]
+        save = os.path.join(work, "user", smoke_run.SAVE_NAME)
+        for part, d in (("again", more), ("third", 2)):
+            if not os.path.exists(save):
+                break
+            code, log, save = play_save(program, game, save, os.path.join(work, part), d, env)
+            logs.append(log)
+        fails += judge_old(name, *logs) if len(logs) == 3 else [f"{name}: a part made no save ({work})"]
+    return fails
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__)
@@ -136,6 +203,8 @@ def main(argv):
     jobs = int(rrc.arg(argv, "--jobs", 1))
     keep = os.path.abspath(rrc.arg(argv, "--keep")) if "--keep" in argv else None
     failed = []
+    if "--old" in argv:
+        failed, names = run_old(os.path.abspath(rrc.arg(argv, "--old")), program, game, keep), []
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         for f in [pool.submit(run_one, program, game, n, keep) for n in names]:
             failed += f.result()

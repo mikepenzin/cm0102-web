@@ -35,6 +35,7 @@
 #include "season_bra_champ.h"
 #include "season_change.h"
 #include "season_comps.h"
+#include "season_league.h"
 #include "season_rules.h"
 
 #include <stdio.h>
@@ -46,6 +47,7 @@
 #define NATIONAL_TEAMS 0xae2350u    /* the national teams at the end of the club table: 2 x this count */
 #define CLUB_SIZE 0x245u
 #define CLUB_NATION 0x53u
+#define CLUB_DIVISION 0x57u
 #define CLUB_STATE_RECORD 0x60u     /* the state championship record, compared at 0x435e24..0x435e34 */
 #define CLUB_STADIUM 0x69u
 #define CLUB_REPUTATION 0x80u       /* s16 */
@@ -330,15 +332,17 @@ int season_bra_states_clubs(uint32_t obj, uint32_t *out, int max)
 /* ---- The count (Q601) ---- */
 
 /* The club count of the object's row: the start season at a new game and with changing rules off (Q232), else the
- * row of the edition +0x40. The state objects hold the game year there (2001 in a 2001/02 game, whose state
- * championships play in the first months of 2002: the row 2001/02, real season 2002). The nearest earlier known
+ * edition +0x40. The edition is the real season of its year (season_bra_champ.c), and that is the row of the year before:
+ * edition 2003 plays row 2002/03 (season_league_edition_row; edition 2001 plays row 2001/02 too, as in the leagues).
+ * Until F178 this took the row of the edition's own year, the count of the next real season. The nearest earlier known
  * count (Q248), with no end year (the after-table rule). 0 when none is known. */
 static int row_count(uint32_t obj)
 {
     const char *file = season_change_file(obj);
-    int s = (int16_t)rd16(g_mem, obj + COMP_YEAR);
-    if (!season_changing_rules() || season_change_is_creating()) s = season_start_year();
-    for (int k = season_rules_last_season(s, file); k; k = season_rules_last_season(k - 1, file)) {
+    int year = (int16_t)rd16(g_mem, obj + COMP_YEAR);
+    if (!season_changing_rules() || season_change_is_creating()) year = season_start_year();
+    const SeasonRule *row = season_league_edition_row(file, year);
+    for (int k = row ? row->season : 0; k; k = season_rules_last_season(k - 1, file)) {
         const SeasonRule *r = season_rules_find(k, file, 0);
         if (r->clubs > 0) return r->clubs;
     }
@@ -456,6 +460,13 @@ static int pick(uint32_t obj, const StateClass *k)
                 (int16_t)rd16(g_mem, obj + COMP_YEAR), n, st->code, want, have);
         for (int i = 0; i < n; i++) fprintf(stderr, " %.40s;", (const char *)g_mem + clubs[i] + NAME_AT);
         fputc('\n', stderr);
+        for (int i = n; i < have; i++) {        /* the clubs of the state that do not play this edition */
+            uint32_t rec = rd32(g_mem, clubs[i] + CLUB_STATE_RECORD), div = rd32(g_mem, clubs[i] + CLUB_DIVISION);
+            const char *in = readable(rec) ? season_change_data_name(rec) : NULL;
+            fprintf(stderr, "recomp: brazil states: left out of %s %d: %.40s (state record %s, division %.50s)\n",
+                    st->record, (int16_t)rd16(g_mem, obj + COMP_YEAR), (const char *)g_mem + clubs[i] + NAME_AT,
+                    in ? in : "none", readable(div) ? (const char *)g_mem + div + NAME_AT : "none");
+        }
     } else {
         fprintf(stderr, "recomp: brazil states: %s %d: %d clubs of %s\n", st->record,
                 (int16_t)rd16(g_mem, obj + COMP_YEAR), n, st->code);
@@ -520,14 +531,42 @@ static void unserial(int base, int n, int *doy, int *offset)
     *offset = y - base;
 }
 
+/* The new championship whose start_new_season runs, and the season that begins. */
+static struct { uint32_t obj; int season; } starting;
+
+void season_bra_states_starts(uint32_t obj, int season)
+{
+    const State *st = season ? state_of(obj) : NULL;
+    starting.obj = st && st - STATES >= 3 ? obj : 0;
+    starting.season = season;
+}
+
+/* A career of an older build from 2001 holds the new championships a year behind (F178). The year is put right when their
+ * next season begins, here: start_new_season 0x435e80 has filed the old season under its own year (Comp_Stats 0x4a1c50
+ * reads +0x40 at 0x4a1c9e) and stepped the year (0x435ee0), and set_up_rules 0x439430 asks for the round table (0x4394bc)
+ * before the clubs are picked and a match is made. So the year in between is in no table and no history. */
+static void put_year_right(uint32_t obj)
+{
+    int year = (int16_t)rd16(g_mem, obj + COMP_YEAR);
+    if (!starting.obj || obj != starting.obj) return;
+    starting.obj = 0;
+    if (year >= starting.season) return;
+    wr16(g_mem, obj + COMP_YEAR, (uint16_t)starting.season);
+    fprintf(stderr, "recomp: brazil states: %s goes from edition %d to %d\n", state_of(obj)->record, year, starting.season);
+}
+
 static void schedule(const StateClass *k, void (*original)(void))
 {
     uint32_t obj = cpu.ecx, rounds_at = rt_arg(1);
     int stage = (int8_t)(rt_arg(0) & 0xffu);
+    if (stage == -1) put_year_right(obj);
     const State *st = stage == -1 ? state_of(obj) : NULL;
     uint32_t clubs[MAX_PICK];
     int have = 0, want = 0, n = st ? plan(obj, k, clubs, &have, &want) : 0;
     if (rt_unwinding) return;
+    /* A season that is played has its table (free_table 0x687970 clears +0xb1 before the next): its count, whatever the
+     * row says (F178: a save of an older build took the count of another row). */
+    if (n > 0 && readable(rd32(g_mem, obj + COMP_TABLE))) n = (int16_t)rd16(g_mem, obj + COMP_CLUBS);
     if (st) keep_plan(obj, n);
     /* The new objects play on the North template's days. The day fixtures screen (build_day_fixtures_screen
      * 0x717db0) lays out at most 30 rows (Area::layout 0x403350, box "Area..cpp 507" at 0x4033b8): 13 state
@@ -568,8 +607,8 @@ static void schedule(const StateClass *k, void (*original)(void))
     wr16(g_mem, rounds_at, (uint16_t)r);
     cpu.eax = nt;
     if (logging())
-        fprintf(stderr, "recomp: brazil states: %.50s %d: %d clubs, %d league rounds (template %d)\n",
-                (const char *)g_mem + rd32(g_mem, obj + COMP_RECORD) + NAME_AT, base, n, r, r0);
+        fprintf(stderr, "recomp: brazil states: %.50s %d: %d clubs, %d league rounds (template %d), days %d to %d\n",
+                (const char *)g_mem + rd32(g_mem, obj + COMP_RECORD) + NAME_AT, base, n, r, r0, first, last);
 }
 
 void o_00435640(void);
