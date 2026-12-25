@@ -89,6 +89,23 @@ Moved to a session of its own (the orchestrator, 24 December 2026). What is know
 - **Tests.** Extend `test_season_lng_fit.c` (the files) and `test_season_nation_names.c` (the lengths); then
   `start_language_run.py --db <set>` in the ten languages, and an English career, whose save must stay the same but for the `.lng` files.
 
+### Fix agent answer (2026-12-25)
+
+Taken on `claude/nation-names-c465` (F174). The 19 nations have a name, a short name, a nationality word and an article in the nine
+languages: `set_names` in `season_intl_rules.c`, with the sources above it. The EU style guide's tables came from its PDFs.
+`nations_set_names` (`season_intl.c`) writes them where the renames of F159 are written: a new game, a season change, and a change
+of the language once F171 is in main. Not in `fitted_file`, as noted above: that would change the nine other files inside an English save.
+The national sides take the names too, by `sides_rename`.
+
+One look-up needed a change. A load tells the dead Yugoslavia of a set from the live nation by a record named "Serbia" in memory, and
+that is "Serbien" now, so the dead record would have been the key nation. `held_beside` looks at the English name too.
+
+- No article byte is known for a plural ("les Comores"). The Comoros and the Northern Marianas take the byte of the Seychelles from memory.
+- A set with a start in 2001/02 and changing rules off keeps the English names, as the renames do there (`season_intl_on`).
+- Spanish and Portuguese have one name for Saint-Martin and Sint Maarten in the guide; the Dutch part keeps "Sint Maarten".
+- Test: `season_nation_names` (every nation in every language, lengths, no two the same, a German and a French game, the key nation,
+  the sides, English unchanged). With a folder of `.lng` files it compares the names with the game's own too.
+
 ## C466 (low, waits behind C463): Serbia would be missing from the Nations League
 
 `season_nl_table.c` says "Serbia" alone, where the other renamed nations have both names. On the 3.9.68 data the row is "Yugoslavia" in `eng.lng` and "Serbien" in memory, so `season_nl.c` nation_by_name finds neither in French, German, Danish, Dutch, Portuguese and Swedish. Today nobody sees it, because the Nations League itself is not made (C463). Read, not run.
