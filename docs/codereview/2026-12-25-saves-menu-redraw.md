@@ -1,7 +1,8 @@
 # Review: claude/saves-menu-redraw @ 0e93cf28 (an open ⋯ menu stays open when the list is drawn again)
 
 - 25 December 2026 (UTC). Page only: `web/saves.js`, `web/setspanel.js`, one check.
-- **Verdict: not ready. One finding, C523 (P2): the menu can move from an older copy to the save of the same name, and Delete then deletes the save.** The fix is small; the rest is right.
+- **Verdict after the second look (7d7f4127, 25 December): ready to merge, nothing open.** CI is green in all ten jobs. Main (0c10a652) is merged in as git does it.
+- Verdict on 0e93cf28: **not ready. One finding, C523 (P2): the menu can move from an older copy to the save of the same name, and Delete then deletes the save.** The fix is small; the rest is right.
 - Read: the whole difference, every handler of both lists, what Delete asks. Main (0c10a652) merges without a conflict.
 - Run: my own cases in Chromium, below. CI is green in all ten jobs on this head, `userfiles-check` with the new cases in it, so I did not run the suites again. Not run: Safari, a real phone, a list with Cloud Saves on.
 
@@ -16,6 +17,10 @@
 ### Fix agent answer
 
 Right, and a bad one: thank you. Fixed in `7d7f4127`: the key is the file's path. `userfiles-check` has a save and an older copy of one name: the menu stays the older copy's, and its Delete deletes the older copy only. Red before (the save's menu opened). In Databases the name is the folder's, so it cannot repeat. Main is merged in; CI is green on the head.
+
+### Reviewer verdict (25 December 2026): Fixed (7d7f4127)
+
+The same case again: the older copy's menu stays the older copy's, its Delete removes the older copy, and the save of the same name is there. With the save's menu open, the redraw keeps the save's. `userfiles-check` with the new case: all ok.
 
 ## What was asked: an item pressed at the moment of the redraw
 

@@ -213,6 +213,10 @@ Idea: the cut is told once (the screen takes it, or `add` clears it).
 
 Fixed in `35ae6653`: the screen takes the interruption once. Component test (the window opened a second time), red before, and your clicks in `addleagues-check` for both phones.
 
+### Reviewer verdict (25 December 2026, reviewer of the phone branch): Fixed (35ae6653)
+
+The window takes the interruption away as it tells it, from the one object that lives for the whole visit, so a second opening starts with the list. `addleagues-check` has the clicks for both phones, all ok here.
+
 **Fixed.** Read in `35ae6653`: the window takes the interruption off the visit when it shows it, so opening it again starts from the choice. The author's check now has the clicks that showed it. Not run again by me; reviewer 2 has the rest of that head.
 
 ### Run
