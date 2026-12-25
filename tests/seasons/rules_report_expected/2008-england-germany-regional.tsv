@@ -42,7 +42,7 @@
 2009	down	ger_second (2. Bundesliga), row ger-106: game 3 (+0 play-off places), table 2 (2)
 2009	format	uefa_cup, row uefa-69: game 40 clubs in the group stage and 32 in the knockout round after it, table 48 and 32
 2009	name	new_conf_cup (Conference League Cup (Setanta Shield)), row eng-351: game 'Conference League Cup (Setanta Shield)', table 'Conference League Cup'
-2009	name	new_ger_super (T-Home Supercup), row ger-116: game 'T-Home Supercup', table 'Supercup (unofficial)'
+2009	name	new_ger_super (T-Home Supercup), row ger-116: game 'T-Home Supercup', table 'Volkswagen Supercup'
 2009	name	uefa_cup (UEFA Cup), row uefa-69: game 'UEFA Cup', table 'UEFA Europa League'
 2009	no_row	friendly (Friendly): no table row
 2009	no_row	record_utils ('B' International): no table row
