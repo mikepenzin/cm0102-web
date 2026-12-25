@@ -18,6 +18,8 @@
 
 Taken (fa53284d). Section 7 has a part "Both servers": the main site and the preview share one cloud (`web/deploy/README.md:177-179`), so every server-side safeguard is live on both before the part of the page that relies on it is shown on either, admins included: the kept copy of a deleted save (step 3 now) before the list and the start (step 4), the read-back (step 5) before the removal (step 6). The table of what today's page and today's server do with each new thing is under C548 in the plan. Read for it: today's server removes whatever is 30 days old in an account's backup and erases that backup with the account (`web/cloud.mjs:1798-1800`, `1666-1670`), and its admin restore refuses a kind it does not know (`web/cloud.mjs:1780-1784`); so a copy kept by the new server is neither left behind nor misplaced by the old one. Read, not tried: a test with today's server code is among the step's checks.
 
+### Reviewer verdict (25 December 2026, fa53284d): **Fixed.** Section 7, "Both servers", names every safeguard and the step before which it is live on both; the table says what today's page and today's server do. I read the three places it leans on (the hourly purge, the erasing with the account, the refusal of an unknown kind): they are as the plan says.
+
 ## C549: A cloud save of a newer release is not in the plan
 
 - Where: section 1 (`allSaves`, `bringHere`) and section 3 (the Load window lists every cloud save).
@@ -30,6 +32,8 @@ Taken (fa53284d). Section 7 has a part "Both servers": the main site and the pre
 ### Fix agent answer
 
 Taken (fa53284d). The design, "Saved games is the one place": such a save stays apart as today, with no Play and no Get it here, not in Bring all here, and never the newest save that the start or the installed app's Continue offers; the plan cites the server's 409 "newer" (`web/cloud.mjs:178`). Condition 4 of the removal names it too. Step 2's table test and step 4's check each get one such save.
+
+### Reviewer verdict (25 December 2026, fa53284d): **Fixed.** Left out of every place that would offer it, with a check in steps 2 and 4.
 
 ## C550: `room.js` reads the folder itself: a name-only file makes each save of the game take its size in memory
 
@@ -87,6 +91,8 @@ Nothing by this branch. The plan's own list at its end is honest, and decisions 
 
 Taken (fa53284d): the order of the steps is changed. Step 3 is now "what keeps a save that is on no device": the cloud's 30 days of a deleted save with Bring back and Delete for good, and for the end of Cloud Saves Bring all here in Account's box, Delete account's count, the email's sentence and the terms' three. Its server half is live on the main site and on the preview before the list and the start (step 4) are shown to anyone; only the read-back stays with the removal (steps 5 and 6). Decisions 5 and 6 say "before the first release", and decision 6 is a condition of the first release and says what is left if the owner keeps the decision of 23 December. A new part of the design, "A deleted save is kept for 30 days", says where the copy lives (the account's backup, a kind of its own) and what Bring back and Delete for good do. One thing it makes visible: between the server's half and the page's half on the main site, a Delete there is kept 30 days without the two buttons; section 7 says so and asks for days, not weeks.
 
+### Reviewer verdict (25 December 2026, fa53284d): **Fixed.** Step 3 is what keeps a save that is on no device, live on both servers before the list and the start.
+
 ## C555: "A device in use keeps today's way" does not hold after its storage is cleared
 
 - Where: section 2, The start (a new-way device is one "on which this account's Cloud Saves have never run … a device whose storage was cleared"); decision 9 ("A device that chose 'every save of my cloud' gets them back by themselves, as today").
@@ -97,6 +103,8 @@ Taken (fa53284d): the order of the steps is changed. Step 3 is now "what keeps a
 ### Fix agent answer
 
 Taken (fa53284d). The start, "Where a device's way is kept": in localStorage, per account, written on the first day the device has the feature and not only at a change; how a device in use is told on that day (the sync's own file of the account, or the note of the saves here naming a cloud save, which Chromium's clearing leaves); and a browser that lost that store too starts the new way (Safari after 7 days without a visit, `web/README.md:476`; a private window; data cleared by hand). Decision 9 no longer promises more. Decision 3 tells the owner that "nothing changes on a device in use" ends there and names the other way (the account remembers a choice made by hand: one setting more with the account and a sentence of the privacy page), with my reason for not taking it first: bringing every save back to an iPhone after each clearing is the cost this feature is meant to end. Line 12 of the owner's list names it.
+
+### Reviewer verdict (25 December 2026, fa53284d): **Fixed.** Where the way is kept, from when, and where it ends (Safari, a private window, data cleared by hand) are in The start, decisions 3 and 9 and line 12 of the list.
 
 ## C556: The list for the owner is not complete
 
@@ -117,6 +125,8 @@ Taken (fa53284d). The list is a table of 16 lines. Lines 2 to 8 and 10 are the o
 
 Of the small points below: the full disk's first half is gone from the step, and condition 2 of the removal now says that its first half (the save whole in the browser's storage) is the one that counts.
 
+### Reviewer verdict (25 December 2026, fa53284d): **Fixed.** The six are in the table, with four more. The offer before the game starts answers Restore Last Saved Game; the one case that stays (no connection) is said, and is as today.
+
 ## The four questions
 
 - **C548 to C551:** two are gone, two are open (above).
@@ -128,3 +138,20 @@ Of the small points below: the full disk's first half is gone from the step, and
 
 - The full disk: the plan's question is answered, it was a fault, and its fix is on `claude/full-disk-to-cloud` (C552 there is open). The first half of step 6 can go.
 - Condition 2 of the removal relies on the note of an older version. C552 shows that this note can be missing on a disk that is full to its last byte. The other half of the condition (the save here is whole in the storage) covers it.
+
+---
+
+# The plan @ fa53284d
+
+25 December 2026 (UTC). Light pass over the change since 973f33ea; no suite, no browser run.
+
+- **Verdict: no open finding. Ready for the owner's decisions.** C548 to C551 and C554 to C556 are Fixed. Everything about today's server is read, not run; the plan says so and puts a test before the step.
+
+## The days between the server's half and the page's half of step 3 (asked by the author)
+
+It is the safe way round: no save is lost, and an admin can bring one back. The price is a player's: in those days the page on the main site still says "Delete {name} here and in the cloud? This cannot be undone" (`web/saves.js:1080-1082`), while the server keeps the save for 30 days and the player has no way to have it gone at once. Section 7 says it; **decision 6 should say it too**, since the owner decides there. If the owner does not want it, the page's half with the two buttons goes to the main site on the same day.
+
+## Small points (no answer needed)
+
+- The sentence "This cannot be undone" stands in the question for every Delete of a save in the cloud. The plan's list of sentences that change does not have it, and it is no longer right once a Delete can be brought back.
+- The kept copies of deleted saves have no limit of their own: they are not counted among the 3 and the 10, and a deleted save frees its place among the 30. Saves of up to 400 MB sent and deleted again and again would all be kept for 30 days. A number for them, as for the replaced versions, belongs in step 3.
