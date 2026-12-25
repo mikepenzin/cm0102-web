@@ -229,6 +229,24 @@ test('the preview hides nothing, changes nothing, and writes nothing', async () 
   assert.deepEqual((await make(store, '2026-12-25', { starts: false }).page({})).hidden, []);
 });
 
+test('the preview\'s admin page lists the features as the main site has them, while its players have them all', async () => {
+  const strip = (l) => l.map(({ away, ...f }) => f), states = (l) => Object.fromEntries(l.map((f) => [f.key, f.state]));
+  // The main site has not run a build with releases yet (no record): what it will say at its first run, and the new ones are not on it.
+  const store = memStore({ 'early/features.json': DAYS }), preview = () => make(store, '2026-12-25', { starts: false }), first = await preview().plan();
+  assert.deepEqual(first.filter((f) => f.away).map((f) => f.key), LIST.map((f) => f.key).filter((k) => !OUT.includes(k)));
+  assert.deepEqual(store.puts, []);
+  const main = make(store), there = await main.plan();
+  assert.deepEqual(strip(first), there, 'as the main site then has them');
+  assert.ok(there.every((f) => !('away' in f)), 'the main site says nothing of it');
+  assert.deepEqual(states(there), { old: 'legends', gone: 'open', diary: 'hidden', book: 'hidden', gift: 'open', party: 'hidden', club: 'legends', den: 'hidden' });
+  // Released, on a day, taken back: the same there, and none is away.
+  await save(main, [{ key: 'diary', legends: '2026-12-25', everyone: null }, { key: 'book', legends: '2026-12-30', everyone: null }, { key: 'gone', legends: null, everyone: null }]);
+  assert.deepEqual(await preview().plan(), await main.plan());
+  // And a player of the preview has every one, as before.
+  assert.deepEqual((await preview().page({})).hidden, []);
+  assert.equal(await preview().allows('book', { level: 'legend' }), true);
+});
+
 test('the server of before (dfa70246) reads the file as it did, and what it writes there counts', async () => {
   const store = memStore({ 'early/features.json': DAYS }), e = make(store);
   await save(e, [{ key: 'diary', legends: '2026-12-25', everyone: null }, { key: 'old', legends: '2026-12-16', everyone: '2027-01-05' }]);

@@ -1,13 +1,14 @@
 // The admin page's Early access tab in a browser (admin-early.js, early.mjs; web/README.md, "Levels and early access"), against
 // the real server and store of the stand-in site, on a laptop and on two phone sizes: what is not released, one feature
 // released now, one on a day, days that are refused, a wave of several, half a feature, one taken back, two admins at once, and
-// what a player's /api/me says after each. The preview's page only shows the days.
+// what a player's /api/me says after each. The preview's page
+// shows the main site's days, in the same groups, and changes none.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [folder for pictures]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { addDays, dayText } from '../admin-early.js';
-import { todayUTC } from '../early.mjs';
+import { createEarly, todayUTC } from '../early.mjs';
 import { FEATURES, RELEASED_BEFORE } from '../features.js';
 import { startDemoSite } from './demo-site.mjs';
 
@@ -124,13 +125,36 @@ async function run(label, viewport, phone) {
     say('it still fits the width', await fits());
     await shot('end', true);
 
-    // The preview: the days show, nothing changes them, and the page names the site that does.
-    await a.route('**/api/admin/early', async (r) => { const res = await r.fetch(), j = await res.json(); await r.fulfill({ json: { ...j, readOnly: true, main: 'https://cm0102.app/admin#early' } }); });
-    await a.reload();
-    await a.waitForSelector('#early-readonly');
-    say('the preview: its page changes no day and leads to the main site\'s', /the days are changed on the main site/.test(await words(a.locator('#early-readonly'))) && await a.locator('#early-readonly a[href="https://cm0102.app/admin#early"]').count() === 1
-      && await a.locator('[data-early-row^="f:"] button, [data-early-row^="f:"] input').count() === 0);
-    await shot('preview');
+    // The main site's own page says nothing of a preview.
+    say('the main site: no word of the preview or of another site', !/main site|on the preview|this preview/i.test(await words(a.locator('#view-early'))) && await a.locator('#early-readonly').count() === 0);
+
+    // The preview: a server of its own on the same store. Its list is the main site's, group for group, and nothing changes a day there.
+    const groups = () => a.evaluate(() => Object.fromEntries(['hidden', 'legends', 'open'].map((g) => [g, [...document.querySelectorAll(`[data-group="${g}"] [data-early-row^="f:"]`)].map((r) => r.dataset.earlyRow)])));
+    const odd = () => a.locator('[data-early-row^="f:"]').evaluateAll((l) => l.filter((r) => { const x = r.textContent, no = /Not released/.test(x.replace(/not on the main site yet/g, '')); return no !== (r.dataset.state === 'hidden' && !/from \w/.test(x)) || (no && /no day for everyone/.test(x)); }).map((r) => r.dataset.earlyRow));
+    const asPreview = async (s3) => {
+      const early = createEarly({ s3, features: FEATURES, starts: false });
+      await a.unroute('**/api/admin/early');
+      await a.route('**/api/admin/early', async (r) => r.fulfill({ json: { features: await early.plan(), today: T, readOnly: true, main: 'https://cm0102.app/admin#early' } }));
+      await a.reload();
+      await a.waitForSelector('#early-readonly');
+      await a.locator('[data-fold="open"]').evaluate((d) => { d.open = true; });
+    };
+    const there = await groups(), top = a.locator('#early-readonly');
+    await asPreview(site.s3);
+    say('the preview: the same groups as the main site\'s page', JSON.stringify(await groups()) === JSON.stringify(there), await groups());
+    say('the preview: a row says Not released in that group only, with no word of a day for everyone', !(await odd()).length, await odd());
+    say('the preview: the box says whose days these are, that players here have every feature, and where to change them', /about the main site, not about this preview/.test(await words(top)) && /has every feature already/.test(await words(top))
+      && !/does not have the new version/.test(await words(top)) && await top.locator('a[href="https://cm0102.app/admin#early"]').count() === 1, await words(top));
+    say('the preview: nothing to change a day with', await a.locator('[data-early-row^="f:"] button, [data-early-row^="f:"] input').count() === 0);
+    await shot('preview', true);
+    // Before the main site has a version with releases: no record in the store, only the older file.
+    await asPreview({ getWithEtag: async (k) => (k === 'early/release.json' ? null : { body: Buffer.from(JSON.stringify({ shortlist: addDays(T, 5), 'game-colours': addDays(T, -5) })), etag: 'x' }), put: async () => { throw new Error('the preview wrote'); } });
+    const before = await groups();
+    say('the preview, before the main site has the new version: every new feature is not released, each marked as not there yet', before.hidden.length === NEW.length && await a.locator('[data-early-row^="f:"]', { hasText: 'not on the main site yet' }).count() === NEW.length, before.hidden.length);
+    say('and what the site has is where it is there', before.legends.includes('f:shortlist') && before.open.includes('f:game-colours') && !(await odd()).length, await odd());
+    say('and the box says so', new RegExp(`does not have the new version yet. The ${NEW.length} features`).test(await words(top)), await words(top));
+    say('the preview: it fits the width', await fits());
+    await shot('preview-before', true);
     say('no error on the page', !errors.length, errors.join(' | '));
   } catch (e) { say('ran to its end', false, e.message.split('\n').slice(0, 5).join(' | ')); await shot('stopped'); } finally { await ctx.close(); await site.close(); }
 }

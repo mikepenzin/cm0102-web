@@ -168,16 +168,18 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
   const field = (name, label, value, min) => `<label class="day">${label}<input type="date" data-day="${name}" value="${esc(value ?? '')}"${min ? ` min="${esc(min)}"` : ''}></label>`;
   function row(f) {
     const t = now(f), ro = data.readOnly, planned = f.state === 'hidden' && f.legends;
-    const status = f.only === 'everyone' ? (f.state === 'hidden' ? '' : `Everyone since ${esc(dayText(f.legends ?? today()))}. `) : '';
+    const status = f.only === 'everyone' ? (f.state === 'hidden' || ro ? '' : `Everyone since ${esc(dayText(f.legends ?? today()))}. `) : '';
     const only = f.only === 'everyone' ? 'One day, for every player at once.' : f.only === 'legends' ? 'Club Legends for good: it never opens to everyone.' : '';
     const needs = (f.needs ?? []).map((k) => feature(k)?.name).filter(Boolean);
     const days = f.only ? field('legends', f.only === 'everyone' ? 'Everyone' : 'Club Legends', t.legends, f.state === 'hidden' ? today() : '')
       : `${field('legends', 'Club Legends', t.legends, f.state === 'hidden' ? today() : '')}${field('everyone', 'Everyone', t.everyone, t.legends ?? today())}`;
-    const text = ro ? [f.legends ? `Club Legends ${dayText(f.legends)}` : 'Not released', f.only ? '' : f.everyone ? `everyone ${dayText(f.everyone)}` : f.legends ? 'no day for everyone' : ''].filter(Boolean).join(' · ') : '';
+    // The preview, before the main site has the new version: when a feature of one day came out is in no file yet.
+    const undated = ro && f.only && f.state !== 'hidden' && data.features.some((x) => x.away), who = f.only === 'everyone' ? 'Everyone' : 'Club Legends';
+    const text = undated ? `${who} already` : ro ? [f.legends ? `${who} ${dayText(f.legends)}` : 'Not released', f.only ? '' : f.everyone ? `everyone ${dayText(f.everyone)}` : f.legends ? 'no day for everyone' : ''].filter(Boolean).join(' · ') : '';
     const dirty = typed.has(f.key);
     return `<div class="ef${picked.has(f.key) ? ' picked' : ''}" data-early-row="f:${esc(f.key)}" data-state="${f.state}">
       ${ro ? '<span></span>' : `<label class="pick"><input type="checkbox" data-pick aria-label="Select ${esc(f.name)}"${picked.has(f.key) ? ' checked' : ''}></label>`}
-      <div class="what"><b>${esc(f.name)}</b>${planned ? ` <span class="tag warn">from ${esc(dayText(f.legends))}</span>` : ''}${f.state === 'legends' && !f.only && !f.everyone ? ' <span class="tag warn">no day for everyone</span>' : ''}
+      <div class="what"><b>${esc(f.name)}</b>${planned ? ` <span class="tag warn">from ${esc(dayText(f.legends))}</span>` : ''}${f.state === 'legends' && !f.only && !f.everyone ? ' <span class="tag warn">no day for everyone</span>' : ''}${f.away ? ' <span class="tag">not on the main site yet</span>' : ''}
         ${f.line ? `<div class="small muted">${esc(f.line)}</div>` : ''}
         ${f.older ? `<div class="small warn">The older version of the site, while it was back, gave everyone the day ${esc(dayText(f.older))}. It is not taken over: ${f.state === 'hidden' ? 'this feature is not released' : 'everyone has this feature'}.</div>` : ''}
         ${status || only || needs.length ? `<div class="small muted">${status}${only}${needs.length ? ` Needs: ${esc(needs.join(', '))}.` : ''}</div>` : ''}</div>
@@ -199,6 +201,7 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
     for (const k of [...picked]) if (!feature(k)) picked.delete(k);
     count.textContent = of('hidden').length || '';
     count.title = 'Features not released';
+    const ro = data.readOnly, away = all.filter((f) => f.away).length;
     const plan = schedule(all, today()), t = `<b class="small">`;
     const planHtml = plan.days.map((d) => `<li><b>${esc(dayText(d.day))}</b>${d.legends.length ? `<div>${t}Club Legends get:</b> ${esc(names(d.legends))}</div>` : ''}${d.everyone.length ? `<div>${t}Everyone gets:</b> ${esc(names(d.everyone))}</div>` : ''}</li>`).join('');
     // The one group a wave is made from has a box for all of it.
@@ -210,17 +213,18 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
     };
     const dbs = databases.filter((e) => e.early), early = dbs.filter((e) => e.early > today()), opened = dbs.filter((e) => e.early <= today());
     const focus = doc.activeElement && el.contains(doc.activeElement) ? focusOf(doc.activeElement) : null;
-    el.innerHTML = `${data.readOnly ? `<div class="panel" id="early-readonly"><p style="margin:0"><b>This is the preview: the days are changed on the main site.</b> Everything shows here, whatever is released there.
-        <a href="${esc(data.main ?? '')}">Open the main site's admin page</a></p></div>` : ''}
+    el.innerHTML = `${data.readOnly ? `<div class="panel" id="early-readonly"><p style="margin:0 0 6px"><b>This list is about the main site, not about this preview.</b> Whoever plays on the preview has every feature already, whatever stands here.</p>
+        <p style="margin:0">${away ? `The main site does not have the new version yet. The ${away} features marked "not on the main site yet" come with it. Once it is there, change the days on` : 'The days are changed on'}
+        <a href="${esc(data.main ?? '')}">the main site's admin page</a>, not here.</p></div>` : ''}
       <p id="early-said" class="${said.bad ? 'bad' : 'good'}" role="status">${esc(said.text)}</p>
-      <div class="panel" id="early-plan"><h2>What comes when</h2>
+      <div class="panel" id="early-plan"><h2>What comes when${ro ? ' on the main site' : ''}</h2>
         <p style="margin:0 0 8px">${of('hidden').length} not released, ${of('legends').length} with Club Legends, ${of('open').length} open to everyone.</p>
         ${planHtml ? `<ul class="plan">${planHtml}</ul>` : '<p class="muted" style="margin:0">Nothing has a day ahead.</p>'}
         ${plan.noDay.length ? `<p style="margin:8px 0 0"><b class="small">No day for everyone yet:</b> ${esc(names(plan.noDay))}</p>` : ''}
-        <p class="small muted" style="margin:8px 0 0">A day opens at 00:00 UTC. Players see a change within about a minute.${data.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p></div>
-      ${group('hidden', 'Not released', of('hidden'), 'Admins only: no player sees anything of these. A new feature starts here and waits for you.', 'Everything is released.')}
-      ${group('legends', 'Club Legends now', of('legends'), 'Club Legends have these. Everyone else sees them locked, with the day they open.', 'Nothing is with Club Legends alone.')}
-      ${group('open', 'Open to everyone', of('open'), 'Every player has these.', 'Nothing yet.', true)}
+        <p class="small muted" style="margin:8px 0 0">A day opens at 00:00 UTC.${ro ? '' : ' Players see a change within about a minute.'}${data.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p></div>
+      ${group('hidden', 'Not released', of('hidden'), ro ? 'On the main site only admins see these, until you release them there.' : 'Admins only: no player sees anything of these. A new feature starts here and waits for you.', 'Everything is released.')}
+      ${group('legends', 'Club Legends now', of('legends'), `${ro ? 'On the main site ' : ''}Club Legends have these. Everyone else sees them locked, with the day they open.`, 'Nothing is with Club Legends alone.')}
+      ${group('open', 'Open to everyone', of('open'), ro ? 'On the main site every player has these.' : 'Every player has these.', 'Nothing yet.', true)}
       ${dbs.length ? `<div class="panel" data-group="databases"><h2>Library databases <span class="count">${early.length}</span></h2><p class="small muted" style="margin:0 0 6px">A database has one day, also in the library form: Club Legends only until.</p>
         ${early.map((e) => dbRow(e, false)).join('')}${opened.map((e) => dbRow(e, true)).join('')}</div>` : ''}
       <div id="early-wave" role="group" aria-label="The features selected"${picked.size && !data.readOnly ? '' : ' hidden'}></div>`;

@@ -1260,6 +1260,9 @@ main site a feature is in one of three states:
   The first run of the main site writes it once: a key with a day in the store, or of `RELEASED_BEFORE`
   (`features.js`: the 41 the live site had), is released, its day for everyone as it stands; every other key is not.
   A day that someone saved for a new key on the preview's admin page before then counts too: look at the list after the first run.
+- **The preview's admin page** lists each feature as it stands on the main site (`early.plan()`), though the preview's players have every one, and its box says so. While
+  the store has no record, the main site has not run a build with releases: the list is then what its first run will write, and each key that is not of
+  `RELEASED_BEFORE` says "not on the main site yet".
 - **The copy**, `early/features.json` (`{ key: day for everyone }`), is the older file. It keeps its form, because a build from before reads only it, and this build
   never decides by it. It is written after the record. If that write fails, the change holds all the same, and the next read (within a
   minute) writes it again; a way back in that minute would show the day of before. The key `written by the site` in it holds what this build

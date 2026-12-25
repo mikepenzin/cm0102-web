@@ -16,7 +16,9 @@
 // NO_DAY stands for "no day yet" inside this file and the page only: it is in no file and no answer. An answer to a page has the
 // key in noday, and beside it a day 14 days on in features, for a page of before in an open tab: without a day it would show the
 // feature as open.
-// The preview (starts: false) shares the store, hides nothing and changes nothing: its admin page only shows the days.
+// The preview (starts: false) shares the store, hides nothing and changes nothing: its admin page only shows the main site's days, each
+// feature as it stands THERE (plan). With no record in the store the main site has not run a build with releases yet: the page shows what
+// its first run will write, and marks what is not on it (away: every key that is not of RELEASED_BEFORE).
 // A store that does not answer: the last answer read, however old; with none, the features of RELEASED_BEFORE count as open
 // (as before) and every other one as not released.
 // everyone: true (features.js): one day, for every player at once. legends: true: one day, for Club Legends, and never for
@@ -41,7 +43,7 @@ const oneDay = (f) => Boolean(f.everyone || f.legends);
 const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 
 export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE, starts = true, now = () => Date.now(), log = () => {} }) {
-  let cache = null, readAt = -Infinity;
+  let cache = null, readAt = -Infinity, noRecord = false;           // noRecord: the store has none yet
   const today = () => todayUTC(now());
   const wasOut = new Set(before);
 
@@ -121,6 +123,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     try {
       let { value: record } = await load(RECORD), copy = null;
       if (!record || starts) try { copy = await load(COPY); } catch (err) { if (!record) throw err; log(`early access: the copy not read (${err.message})`); }
+      noRecord = !record;
       if (!record) {
         record = firstRecord(plain(copy.value));
         if (starts) {
@@ -144,11 +147,11 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     return cache;
   }
 
-  // One feature as it stands: legends, everyone (days or null), state 'hidden', 'legends' or 'open'.
-  function stand(f, at) {
+  // One feature as it stands: legends, everyone (days or null), state 'hidden', 'legends' or 'open'. here: on this site; false: on the main one.
+  function stand(f, at, here = true) {
     const e = at.features[f.key] ?? {}, day = e.everyone, legends = validDay(e.legends) ? e.legends : null, older = e.older ?? null;
     let everyone = f.legends ? null : f.everyone ? legends : validDay(day) ? day : NO_DAY;
-    if (!starts) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open', older };   // the preview
+    if (!starts && here) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open', older };   // the preview
     if (legends && everyone && everyone < legends) everyone = legends;
     const state = !legends || isEarly(legends, now()) ? 'hidden' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open';
     return { legends, everyone, state, older };
@@ -249,7 +252,11 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
         ...(legend && starts ? { released: map(list.filter(([f, s]) => !oneDay(f) && s.state !== 'hidden' && s.legends >= from), (s) => s.legends) } : {}),
         ...(at ? {} : { unknown: true }) };
     },
-    async plan() { return all(await read('must')).map(shown); },
+    // The admin page's list: each feature as it stands on the main site, on the preview too.
+    async plan() {
+      const at = await read('must');
+      return features.map((f) => ({ ...shown([f, stand(f, at, false)]), ...(!starts && noRecord && !wasOut.has(f.key) ? { away: true } : {}) }));
+    },
     // [{ key, legends: day | null (not released), everyone: day | null (no day yet), was: { legends, everyone } }], one wave
     // in one change. was: the days the admin saw, always; another admin's change meanwhile is not written over.
     change: (list) => inTurn(() => change(list)),
