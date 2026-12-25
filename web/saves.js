@@ -37,7 +37,9 @@ export const whenCell = (d) => {
 };
 // A row's ⋯ menu (Saved games, Databases): the actions used less often, Delete last. items: the menu's buttons, each
 // with the data attributes its list's click handler reads. wireMenus(root) opens and closes the menus of a list.
-export const moreHtml = (label, items) => `<span class="more"><button type="button" class="dots" data-more aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true" data-raw>⋯</span></button><span class="menu" role="menu" hidden>${items}</span></span>`;
+// Its answer, keep(draw), draws the list again with an open menu left open: at the same file (key, its name), whose row
+// may have moved. Every drawing of such a list goes through it: a cloud's answer comes when the player has a menu open.
+export const moreHtml = (label, key, items) => `<span class="more"><button type="button" class="dots" data-more="${esc(key)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true" data-raw>⋯</span></button><span class="menu" role="menu" hidden>${items}</span></span>`;
 export function wireMenus(root) {
   // Fixed to its button, so the list's scroll box never clips it: under it, or over it at the window's foot.
   const place = (m) => {
@@ -68,10 +70,11 @@ export function wireMenus(root) {
   }, true);
   // A scroll of the list: the open menu follows its button, and closes once the button is out of the list's view. (A
   // scroll event comes a frame late: the scroll that brought the button into view arrives after the menu opened.)
-  root.addEventListener('scroll', () => root.querySelectorAll('.more .menu:not([hidden])').forEach((m) => {
+  const follow = (m) => {
     const r = m.previousElementSibling.getBoundingClientRect(), box = root.getBoundingClientRect();
     if (r.bottom <= box.top || r.top >= box.bottom) shut(); else place(m);
-  }), true);
+  };
+  root.addEventListener('scroll', () => root.querySelectorAll('.more .menu:not([hidden])').forEach(follow), true);
   // Escape closes an open menu, not its dialog (the dialog's cancel: keyboard.js stops the page's keys before a list's).
   const dlg = root.closest('dialog');
   dlg?.addEventListener('close', () => shut());
@@ -82,6 +85,21 @@ export function wireMenus(root) {
     shut();
     open.previousElementSibling.focus();
   });
+  return (draw) => {
+    const was = root.querySelector('.more .menu:not([hidden])');
+    if (!was) { draw(); return; }
+    const key = was.previousElementSibling.dataset.more, items = [...was.querySelectorAll('button')], at = items.indexOf(document.activeElement);
+    draw();
+    const b = [...root.querySelectorAll('button[data-more]')].find((x) => x.dataset.more === key);
+    if (!b) return;                                    // the file is gone
+    const m = b.nextElementSibling, now = m.querySelectorAll('button');
+    b.closest('details')?.setAttribute('open', '');    // the older copies are drawn folded
+    m.hidden = false;
+    b.setAttribute('aria-expanded', 'true');
+    follow(m);
+    // The keyboard's place in the menu; with other items now, the first (never Delete in place of another).
+    if (at >= 0 && !m.hidden) (now.length === items.length ? now[at] : now[0])?.focus({ preventScroll: true });
+  };
 }
 const size = (n) => (n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 2 ** 20))} MB`);
 
@@ -779,7 +797,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   };
   const going = new Set();                                 // the saves whose Delete was answered and is not done yet
 
-  function render() {
+  const keepMenu = wireMenus(list);
+  const render = () => keepMenu(draw);
+  function draw() {
     shown = listSaves(FS);
     const c = cloud();
     document.getElementById('saves-where').textContent = where() ?? tx(c ? { key: 'Your saves are in this browser and in the cloud.' } : { key: 'Your saves stay in this browser.' });
@@ -803,7 +823,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       return `<div class="small${note.newer ? ' auto-newer' : ''}">${esc(tx({ key: note.key, vars: { name: own?.name, when: own?.mtime.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) } }))}</div>`;
     };
     const row = (f, i, kind) => `<tr><td>${esc(f.name)}${kind === 'save' ? auto(f) : ''}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
-      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
+      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }), f.name,
         `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}${pc && kind === 'save' ? pcItem(i) : ''}${kind === 'save' ? backItems(f, i) : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
     // The versions of another device that a later save went over, while the cloud keeps them (account.js replaced).
     // The latest first, by the time that the other device saved it (else the time it was gone over).
@@ -875,7 +895,6 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       b.title = tx({ key: 'No finished season yet: the first review comes at the end of the season' });
     } else { b.removeAttribute('aria-disabled'); b.removeAttribute('title'); }
   }
-  wireMenus(list);
 
   document.getElementById('saves-open').onclick = () => { say(''); render(); openModal(dialog); };
   document.getElementById('saves-close').onclick = () => dialog.close();
