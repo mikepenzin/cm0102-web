@@ -35,6 +35,7 @@ void o_00784100(void) {}
 void o_00784eb0(void) {}
 int season_start_year(void) { return 2001; }
 int season_game_changes(void) { return 1; }
+void season_intl_conmebol_day(void) {}
 int season_changing_rules(void) { return 1; }
 int season_code_on(void) { return 1; }
 int season_day_of_year(int y, int m, int d) { (void)y, (void)m; return d; }

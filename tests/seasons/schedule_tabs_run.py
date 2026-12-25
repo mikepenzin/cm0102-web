@@ -2,7 +2,7 @@
 """The Schedule tab of every competition in the middle of a season (F162, docs/faults/faults.tsv).
 
 Usage:
-    python3 tests/seasons/schedule_tabs_run.py <cm0102_recomp> <game folder> [--years 2001,2008,2010,2022,2025] [--rules on,off]
+    python3 tests/seasons/schedule_tabs_run.py <cm0102_recomp> <game folder> [--years 2001,2008,2010,2022,2023,2025] [--rules on,off]
         [--nations all] [--jobs 2] [--keep <folder>] [--pictures] [--judge]
 
 From 12 November to 24 December 2026 the Schedule tab of every league said "The competition has not been scheduled yet.": a
@@ -21,6 +21,8 @@ the Schedule tab of every competition and presses the first and the last date on
       of its first phase only)
     - every competition but Friendly has a list of match dates on every day from the start on, for the scout duty, which reads it without a test (0x7aec41, 0x7f7118)
     - ALWAYS, leagues with and without a split and cups, has dates in both passes (with --nations all)
+    - DRAWN, a competition whose real first rounds come soon after the start, has its draw and its dates in both passes (F182: the
+      South American World Cup qualifying of a start of 2023 was drawn in January 2024, without the rounds of September to November)
     - some dates open the results and some the fixtures (0x497dd0); a date with no match of the competition opens nothing
     - on every turn of the game each competition is asked for its match dates (Comp::build_match_date_list 0x48d500, as the tab
       and the scout duty ask), and the globals, the clubs, the competitions, their tables and their stages stay as they were
@@ -49,6 +51,7 @@ KNOWN = {"wc_african_cup": "F177", "wc_asia_league": "F177"}   # far dates of an
 KNOWN |= {(f"new_{s}_state_championship", "01.02.2002"): "F178" for s in (       # in this one season
     "maranhense", "amazonense", "piauiense", "acriano", "potiguar", "paraibano", "alagoano", "sergipano")}
 ALWAYS = ("eng_prm", "ita_ser_a", "ger_first", "bra_nat_first", "bel_first", "sco_prm", "eng_cc_cup", "ita_cup", "european_cup")
+DRAWN = {2023: ("wc_south_american_league",)}
 NO_LIST = re.compile(r"recomp: screen sweep: no list of match dates for a scout on (\S+): (\S+)$")
 CHANGES = re.compile(r"recomp: screen sweep: asking for the match dates on (\S+) changes (.*?) (\+\S+) of (.*): (-?\d+) to (-?\d+)$")
 ASKED = re.compile(r"recomp: screen sweep: (\d+) competitions asked for their match dates on (\S+), \d+ parts compared$")
@@ -68,7 +71,7 @@ def one(program, game, year, rules, nations, keep, pictures):
         f.write(str(code))
 
 
-def judge(work, everything):
+def judge(work, everything, year):
     """The findings of one run and a line that sums it up."""
     with open(os.path.join(work, "code.txt")) as f:
         code = f.read().strip()
@@ -108,6 +111,7 @@ def judge(work, everything):
             elif text == "dates":
                 dated.add(file)
         bad += [f"{day} {file}: not among the tabs with dates" for file in ALWAYS if everything and file not in dated]
+        bad += [f"{day} {file}: not drawn, no dates" for file in DRAWN.get(year, ()) if file not in dated]
         opened = {v for t in here for v in t[8:10]}
         bad += [f"{day}: no date opens the {what}" for v, what in (("2", "results"), ("3", "fixtures")) if v not in opened]
     return bad, f"{len(tabs)} tabs, {sum(t[3] == 'dates' for t in tabs)} with dates, on {' and '.join(d for _, d in passes)}"
@@ -123,14 +127,14 @@ def main(argv):
     program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
     keep = os.path.abspath(arg("--keep", "") or tempfile.mkdtemp(prefix="cm0102-schedules-"))
     os.makedirs(keep, exist_ok=True)
-    runs = [(int(y), r) for y in arg("--years", "2001,2008,2010,2022,2025").split(",") for r in arg("--rules", "on,off").split(",")]
+    runs = [(int(y), r) for y in arg("--years", "2001,2008,2010,2022,2023,2025").split(",") for r in arg("--rules", "on,off").split(",")]
     nations = arg("--nations", "all").split(",")
     if "--judge" not in argv:
         with concurrent.futures.ThreadPoolExecutor(int(arg("--jobs", "2"))) as pool:
             list(pool.map(lambda x: one(program, game, *x, nations, keep, "--pictures" in argv), runs))
     failed = 0
     for year, rules in runs:
-        bad, line = judge(os.path.join(keep, f"{year}-{rules}"), nations == ["all"])
+        bad, line = judge(os.path.join(keep, f"{year}-{rules}"), nations == ["all"], year)
         failed += bool(bad)
         print(f"{'FAIL' if bad else 'ok  '} {year}, changing rules {rules}: {line}")
         for b in bad:
