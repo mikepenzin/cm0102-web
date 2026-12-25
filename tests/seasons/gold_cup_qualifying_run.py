@@ -3,7 +3,7 @@
 
 Usage:
     python3 tests/seasons/gold_cup_qualifying_run.py <cm0102_recomp> <game folder> [--years 2013,2015,2019-2025] [--rules on,off]
-        [--more 2] [--database <folder>] [--jobs 2] [--keep <folder>] [--judge]
+        [--more 2] [--database <folder>] [--jobs 2] [--keep <folder>] [--old <cm0102_recomp> [--saved 200]] [--judge]
 
 The Gold Cup qualifying of 2021 and 2023 has two rounds at one ground, four days apart. The original takes two matches at one
 ground on one day for a clash and spreads them over other days. Three ties of the first round met the matches of the Gold Cup there
@@ -13,8 +13,9 @@ Each run plays to the summer of start year + 1 + more. Rules, for every edition 
     - every round of ties of the Gold Cup's, Oceania's, Africa's and Asia's qualifying begins at most NEAR days from its day in
       season_club_chain_rows.c
     - the last round of a Gold Cup qualifying is over before the draw of that Gold Cup, and the winner of each of its ties is
-      in the field (RECOMP_SEASON_NL_LOG=1 names them; an older program does not, then one side of each tie has to be there)
+      in the field (the log names them; an older program does not, then one side of each tie has to be there)
 With changing rules off a new career has no such qualifying: the run says "none played".
+--old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
 """
 import concurrent.futures
@@ -28,6 +29,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 for d in (HERE, os.path.join(HERE, "..", "smoke")):
     sys.path.insert(0, d)
+sys.path.insert(0, os.path.join(HERE, "..", "fixtures"))
+import qualifier_tabs_run  # noqa: E402
 import rules_report_check as rrc  # noqa: E402
 
 NEAR = 4            # a FIFA day of the same window
@@ -102,9 +105,13 @@ def main(argv):
         year, rules = run
         work = os.path.join(keep, f"{year}-{rules}")
         shutil.rmtree(work, ignore_errors=True)
+        if arg("--old", ""):
+            return qualifier_tabs_run.reload(program, os.path.abspath(arg("--old", "")), game, year, rules, arg("--database", None), year + 1 + more, work)
         return rrc.run(program, game, year + 1 + more, year if year != 2001 else None, arg("--database", None), ["England"], [], work, 4 * 3600,
-                       {"changing_rules": rules}, {"RECOMP_SEASON_NL_LOG": "1"}, stop_on_box=True)[0]
+                       {"changing_rules": rules}, {}, stop_on_box=True)[0]
     codes = {}
+    os.environ["RECOMP_SEASON_NL_LOG"] = "1"
+    qualifier_tabs_run.SAVED = int(arg("--saved", "200"))
     if "--judge" not in argv:
         with concurrent.futures.ThreadPoolExecutor(int(arg("--jobs", "2"))) as pool:
             codes = dict(zip(runs, pool.map(one, runs)))
