@@ -187,8 +187,8 @@ way. With a game in play the page asks first ("The game in play closes"), keeps 
 minutes, restarts as Restart Game does, and asks the engine again once it has started. When a step does not come (no
 start screen in five minutes, no step forward for 30 seconds) the engine says so through `Module.rtPlay`. An engine
 built before Play has no `rt_web_play`, and the page shows no Play button. Tests: `tests/smoke/play_run.py` (native:
-a Köln and a Greek name, a second start with the entry filled, a refused name, widescreen) and the page check (the
-stand-in engine).
+a Köln and a Greek name, a second start with the entry filled, a refused name, widescreen),
+`tests/smoke/play_keys_run.py` (native: a key pressed before or during Play, F180) and the page check (the stand-in engine).
 
 The saves stay in IndexedDB, not localStorage: localStorage holds a few MB of text per site, and a save holds the
 whole game world. A new or changed save goes to IndexedDB about 2 seconds after the game finished writing it. Use
@@ -1260,6 +1260,17 @@ main site a feature is in one of three states:
   The first run of the main site writes it once: a key with a day in the store, or of `RELEASED_BEFORE`
   (`features.js`: the 41 the live site had), is released, its day for everyone as it stands; every other key is not.
   A day that someone saved for a new key on the preview's admin page before then counts too: look at the list after the first run.
+- **The preview's admin page** lists each feature as it stands on the main site (`early.plan()`), though the preview's players have every one, and its box says so. While
+  the store has no record, the main site has not run a build with releases: the list is then what its first run will write, and each key that is not of
+  `RELEASED_BEFORE` says "not on the main site yet". Afterwards the store does not tell which build the main site runs, so a feature that only the
+  preview has stands under Not released with no mark, and the group's text says that the newest may not be there yet.
+- **Plans.** For those keys alone, and only while there is no record, the preview's admin page takes days (the owner, 25 December 2026): one feature or a wave,
+  or cleared; never "now". They stand in the record's file as `{ planned: { key: { legends, everyone } } }`, written as a change of the record is: one conditional write,
+  `was` compared in it, read back. The build of before reads only `early/features.json`, which the preview never writes, so no player of the main site has anything of a
+  plan, and that build's writes cannot touch one. The main site's first run puts the plans into the record it writes (`withPlans`), above any
+  day the older file has for the key; a day that has passed means that the feature comes out with that version. The preview's own players see nothing of a plan.
+  **A build that knows the record and not the plans (main between `621f04e1` and this) must not go live over one**: it takes the file for unreadable, so what the
+  live site had counts as open to everyone and every new feature as not released.
 - **The copy**, `early/features.json` (`{ key: day for everyone }`), is the older file. It keeps its form, because a build from before reads only it, and this build
   never decides by it. It is written after the record. If that write fails, the change holds all the same, and the next read (within a
   minute) writes it again; a way back in that minute would show the day of before. The key `written by the site` in it holds what this build
@@ -2677,8 +2688,13 @@ and gets a **new** save beside it, "<name> more leagues.sav"; the save picked is
 - **The end:** Done names the countries, the day of each one's first league match, and the cups that wait for next season
   (`added`). A new save that the browser does not keep (no room) is offered as a download. Stop, closing the window or the
   tab leave nothing behind: nothing is stored before the checks have passed.
-- **Browsers:** Chrome and Edge on a computer (`fits`); any other gets that line and how to do it from
+- **Browsers:** Chrome, Edge and Firefox from 115 on a computer (`fits`); any other gets that line and how to do it from
   there: on a computer, and the new save comes back through Cloud Saves (an account that has them) or as a file. Not while a game is in play.
+- **A phone, behind a test switch** (`leaguespart.js` `phoneTest`; the owner's test, December 2026): `?leagues=phone` in the address of the preview turns it on in
+  that browser, `?leagues=off` turns it off; the main site ignores both. The work needs about 1 GB with two countries, 1.8 GB beside the open game, and an iPhone's tab has
+  about 2 GB, so the page loads again without the game (`bigset.js` `askAlone`) and opens this window only: two countries at a time, the screen kept on (`screenOn`).
+  While it works a note is in the tab's storage (`takeWork`): still there at the next load, the phone closed the page in the middle, and the window opens again and says so.
+  The visit's mark has the step ("adding leagues: season"), so a sudden stop's report says where it was. Nothing is stored before the checks have passed, as elsewhere.
 
 ## As an app, and without a connection
 

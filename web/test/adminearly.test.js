@@ -61,3 +61,8 @@ test('what comes when: day by day, and those with no day for everyone', () => {
   assert.deepEqual(s.days.map((d) => [d.day, d.legends.map((x) => x.key).join(), d.everyone.map((x) => x.key).join()]), [['2027-01-05', 'a', 'b,e'], ['2027-01-19', '', 'a']]);
   assert.deepEqual(s.noDay.map((x) => x.key), ['c']);
 });
+test('a plan whose days have passed: with the new version, to Club Legends or to everyone at once (C367)', () => {
+  const p = (key, legends, everyone, more) => f(key, legends, everyone, { away: true, ...more });
+  const s = schedule([p('a', '2026-12-28', '2027-01-11'), p('b', '2026-12-20', TODAY), p('c', '2026-12-28'), p('d', '2027-01-05', '2027-01-19'), p('e', TODAY, TODAY, { only: 'everyone' }), p('g', TODAY, null, { only: 'legends' }), p('h'), f('i', '2026-12-01', '2026-12-20')], TODAY);
+  assert.deepEqual([s.withLegends.map((x) => x.key), s.withEveryone.map((x) => x.key)], [['a', 'c', 'g'], ['b', 'e']]);
+});

@@ -65,9 +65,9 @@ def arg(argv, name, default):
     return argv[argv.index(name) + 1] if name in argv else default
 
 
-def league_steps(y):
+def league_steps(y, nations=("England",)):
     """The steps after the settings, which language_cfg has answered, with Go on Holiday at y."""
-    steps = soak_run.rrc.league_steps(["England"], [])
+    steps = soak_run.rrc.league_steps(list(nations), [])
     assert any(s.startswith(HOLIDAY) for s in steps)
     return ["1000 click 400 300"] + [f"1000 click 150 {y}" if s.startswith(HOLIDAY) else s
                                      for s in steps[steps.index("wait setup"):]]

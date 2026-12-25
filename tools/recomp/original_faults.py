@@ -2,7 +2,7 @@
 src/recomp_rt/win/original_faults.c). The fixes act in every game, the base game too. The test switch
 RECOMP_ORIGINAL_FAULTS=keep turns them all off. "keep:managers", "keep:money", "keep:age", "keep:olympics",
 "keep:ire_super", "keep:nsl", "keep:holiday", "keep:callups", "keep:wc_pots", "keep:confed", "keep:club_regulars",
-"keep:match_numbers", "keep:squad_moves", "keep:squad_loans", "keep:club_keys", "keep:callup_counts" or "keep:stale_terms" (or a list:
+"keep:match_numbers", "keep:squad_moves", "keep:squad_loans", "keep:club_keys", "keep:callup_counts", "keep:stale_terms" or "keep:injury_levels" (or a list:
 "keep:money,age") turns off one group or more.
 
 National managers (fault 26, Q23). `club_can_be_managed` 0x544820 takes a senior national team (club id from club

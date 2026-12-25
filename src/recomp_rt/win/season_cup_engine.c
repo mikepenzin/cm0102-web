@@ -1440,6 +1440,25 @@ int season_cup_engine_ko_fixture(uint32_t comp, uint32_t fixture)
     return kind ? kind == 'K' : -1;
 }
 
+/* Between a cup's season start, which sets +0x30 to -1 (HolCup::start_new_season 0x5f3f95), and its draw, a save holds no
+ * stage but the stage count of the season that ended: 1 after a knockout season. The load makes the array of that count
+ * (0x688e53), and the draw then writes the slots of the class behind it: 20 in the Dutch Cup, over the Dutch Super Cup
+ * (F181: the stop of 22 June 2005). So the array gets the class's slots, empty. */
+static void slots_before_draw(uint32_t self, const LeagueCup *k)
+{
+    uint32_t old = rd32(g_mem, self + COMP_STAGES), size = 4u * (uint32_t)k->slots;
+    if ((int32_t)rd32(g_mem, self + COMP_STAGE_NOW) >= 0 || !readable(old) || !rt_is_block(old)) return;
+    uint32_t had = rt_block_size(old);
+    if (had >= size) return;
+    uint32_t big = game_malloc(size);
+    if (!big || rt_unwinding) return;
+    wr32(g_mem, self + COMP_STAGES, big);
+    game_free(old);
+    char what[80];
+    snprintf(what, sizeof what, "loaded before its draw: %d stage slots, not %u", k->slots, had / 4u);
+    if (!rt_unwinding) log_line(self, what);
+}
+
 /* After the constructor (thiscall: year, record; ret 8), which loads a saved object: a knockout season's array of one
  * slot (load_from_temp_file 0x688e53) gets the class's slots, with the knockout in slot 0 and in the class's slot; a
  * season of phases gets CUP_ENGINE_STAGE_SLOTS slots. */
@@ -1449,13 +1468,15 @@ static void after_constructor(uint32_t self)
     const LeagueCup *k = league_cup(self);
     if (!k) return;
     uint32_t eax = cpu.eax;
+    slots_before_draw(self, k);
+    cpu.eax = eax;
+    if (rt_unwinding) return;
     if (season_cup_phases_owns(self) && (int32_t)rd32(g_mem, self + COMP_STAGE_NOW) >= 0) {
         season_cup_phases_after_load(self);
         if (rt_unwinding) return;
     } else {
-        /* +0x30 is -1 between HolCup's season start (0x5f3f95) and its draw (0x5f4034): a save then holds no stage,
-         * and the array of one slot that the load makes is not cleared (0x688e53), so there is no knockout to put
-         * back. */
+        /* +0x30 is -1 between HolCup's season start (0x5f3f95) and its draw (0x5f4034): there is no knockout to put
+         * back (slots_before_draw). */
         if (!ko_layout(self) || (int32_t)rd32(g_mem, self + COMP_STAGE_NOW) < 0) return;
         uint32_t old = rd32(g_mem, self + COMP_STAGES), ko = readable(old) ? rd32(g_mem, old) : 0;
         if (!readable(ko)) return;

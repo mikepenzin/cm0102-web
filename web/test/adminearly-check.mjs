@@ -1,13 +1,15 @@
 // The admin page's Early access tab in a browser (admin-early.js, early.mjs; web/README.md, "Levels and early access"), against
 // the real server and store of the stand-in site, on a laptop and on two phone sizes: what is not released, one feature
 // released now, one on a day, days that are refused, a wave of several, half a feature, one taken back, two admins at once, and
-// what a player's /api/me says after each. The preview's page only shows the days.
+// what a player's /api/me says after each. The preview's page
+// shows the main site's days, in the same groups, and
+// plans days for what the main site does not have yet.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [folder for pictures]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { addDays, dayText } from '../admin-early.js';
-import { todayUTC } from '../early.mjs';
+import { createEarly, todayUTC } from '../early.mjs';
 import { FEATURES, RELEASED_BEFORE } from '../features.js';
 import { startDemoSite } from './demo-site.mjs';
 
@@ -37,7 +39,7 @@ async function run(label, viewport, phone) {
   const raw = async (name) => JSON.parse((await site.s3.getBuffer(`early/${name}.json`)).toString());
   const file = async (name) => (name === 'features' ? raw(name) : Object.fromEntries(Object.entries((await raw(name)).features).map(([k, v]) => [k, v.legends])));
   const player = async () => (await (await fetch(`${site.BASE}/api/me`)).json()).early;
-  const fits = () => a.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const fits = () => a.evaluate((w) => document.documentElement.scrollWidth <= w, viewport.width);
   const talk = a.locator('#early-ask[open]'), words = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
   try {
     await a.goto(`${site.BASE}/admin#early`);
@@ -124,13 +126,95 @@ async function run(label, viewport, phone) {
     say('it still fits the width', await fits());
     await shot('end', true);
 
-    // The preview: the days show, nothing changes them, and the page names the site that does.
-    await a.route('**/api/admin/early', async (r) => { const res = await r.fetch(), j = await res.json(); await r.fulfill({ json: { ...j, readOnly: true, main: 'https://cm0102.app/admin#early' } }); });
-    await a.reload();
-    await a.waitForSelector('#early-readonly');
-    say('the preview: its page changes no day and leads to the main site\'s', /the days are changed on the main site/.test(await words(a.locator('#early-readonly'))) && await a.locator('#early-readonly a[href="https://cm0102.app/admin#early"]').count() === 1
-      && await a.locator('[data-early-row^="f:"] button, [data-early-row^="f:"] input').count() === 0);
-    await shot('preview');
+    // The main site's own page says nothing of a preview.
+    say('the main site: no word of the preview or of another site', !/main site|on the preview|this preview/i.test(await words(a.locator('#view-early'))) && await a.locator('#early-readonly').count() === 0);
+
+    // The preview: a server of its own on the same store. Its list is the main site's, group for group, and nothing changes a day there.
+    const groups = () => a.evaluate(() => Object.fromEntries(['hidden', 'legends', 'open'].map((g) => [g, [...document.querySelectorAll(`[data-group="${g}"] [data-early-row^="f:"]`)].map((r) => r.dataset.earlyRow)])));
+    const odd = () => a.locator('[data-early-row^="f:"]').evaluateAll((l) => l.filter((r) => !r.querySelector('input')).filter((r) => { const x = r.textContent, no = /Not released/.test(x.replace(/not on the main site yet/g, '')); return no !== (r.dataset.state === 'hidden' && !/from \w/.test(x)) || (no && /no day for everyone/.test(x)); }).map((r) => r.dataset.earlyRow));
+    const asPreview = async (s3) => {
+      const early = createEarly({ s3, features: FEATURES, starts: false });
+      await a.unroute('**/api/admin/early');
+      await a.route('**/api/admin/early', async (r) => {
+        try { const features = r.request().method() === 'PUT' ? await early.change(r.request().postDataJSON().changes) : await early.plan();
+          await r.fulfill({ json: { features, today: T, readOnly: true, main: 'https://cm0102.app/admin#early' } });
+        } catch (err) { await r.fulfill({ status: err.status ?? 500, json: { error: err.message } }); }
+      });
+      await a.reload();
+      await a.waitForSelector('#early-readonly');
+      await a.locator('[data-fold="open"]').evaluate((d) => { d.open = true; });
+    };
+    const there = await groups(), top = a.locator('#early-readonly');
+    await asPreview(site.s3);
+    say('the preview: the same groups as the main site\'s page', JSON.stringify(await groups()) === JSON.stringify(there), await groups());
+    say('the preview: a row says Not released in that group only, with no word of a day for everyone', !(await odd()).length, await odd());
+    say('the preview: the box says whose days these are, that players here have every feature, and where to change them', /about the main site, not about this preview/.test(await words(top)) && /has every feature already/.test(await words(top))
+      && !/does not have the new version/.test(await words(top)) && await top.locator('a[href="https://cm0102.app/admin#early"]').count() === 1, await words(top));
+    say('the preview: a feature newer than the main site\'s version is not said to be there (C366)', /The newest may not be there yet/.test(await words(a.locator('[data-group="hidden"]'))) && !/only admins see these/.test(await words(a.locator('[data-group="hidden"]'))));
+    say('the preview: nothing to change a day with', await a.locator('[data-early-row^="f:"] button, [data-early-row^="f:"] input').count() === 0);
+    await shot('preview', true);
+    // Before the main site has a version with releases: no record in the store, only the older file.
+    const files = new Map([['early/features.json', { body: Buffer.from(JSON.stringify({ shortlist: addDays(T, 5), 'game-colours': addDays(T, -5) })), etag: '0' }]]), wrote = [];
+    const mem = { getWithEtag: async (k) => files.get(k) ?? null, put: async (k, body, { ifMatch, ifAbsent } = {}) => { if (ifAbsent ? files.has(k) : ifMatch && files.get(k)?.etag !== ifMatch) return null; wrote.push(k); files.set(k, { body, etag: String(wrote.length) }); return String(wrote.length); } };
+    await asPreview(mem);
+    const before = await groups();
+    say('the preview, before the main site has the new version: every new feature is not released, each marked as not there yet', before.hidden.length === NEW.length && await a.locator('[data-early-row^="f:"]', { hasText: 'not on the main site yet' }).count() === NEW.length, before.hidden.length);
+    say('and what the site has is where it is there', before.legends.includes('f:shortlist') && before.open.includes('f:game-colours') && !(await odd()).length, await odd());
+    say('and the box says so', new RegExp(`does not have the new version yet. The ${NEW.length} features`).test(await words(top)), await words(top));
+    say('the preview: it fits the width', await fits());
+    await shot('preview-before', true);
+    // Days are planned there, for what the main site does not have; the rest has no controls, and nothing is "now".
+    const plans = async () => JSON.parse(files.get('early/release.json')?.body.toString() ?? '{}').planned ?? {}, saved = () => a.waitForFunction(() => /^(Saved|Not)/.test(document.getElementById('early-said').textContent));
+    say('plans: controls on every new feature, and on no other', await a.locator('[data-early-row^="f:"]:has([data-day="legends"])').count() === NEW.length && await a.locator('[data-group="legends"] input, [data-group="legends"] button, [data-group="open"] input, [data-group="open"] button').count() === 0);
+    say('plans: the box says what a plan does, and where the others are changed', /a plan does nothing until the new version is on the main site/.test(await words(top)) && /comes out together with the new version/.test(await words(top)) && /has already are changed on the main site's admin page/.test(await words(top)), await words(top));
+    await row(ONE).locator('[data-day="legends"]').fill(addDays(T, 2));
+    await row(ONE).locator('[data-day="legends"]').blur();
+    say('plans: everyone\'s day is filled in 14 days later', await row(ONE).locator('[data-day="everyone"]').inputValue() === addDays(T, 16));
+    await press(row(ONE).locator('[data-save]'));
+    await saved();
+    say('plans: one saved, and said when it counts', (await plans())[ONE]?.legends === addDays(T, 2) && /once the new version is there/.test(await said()) && /planned for/.test(await words(row(ONE))), await said());
+    for (const key of [TWO, THREE]) await press(row(key).locator('label.pick'));
+    say('plans: a wave, with no day filled in and no "now" anywhere', await a.locator('#early-wave [data-wave="legends"]').inputValue() === '' && await a.locator('[data-release]:visible, [data-early-row^="f:"] [data-open]:visible, [data-wave="now"]:visible').count() === 0);
+    await press(a.locator('#early-wave [data-wave="save"]'));
+    say('plans: a wave with no day is not sent', /Choose the day for Club Legends\./.test(await said()) && !(await plans())[TWO], await said());
+    await a.locator('#early-wave [data-wave="legends"]').fill(addDays(T, 9));
+    await a.locator('#early-wave [data-wave="legends"]').blur();
+    await shot('preview-wave');
+    await press(a.locator('#early-wave [data-wave="save"]'));
+    await a.waitForFunction(() => /^Saved/.test(document.getElementById('early-said').textContent));
+    say('plans: the wave has its days', [TWO, THREE].every((k) => row(k)) && JSON.stringify([(await plans())[TWO], (await plans())[THREE]]) === JSON.stringify(Array(2).fill({ legends: addDays(T, 9), everyone: addDays(T, 23) })), await plans());
+    say('plans: how many have a day is said above the list', /3 of them planned/.test(await words(a.locator('#early-plan'))), await words(a.locator('#early-plan')));
+    say('plans: what comes when has them', (await words(a.locator('#early-plan'))).includes(`Club Legends get: ${nameOf(ONE)}`), await words(a.locator('#early-plan')));
+    // An option that would be everyone's before Game options, which the main site has: a warning, and no way to move that one from here.
+    const option = NEW.find((f) => f.where === 'patches').key;
+    await row(option).locator('[data-day="legends"]').fill(T);
+    await row(option).locator('[data-day="legends"]').blur();
+    await row(option).locator('[data-day="everyone"]').fill(addDays(T, 1));
+    await row(option).locator('[data-day="everyone"]').blur();
+    await press(row(option).locator('[data-save]'));
+    await talk.waitFor();
+    say('plans: half a feature is said, and what the main site has is not changed from here', /Half a feature/.test(await words(talk)) && /are changed on the main site's admin page/.test(await words(talk)) && await talk.locator('button').count() === 2, await words(talk));
+    await press(talk.locator('button', { hasText: 'Go on without' }));
+    await a.waitForFunction((k) => /comes to Club Legends with the new version/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), option);
+    say('plans: a day that is here: it comes with the new version, and is said so above', (await words(a.locator('#early-plan'))).includes('With the new version, to Club Legends:') && /comes to Club Legends with the new version/.test(await words(row(option))), await words(row(option)));
+    await row(option).locator('[data-day="everyone"]').fill(T);
+    await row(option).locator('[data-day="everyone"]').blur();
+    await press(row(option).locator('[data-save]'));
+    await talk.waitFor();
+    await press(talk.locator('button', { hasText: 'Go on without' }));
+    say('plans: both days are here: to everyone at once, in the row and above (C367)', await a.waitForFunction((k) => /comes to everyone with the new version/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), option).then(() => true, () => false)
+      && (await words(a.locator('#early-plan'))).includes('Club Legends do not have this first.') && /opens to all players at once, and Club Legends do not have it first/.test(await words(top)), await words(row(option)));
+    await press(row(TWO).locator('[data-back]'));
+    await a.waitForFunction((k) => !/planned for/.test(document.querySelector(`[data-early-row="f:${k}"]`).textContent), TWO);
+    say('plans: cleared, with no question, for nobody loses it', (await plans())[TWO].legends === null && !await talk.count());
+    say('plans: the live site\'s file was never written', wrote.every((k) => k === 'early/release.json'), wrote);
+    if (phone) { const small = await a.locator('#view-early button:visible, #view-early label.pick:visible, #view-early input[type="date"]:visible').evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.outerHTML.slice(0, 80))); say('plans: large enough for a finger', !small.length, small.slice(0, 3)); }
+    say('plans: it fits the width', await fits());
+    await shot('preview-plans', true);
+    const main = createEarly({ s3: mem, features: FEATURES }), out = NEW.filter((f) => ![option].includes(f.key)).map((f) => f.key);
+    say('the new version starts on the main site: the plan is its record', JSON.stringify((await main.hidden()).sort()) === JSON.stringify(out.sort()) && (await main.plan()).find((f) => f.key === ONE).legends === addDays(T, 2));
+    await press(a.locator('#refresh'));
+    say('and the preview\'s page has no controls any more', await a.waitForFunction(() => !document.querySelector('[data-early-row^="f:"] input')).then(() => true, () => false) && !/not on the main site yet/.test(await words(a.locator('#view-early'))));
     say('no error on the page', !errors.length, errors.join(' | '));
   } catch (e) { say('ran to its end', false, e.message.split('\n').slice(0, 5).join(' | ')); await shot('stopped'); } finally { await ctx.close(); await site.close(); }
 }

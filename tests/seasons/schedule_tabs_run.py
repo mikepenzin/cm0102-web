@@ -49,8 +49,6 @@ TAB = re.compile(r"recomp: screen sweep: schedule (\S+) (\S+) \((.*)\): (not sch
 NO_SCHEDULE = {"friendly"}
 PAST = 21          # days: a last match put back for a clash or the weather
 KNOWN = {}         # {file: fault}: far dates of an open fault: printed, not failed
-KNOWN |= {(f"new_{s}_state_championship", "01.02.2002"): "F178" for s in (       # in this one season
-    "maranhense", "amazonense", "piauiense", "acriano", "potiguar", "paraibano", "alagoano", "sergipano")}
 ALWAYS = ("eng_prm", "ita_ser_a", "ger_first", "bra_nat_first", "bel_first", "sco_prm", "eng_cc_cup", "ita_cup", "european_cup")
 DRAWN = {2023: ("wc_south_american_league",)}
 NO_LIST = re.compile(r"recomp: screen sweep: no list of match dates for a scout on (\S+): (\S+)$")
@@ -103,8 +101,8 @@ def judge(work, everything, year):
                     bad.append(f"{day} {file} ({name}): {shown} dates of a competition that makes no schedule")
             elif drawn != "0" and (text != "dates" or shown == "0" or there == "no"):
                 bad.append(f"{day} {file} ({name}): no dates ({text}, list {there} {n}, {shown} on the screen)")
-            elif far != "0" and (file in KNOWN or (file, day) in KNOWN):
-                print(f"known {day} {file} ({name}): {far} stages far from every date of the tab, {KNOWN.get(file) or KNOWN[file, day]}")
+            elif far != "0" and file in KNOWN:
+                print(f"known {day} {file} ({name}): {far} stages far from every date of the tab, {KNOWN[file]}")
             elif far != "0":
                 bad.append(f"{day} {file} ({name}): {far} stages with matches to come have no match day near a date of the tab")
             elif int(past) > PAST:

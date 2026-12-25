@@ -206,6 +206,7 @@ void season_nl_rank(SeasonNlRow *rows, int n);
 
 /* season_nl.c: the record of the UEFA Nations League takes its identity when a history row lands on it. */
 void season_nl_history_record(uint32_t rec);
+uint32_t season_nl_record(void);
 
 /* The leagues of the next edition. rows: the edition's results in any order (sorted on return). Writes the
  * league of each row of the sorted rows into next[]. The group winners go up and the last go down as the

@@ -27,7 +27,7 @@ levels. "Everyone": from the first minute.
 | **Careers**: a diary of every career, kept also when its save is gone; notes, trophies, a picture to share | Saved games, a new tab | `career-diary` |
 | **Squad planner**: your squad by position, contracts, loans and gaps | Squad Hub of a save, the new tab Planner | `squad-planner` |
 | **Injuries and bans**: who can't play for you and for your next opponent | The same tab | `injuries-bans` |
-| **Add leagues**: more countries in a career you already have, as a new save beside the old one; Chrome and Edge on a computer | Squad Hub, its start | `add-leagues` |
+| **Add leagues**: more countries in a career you already have, as a new save beside the old one; Chrome, Edge and Firefox (from 115) on a computer | Squad Hub, its start | `add-leagues` |
 | **Progress**: who grew and who faded between two saves | Squad Hub of a save, a new tab | `squad-progress` |
 | **Install the game** as an app | Help; the tip on a phone | `install-app` |
 | **Your reports**: what you sent, and how each report stands | Help | `my-reports` |
@@ -159,6 +159,11 @@ The terms, refunds, pricing and draw rules pages do not change.
   Wave 6 stands last so that the dates of the other five stay; it needs none of them, so the owner can move it to any earlier day.
 
   All the options need `game-options`, which the site has already. If the version goes live later than 2 January, every day moves with it.
+- **The days can be planned before the deploy**, on the preview's admin page, Early access: for the 28 new features only, one or a wave. A plan does nothing until the big
+  version is on the main site; a day that has passed by then means that the feature comes out with it, and to all
+  players at once if the day for everyone has passed too. **Before the big version goes live, look at the plan and ask the owner about every planned day that has passed or falls
+  within the next days.** The version that goes
+  live must have this in it (`withPlans` in `web/early.mjs`; `--promote` of the preview has): one from before takes the file with the plan for unreadable.
 - **Right after the deploy**, look that the list Not released holds what it should: a day that somebody saved on the preview's admin page for a new
   feature before then counts as released.
 

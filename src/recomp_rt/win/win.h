@@ -178,6 +178,8 @@ int win_match_numbers_fix_on(void);
 /* original_faults.c, group stale_terms: 1 when TRANSFER_MANAGER::handle_player_accepted_terms 0x8c2180 is called for
  * a person that is not in the offer at the index (the call is then left out). */
 int rt_stale_terms(uint32_t tm, uint32_t staff, uint32_t index);
+/* original_faults.c, group injury_levels: 1 unless RECOMP_ORIGINAL_FAULTS keeps it (injury_init.c). */
+int rt_injury_levels(void);
 uint32_t win_back_buffer(void);        /* flat address of the RGB565 back buffer, or 0 */
 void win_dump_screen(const char *path);
 extern uint32_t win_wndproc;
@@ -306,6 +308,8 @@ uint32_t waits_top_build(void);                /* the build function of the scre
 /* Play (play.c): the page's Play button of a save. */
 int win_play(const char *utf8_name);           /* load this save from the start screen; -1, or why not (PLAY_*) */
 int win_play_network(const char *career_utf8, const char *game_utf8);  /* Restore Network Game of the career (play.c) */
+void win_drop_keys(void);                      /* the keys that nothing has taken yet, before Play's own (user32.c) */
+int win_play_types(void);                      /* 1 while Play types its names (play.c) */
 void win_play_poll(void);                      /* at each input pump (user32.c) */
 int win_click(int x, int y);                   /* user32.c: a click of the left button there, as a key's click */
 int win_click_busy(void);                      /* user32.c: that click, or the player's left button, is down */

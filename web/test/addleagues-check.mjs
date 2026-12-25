@@ -39,7 +39,7 @@ async function start(p) {
   if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
   await p.waitForFunction(() => window.__fake && !document.getElementById('editor-open').hidden && !document.querySelector('.box')?.offsetParent);
 }
-async function scene(label, { who = 'legend', saves = {}, database, faults = [], wait = 30, agent = CHROME, lang = 'en', marked = false, size = { width: 1280, height: 860 }, cloud = false } = {}, fn) {
+async function scene(label, { who = 'legend', saves = {}, database, faults = [], wait = 30, agent = CHROME, lang = 'en', marked = false, size = { width: 1280, height: 860 }, cloud = false, query = '', channel = null } = {}, fn) {
   const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: shots ? 2 : 1, serviceWorkers: 'block', userAgent: agent });
   try {
     ctx.setDefaultTimeout(15000);
@@ -51,7 +51,15 @@ async function scene(label, { who = 'legend', saves = {}, database, faults = [],
     const p = await ctx.newPage(), errors = [], asked = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('request', (r) => asked.push(new URL(r.url()).pathname));
-    await p.goto(site.BASE);
+    // The preview's list, with the check's own database in it: it is there after a load too.
+    if (channel) {
+      await ctx.route('**/files.json*', async (r) => { const a = await r.fetch(), info = await a.json(); for (const f of info.files) { const d = database[f.path.replace(/^Data\//, '')]; if (d) f.size = d.length; } await r.fulfill({ response: a, json: { ...info, channel } }); });
+      // The stand-in engine stores nothing: it gets the saves from here at each load.
+      for (const [n, b] of Object.entries(saves)) await ctx.route(`**/__seed/${encodeURIComponent(n)}`, (r) => r.fulfill({ contentType: 'application/octet-stream', body: Buffer.from(b) }));
+      await ctx.addInitScript((list) => { window.__userSeedUrls = Object.fromEntries(list.map((n) => [`/user/${n}`, `/__seed/${encodeURIComponent(n)}`])); }, Object.keys(saves));
+      for (const [n, b] of Object.entries(database)) await ctx.route(`**/game/Data/${n}*`, (r) => r.fulfill({ contentType: 'application/octet-stream', body: Buffer.from(b) }));
+    }
+    await p.goto(site.BASE + query);
     await start(p);
     await p.evaluate(({ files, data }) => {
       const { FS } = window.Module;
@@ -164,14 +172,72 @@ await scene('after its day', { ...base, who: 'open' }, async ({ p, text }) => {
 await scene('Safari on a Mac', { ...base, agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' }, async ({ p, text }) => {
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-browser').waitFor();
-  check('a browser it was not measured in: a computer can do it, no choice', /Chrome and Edge.*Download the save/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  check('a browser it was not measured in: a computer can do it, no choice', /Chrome, Edge and Firefox \(115 or newer\).*Download the save/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+});
+
+const FIREFOX = (n) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${n}.0) Gecko/20100101 Firefox/${n}.0`;
+await scene('Firefox on a computer', { ...base, agent: FIREFOX(146) }, async ({ p }) => {
+  await p.locator('#editor-leagues').click();
+  check('Firefox on a computer: the choice', await p.locator('#leagues-save').waitFor().then(() => true) && !(await p.locator('#leagues-browser').count()));
+});
+await scene('a Firefox that is too old', { ...base, agent: FIREFOX(114) }, async ({ p, text }) => {
+  await p.locator('#editor-leagues').click();
+  await p.locator('#leagues-browser').waitFor();
+  check('a Firefox that is too old: the line with the version, no choice', /Firefox \(115 or newer\)/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
 });
 
 await scene('an Android phone with Cloud Saves', { ...base, cloud: true, size: { width: 390, height: 844 }, agent: 'Mozilla/5.0 (Linux; Android 16; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' }, async ({ p, text, shot }) => {
   await p.locator('#editor-leagues').click();
   await p.locator('#leagues-elsewhere').waitFor();
-  check('a phone: the save comes back through Cloud Saves, no choice', /Chrome and Edge.*Cloud Saves are on.*comes to this device/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  check('a phone: the save comes back through Cloud Saves, no choice', /Chrome, Edge and Firefox.*Cloud Saves are on.*comes to this device/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
   await shot('phone');
+});
+
+const PIXEL = 'Mozilla/5.0 (Linux; Android 16; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1';
+for (const [phone, agent] of [['an Android phone', PIXEL], ['an iPhone', IPHONE]]) await scene(`${phone} with the test switch of the preview`, { ...base, agent, channel: 'preview', query: '?leagues=phone', size: { width: 390, height: 844 }, wait: 1200 }, async ({ p, text, shot, names, asked }) => {
+  const at = () => p.evaluate(() => performance.timeOrigin), again = (was) => p.waitForFunction((x) => performance.timeOrigin !== x && document.querySelector('#leagues[open] #leagues-body p') && window.Module?.FS, was, { timeout: 60000 });
+  await p.locator('#editor-leagues').click();
+  await p.locator('#leagues-alone').waitFor();
+  check(`${phone}: first the page on its own, with the save first`, /Save your game first/.test(await text('#leagues-body')) && !(await p.locator('#leagues-save').count()));
+  await shot(`${phone.split(' ')[1]}-first`);
+  let was = await at(); await p.locator('#leagues-alone').click(); await again(was);
+  check(`${phone}: the page is back with this window, the game not started`, await p.evaluate(() => !window.__fakeAt && sessionStorage.getItem('cm0102-editor-alone') === null));
+  await p.locator('#leagues-save').selectOption('Leeds.sav');
+  await p.locator('#leagues-open input').first().check(); await p.locator('#leagues-open input').nth(1).check();
+  await p.locator('#leagues-open input:disabled').first().waitFor().catch(() => {});
+  check(`${phone}: two countries at most, and the screen stays on`, await p.locator('#leagues-open input').nth(2).isDisabled() && /two countries at most/.test(await text('#leagues-body')) && /the screen on/.test(await text('#leagues-phone')));
+  await shot(`${phone.split(' ')[1]}-choose`);
+  await p.locator('#leagues-go').click(); await p.locator('#leagues-steps').waitFor();
+  was = await at(); await p.reload(); await again(was);
+  check(`${phone}: closed in the middle: it says so, and the saves are as they were`, /interrupted/.test(await text('#leagues-failed')) && /as it was/.test(await text('#leagues-body')) && (await names()).length === 2, (await names()).join(', '));
+  await shot(`${phone.split(' ')[1]}-cut`);
+  await p.locator('#leagues-back').click();
+  await p.locator('#leagues-open input').first().check(); await p.locator('#leagues-go').click();
+  await p.locator('#leagues-done').waitFor({ timeout: 30000 });
+  check(`${phone}: the new save is made`, (await names()).some((n) => /more leagues/.test(n)) && asked.some((u) => /leaguesworker/.test(u)), (await names()).join(', '));
+  const mark = await p.evaluate(() => Object.values(localStorage).filter((v) => /adding leagues|Add leagues on its own/.test(v)).join(' '));
+  check(`${phone}: the visit's mark no longer names a step of the work`, /Add leagues on its own/.test(mark) && !/adding leagues/.test(mark), mark.slice(0, 200));
+  await p.locator('#leagues-body button', { hasText: /^Close$/ }).click(); await p.locator('#alone-leagues').click(); await p.locator('#leagues-save').waitFor();
+  check(`${phone}: opened once more, it does not speak of the interruption again`, !/interrupted/.test(await text('#leagues-body')));
+  await p.locator('#leagues-open input').first().check(); await p.locator('#leagues-go').click(); await p.locator('#leagues-done').waitFor({ timeout: 30000 });
+  was = await at(); await p.locator('#leagues-game').click();
+  await p.waitForFunction((x) => performance.timeOrigin !== x && window.__fakeAt, was, { timeout: 60000 });
+  check(`${phone}: back to the game, which starts`, !(await p.locator('#leagues[open]').count()));
+});
+
+await scene('the switch before the sign-in', { ...base, agent: IPHONE, channel: 'preview', size: { width: 390, height: 844 } }, async ({ p }) => {
+  const no = (r) => r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'preview', preview: true, for: 'players', signedIn: false }) });
+  await p.context().route('**/files.json*', no);
+  await p.goto(new URL('/?leagues=phone', p.url()).href); await p.locator('#preview-signin').waitFor();
+  await p.context().unroute('**/files.json*', no);
+  await p.goto(new URL('/', p.url()).href); await start(p);                     // back from the sign-in: the bare address
+  await p.locator('#editor-open').click(); await p.locator('#editor-leagues').click(); await p.locator('#leagues-alone, #leagues-elsewhere').first().waitFor();
+  check('an iPhone: the switch opened before signing in is on after it (C520)', await p.locator('#leagues-alone').count() === 1);
+});
+
+await scene('a phone on the main site', { ...base, agent: PIXEL, query: '?leagues=phone' }, async ({ p, text }) => {
+  await p.locator('#editor-leagues').click(); await p.locator('#leagues-elsewhere').waitFor();
+  check('the main site: the switch does nothing', !/two countries|loads again/.test(await text('#leagues-body')) && !(await p.locator('#leagues-alone').count()));
 });
 
 await scene('another language', { ...base, lang: 'de', marked: true }, async ({ p }) => {

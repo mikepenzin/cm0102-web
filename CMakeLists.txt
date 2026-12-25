@@ -947,6 +947,13 @@ if(NOT WIN32)
     target_link_options(season_dates_at_top_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_dates_at_top COMMAND season_dates_at_top_test)
+    # F181: a cup of the engine loaded before its draw gets the class's stage slots.
+    add_executable(season_cup_load_before_draw_test tests/recomp/season_english_stub.c
+        tests/seasons/test_season_cup_load_before_draw.c src/recomp_rt/win/season_cup_engine.c)
+    target_include_directories(season_cup_load_before_draw_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_cup_load_before_draw_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_cup_load_before_draw COMMAND season_cup_load_before_draw_test)
     # F169: asking a league that splits for its match dates changes nothing, and an old save does not split again.
     add_executable(season_split_asked_test tests/recomp/season_english_stub.c tests/seasons/test_season_split_asked.c
         src/recomp_rt/win/season_sizes.c src/recomp_rt/win/season_split.c src/recomp_rt/win/season_split_share.c

@@ -5,6 +5,8 @@
 #include "inflation.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_bra_states.h"
+#include "season_nl.h"
 #include "season_comps.h"
 #include "season_rules.h"
 #include "season_uefa.h"
@@ -578,9 +580,12 @@ int season_comps_made_in(uint32_t comp)
     return 0;
 }
 
+static void comps_before(const SeasonChange *c) { season_bra_states_starts(c->comp, c->season); }
+
 /* A later name of the table (Q226, Q238). */
 static void comps_after(const SeasonChange *c)
 {
+    season_bra_states_starts(c->comp, 0);
     if (!season_comps_on()) return;
     for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
         const SeasonCompDef *d = def_at(i);
@@ -596,10 +601,9 @@ static void comps_after(const SeasonChange *c)
     }
 }
 
-const SeasonRuleKind season_kind_comps = {"comps", NULL, NULL, NULL, comps_entry, NULL, comps_after};
+const SeasonRuleKind season_kind_comps = {"comps", NULL, NULL, NULL, comps_entry, comps_before, comps_after};
 
 void season_bra_champ_reset(void);     /* 0.7.4 slice 21c */
-void season_bra_states_reset(void);    /* slice 20e: season_bra_states.h */
 void season_comps_reset(void) { reset(); season_bra_states_reset(); season_bra_champ_reset(); }
 
 /* ---- The load: build_comp_object_table 0x8386f0 ---- */
@@ -973,5 +977,18 @@ static void hidden_once(void (*fn)(void))
 }
 
 RT_WRAP(00601a40, set_key_ids) { hidden_once(o_00601a40); }
-RT_WRAP(005339a0, database_load_language_names) { hidden_once(o_005339a0); }
+
+/* Config::apply_and_save calls it (0x5d85bd) after a load and at a choice of the player, and it writes names only when the
+ * language is another one (0x5339db). */
+RT_WRAP(005339a0, database_load_language_names)
+{
+    uint32_t was = rd32(g_mem, 0x9b5984u);
+    uint32_t nl = lng_depth ? 0 : season_nl_record();
+    if (!lng_depth) season_change_language_before();
+    hidden_once(o_005339a0);
+    if (lng_depth || rt_unwinding || rd32(g_mem, 0x9b5984u) == was) return;
+    if (nl) season_nl_history_record(nl);      /* its short name again, not "Asian Cup Quals" */
+    season_change_language_changed();
+}
+
 RT_WRAP(00544fc0, eng_lng_load_tables) { hidden_once(o_00544fc0); }

@@ -95,9 +95,15 @@ static int suggest(char *out, size_t size)
 
 void o_0058f500(void);
 
-/* The file dialog, cdecl (14 arguments). */
+/* The file dialog, cdecl (14 arguments), once as it opens. A key pressed before that is not the dialog's (F183): the
+ * window procedure keeps the last one until something takes it (0xb67a04 the key, 0x68d672; 0xb67a24 the character,
+ * 0x68d737). The File entry took a waiting Enter or Tab as the end of its typing and passed the cursor on to the
+ * directory (0x5617c0: 0x5619aa, 0x561a36), where the name of a save then went. The messages of keys pressed from here
+ * on are read after this, so none of them is lost. */
 RT_WRAP(0058f500, file_dialog)
 {
+    wr32(g_mem, 0xb67a04u, 0);
+    g_mem[0xb67a24u] = 0;
     char name[NAME_BYTES + 16];
     if (rt_arg(5) == NAME_BUFFER && rt_arg(6) == SAVE_ROUTINE && !g_mem[NAME_BUFFER] && suggest(name, sizeof name)) {
         memcpy(g_mem + NAME_BUFFER, name, strlen(name) + 1);

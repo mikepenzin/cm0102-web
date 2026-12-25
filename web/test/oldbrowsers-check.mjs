@@ -223,14 +223,12 @@ const CASES = {
   },
   // A small invented career read and a country ticked; the worker of the merge, a module, answers (here that it was given nothing).
   // Chrome without a window calls itself HeadlessChrome, which the page does not offer this to.
-  // Firefox gets one line in the screen's place (leaguespart.js, fits): that line and no choice.
   async leagues(b) {
     const { bytes, database } = career({ season: [2001, 1] }), chrome = b.browserType().name() === 'chromium';
     const o = await careers.openPage(sites.careers, await context(b, chrome ? { userAgent: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${b.version()} Safari/537.36` } : {}), { saves: { 'Leeds.sav': bytes } });
     await o.p.evaluate((files) => { for (const [n, d] of Object.entries(files)) window.Module.FS.writeFile(`/game/Data/${n}`, new Uint8Array(d)); }, Object.fromEntries(Object.entries(database).map(([n, d]) => [n, [...d]])));
     await o.p.click('#editor-open');
     await o.p.click('#editor-leagues');
-    if (!chrome) return { ...o, seen: /Chrome and Edge/.test(await o.p.locator('#leagues-browser').innerText()) && await o.p.locator('#leagues-save').count() === 0 };
     await o.p.check('#leagues-open input[value="Holland"]');
     const answers = await o.p.evaluate(() => new Promise((done) => { const w = new Worker('/leaguesmaker.js', { type: 'module' }); w.onmessage = (e) => done(typeof e.data.error); w.onerror = (e) => done(e.message); w.postMessage({ merge: {} }); }));
     return { ...o, seen: await o.p.isEnabled('#leagues-go') && answers === 'string' };

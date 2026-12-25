@@ -34,14 +34,17 @@ export const editorAloneNeeded = ({ device, running, players }) => Boolean(devic
 export const ALONE_KEY = 'cm0102-editor-alone';
 export const WAIT_MS = 10 * 60000;
 // True when the note is written (the reload may go).
-export function askEditorAlone(storage, set, now = Date.now()) {
-  try { storage.setItem(ALONE_KEY, JSON.stringify({ set: String(set), at: now })); return true; } catch { return false; }
+export const askEditorAlone = (storage, set, now = Date.now()) => askAlone(storage, { set: String(set) }, now);
+// what: { set }, a data set for the editor, or { leagues: true }, Add leagues on a phone (leaguespart.js).
+export function askAlone(storage, what, now = Date.now()) {
+  try { storage.setItem(ALONE_KEY, JSON.stringify({ ...what, at: now })); return true; } catch { return false; }
 }
-// { set } when this visit is the editor on its own, else null.
+// { set } or { leagues: true } when this visit is that on its own, else null.
 export function takeEditorAlone(storage, now = Date.now()) {
   let w = null;
   try { w = JSON.parse(storage?.getItem(ALONE_KEY) ?? 'null'); } catch { /* none */ }
   try { storage?.removeItem(ALONE_KEY); } catch { /* read once anyway: this visit takes it */ }
-  if (typeof w?.set !== 'string' || !w.set || typeof w.at !== 'number' || !(now - w.at >= 0 && now - w.at < WAIT_MS)) return null;
-  return { set: w.set };
+  if (typeof w?.at !== 'number' || !(now - w.at >= 0 && now - w.at < WAIT_MS)) return null;
+  if (w.leagues === true) return { leagues: true };
+  return typeof w.set === 'string' && w.set ? { set: w.set } : null;
 }
