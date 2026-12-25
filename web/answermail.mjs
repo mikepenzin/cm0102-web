@@ -1,8 +1,9 @@
-// The developer's answer to a report, by email (web/README.md, "Answers to reports"). Only an admin's own click on the admin page
-// sends one (server.mjs /api/admin/report-answer); nothing here goes out by itself.
+// The developer's answer to a report, by email (web/README.md, "Answers to reports"). An admin's own click on the admin page sends
+// one (server.mjs /api/admin/report-answer), or the support token's request (bySupport), only with a switch of its own; nothing here goes out by itself.
 import { withoutNames } from './redact.js';
 import { answerMail, answerStopPage } from './drawmail.js';
 import { dayIn, loaded, tOf } from './cloudend.mjs';
+import { SUPPORT, reportInLog } from './stats.mjs';
 
 const MAX_SAID = 500;                  // of the player's words in the email
 const SEND_MS = 30000;                 // less than the mark "on its way" is good for (stats.mjs MAIL_CLAIM_MS)
@@ -11,21 +12,25 @@ const NO_WORDS = 'No error box: sent from Help';
 // stats: reportFile, mailClaim, mailDone, mailStop, mailStopped (stats.mjs). cloud: adminIdentity (the account's address, read
 // fresh), hasAccount. mail: mail.mjs. langOf(sub): the language of the site's emails to the account. links: { token(sub), sub(token) }, the stop link's.
 // site: this site's address, where the stop link goes. playSite(report): where its player plays, for the link to Help: on another
-// site than this one the plain address, as that site may run a version whose page does not know /?help=answers.
-export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', log = () => {} }) {
+// site than this one the plain address, as that site may run a version whose page does not know /?help=answers. from: the sender
+// of these emails. supportAnswers (CM_SUPPORT_ANSWERS): the support token may answer and send too; without it there is no bySupport.
+export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', from = undefined, supportAnswers = false, log = () => {} }) {
   const on = Boolean(mail?.on && links?.token && site);
   const subOf = (id) => /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(id ?? ''))?.[1] ?? null;
-  // { at } or { error }. The answer is saved before, and stays whatever comes of this.
-  async function send(key) {
+  // { at } or { error, how }. The answer is saved before, and stays whatever comes of this. support: with the support token, one email
+  // a report and so many a day (stats.mjs supportClaim). how: the same in a word that tells nothing of the account.
+  async function send(key, { support = false } = {}) {
     if (!on) return { error: 'this server sends no emails' };
     const r = await stats.reportFile(key), sub = subOf(r?.id);
-    if (!sub) return { error: 'the report has no account: the answer is in Help, in that browser' };
-    if (await stats.mailStopped(sub)) return { error: 'this player stopped emails with answers: the answer is in Help' };
+    if (!sub) return { how: 'no account', error: 'the report has no account: the answer is in Help, in that browser' };
+    if (await stats.mailStopped(sub)) return { how: 'stopped', error: 'this player stopped emails with answers: the answer is in Help' };
     const who = await cloud.adminIdentity(sub).catch(() => null);
     if (!who?.email) return { error: 'the account has no address, or it could not be read' };
+    const claim = support ? await stats.supportClaim(key) : 'ok';
+    if (claim !== 'ok') return { how: claim, error: 'not sent' };
     const answer = await stats.mailClaim(key);
-    if (!answer) return { error: 'it is being sent already, or the answer is gone' };
-    let why = 'it was not sent', sent = false;
+    if (!answer) { if (support) await stats.supportRelease(key); return { error: 'it is being sent already, or the answer is gone' }; }
+    let why = 'it was not sent', sent = false, maybe = false;
     try {
       await loaded;
       const lang = await langOf(sub).catch(() => 'en'), t = tOf(lang), stopUrl = `${site}/api/report/mail-off?t=${encodeURIComponent(links.token(sub))}&l=${lang}`;
@@ -33,11 +38,33 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
       const words = r.sent && r.note?.trim() ? r.note.trim() : r.message === NO_WORDS ? '' : withoutNames([r.message ?? ''])[0];
       const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text,
         helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
-      sent = await mail.send({ to: who.email, as: 'the player of a report', timeoutMs: SEND_MS, ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w) => { why = w; },
+      sent = await mail.send({ to: who.email, ...(from ? { from } : {}), as: 'the player of a report', timeoutMs: SEND_MS, ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w, x) => { why = w; maybe = Boolean(x?.maybe); },
         headers: { 'List-Unsubscribe': `<${stopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
     } catch (e) { log(`answer mail: ${e.message}`); }
     const at = await stats.mailDone(key, sent);
+    if (support && !sent && !maybe) await stats.supportRelease(key);
+    // An admin's: the support token sends no other when the admin takes it back.
+    if (!support && sent) await stats.supportNote(key).catch(() => false);
     return sent ? { at } : { error: why };
+  }
+  // The support token's answer to one report, and its email when asked: { status, body }. The body says that the answer is saved and what
+  // became of the email, in one word: sent, already (one went, or may have gone, for this report), limit (of the day), no account, stopped,
+  // failed. Never whose report it is, nor why it failed.
+  async function bySupport({ key, text, email } = {}) {
+    const no = (r) => ({ status: r.status ?? 400, body: { error: r.error } });
+    if (typeof text !== 'string' || !text.trim()) return no({ error: 'an answer needs a text' });
+    const may = await stats.supportReport(key);
+    if (may.error) return no(may);
+    const r = await stats.setAnswer(key, text, SUPPORT, { own: true });
+    if (r.error) return no(r);
+    if (!await stats.supportNote(key)) return no({ error: 'the answer is saved, but not written down as the support token\'s: try again', status: 503 });
+    log(`support: an answer to report ${reportInLog(key)}`);
+    if (email !== true) return { status: 200, body: { key, saved: true } };
+    // The same text again, after it went: as before.
+    if (r.answer.emailed && r.answer.emailed >= r.answer.at) return { status: 200, body: { key, saved: true, mail: 'sent' } };
+    const m = await send(key, { support: true }), mail = m.at ? 'sent' : m.how ?? 'failed';
+    log(`support: the answer to report ${reportInLog(key)} ${mail === 'sent' ? 'sent by email' : 'not sent by email'}`);
+    return { status: 200, body: { key, saved: true, mail } };
   }
   // The stop link: GET asks, POST does it (the token in the address is the right to it; a mail app's one-click posts too).
   async function stopPage(url, post = null) {
@@ -60,5 +87,5 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
     if (gone.length) log(`answers by email: ${gone.length} stop${gone.length > 1 ? 's' : ''} of deleted accounts cleared`);
     return gone.length;
   }
-  return { on, send, tidy, stopPage, stopped: (sub) => stats.mailStopped(sub) };
+  return { on, send, ...(supportAnswers ? { bySupport } : {}), tidy, stopPage, stopped: (sub) => stats.mailStopped(sub) };
 }

@@ -3,7 +3,7 @@
 //   fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad|reminder-legend|results|answer]"
 // results: the news after a draw to those who asked for it (its stop link a sample that turns nothing off).
 // goodbye: the email when a membership ends (cloudend.mjs). reminder-squad, reminder-legend: the reminder to a winner who is a Squad Player, a Club Legend.
-import { createMailer } from './mail.mjs';
+import { ANSWER_FROM, createMailer } from './mail.mjs';
 import { answerMail, winnerMail, reminderMail, cloudEndMail, welcomeMail, signupMail, resultsMail } from './drawmail.js';
 
 const [to, lang = 'en'] = process.argv.slice(2);
@@ -33,5 +33,5 @@ const which = process.argv[4] === 'answer' ? answerMail(t, { on: from, sent: tru
   : process.argv[4] === 'reminder-squad' ? reminderMail(t, { until, keepUntil, own: 'squad', email: to, joinUrl, site })
   : process.argv[4] === 'reminder-legend' ? reminderMail(t, { until, keepUntil, own: 'legend', email: to, joinUrl, site })
   : process.argv[4] === 'reminder' ? reminderMail(t, { until, keepUntil, email: to, joinUrl, site }) : winnerMail(t, { name: 'Test', month, from, until, site });
-const ok = await mailer.send({ to, subject: `[Test] ${which.subject}`, text: which.text, html: which.html, ...(contact ? { replyTo: contact } : {}) });
+const ok = await mailer.send({ ...(process.argv[4] === 'answer' ? { from: process.env.CM_ANSWER_FROM || ANSWER_FROM } : {}), to, subject: `[Test] ${which.subject}`, text: which.text, html: which.html, ...(contact ? { replyTo: contact } : {}) });
 process.exit(ok ? 0 : 1);

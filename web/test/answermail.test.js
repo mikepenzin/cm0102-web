@@ -14,16 +14,16 @@ const A = '11111111-2222-4333-8444-555555555555', ADMIN = 'a'.repeat(32), SUPPOR
 const memoryStore = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); },
   list: async (p) => [...m.keys()].filter((k) => k.startsWith(p)).map((key) => ({ key })), delete: async (k) => { m.delete(k); } }; };
 
-async function fixture(t, { lang = 'en', on = true, playSite, contact = 'dev@example.test' } = {}) {
+async function fixture(t, { lang = 'en', on = true, playSite, contact = 'dev@example.test', supportAnswers = false } = {}) {
   const clock = { t: Date.parse('2026-12-23T10:00:00Z') }, store = memoryStore(), mails = [], logs = [], say = (l) => logs.push(l), mode = { fail: null, wait: null };
   const stats = createStats({ store, now: () => clock.t, log: say });
-  const mail = { on, send: async (m) => { await mode.wait; if (mode.fail) { m.onFail(mode.fail); return false; } mails.push(m); return true; } };
+  const mail = { on, send: async (m) => { await mode.wait; if (mode.fail) { m.onFail(mode.fail, { maybe: Boolean(mode.maybe) }); return false; } mails.push(m); return true; } };
   let address = 'player@example.com';
   const cloud = { userOf: (r) => ({ admin: { sub: '1', email: 'boss@example.com' }, player: { sub: '42', email: 'player@example.com' } })[r.headers.cookie] ?? null,
     hasAccount: async (sub) => { if (mode.unread) throw new Error('the store has a bad moment'); return sub === '42' && Boolean(address); },
     adminIdentity: async (sub) => (sub === '42' && address ? { sub, email: address } : null), directReady: Promise.resolve(false), planOf: async () => null };
   cloud.liveUserOf = async (r) => cloud.userOf(r);
-  const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, ...(playSite ? { playSite } : {}), contact, log: say });
+  const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, ...(playSite ? { playSite } : {}), contact, supportAnswers, now: () => clock.t, log: say });
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-answermail-'));
   mkdirSync(join(tmp, 'game')); writeFileSync(join(tmp, 'manifest.tsv'), '');
   const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), stats, cloud, answerMail,
@@ -185,4 +185,125 @@ test('the mailer: the log names no address when told so, also when the service s
   assert.equal(await createMailer({ apiKey: 'k', fetch, log: (l) => logs.push(l) }).send({ to: 'someone@example.com', subject: 's', text: 't', as: 'a player', onFail: (w) => { why = w; } }), false);
   assert.ok(logs.length === 1 && !logs[0].includes('@'), logs[0]);
   assert.equal(why, 'the mail service refused it (422)');
+});
+
+// ---- The support token's answers (CM_SUPPORT_ANSWERS=1): one report by its key, one email a report, 20 a day.
+const BY_SUPPORT = { authorization: `Bearer ${SUPPORT}` };
+const DAY = 86400e3;
+test('support: off without its own switch, for the answer and the email', async (t) => {
+  const f = await fixture(t), { key } = await f.report();
+  for (const body of [{ key, text: 'a' }, { key, text: 'a', email: true }]) assert.equal((await f.answer(body, BY_SUPPORT)).status, 403);
+  assert.equal(f.mails.length, 0); assert.equal((await f.stats.errorsList())[0].answer, undefined);
+});
+
+test('support: answers a report and has it emailed, once; the reply and the log name no player', async (t) => {
+  const f = await fixture(t, { supportAnswers: true }), { key } = await f.report();
+  const first = await f.answer({ key, text: 'Which save?', email: true }, BY_SUPPORT);
+  assert.deepEqual(first, { status: 200, key, saved: true, mail: 'sent' });
+  assert.equal(f.mails.length, 1); assert.equal(f.mails[0].to, 'player@example.com'); assert.equal(f.mails[0].replyTo, 'dev@example.test');
+  assert.ok(f.mails[0].text.includes('Which save?'));
+  f.clock.t += 60000;
+  assert.equal((await f.answer({ key, text: 'Which save?', email: true }, BY_SUPPORT)).mail, 'sent', 'the same again: as before, and nothing goes');
+  f.clock.t += 60000;
+  assert.equal((await f.answer({ key, text: 'Which save was it?', email: true }, BY_SUPPORT)).mail, 'already', 'one email a report');
+  assert.equal(f.mails.length, 1);
+  const row = (await f.stats.errorsList())[0];
+  assert.equal(row.answer.text, 'Which save was it?'); assert.equal(row.answer.by, 'support');
+  assert.ok(!f.logs.some((l) => /@example\.com|six seasons|Which save|g:42/.test(l)), f.logs.join('\n'));
+  assert.ok(f.logs.some((l) => /^support: an answer to report/.test(l)) && f.logs.some((l) => /^support: the answer to report .* sent by email/.test(l)));
+  assert.ok(!('by' in (await f.stats.answersOf(['g:42']))[0]), 'the player\'s page is not told who wrote it');
+});
+
+test('support: two at once send one', async (t) => {
+  const f = await fixture(t, { supportAnswers: true }), { key } = await f.report();
+  let go; f.mode.wait = new Promise((ok) => { go = ok; });
+  const both = [1, 2].map(() => f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT));
+  setTimeout(go, 200);
+  assert.deepEqual((await Promise.all(both)).map((x) => x.mail).sort(), ['already', 'sent']); assert.equal(f.mails.length, 1);
+});
+
+test('support: the owner\'s word stands: an answer of the admin is not written over, one taken back stays away', async (t) => {
+  const f = await fixture(t, { supportAnswers: true }), { key } = await f.report(), { key: other } = await f.report();
+  await f.answer({ key, text: 'Mine' });
+  assert.equal((await f.answer({ key, text: 'Another', email: true }, BY_SUPPORT)).status, 409);
+  assert.equal((await f.stats.errorsList()).find((r) => r.key === key).answer.text, 'Mine');
+  assert.ok(!('by' in (await f.stats.errorsList()).find((r) => r.key === key).answer), 'an admin\'s address goes to nobody');
+  await f.answer({ key: other, text: 'From support' }, BY_SUPPORT);
+  assert.equal((await f.answer({ key: other, text: 'Edited' })).answer.text, 'Edited');
+  assert.equal((await f.answer({ key: other, text: 'Again' }, BY_SUPPORT)).status, 409, 'edited by the owner: the owner\'s now');
+  await f.answer({ key: other, text: '' });
+  assert.equal((await f.answer({ key: other, text: 'Again', email: true }, BY_SUPPORT)).status, 409, 'taken back');
+  assert.equal(f.mails.length, 0);
+  // An answer the owner emailed and took back: no second email of that report.
+  const { key: third } = await f.report();
+  await f.answer({ key: third, text: 'By the owner', email: true }); await f.answer({ key: third, text: '' });
+  assert.equal((await f.answer({ key: third, text: 'Again', email: true }, BY_SUPPORT)).status, 409);
+  assert.equal(f.mails.length, 1);
+});
+
+test('support: only a report that the player sent, or an error that stopped the game, of the last 30 days', async (t) => {
+  const f = await fixture(t, { supportAnswers: true }), auto = async (message, where) => { const r = await f.stats.report({ message, where, log: [] }, { sub: '42' }, '', { account: true }); f.clock.t += 1000; return r.key; };
+  const stopped = await auto('The game stopped: RuntimeError: unreachable', 'fail');
+  assert.equal((await f.answer({ key: stopped, text: 'Yes', email: true }, BY_SUPPORT)).mail, 'sent');
+  for (const [m, w] of [['Could not read the file', 'page'], ['sudden stop: the last visit stopped while in the game', 'sudden stop'], ['blocked: no WebAssembly', 'requirements']]) {
+    assert.equal((await f.answer({ key: await auto(m, w), text: 'Yes', email: true }, BY_SUPPORT)).status, 403, w);
+  }
+  const { key } = await f.report();
+  f.clock.t += 30 * DAY + 1000;
+  assert.equal((await f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT)).status, 403, 'too old');
+  assert.equal((await f.answer({ key: 'reports/2026-12-23/1-abc.json', text: 'Yes' }, BY_SUPPORT)).status, 404);
+  assert.equal((await f.answer({ key: 'reports/answers.json', text: 'Yes' }, BY_SUPPORT)).status, 404);
+  const { key: now } = await f.report();
+  for (const text of ['', '   ', null]) assert.equal((await f.answer({ key: now, text }, BY_SUPPORT)).status, 400, 'support takes no answer away');
+  assert.equal((await f.answer({ key: [now, stopped], text: 'Yes' }, BY_SUPPORT)).status, 404, 'one report at a time');
+  assert.equal(f.mails.length, 1);
+});
+
+test('support: no account, stopped by the player, failed; a refused email can be tried again, one that may have gone cannot', async (t) => {
+  const f = await fixture(t, { supportAnswers: true }), say = async (key) => f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT);
+  assert.deepEqual(await say((await f.report({}, null)).key).then((r) => [r.status, r.saved, r.mail]), [200, true, 'no account']);
+  await f.stats.mailStop('42', true);
+  const { key } = await f.report();
+  assert.equal((await say(key)).mail, 'stopped');
+  await f.stats.mailStop('42', false);
+  f.mode.fail = 'the mail service refused it (422)';
+  assert.deepEqual(await say(key), { status: 200, key, saved: true, mail: 'failed' });
+  f.mode.fail = null;
+  assert.equal((await say(key)).mail, 'sent');
+  const { key: slow } = await f.report();
+  f.mode.fail = 'no answer in time'; f.mode.maybe = true;
+  assert.equal((await say(slow)).mail, 'failed');
+  f.mode.fail = null; f.clock.t += 3600e3;
+  assert.equal((await say(slow)).mail, 'already');
+  assert.equal(f.mails.length, 1);
+  f.gone();
+  assert.equal((await say((await f.report()).key)).mail, 'failed', 'the address could not be read');
+});
+
+test('support: 20 emails a day in all, then the answer is saved without one, until the next day', async (t) => {
+  const f = await fixture(t, { supportAnswers: true }), keys = [];
+  const S = { sub: '42', email: 'player@example.com' };
+  for (let n = 0; n < 22; n++) { if (n === 15) f.clock.t += DAY; keys.push((await f.stats.send({ anon: A, note: `n${n}`, log: [] }, S)).key); }
+  const got = [];
+  for (const key of keys) { f.clock.t += 1000; got.push((await f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT)).mail); }
+  assert.deepEqual(got, [...Array(20).fill('sent'), 'limit', 'limit']); assert.equal(f.mails.length, 20);
+  f.clock.t += DAY;
+  assert.equal((await f.answer({ key: keys[20], text: 'Yes', email: true }, BY_SUPPORT)).mail, 'sent');
+});
+
+test('support: what cannot be written down is not sent', async (t) => {
+  const f = await fixture(t, { supportAnswers: true }), { key } = await f.report(), put = f.store.put;
+  await f.answer({ key, text: 'Yes' }, BY_SUPPORT);
+  f.store.put = async (k, v) => { if (/support-answers/.test(k)) throw new Error('the store has a bad moment'); return put(k, v); };
+  assert.notEqual((await f.answer({ key, text: 'Yes', email: true }, BY_SUPPORT)).mail, 'sent'); assert.equal(f.mails.length, 0);
+});
+
+test('the sender: these emails have their own, the others keep theirs', async () => {
+  const sent = [], mail = createMailer({ apiKey: 're_x', from: 'Draw <draw@example.test>', fetch: async (u, o) => { sent.push(JSON.parse(o.body).from); return { ok: true }; } });
+  await mail.send({ to: 'a@example.test', subject: 's', text: 't' });
+  await mail.send({ to: 'a@example.test', subject: 's', text: 't', from: 'Support <support@example.test>' });
+  assert.deepEqual(sent, ['Draw <draw@example.test>', 'Support <support@example.test>']);
+  const lost = createMailer({ apiKey: 're_x', fetch: async () => { throw new Error('reset'); } }), no = createMailer({ apiKey: 're_x', fetch: async () => ({ ok: false, status: 422, text: async () => '' }) }), how = [];
+  for (const m of [lost, no]) await m.send({ to: 'a@example.test', subject: 's', text: 't', onFail: (w, x) => how.push(Boolean(x?.maybe)) });
+  assert.deepEqual(how, [true, false], 'a request that was cut off may have gone');
 });

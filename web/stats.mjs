@@ -45,7 +45,11 @@ const HISTORY = 'reports/history.json';           // the last states of each rep
 const CAUSES = 'reports/causes.json';             // the states of whole causes (setCause, causestate.mjs)
 const VERSIONS = 'reports/versions.json';         // the versions the servers ran, to say what a fix is in (noteVersion)
 const ANSWERS = 'reports/answers.json';           // the developer's answers, by the id of the report's player (setAnswer)
+export const SUPPORT = 'support';                  // who wrote an answer, of the support token (setAnswer's by)
 const NO_MAIL = 'reports/nomail.json';            // the accounts that stopped emails with answers (mailStop)
+const SUPPORT_ANSWERS = 'reports/support-answers.json';   // the reports answered with the support token, and the emails (supportClaim)
+export const SUPPORT_MAILS_A_DAY = 20;            // emails with answers of the support token, all players together
+const SUPPORT_DAYS = 30;                          // it answers reports this young
 const MAIL_CLAIM_MS = 60000;                      // an answer's email on its way: no second one meanwhile
 export const MAX_ANSWER = 2000;                   // characters of an answer
 const ANSWERS_A_PLAYER = 20;                      // answers kept for one id, the newest
@@ -1092,15 +1096,16 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       if (!all[id].length) delete all[id];
     }
   }
-  // { key: { text, at, seen } } for the admin's list.
+  // { key: { text, at, seen } } for the admin's list. by: only 'support'; an administrator's address stays in the file.
   async function answers(fresh = false) {
     const out = {};
-    for (const list of Object.values(await (fresh ? answersFile.fresh() : answersFile.read()))) for (const { key, text, at, seen, emailed } of list) out[key] = { text, at, seen, ...(emailed ? { emailed } : {}) };
+    for (const list of Object.values(await (fresh ? answersFile.fresh() : answersFile.read()))) for (const { key, text, at, seen, emailed, by } of list) out[key] = { text, at, seen, ...(emailed ? { emailed } : {}), ...(by === SUPPORT ? { by } : {}) };
     return out;
   }
   // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again; the same one stays as it is.
-  // emailed: when an email with it went last (answermail.mjs).
-  async function setAnswer(key, textIn, by) {
+  // emailed: when an email with it went last (answermail.mjs). own: only where there is no answer, or one by the same (the support
+  // token's, which never writes over the admin's).
+  async function setAnswer(key, textIn, by, { own = false } = {}) {
     const t = String(textIn ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
     if (t.length > MAX_ANSWER) return { error: `an answer may have ${MAX_ANSWER} characters at most`, status: 400 };
     if (!REPORT_KEY.test(String(key)) || !store && !data.reports.some((r) => r.key === key)) return { error: 'no such report', status: 404 };
@@ -1113,15 +1118,19 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (!/^g:[0-9A-Za-z_-]{1,64}$/.test(String(id)) && !(String(id).startsWith('a:') && ANON.test(String(id).slice(2)))) {
       return { error: 'this report has no player id: an answer cannot reach anyone', status: 400 };
     }
-    let entry = null;
+    let entry = null, taken = false;
     const done = await answersFile.change((all) => {
-      const had = (all[id] ?? []).find((a) => a.key === key), list = (all[id] ?? []).filter((a) => a.key !== key);
+      const had = (all[id] ?? []).find((a) => a.key === key);
+      taken = own && Boolean(had) && had.by !== by;
+      if (taken) return false;
+      const list = (all[id] ?? []).filter((a) => a.key !== key);
       entry = !t ? null : had?.text === t ? had : { key, text: t, at: new Date(now()).toISOString(), seen: false, by: String(by ?? ''), ...(had?.emailed ? { emailed: had.emailed } : {}), ...(had?.mailing ? { mailing: had.mailing } : {}) };
       if (entry) list.push(entry);
       all[id] = list;
       return true;
     });
     if (!done) return { error: 'the answers could not be read or changed meanwhile; try again', status: 503 };
+    if (taken) return { error: 'the owner answered this report: that answer stays', status: 409 };
     return { key, answer: entry && { text: entry.text, at: entry.at, seen: entry.seen, ...(entry.emailed ? { emailed: entry.emailed } : {}) } };
   }
   // The email of an answer (answermail.mjs). mailClaim: the answer to send, marked as on its way, so two presses or two servers
@@ -1141,6 +1150,39 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (await changeAnswer(key, (a) => { delete a.mailing; if (sent) a.emailed = at; return true; }) === null && sent) log('stats: an answer went by email, but that was not written down');
     return at;
   };
+  // What the support token did (answermail.mjs bySupport): { [report's key]: { at, mailed? } }, no player. It outlives an answer that
+  // the owner takes back, so that one is not written or sent again. Two servers count together. As long as such a report can be answered.
+  const supportFile = sharedFile({ store, key: SUPPORT_ANSWERS, name: 'answers of the support token', log, now,
+    prune: (all) => { const from = supportFrom(); for (const k of Object.keys(all)) if (all[k].at < from) delete all[k]; } });
+  const supportFrom = () => new Date(now() - SUPPORT_DAYS * 86400000).toISOString();
+  // The report it may answer, or { error, status }: one the player sent, or the page with an error box that stopped the game (loader.js
+  // fail()). Not a sudden stop: that is a guess of the next visit, and the player may have closed the tab. taken: answered by it before,
+  // and the answer is gone.
+  async function supportReport(key) {
+    const r = typeof key === 'string' && REPORT_KEY.test(key) ? await reportFile(key).catch(() => null) : null;
+    if (!r) return { error: 'no such report', status: 404 };
+    if (!r.sent && r.where !== 'fail') return { error: 'only a report that the player sent, or an error that stopped the game', status: 403 };
+    if (!(r.at >= supportFrom())) return { error: `only a report of the last ${SUPPORT_DAYS} days`, status: 403 };
+    try {
+      const [did, ans] = await Promise.all([supportFile.fresh(), answers(true)]);
+      if (Object.hasOwn(did, key) && !ans[key]) return { error: 'the owner took the answer back: it stays away', status: 409 };
+    } catch { return { error: 'the answers could not be read; try again', status: 503 }; }
+    return { ok: true };
+  }
+  const supportNote = (key) => supportFile.change((all) => (all[key] ? false : Boolean(all[key] = { at: new Date(now()).toISOString() })));
+  // Its email of a report, written down before it goes: 'ok', 'already' (one went, or may have gone), 'limit' (of the day) or
+  // 'failed' (not written, so not sent). supportRelease: the mail service refused it, so it may be tried again.
+  async function supportClaim(key) {
+    let out = 'failed';
+    const at = new Date(now()).toISOString(), today = at.slice(0, 10);
+    const done = await supportFile.change((all) => {
+      out = all[key]?.mailed ? 'already' : Object.values(all).filter((x) => x.mailed?.startsWith(today)).length >= SUPPORT_MAILS_A_DAY ? 'limit' : 'ok';
+      if (out === 'ok') all[key] = { at, ...all[key], mailed: at };
+      return out === 'ok';
+    }).catch(() => false);
+    return done ? out : 'failed';
+  }
+  const supportRelease = (key) => supportFile.change((all) => Boolean(all[key]?.mailed) && delete all[key].mailed).catch(() => false);
   const noMailFile = sharedFile({ store, key: NO_MAIL, name: 'who stopped emails with answers', log, now });
   // Read fresh before each email: a stop counts at once. Not read: as stopped, for no email goes on a guess.
   const mailStopped = async (sub) => { try { return Object.hasOwn(await noMailFile.fresh(), `g:${sub}`); } catch { return true; } };
@@ -1210,6 +1252,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     // Answers older than the reports go too (the file keeps the last 90 days).
     const cut = new Date(t - REPORT_DAYS * 86400000).toISOString();
     await answersFile.change((all) => Object.values(all).some((list) => list.some((a) => a.at < cut))).catch((e) => log(`stats: old answers not removed: ${e.message}`));
+    await supportFile.change((all) => Object.values(all).some((x) => x.at < supportFrom())).catch((e) => log(`stats: old answers not removed: ${e.message}`));
     // Their states go with them (the state, who set it and when).
     try {
       for (const f of [statesFile, historyFile]) await f.change((all) => Object.keys(all).some((k) => dayOfKey(k) < oldest));
@@ -1345,7 +1388,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportNote, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

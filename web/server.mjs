@@ -45,7 +45,7 @@ import { createDraw, entryKey } from './draw.mjs';
 import { createChristmas, recordKey } from './christmas.mjs';
 import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
-import { createMailer } from './mail.mjs';
+import { ANSWER_FROM, createMailer } from './mail.mjs';
 import { sealer } from './auth.mjs';
 import { createAnswerMail } from './answermail.mjs';
 import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
@@ -454,10 +454,12 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
   const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   const admin = (adminToken && bearer === adminToken) || (user && admins.has(String(user.email).toLowerCase()));
   // The support token (CM_SUPPORT_TOKEN): reads the error reports, sets their state and reads the online-running count
-  // (the relay's deploy guard, from a cloud session), nothing else (web/README.md "Support token").
+  // (the relay's deploy guard, from a cloud session), and with CM_SUPPORT_ANSWERS answers one report at a time (answermail.mjs bySupport);
+  // nothing else (web/README.md "Support token").
   const support = !admin && Boolean(supportToken && bearer === supportToken);
   if (support && !(((req.method === 'GET' || path === '/api/admin/report-save') && (path === '/api/admin/errors' || path === '/api/admin/report' || path === '/api/admin/report-save'))
-    || (req.method === 'PUT' && path === '/api/admin/errors') || (req.method === 'GET' && path === '/api/admin/online-running'))) {
+    || (req.method === 'PUT' && path === '/api/admin/errors') || (req.method === 'GET' && path === '/api/admin/online-running')
+    || (req.method === 'PUT' && path === '/api/admin/report-answer' && answerMail?.bySupport))) {
     req.resume(); json(res, 403, { error: 'the support token reads the error reports, sets their state and reads the online-running count only' }); return;
   }
   // An administrator's address (who set a state) goes to the admin page of a signed-in one only: not to a token, nor to the
@@ -666,8 +668,9 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
   }
   if (path === '/api/admin/report-answer') {
     // PUT { key, text }: the developer's answer to a report (stats.mjs setAnswer; an empty text takes it away), from the
-    // admin page or the admin token; not the support token (above). The log names the report, not the text or the player.
+    // admin page or the admin token; the support token only with its switch, by rules of its own (answermail.mjs bySupport). The log names the report, not the text or the player.
     if (req.method !== 'PUT') { req.resume(); json(res, 405, { error: 'PUT' }); return; }
+    if (support) { const { status, body } = await answerMail.bySupport(await readJson(req, 16 << 10) ?? {}); json(res, status, body); return; }
     const from = req.headers.origin;
     if (!(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) {
       req.resume(); json(res, 403, { error: 'not from the admin page' }); return;
@@ -1369,10 +1372,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setTimeout(purge, 120000).unref?.();
     setInterval(purge, 3600000).unref?.();
   }
-  // The developer's answers by email (answermail.mjs), at an admin's own press. The stop link is this site's; the link to Help
+  // The developer's answers by email (answermail.mjs), at an admin's own press, or with CM_SUPPORT_ANSWERS=1 at the support token's
+  // request; from CM_ANSWER_FROM. The stop link is this site's; the link to Help
   // is where the player plays: a report of the preview, on the preview; any other, on the main site.
   const ownSite = (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, '');
   const answerMail = stats && cloud ? createAnswerMail({ stats, cloud, mail: mailer, links: answerLinks(process.env.CM_SESSION_SECRET), site: ownSite, contact, log: (t) => console.log(t),
+    from: process.env.CM_ANSWER_FROM || ANSWER_FROM, supportAnswers: process.env.CM_SUPPORT_ANSWERS === '1',
     playSite: (r) => (channel === 'preview' && r.channel !== 'preview' ? mainSite.replace(/\/+$/, '') : ownSite),
     langOf: async (sub) => { const b = await store?.getBuffer(`draw/entries/${sub}.json`); return (b && JSON.parse(b.toString()).lang) || 'en'; } }) : null;
   if (answerMail) {
@@ -1380,7 +1385,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setTimeout(tidy, 90000).unref?.();
     setInterval(tidy, 86400000).unref?.();
   }
-  console.log(answerMail?.on ? 'answers by email: on (an admin sends each)' : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
+  console.log(answerMail?.on ? `answers by email: on (an admin sends each${answerMail.bySupport ? ', or the support token' : ''})` : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
