@@ -147,7 +147,7 @@ What a player can no longer see or do: nothing, as nobody has the feature yet.
 
 ## Third look: `ac23ceba`, and `32e15717` for its check
 
-**READY at `32e15717`. No new finding.** What changed since `b2e66d47`: a load that adds leagues clears the memory of the competitions it makes; the page loads the new save once more before it gives it out; the save's own parts and the manager's number in the scout ratings; Brisbane Roar under its older name.
+**READY at `d8a942aa`, not at `32e15717` as I first wrote (correction at the end), once its web build and CI have passed.** What changed since `b2e66d47`: a load that adds leagues clears the memory of the competitions it makes; the page loads the new save once more before it gives it out; the save's own parts and the manager's number in the scout ratings; Brisbane Roar under its older name.
 
 **At `ac23ceba` alone the check of the page failed** (CI and here): `addleagues-check.mjs` waited for three runs of the engine, and there are four now. The feature was right, the check was old. `32e15717` corrects it, and it passes here.
 
@@ -172,3 +172,11 @@ Run, with the engine of `ac23ceba` (the page's own `careerIn` and `addTo`, my ow
 Not run: the fourth run of the engine in a real browser with the real game (the page's check plays the engine). Not reviewed here: `32e15717` also brings claude/release-days (the days of early access) and other branches; I looked at them only where they touch Add leagues.
 
 What a player can no longer see or do: nothing from this change. The work takes one more load of the game before the save is given out.
+
+### Correction: `32e15717` does not build for the web
+
+The author found it, I had missed it. `season_calendar_game.c` 140 calls `season_comps_making` without `season_comps.h`. gcc lets that pass with a warning, emcc 7 refuses it, so the site could not have got this engine. My runs used the native engine, and no job of CI builds the web engine.
+
+`d8a942aa` adds that one `#include` and nothing else. Run: every C file that the branch changes against main, parsed with implicit declarations, wrong pointer types and wrong integer conversions as errors. At `32e15717` this one line fails; at `d8a942aa` all 11 files pass, and the native engine builds. The runs in the table above hold for `d8a942aa`: the call and its argument are the same.
+
+Not run by me: the web build itself, and the four runs in a real browser with the real game. The author has both running. The author's same-save runs (a selection: `normal,again,off,rules-on` on a loaded save and `normal,again,rules-on` on a new game, against `d310bf56`, 14 days) are reported as PASS; `--match` was not run.
