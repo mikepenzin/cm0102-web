@@ -29,7 +29,7 @@ import * as w from './words';
         @if (sharing()) { <rv-picture [review]="r" [at]="{ file: data().file, version, manager: manager() }" (back)="show(r)" /> }
         @else { <rv-season [review]="r" (back)="toSeasons()" (picture)="toPicture(r)" /> }
       } @else {
-        <rv-seasons [career]="c" [file]="data().file" [managers]="managers()" [chosen]="manager()" (manager)="chosen.set($event)" (season)="open($event)" />
+        <rv-seasons [career]="c" [file]="data().file" [managers]="managers()" [chosen]="manager()" (manager)="chosen.set($event)" (season)="open($event)" (leaving)="close()" />
       }
     } @else {
       <cm-loading>{{ t('Reading the saved game…') }}</cm-loading>

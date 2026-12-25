@@ -77,6 +77,9 @@ export const FEATURES = [
   { key: 'career-diary', name: 'Career diary',
     title: 'Careers', where: 'careers',
     line: 'Every career you play here, kept also when its save is gone.' },   // Saved games, the tab Careers (web/app/src/careers/, diarybook.js)
+  { key: 'career-timeline', needs: ['season-review'], name: 'Career timeline',
+    title: 'The story of your career', where: 'saves',
+    line: 'Your seasons as a timeline with their main events, to save or share as a PDF or a picture.' },   // Season review's list of seasons and the tab Timeline of a career in Careers (web/app/src/timeline/, story.js, storyfile.js)
   { key: 'squad-progress', name: 'Progress between saves',
     title: 'Progress', where: 'squad-hub',
     line: 'Who grew and who faded between two saves of your career, and who came and went.' },   // Squad Hub of a saved game, the tab Progress (web/app/src/hub/hub-progress.ts, squadbook.js)

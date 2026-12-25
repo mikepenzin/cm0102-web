@@ -22,6 +22,7 @@ import './unavailable.js';                            // read by Squad Hub's tab
 import { KEY as LEAGUES_KEY, createLeagues, phoneTest, takeWork } from './leaguespart.js';
 import { askAlone, askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { artOnItsWay, mountReview } from './review.js';
+import { storyPart } from './story.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
 import { mountUserFiles } from './userfiles.js';
@@ -808,7 +809,7 @@ let leaguesPart = null;                                // Add leagues (leaguespa
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
 let hub = null, progressPart = null;                   // what is open in Squad Hub (hub.js) and its tab Progress (squadbook.js), then too
 let reviewPart = null;                                 // Season review (review.js), then too
-const appPage = { get careers() { return careersPart; }, get leagues() { return leaguesPart; }, get install() { return installPart; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+const appPage = { get careers() { return careersPart; }, get leagues() { return leaguesPart; }, get install() { return installPart; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, story: storyPart({ light: () => appleMobile() !== null && running }), log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 // What Membership holds in Squad Hub, as the Scout; for every player member would be () => true, here alone.
 const membership = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open() };

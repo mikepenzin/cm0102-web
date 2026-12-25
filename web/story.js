@@ -16,6 +16,9 @@ export const letters = (name) => String(name ?? '').replace(/[\u0080-\u009f]/g, 
 const named = (id, name) => ({ id, name: letters(name) });
 const person = (x, more) => (x?.name ? { name: letters(x.name), ...more } : null);
 
+// What the screen gets of the page (web/app/src/page.ts): the files are made by a module of its own, fetched when one is asked for.
+export const storyPart = ({ light }) => ({ light, files: () => import('./storyfile.js') });
+
 // ---- A season, as both sources give it ----
 // { ref: what the source's own screen opens it with, key, year, called, half, endYear, endDay, club, comp, pos, champion,
 //   won: [{ id, name, league }] the league first, lost: [{ id, name }] finals (a second place in the league is none),
@@ -159,6 +162,7 @@ export function eventsOf(seasons, art = null) {
 // { name, sure (every season's cups are known), chapters: [{ club, from, to, stops }], stops }, the first season first. A stop is
 // a season with its events and how it stands out (gold: champions; cup: another trophy; plain; quiet: nothing but its place and one line), or
 // { gap, from, to, label }: years without a season finished at a club. A chapter is the seasons at one club with no other between.
+/** @param {string} name @param {any[]} seasons @param {any} [art] */
 export function storyOf(name, seasons, art = null) {
   const events = eventsOf(seasons, art), stops = [], chapters = [];
   const oneYear = (s) => !s.called.includes('/');

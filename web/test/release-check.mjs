@@ -49,7 +49,7 @@ const PLACES = {
   'scout-export': ['scout', '#scout-export'], 'manager-attributes': ['players', '#editor-tab-managers'], 'club-finances': ['players', '#editor-tab-clubs'],
   'squad-progress': ['players', '#editor-tab-progress'], 'squad-planner': ['planner', '#planner-view-squad'], 'injuries-bans': ['planner', '#planner-view-unavailable'],
   'own-club': ['set', '#editor-tab-ownclub, #editor-tab-ownplayer'],
-  'career-diary': ['saves', '#tab-careers'], 'user-files': ['saves', '#tab-training'], 'plain-pc-download': ['menu', '#saves-list [data-pc]'],
+  'career-diary': ['saves', '#tab-careers'], 'career-timeline': ['review', '#review .stop'], 'user-files': ['saves', '#tab-training'], 'plain-pc-download': ['menu', '#saves-list [data-pc]'],
   'game-colours': ['options', '#help-colours'], 'game-options': ['options', '#settings-game [data-option="display"]'], 'rules-this-game': ['options', '#rules-this-game'],
   backgrounds: ['options', '#settings-tab-backgrounds'], preview: ['account', '#account-preview .preview-offer'],
   'my-reports': ['help', '#help-myreports'], 'install-app': ['help', '#help-install'], 'year-story': ['help', '#help-yearcard-row'],

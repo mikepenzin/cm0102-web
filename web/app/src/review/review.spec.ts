@@ -2,6 +2,7 @@ import { setLanguage } from '/i18n.js';
 import { TestBed } from '@angular/core/testing';
 import { draw, fakePage } from '../testing';
 import { Review } from './review';
+import type { StoryPart } from '../timeline/types';
 import type { Career, Item, Reviewed, ReviewPart, Season, Which } from './types';
 
 const season = (year: number, more: Partial<Season> = {}): Season => ({ year, club: 1, clubName: 'Leeds', called: `${year}/0${year - 1999}`, comp: 7, compName: 'Premier Division', pos: 2, endYear: year + 1, ...more });
@@ -13,7 +14,7 @@ const reviewed = (s: Season, more: Partial<Reviewed> = {}): Omit<Reviewed, 'mana
   signing: null, sale: null, unsure: null, ...more,
 });
 
-async function screen({ career = {} as Partial<Career>, part = {} as Partial<ReviewPart>, at = null as Which | null, settle = true, locked = false } = {}) {
+async function screen({ career = {} as Partial<Career>, part = {} as Partial<ReviewPart>, at = null as Which | null, settle = true, locked = false, timeline = false, files = (async () => { throw new Error('no files'); }) as StoryPart['files'] } = {}) {
   TestBed.resetTestingModule();
   const page = fakePage(), opened: Career[] = [], asked: unknown[][] = [];
   const of: Record<number, ReturnType<Career['seasons']>> = {
@@ -22,12 +23,15 @@ async function screen({ career = {} as Partial<Career>, part = {} as Partial<Rev
   const all: Career = {
     managers: () => [{ id: 1, name: 'Ann', club: 1, clubName: 'Leeds' }, { id: 2, name: 'Ben', club: 1, clubName: 'Leeds' }, { id: 3, name: 'New', club: 4, clubName: 'Bury' }],
     managerAt: (place) => place + 1, seasons: (id) => of[id] ?? [], trophies: () => [],
+    readPeople: async () => {}, reviewOf: (s) => ({ ...reviewed(s), full: true, unplaced: [] }) as never,
     review: (...a) => { asked.push(a); const s = (of[a[0]] ?? []).find((x) => !x.running && x.year === a[1] && (x.half ?? 0) === a[3]) as Season | undefined; if (!s) throw new Error('gone'); return reviewed(s); },
     ...career,
   };
   const share: ReviewPart['share'] = { send: async () => {}, save: async () => {}, made: () => undefined };
   Object.defineProperty(page, 'review', { value: { read: async () => all, version: () => '1|2', opened: (c: Career) => { opened.push(c); }, share, ...part } });
   if (locked) page.features['season-review'] = { state: 'locked', badge: '', locked: 'Club Legends have it now' };
+  if (!timeline) page.features['career-timeline'] = { state: 'locked', badge: '', locked: 'the timeline later' };
+  Object.defineProperty(page, 'story', { value: { light: () => false, files } });
   const { f, el } = await draw(Review, { page, data: { file: 'Leeds.sav', season: at } });
   const shown = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => { setTimeout(r); }); await f.whenStable(); } };
   if (settle) await shown();
@@ -106,9 +110,9 @@ describe('Season review', () => {
 
   it('reads nothing while it is locked, and once when it opens to the player', async () => {
     let reads = 0;
-    const s = await screen({ locked: true, part: { read: async () => { reads++; return { managers: () => [], managerAt: () => 0, seasons: () => [], trophies: () => [], review: () => { throw new Error(); } } as Career; } } });
+    const s = await screen({ locked: true, part: { read: async () => { reads++; return { managers: () => [], managerAt: () => 0, seasons: () => [], trophies: () => [], review: () => { throw new Error(); } } as Partial<Career> as Career; } } });
     expect(reads).toBe(0);
-    s.page.features = {};
+    delete s.page.features['season-review'];
     s.page.changed(); s.page.changed();
     await s.shown();
     expect(reads).toBe(1);

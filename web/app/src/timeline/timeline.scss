@@ -3,17 +3,18 @@
 p, ol, ul { margin: 0; padding: 0; list-style: none; }
 .sum { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; }
 .sum p { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
-.sum p span { color: var(--muted); font-weight: 400; }
+.sum p span:not(.who) { color: var(--muted); font-weight: 400; }
 .sum p b { display: block; color: var(--warn); }
 .share { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-top: 8px; display: grid; gap: 8px; }
 .share > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: center; }
 .share > div > span:first-child { font-weight: 650; }
 .share .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .share button { position: relative; }
+.share[hidden] { display: none; }
 
 .club { margin-top: 22px; }
 .club > header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.club h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
+.club h3 { margin: 0; color: var(--text); text-transform: none; font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
 .club header span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* A season: its year, the line with its mark, what happened, and its Review button. The line runs from mark to mark: each season draws
@@ -57,9 +58,9 @@ p, ol, ul { margin: 0; padding: 0; list-style: none; }
 .quiet .mark { font-size: 12px; color: var(--muted); border-width: 1.5px; }
 .gap { --mid: 20px; }
 .gap p { grid-column: 3 / -1; color: var(--muted); font-size: 13px; }
-.review { grid-column: 4; align-self: start; margin-top: 4px; }
+.review { grid-column: 4; align-self: start; margin-top: calc(var(--mid) - 26px); }
 
-@media (pointer: coarse) { .cups button { height: 44px; min-width: 44px; } }
+@media (pointer: coarse) { .review { margin-top: calc(var(--mid) - 29px); } .cups button { height: 44px; min-width: 44px; } }
 /* A phone, or large letters: the year stands over the season's words, with its Review button beside it. */
 @container (max-width: 34em) {
   .stop { grid-template-columns: 48px minmax(0, 1fr) auto; }

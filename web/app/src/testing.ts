@@ -8,6 +8,7 @@ import type { InstallPart } from './install/types';
 import type { LeaguesPart } from './leagues/types';
 import type { ReviewPart } from './review/types';
 import { MATERIAL } from './in-screen';
+import type { StoryPart } from './timeline/types';
 import type { ProgressPart } from './hub/progress/types';
 import { PAGE, type FeatureAccess, type Me, type Page } from './page';
 
@@ -39,6 +40,7 @@ export function fakePage(): FakePage {
     get planner(): PlannerPart { throw new Error('a test of the Squad planner gives its own'); },
     get install(): InstallPart { throw new Error('a test of the Install screen gives its own'); },
     get review(): ReviewPart { throw new Error('a test of Season review gives its own'); },
+    get story(): StoryPart { throw new Error('a test of the timeline gives its own'); },
     get progress(): ProgressPart { throw new Error('a test of the Progress tab gives its own'); },
   };
   return page;

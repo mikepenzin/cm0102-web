@@ -89,7 +89,7 @@ jobs:
             checks: release-check.mjs adminearly-check.mjs i18n-check.mjs
           - name: careers, planner with injuries and bans, progress
             timeout: 20
-            checks: careers-check.mjs loading-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs
+            checks: careers-check.mjs timeline-check.mjs loading-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs
           - name: cloud and draw
             timeout: 20
             checks: cloud-check.mjs draw-check.mjs

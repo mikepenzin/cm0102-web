@@ -51,8 +51,9 @@ const canvasOf = ({ width, height, ops }, scale, art) => {
   return canvas;
 };
 
-const nameOf = (story, end) => `${titleText(story).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')}.${end}`;
+const nameOf = (story, end) => `${titleText(story).replace(/\u2013/g, '-').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')}.${end}`;
 // kind: 'pdf' or 'picture'. art: trophyart.js, or null. light: see LIGHT. A File.
+/** @param {'pdf' | 'picture'} kind @param {any} story @param {{ art?: any, light?: boolean }} [how] @returns {Promise<File>} */
 export async function makeFile(kind, story, { art = null, light = false } = {}) {
   const both = await getFonts(), kit = kitOf(both, art);
   if (kind === 'pdf') {
@@ -65,9 +66,6 @@ export async function makeFile(kind, story, { art = null, light = false } = {}) 
     return new File([blob], nameOf(story, 'png'), { type: 'image/png' });
   } finally { canvas.width = canvas.height = 0; }            // an iPhone keeps a canvas's memory for a while after it is gone
 }
-
-// Whether this browser's own share sheet takes such files: asked with an empty one, before anything is made.
-export const FILES = { pdf: ['career.pdf', 'application/pdf'], picture: ['career.png', 'image/png'] };
 
 export function saveFile(file) {
   const a = document.createElement('a');

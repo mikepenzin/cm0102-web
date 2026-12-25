@@ -33,6 +33,8 @@ export interface Career {
   managerAt(place: number): number;
   seasons(manager: number): (Season | Running)[];                        // the newest first
   trophies(club: number, season: Season): Trophy[];
+  readPeople(list: [number, number][], pause: () => Promise<void>): Promise<void>;
+  reviewOf(season: Season): Omit<Reviewed, 'manager'>;
   review(manager: number, year: number, club: number, half: number, n: number): Omit<Reviewed, 'manager'>;
 }
 
