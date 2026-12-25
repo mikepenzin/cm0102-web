@@ -1,7 +1,8 @@
 # Review: claude/career-timeline @ 9b2d5bab (Career story: a picture that reads in a chat, and the share box on a phone)
 
 - 25 December 2026 (UTC). One commit on main 304faba0. New work on the old branch name; the first part is in `2026-12-25-career-timeline.md`.
-- **Verdict: three findings, C529 (P2), C538 and C539 (P3).** The picture itself reads well, and the PDF is unchanged.
+- **Verdict: three findings, C529 (P2), C544 and C545 (P3).** The picture itself reads well, and the PDF is unchanged.
+- C544 and C545 were called C538 and C539 for half an hour; those numbers belong to other findings.
 - Read: the whole difference, with `storypicture.js` and `highlightsOf` line by line.
 
 ## C529: The layout of a long career's picture stops the page for seconds, in a league with two halves for half a minute
@@ -22,7 +23,7 @@
 - **How sure:** certain (measured). A real phone was not measured; four times slower is my stand-in for one.
 - **Fix:** build each season's row once and only add heights while looking for the break; or find the number of seasons by halving. A test with a limit on a career of 60 rows, two a season.
 
-## C538: Half seasons are counted twice in "and N more seasons", and cannot be told apart
+## C544: Half seasons are counted twice in "and N more seasons", and cannot be told apart
 
 - **Where:** `web/storypicture.js`, `layPicture` (`left = seasons.length - n`, rows) beside `head` (`totalsOf().seasons`, where two halves are one); `list` (`named`).
 - **What goes wrong:** 30 years at Boca Juniors: the top says "30 seasons", 30 rows follow, and under them "and 30 more seasons: in the PDF". 20 years: "20 seasons", 30 rows, "and 10 more seasons". In two columns the month of a half does not fit, and then no row has its words, so the same season stands there twice with two places and nothing to say which half is which ("2001/02 4", "2001/02 7"); "Champions" goes with it. That starts at 8 years.
@@ -30,7 +31,7 @@
 - **Severity:** P3. **How sure:** certain for the layout; the career was made up, as `story.js` gives a league with two tables a season (`half: 1` and `2`).
 - **Fix:** count what is left as `totalsOf` counts, and keep a season's two halves together, or give them a short mark that fits.
 
-## C539: "and 10 more seasons: in the PDF" where all of them fit
+## C545: "and 10 more seasons: in the PDF" where all of them fit
 
 - **Where:** `web/storypicture.js`, `layPicture`: the small cabinet is tried with four highlights only, and given up for the large one before seasons are left out with three.
 - **What goes wrong:** the design says that seasons are left out only when no form has room for all. 30 seasons at one club: 20 are shown and "and 10 more seasons". With the small cabinet and three highlights all 30 fit, 2133 high. So a longer career shows fewer seasons than a shorter one:
@@ -66,4 +67,4 @@
 
 ## What can a player no longer see or do after it?
 
-In the picture: each season's top scorer, signings and lost finals, the line about years without a club, and some seasons of a long career. All of it stays in the PDF and on the screen. The author listed it for the owner, who asked for a picture that can be read. **Needs the owner:** a yes to exactly this list. With C539 fixed, fewer seasons go.
+In the picture: each season's top scorer, signings and lost finals, the line about years without a club, and some seasons of a long career. All of it stays in the PDF and on the screen. The author listed it for the owner, who asked for a picture that can be read. **Needs the owner:** a yes to exactly this list. With C545 fixed, fewer seasons go.

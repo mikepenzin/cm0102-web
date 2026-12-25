@@ -1,0 +1,41 @@
+# Review: claude/error-reports-sweep @ 108a8ec8 (No free-room figures on a full disk, a text for a computer short of memory, game files out of memory on 2 GB devices)
+
+- 25 December 2026 (UTC). Seven commits on 32cc7bd8. Page only, no game code. It merges into main fa251586 without a conflict; I ran the checks on that merge.
+- **Verdict: one small finding, C546 (P3). The change to where saves live is right.**
+- Read: the whole difference; for change 3 also `prepareVault`, `finishVault` and `runEngine` in `loader.js`, and `migrateFrom`, `mount` and the restore in `vault.js`.
+
+## C546: Firefox on Ubuntu still reads that "the game runs on a computer", and an Android tablet now reads that it is a computer
+
+- **Where:** `web/blockedtext.js`, `isComputer`.
+- **What goes wrong:** the rule looks for `X11; Linux`.
+  - Firefox of Ubuntu says `X11; Ubuntu; Linux x86_64`. That is no computer to the rule, so the player gets the old text ("a TV box or an older phone often can't … The game runs on a computer"), the fault this change is about.
+  - Chrome on a large Android tablet asks for the pages of a computer by default and says `X11; Linux x86_64`, as a phone does with "Desktop site" on. The rule calls it a computer: "This computer has too little free memory … restart the computer". Before this change it read the right text.
+- **Run:** `isComputer` with these words: false for the first, true for the second (5 touch points).
+- **Severity:** P3, a wrong text; the game does not start there either way.
+- **How sure:** certain what the function answers; the browsers' words are from what I know of them, no such device was tried.
+- **Fix:** `X11;` in place of `X11; Linux`, and a touch screen with `X11; Linux` and no CrOS is not called a computer (a Linux laptop with a touch screen then reads the old text, which is the smaller mistake), or a text without the word computer. Both words into the unit test.
+
+## Looked at, and right
+
+- **Change 3, saves into the vault.** It is the path an iPhone and Firefox take on the same engine. A save is stored in the vault first and only then leaves the old place, one at a time. Stopped between the two, it is in both, and the next start moves it again and lists it once (`vault-check` has the case).
+- **The way back.** With `CM_ASYNCIFY_READS=memory`, `?vault=0`, or the live site's present code on the same browser, the engine is not hooked, and the saves come back out of the vault into memory. The vault is emptied only after they are stored. That code is the same in main.
+- **A full disk in the middle of the move:** the vault turns itself off, what had moved is read back, and nothing is deleted before it is stored elsewhere.
+- `deviceMemory` does not change on a device, so it does not go to and fro between the two ways. A browser that does not give it (Safari, Firefox) is as before.
+- None of the newer JavaScript functions I looked for, which Chrome 103 lacks, is in `vault.js`, `disk.js`, `saves.js`, `sw.js` or `loader.js`.
+- **Change 1.** With 1 GB or more said to be free, the text without figures is the one that was there for a browser that tells nothing. The refusal itself is as before.
+- The new text is in all nine languages, and says the same.
+
+## Run
+
+On the merge with main fa251586: the unit tests (2021 pass, 7 skipped, none fails), `lowmemory-check` (not in the author's list), `savesroom-check`, `notkept-check`, `vault-check`, `i18n-check`: all ok.
+
+Not run: the real engine (it is not here; the author measured it in Chrome 109), a real device of 2 GB, Chrome 103, `page-check` on the last commit. The move on a full disk and the way back were read, not run in a browser. No CI has run on this head: it has to be started.
+
+## Small points (no answer needed)
+
+- `server.mjs` writes at its start "from the browser's cache on an iPhone, iPad or Safari, in memory elsewhere". Firefox was missing there already, now the 2 GB devices are too.
+- `web/README.md`, the same paragraph, still says "the saves stay in memory on that engine", which has not been so since 10 December.
+
+## What can a player no longer see or do after it?
+
+The figures of the free room where the browser names 1 GB or more, which were wrong there. The old sentence on a computer. Nothing else.
