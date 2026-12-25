@@ -213,6 +213,8 @@ Idea: the cut is told once (the screen takes it, or `add` clears it).
 
 Fixed in `35ae6653`: the screen takes the interruption once. Component test (the window opened a second time), red before, and your clicks in `addleagues-check` for both phones.
 
+**Fixed.** Read in `35ae6653`: the window takes the interruption off the visit when it shows it, so opening it again starts from the choice. The author's check now has the clicks that showed it. Not run again by me; reviewer 2 has the rest of that head.
+
 ### Run
 
 - `addleagues-check.mjs` of the head: every case of the branch ok (only my own added clicks end otherwise, above). The phone's first page, choice and interruption looked at on screenshots: nothing cut off or out of the window.
