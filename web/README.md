@@ -329,7 +329,8 @@ memory all the same: packing it writes a file on that same disk, and where that 
 page's memory (`gzip`, `account.js`; before 25 December 2026 the whole sync ended there, no other save went, and the page said "no
 connection"). The sync then notes which version the storage still had (`older` in its state, `account.js`
 planSync): the next start finds that one, and the cloud's comes down over it. Without the note the older one counted as
-changed here and went up over the newer game in the cloud. Where that start still has no room for both,
+changed here and went up over the newer game in the cloud. The vault keeps the size and time of each record itself and does not
+read them then: with 0 bytes left Chromium closes the storage in the middle of it (review C552). Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
 after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
 the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
