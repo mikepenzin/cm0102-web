@@ -9,7 +9,7 @@ STUB(season_nl_league_round) STUB(season_nl_nation_of_club) STUB(season_nl_natio
 STUB(season_wcq26_europe_paths) STUB(season_wcq26_europe_template)
 
 STUB(o_00911f00) STUB(o_00914de0) STUB(o_00920590) STUB(season_abs_day) STUB(season_cc26_round_table)
-STUB(season_conmebol_days) STUB(season_conmebol_make_day) STUB(season_conmebol_round_fields) STUB(season_day_of_year)
+STUB(season_conmebol_days) STUB(season_conmebol_make_day) STUB(season_conmebol_round_fields) STUB(season_conmebol_span) STUB(season_day_of_year)
 STUB(season_friendly_keeps_original_now) STUB(season_from_abs_day) STUB(season_from_day_of_year)
 STUB(season_intl_finals_busy) STUB(season_intl_real_tie) STUB(season_intl_team_named) STUB(season_wcq26)
 STUB(season_sizes_asked)
