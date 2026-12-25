@@ -331,18 +331,19 @@ int season_bra_states_clubs(uint32_t obj, uint32_t *out, int max)
 
 /* ---- The count (Q601) ---- */
 
-/* The club count of the object's row: the start season at a new game and with changing rules off (Q232), else the
- * edition +0x40. The edition is the real season of its year (season_bra_champ.c), and that is the row of the year before:
- * edition 2003 plays row 2002/03 (season_league_edition_row; edition 2001 plays row 2001/02 too, as in the leagues).
- * Until F178 this took the row of the edition's own year, the count of the next real season. The nearest earlier known
- * count (Q248), with no end year (the after-table rule). 0 when none is known. */
+/* The club count of the object's row. With changing rules on: the edition +0x40, at a new game the start season's. The
+ * edition is the real season of its year (season_bra_champ.c), and that is the row of the year before: edition 2003 plays
+ * row 2002/03 (season_league_edition_row; edition 2001 plays row 2001/02 too, as in the leagues). Until F178 this took the
+ * row of the edition's own year, the count of the next real season. With changing rules off: the start season's own row for
+ * the whole game (Q232), which is that of the first championships played, in the year after the start (C543). The nearest
+ * earlier known count (Q248), with no end year (the after-table rule). 0 when none is known. */
 static int row_count(uint32_t obj)
 {
     const char *file = season_change_file(obj);
     int year = (int16_t)rd16(g_mem, obj + COMP_YEAR);
     if (!season_changing_rules() || season_change_is_creating()) year = season_start_year();
-    const SeasonRule *row = season_league_edition_row(file, year);
-    for (int k = row ? row->season : 0; k; k = season_rules_last_season(k - 1, file)) {
+    const SeasonRule *row = season_changing_rules() ? season_league_edition_row(file, year) : NULL;
+    for (int k = row ? row->season : season_rules_last_season(year, file); k; k = season_rules_last_season(k - 1, file)) {
         const SeasonRule *r = season_rules_find(k, file, 0);
         if (r->clubs > 0) return r->clubs;
     }

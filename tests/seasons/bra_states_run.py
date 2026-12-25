@@ -10,13 +10,15 @@ Runs (Brazil selected, RECOMP_BRA_STATES_LOG=1):
     2014-on   October 2014, to 2015/16
     2021-on   October 2021 (no state code in the city names: the tables of Q600), to 2022/23
     2001      the base game (changing rules off): no line of this slice (Q152)
+    2014-off  the 3.9.68 data, 2014/15 with changing rules off, to 2016/17 (C543)
     load      October 2014, a save in March 2015 inside the state season, loaded and played on 60 days
 
 A run passes when it ends with no error box, each of the 15 state objects that is made picks only clubs of its
 state, no club is in two of the 15 state championships of one year (a region object that keeps its region logs its
 clubs with the state "RG"), the three region objects take their state, the championships of the next calendar
 year pick again (the season changed), and every championship ends the run in the edition of the Paraense (F178: in a
-2001 start the new ones stayed a year behind).
+2001 start the new ones stayed a year behind). The row count of each line is that of the rules table: with changing rules on the
+row of the edition's real season (edition 2015: 2014/15), with it off the row of the start season in every edition (Q232, C543).
 
 --old (F178, running careers): the old build plays a 2001 career and saves it in the middle of the state tables (January
 2002) and in the off season (September 2002); the new build plays each on to 2004. The running season keeps its clubs, the
@@ -25,6 +27,7 @@ day, and the history holds one champion a year.
 """
 import collections
 import concurrent.futures
+import csv
 import os
 import re
 import shutil
@@ -43,6 +46,7 @@ RUNS = {
     "2014-on": (2014, "October 2014", 2015, "on", 0),
     "2021-on": (2021, "October 2021", 2022, "on", 0),
     "2001": (2001, None, 2002, "off", 0),
+    "2014-off": (2014, None, 2016, "off", 0),
     "load": (2014, "October 2014", 2014, "on", 250),
 }
 REGIONS = {"Brazilian North State Championship": "PA", "Brazilian Northeast State Championship": "CE",
@@ -50,6 +54,30 @@ REGIONS = {"Brazilian North State Championship": "PA", "Brazilian Northeast Stat
 PICK = re.compile(r"recomp: brazil states: (.+?) (\d{4}): (\d+) clubs of ([A-Z]{2}) \(row (-?\d+), (\d+) in the data\):(.*)")
 FORM = re.compile(r"recomp: brazil states: ([a-z]{2}) (\d{4}): the real form, ")     # its clubs have no PICK line (season_bra_champ.c)
 BOX = re.compile(r"message box from 0x[0-9a-f]+: (.*)")
+
+
+REGION_NAMES = {"Brazilian North State Championship": "Campeonato Paraense", "Brazilian Northeast State Championship": "Campeonato Cearense",
+                "Brazilian Central State Championship": "Campeonato Mato-Grossense"}
+
+
+def check_rows(name, text, table, start, rules):
+    """Every count against the rules table: the row of the season, or the nearest known one before it (Q248)."""
+    with open(table, encoding="utf-8") as f:
+        lines = f.read().split("\n")[1:]
+    known = collections.defaultdict(dict)
+    for r in csv.DictReader(lines, delimiter="\t", quoting=csv.QUOTE_NONE):
+        if r["nation"] == "Brazil" and (r["tier"] or "").startswith("state_1") and r["clubs"].isdigit() and int(r["clubs"]):
+            known[r["name"]][int(r["season"][:4])] = int(r["clubs"])
+    fails = []
+    for m in PICK.finditer(text):
+        if m[4] == "RG":                # it kept its region: no count of a state
+            continue
+        championship, year, row = REGION_NAMES.get(m[1], m[1]), int(m[2]), int(m[5])
+        season = max(2001, year - 1) if rules == "on" else start
+        want = max(((s, n) for s, n in known[championship].items() if s <= season), default=(0, 0))[1]
+        if row != want:
+            fails.append(f"{name}: {championship} {year} takes the count {row}, the row of {season} has {want}")
+    return fails
 
 
 def check_log(name, text, base):
@@ -106,7 +134,8 @@ def run_one(program, game, name, keep):
     log = open(os.path.join(work, "stderr.txt"), encoding="latin-1").read()
     if code != 0:
         return [f"{name}: the run ended with code {code} ({work})"]
-    fails = check_log(name, log, rules == "off")
+    fails = check_log(name, log, rules == "off" and year == 2001)
+    fails += check_rows(name, log, os.path.join(os.path.dirname(program), "seasons", "rules.tsv"), year, rules)
     if save_days:
         fails += run_load(program, game, work)
     return fails

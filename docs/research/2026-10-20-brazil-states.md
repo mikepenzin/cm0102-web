@@ -200,6 +200,7 @@ Tests: `bra_states_run.py` fails when a championship ends the run in another edi
   - An earlier 2021-on run met the box club_records..cpp 794 (`ReserveComp::add_result`, day 155 of 2022). A run of
     main's build without this slice met it on the same day, and the rerun of this slice did not: not this slice.
   - 2001 (changing rules off): no line of this slice.
+  - 2014-off (3.9.68 data, 2014/15 with changing rules off): every edition has the counts of the row 2014/15 (C543).
   - load: a save on day 75 of 2015 (16 March, inside the state season), loaded, 60 more days, saved: no box.
 - The two areas of 31 rows a page in the 2001-on run are menus, not the day fixtures screen (found 27 October 2026,
   O259): the Competitions menu of the side bar lists the competitions of a nation, a separator and Awards, and Brazil's
