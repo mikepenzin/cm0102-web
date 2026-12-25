@@ -12,12 +12,16 @@
 - Severity: P2 (a save lost for good). How sure: certain from the code.
 - Fix: the server's half of part 5 (the 30 days of Delete) goes to **both** servers before part 4 is shown to anyone, admins on the preview included. A line in section 8 that says what today's page and today's server do with each new thing.
 
+### Reviewer verdict (25 December 2026, 973f33ea): **Open.** The final plan does not name the shared store. Step 4 (the 30 days of a deleted save) comes before step 5, but steps 2, 3 and 5 go "to the preview first, for admins", and nothing says that step 4 must by then run on the **main site** too. The main site's Delete is the one that takes the save and its replaced versions at once. One line in section 7: step 4 is live on both servers before step 5 is shown to anyone, admins included.
+
 ## C549: A cloud save of a newer release is not in the plan
 
 - Where: section 1 (`allSaves`, `bringHere`) and section 3 (the Load window lists every cloud save).
 - What goes wrong: a save made on a newer release stays in the cloud on purpose, because the engine here would read it wrong (`planSync`, `c.newer`). The page shows it apart, with Download only (`cloud.newer()`, `web/loader.js:1232`). The plan lists "those only in the cloud" with Play, and passes a cloud save in the game's own list "the server checked it when it came". As written, the older site would get such a save and load it.
 - Severity: P2. How sure: certain that the plan does not name the case. Whoever builds it may remember it, but the plan's tables are what they work from.
 - Fix: `allSaves` marks it, `bringHere` refuses it, the Load window does not list it, and it keeps its line of today. A check with one such save.
+
+### Reviewer verdict (25 December 2026, 973f33ea): **Open, now P3.** The final plan names such a save only for the removal (condition 4). The harm is smaller than I wrote: the server refuses to give it to the older site (`web/cloud.mjs`, `how === 'get'` and the plain GET: 409 "newer"), so it cannot be loaded there. What is left: its row must not have Play or Get it here, and it must not count for "Bring all here", "Your newest saved game…" and Continue, which would offer it and then fail.
 
 ## C550: `room.js` reads the folder itself: a name-only file makes each save of the game take its size in memory
 
@@ -28,12 +32,16 @@
 - Severity: P2. How sure: certain for the numbers; what an iPhone does with them was not tried.
 - Fix: one function that tells a name-only file, used by `listSaves` and by every direct reader; the readers in the table of section 1.
 
+### Reviewer verdict (25 December 2026, 973f33ea): **Fixed.** Nothing is put into the game's folder for a save that is only in the cloud, so `room.js`, `listSaves` and the other readers see what they see today. It comes back with step 8 only.
+
 ## C551: Saving in the game over a save that is only in the cloud, with older copies on
 
 - Where: section 3, "The game writes over a save that is only in the cloud".
 - What goes wrong: with Save backups on (off by default in the browser, but a player can turn it on), the engine deletes copy 3, moves 2 to 3 and 1 to 2, and renames the old save to copy 1 (`save_backup`, `src/recomp_rt/win/files.c:211`). The old save is only a name here. So the oldest real copy goes, and copy 1 is a file with no contents: gone at the next start, and until then a Download of it would ask the cloud, which may have the new save by then.
 - Severity: P3. How sure: read from the code, not run.
 - Fix: no copy is made of a name-only file, and the copies do not move. The server keeps the version before for 30 days anyway.
+
+### Reviewer verdict (25 December 2026, 973f33ea): **Fixed,** for the same reason: the game finds no old file, so it makes no older copy and moves none. For step 8 it has to be thought of again.
 
 ## Looked at, and right
 
@@ -50,3 +58,51 @@
 ## What can a player no longer see or do after it?
 
 Nothing by this branch. The plan's own list at its end is honest, and decisions 1 to 7 are the owner's. Decision 5 changes one of 23 December (Delete takes the kept versions at once).
+
+---
+
+# The final plan @ 973f33ea
+
+25 December 2026 (UTC). A second author's plan, on main b9fa1f49. One light pass: read whole, with the code it leans on. No browser run, no suite; the sketch was not opened again.
+
+- **Verdict: a good plan, much safer than the first (the game and its folder are not touched). Not ready for the owner until its last list is complete (C556); C548, C554 and C555 are a few lines each.** Nothing speaks against the way it takes.
+- C550 and C551 are gone with the design. C548 and C549 are open, above.
+
+## C554: The safeguards come with the removal, but a save can be in the cloud only from step 3 on
+
+- Where: section 7, "The order": steps 1 to 3 are the first release; step 4 "can be built beside step 3"; step 7 "must be live before step 5 is released: the removal is what makes a Membership's end matter".
+- What goes wrong: with step 3 a save made on the laptop never reaches the phone by itself, and after a browser cleared its storage the saves do not come back by themselves (decision 9). So without any removal a save can be on no device. Example: a member's laptop browser is cleared, the card fails, the account's two weeks begin. The email still says "The saves in your browsers stay" and Account's box has no "Bring all here". The same for Delete: the copy on the other device that softens it today is not there, and the 30 days are not there yet.
+- Severity: P2 (a lost save, after weeks). How sure: certain from the plan's own rules.
+- Fix: step 7 and the Delete half of step 4 are live before step 3 is released, or in the same release, on both servers.
+
+## C555: "A device in use keeps today's way" does not hold after its storage is cleared
+
+- Where: section 2, The start (a new-way device is one "on which this account's Cloud Saves have never run … a device whose storage was cleared"); decision 9 ("A device that chose 'every save of my cloud' gets them back by themselves, as today").
+- What goes wrong: the two sentences are against each other. After a clearing the device looks like a new one, also when its player had the old way or chose it. Chromium leaves localStorage alone (`web/gonesaves.js:1-5`), so there the choice can be kept, if it is kept there; the plan does not say where. Safari's rule of 7 days takes localStorage too, so an iPhone's browser in use changes to the new way by itself, and the player's saves no longer come back.
+- Severity: P3 for what is lost (nothing: the saves are in the cloud). But the owner is told that nothing changes on a device in use, and decides on that.
+- Fix: say where the choice is kept, that the way a device has is written there from the first day (not only when the player changes it), and that a browser which lost everything starts the new way. Or keep the player's choice with the account.
+
+## C556: The list for the owner is not complete
+
+- Where: the end, "Nothing else that a player has today goes".
+- Section 1 of the plan itself has more, on a device that works the new way:
+  1. **Restore Last Saved Game loads an older save without a word** when the newest is only in the cloud. The button takes the newest file of the folder (`src/recomp_rt/win/save_last.c`). Today the start has brought the newest before. The plan answers with a note in the bar "once the game is up", which is the moment when the player presses that button. The table names it ("which may be an older one"), and so does the first of the five ways it goes wrong, for the Load window; the owner's list does not.
+  2. **Squad Hub, Progress between saves and Add leagues** do not list the saves that are only in the cloud. A line says how many there are.
+  3. **The year story** leaves out the seasons of those saves.
+  4. **Download all** does not have them in the zip. It says which.
+  5. **Season review, Download and the Hub** wait for a download first, and need a connection.
+  6. **The Career diary** does not read such a save. After a Delete of it, only the seasons that the diary had read stay.
+- Severity: P2: by the project's rule the owner decides on this list. How sure: certain.
+- Fix: put them into the list. For the first one I would also say it where the player is: the offer of the newest save before the game starts, in the place of today's "Getting your cloud saves", with "Get it and play" and "Start without it". Today's overlay stands there already, so it is no new screen.
+
+## The four questions
+
+- **C548 to C551:** two are gone, two are open (above).
+- **Restore Last Saved Game:** yes, it silently takes the older save. The player is told only by a note in the bar beside the game (C556, 1).
+- **New devices the new way, devices in use the old way:** no save is lost by the mixture. A device of the old way brings every save as today, also a save that got its second name from another device. Two limits to know: the rule "a save here never goes over a cloud save that this device does not hold" protects only devices of the new way, an old-way device keeps today's rule (the later wins, the other is kept 30 days); and C555.
+- **The list of what a player could no longer do:** not complete (C556).
+
+## Small points (no answer needed)
+
+- The full disk: the plan's question is answered, it was a fault, and its fix is on `claude/full-disk-to-cloud` (C552 there is open). The first half of step 6 can go.
+- Condition 2 of the removal relies on the note of an older version. C552 shows that this note can be missing on a disk that is full to its last byte. The other half of the condition (the save here is whole in the storage) covers it.
