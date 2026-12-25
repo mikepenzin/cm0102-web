@@ -131,7 +131,7 @@ export function layPicture(story, kit) {
     // From the most there can be room for: two columns of nothing but seasons.
     for (let n = Math.min(order.length - 1, Math.max(1, 2 * Math.floor(room / 64))); !rows; n--) { const got = forms[2](new Set(order.slice(0, n).flat())); if (got.h <= room || n === 1) { rows = got; left = order.length - n; } }
     line.h = rows.h + 12;
-    say(kit, line, tn(left, { one: 'and {n} more season: in the PDF', other: 'and {n} more seasons: in the PDF' }), 30, false, SOFT);
+    say(kit, line, tn(left, { one: 'and {n} more season', other: 'and {n} more seasons' }), 30, false, SOFT);
     rows = { ...rows, h: rows.h + 48, ops: [...rows.ops, ...line.ops] };
   }
   const ops = [], parts = [];

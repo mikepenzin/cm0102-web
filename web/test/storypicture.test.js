@@ -78,7 +78,7 @@ test('the years, and a club’s own name and years, are whole; a season not show
   for (const [what, list] of CAREERS) {
     const p = layPicture(story(list), kit), shown = new Set(kinds(p, 'season').map((x) => x.key));
     for (const s of list) if (shown.has(s.key)) assert.ok(texts(p).some((op) => op[3] === s.called), `${what}: ${s.called}`);
-    assert.equal(/more seasons?: in the PDF/.test(said(p)), p.left > 0, what);
+    assert.equal(/and \d+ more seasons?/.test(said(p)), p.left > 0, what);
     if (p.left) assert.ok(said(p).includes(`and ${p.left} more season`), what);
     assert.ok(shown.has(list.at(-1).key), `${what}: the last season`);
   }

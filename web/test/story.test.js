@@ -46,10 +46,12 @@ test('up and down: only the same club, the next year, and leagues whose levels a
 test('the best and the worst place need four seasons in one league, and the worst one must be the only one', () => {
   const of = (...places) => kinds(places.map((p, i) => at(2001 + i, p)), null).map((l) => l.filter((k) => ['best', 'worst'].includes(k)).join());
   assert.deepEqual(of(5, 9, 3), ['', '', '']);
-  assert.deepEqual(of(5, 9, 3, 6, 3), ['', 'worst', 'best', '', '']);
+  assert.deepEqual(of(5, 19, 3, 6, 3), ['', 'worst', 'best', '', '']);
+  assert.deepEqual(of(1, 1, 2, 1), ['', '', '', ''], 'a second place is no worst place to speak of');
+  assert.deepEqual([of(1, 5, 6, 12)[3], of(1, 5, 6, 13)[3]], ['', 'worst'], '12th is the upper half of 24');
   assert.deepEqual(of(9, 9, 3, 6), ['', '', 'best', '']);
   assert.deepEqual(of(4, 4, 4, 4), ['', '', '', '']);
-  assert.deepEqual(of(1, 5, 6, 7), ['', '', '', 'worst'], 'the best is a title: that is said already');
+  assert.deepEqual(of(1, 5, 6, 17), ['', '', '', 'worst'], 'the best is a title: that is said already');
 });
 
 test('a record of the career is said only when every season is certain', () => {

@@ -102,7 +102,7 @@ export function cabinet(kit, won, { small = false, columns = 2, room = ROOM, she
     });
     b.h += h;
   }
-  if (shown.length < won.length) { b.h += 4; say(kit, b, tn(won.length - shown.length, { one: 'and {n} more trophy: in the PDF', other: 'and {n} more trophies: in the PDF' }), 28, false, FAINT); }
+  if (shown.length < won.length) { b.h += 4; say(kit, b, tn(won.length - shown.length, { one: 'and {n} more trophy', other: 'and {n} more trophies' }), 28, false, FAINT); }
   return b;
 }
 

@@ -34,7 +34,7 @@ at two levels, nothing is said:
 3. the first continental trophy; the first cup (only when the cups of every season before are known)
 4. promoted, relegated: the club's next season, a year later under the same manager, is in a league our drawings know to be higher or lower
 5. a final lost
-6. the best and the worst place in the league with the most seasons (four at least)
+6. the best and the worst place in the league with the most seasons (four at least); the worst only from 13th down, so that a second place is never called the worst (how many clubs the league had is not known here)
 7. the record signing and the record sale of the career, when every season's moves are certain
 8. the most league goals of one player in a season, when no other season can hide as many
 9. the biggest win of the career, when all its matches were seen
@@ -67,7 +67,7 @@ Made in the browser at the press; nothing goes to our server and there is no lin
   years). What a season's own line had besides (top scorer, signings, finals) is in the PDF only.
 - **A long career in the picture.** The first of these that fits with every season: one column with the league in each line; one column under a line
   with the league; two columns; two columns under a smaller cabinet, with a highlight less if need be. Else that, with the seasons that won most, one of each club before a
-  second of any while there is room, the last season always, and the line "and N more seasons: in the PDF". Ten seasons with seven trophies each
+  second of any while there is room, the last season always, and the line "and N more seasons". Ten seasons with seven trophies each
   fit in one column, about thirty at one club in two. A season in two halves (Argentina) is one season in every count; in two columns its rows say 1/2 and 2/2.
 - **Letters.** Inter Regular and Bold (SIL Open Font License, `web/fonts/LICENSE-Inter.txt`), fetched at the first press only.
 - **Share PDF** and **Share picture** are there only where the browser's own share sheet takes such files. When making the file took too long and the

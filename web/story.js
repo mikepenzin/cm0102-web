@@ -93,13 +93,15 @@ export function fromDiary(career) {
 //  up, down   the club's next season, a year later under the same manager, is in a higher or lower league, as the game's own data have it (leaguelevels.js)
 //  final      a final lost, the most important competition first
 //  best, worst  the place in the league the career has most seasons in (four at least): the first time of the best one, unless it is
-//             the first place (the title says that), and the worst one when there is only one such
+//             the first place (the title says that), and the worst one when there is only one such and it is below UPPER
 //  signing, sale  the highest fee of the career, when every season's moves are certain
 //  goals      the most league goals of one player in a season, when nobody of another season can have as many
 //  win        the biggest win of the career, when all its matches were seen
 //  scorer     the season's top scorer, one that is certain, where there is room; without one the player of the season, then the biggest signing
 // art: trophyart.js, or null while (or because) it is not there: without it no abroad.
 const ORDER = ['haul', 'title', 'streak', 'abroad', 'cup', 'up', 'down', 'final', 'best', 'worst', 'signing', 'sale', 'goals', 'win', 'scorer', 'player', 'bought'];
+// A second place is no "worst place" to speak of. How many clubs a season's league had is not known here: up to this place it is the upper half of 24.
+const UPPER = 12;
 export function eventsOf(seasons, art = null, limit = MOST) {
   const out = seasons.map(() => []), add = (i, kind, more = {}) => out[i].push({ kind, ...more });
   const many = seasons.length > 1;
@@ -134,7 +136,7 @@ export function eventsOf(seasons, art = null, limit = MOST) {
   if (most.length >= ENOUGH) {
     const places = most.map((i) => seasons[i].pos), best = Math.min(...places), worst = Math.max(...places);
     if (best > 1 && best < worst) add(most[places.indexOf(best)], 'best');
-    if (best < worst && places.filter((p) => p === worst).length === 1) add(most[places.indexOf(worst)], 'worst');
+    if (best < worst && worst > UPPER && places.filter((p) => p === worst).length === 1) add(most[places.indexOf(worst)], 'worst');
   }
   // The records of the career: the first season that has one.
   const record = (kind, of, sure) => {

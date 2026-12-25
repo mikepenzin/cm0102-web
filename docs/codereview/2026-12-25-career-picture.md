@@ -60,7 +60,7 @@ Taken. Seasons are chosen, left out and counted as whole seasons, both halves to
 
 Taken. The small cabinet and then three highlights are tried before a season is left out, and the small cabinet stays when some are. 30 at one club and 21 at several clubs are now whole (in the test); 25 at several clubs show 21, forty show 21. A name that takes two lines costs a row or two.
 
-Of the small points: the lost final among the highlights is now the one of the most important cup. "In the PDF" is the orchestrator's wording and stays until the owner says otherwise. Eight cups in one row stay as they are.
+Of the small points: the lost final among the highlights is now the one of the most important cup. "In the PDF" is gone: "and 22 more seasons". Eight cups in one row stay as they are.
 
 ## Looked at, and right
 
