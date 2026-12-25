@@ -139,7 +139,10 @@ const SURFACES = {
   planner: async (p) => { await hub(p, SAVE, '#editor-tab-planner'); await p.waitForTimeout(500); },
   set: (p) => hub(p, '#editor-home [data-open-set="10"]'),
   saves: (p) => p.click('#saves-open'),
-  menu: async (p) => { await p.click('#saves-open'); await p.locator('#saves-list button[data-more]').first().click(); },
+  // The list is drawn again for up to a second after the window opens, and each time closes the menu: opened until it has stayed open.
+  menu: async (p) => { await p.click('#saves-open'); let open = 0;
+    const stays = await wait(async () => { if (await seen(p, '#saves-list .more .menu')) return Date.now() - open > 700; await p.locator('#saves-list button[data-more]').first().click(); open = Date.now(); return false; }, 15000);
+    if (!stays) throw new Error('the menu of a save does not stay open'); },
   options: async (p) => { await p.click('#settings-open'); await p.waitForTimeout(200); },
   patches: async (p) => { await p.click('#settings-open'); if (await p.locator('#settings-tab-patches').isVisible()) await p.click('#settings-tab-patches'); },
   account: (p) => p.click('#account-open'),
