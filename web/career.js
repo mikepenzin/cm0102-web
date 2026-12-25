@@ -557,6 +557,11 @@ export class Career {
   review(manager, year, club = null, half = null, n = null) {
     const s = this.seasons(manager).filter((x) => x.year === year && !x.running && (club === null || x.club === club) && (!half || x.half === half) && (!n || (x.n ?? 1) === n)).at(-1);
     if (!s) throw fail({ key: 'no finished season {season} in this saved game', vars: { season: seasonText(year) } });
+    return this.reviewOf(s);
+  }
+  // The same of a season that seasons() gave.
+  reviewOf(s) {
+    const { year } = s;
     // games: a row's matches, where the game counted only the last groups' (Turkey's third level).
     const table = this.table(s.comp, year, s.half).map((r) => (playedOf(r) > r.p ? { ...r, games: playedOf(r) } : r)), row = table.find((r) => r.club === s.club) ?? null;
     const gamesFrom = (from) => this.fixtures().filter((m) => m.at >= from && m.at < s.to && (m.home === s.club || m.away === s.club)).map((m) => {
