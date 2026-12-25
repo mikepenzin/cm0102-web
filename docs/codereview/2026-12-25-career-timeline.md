@@ -1,7 +1,7 @@
 # Review: claude/career-timeline @ ed020457 (the timeline of a career, its PDF and picture)
 
 - 25 December 2026 (UTC). A new feature, key `career-timeline`, not released. On main 1bec2f7a; main has moved on since, and git merges the two without a conflict.
-- **Verdict: not ready. C524 (P2) first: a relegation in Spain is told as a promotion. C525, C526 and C527 (P3) are smaller.** The rest holds.
+- **Verdict on 91c756b0 (second look, 25 December): not ready. C526 is Fixed. C524 (P2), C525 (P3) and C527 (P3) are open: the new head has no answer to them, and C524 now reaches the headline as well.** The rest of this file is about ed020457, except the verdicts under the findings and the part "Second look".
 - **CI has not run on this branch** (`web.yml` starts by itself only on main and on pull requests). It needs one run by hand on the head that is to be merged: `page-check` was not run by the author, and several checks only on the build before the last commit.
 - Read: the whole difference except the pictures and the mockup; of the languages German and French.
 - Run on this head: `timeline-check`, `careers-check` and `release-check`, all ok; 99 unit tests of the parts touched, all pass; and my own cases below.
@@ -26,6 +26,10 @@
 - **How sure:** sure of the rule and of the names. I had no save of such a career to open.
 - **Fix:** take the level from the competition's number where it is known (53 is the second level, 103 the third; 12, 13 and 14 in France), or give nothing for these names. A test over every pair of a country's names of one season, against the levels in `rules.tsv`, would find the next one. I went through the other countries' names in `trophies-names.mjs` by eye and saw no other wrong direction, only moves that are left out.
 
+### Reviewer verdict (25 December, 91c756b0): Open
+
+No answer, and `trophyart.js` is unchanged. It weighs more now: `praiseOf` puts a promotion on top of a career that won nothing. A career that went from the Segunda División down to the Primera Federación is headed "Promoted to the Spanish Primera Federación · 4th in the Spanish Primera Federación", on the page and on the cover of the PDF and the picture (run with this head's code).
+
 ## C525: Season review opened from Careers gives a screen reader the wrong club
 
 - **Where:** `web/app/src/timeline/timeline.ts`, the fixed ids `story-files`, `story-club-0`, `story-club-1` …
@@ -34,6 +38,10 @@
 - **Severity:** P3. Only who uses a screen reader notices.
 - **How sure:** sure.
 - **Fix:** ids with a part of their own for each timeline.
+
+### Reviewer verdict (25 December, 91c756b0): Open
+
+No answer. The same run gives the same: Juventus is announced as "Leeds United".
 
 ## C526: a file that is being made still comes after the player has gone elsewhere
 
@@ -44,6 +52,16 @@
 - **How sure:** sure.
 - **Fix:** after each wait, stop when the story is no longer the one on the screen or the screen is gone.
 
+### Fix agent answer (carried over from the branch's own copy of this file, shortened)
+
+Right, and fixed. `of` says whom a file is for: the career, the account's id and the language. Any change, there and back too, and the end of the component call `drop()`: the making is aborted, `made` is forgotten, the buttons are free at once. `make()` asks again after every wait, before `saveFile`, `shareFile` and any toast. More facts read of the same career are no change. Fifteen of the sixteen tests in `timeline.spec.ts` failed before the fix.
+
+The same pattern is in `web/sharing.js` `createSharer` (the season's and the career's picture): read, not run, not changed; for a branch of its own.
+
+### Reviewer verdict (25 December, 91c756b0): Fixed
+
+Read in full. Run in the browser with the fonts 1.5 s late: another manager, another and back, the window closed: no file. Staying: the file comes. The changes of account and language are covered by the author's component tests, which I read and did not run. That more facts of the same career are no change is right: the file is still of the career that was pressed for.
+
 ## C527: "3 trophies in one season" is said while some cups are not known
 
 - **Where:** `web/story.js` `eventsOf`, the event `haul`: it does not ask `known`, as `cup` and `abroad` do.
@@ -51,6 +69,21 @@
 - **Severity:** P3, rare. The cups that are shown are right; the number can be too low.
 - **How sure:** sure of the code; made-up season.
 - **Fix:** `haul` only where the season's cups are known.
+
+### Reviewer verdict (25 December, 91c756b0): Open
+
+No answer, and the code is unchanged: the same season still gives "3 trophies in one season".
+
+## Second look: what else changed in 91c756b0
+
+- **Trophies by name:** on a computer the names of a season's trophies are now in words. That answers most of the point for the owner below; on a phone it stays where a season has more than one trophy.
+- **Season review without `@defer`:** right. The plain list and the locked line are as they were (`review-check`, `timeline-check`).
+- **The picture of a very long career** loses the quiet seasons' top scorers and keeps every season. The PDF has them all.
+- **First opening** (`app-measure --review`, three runs here): 572, 595 and 501 ms, limit 600. On ed020457 it was 505 and 506 in two runs. The author had 529, 584 and 629. So it is at the limit, and the noise is larger than what is left. Whether that is good enough is for the orchestrator.
+- **Run on this head:** `timeline-check` and `review-check`, all ok; 40 unit tests (story, storydraw, trophies, features), all pass; my own cases above.
+- **CI has still not run on this branch.** The full `npm test` last ran on ed020457.
+- **Two files of one name:** the branch has its own `docs/codereview/2026-12-25-career-timeline.md`. The two will conflict when both reach main. Take this one onto the branch and answer in it.
+- Small, no answer needed: a season's Review opened while a file is made stops the file too, without a word.
 
 ## Looked at, and right
 
