@@ -280,7 +280,7 @@ typedef struct {
     const char *short_name;
 } SeasonIntlLocalName;
 const SeasonIntlLocalName *season_intl_local_name(const char *english, int language);
-/* The name in another language of a nation that a season database has and the game's .lng files do not (Kosovo), by its
+/* The name in another language of a nation that a season database has and the game's .lng files do not (Kosovo), or have wrong (Guyana in French), by its
  * English name in the database without case, or NULL. Every field but short_name is there. */
 #define SEASON_INTL_PLURAL (-1)         /* a gender: a plural with an article ("les Comores") */
 const SeasonIntlLocalName *season_intl_set_name(const char *english, int language);

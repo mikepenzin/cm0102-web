@@ -100,11 +100,11 @@ The national sides take the names too, by `sides_rename`.
 One look-up needed a change. A load tells the dead Yugoslavia of a set from the live nation by a record named "Serbia" in memory, and
 that is "Serbien" now, so the dead record would have been the key nation. `held_beside` looks at the English name too.
 
-- The article byte of a plural ("les Comores") is that of the Seychelles in the game's own files (French 3, German 4, Italian 7, Spanish 4,
-  Portuguese 3), read by the orchestrator on 25 December 2026. In German the long name only.
-- The game's own `fra.lng` has "Guyane française" at nation 82, so French Guiana is "Guyane" there, the name of the EU guide. By its place in
-  the list nation 82 is probably Guyana (inference); then the original's name is wrong. The file stays as it is.
-- The Seychelles have an empty name in the Italian and Portuguese files, so the game shows the English one there.
+- The article bytes are those of the game's own files, read by the orchestrator on 25 December 2026: "le Soudan", "der Sudan", "il Sudan"
+  and the plurals ("les Seychelles").
+- **Needs the owner:** the game's own `fra.lng` names Guyana "Guyane Française", in short "Guyane". That is French Guiana, which the sets have
+  too, so two nations would be "Guyane". Guyana is now "Guyana" with the word "Guyanien" in French careers, on the 3.9.68 data too. The file
+  stays as it is. A French player no longer sees the original's name there.
 - A set with a start in 2001/02 and changing rules off keeps the English names, as the renames do there (`season_intl_on`).
 - Spanish and Portuguese have one name for Saint-Martin and Sint Maarten in the guide; the Dutch part keeps "Sint Maarten".
 - Test: `season_nation_names` (every nation in every language, lengths, no two the same, a German and a French game, the key nation,

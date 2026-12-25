@@ -169,6 +169,7 @@ static void check_files(const char *folder)
             for (size_t k = 0; k < sizeof SAMPLE / sizeof SAMPLE[0]; k++)
                 if (!strcmp(eng[i], SAMPLE[k]))
                     printf("%s: %s is \"%s\", \"%s\", bytes %d, %d\n", path, eng[i], (char *)e[i], (char *)e[i] + 52, e[i][51], e[i][78]);
+            if (season_intl_set_name(eng[i], l)) continue;      /* Guyana in French gets another name */
             for (int k = 1; l > 1 && k < SETS; k++) {           /* 0 is China */
                 const SeasonIntlLocalName *s = season_intl_set_name(SET[k], l);
                 if (!strcasecmp((char *)e[i], s->name) || !strcasecmp((char *)e[i] + 52, shown(s)))
@@ -228,6 +229,19 @@ static void check_game(void)
     is("set, the side of the Marianas", side(8, 0x38), "N\366rdliche Marianen");
     is("set, the side of the dead record", side(0, 4), "Yugoslavia");
     if (side(4, 0)[0x37]) fails++, printf("FAIL set, the article of the side of Kosovo\n");
+
+    /* The game's own French name of Guyana is that of French Guiana. */
+    count = 0;
+    put(0, "Guyane Fran\347aise", "Guyana", "GUY", "Guyanais");
+    put(1, "French Guiana", "French Guiana", "GUF", "French Guianan");
+    put(2, "Gibraltar", "Gibraltar", "GIB", "Gibraltarian");
+    start(2, 2023);
+    is("French, Guyana", field(0, 4), "Guyana");
+    is("French, Guyana, short", field(0, 0x38), "Guyana");
+    is("French, French Guiana", field(1, 0x38), "Guyane");
+    if (g_mem[TABLE + 0x37] != 2) fails++, printf("FAIL le Guyana\n");
+    for (int l = 3; l <= 10; l++)
+        if (season_intl_set_name("Guyana", l)) fails++, printf("FAIL language %d: Guyana has a right name\n", l);
 
     /* A plural has an article of its own, and in German on the long name only. */
     count = 0;

@@ -1700,7 +1700,8 @@ static void nations_set_names(int language)
         const SeasonIntlLocalName *local = season_intl_set_name(english, language);
         uint32_t rec = nation_at(id);
         const char *now = win_str(rec + NATION_NAME);
-        if (!local || (strcmp(now, english) && strcmp(now, local->name))) continue;
+        int wrong = !strcasecmp(now, "Guyane fran\347aise");     /* fra.lng's name of Guyana */
+        if (!local || (strcmp(now, english) && strcmp(now, local->name) && !wrong)) continue;
         put_field(rec + NATION_NAME, local->name, 51);
         put_field(rec + NATION_SHORT, local->short_name ? local->short_name : local->name, 26);
         put_field(rec + 0x57u, local->adjective, 26);

@@ -703,8 +703,11 @@ const SeasonIntlLocalName *season_intl_local_name(const char *english, int langu
  * The guide has one name for Saint-Martin and Sint Maarten in Spanish and Portuguese: the Dutch part keeps "Sint Maarten"
  * there, as in CLDR, so no two nations have the same name. Danish takes the word for a person, as the game does.
  * A long name of more than 19 letters has a shorter short name (C464).
- * French Guiana is "Guyane" in French, as in the guide: the game's fra.lng has "Guyane francaise" (with the cedilla) at nation 82.
- * gender: as in local_names. PLURAL ("les Comores"): season_intl_article. */
+ * French Guiana is "Guyane" in French, as in the guide. The game's fra.lng gives that name to Guyana (french_guyana below).
+ * gender: the bytes of the game's own files, read on 2026-12-25: French 1 "la Suisse", 2 "le Soudan"; German 1 "der Sudan";
+ * Italian 1 "il Sudan", 3 "la Svizzera"; Spanish 2 "la Guyana", for "la Reunion", the one name of these that the guide always
+ * gives an article; the others as in local_names. German Kosovo has none: mostly neuter in Duden, bare in the name book.
+ * PLURAL ("les Comores"): season_intl_article. */
 #define PLURAL SEASON_INTL_PLURAL
 static const struct {
     const char *english;
@@ -731,9 +734,9 @@ static const struct {
         {"Comores", "Comoriano", PLURAL},
         {"Komorerna", "Komorisk", 0}}},
     {"Montenegro", {
-        {"Mont\351n\351gro", "Mont\351n\351grin", 0},
+        {"Mont\351n\351gro", "Mont\351n\351grin", 2},
         {"Montenegro", "Montenegrinisch", 0},
-        {"Montenegro", "Montenegrino", 0},
+        {"Montenegro", "Montenegrino", 1},
         {"Montenegro", "Montenegrino", 0},
         {"Montenegro", "Montenegriner", 0},
         {"Montenegro", "Montenegrijnse", 0},
@@ -741,9 +744,9 @@ static const struct {
         {"Montenegro", "Montenegrino", 0},
         {"Montenegro", "Montenegrinsk", 0}}},
     {"South Sudan", {
-        {"Soudan du Sud", "Sud-Soudanais", 0},
-        {"S\374dsudan", "S\374dsudanesisch", 0},
-        {"Sud Sudan", "Sud-sudanese", 0},
+        {"Soudan du Sud", "Sud-Soudanais", 2},
+        {"S\374dsudan", "S\374dsudanesisch", 1},
+        {"Sud Sudan", "Sud-sudanese", 1},
         {"Sud\341n del Sur", "Sursudan\351s", 0},
         {"Sydsudan", "Sydsudaner", 0},
         {"Zuid-Sudan", "Zuid-Sudanese", 0},
@@ -834,7 +837,7 @@ static const struct {
         {"R\351union", "R\351unionnais", 1},
         {"R\351union", "von R\351union", 0},
         {"Riunione", "della Riunione", 3},
-        {"Reuni\363n", "Reunion\351s", 5},
+        {"Reuni\363n", "Reunion\351s", 2},
         {"R\351union", "fra R\351union", 0},
         {"R\351union", "van R\351union", 0},
         {"R\351union", "fra R\351union", 0},
@@ -871,9 +874,9 @@ static const struct {
         {"Essuat\355ni", "Essuatiniano", 0},
         {"Eswatini", "Eswatinisk", 0}}},
     {"Kosovo", {
-        {"Kosovo", "Kosovar", 0},
+        {"Kosovo", "Kosovar", 2},
         {"Kosovo", "Kosovarisch", 0},
-        {"Kosovo", "Kosovaro", 0},
+        {"Kosovo", "Kosovaro", 1},
         {"Kosovo", "Kosovar", 0},
         {"Kosovo", "fra Kosovo", 0},
         {"Kosovo", "Kosovaarse", 0},
@@ -883,25 +886,30 @@ static const struct {
 };
 #undef PLURAL
 
-/* The bytes of a plural are those of the Seychelles in the game's own files, read on 2026-12-25 (long, short): French 3, 3;
- * German 4, 255; Italian 7, 255 beside an empty name; Spanish 4, 4; Portuguese 3, 3; the others 255, which the loader makes 0. */
+/* The bytes of a plural are those of the Seychelles in the same files: French and Portuguese 3, German and Spanish 4,
+ * Italian 7. In German and Italian the byte of a short name is 255, which the loader makes 0. */
 int season_intl_article(const SeasonIntlLocalName *local, int language, int brief)
 {
+    if (brief && (language == GERMAN || language == ITALIAN)) return 0;
     if (local->gender != SEASON_INTL_PLURAL) return local->gender;
     switch (language) {
     case FRENCH: case PORTUGUESE: return 3;
-    case GERMAN: return brief ? 0 : 4;
+    case GERMAN: case SPANISH: return 4;
     case ITALIAN: return 7;
-    case SPANISH: return 4;
     }
     return 0;
 }
+
+/* The game's fra.lng names Guyana "Guyane Francaise" (with the cedilla), in short "Guyane": that is French Guiana, which
+ * the sets have too. "le Guyana", "Guyanien": the EU guide and the Swedish name book, as above. */
+static const SeasonIntlLocalName french_guyana = {"Guyana", "Guyanien", 2, NULL};
 
 const SeasonIntlLocalName *season_intl_set_name(const char *english, int language)
 {
     if (language < FRENCH || language > SWEDISH) return NULL;
     for (size_t i = 0; i < sizeof set_names / sizeof set_names[0]; i++)     /* the sets write "eSwatini" */
         if (!strcasecmp(set_names[i].english, english)) return &set_names[i].local[language - FRENCH];
+    if (language == FRENCH && !strcmp(english, "Guyana")) return &french_guyana;
     if (!strcmp(english, "Serbia") || !strcmp(english, "Cura\347ao")) return season_intl_local_name(english, language);
     return NULL;
 }
