@@ -150,6 +150,7 @@ async function run(label, viewport, phone) {
     say('the preview: a row says Not released in that group only, with no word of a day for everyone', !(await odd()).length, await odd());
     say('the preview: the box says whose days these are, that players here have every feature, and where to change them', /about the main site, not about this preview/.test(await words(top)) && /has every feature already/.test(await words(top))
       && !/does not have the new version/.test(await words(top)) && await top.locator('a[href="https://cm0102.app/admin#early"]').count() === 1, await words(top));
+    say('the preview: a feature newer than the main site\'s version is not said to be there (C366)', /The newest may not be there yet/.test(await words(a.locator('[data-group="hidden"]'))) && !/only admins see these/.test(await words(a.locator('[data-group="hidden"]'))));
     say('the preview: nothing to change a day with', await a.locator('[data-early-row^="f:"] button, [data-early-row^="f:"] input').count() === 0);
     await shot('preview', true);
     // Before the main site has a version with releases: no record in the store, only the older file.
@@ -182,6 +183,7 @@ async function run(label, viewport, phone) {
     await press(a.locator('#early-wave [data-wave="save"]'));
     await a.waitForFunction(() => /^Saved/.test(document.getElementById('early-said').textContent));
     say('plans: the wave has its days', [TWO, THREE].every((k) => row(k)) && JSON.stringify([(await plans())[TWO], (await plans())[THREE]]) === JSON.stringify(Array(2).fill({ legends: addDays(T, 9), everyone: addDays(T, 23) })), await plans());
+    say('plans: how many have a day is said above the list', /3 of them planned/.test(await words(a.locator('#early-plan'))), await words(a.locator('#early-plan')));
     say('plans: what comes when has them', (await words(a.locator('#early-plan'))).includes(`Club Legends get: ${nameOf(ONE)}`), await words(a.locator('#early-plan')));
     // An option that would be everyone's before Game options, which the main site has: a warning, and no way to move that one from here.
     const option = NEW.find((f) => f.where === 'patches').key;

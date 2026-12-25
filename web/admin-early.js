@@ -225,12 +225,12 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
         <a href="${esc(data.main ?? '')}">the main site's admin page</a>, not here.</p></div>` : ''}
       <p id="early-said" class="${said.bad ? 'bad' : 'good'}" role="status">${esc(said.text)}</p>
       <div class="panel" id="early-plan"><h2>What comes when${ro ? ' on the main site' : ''}</h2>
-        <p style="margin:0 0 8px">${of('hidden').length} not released, ${of('legends').length} with Club Legends, ${of('open').length} open to everyone.</p>
+        <p style="margin:0 0 8px">${of('hidden').length} not released${away ? ` (${all.filter((f) => f.away && f.legends).length} of them planned)` : ''}, ${of('legends').length} with Club Legends, ${of('open').length} open to everyone.</p>
         ${planHtml ? `<ul class="plan">${planHtml}</ul>` : '<p class="muted" style="margin:0">Nothing has a day ahead.</p>'}
         ${plan.with.length ? `<p style="margin:8px 0 0"><b class="small">With the new version, for their day is here:</b> ${esc(names(plan.with))}</p>` : ''}
         ${plan.noDay.length ? `<p style="margin:8px 0 0"><b class="small">No day for everyone yet:</b> ${esc(names(plan.noDay))}</p>` : ''}
         <p class="small muted" style="margin:8px 0 0">A day opens at 00:00 UTC.${ro ? '' : ' Players see a change within about a minute.'}${data.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p></div>
-      ${group('hidden', 'Not released', of('hidden'), away ? 'Plan a day for one, or select several for one wave. With no day a feature stays hidden there, but for admins, until you release it.' : ro ? 'On the main site only admins see these, until you release them there.' : 'Admins only: no player sees anything of these. A new feature starts here and waits for you.', 'Everything is released.')}
+      ${group('hidden', 'Not released', of('hidden'), away ? 'Plan a day for one, or select several for one wave. With no day a feature stays hidden there, but for admins, until you release it.' : ro ? 'Not released on the main site. The newest may not be there yet: they come to its admin page with its next version.' : 'Admins only: no player sees anything of these. A new feature starts here and waits for you.', 'Everything is released.')}
       ${group('legends', 'Club Legends now', of('legends'), `${ro ? 'On the main site ' : ''}Club Legends have these. Everyone else sees them locked, with the day they open.`, 'Nothing is with Club Legends alone.')}
       ${group('open', 'Open to everyone', of('open'), ro ? 'On the main site every player has these.' : 'Every player has these.', 'Nothing yet.', true)}
       ${dbs.length ? `<div class="panel" data-group="databases"><h2>Library databases <span class="count">${early.length}</span></h2><p class="small muted" style="margin:0 0 6px">A database has one day, also in the library form: Club Legends only until.</p>

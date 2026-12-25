@@ -1262,7 +1262,8 @@ main site a feature is in one of three states:
   A day that someone saved for a new key on the preview's admin page before then counts too: look at the list after the first run.
 - **The preview's admin page** lists each feature as it stands on the main site (`early.plan()`), though the preview's players have every one, and its box says so. While
   the store has no record, the main site has not run a build with releases: the list is then what its first run will write, and each key that is not of
-  `RELEASED_BEFORE` says "not on the main site yet".
+  `RELEASED_BEFORE` says "not on the main site yet". Afterwards the store does not tell which build the main site runs, so a feature that only the
+  preview has stands under Not released with no mark, and the group's text says that the newest may not be there yet.
 - **Plans.** For those keys alone, and only while there is no record, the preview's admin page takes days (the owner, 25 December 2026): one feature or a wave,
   or cleared; never "now". They stand in the record's file as `{ planned: { key: { legends, everyone } } }`, written as a change of the record is: one conditional write,
   `was` compared in it, read back. The build of before reads only `early/features.json`, which the preview never writes, so no player of the main site has anything of a
