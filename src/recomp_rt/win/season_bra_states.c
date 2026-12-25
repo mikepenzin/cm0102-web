@@ -13,7 +13,8 @@
  *
  * The picker: the clubs of the object's state (season_bra_state_from: the stadium city's code, the city table,
  * the club table), the region's championship record first, then its lower division record, then the rest, the
- * highest reputation (club +0x80) first (Q602), up to the count of the rules row (Q601). It writes +0x3e and the
+ * highest reputation (club +0x80) first (Q602), up to the count of the rules row (Q601). When the state has more clubs than that,
+ * the clubs of Série A, B and C (club +0x57) get a place before the others (F184). It writes +0x3e and the
  * table +0xb1 (count x 0x3b bytes, as 0x435d98) and adds each club with 0x687430 (row, club, 0, 0; as 0x435e36..
  * 0x435e42). A region object whose state has fewer clubs than its format needs (4: the semi-finals; 8: the Central
  * class's knockout) keeps the original's region (Q603).
@@ -33,6 +34,8 @@
 #include "season.h"
 #include "season_bra_states.h"
 #include "season_bra_champ.h"
+#include "season_bra_pick.h"
+#include "season_bra_third.h"
 #include "season_change.h"
 #include "season_comps.h"
 #include "season_league.h"
@@ -329,6 +332,34 @@ int season_bra_states_clubs(uint32_t obj, uint32_t *out, int max)
     return state_clubs(st, obj, out, max);
 }
 
+void season_bra_states_places(uint32_t *club, int have, int places)
+{
+    static const char *const NATIONAL[3] = {"Brazilian National First Division", "Brazilian National Second Division", BRA_THIRD_RECORD};
+    int level[MAX_PICK];
+    if (have > MAX_PICK || places >= have) return;
+    for (int i = 0; i < have; i++) {
+        uint32_t div = rd32(g_mem, club[i] + CLUB_DIVISION);
+        level[i] = 3;
+        for (int l = 0; l < 3 && readable(div); l++)
+            if (div == season_comps_record(NATIONAL[l])) level[i] = l;
+    }
+    uint32_t was[MAX_PICK];
+    memcpy(was, club, sizeof *was * (size_t)have);
+    season_bra_pick_places(club, level, have, places);
+    char code[3] = "";
+    if (!logging() || places < 0 || !club_state(club[0], code)) return;
+    int out = 0, none = 0;                      /* clubs of a division without a place, clubs of none with one */
+    for (int i = 0; i < have; i++) {
+        int before = 0, now = 0;
+        for (int k = 0; k < places; k++) before |= was[k] == was[i], now |= club[k] == was[i];
+        out += level[i] < 3 && !now, none += level[i] == 3 && now;
+        if (before != now)
+            fprintf(stderr, "recomp: brazil states: %s: %.40s %s a place by its division (%s)\n", code, (const char *)g_mem + was[i] + NAME_AT,
+                    now ? "gets" : "gives up", level[i] < 3 ? &"A\0B\0C"[2 * level[i]] : "none");
+    }
+    fprintf(stderr, "recomp: brazil states: %s: %d places for %d clubs: %d of Serie A to C out, %d of none in\n", code, places, have, out, none);
+}
+
 /* ---- The count (Q601) ---- */
 
 /* The club count of the object's row. With changing rules on: the edition +0x40, at a new game the start season's. The
@@ -433,6 +464,7 @@ static int pick(uint32_t obj, const StateClass *k)
                 st->record, (int16_t)rd16(g_mem, obj + COMP_YEAR), st->code);
         return 0;
     }
+    season_bra_states_places(clubs, have, n);
     uint32_t a[1] = {(uint32_t)(n ? n : 1) * ROW_SIZE};
     uint32_t table = call_cdecl(F_MALLOC, 1, a);
     if (rt_unwinding) return 1;

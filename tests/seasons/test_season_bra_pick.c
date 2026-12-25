@@ -75,6 +75,18 @@ int main(void)
     CHECK(season_bra_pick_class_last(12, 2) == 10 && season_bra_pick_class_last(17, 0) == 17);
     CHECK(season_bra_pick_class_last(12, 13) == -1 && season_bra_pick_class_last(0, 0) == -1 &&
           season_bra_pick_class_last(12, -1) == -1);
+    /* F184: 6 clubs for 4 places. The club of Série C (5) and that of Série B (6) play, the last two with no division do not. */
+    uint32_t s[6] = {1, 2, 3, 4, 5, 6}, none[3] = {1, 2, 3};
+    int level[6] = {3, 0, 3, 3, 2, 1}, flat[3] = {3, 3, 3};
+    season_bra_pick_places(s, level, 6, 4);
+    CHECK(s[0] == 1 && s[1] == 2 && s[2] == 5 && s[3] == 6 && s[4] == 3 && s[5] == 4);
+    uint32_t t[6] = {1, 2, 3, 4, 5, 6};             /* fewer places than clubs of a division: A, B, then C */
+    season_bra_pick_places(t, level, 6, 2);
+    CHECK(t[0] == 2 && t[1] == 6 && t[2] == 1 && t[3] == 3 && t[4] == 4 && t[5] == 5);
+    season_bra_pick_places(t + 3, flat, 3, 2);      /* no club of a division: the order of the list */
+    CHECK(t[3] == 3 && t[4] == 4 && t[5] == 5);
+    season_bra_pick_places(none, level, 3, 3);      /* a place for each: no change */
+    CHECK(none[0] == 1 && none[1] == 2 && none[2] == 3);
     printf("season_bra_pick: %d faults\n", fails);
     return fails != 0;
 }
