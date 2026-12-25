@@ -6,8 +6,11 @@
 Configures CMake (no CM0102_EXE, no Emscripten) in <build folder>, builds each test's own program (the whole native
 build needs macOS: src/si/exe_image.c includes CommonCrypto), then runs every test but those in SKIP. A test whose
 program does not build on Linux fails the run, so a new test is either Linux-clean or added to SKIP with its reason.
+First every source of the runtime (src/recomp_rt) is checked for calls that no header declares: most of them are in no
+test's program, gcc only warns of such a call, and the browser build (emcc) refuses it.
 """
 import json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 # Tests that cannot run here, and why. Keep this list short: each one is a test CI does not watch.
 SKIP = {
@@ -16,8 +19,25 @@ SKIP = {
     'dmg_background': 'the macOS disk image background (needs the Mac fonts and logo)',
 }
 
+# Sources with another system's headers.
+OTHER_SYSTEM = {'host/win32.c', 'host/net_win32.c', 'host/net_web.c'}
+
 def run(cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+def undeclared_calls(root, build):
+    """The compiler's errors in the runtime's sources, checked without making code. Needs the configured build folder."""
+    top = os.path.join(root, 'src', 'recomp_rt')
+    files = sorted(os.path.join(d, f) for d, _, names in os.walk(top) for f in names if f.endswith('.c'))
+    files = [f for f in files if os.path.relpath(f, top) not in OTHER_SYSTEM]
+    cmd = ['cc', '-std=gnu11', '-fsyntax-only', '-Werror=implicit-function-declaration',
+           *(f'-I{x}' for x in (os.path.join(top, 'win'), top, os.path.join(root, 'include'),
+                                os.path.join(build, '_deps', 'mbedtls-src', 'include'))),
+           '-DMBEDTLS_USER_CONFIG_FILE="tls_config.h"', *run(['sdl2-config', '--cflags']).stdout.split()]
+    with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+        found = [r.stderr for r in pool.map(lambda f: run(cmd + [f]), files) if r.returncode]
+    print(f'{len(files)} sources of the runtime checked for undeclared calls: {len(found)} with errors')
+    return found
 
 def main():
     if len(sys.argv) < 2:
@@ -27,6 +47,9 @@ def main():
     r = run(['cmake', '-S', root, '-B', build, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release'])
     if r.returncode:
         sys.exit(r.stdout + r.stderr)
+    undeclared = undeclared_calls(root, build)
+    if undeclared:
+        sys.exit(''.join(undeclared))
     # The names table the season build makes (CMakeLists.txt, inside the CM0102_EXE block) needs no game: make it
     # here, for season_names (review C11).
     os.makedirs(os.path.join(build, 'seasons'), exist_ok=True)
