@@ -50,13 +50,20 @@ const ROOM_PAUSES = [2000, 5000, 8000];            // downInstead
 // page's memory. { blob, done, onDisk }; done() once the bytes are kept elsewhere.
 // On a full disk that file has no room, and the cloud is then where the save can still go: packed once more, in the page's
 // memory (piece by piece: a Blob that Chromium makes of a stream goes to that disk too). What cannot be packed there either
-// waits for the next sync (again), and the other saves go.
+// waits for the next sync (again), and the other saves go. The pieces are there at once, so the page gets a pause to draw every 30 ms
+// (it stood still 2 s for a save of 200 MB, review C553); not in a hidden tab, where a pause lasts a second.
 async function gzip(blob) {
   const packed = () => blob.stream().pipeThrough(new CompressionStream('gzip'));
   try { return await toDisk(packed()); } catch { /* in memory */ }
   try {
     const parts = [];
-    for (let r = packed().getReader(), x; !(x = await r.read()).done;) parts.push(x.value);
+    let from = performance.now();
+    for (let r = packed().getReader(), x; !(x = await r.read()).done;) {
+      parts.push(x.value);
+      if (performance.now() - from < 30 || globalThis.document?.hidden) continue;
+      await new Promise((ok) => { setTimeout(ok); });
+      from = performance.now();
+    }
     return { blob: new Blob(parts), done: async () => {}, onDisk: false };
   } catch (e) { throw Object.assign(new Error(`a save could not be packed: ${e?.message ?? e}`, { cause: e }), { again: true }); }
 }
