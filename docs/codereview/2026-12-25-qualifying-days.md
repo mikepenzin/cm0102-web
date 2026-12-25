@@ -1,5 +1,29 @@
 # F177: the days of qualifying in the Schedule tab (claude/qualifying-days)
 
+## Head `37a1a10b`: C558 and C559
+
+The code is `a02a9a14`; the commit after it changes only `qualifier_tabs_run.py`. **READY. C558 Fixed, C559 Fixed.** I read the difference from
+`446129af` and found nothing new in it. Merging with main `ddb499bd` (F184 and F185 are in it) gives no conflict. Native CI is green on `a02a9a14`.
+
+**C558, Fixed.** The tab drawn on 1 October 2008 (start 2008, 3.9.68 data, rules on) now has the groups on 28 March, 1 April, 4, 8, 15 and 22 May 2009:
+4 May is there, 11 February is not.
+
+**C559, Fixed.** The tab drawn on 1 October 2003 (database of 2003) has the ties of 6 and 10 September 2003, then the groups, the final and the play-off, where
+it said "not scheduled" before.
+
+What I ran on `a02a9a14`:
+
+- `qualifier_tabs_run.py` with my season databases, rules on, two more seasons: new careers of 2003, 2007, 2010, 2022 and 2023, and careers of 2007 and 2023
+  begun in main `351b5587`. All ok, no line "other days in the tab than in the list". In the new careers all days of Oceania's groups shown before the draw were right.
+- The new `judge` on the log of my ten seasons from 2023, which failed before (Euro 2032): ok.
+- The lists of the other international competitions against main over 720 days (2007 and 2022 databases, 2018 with rules off): no difference.
+- Same save after 300 days with no screen opened (2022 database): the same file as main's.
+
+Note, no finding: the final of Oceania can be off before it is made (up to 4 days). The game moves it for some finalists: 17 and 21 June 2009 in one career,
+21 and 24 June in another.
+
+A player loses nothing: the tab has more true days than before, and the days that went were wrong.
+
 ## Head `446129af`
 
 Against main `351b5587`. **NOT READY: two findings, C558 and C559.** Both are places that the check of this branch cannot see, so its
@@ -41,6 +65,8 @@ scout get the same list. The check asks through the steps of the tab (`season_sc
 is asked for directly. Red: start 2008, 24 looks from 1 August 2008 to 21 March 2009 differ with the fix taken out; none with it. The groups of 2012/13
 in a start of 2010: 5 of 8 days right before, now all.
 
+**Fixed.** (head `37a1a10b`, above)
+
 ### C559: Oceania's first ties are still not in the tab, before or after they are played
 
 `season_match_dates.c`, `store_day`'s callers (`file_year`, `memory_year`) and `knockout_days`; the ties come from `season_ofc_first.c`.
@@ -71,6 +97,8 @@ The check gives a match the edition that its competition had when the match was 
 
 Note 1: taken in the check only (the commit after it): the other form of the play-offs of a European Championship is no fault. Note 2: F185
 goes in with this one. Notes 3 and 4 are F187 (claude/gold-cup-qualifying).
+
+**Fixed.** (head `37a1a10b`, above)
 
 ### What I ran
 
