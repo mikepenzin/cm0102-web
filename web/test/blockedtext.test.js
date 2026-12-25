@@ -33,6 +33,7 @@ const UA = {
   mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15',
   chromebook: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
   linux: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
+  ubuntuFirefox: 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:160.0) Gecko/20100101 Firefox/160.0',
 };
 const NOT = {
   phone: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36',
@@ -46,6 +47,9 @@ test('a computer that is short of memory is told what to do, not that the game r
   for (const [name, ua] of Object.entries(UA)) assert.equal(isComputer(ua, 0), true, name);
   for (const [name, ua] of Object.entries(NOT)) assert.equal(isComputer(ua, 5), false, name);
   assert.equal(isComputer(UA.mac, 5), false, 'an iPad that asks for the Mac\'s pages');
+  assert.equal(isComputer(UA.linux, 5), false, 'a large Android tablet, or a phone with Desktop site on, asks for the pages of a computer (C546)');
+  assert.equal(isComputer(UA.chromebook, 10), true, 'a Chromebook with a touch screen');
+  assert.equal(isComputer(UA.windows, 10), true, 'a Windows laptop with a touch screen');
   const said = blockedNote([memory], null, true);
   assert.match(said.key, /Close other programs and browser tabs/);
   assert.match(said.key, /may have too little memory for the game: it runs on a device with more memory/);
