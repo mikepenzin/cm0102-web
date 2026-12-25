@@ -12,6 +12,7 @@ STUB(o_00911f00) STUB(o_00914de0) STUB(o_00920590) STUB(season_abs_day) STUB(sea
 STUB(season_conmebol_days) STUB(season_conmebol_make_day) STUB(season_conmebol_round_fields) STUB(season_day_of_year)
 STUB(season_friendly_keeps_original_now) STUB(season_from_abs_day) STUB(season_from_day_of_year)
 STUB(season_intl_finals_busy) STUB(season_intl_real_tie) STUB(season_intl_team_named) STUB(season_wcq26)
+STUB(season_sizes_asked)
 
 int season_comps_on(void) { return 0; }
 int season_intl_on(void) { return 1; }

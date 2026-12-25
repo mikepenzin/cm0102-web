@@ -198,6 +198,16 @@ RT_WRAP(0048d500, match_date_list)
     if (schedule_tab && !rt_unwinding && !cpu.eax && readable(count)) wr32(g_mem, count, 0);
 }
 
+/* Comp::get_first_schedule_date, thiscall (Date *) ret 4: the staff of a club (0x5d03e1, 0x5d045f) and the board (0x697e20,
+ * 0x697ea4) ask the class for the schedule of stage -1 at 0x48f38a and take its first day: a question too (F169). */
+void o_0048f340(void);
+RT_WRAP(0048f340, first_schedule_date)
+{
+    season_sizes_listing(1);
+    o_0048f340();
+    season_sizes_listing(0);
+}
+
 /* comp_screens_draw_cup_rounds_tab, cdecl (comp, top, bottom) */
 RT_WRAP(00492980, rounds_tab_round_name) { view_undrawn(rt_arg(0), no_rounds(rt_arg(0)), o_00492980); }
 /* comp_screens_draw_fixtures_tab, cdecl (comp, top, bottom): calls 0x4bffc0 */

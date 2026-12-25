@@ -2,7 +2,7 @@
 """The Schedule tab of every competition in the middle of a season (F162, docs/faults/faults.tsv).
 
 Usage:
-    python3 tests/seasons/schedule_tabs_run.py <cm0102_recomp> <game folder> [--years 2001,2008,2025] [--rules on,off]
+    python3 tests/seasons/schedule_tabs_run.py <cm0102_recomp> <game folder> [--years 2001,2008,2010,2025] [--rules on,off]
         [--nations all] [--jobs 2] [--keep <folder>] [--pictures] [--judge]
 
 From 12 November to 24 December 2026 the Schedule tab of every league said "The competition has not been scheduled yet.": a
@@ -24,7 +24,8 @@ the Schedule tab of every competition and presses the first and the last date on
     - some dates open the results and some the fixtures (0x497dd0); a date with no match of the competition opens nothing
     - on every turn of the game each competition is asked for its match dates (Comp::build_match_date_list 0x48d500, as the tab
       and the scout duty ask), and the globals, the clubs, the competitions, their tables and their stages stay as they were
-      (F169: the question made the Veikkausliiga play its matches after the split a second time)
+      (F169: the question made the Veikkausliiga play its matches after the split a second time; C534: it moved the day on
+      which the South American World Cup qualifying is made, in a start of 2010)
 --judge reads the logs of an earlier run in --keep and plays nothing. --pictures keeps a picture of each tab there.
 A run with all nations takes about 40 minutes. RECOMP_GUARD=1 in the environment sets the browser's address limits.
 """
@@ -120,7 +121,7 @@ def main(argv):
     program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
     keep = os.path.abspath(arg("--keep", "") or tempfile.mkdtemp(prefix="cm0102-schedules-"))
     os.makedirs(keep, exist_ok=True)
-    runs = [(int(y), r) for y in arg("--years", "2001,2008,2025").split(",") for r in arg("--rules", "on,off").split(",")]
+    runs = [(int(y), r) for y in arg("--years", "2001,2008,2010,2025").split(",") for r in arg("--rules", "on,off").split(",")]
     nations = arg("--nations", "all").split(",")
     if "--judge" not in argv:
         with concurrent.futures.ThreadPoolExecutor(int(arg("--jobs", "2"))) as pool:

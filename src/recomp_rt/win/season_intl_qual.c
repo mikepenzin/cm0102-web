@@ -66,6 +66,7 @@
 #include "season_conmebol_days.h"
 #include "season_concacaf26.h"
 #include "season.h"
+#include "season_sizes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -567,7 +568,7 @@ static int conmebol_windows(uint32_t self, uint32_t tpl, int rounds)
      * their days (season_conmebol_make_day). */
     long today = season_abs_day(ty, tm, td);
     long made = day_number(base + (int16_t)rd16(g_mem, self + 0xb8u), (int16_t)rd16(g_mem, self + 0xb6u));
-    if (!rd32(g_mem, self + 0x45u) && made > today) {
+    if (!rd32(g_mem, self + 0x45u) && made > today && !season_sizes_asked()) {      /* C534: the Schedule tab and a scout only ask */
         long mk = season_conmebol_make_day(days[0], made, today);
         int doy, year_off, flag;
         season_conmebol_round_fields(mk, base, &doy, &year_off, &flag);
