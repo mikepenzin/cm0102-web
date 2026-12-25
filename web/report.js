@@ -5,7 +5,7 @@
 // live site failed so, 13 November 2026), it goes through the server (saveBody). The admin page lists the report.
 import { openModal } from './modal.js';
 import { SAVE_HEADER, listSaves, readBlob } from './saves.js';
-import { toDisk } from './disk.js';
+import { packed } from './disk.js';
 import { onLanguage, t } from './i18n.js';
 
 export const REPORT_LOG_LINES = 2000;
@@ -56,11 +56,14 @@ async function post(path, body) {
 }
 
 // The save packed with gzip, read from its Blob in pieces (a save of the vault from disk), into a file on the browser's
-// disk where it can (disk.js): { blob, done, onDisk }, done() once it is sent. onBytes(n): read so far.
+// disk where it can (disk.js): { blob, done, onDisk }, done() once it is sent. onBytes(n): read so far; from the start again
+// when the disk had no room and it is packed in memory.
 export function pack(blob, onBytes = () => {}) {
-  let done = 0;
-  const count = new TransformStream({ transform(chunk, c) { done += chunk.byteLength; onBytes(done); c.enqueue(chunk); } });
-  return toDisk(blob.stream().pipeThrough(count).pipeThrough(new CompressionStream('gzip')));
+  return packed(() => {
+    let done = 0;
+    const count = new TransformStream({ transform(chunk, c) { done += chunk.byteLength; onBytes(done); c.enqueue(chunk); } });
+    return blob.stream().pipeThrough(count).pipeThrough(new CompressionStream('gzip'));
+  });
 }
 
 // An upload with progress (fetch tells none for an upload). onPart(0..1). who: 'the store' or 'the server', for the

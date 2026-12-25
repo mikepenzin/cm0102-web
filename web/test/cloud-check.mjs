@@ -305,6 +305,24 @@ try {
     cloudBytes(fine) !== null && cloudBytes(stuck) === null && /Stuck 2001-08-02\.sav is not in the cloud yet/.test(await toasts(a)), await toasts(a));
   check('and no "not reached" message: the cloud was reached', !/was not reached|no connection/.test(await toasts(a)));
   s3fake.faults.failPuts = 0;
+  // The server answers and the sync fails as a whole: the page once said "no connection". Then really none.
+  const listFails = (u) => u.pathname === '/api/saves';
+  await a.route(listFails, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"the server failed"}' }));
+  const unsent = 'Unsent 2001-08-03.sav', NOT_SENT = /Not in the cloud yet: it could not be sent\. It is tried again every minute\. To be safe, download the save now, in Saved games\./;
+  await writeSave(unsent, fakeSaveBytes(47));
+  await waitFor('the message that it could not be sent', async () => NOT_SENT.test(await toasts(a)), 30000);
+  check('the sync fails with a connection: the message says so and to download, not "no connection"', NOT_SENT.test(await toasts(a)) && !/no connection/.test(await toasts(a)), await toasts(a));
+  await a.unroute(listFails);
+  await a.context().setOffline(true);
+  await writeSave(unsent, fakeSaveBytes(48));
+  await waitFor('the message of no connection', async () => /Not in the cloud yet: no connection\./.test(await toasts(a)), 30000);
+  check('really no connection: the message says so', /Not in the cloud yet: no connection\./.test(await toasts(a)), await toasts(a));
+  await a.context().setOffline(false);
+  await writeSave(unsent, fakeSaveBytes(49));
+  await waitFor('the save sent after all', () => cloudBytes(unsent)?.equals(fakeSaveBytes(49)), 40000);
+  check('and it goes up once the cloud answers', cloudBytes(unsent)?.equals(fakeSaveBytes(49)));
+  s3fake.objects.delete(keyOf(unsent));
+  await a.evaluate((n) => window.Module.FS.unlink(`/user/${n}`), unsent);
   // A data set uploaded here goes up to the cloud too.
   const setZipBytes = await writeZip(Object.entries(fakeDataSet()).map(([f, data]) => ({ name: `My squads/${f}`, data })));
   await a.click('#saves-open');

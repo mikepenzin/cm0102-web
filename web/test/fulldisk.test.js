@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
 import { createCloudSync } from '../account.js';
+import { pack } from '../report.js';
 import { fakeSaveBytes } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
 
@@ -82,5 +83,25 @@ test('a save that cannot be packed, on the disk or in memory: it waits, the othe
   const jobs = await sync.run({ replace: false });
   assert.ok(jobs, `the sync failed as a whole: the page says "no connection"\n${lines.join('\n')}`);
   assert.deepEqual([...jobs.failed], ['Career.sav']);
+  assert.deepEqual([...jobs.notSent], ['Career.sav'], 'the page does not say that the cloud did not take it: it was not asked');
   assert.ok(sent.get('Mine.sav')?.equals(mine));
+});
+
+test('the save of an error report on a full disk is packed all the same, and its share is counted from the start again', async () => {
+  room = 100000;
+  const bytes = career(), counted = [];
+  const packed = await pack(new Blob([bytes]), (n) => counted.push(n));
+  assert.ok(gunzipSync(Buffer.from(await packed.blob.arrayBuffer())).equals(bytes));
+  assert.equal(counted.at(-1), bytes.length);
+  assert.equal(files.size, 0, 'nothing is left on the disk');
+});
+
+test('a sync that failed as a whole says whether it had no connection', async () => {
+  const { sync } = visit({ 'Career.sav': fakeSaveBytes(50) });
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  assert.equal(await sync.run({ replace: false }), null);
+  assert.equal(sync.noConnection, true);
+  globalThis.fetch = async () => new Response('{}', { status: 503 });
+  assert.equal(await sync.run({ replace: false }), null);
+  assert.equal(sync.noConnection, false, 'the server answered');
 });

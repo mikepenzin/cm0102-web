@@ -50,6 +50,18 @@ export async function toDisk(stream) {
   return { blob: await new Response(stream).blob(), done: async () => {}, onDisk: false };
 }
 
+// A file packed for an upload: make() gives the packed stream. On the disk (toDisk); on a full one that file has no room, and
+// it is packed once more, in the page's memory (piece by piece: a Blob that Chromium makes of a stream goes to that disk
+// too). An error of that has again and notPacked: it may work later.
+export async function packed(make) {
+  try { return await toDisk(make()); } catch { /* in memory */ }
+  try {
+    const parts = [];
+    for (let r = make().getReader(), x; !(x = await r.read()).done;) parts.push(x.value);
+    return { blob: new Blob(parts), done: async () => {}, onDisk: false };
+  } catch (e) { throw Object.assign(new Error(`the save could not be packed: ${e?.message ?? e}`, { cause: e }), { again: true, notPacked: true }); }
+}
+
 // Whether this browser's IndexedDB keeps its own copy of a Blob that comes from a file, or only a reference to the file.
 // Chromium keeps a reference, for a file of the OPFS and for one the player picked (Upload) alike: the vault's record
 // then broke when that file went (NotFoundError), a save uploaded from Downloads and deleted there could no longer be

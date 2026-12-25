@@ -301,6 +301,7 @@ export default {
   "Tap the game: that tap is a right click": "Toque no jogo: esse toque é um clique direito",
   "The cloud was not reached: the saves here are used, and go up later": "A nuvem não respondeu: os saves daqui são usados e sobem depois",
   "{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.": "{name} ainda não está na nuvem: a nuvem não o aceitou desta vez. Ele sobe em um minuto.",
+  "Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.": "Ainda não está na nuvem: não foi possível enviar. Uma nova tentativa é feita a cada minuto. Por segurança, baixe o save agora em Jogos salvos.",
   "Not in the cloud yet: no connection. It goes up later.": "Ainda não está na nuvem: sem conexão. Sobe depois.",
   "Saved to the cloud": "Salvo na nuvem",
   "{name} goes to the cloud within 10 minutes: a large save goes up at most every 10 minutes, and when you leave this tab.": "{name} vai para a nuvem em até 10 minutos: um save grande sobe no máximo a cada 10 minutos, e quando você sai desta aba.",

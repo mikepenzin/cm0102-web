@@ -333,6 +333,7 @@ export default {
   "Tap the game: that tap is a right click": "Trykk på spillet: det trykket er et høyreklikk",
   "The cloud was not reached: the saves here are used, and go up later": "Fikk ikke kontakt med skyen: lagringene her brukes, og lastes opp senere",
   "{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.": "{name} er ikke i skyen ennå: skyen tok den ikke denne gangen. Den lastes opp om et minutt.",
+  "Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.": "Ikke i skyen ennå: den kunne ikke sendes. Det prøves på nytt hvert minutt. Last for sikkerhets skyld ned lagringen nå i Lagrede spill.",
   "Not in the cloud yet: no connection. It goes up later.": "Ikke i skyen ennå: ingen tilkobling. Den lastes opp senere.",
   "Saved to the cloud": "Lagret i skyen",
   "{name} goes to the cloud within 10 minutes: a large save goes up at most every 10 minutes, and when you leave this tab.": "{name} går til skyen innen 10 minutter: en stor lagring lastes opp høyst hvert 10. minutt, og når du forlater denne fanen.",

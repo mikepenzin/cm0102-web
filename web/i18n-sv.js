@@ -333,6 +333,7 @@ export default {
   "Tap the game: that tap is a right click": "Tryck på spelet: det trycket är ett högerklick",
   "The cloud was not reached: the saves here are used, and go up later": "Molnet nåddes inte: sparfilerna här används och laddas upp senare",
   "{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.": "{name} finns inte i molnet än: molnet tog inte emot den den här gången. Den laddas upp om en minut.",
+  "Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.": "Inte i molnet än: den kunde inte skickas. Ett nytt försök görs varje minut. Ladda för säkerhets skull ner sparfilen nu i Sparade spel.",
   "Not in the cloud yet: no connection. It goes up later.": "Inte i molnet än: ingen anslutning. Den laddas upp senare.",
   "Saved to the cloud": "Sparad i molnet",
   "{name} goes to the cloud within 10 minutes: a large save goes up at most every 10 minutes, and when you leave this tab.": "{name} går till molnet inom 10 minuter: en stor sparfil laddas upp högst var 10:e minut, och när du lämnar den här fliken.",
