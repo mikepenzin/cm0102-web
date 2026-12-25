@@ -665,6 +665,18 @@ static int adding(void)
     return v && !strcmp(v, "1");
 }
 
+/* The game makes its competitions, from key_nation_create_all_comps 0x669180 to season_comps_before_comp_table. Its
+ * operator new 0x944cf1 does not clear a block, and the constructors leave fields unset that only the set-up of a season
+ * writes: HolCup's count of clubs +0xf2 (constructor 0x5f3450). A new game sets it before a save is made; a cup that was
+ * added to a career waits for the next season, and HolCup::save_extra_data 0x5f5070 writes what the memory held. The next
+ * load asked for a block of 4 GB (0x5f4f42). So a load that adds leagues clears every such block; all others are as before.
+ * RECOMP_TEST_COMP_BLOCKS=<byte> (a test switch) fills the blocks with that byte, so a field left unset shows. */
+void season_comps_making(int on)
+{
+    const char *test = getenv("RECOMP_TEST_COMP_BLOCKS");
+    rt_heap_new_blocks(!on ? -1 : adding() ? 0 : test ? atoi(test) & 0xff : -1);
+}
+
 int season_comps_first_made(uint32_t rec)
 {
     return adding() && !objects_made && !season_change_is_creating() && !saved_in_user_folder(rec);
@@ -700,9 +712,11 @@ void season_comps_before_comp_table(void)
             if (!rec) continue;
             if (saved_in_user_folder(rec) || (season_comps_entry_added(d->entry) && season_comps_def_held(d, year) == 1))
                 make(d, i, year, 1);
-            if (rt_unwinding) return;
+            if (rt_unwinding) break;
         }
     }
+    season_comps_making(0);
+    if (rt_unwinding) return;
     objects_made = 1;
 }
 

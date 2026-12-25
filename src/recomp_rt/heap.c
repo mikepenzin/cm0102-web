@@ -523,7 +523,19 @@ static void zone_free(uint32_t a)
     h_set(zone_large[i].addr, 0, zone_large[i].room, MAGIC_FREE);
 }
 
+/* What a new block holds: -1 what was there before, as the CRT leaves it, or this byte (season_comps_making). */
+static int new_blocks = -1;
+void rt_heap_new_blocks(int byte) { new_blocks = byte; }
+
+static uint32_t new_block(uint32_t size);
 uint32_t rt_alloc(uint32_t size)
+{
+    uint32_t a = new_block(size);
+    if (a && new_blocks >= 0) memset(g_mem + a, new_blocks, size);
+    return a;
+}
+
+static uint32_t new_block(uint32_t size)
 {
     if (zone_on()) return zone_alloc(size);
     if (!rt_heap_bump) return list_alloc(size, size);

@@ -57,6 +57,8 @@ jobs:
           cache-dependency-path: web/app/package-lock.json
       - name: Build the screens of the site, and the checks' with the sample
         run: node web/build-app.mjs && node web/build-app.mjs --check
+      - name: The names in the modules of Add leagues
+        run: node --test web/test/leaguesnames.test.js
       - name: Component tests
         working-directory: web/app
         run: npx ng test
@@ -81,10 +83,10 @@ jobs:
             checks: page-check.cjs
           - name: Angular screens, install, christmas, phone host, invite card
             timeout: 20
-            checks: app-check.mjs oldbrowsers-check.mjs install-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
-          - name: every feature released and not, the admin page's days
+            checks: app-check.mjs oldbrowsers-check.mjs install-check.mjs addleagues-check.mjs christmas-check.mjs phonehost-check.mjs invitecard-check.mjs
+          - name: every feature released and not, the admin page's days, language
             timeout: 20
-            checks: release-check.mjs adminearly-check.mjs
+            checks: release-check.mjs adminearly-check.mjs i18n-check.mjs
           - name: careers, planner with injuries and bans, progress
             timeout: 20
             checks: careers-check.mjs loading-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs
@@ -97,9 +99,9 @@ jobs:
           - name: what is typed in Squad Hub is in the file
             timeout: 25
             checks: typed-check.mjs
-          - name: review, end, memory, move, tour, news, settings, backgrounds, language
+          - name: review, end, memory, move, tour, news, settings, backgrounds
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs i18n-check.mjs seo-check.mjs online-check.mjs
+            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs notkept-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs online-check.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

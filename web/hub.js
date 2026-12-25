@@ -57,9 +57,10 @@ export function dataSetNameProblem(name, taken) {
 
 // FS, dir, sync, log, gameData: the user folder and the game's own data. onActivity(state): what Squad Hub is at, for the
 // page's log of a visit. onSetChange(name, 'made' | 'saved' | 'deleted'). What the window does for a tab (editor.js): onOpen('save'
-// or 'set', name), onShowPlayer(row, how), onClosePlayer(); openDatabases() goes to the tab Databases of Saved games, or is null.
+// or 'set', name), onShowPlayer(row, how), onClosePlayer(); openDatabases() goes to the tab Databases of Saved games, or is null;
+// addLeagues() opens Add leagues (web/app/src/leagues).
 export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActivity = () => {}, isRunning = () => false, onSetChange = () => {},
-  onOpen = async () => {}, onShowPlayer = () => {}, onClosePlayer = () => {}, openDatabases = null, storage = (() => { try { return localStorage; } catch { return null; } })() }) {
+  onOpen = async () => {}, onShowPlayer = () => {}, onClosePlayer = () => {}, openDatabases = null, addLeagues = () => {}, storage = (() => { try { return localStorage; } catch { return null; } })() }) {
   const SETS = `${dir}/Databases`;
   const told = new Set();
   const tell = (what) => { for (const fn of [...told]) fn(what); };
@@ -432,7 +433,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     // The open file, or null while there is none or it is still read. kind 'save': model is a SaveGame; 'set': a DataSet.
     file: () => (model ? open ??= { kind, name, model } : null),
     get kind() { return kind; }, get name() { return name; }, get model() { return model; },
-    openSave, openSet, playersOf, save, sets, makeSet, removeSet, openDatabases, keyClubs,
+    openSave, openSet, playersOf, save, sets, makeSet, removeSet, openDatabases, addLeagues, keyClubs,
     // Opens it in the window: what the page asks first, its name in the head, its tabs.
     show: (what, name_) => onOpen(what, name_),
     close() { begin(null, null); },

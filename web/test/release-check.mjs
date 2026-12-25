@@ -43,7 +43,7 @@ const OPTIONS = {};
   }
 }
 const PLACES = {
-  nationality: ['players', '#editor-nation'], 'league-club': ['players', '#editor-league'], 'season-review': ['players', '#editor-review'],
+  'add-leagues': ['home', '#editor-leagues-part'], nationality: ['players', '#editor-nation'], 'league-club': ['players', '#editor-league'], 'season-review': ['players', '#editor-review'],
   'attribute-colours': ['player', '#ed-colours'], 'player-details': ['player', '#editor-form [data-form-tab="details"]'],
   shortlist: ['scout', '#scout-results .sl-star'], 'scout-request': ['scout', '#scout-results .sr-eye'], 'value-for-money': ['scout', '#scout-filters [data-k="order"]'],
   'scout-export': ['scout', '#scout-export'], 'manager-attributes': ['players', '#editor-tab-managers'], 'club-finances': ['players', '#editor-tab-clubs'],
@@ -131,6 +131,7 @@ const hub = async (p, home, tab) => {
 };
 const SAVE = '#editor-home [data-open-save="Scouting 2001-07-29.sav"]';
 const SURFACES = {
+  home: async (p) => { await p.click('#editor-open'); await p.waitForSelector('#editor[open]'); if (await p.locator('#editor-home-button').isVisible()) await p.click('#editor-home-button'); await p.waitForSelector('#editor-new'); },
   players: (p) => hub(p, SAVE),
   player: async (p) => { await hub(p, SAVE); await p.locator('#editor-results .ed-row').first().click(); await p.waitForSelector('#editor-form [data-cf="ca"], #editor-form [data-form-tab]');
     if (await p.locator('#editor-form [data-form-tab="attributes"]').count()) await p.click('#editor-form [data-form-tab="attributes"]'); },
@@ -138,7 +139,10 @@ const SURFACES = {
   planner: async (p) => { await hub(p, SAVE, '#editor-tab-planner'); await p.waitForTimeout(500); },
   set: (p) => hub(p, '#editor-home [data-open-set="10"]'),
   saves: (p) => p.click('#saves-open'),
-  menu: async (p) => { await p.click('#saves-open'); await p.locator('#saves-list button[data-more]').first().click(); },
+  // The list is drawn again for up to a second after the window opens, and each time closes the menu: opened until it has stayed open.
+  menu: async (p) => { await p.click('#saves-open'); let open = 0;
+    const stays = await wait(async () => { if (await seen(p, '#saves-list .more .menu')) return Date.now() - open > 700; await p.locator('#saves-list button[data-more]').first().click(); open = Date.now(); return false; }, 15000);
+    if (!stays) throw new Error('the menu of a save does not stay open'); },
   options: async (p) => { await p.click('#settings-open'); await p.waitForTimeout(200); },
   patches: async (p) => { await p.click('#settings-open'); if (await p.locator('#settings-tab-patches').isVisible()) await p.click('#settings-tab-patches'); },
   account: (p) => p.click('#account-open'),
@@ -240,16 +244,23 @@ async function invite() {
 
 // An admin has them all, each marked.
 async function admin() {
-  const { ctx, p, errors } = await open(me({ unreleased: KEYS }, { admin: true }));
+  const { ctx, p, as, errors } = await open(me({ unreleased: KEYS }, { admin: true }));
   try {
     await giveFiles(p);
-    for (const [surface, least] of [['scout', 2], ['options', 2], ['patches', 10], ['help', 1]]) {
+    for (const [surface, least] of [['home', 1], ['scout', 2], ['options', 2], ['patches', 10], ['help', 1]]) {
       await shut(p);
       await SURFACES[surface](p);
       const marks = async () => p.locator('.early-badge.unreleased').evaluateAll((l) => l.filter((e) => e.getClientRects().length).length);
       check(`an admin sees what is not released, marked so (${surface})`, await wait(async () => await marks() >= least) && !await p.locator('.early-locked:visible').count(), `${await marks()} marks`);
       await shot(p, `admin-${surface}`);
     }
+    // Add leagues has a window of its own: marked too, and it does not stay open once it is not this player's.
+    await shut(p);
+    await SURFACES.home(p);
+    await p.click('#editor-leagues');
+    check('an admin: the window of Add leagues is marked', await wait(() => seen(p, '#leagues-badge .early-badge.unreleased')));
+    await as(me({ hidden: ['add-leagues'] }));
+    check('Add leagues taken back while its window is open: the window closes, Squad Hub stays', await wait(async () => !await p.locator('#leagues[open]').count()) && await p.locator('#editor[open]').count() === 1 && !await seen(p, '#editor-leagues-part'));
     check('an admin: no error on the page', errors.length === 0, errors.join(' | '));
   } catch (e) { check('an admin: ran to its end', false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { await ctx.close(); }
 }
@@ -268,12 +279,12 @@ async function wayBack() {
 }
 
 const PHONE = { ...devices['iPhone 15'], ...(SHOTS ? {} : { deviceScaleFactor: 1 }) };
-const ONE_PAGE = ['players', 'player', 'scout', 'planner', 'set', 'saves', 'menu', 'options', 'patches', 'account', 'help'];
+const ONE_PAGE = ['home', 'players', 'player', 'scout', 'planner', 'set', 'saves', 'menu', 'options', 'patches', 'account', 'help'];
 try {
   check('the options of settings.js were read', Object.keys(OPTIONS).length > 20, String(Object.keys(OPTIONS).length));
   await Promise.all([
-    each('Squad Hub', ONE_PAGE.slice(0, 5)),
-    each('Saved games, Settings and Help', ONE_PAGE.slice(5)),
+    each('Squad Hub', ONE_PAGE.slice(0, 6)),
+    each('Saved games, Settings and Help', ONE_PAGE.slice(6)),
     each('Online', ['host'], undefined, hostOnline),
     each('a phone', ['phone', 'phone-options', 'phone-online'], PHONE),
   ]);
