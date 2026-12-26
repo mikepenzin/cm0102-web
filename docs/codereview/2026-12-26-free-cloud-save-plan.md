@@ -42,7 +42,7 @@ Taken. Section 2 has a point of its own: choosing clears the save's old mark in 
 
 ### Fix agent answer
 
-Taken. Section 2, trap 4 and step 1 say it: `readFailed` means nothing for this account now, at both looks. The plan recommends a small fix of its own before 29 December, on the live version too. It is not made on this branch, which has no code; the orchestrator is told.
+Taken. Section 2, trap 4 and step 1 say it: `readFailed` means nothing for this account now, at both looks. The plan recommends a small fix of its own before 29 December, on the live version too. It is made now, for main and for the live version, at the orchestrator's word: in cloudend.mjs both looks ask for `readFailed`, and three more failed reads were taken for "none" there (the account's own record, its prize, its tactics). Tests in `cloudend.test.js` (C378), seven of which failed first.
 
 ## C379: the privacy page would say that only the chosen save goes to the cloud, and two others do
 
