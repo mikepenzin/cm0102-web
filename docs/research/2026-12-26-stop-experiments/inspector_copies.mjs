@@ -8,14 +8,15 @@
 //   fromcache the stored files are read from the browser's cache and dropped
 //   later     the browser is started again on the same profile and the page reads the stored files from the
 //             browser's cache, as a later visit does: nothing is downloaded in that run
-// After each step the page asks for a collection (gc()) and the tab's process is read from /proc (RssAnon, Linux).
+// After each step the page asks for a collection (gc()) and the browser's tab processes are read from /proc (RssAnon,
+// Linux), all of them together.
 //
 //   NODE_PATH=$(npm root -g) node inspector_copies.mjs [files] [MB of each] [Playwright|bare]
-//   (default 8 files of 25 MB, both ways; about 40 s. The tool keeps only bodies under a size of its own: try 40 5.)
+//   (default 8 files of 25 MB, both ways; under a minute. The tool keeps only bodies under a size of its own: try 40 5.)
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -48,20 +49,33 @@ const mark = async (name) => { await settle(); await fetch('/mark?name=' + name)
 </script>`;
 
 const parent = (pid) => { try { return Number(readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '').split(' ')[1]); } catch { return 0; } };
-function tabMB(marker) {                      // the largest renderer under the browser whose command line has the marker
-  let most = 0;
+// Every renderer process under the browser whose command line has the marker, together: a browser keeps more than one
+// (a spare one too), and which of them is the page's cannot be told from outside. At the start mark each one's size is
+// kept and its highest point reset (clear_refs, which needs root); `rise` is then the most that any of them went over
+// its own start (all it maps, VmHWM over VmRSS). A step that fetches 200 MB must show a rise: it proves that the
+// page's process is among those read.
+function tabMB(marker) {
+  let sum = 0; const seen = [];
   for (const pid of readdirSync('/proc').filter((d) => /^\d+$/.test(d))) {
     try {
       if (!readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('--type=renderer')) continue;
       let mine = false;
       for (let p = Number(pid), k = 0; p > 1 && k < 6 && !mine; p = parent(p), k++) mine = readFileSync(`/proc/${p}/cmdline`, 'utf8').includes(marker);
-      if (mine) most = Math.max(most, Number(/RssAnon:\s+(\d+)/.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))?.[1] ?? 0) / 1024);
+      if (!mine) continue;
+      const status = readFileSync(`/proc/${pid}/status`, 'utf8'), mb = (what) => Number(new RegExp(`${what}:\\s+(\\d+)`).exec(status)?.[1] ?? 0) / 1024;
+      sum += mb('RssAnon'); seen.push({ pid, all: mb('VmRSS'), peak: mb('VmHWM') });
     } catch { /* gone */ }
   }
-  return Math.round(most);
+  if (first) {
+    first = false; atStart = new Map(seen.map((x) => [x.pid, x.all]));
+    for (const x of seen) { try { writeFileSync(`/proc/${x.pid}/clear_refs`, '5'); } catch { /* not root: the rise is then from the process's start */ } }
+  }
+  rise = Math.round(Math.max(0, ...seen.map((x) => x.peak - (atStart.get(x.pid) ?? 0))));
+  count = seen.length;
+  return Math.round(sum);
 }
 
-let marker = '', marks = {}, done = () => {};
+let marker = '', marks = {}, first = true, atStart = new Map(), rise = 0, count = 0, done = () => {};
 const server = createServer((q, r) => {
   const url = new URL(q.url, 'http://x');
   if (url.pathname === '/big') {
@@ -76,7 +90,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const ARGS = ['--js-flags=--expose-gc', '--no-sandbox'];
 
 async function run(how, step, dir = mkdtempSync(join(tmpdir(), 'copies-')), keep = false) {
-  marker = dir; marks = {};
+  marker = dir; marks = {}; first = true;
   const ended = new Promise((ok) => { done = ok; });
   const url = `${base}/?step=${step}&n=${FILES}`;
   let stop;
@@ -92,12 +106,14 @@ async function run(how, step, dir = mkdtempSync(join(tmpdir(), 'copies-')), keep
   await stop();
   if (keep) return dir;
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 400 }); } catch { /* the browser was still closing: a temp folder stays */ }
-  const more = (name) => (marks[name] === undefined ? 'no answer' : `+${marks[name] - marks.start} MB`);
-  if (step === 'later') return `a later visit, read from the cache and dropped: ${more('after')}`;
-  return step === 'fetch' ? `fetched and dropped: ${more('after')}` : `stored in the cache: ${more('after')}; then read from the cache and dropped: ${more('fromcache')}`;
+  // A start of 0 MB would mean that the tab's process was not found: then the line says so and is no measurement.
+  const more = (name) => (marks[name] === undefined || !marks.start ? 'no answer' : `+${marks[name] - marks.start} MB`);
+  const from = ` (${count} tab processes, ${marks.start ?? 'not found'} MB together at the start; on the way one of them rose by ${rise} MB)`;
+  if (step === 'later') return `a later visit, read from the cache and dropped: ${more('after')}${from}`;
+  return (step === 'fetch' ? `fetched and dropped: ${more('after')}` : `stored in the cache: ${more('after')}; then read from the cache and dropped: ${more('fromcache')}`) + from;
 }
 
-console.log(`${FILES} files of ${MB} MB (${FILES * MB} MB together). What the tab's process holds more than at its start, after a collection:`);
+console.log(`${FILES} files of ${MB} MB (${FILES * MB} MB together). What the browser's tab processes hold more than at the start, after a collection:`);
 try {
   for (const how of process.argv[4] ? [process.argv[4]] : ['Playwright', 'bare']) {
     for (const step of ['fetch', 'store']) console.log(`  ${how.padEnd(10)} ${await run(how, step)}`);

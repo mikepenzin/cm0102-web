@@ -34,7 +34,8 @@ the withdrawn ones.
 2. So the first two things stay yesterday's: put the fixed count on the live site (it is not there yet, checked today;
    it needs a small change of its own, since a promote would bring the whole preview), and the start of a visit. What
    to change at the start is open again: the other session measured it today, then found that its test tool had
-   inflated the numbers of a first visit and of cloud saves, and withdrew them (section 12).
+   inflated the numbers of a first visit and of cloud saves, and withdrew them (section 12). One of its proposals is
+   left for now: browsers without JSPI can read the game files from the browser's cache by a server setting.
 3. New: on Android the memory number in our reports is not a measurement. Chrome rounds it and keeps an old value for
    20 minutes. We have never seen how much memory the game takes on a phone. Two numbers that the page counts itself
    would show it, on iPhones too.
@@ -311,10 +312,10 @@ save of 270 MB: about 185 to 215 MB of working files in a tab that also held the
 here. By the code and the deploy notes such a tab holds the game files themselves, all 467 MB of them **[R]**
 (`web/engine.js:47-60`; `web/deploy/README.md`, "The Asyncify engine's game files"): a far larger block than the working
 files, and a server setting that exists moves it (`CM_ASYNCIFY_READS=all`). The other session measured 1,436 MB in such
-a tab with a save of 149 MB against 693 MB with the files read from the cache; it has not said whether these two stand
-after the fault of section 12, so they are not confirmed. The 4 GB Chromebook on Chrome 103 with six stops is in that
-class. For the four phones the working files are about 50 to 130 MB that we have never seen in a report (section 2);
-their phones have 8 GB or more and none of their stops came with a crash report.
+a tab with a save of 149 MB against 693 MB with the files read from the cache: a load on a later visit, of the kind it
+expects to stand after the fault of section 12 and is checking. The 4 GB Chromebook on Chrome 103 with six stops is in
+that class. For the four phones the working files are about 50 to 130 MB that we have never seen in a report (section
+2); their phones have 8 GB or more and none of their stops came with a crash report.
 
 **d) What a player would notice, and the risk.** Nothing, if it works. The risk is the highest of the six for the
 large step: every read and write of the game's own files would pass through new code, and a fault there is a broken
@@ -526,7 +527,7 @@ and the line after a stop.
 | Order | What | Why here | Effort |
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
-| 2 | **The start of a visit** (yesterday's 4): first the measurement, made again | Where 5 of the 7 certain crashes are. What to change there is open again: the first-minute document's numbers for a first visit and for cloud saves are withdrawn by their author, and with them the gain of its change "store the large files without the second reading"; its other proposal, that browsers without JSPI read the game files from the browser's cache (a server setting that exists), follows from the code but its numbers are not confirmed (section 12). With it: the year ledger's first look waits until the start is over | the measurement: the other session's, under way; the look: a line |
+| 2 | **The start of a visit** (yesterday's 4): first the measurement, made again | Where 5 of the 7 certain crashes are. What to change there is open again: the first-minute document's numbers for a first visit and for cloud saves are withdrawn by their author, and with them the gain of its change "store the large files without the second reading". Its other proposal is left for now: browsers without JSPI read the game files from the browser's cache (a server setting that exists); the code says such a tab holds all 467 MB of them, and its numbers for a later visit (713 to 257 MB at the start, 1,436 to 693 MB with a save of 149 MB) are being checked (section 12). With it: the year ledger's first look waits until the start is over | the measurement: the other session's, under way; the setting: none, with a look at the speed on old devices; the look: a line |
 | 3 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows memory on phones for the first time | small: page, server, the privacy sentence, a table for admins |
 | 4 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
 | 5 | **Experiment 5:** the 115 MB of a new game | The largest saving of memory among the six: 50 to 115 MB off the heaviest thing a later visit does. Engine code, so its own change with the same-save check | small to medium |
@@ -604,18 +605,46 @@ the same storing of the game files holds about 25 MB, it says.
   cache; a forced collection gave back 44 MB (sections 4 and 6). 3 pieces kept in place of 12: the load's peak not
   lower (section 4). The two engines 10 to 40 MB apart (section 5). Under a limit on the whole browser a new game
   ended at 900 MB and a save of 149 MB at 800 MB.
-- **Named neither way, so not confirmed:** a browser without JSPI, with every game file in memory: 1,436 MB with the
-  save of 149 MB, 693 MB with the files read from the cache. That such a tab holds all 467 MB of the game files is
-  what the code and the deploy notes say (`readsFromCache`, `web/engine.js:54`; `web/deploy/README.md`, "The Asyncify
-  engine's game files"); the exact numbers wait.
+- **A browser without JSPI** (every game file in memory) has numbers of both kinds. Its first visit (1,346 to
+  1,427 MB) is withdrawn with the other first visits. A later visit's start (713 MB, against 257 MB with the files
+  read from the cache) and the save of 149 MB opened (1,436 MB against 693 MB) are later visits with nothing
+  downloaded: of the kind its author expects to stand, though its message does not name them one by one. That such a
+  tab holds all 467 MB of the game files is what the code and the deploy notes say (`readsFromCache`,
+  `web/engine.js:54`; `web/deploy/README.md`, "The Asyncify engine's game files").
 - On the game's working files out of memory its verdict was "Not worth it now"; that rests on numbers of the second
-  group.
+  group. The sizes of the working files are counted from the engine's file system, not from the tab's memory.
+
+**The fault, checked here with a stand-in [M]** (`inspector_copies.mjs`: made-up bytes, the same Chromium started by
+Playwright and bare; the browser's tab processes read from `/proc` after a collection, all of them together, since a
+bare browser keeps five and which is the page's cannot be told from outside):
+
+| What the page does | Started by Playwright | Bare |
+|---|---|---|
+| fetches 200 MB in files of 5 MB and drops them | +189 to +192 MB stay in the tab (6 runs) | +1 MB (3 runs) |
+| the same with 400 MB | +190 MB | +1 MB |
+| stores those 200 MB in the browser's cache while it reads them for the progress bar, as the game's page does (`web/loader.js` `oneFile`) | +191 to +192 MB | +1 to +2 MB |
+| a later visit: the browser started again on the same profile reads the 200 MB from the browser's cache, nothing downloaded | +1 MB | +0 MB |
+| fetches 200 MB in files of 25 MB | +1 MB | +1 MB |
+
+So under Playwright what a page downloads stays in the tab: here up to about 190 MB in all, and only files under a
+size that lies between 12 and 25 MB (files of 9 and of 12 MB: +183 and +179 MB). What is read from the browser's
+cache does not stay, and in a bare browser nothing stays. That fits the withdrawal: a first visit downloads every
+game file, and a later visit takes them from the cache (`cache.match`, `web/loader.js:1554`). It is a stand-in page
+without the game, its service worker or its workers, so it shows the fault and not the size of it in the other
+session's runs: its "380 MB stays" is twice what stayed here, which I cannot explain from here. Its own check in a
+bare browser is the one that counts.
+
+One thing beside the question, as a hint only. On the way, before the collection, the bare tab rose by 290 to 340 MB
+while it stored the 200 MB with the second reading (460 MB with 400 MB), and by 60 to 190 MB while it only fetched
+them, at the speed of a local disk. All of it went at the collection, so it is used-up memory that the browser had
+not taken back yet, and a browser short of memory takes it back sooner. A first visit on a very fast connection may
+so still have a high point of its own without the tool; the other session's new runs will say.
 
 **My own scripts and this fault.** None of the numbers measured here comes from a download inside the measured time.
 `background_look.mjs` fetches its stand-in save before it takes the tab's size and reports only what each look adds
-to that; `vault_pieces.mjs`, `growth_copies.mjs` and `jsheap_steps.mjs` make their bytes in the page. `probe.js`
-counts what the page holds itself, which the tool does not change; the tab's size beside it, in a run that downloads,
-would be too high.
+to that (and a file of 270 MB is over the size the tool keeps); `vault_pieces.mjs`, `growth_copies.mjs` and
+`jsheap_steps.mjs` make their bytes in the page. `probe.js` counts what the page holds itself, which the tool does
+not change; the tab's size beside it, in a run that downloads, would be too high.
 
 **The runs asked for**, in one message, with `probe.js` (a page script that logs what the tab holds outside the
 engine's memory; `docs/research/2026-12-26-stop-experiments/README.md`). They were written before that document was
@@ -648,6 +677,10 @@ word on whether a browser without the tool gives the same.
    not a step is exact, so each report tells which kind it has.
 5. **A save changes the game** (section 8, point 7). Then Auto Save on by default is not "the same game" for players
    and needs Max's judgement before anything else.
+6. **The real game's numbers are another session's, and a part of them fell on the day** (section 12). I had passed
+   the fallen ones on, and had explained one phone's heap of 527 MB with them; both are taken back. The ones the six
+   verdicts use are later visits with nothing downloaded, which their author expects to stand and is checking. If
+   they fall too, verdicts 2, 4 and 5 keep their direction from the code and the stand-ins and lose their sizes.
 
 ## Needs the owner
 
@@ -679,6 +712,7 @@ Order 2 asks nothing of the owner yet: the measurement it would rest on is being
 
 `docs/research/2026-12-26-stop-experiments/` (its README says how to run each): `jsheap_steps.mjs` (section 2),
 `background_look.mjs` (section 3), `vault_pieces.mjs` (section 4), `growth_copies.mjs` (section 6), `events_needed.mjs`
-(section 9), `probe.js` (the runs of section 12). All on Chromium 159.0.8154.112 in a Linux container, with stand-in
-data. The numbers marked "the other session" are that session's, with the real engine, and were read, not run again. The
-table of section 9 is an exact binomial count. No check of the repository was run: no file of the product is changed.
+(section 9), `inspector_copies.mjs` and `probe.js` (section 12). All on Chromium 159.0.8154.112 in a Linux container,
+with stand-in data. The numbers marked "the other session" are that session's, with the real engine, and were read, not
+run again. The table of section 9 is an exact binomial count. No check of the repository was run: no file of the product
+is changed.
