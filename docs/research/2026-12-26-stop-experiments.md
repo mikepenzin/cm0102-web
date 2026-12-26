@@ -361,8 +361,8 @@ forced and 60 saves stored (1,500 parts; section 12, 145 runs, five tests at onc
 that a start with no page before ended only with a forced one: none of 10. That control was too small. Twenty more runs
 of it gave four kills, and the newly launched browsers settle it.)
 
-So in this small page the live site's own reads meet the fault by themselves, at a first start as at a later one, and
-the more stored parts, the more often.
+So in this small page the live site's own reads meet the fault with nothing forced, at a first start as at a later one,
+and the more stored parts, the more often. These runs had five tests at once on the machine, and that matters (below).
 
 **In the older storage form [M]** (`start_reload.mjs` with `STORE=old`; section 12, third table; five tests at once).
 With nothing forced, 60 saves and garbage made: each load following another 4 runs of 5; a newly launched browser for
@@ -1052,11 +1052,12 @@ and the line after a stop.
 Steps 2, 6 and 7 touch saves and the engine: the project's rule sends such changes to the preview first, and the
 orchestrator decides. Step 2 is for the preview, for the diary's sake. The first version of this table also wanted it on
 the live site as a change of its own, on the ground that it fits four crash reports; that was too strong (review C571).
-Since then the live site's own order of reads has ended a tab here with made-up bytes, at last with no collection forced
-(section 12). So the ground for the live site is no longer that the fault fits crash reports. It is that a page which
-does only what the live site's vault does at a start ends by itself, in a browser that was just opened too, and that the
-fix's way of reading does not. The real page has not shown it, and a run of it may still show that a real start is safe;
-if the other session's run of the real page says so, this row goes back.
+Since then the live site's own vault code has ended a tab here at its start, on made-up saves with nothing forced,
+whenever the test machine was busy, and never when it was idle (section 12). So the ground for the live site is no
+longer that the fault fits crash reports. It is that the site's own start ends the tab on a busy machine, in a browser
+that was just opened too, and that the fix's way of reading does not. The real page has not shown it at a start (none in
+51 loads, with one stored save), and a run of it with many saves on a busy machine may still show that a real start is
+safe; if the other session's run says so, this row goes back.
 
 **Why step 2 comes before the numbers.** It is the only item on this list that is a known fault with a known remedy,
 it is cheap, and a feature with a date waits for it. The others are knowledge (1 and 4) or memory that no report has
@@ -1362,12 +1363,13 @@ ended did so at "the probe of each file".
 | 6 saves of 25 parts and 40 files stored whole, garbage made, each load following another | 1 of 5, after 55 s and 340 loads | 1,540 in the four that stayed | 249 to 265 |
 
 So no collection has to be forced, and nothing of an earlier page is needed. The browser's own collections are enough
-when the page makes garbage and many parts are stored. With 60 saves about one load in 85 ended when each load followed
-another (5 in about 430), one start in about 170 with an idle load in between (4 in about 670), and one in 73 with a
-newly launched browser for each start (12 in 881). In those last runs the crash report named the save that was being
-checked: numbers 8 to 56 of the 60, never the first. With nothing joined, none in about 1,050 loads. With every handle
-kept, one start in about 600. With 6 saves, about one load in 1,900. The 60 saves of 25 parts are 1,500 stored parts, as
-many as 6 GB of saves have in parts of 4 MB; the 6 saves and 40 files are 190 records.
+when the page makes garbage and many parts are stored, in these runs, which had five tests at once on the machine: the
+fourth table shows that this matters, since one test alone ended no tab. With 60 saves about one load in 85 ended when
+each load followed another (5 in about 430), one start in about 170 with an idle load in between (4 in about 670), and
+one in 73 with a newly launched browser for each start (12 in 881). In those last runs the crash report named the save
+that was being checked: numbers 8 to 56 of the 60, never the first. With nothing joined, none in about 1,050 loads. With
+every handle kept, one start in about 600. With 6 saves, about one load in 1,900. The 60 saves of 25 parts are 1,500
+stored parts, as many as 6 GB of saves have in parts of 4 MB; the 6 saves and 40 files are 190 records.
 
 Two of these rows correct what stood here before. The row with a load that reads nothing in between had 10 runs and no
 kill, and I took it to show that a start with no page before is safe unless a collection is forced; twenty more runs
