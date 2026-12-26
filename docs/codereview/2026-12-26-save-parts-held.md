@@ -1,6 +1,9 @@
-# Holding the handles of a save's parts: claude/save-parts-held @ c68fc659, claude/save-parts-held-live @ b117fec5
+# Holding the handles of a save's parts: claude/save-parts-held @ c68fc659, claude/save-parts-held-live @ b117fec5; then 76e4860f and 4a12d15f
 
 26 December 2026 (UTC). Base: main 2ff2b223, and the live code 2ded988b. The two diffs are the same but for the `checks:` line of `web.yml`.
+
+**Verdict at 76e4860f and at the live form 4a12d15f: not ready, for one new finding, C594 (P2).** The stop itself is gone: C575 and C576 are fixed in both, and nothing that I ran ended the tab. But in Chromium the page no longer notices a save that the browser has lost.
+With C594 answered, nothing that I found speaks against the live form going alone. CI's workflow Web is green on both heads (51941709593, 51941711862); it does not have this case. The verdicts below are of the first heads.
 
 **Verdict, claude/save-parts-held: not ready** (C575, C576). **Verdict, claude/save-parts-held-live: not right to put live by itself yet**, for the same two.
 With both answered nothing speaks against the live form going alone: the storage's format does not change, so the old code and the new
@@ -56,6 +59,18 @@ Run again here with its `vault_start.mjs` (`STORE=old CHURN=2`, 60 s a run):
 So on a busy machine it comes by itself, and the first trial held here too. That document has another way, a check that joins nothing (none of 17 runs). Either answers this finding if the new head stays up in this test, in both
 columns; the check that joins nothing does not rest on time, and the walk that holds does.
 
+### Reviewer verdict (26 December 2026, 76e4860f and 4a12d15f): **Fixed.** Nothing joins or cuts a stored part at the start any more, and the walk leaves the parts out. 60 s a run (55 for the forced ones), four at once:
+
+| | main 38855c74 | c68fc659 | 76e4860f | 4a12d15f |
+|---|---|---|---|---|
+| `vault_start.mjs`, `STORE=old CHURN=2`, the page loads itself again | | see above | 0 of 3 ended | 0 of 3 |
+| the same, `FRESH=1` | | see above | 0 of 3 | 0 of 3 |
+| parts of 300 kB (`SZ=300000 PARTS=4`; a part over 256 kB takes the other way in `partsfile.js`), old store | 1 of 1, after 1 start | 1 of 1, after 2 | 0 of 1; `FRESH=1` 0 of 1 | 0 of 1; 0 of 1 |
+| the same, new store | | | 0 of 1 | 0 of 1 |
+| this file's script, collections forced, both stores, both forms | | see above | 0 of 4 | 0 of 4 |
+
+1050 starts with small parts and 1090 with the larger ones.
+
 ## C576: A tab that only read a save keeps its room on the disk after another tab removes or replaces it
 
 (Found also by the owner's outside reviewer; the orchestrator says new heads for it are coming.)
@@ -72,6 +87,43 @@ delete a save to make room. Its room does not come back while tab B is open. The
 **How sure:** certain for the storage code; the two real pages were not run.
 
 **Fix:** let go when the story's reads are done, or tell the other tabs which ids went.
+
+### Reviewer verdict (26 December 2026, 76e4860f and 4a12d15f): **Fixed.** Nothing is held; the two-tabs script: the room is back at once, with tab B open (new store, one run each).
+
+## C594: A save that the browser has lost is no longer noticed in Chromium (76e4860f, 4a12d15f)
+
+**Where:** `web/partsfile.js` `head()`, which `probe` (the start) and `openForGame` (the game's open) now read through; `cannotRead` in `web/vault.js`.
+
+**What goes wrong:** `head()` reads the start of `blob.stream()`. When the part's file is gone from the disk, Chromium's stream fails with "TypeError: network error", where `arrayBuffer()` gives NotFoundError or NotReadableError. `cannotRead` knows only those two names. So
+the start takes the lost save for a good one:
+
+- It stays in Saved games and in the game's own list like the others; nothing says that the browser lost it, and the ways that hang on `unreadable()` (Remove, upload a copy, the cloud sync's own handling of such a save) do not begin.
+- At Load Game the open fails with a TypeError, not as a missing file. That is the state of 7 December 2026 (the game's "Disk Space Error", then Setup..cpp 1044) that `unreadable` was made for. I did not run the engine here.
+
+**Run** (`2026-12-26-save-parts-held-lost-file.mjs`: a 10 MB save stored by `adoptStream`, the browser closed, its files deleted from the profile, the next start), both stores, twice each:
+
+| | Shown | Named as lost |
+|---|---|---|
+| main 38855c74 | Good.sav | **Lost.sav** |
+| **76e4860f**, **4a12d15f** | Good.sav, **Lost.sav** | **none** |
+
+`vault-check.cjs` has the case with files of 64 bytes, which do not go through `head()`; so it is green.
+
+**The same place, a second half:** a part's file that is shorter than it was (cut to 0 or to 1 MB; old store, 3 runs each) reads as good: `head()` gives fewer bytes than asked with no error, and `stream()` ends early with no error (2 or 4 MB of the 10). The upload to the cloud
+and the edited save read by `stream()`, so a part of a save could go up as the whole one. On main the tab ended in that test, so this is not worse than today, but it is quiet now.
+
+**Severity:** P2: rare, but it is what a player can no longer see, about a save. **How sure:** certain for the vault's code; the real page with the engine was not run.
+
+**Fix:** in `head()`, when the stream fails, ask the part itself (`await blob.arrayBuffer()`, which gives the right error) or throw a NotReadableError; and throw one when the stream ends before the bytes asked for, in `stream()` too. I tried the first two in a copy: Lost.sav is named again on both
+stores, and also when the file was cut to 0. And a case in `vault-check.cjs` with a part over 256 kB.
+
+## What I looked for in 76e4860f and did not find
+
+- **A kept file put where only a Blob goes:** I followed every caller of `readSave`, `readBlobNow`, `storedBlob` and `savesInStorage`. Links, zips and downloads take `readBlob`; workers get the parts and build the file again; the fingerprint takes them all in their order.
+- **The storage's format:** the same records and parts, so the live code of today and this one read each other's saves. An upload is stored in parts, as before.
+- **Safari and Firefox** go the old way (`isChromium`).
+
+Small point, no answer needed: a save that an older page stored whole and that is larger than 8 MB is still cut when the game reads it, so there the tab can end as today. The start does not cut it.
 
 ## Small points (no answer needed)
 
