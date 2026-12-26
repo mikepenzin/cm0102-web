@@ -53,6 +53,26 @@ static void editions(void)
     CHECK(season_nat_qual_next(0, 2001, always) == 2002, "first ofc");
 }
 
+/* F187: a match is over before the next round is drawn, and the ties at one ground are known as such. */
+static void bounds(void)
+{
+    static const struct { const char *file; int start, code, neutral, y, m, d; } want[] = {
+        {"new_goldcup_qual", 2021, 10, 1, 2021, 7, 6}, {"new_goldcup_qual", 2021, 20, 1, 2021, 7, 7},
+        {"new_goldcup_qual", 2023, 10, 1, 2023, 6, 20}, {"new_goldcup_qual", 2023, 20, 1, 2023, 6, 21},
+        {"new_goldcup_qual", 2024, 13, 0, 2025, 3, 21}, {"new_goldcup_qual", 2024, 24, 0, 2025, 4, 10},
+        {"new_goldcup_qual", 2003, 0, 1, 2003, 4, 28}, {"new_ofc_qual", 2004, 0, 1, 2004, 5, 20},
+        {"new_acn_qual", 2014, 13, 0, 2014, 5, 18}, {"new_acn_qual", 2014, 34, 0, 2014, 9, 6},
+        {"new_acn_qual", 2014, 0, 0, 0, 0, 0}, {"new_acn_qual", 2014, 53, 0, 0, 0, 0},
+    };
+    for (int i = 0; i < (int)(sizeof want / sizeof want[0]); i++) {
+        const SeasonChain *c = season_chain(want[i].file, want[i].start);
+        int neutral = 9;
+        long day = c ? season_nat_qual_bound(c, want[i].start, want[i].code, season_nat_qual_draw_from(c, want[i].start), &neutral) : -1;
+        CHECK(day == (want[i].y ? season_abs_day(want[i].y, want[i].m, want[i].d) : 0) && neutral == want[i].neutral, "bound %s %d, code %d: %ld, neutral %d",
+              want[i].file, want[i].start, want[i].code, day, neutral);
+    }
+}
+
 /* The quarter-finals that the pages show (thirds, then the pairs), and the two other combinations of 2017's table. */
 static void brackets(void)
 {
@@ -170,6 +190,7 @@ static void real_groups(void)
 int main(void)
 {
     editions();
+    bounds();
     real_groups();
     brackets();
     pots();

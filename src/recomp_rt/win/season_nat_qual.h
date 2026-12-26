@@ -106,10 +106,24 @@ int season_nat_qual_winners(int gold, int finals, uint32_t *out, int max);
  * the Nations League now (season_gold_cup.c). The count. */
 int season_nat_qual_direct(int finals, uint32_t *out, int max);
 int season_gold_cup_direct(int finals, uint32_t *out, int max);
+/* 1 when the object kept the team as one that went straight to the Gold Cup. */
+int season_nat_qual_has_place(uint32_t obj, uint32_t team);
+/* The best team by the Nations League that gives the places of that Gold Cup, without the n of skip; when the game does not hold
+ * its results, by reputation. 0 with none (season_gold_cup.c). */
+uint32_t season_gold_cup_next(int finals, const uint32_t *skip, int n);
 /* The losers of its last ties, in the order of the ties. */
 int season_nat_qual_losers(int gold, int finals, uint32_t *out, int max);
 /* The last match day of the qualifying of those finals (days since 1970), 0 when this game does not play it. */
 long season_nat_qual_last_day(int gold, int finals);
+/* The first day of the draw of that Gold Cup, 0 when this game does not play its qualifying. */
+long season_nat_qual_gold_draw(int finals);
+long season_nat_qual_draw_from(const SeasonChain *c, int start);        /* the same from a chain (season_nat_qual_rules.c) */
+/* F187. A match of an object of this file with this round code (0: a group): *neutral 1 when its phase is played at one ground. The
+ * day before which it has to be over (days since 1970): the first day of the next phase, after the last phase the day of the Gold
+ * Cup's draw. 0: no such object, no chain, a group at home and away, a last tie of Africa or Asia (the finals are months later). */
+long season_nat_qual_match_bound(uint32_t obj, int code, int *neutral);
+/* The same from a chain (season_nat_qual_rules.c); draw: the day that bounds the last phase. */
+long season_nat_qual_bound(const SeasonChain *c, int start, int code, long draw, int *neutral);
 /* 1 when the nation entered that qualifying or left it, so that it does not go straight to the finals. */
 int season_nat_qual_enters(int gold, int finals, uint32_t nation);
 /* The form of the played qualifying for the format-row check, with ">" after it, or "". */

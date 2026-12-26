@@ -32,6 +32,7 @@
 #include "win.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_club_chain_game.h"
 #include "season_comps.h"
 #include "season_nat_qual.h"
 #include "season_nl.h"
@@ -383,6 +384,12 @@ static int qualifiers(int year, int real, uint32_t *out, int max)
             at = out[k] ? strstr(groups, english_name(out[k])) : NULL;
         }
     }
+    if (logging() && !rt_unwinding) {           /* tests/seasons/gold_cup_qualifying_run.py reads it (F187) */
+        fprintf(stderr, "recomp: season gold cup %d: %d places from the qualifying:", year, n);
+        for (int k = 0; k < n; k++)
+            if (out[k]) fprintf(stderr, " %.50s;", win_str(out[k] + 4u));
+        fputc('\n', stderr);
+    }
     return rt_unwinding ? 0 : n;
 }
 
@@ -412,15 +419,28 @@ static int results_of(int year, SeasonNlRow *rows, int winners[4], int *nw)
     return m;
 }
 
-/* The direct places: the quarter-final winners, or the first two of each group of League A, and the winners of League B. */
+/* The direct places: the quarter-final winners, or the first two of each group of League A, and the winners of League B. An edition
+ * that an older program played without its quarter-finals (F188): the four nations with a bye, the best of League A. */
 static int direct_of(const SeasonNlRow *rows, int m, const int winners[4], int nw, uint32_t *teams, int max)
 {
-    int n = 0;
+    int n = 0, byes = 0;
     for (int i = 0; i < nw && !rt_unwinding; i++) n = add_nation(teams, n, max, winners[i]);
+    for (int i = 0; i < m; i++) byes += rows[i].league == 0 && !rows[i].group;
     for (int i = 0; i < m && !rt_unwinding; i++)
-        if ((rows[i].league == 0 && !nw && rows[i].group > 0 && rows[i].pos <= 2) || (rows[i].league == 1 && rows[i].pos == 1))
+        if ((rows[i].league == 0 && !nw && (byes ? !rows[i].group : rows[i].pos <= 2)) || (rows[i].league == 1 && rows[i].pos == 1))
             n = add_nation(teams, n, max, rows[i].nation);
     return rt_unwinding ? 0 : n;
+}
+
+uint32_t season_gold_cup_next(int year, const uint32_t *skip, int n)
+{
+    SeasonNlRow rows[NL_MAX_NATIONS];
+    int winners[4], nw, m = results_of(year, rows, winners, &nw);
+    for (int i = 0; i < m && !rt_unwinding; i++) {
+        uint32_t club = season_nl_nation_can_play(rows[i].nation) ? team_of(rows[i].nation) : 0;
+        if (!rt_unwinding && club && !has_team(skip, n, club)) return club;
+    }
+    return rt_unwinding ? 0 : strongest(CONTINENT_NORTH_AMERICA, skip, n);
 }
 
 int season_gold_cup_direct(int year, uint32_t *out, int max)
@@ -467,6 +487,12 @@ static int from_nations_league(int year, int want, int groups, uint32_t *list)
         for (int i = 0; i < m && !rt_unwinding; i++)
             if (pass == 0 ? rows[i].league == 0 && rows[i].pos <= 4 : rows[i].league == pass && rows[i].pos == 3 - pass)
                 n = add_nation(teams, n, want - 1, rows[i].nation);
+    while (n < want - 1 && !rt_unwinding) {                         /* C557: a place that no tie gave */
+        uint32_t club = season_gold_cup_next(year, teams, n);
+        if (rt_unwinding || !club) break;
+        if (logging()) fprintf(stderr, "recomp: season gold cup %d: %.50s takes an open place\n", year, win_str(club + 4u));
+        teams[n++] = club;
+    }
     if (rt_unwinding) return 0;
     qsort(teams, (size_t)(year < 2025 ? direct : n), sizeof teams[0], by_reputation);
     n = add_nation(teams, n, want, season_nl_nation_by_name(year <= 2023 ? "Qatar" : "Saudi Arabia"));
@@ -581,19 +607,36 @@ uint32_t season_gold_cup_entrants(uint32_t self)
 }
 
 /* 0.7.4 slice 28c: the draw (+0xb6 day of the year, +0xb8 year offset; the class's 20 March moved with the dates,
- * 0x5e136b and 0x5e137f) comes the day after the last match of the qualifying, when that is later. add_fixture 0x5aa680
- * calls up the squads of a fixture that is less than two weeks away (0x5aab15). */
+ * 0x5e136b and 0x5e137f) comes the day after the last match of the qualifying, when that is later, or 16 days after the last leg of
+ * ties home and away (F187, season_nat_qual_draw_from). add_fixture 0x5aa680 calls up the squads of a fixture that is less than two
+ * weeks away (0x5aab15). */
+static long draw_day(uint32_t self)
+{
+    return season_abs_day(year_of(self) + (int16_t)rd16(g_mem, self + 0xb8u), 1, 1) + (int16_t)rd16(g_mem, self + 0xb6u);
+}
+
+long season_gold_cup_drawn_on(int year, long none)
+{
+    uint32_t obj = season_comps_object(&season_gold_cup_comp);
+    return readable(obj) && year_of(obj) == year ? draw_day(obj) : none;
+}
+
 void season_gold_cup_draw_day(uint32_t self)
 {
     if (!season_gold_cup_of(self)) return;
     int year = year_of(self), y, m, d;
-    long last = season_nat_qual_last_day(1, year), now = season_abs_day(year + (int16_t)rd16(g_mem, self + 0xb8u), 1, 1) +
-                                                        (int16_t)rd16(g_mem, self + 0xb6u);
-    if (!last || last + 1 <= now) return;
-    season_from_abs_day(last + 1, &y, &m, &d);
+    long first = season_nat_qual_gold_draw(year);
+    if (!first || first <= draw_day(self)) return;
+    season_from_abs_day(first, &y, &m, &d);
     wr16(g_mem, self + 0xb6u, (uint16_t)day_of_year(d, m, y));
     wr16(g_mem, self + 0xb8u, (uint16_t)(y - year));
     if (logging()) fprintf(stderr, "recomp: season gold cup %d: the draw is on %d.%d.%d, after the qualifying\n", year, d, m, y);
+}
+
+void season_gold_cup_draw_later(void)
+{
+    uint32_t obj = season_comps_object(&season_gold_cup_comp);
+    if (readable(obj) && season_chain_today() < draw_day(obj)) season_gold_cup_draw_day(obj);
 }
 
 /* The quarter-finals and semi-finals of 2017 and from 2025 on have no extra time (W 2017 CONCACAF Gold Cup knockout stage, W 2025
