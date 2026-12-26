@@ -192,3 +192,7 @@ Run: `lastclose-check.mjs` twice, all ok. The busy machine (8 of 25) is the auth
 Small point (no answer needed): the check would now stay green if a browser closed as usual never came out as "closed" any more. The cases of a closed tab still ask for "closed" strictly, so the page's own part is held.
 
 What can a player no longer see or do after it? Nothing: no code of the page changes.
+
+### The same branch @ a25d8b07: ready once its CI is green
+
+26 December 2026 (UTC). One wait more in `web/test/info-check.mjs`, against 52fa0969, whose CI Web 52011369910 was red in the job that holds this check. After What's new is closed the check waits for the start box or the game, and only then presses Start: it asks nothing less than before, and a start box that never came would still fail it (the wait ends in an error). Run: `info-check.mjs`, all ok. CI Web 52015416948 was running.
