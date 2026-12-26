@@ -721,17 +721,26 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // What the page showed an account once (whatsnew.js): the last release whose What's new it saw (news, a release id of
   // news.js) and whether it saw the first-visit tour, so a new device does not show them again. Only forward: an older
   // release id does not replace a newer one, and the tour stays seen.
-  const RELEASE_ID = /^\d{4}-\d{2}-\d{2}[a-z]?$/;
-  const shownOf = (record) => ({ news: RELEASE_ID.test(record?.shown?.news ?? '') ? record.shown.news : null, tour: record?.shown?.tour === true });
+  // everyone, legends: the moment of the newest feature it was told of among those open to every player, and among those released to Club
+  // Legends (early.mjs since; the moment a feature opened, not of a visit). In shownFeatures, beside shown: a build of before writes
+  // shown anew, and what it does not know in there would be gone.
+  const RELEASE_ID = /^\d{4}-\d{2}-\d{2}[a-z]?$/, MOMENT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$/;
+  const momentIn = (x) => (typeof x === 'string' && MOMENT.test(x) ? x : null);
+  const shownOf = (record) => ({ news: RELEASE_ID.test(record?.shown?.news ?? '') ? record.shown.news : null, tour: record?.shown?.tour === true,
+    everyone: momentIn(record?.shownFeatures?.everyone), legends: momentIn(record?.shownFeatures?.legends) });
   async function setShown(req, res, user) {
     const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
-    const news = body?.news, tour = body?.tour;
-    if ((news !== undefined && !RELEASE_ID.test(String(news))) || (tour !== undefined && tour !== true) || (news === undefined && tour === undefined)) {
+    const news = body?.news, tour = body?.tour, moments = ['everyone', 'legends'].filter((k) => body?.[k] !== undefined);
+    // A moment to come is refused: as it only goes forward, what opens until then would never be told.
+    if (moments.some((k) => !momentIn(body[k]) || !(Date.parse(body[k]) <= clock()))) { send(res, 400, { error: 'everyone, legends: a day YYYY-MM-DD or a moment that has passed' }); return; }
+    if ((news !== undefined && !RELEASE_ID.test(String(news))) || (tour !== undefined && tour !== true) || (news === undefined && tour === undefined && !moments.length)) {
       send(res, 400, { error: 'news: a release id YYYY-MM-DD, and/or tour: true' }); return;
     }
     const record = await changeRecord(user.sub, (had) => {
       const was = shownOf(had);
-      return { ...had, shown: { news: news && (!was.news || news > was.news) ? news : was.news, tour: was.tour || tour === true } };
+      const later = (k) => (moments.includes(k) && (!was[k] || body[k] > was[k]) ? body[k] : was[k]);
+      return { ...had, shown: { news: news && (!was.news || news > was.news) ? news : was.news, tour: was.tour || tour === true },
+        ...(moments.length ? { shownFeatures: { everyone: later('everyone'), legends: later('legends') } } : {}) };
     });
     if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
     send(res, 200, { shown: shownOf(record) });
@@ -823,7 +832,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // What this player has of the features (early.mjs page): early ones, those opened of late, those not released.
-  const earlyFor = async (level, admin = false) => await early?.page({ level, admin }) ?? { legend: level === 'legend', features: {}, opened: {}, hidden: [] };
+  // at: the features as of an admin's pretend day.
+  const earlyFor = async (level, admin = false, at = null) => await early?.page({ level, admin, at }) ?? { legend: level === 'legend', features: {}, opened: {}, hidden: [] };
   async function me(req, res) {
     const user = await liveSession(req);
     if (!user && sessionOf(req)) setCookie(res, SESSION, null, { secure: secure(req) });   // its account is gone
@@ -833,13 +843,15 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       return;
     }
     // An admin's pretend day (Help, the preview only): the page as a player without a level sees it that day.
-    const pretend = pretendOn && isAdmin(String(user.email ?? '').toLowerCase()) ? pretendDay(readCookies(req)[PRETEND]) : null;
+    const admin = Boolean(isAdmin(String(user.email ?? '').toLowerCase()));
+    const pretend = pretendOn && admin ? pretendDay(readCookies(req)[PRETEND]) : null;
     const p = await planOf(user, true, pretend ? { at: pretendTime(pretend), asPlayer: true } : {});   // fresh: a gift or a payment shows at the page's next load
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
     // A preview of the next release runs (preview.mjs): the page offers it to a Club Legend, and shows everyone else
     // that Club Legends have it.
     const runs = await preview?.current().catch(() => null) ?? null;
-    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level, !pretend && isAdmin(String(user.email ?? '').toLowerCase())), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
+    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level, !pretend && admin, pretend ? pretendTime(pretend) : null), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}),
+      ...(pretendOn && admin ? { pretendDays: await early?.days() ?? [] } : {}), user: {
       id: accountId(user.sub),                                  // the page keeps an account's own records under it (yearbook.js)
       since: p.record?.created ?? null,                         // when it was made: one made anew is another account (diarybook.js)
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
@@ -847,7 +859,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
       // A membership of a level that gives no Cloud Saves, or one that ended: the page says which.
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
-      admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
+      admin,                                        // the page shows the Admin panel button
       stats: statsValue(p.record),
       options: cleanOptions(p.record?.options),     // the game's options the player chose (gameoptions.js)
       shown: shownOf(p.record),                     // the What's new and the tour this account saw (whatsnew.js)
