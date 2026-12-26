@@ -16,6 +16,9 @@ was played. Rules, for every World Cup of 12 groups:
     - 2026: every round on the real days (REAL); later: the same days, moved together so that each keeps its weekday
     - no group match on or after the first day of the knockout, and all 104 matches are played by the end of July
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
+A save of an older program from 2 April of the year on has the groups drawn, and they keep their old days: FAIL is right there.
+A start in 2023 with changing rules off fails too, for another reason: a Copa America is played in the summer of 2026, and the nations
+that are in both have matches moved.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
 """
 import collections

@@ -284,10 +284,10 @@ static const uint8_t group_days[GROUPS][3][2] = {
     {{15, 15}, {21, 21}, {26, 26}}, {{15, 15}, {21, 21}, {26, 26}}, {{16, 16}, {22, 22}, {26, 26}},
     {{16, 16}, {22, 22}, {27, 27}}, {{17, 17}, {23, 23}, {27, 27}}, {{17, 17}, {23, 23}, {27, 27}},
 };
-#define LEAGUE_ROUND 0x41u              /* +0 the day of the year, +2 the year offset, +4 the weekday code (0 Monday; 0x68a1a5..0x68a1b4) */
-#define ROUND_SLOTS 5u                  /* 8 television slots of 7 bytes: +4 the weekday, +6 0xff at the end (0x685869, 0x68589d) */
+#define LEAGUE_ROUND 0x41u              /* +0 the day of the year, +2 the year offset, +4 the kick-off slot of its matches (fixture +0x3f; 0x683a15) */
+#define ROUND_SLOTS 5u                  /* 8 television slots of 7 bytes: +4 the weekday (0 Monday), +6 0xff at the end (0x685869, 0x68589d) */
 
-/* The original's template has the matchdays 12, 19 and 24 June, each on its weekday, and two slots a round. The move for
+/* The original's template has the matchdays 12, 19 and 24 June, each on its weekday (0x68a182), and two slots a round. The move for
  * television 0x685640 takes a match of the round to the slot's weekday, up to 3 days either way (0x54a2d0). So the round gets
  * the day of its first match, and each slot the weekday of its own. The first round of the template is a Friday, 12 June in
  * 2026: in another year, and with another first day in the table, all days move with it and keep their weekdays. */
@@ -299,9 +299,8 @@ static void real_days(uint32_t rec, int rounds, int group)
         uint32_t r = rec + (uint32_t)i * LEAGUE_ROUND;
         const uint8_t *day = group_days[group][i];
         wr16(g_mem, r, (uint32_t)(first + day[0] - 12));
-        wr8(g_mem, r + 4u, (day[0] - 1u) % 7u);         /* 1 June 2026: a Monday */
         for (uint32_t k = 0; k < 2 && rd8(g_mem, r + ROUND_SLOTS + 7u * k + 6u) != 0xffu; k++)
-            wr8(g_mem, r + ROUND_SLOTS + 7u * k + 4u, (day[k] - 1u) % 7u);
+            wr8(g_mem, r + ROUND_SLOTS + 7u * k + 4u, (day[k] - 1u) % 7u);         /* 1 June 2026: a Monday */
     }
 }
 
@@ -519,6 +518,11 @@ RT_WRAP(0092e940, wc_draw)
     }
     uint32_t res = draw48(self);
     if (rt_unwinding) return;
+    /* Group A is the League object itself: its rounds (+0xba, +0xa9 of them) come from the stage builder (0x92d2eb, 0x92d2f2),
+     * years before the draw, and are in the save. One of an older program has another weekday in its
+     * first slot than the Thursday of 11 June 2026. The groups B to L are made after the draw. */
+    uint32_t days = rd32(g_mem, self + 0xbau);
+    if (readable(days) && rd8(g_mem, days + ROUND_SLOTS + 4u) != 3u) real_days(days, (int16_t)rd16(g_mem, self + 0xa9u), 0);
     rt_ret_stdcall(res, 0);
 }
 
