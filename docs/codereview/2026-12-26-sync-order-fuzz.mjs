@@ -1,0 +1,107 @@
+// The run of the review of claude/sync-order 2dfc34f2 (docs/codereview/2026-12-25-full-disk-to-cloud.md): random sequences of two devices against the real server, a full
+// cloud, cut syncs, lost answers, restarts. No version that was in the cloud may go from it, except one that was played on from.
+// Put it in web/test/ there: node web/test/2026-12-26-sync-order-fuzz.mjs <runs> <first seed> [del: the player deletes copies too]
+// The order of a sync (account.js planSync), and what it must never cost: a career played on another device comes down though a large
+// upload does not get through; and with no place left in the cloud (the most saves an account keeps), or one that a new save
+// wants too, the other device's version is never written over unless it is kept somewhere else in the cloud. Whole devices
+// (account.js createCloudSync, a file system each, a restart is a new one on the same files) against the real server
+// (cloud.mjs, server.mjs) and the stand-in store.
+const hooks = { b: [], a: [], e: [] }; const before = (f) => hooks.b.push(f), after = (f) => hooks.a.push(f), afterEach = (f) => hooks.e.push(f);
+import assert from 'node:assert/strict';
+import { gunzipSync } from 'node:zlib';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createCloud } from '../cloud.mjs';
+import { createS3 } from '../s3.mjs';
+import { createApp } from '../server.mjs';
+import { createCloudSync, planSync } from '../account.js';
+import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
+import { memFS } from './memfs.mjs';
+
+let tmp, google;
+const realFetch = globalThis.fetch, realTimeout = globalThis.setTimeout, open = [];
+// The pauses before a request is tried again (3 and 10 s) take no time here.
+globalThis.setTimeout = (f, ms, ...rest) => realTimeout(f, ms === 3000 || ms === 10000 ? 0 : ms, ...rest);
+before(async () => {
+  tmp = mkdtempSync(join(tmpdir(), 'cm0102-full-test-'));
+  mkdirSync(join(tmp, 'game'));
+  writeFileSync(join(tmp, 'manifest.tsv'), '');
+  google = await fakeGoogle();
+});
+afterEach(() => { globalThis.fetch = realFetch; for (const c of open.splice(0)) c.close(); });
+after(() => { globalThis.setTimeout = realTimeout; google.close(); rmSync(tmp, { recursive: true, force: true }); });
+
+const T = 1765000000000, OTHER = 'Career (other device).sav';
+const v1 = fakeSaveBytes(1, 9000), phones = fakeSaveBytes(2, 9000), laptops = fakeSaveBytes(3, 9000), small = fakeSaveBytes(4, 100);
+
+// A cloud that keeps max saves, with a career played on on a phone and, a little earlier, on a laptop that also has a new
+// small save. filled: other saves in the cloud beside the career.
+// changed: false: the laptop's career is as it was, and only the phone played on.
+async function conflict(max, filled, { changed = true } = {}) {
+  const s3fake = await fakeS3(), s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40), cloudUsers: ['player@example.com'],
+    google: google.google, log: () => {}, maxSaves: max });
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  open.push(server, s3fake);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  await cloud.directReady;
+  const crumbs = (r) => r.headers.getSetCookie().map((c) => c.split('; ')[0]).filter((c) => !c.endsWith('=')).join('; ');
+  const start = await realFetch(`${base}/auth/google/start?mode=page`, { redirect: 'manual' });
+  const back = await realFetch(start.headers.get('location'), { redirect: 'manual' });
+  const cookie = crumbs(await realFetch(back.headers.get('location'), { redirect: 'manual', headers: { cookie: crumbs(start) } }));
+  globalThis.fetch = (url, opts = {}) => (String(url).startsWith('http') ? realFetch(url, opts)
+    : realFetch(`${base}${url}`, { ...opts, headers: { ...Object.fromEntries(new Headers(opts.headers ?? {})), cookie } }));
+
+  const toasts = [], lines = [], device = (FS, id) => createCloudSync({ FS, sync: () => {}, log: (l) => { lines.push(l); if (process.env.NOTE_LOG) console.log(l); }, toast: (text) => toasts.push(text), account: 'player@example.com', device: { id, name: id } });
+  const save = (FS, name, bytes, at) => { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, at, at); };
+  const phoneFS = memFS(), laptopFS = memFS();
+  save(laptopFS, 'Career.sav', v1, T);
+  for (let i = 0; i < filled; i++) save(laptopFS, `Filler ${i}.sav`, fakeSaveBytes(10 + i), T);
+  await device(laptopFS, 'laptop').run({ replace: true });
+  await device(phoneFS, 'phone').run({ replace: true });
+  save(phoneFS, 'Career.sav', phones, T + 90000);
+  await device(phoneFS, 'phone').run({ replace: false });
+  if (changed) save(laptopFS, 'Career.sav', laptops, T + 60000);
+  save(laptopFS, 'Small.sav', small, T + 60000);
+  const objects = () => [...s3fake.objects].filter(([k]) => /^(saves|backup)\//.test(k));
+  const inCloud = (bytes) => objects().filter(([, o]) => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(Buffer.from(bytes)); } catch { return false; } }).map(([k]) => k.split('/').at(-1) && (k.startsWith('backup/') ? 'kept: ' : '') + Buffer.from(k.split('/').at(-1).split('.')[0], 'base64url').toString());
+  return { s3fake, toasts, lines, inCloud, laptopFS, laptop: () => device(laptopFS, 'laptop'), device, phoneFS, save, cookie, base, copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
+}
+
+
+const RUNS = +process.argv[2], SEED0 = +process.argv[3] || 1, DEL = process.argv[4] === 'del';
+function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let x = Math.imul(s ^ s >>> 15, 1 | s); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+for (const f of hooks.b) await f();
+const bad = [], stat = { runs: 0, over: 0, copies: 0, full: 0, errors: 0 };
+for (let seed = SEED0; seed < SEED0 + RUNS; seed++) {
+  const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)], max = pick([2, 2, 3, 4]);
+  const c = await conflict(max, 1, { changed: R() < 0.5 });
+  const known = new Map(), key = (b) => Buffer.from(b).toString('latin1');     // bytes -> { id, parent, kids }
+  const reg = (b, parent, id) => { known.set(key(b), { id, parent, kids: 0 }); if (parent) parent.kids++; };
+  reg(v1, null, 'v1'); reg(phones, known.get(key(v1)), 'phone1'); reg(laptops, known.get(key(v1)), 'laptop1');
+  let clock = T + 200000, n = 0; const ops = [], dev = { laptop: { FS: c.laptopFS }, phone: { FS: c.phoneFS } }; const pageFetch = globalThis.fetch; let cutAt = -1, lost = false, count = 0;
+  globalThis.fetch = async (u, o) => { const w = o?.method && o.method !== 'GET'; if (count++ === cutAt) { if (lost && w) await pageFetch(u, o); cutAt = count; throw new TypeError('Failed to fetch'); } return pageFetch(u, o); };
+  const page = (d) => { dev[d].page = c.device(dev[d].FS, d); }; page('laptop'); page('phone');
+  const saves = (FS) => [...FS.files.keys()].filter((p) => /^\/user\/Career.*\.sav$/.test(p));
+  const seen = new Set();
+  for (let step = 0; step < 12 && !bad.some((b) => b.seed === seed); step++) {
+    const d = pick(['laptop', 'phone']), FS = dev[d].FS, r = R();
+    if (r < 0.3) { const p = saves(FS); if (p.length) { const f = R() < 0.85 ? '/user/Career.sav' : pick(p); if (!FS.files.has(f)) continue; const from = known.get(key(FS.readFile(f))); const b = Buffer.concat([Buffer.from(fakeSaveBytes(50, 9000)), Buffer.from(`${seed}:${++n}`)]); clock += 5000; reg(b, from, `${d}#${n}<${from?.id}`); c.save(FS, f.slice(6), b, clock); ops.push(`${d} plays ${f.slice(6)}`); } }
+    else if (r < 0.38) { clock += 5000; c.save(FS, `New${++n}.sav`, fakeSaveBytes(60 + n, 200), clock); ops.push(`${d} new save`); }
+    else if (DEL && r < 0.44) { const p = saves(FS).filter((x) => /other/.test(x)); if (p.length) { const f = pick(p); known.get(key(FS.readFile(f))).deleted = true; FS.unlink(f); ops.push(`${d} deletes ${f.slice(6)}`); } }
+    else { const restart = R() < 0.4; if (restart) page(d); const m = R(); cutAt = -1; lost = false; if (m < 0.35) { cutAt = count + Math.floor(R() * 9); lost = R() < 0.5; } const fault = m >= 0.35 && m < 0.5; if (fault) Object.assign(c.s3fake.faults, { failPuts: 1000, failMatch: pick([/^backup\//, /^saves\//]) });
+      let res; try { res = await dev[d].page.run({ replace: restart }); } catch (e) { stat.errors++; res = e; } cutAt = -1; c.s3fake.faults.failPuts = 0; delete c.s3fake.faults.failMatch; ops.push(`${d} sync${restart ? ' at a start' : ''}${m < 0.35 ? (lost ? ' answer lost' : ' cut') : fault ? ' store fails' : ''}${res === null ? ' (failed)' : ''}`); }
+    const cloudHas = (b) => [...c.s3fake.objects].some(([k, o]) => /^(saves|backup)\//.test(k) && (() => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(b); } catch { return false; } })());
+    const FSs = [c.laptopFS, c.phoneFS];
+    for (const [k, v] of known) { if (v.id === 'laptop1' && !seen.has(k) && !FSs.some((F) => saves(F).some((p) => key(F.readFile(p)) === k)) && !cloudHas(Buffer.from(k, 'latin1'))) continue;
+      const b = Buffer.from(k, 'latin1'), inC = cloudHas(b), here = FSs.some((F) => saves(F).some((p) => key(F.readFile(p)) === k)); if (inC) seen.add(k);
+      if (v.kids || v.deleted) continue;
+      if (seen.has(k) && !inC) bad.push({ seed, max, what: `${v.id} was in the cloud and is not any more${here ? ' (here still)' : ' AND NOWHERE'}`, ops: [...ops] }); else if (!inC && !here) bad.push({ seed, max, what: `${v.id} is nowhere`, ops: [...ops] }); }
+  }
+  stat.runs++; if (c.lines.some((l) => /over another device's/.test(l))) stat.over++; if (c.copies().length) stat.copies++; if (c.lines.some((l) => /507/.test(l)) || c.toasts.some((x) => /at most/.test(x))) stat.full++;
+  for (const f of hooks.e) await f();
+}
+console.log(JSON.stringify(stat)); console.log('BAD', bad.length); for (const b of bad.slice(0, 4)) console.log(JSON.stringify(b));
+for (const f of hooks.a) await f(); process.exit(0);

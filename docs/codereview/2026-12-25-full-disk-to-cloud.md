@@ -186,12 +186,27 @@ Nothing, on all three. The words "no connection" go only where they were not tru
 - Severity: P2 (the player's later play is replaced; it can be got back for 30 days). How sure: certain for the order and its result; how many players have such a save is not known.
 - Fix, tried: small uploads first (I took under 20 MB), then the saves changed in the cloud (`down` of a name that is here), then the larger uploads, then what is only in the cloud. With it the career comes first in both runs, and C560 stays fixed in the whole Chromium, 2 of 2. Left open by it: a **large** unsent save on a nearly full disk can again be lost to a download at the start, as before this branch. The unit test of the order has to follow.
 
+### Fix agent answer
+
+**Fixed**, with your order and one plan for this, C560 and the finding below: see "One order, and its cases". The test runs whole devices against the
+real server (`web/test/cloudorder.test.js`, the first two), was red with every upload first, and is green now.
+I took your fix as it is; I know no better one. Its two open ends are in the table.
+
+### Reviewer verdict (26 December 2026, 2dfc34f2): **Fixed.** My script with a large save of 30 MB: the career of the other device comes first in both cases. With my first file, of 3 MB, the old result stays: that is the case the table marks as open (a save under 20 MB that never gets through). I accept it as open: a line that does not carry 20 MB seldom brings the career down either.
+
 ## C562: The check for C560 can pass without testing it
 
 - Where: `web/test/smalldisk-check.cjs`, `upCase` at 20 MB: it starts the headless shell, and does not ask whether the storage was emptied.
 - Run: on my machine it is green with the order of before too, 2 of 2; four more runs with its log show the storage whole. With `channel: 'chromium'` the order of before fails, 3 of 3.
 - Severity: P3 (a check, nothing a player sees). How sure: certain here; on the author's machine the shell did empty it.
 - Fix: that case in the whole Chromium, and a line that says whether the storage was emptied, so that a run without it does not count as a pass.
+
+### Fix agent answer
+
+**Fixed.** The 20 MB case runs in the whole Chromium and has a line of its own: the storage was emptied, or the case fails. Three runs of three:
+emptied, and the small save in the cloud. With main's code the same check fails (emptied, the small save not there).
+
+### Reviewer verdict (26 December 2026, 2dfc34f2): **Fixed.** On my machine the check is green on 2dfc34f2 and fails with the order of 237fda43, and it says that the storage was emptied.
 
 ## The three questions
 
@@ -206,3 +221,109 @@ Nothing, on all three. The words "no connection" go only where they were not tru
 ## What can a player no longer see or do after it?
 
 The career from another device at the start, in the case of C561. Nothing else.
+
+---
+
+# From the owner's outside reviewer, on 27fcbfea: a conflict at a full cloud
+
+> Reserve cloud space for conflicting saves too. The new order lets a small new save take the last available slot before a newer career's conflict is
+> resolved. keepBoth() can then overwrite the original even if uploading its other-device copy returns 507. Require a successful copy upload (or a
+> verified server backup) before replacing the original, and keep the conflict pending across retries until then. Test with one free slot, a
+> conflicting career, and a restart.
+
+### Fix agent answer
+
+**Right, and fixed.** It covers the "small point" above too.
+
+- **What went wrong:** `keepBoth` wrote the cloud's etag into the state, tried the copy, and sent the save here whatever the answer was. With no place for
+  the copy, the other device's career was then only in this browser. A sync cut in between did the same at the next start, as an ordinary change.
+- **Now** (`overCopy`): the copy goes up first. Where it has no place, the save here goes with `x-over`: the server copies the replaced version to its backup
+  before it writes, and refuses (409) when that copy fails. Refused, the save waits. `beside` in the state names the copy until it is in the
+  cloud, over a restart too, so there is no second "(other device)" and no unkept overwriting.
+- **Places:** the conflicts have theirs before new saves do.
+- **A 507 is no longer tried again** after 3 and 10 s: the start of the game waited 13 s for the same answer.
+- **The player reads** (ten languages): "{name} was also saved on another device. That version is kept as {other}, but only in this browser: the cloud holds {n}
+  saves at most. Remove one from the cloud, and it goes up." It does go up by itself then. The server's own line does not come on top.
+- **Older than this branch: yes.** With no place left, main (53086981) and the live code (39fe15d7, which has the same `keepBoth`; tested) do it as well. With one place left it
+  takes a new save that is newer than the career (main and live fail these tests, `cloudfull.test.js` on the live branch). Live has no server copy (`writeOver` came later), so the live form, `claude/full-cloud-conflict-live`
+  from 39fe15d7, leaves the save here waiting until the copy is in the cloud or the player deletes the copy.
+- **Data sets:** not concerned; `datasets.js` keepBoth looks for a safe copy already (C500).
+
+### Reviewer verdict (26 December 2026, 2dfc34f2): **Fixed on claude/sync-order.** On the live form nothing goes over the other version either, but see C563 and C564.
+
+# One order, and its cases
+
+Small saves up; down what another device changed of the saves here; kept twice and set aside; large saves up; down what is new; last, new saves without a place.
+
+| Case | What happens | Test |
+|---|---|---|
+| A large unsent save never gets through, a newer career on another device | the career comes down first; the upload fails after it | `cloudorder.test.js` 1 |
+| The same, "Start without them" | the same | 2 |
+| One free place, a small new save, a conflict, three starts | the other device's version has the place, the small save waits | 3, 10 |
+| No free place, three starts | the server keeps the replaced version, once; one copy here; one message | 4 |
+| No free place, the sync cut in the middle | nothing went over; the next start ends as above | 5 |
+| No free place, the server cannot keep the version | nothing goes over, over three starts, one copy; it ends once the server can | 6 |
+| A place is made | the copy goes up by itself | 7 |
+| The player deletes the copy before the end | it does not come back; the server keeps the version | 8 |
+| The order itself | as above | 9 |
+| Disk nearly full, a small unsent save beside a large one | the small one is in the cloud before the storage is emptied | `smalldisk-check.cjs`, 20 MB |
+| **Open:** disk nearly full, a **large** unsent save, a download at the start | can be lost, as on main | none |
+| **Open:** a save **under 20 MB** that never gets through | ends the sync before the downloads (C561 for a small file) | none |
+
+## What can a player no longer see or do after it?
+
+With a full cloud, the "earlier" message in the case of a conflict (it was wrong there: the other version is the later one). Nothing else.
+
+---
+
+# claude/sync-order @ 2dfc34f2 and claude/full-cloud-conflict-live @ 38ee08c8
+
+26 December 2026 (UTC).
+
+- **claude/sync-order 2dfc34f2: no open finding, ready.** CI is green on it, and it merges into main 4a35a67e without a conflict.
+- **claude/full-cloud-conflict-live 38ee08c8: not yet. C563 (P2) and C564 (P3).** CI is green.
+- Read: both changes whole, and on the server `writeOver`, `keepReplaced`, `trimReplaced`.
+- Run: 77 unit tests on sync-order (the order, the cloud, the full disk, the languages), `i18n-check`, `smalldisk-check` with `ONLY=up`, the script of C561, and the two below.
+- Not run: the other browser suites (CI has them), a real store, a phone.
+
+## Question 1: is there a way left for a save to go over the only copy of another device's version?
+
+On sync-order I found none, by reading or by running. `2026-12-26-sync-order-fuzz.mjs` plays random sequences of a laptop and a phone against the real server: a cloud with 0 to 2 places left, plays on both, new saves, syncs that are cut, answers that are lost, a store that fails, restarts, copies that the player deletes. The rule: a version that was in the cloud stays there (as a save, or kept by the server), unless it was played on from.
+
+| Code | Sequences | A version lost |
+|---|---|---|
+| sync-order as at 27fcbfea | 120 | 25 |
+| **sync-order 2dfc34f2** | 1,460 | **0** |
+| live form 39fe15d7, before | 80 | 10 |
+| **live form 38ee08c8** | 600 | **0** |
+
+For the live form a sequence ends where "the save here is the newer": there the newer goes over the older with nothing kept, as it always did on live. That is not of this branch.
+
+What the server keeps has its own limits (3 of a save, 10 of an account, 30 days), as before.
+
+## C563 (live form): while the cloud is full, each play on the other device brings one more copy here
+
+- Where: `web/account.js` of 38ee08c8, `keepBoth`: the state has `beside`, the cloud has another etag by now, and the copy goes to the next free name.
+- What goes wrong: with a full cloud the career here waits, so it counts as changed at every sync. The phone plays on and sends; the laptop's next sync brings that version as "(other device) (2)", then (3), and so on. Each is a whole save: it is downloaded, takes its room in this browser, and waits for a place in the cloud too.
+- Run: `2026-12-26-full-cloud-live.mjs`: five plays on the phone with the laptop open leave **six** copies on the laptop. The live code before leaves one, and so does sync-order.
+- Severity: P2 (with saves of 100 MB and more it fills the phone or the disk, which is the very thing these branches are about; the list of saves fills with copies). How sure: certain for the result; it needs a full cloud and a career in play on both.
+- Fix (not tried): while `beside` is not in the cloud and is still as it came (its fingerprint is the state's `sha`), the newer version comes in under that same name; the one before it is the phone's own earlier play. A copy that was played on here stays, and only then a second name.
+
+## C564 (live form): a copy that the browser can no longer read counts as deleted by the player
+
+- Where: `web/account.js` of 38ee08c8, `overCopy`: `here` asks `listSaves`, and a save whose record cannot be read is not in that list (`unreadable`).
+- What goes wrong: the next start takes the copy for deleted and sends the career here over the other device's version. That version is then only in a record nobody can read now, though it may read again.
+- Run: the same script, last line: the phone's career is in the cloud before that start and not after it. On sync-order the server keeps it.
+- Severity: P3 (two rare things at once). How sure: certain for the code; the unreadable record is a stand-in here.
+- Fix: a copy in `unreadable()` counts as here, so the save waits.
+
+## Question 2: is what the live player is told enough?
+
+For the safety of the saves, yes. For understanding, just: once a visit the server's line says that the cloud holds so many saves at most and to remove one, which is the right thing to do. It does not say that the career here waits for it, and the line after each save, "It goes up in a minute", is not true then. I ask for no new text on the live form.
+
+**Needs the owner:** on the live form a player with a full cloud and such a conflict has the career played here in this browser only, until a save is removed from the cloud. Before, it went up, and the other device's version was gone from the cloud. The second is worse, but the player will notice the first.
+
+## What can a player no longer see or do after it?
+
+- sync-order: nothing that was right. In a conflict with a full cloud the message now names the copy and says what to do.
+- Live form: see "Needs the owner".
