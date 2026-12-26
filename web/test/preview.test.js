@@ -237,7 +237,7 @@ test('the page\'s plan: a save of a newer release stays in the cloud; one played
   assert.deepEqual(plan.jobs.map((j) => j.do), ['down'], 'once this site runs that release: like any other save');
 });
 
-test('the sync sets the game played here aside as "<name> (main site).sav" and sends it under that name', async () => {
+for (const [there, aside] of [[[], 'Career (main site).sav'], [['Career (main site).sav'], 'Career (main site) (2).sav']]) test(`the sync sets the game played here aside as "<name> (main site).sav" and sends it under that name${there.length ? '; not the name of a save that cannot be read here (review C565)' : ''}`, async () => {
   const realFetch = globalThis.fetch, puts = [];
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
   globalThis.fetch = async (url, opts = {}) => {
@@ -252,12 +252,12 @@ test('the sync sets the game played here aside as "<name> (main site).sav" and s
     FS.writeFile('/user/Career.sav', fakeSaveBytes(40));
     FS.utime('/user/Career.sav', 8000, 8000);
     FS.writeFile('/user/.cloud-sync.json', JSON.stringify({ account: 'a@example.com', store: 's1', saves: { 'Career.sav': { etag: '"M1"', size: 1, mtime: 1000 } } }));
-    const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: (t) => toasts.push(t), account: 'a@example.com' });
+    const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: (t) => toasts.push(t), account: 'a@example.com', unreadable: () => new Map(there.map((n) => [n, { size: 9, mtime: 1 }])) });
     const jobs = await sync.run({ replace: true });
     assert.deepEqual(jobs.map((j) => `${j.do} ${j.name}`), ['aside Career.sav']);
     assert.equal(FS.files.has('/user/Career.sav'), false, 'the preview\'s name is free here');
-    assert.equal(FS.files.has('/user/Career (main site).sav'), true, 'the game played here is kept');
-    assert.deepEqual(puts, ['Career (main site).sav'], 'sent under its new name, never over the preview\'s');
+    assert.equal(FS.files.has(`/user/${aside}`), true, 'the game played here is kept');
+    assert.deepEqual(puts, [aside], 'sent under its new name, never over the preview\'s');
     assert.equal(toasts.length, 1);
     assert.deepEqual(sync.newer(), [{ name: 'Career.sav', game: '0.8.2' }]);
     const again = await sync.run({ replace: true });
