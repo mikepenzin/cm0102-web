@@ -292,6 +292,20 @@ static void check_low_days(void)
                   "League B and a group of four keep the days of the edition");
             CHECK(season_nl_day(e23, 2, 3, i).day == e23->md[i].day && season_nl_day(uefa, 2, 3, i).day == uefa->md[i].day, "2023-24 and UEFA keep theirs");
         }
+    /* C572: an edition after the table, and one of a career with changing rules off, is a copy of its edition with a later season and
+     * year (season_nl.c edition): 2027, 2030 and 2031 after 2026, and every two years without the rules. */
+    static const int later[] = {2026, 2027, 2028, 2030, 2031, 2034, 2050};
+    for (int k = 0; k < 2; k++)
+        for (size_t y = 0; y < sizeof later / sizeof later[0]; y++) {
+            SeasonNlEdition copy = *both[k];
+            copy.season += later[y] - copy.year;
+            copy.year = later[y];
+            for (int i = 0; i < 6; i++) {
+                SeasonNlDate d = season_nl_day(&copy, 2, 3, i), own = season_nl_day(both[k], 2, 3, i);
+                CHECK(d.day == own.day && d.month == own.month && d.year == own.year, "League C of %d as in %s, day %d: %d.%d, not %d.%d",
+                      later[y], both[k]->edition, i + 1, d.day, d.month, own.day, own.month);
+            }
+        }
 }
 
 static void check_concacaf(void)

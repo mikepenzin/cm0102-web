@@ -17,6 +17,8 @@ Each run plays to the summer of start year + 1 + more. Rules, for every edition 
     - from 2021 that Gold Cup has 16 teams (less the ones of the real groups that the data cannot field), and no team has two
       places from the qualifying (C557)
     - a nation that loses in the first round of a Gold Cup qualifying does not play in the second (F189)
+    - from 2024 League C of the CONCACAF Nations League, whose places go to that first round, is over by mid October, in the
+      editions after the table too (C572); only the four groups of League B play six rounds to November
 With changing rules off a new career has no such qualifying: the run says "none played".
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
@@ -45,6 +47,9 @@ PHASE = re.compile(r"club chain: (new_(?:goldcup|ofc|acn|asian)_qual) (\d+) phas
 DRAW = re.compile(r"season gold cup (\d+): the draw is on (\d+)\.(\d+)\.(\d+), after the qualifying")
 PLACES = re.compile(r"season gold cup (\d+): \d+ places from the qualifying:(.*)$", re.M)
 FIELD = re.compile(r"season gold cup (\d+): \d+ teams: (.*)$", re.M)
+LEAGUE = re.compile(r"stage plan of (?:\S+ )?CONCACAF Nations League ending day (\d+) of (\d+): 6 rounds")
+LEAGUE_B = 4        # its groups
+LATE = 290          # 17 or 18 October, days of the year from 0
 
 
 def planned():
@@ -64,7 +69,7 @@ def planned():
     return out
 
 
-def judge(log, plan):
+def judge(log, plan, year0, rules):
     """The faults, and the rounds looked at."""
     bad, seen, last = [], [], {}
     fields = {int(y): [t[2:].strip() for t in teams.split(";") if t.strip()] for y, teams in FIELD.findall(log)}
@@ -87,6 +92,10 @@ def judge(log, plan):
                 bad.append(f"{FILES['GQ']} {year}: {' and '.join(tie)} met in round {phase} and both play in round {phase + 1}")
     bad += [f"Gold Cup {y}: the first round has the real nations, not the ones of the game's Nations League" for y in re.findall(
         r"national qualifying: gold cup (\d+): the real nations beside", log)]
+    if rules == "on" or year0 >= 2024:          # without the rules the edition of the start year is played again and again
+        late = collections.Counter(int(y) for d, y in LEAGUE.findall(log) if int(y) >= 2024 and int(d) > LATE)
+        bad += [f"Nations League {y}: {n} groups of six rounds play to November, League B has {LEAGUE_B}: League C too"
+                for y, n in sorted(late.items()) if n > LEAGUE_B]
     for finals, names in places.items():        # a save between the last ties and the draw: the log has no ties
         want = 7 if finals >= 2025 else 3 if finals in (2021, 2023) else 1
         if len(names) < want and ((FILES["GQ"], finals) in phases or (FILES["GQ"], finals - 1) in phases):
@@ -151,7 +160,7 @@ def main(argv):
             bad, seen = ["not run"], []
         else:
             with open(path, encoding="latin-1") as f:
-                bad, seen = judge(f.read(), plan)
+                bad, seen = judge(f.read(), plan, year, rules)
             if codes.get((year, rules)):
                 bad.append(f"the game ended with code {codes[year, rules]}")
         failed += bool(bad)
