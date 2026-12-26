@@ -98,8 +98,9 @@ that browser gets the rounded number; one who did may get the exact one.
 
 So "the phones of A, B and D show 10 MB in the game" (yesterday, section 4) is the value of the page's start, still
 kept. It says nothing about the game. The 527 MB at "0 minutes" on player C's phone means "between 497 and 527 MB at
-some moment of the last 20 minutes in that tab", perhaps of the visit before. "The JavaScript heap is at most 37% of
-its limit" holds for computers only. iPhones and iPads give no such number at all.
+some moment of the last 20 minutes in that tab", perhaps of the visit before. So that heap was really reached, and
+the other session found today what reaches it: saves coming in from the cloud at a start (section 3). "The JavaScript
+heap is at most 37% of its limit" holds for computers only. iPhones and iPads give no such number at all.
 
 **What this changes.** Yesterday's point 5, "memory is not what ends the game on the four 8 GB phones", stood on three
 legs: the engine's memory never grew, the saves are 30 to 167 MB, and the JavaScript heap was small. The third leg is
@@ -128,6 +129,7 @@ could at least mark a heap number that is one of the 100 steps as "rounded".
 | The year ledger reads a save | everyone | 20 s after the engine starts, and 30 s after each save; a save it has seen (same size and time) is skipped | `web/loader.js:2828`, `web/yearbook.js:21` |
 | The Career diary's look | players who have the feature `career-diary`; by `docs/live-readiness.md:152` not released yet, proposed for Club Legends on 2 January and everyone on 16 January | 45 s after the start and after a save; ends at once when the game saves; on an iPhone or iPad it reads no results | `web/diarybook.js:25-26`, `web/loader.js:2837` |
 | The cloud upload of a save | Cloud Saves members | after each save: a fingerprint and a gzip of the whole save, then the upload. A save over 100 MB waits 10 minutes on a computer; on an iPhone, iPad or Android phone it goes at once | `web/account.js:123-124`, `:419-450`, `web/loader.js:1045-1047` |
+| Saves coming in from the cloud | Cloud Saves members with a newer save on another device | at the sync of the start of a visit (`cloud.run`, `web/loader.js:1057`), before the game is up; unpacked as they come and stored in parts | `web/account.js:520-545` |
 | The folder's small files to the browser's storage | everyone | every 15 s; the working files are left out | `web/loader.js:2779`, `web/saves.js:306` |
 | The visit's mark, the memory breadcrumb, the minute's statistics | everyone (statistics: who allowed them) | seconds to a minute; a few numbers | `web/breadcrumb.js` |
 
@@ -150,6 +152,12 @@ slower, how much was not measured):
 The stand-in's bytes are random, so the gzip is slower and larger than a real save's: its time is an upper bound for
 this computer. The peaks are the worker and its buffers; they are gone when the read ends.
 
+**The heaviest of them was measured by the other session, with real saves [M, there]:** saves coming in from the
+cloud. Each save of 142 MB leaves about 200 MB of used-up pieces until the browser collects them; four in a row took
+the JavaScript heap to 578 MB and the tab to 846 MB (`docs/research/2026-12-26-first-minute-memory.md`, "The cloud
+saves"). That is at the start of a visit, not during play, and it is the only thing either of us found that gives a
+heap like the 527 MB of player C (section 2). Its remedy there: unpack them in a worker that ends after each save.
+
 **c) Could it be the cause?** Of the first-minute crashes: the ledger's first look falls at second 20, so it adds one
 more peak of about 50 MB to the fullest minute of a visit, if the newest save is new to it (it usually is: a save
 made just before the tab was closed). That is under a tenth of what the tab holds a minute into a game (667 MB,
@@ -167,7 +175,8 @@ upload: once the numbers for every visit exist (yesterday's solution 2), compare
 players with and without Cloud Saves at the same save size. No new data is needed for that.
 
 **f) Verdict: leave it.** Two small things instead: let the first looks wait until the first minutes of a visit are
-over (it belongs to the work on the start), and keep an eye on the upload of large saves on phones.
+over (it belongs to the work on the start), and keep an eye on the upload of large saves on phones. What is heavy in
+the background is at the start of a visit and is no analysis: the cloud's saves coming in (above).
 
 ## 4. Experiment 2: the read cache from 48 MB to 12 MB on mobile
 
@@ -479,7 +488,7 @@ and the line after a stop.
 | Order | What | Why here | Effort |
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | none: a promote |
-| 2 | **The start of a visit** (yesterday's 4), as the first-minute document proposes: browsers without JSPI read the game files from the browser's cache (a server setting that exists), and the large files are stored without the second reading | Where 5 of the 7 certain crashes are, and by far the most MB: 1,436 to 693 MB in a tab without JSPI, and a first visit from 680 to 250 MB **[M, there]**. With it: the year ledger's first look waits until the start is over | the setting: none, with a look at the speed; the second: small to medium, and the progress bar is the owner's question there; the look: a line |
+| 2 | **The start of a visit** (yesterday's 4), as the first-minute document proposes: browsers without JSPI read the game files from the browser's cache (a server setting that exists), and the large files are stored without the second reading | Where 5 of the 7 certain crashes are, and by far the most MB: 1,436 to 693 MB in a tab without JSPI, and a first visit from 680 to 250 MB **[M, there]**. With it: the year ledger's first look waits until the start is over | the setting: none, with a look at the speed; the second: small to medium, and the progress bar is the owner's question there; the look: a line. Its third change, the cloud's saves unpacked in a worker, comes after these: it touches how saves come in |
 | 3 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows memory on phones for the first time | small: page, server, the privacy sentence, a table for admins |
 | 4 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
 | 5 | **Experiment 5:** the 115 MB of a new game | The largest saving of memory among the six: 50 to 115 MB off the heaviest thing a later visit does. Engine code, so its own change with the same-save check | small to medium |
