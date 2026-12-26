@@ -73,3 +73,13 @@ test('the server: counts for the day with no id, only what it knows; two machine
   assert.equal((await s.summary()).days.at(-1).ends.closed, 41);
   assert.deepEqual(endCounts({ how: 'closed' }), ['closed', 'app:tab|closed']);
 });
+
+test('statistics turned off: the note goes, and the list of which save came from which data set (review C380, small point)', () => {
+  const m = new Map(), storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  let on = true;
+  const v = createVisitEnd({ storage, on: () => on, facts: () => ({ mb: 60 }) }), sets = saveSets({ storage });
+  v.begin(); sets.note('A.sav', '3.9.60'); v.note();
+  assert.equal(m.size, 2);
+  on = false; v.note();
+  assert.equal(m.size, 0);
+});

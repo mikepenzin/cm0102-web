@@ -16,7 +16,7 @@ const keep = (storage, key, v) => { try { storage?.setItem(key, JSON.stringify(v
 // The running visit's note. on(): the statistics are allowed now; without them nothing is kept. facts(): { app, mb, leagues, season, set, work, cache }.
 export function createVisitEnd({ storage = null, on = () => false, facts = () => ({}) } = {}) {
   let running = false, last = {};
-  const write = (how = null) => { if (on()) keep(storage, KEY, { ...last, ...(how ? { how } : {}) }); else { try { storage?.removeItem(KEY); } catch { /* none */ } } };
+  const write = (how = null) => { if (on()) keep(storage, KEY, { ...last, ...(how ? { how } : {}) }); else { try { for (const k of [KEY, SETS]) storage?.removeItem(k); } catch { /* none */ } } };
   return {
     // The last visit's note, taken off. Before this visit begins its own.
     take() { const f = json(storage, KEY); try { storage?.removeItem(KEY); } catch { /* none */ } return f && typeof f === 'object' ? f : null; },
