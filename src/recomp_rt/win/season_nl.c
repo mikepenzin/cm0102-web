@@ -1117,8 +1117,10 @@ int season_nl_dates(uint32_t self, SeasonDates *d)
     int groups = group_count(e), year = year_of(self), every = d->every, finals = groups - 1 + (e->byes > 0 ? 1 : e->qf ? 2 : 0);
     d->every = 1;                                               /* a row for each group, as the groups that are drawn */
     for (int g = 0; g < groups; g++)
-        for (int i = 0; i < (e->byes && g < e->groups[0] ? 4 : 6); i++)
-            season_dates_add(d, g - 1, i, year + e->md[i].year, e->md[i].month - 1, e->md[i].day, 0x3e9 + g - 1, 0);
+        for (int i = 0; i < (e->byes && g < e->groups[0] ? 4 : 6); i++) {
+            SeasonNlDate m = season_nl_day(e, group_league(e, g), 3, i);
+            season_dates_add(d, g - 1, i, year + m.year, m.month - 1, m.day, 0x3e9 + g - 1, 0);
+        }
     if (e->byes) nl_round(d, groups - 1, 0, year, e->qf_days[0], e->qf_days[1].day - e->qf_days[0].day, 0x78);
     else if (e->qf) nl_march(e, groups - 1, year, d);
     nl_round(d, finals, 0, year, e->sf, 0, 0x82);
@@ -1167,7 +1169,7 @@ static void round_template(void)
         if (readable(out_code)) wr16(g_mem, out_code, (uint32_t)(0x3e9 + stage));
         rec = game_malloc((uint32_t)rounds * LEAGUE_ROUND);
         for (int i = 0; rec && i < rounds && !rt_unwinding; i++) {
-            SeasonNlDate d = e->md[i];
+            SeasonNlDate d = season_nl_day(e, draw_edition ? group_league(e, g) : 0, draw_edition ? draw_size[g] : 0, i);
             if (swiss == 5 && i == 4) d = e->md[3], d.day += 3;
             season_nl_league_round(rec, i, d, year);
         }

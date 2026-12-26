@@ -56,6 +56,10 @@ typedef struct {
     int third_extra;            /* 1: extra time in the third place match */
 } SeasonNlEdition;
 
+/* F189: match day i of a group of `size` nations of a league (0 is A): the day of the edition, but League C of CONCACAF with groups of
+ * three or two from 2024-25 has days of its own, over before the play-in of the Gold Cup's qualifying in November. */
+SeasonNlDate season_nl_day(const SeasonNlEdition *e, int league, int size, int i);
+
 /* C32: the matches of a League A group of n nations in pot order (6, 5 or 4): `days` match days of *each matches, with
  * home[day][i] and away[day][i] from 0. A group of 6 plays the list that every edition played (W 2023-24, 2024-25 and
  * 2026-27 CONCACAF Nations League A). A group of 5 or 4 (nations that the data cannot field) gives each nation its 4

@@ -276,9 +276,28 @@ static void check_swiss(void)
     CHECK(met[0][1] && met[0][3] && met[1][0] && met[4][0] && met[5][1] && met[5][4] && met[2][5] && met[4][5], "the pots of 2026-27");
 }
 
+/* F189: the groups of three of League C end before the draw of the play-in, ten days before its first leg on 14 and 12 November; a nation
+ * has two days or more between two match days. */
+static void check_low_days(void)
+{
+    const SeasonNlEdition *e24 = edition("CONCACAF", "2024-25"), *e26 = edition("CONCACAF", "2026-27"), *e23 = edition("CONCACAF", "2023-24");
+    const SeasonNlEdition *uefa = edition("UEFA", "2024-25"), *both[2] = {e24, e26};
+    if (!e24 || !e26 || !e23 || !uefa) { CHECK(0, "the editions of 2023 to 2026"); return; }
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 6; i++) {
+            SeasonNlDate d = season_nl_day(both[k], 2, 3, i), p = season_nl_day(both[k], 2, 3, i ? i - 1 : 0);
+            CHECK(!d.year && (d.month == 9 || (d.month == 10 && d.day <= 15)), "League C %s day %d: %d.%d", both[k]->edition, i + 1, d.day, d.month);
+            CHECK(!i || d.month > p.month || d.day - p.day >= 2, "League C %s day %d: %d.%d after %d.%d", both[k]->edition, i + 1, d.day, d.month, p.day, p.month);
+            CHECK(season_nl_day(both[k], 1, 4, i).day == both[k]->md[i].day && season_nl_day(both[k], 2, 4, i).day == both[k]->md[i].day,
+                  "League B and a group of four keep the days of the edition");
+            CHECK(season_nl_day(e23, 2, 3, i).day == e23->md[i].day && season_nl_day(uefa, 2, 3, i).day == uefa->md[i].day, "2023-24 and UEFA keep theirs");
+        }
+}
+
 static void check_concacaf(void)
 {
     check_swiss();
+    check_low_days();
     const char *pairs[][2] = {{"2022-23", "2023-24"}, {"2023-24", "2024-25"}};
     for (int p = 0; p < 2; p++) {
         const SeasonNlEdition *from = edition("CONCACAF", pairs[p][0]), *to = edition("CONCACAF", pairs[p][1]);
