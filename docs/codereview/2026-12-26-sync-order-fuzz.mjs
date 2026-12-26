@@ -1,6 +1,7 @@
 // The run of the review of claude/sync-order 2dfc34f2 (docs/codereview/2026-12-25-full-disk-to-cloud.md): random sequences of two devices against the real server, a full
 // cloud, cut syncs, lost answers, restarts. No version that was in the cloud may go from it, except one that was played on from.
 // Put it in web/test/ there: node web/test/2026-12-26-sync-order-fuzz.mjs <runs> <first seed> [del: the player deletes copies too]
+// NEWER=stop: a sequence ends where the newer save goes over the older one, which the live form does with nothing kept.
 // The order of a sync (account.js planSync), and what it must never cost: a career played on another device comes down though a large
 // upload does not get through; and with no place left in the cloud (the most saves an account keeps), or one that a new save
 // wants too, the other device's version is never written over unless it is kept somewhere else in the cloud. Whole devices
@@ -93,6 +94,7 @@ for (let seed = SEED0; seed < SEED0 + RUNS; seed++) {
     else if (DEL && r < 0.44) { const p = saves(FS).filter((x) => /other/.test(x)); if (p.length) { const f = pick(p); known.get(key(FS.readFile(f))).deleted = true; FS.unlink(f); ops.push(`${d} deletes ${f.slice(6)}`); } }
     else { const restart = R() < 0.4; if (restart) page(d); const m = R(); cutAt = -1; lost = false; if (m < 0.35) { cutAt = count + Math.floor(R() * 9); lost = R() < 0.5; } const fault = m >= 0.35 && m < 0.5; if (fault) Object.assign(c.s3fake.faults, { failPuts: 1000, failMatch: pick([/^backup\//, /^saves\//]) });
       let res; try { res = await dev[d].page.run({ replace: restart }); } catch (e) { stat.errors++; res = e; } cutAt = -1; c.s3fake.faults.failPuts = 0; delete c.s3fake.faults.failMatch; ops.push(`${d} sync${restart ? ' at a start' : ''}${m < 0.35 ? (lost ? ' answer lost' : ' cut') : fault ? ' store fails' : ''}${res === null ? ' (failed)' : ''}`); }
+    if (process.env.NEWER === 'stop' && c.lines.some((l) => /the save here is the newer/.test(l))) { stat.newer = (stat.newer ?? 0) + 1; break; }
     const cloudHas = (b) => [...c.s3fake.objects].some(([k, o]) => /^(saves|backup)\//.test(k) && (() => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(b); } catch { return false; } })());
     const FSs = [c.laptopFS, c.phoneFS];
     for (const [k, v] of known) { if (v.id === 'laptop1' && !seen.has(k) && !FSs.some((F) => saves(F).some((p) => key(F.readFile(p)) === k)) && !cloudHas(Buffer.from(k, 'latin1'))) continue;

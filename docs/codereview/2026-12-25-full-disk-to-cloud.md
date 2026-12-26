@@ -309,6 +309,23 @@ What the server keeps has its own limits (3 of a save, 10 of an account, 30 days
 - Severity: P2 (with saves of 100 MB and more it fills the phone or the disk, which is the very thing these branches are about; the list of saves fills with copies). How sure: certain for the result; it needs a full cloud and a career in play on both.
 - Fix (not tried): while `beside` is not in the cloud and is still as it came (its fingerprint is the state's `sha`), the newer version comes in under that same name; the one before it is the phone's own earlier play. A copy that was played on here stays, and only then a second name.
 
+### Fix agent answer
+
+**Fixed**, on `claude/full-cloud-conflict-live`. A copy that still waits, and is as it came (size and time in the state, `besideAs`), is replaced under
+its own name by the later version. One played on here stays, and the later version comes beside it.
+
+- Only at a start. While a game runs nothing is downloaded and the save waits: the copy may be open in the game.
+- One thing more: with a place free again, the waiting copy went up by itself, as an ordinary new save, before the later version could replace it, and
+  used up the place. It now goes only with its save.
+- Tests, red first: five plays on the phone with the laptop open, and with a start each time (`web/test/cloudfull.test.js`). The played-on copy has one
+  too; that one was green before.
+- Your script: one copy after five plays. Your random sequences, ended where "the save here is the newer": 800, no version lost; 39fe15d7 loses one in 14 of 100.
+
+- The copy of before goes only once the later version is stored whole. Tests: the line cut in the middle, no room in the browser's storage, the tab
+  closed before the state notes it. They were green when written; the first two fail when the copy is removed before the download.
+
+### Reviewer verdict (26 December 2026, 2ded988b): **Fixed.** My script leaves one copy after five plays. Random sequences against the real server: 600, none lost a version, two copies at the most.
+
 ## C564 (live form): a copy that the browser can no longer read counts as deleted by the player
 
 - Where: `web/account.js` of 38ee08c8, `overCopy`: `here` asks `listSaves`, and a save whose record cannot be read is not in that list (`unreadable`).
@@ -317,13 +334,53 @@ What the server keeps has its own limits (3 of a save, 10 of an account, 30 days
 - Severity: P3 (two rare things at once). How sure: certain for the code; the unreadable record is a stand-in here.
 - Fix: a copy in `unreadable()` counts as here, so the save waits.
 
+### Fix agent answer
+
+**Fixed** the way you say: a copy in `unreadable()` counts as here, and the save waits. The player can end that by deleting the unreadable save in Saved games.
+A new copy no longer takes the name of an unreadable save either (`keepBoth`, `taken`). Test, red first: the last one of `web/test/cloudfull.test.js`.
+**Not changed on claude/sync-order, by reading only:** its `keepBoth` leaves the unreadable names out of `taken` too, as main does, so a new copy
+could go over an unreadable record of the same name. One line, for a later branch or this one, as you prefer.
+
+### Reviewer verdict (26 December 2026, 2ded988b): **Fixed.** My script: the phone's career stays in the cloud. 600 more random sequences, in which copies became unreadable at a start (91 times) and at times read again: none lost a version.
+
 ## Question 2: is what the live player is told enough?
 
 For the safety of the saves, yes. For understanding, just: once a visit the server's line says that the cloud holds so many saves at most and to remove one, which is the right thing to do. It does not say that the career here waits for it, and the line after each save, "It goes up in a minute", is not true then. I ask for no new text on the live form.
 
 **Needs the owner:** on the live form a player with a full cloud and such a conflict has the career played here in this browser only, until a save is removed from the cloud. Before, it went up, and the other device's version was gone from the cloud. The second is worse, but the player will notice the first.
 
+**Decided by the owner (26 December 2026, as the orchestrator passed it on), for the main site:** with a full cloud and a career played on two devices, the
+career played here waits on the device until a place is free; the other device's version stays in the cloud. The live form keeps that.
+
 ## What can a player no longer see or do after it?
 
 - sync-order: nothing that was right. In a conflict with a full cloud the message now names the copy and says what to do.
 - Live form: see "Needs the owner".
+
+---
+
+# claude/full-cloud-conflict-live @ 2ded988b
+
+26 December 2026 (UTC). Its page code is that of cff143dd, on which the runs were made; the later commit adds tests and the decision of the owner, as the orchestrator passed it on.
+
+- **Verdict: no open finding.** Ready once CI is green on this head (it still ran when this was written; the run on cff143dd was cut off by the newer push).
+- Read: both commits whole.
+- Run: the 56 unit tests of `cloudfull` and `cloud`; the two scripts of before.
+- It does not merge into main by itself: `web/account.js` and this file conflict. Main has its own form of the fix, which should stay.
+
+Small points (no answer needed):
+
+- When the phone played on and the player then makes a place **while the game runs**, the career here still waits, until the next start: the later version is fetched only there. The line "It goes up in a minute" is not true until then. Right as a choice: the copy may be open in the game.
+- `overCopy` asks `unreadable()` before it asks whether the copy is in the cloud already. Where it is, the career waits one sync longer than it must; the copy then comes down from the cloud again and reads.
+
+## C565 (main, and older than these branches): a copy of the other device's version can take the name of a save that cannot be read now
+
+- Where: `web/account.js:584` of main a1663c28, `keepBoth`: `taken` leaves out the names in `unreadable()`; the job "copy" (line 745) has them.
+- What goes wrong: "Career (other device).sav" is in the vault, but the browser cannot read it at the moment. A new conflict of Career.sav gives its copy that very name, and the new record replaces the old one. The old one can then never read again.
+- Run: on main, with an unreadable save of that name given to the sync: the new copy is stored under it. That the vault then replaces the record is read in `adoptStream`, not run.
+- Severity: P3 (an unreadable record, which seldom reads again, and a new conflict of the same save). Seen by the author.
+- Fix: `...unreadable().keys()` in `taken`, as the live form has it now, and in `setAside` (line 618) for the same reason. On a branch of its own: sync-order is in main already.
+
+## What can a player no longer see or do after it?
+
+As decided by the owner: with a full cloud and a career played on two devices, the career played here waits until a place is free. Nothing else.
