@@ -31,6 +31,9 @@ int season_chain_dates(uint32_t cup, int now, SeasonDates *d);          /* seaso
 long season_chain_draw_day(uint32_t cup, int stage);                    /* the day on which a chain draws a stage, 0 for another cup */
 int season_club_world_dates(uint32_t cup, int now, SeasonDates *d);     /* season_kind_club_world.c */
 int season_cc26_dates(uint32_t cup, int now, SeasonDates *d);           /* season_concacaf26.c */
+/* C591: the rows of the first two rounds of the World Cup's knockout of 48 get the days of their ties. groups_end: the last day with a group
+ * match (from 1 January 1970), 0 when none is made. Returns 1 when a row changes. */
+int season_wc48_dates(uint32_t comp, long groups_end, SeasonDates *d);  /* season_wc48.c */
 /* The Nations Leagues (season_nl.c), F177. waits: 1 from the end of an edition to the draw of the next one, while the object still has the
  * stages of the edition that is over; dates: then the days of the next one, 0 at any other time; draw_abs: the day of that draw, else 0. */
 int season_nl_waits(uint32_t comp);

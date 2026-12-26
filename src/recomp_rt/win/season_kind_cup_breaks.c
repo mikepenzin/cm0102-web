@@ -42,6 +42,7 @@
  * slice 21). */
 #include "win.h"
 #include "season_records.h"
+#include "season_wc48.h"          /* the days of the knockout's ties (F194) */
 #include "season_spa_playoffs.h"
 #include "season.h"
 #include "season_change.h"
@@ -375,7 +376,9 @@ RT_WRAP(0051cb90, cup_create_tie_fixtures)
     int outer_round;
     season_ties_round(cpu.ecx, (int16_t)rt_arg(0));
     season_fifa_tie_begin(cpu.ecx, (int16_t)rt_arg(0), &outer_cup, &outer_round);
+    uint32_t wc_round = season_wc48_tie_begin(cpu.ecx, (int16_t)rt_arg(0), (int16_t)rt_arg(1));
     o_0051cb90();
+    season_wc48_tie_end(wc_round);
     season_fifa_tie_end(outer_cup, outer_round);
 }
 
