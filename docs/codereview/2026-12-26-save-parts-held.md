@@ -45,6 +45,17 @@ whole) and `holder.hold` each at the cursor's end. That is the first trial; `vau
 Only leaving the parts out of the walk is not enough (second trial). And a check of the start: `parts-held-check.mjs` reads after the
 start, so it is green on this head.
 
+**Added 26 December, 11:10 UTC: no forced collection is needed.** claude/stop-experiments (section 12) runs the vault's own start with nothing forced, garbage made by a timer, 60 saves of 25 parts, five tests at once.
+Run again here with its `vault_start.mjs` (`STORE=old CHURN=2`, 60 s a run):
+
+| Code | A newly launched browser for each start | The page loads itself again |
+|---|---|---|
+| **c68fc659** | **4 of 5 ended**, after 1, 1, 13 and 35 starts | **4 of 5**, after 3, 28, 29 and 40 |
+| the first trial (the walk holds what it read) | 0 of 5, 244 starts | 0 of 5, 422 starts |
+
+So on a busy machine it comes by itself, and the first trial held here too. That document has another way, a check that joins nothing (none of 17 runs). Either answers this finding if the new head stays up in this test, in both
+columns; the check that joins nothing does not rest on time, and the walk that holds does.
+
 ## C576: A tab that only read a save keeps its room on the disk after another tab removes or replaces it
 
 (Found also by the owner's outside reviewer; the orchestrator says new heads for it are coming.)
