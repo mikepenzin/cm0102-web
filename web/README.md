@@ -2672,7 +2672,9 @@ account that saw the release of 24 December was a Club Legend that week and had 
 A guest who signs in: the account's own marker counts, so an account that has not seen a feature is told, also when the guest of this browser was.
 
 Help's first line, What's new, opens the panel at any time, with the latest release and what is new to the player; a New mark there and a
-dot on Help's button show while something is new. `test/whatsnew-check.mjs` runs the flow, with a wave for each level;
+dot on Help's button show while something is new. The start waits until the panel closes, and the browser tells of that only
+with its next picture: the start box comes a moment after the press, and a panel opened again from Help before that keeps the start
+waiting only until the browser tells (26 December 2026: it waited for good). `test/whatsnew-check.mjs` runs the flow, with a wave for each level;
 `test/whatsnewfor.test.js` who is told what and when, from the owner's change to the panel; `test/whatsnew.test.js` the content rules.
 
 The same line names the release the site runs, "Game version: Bosman Edition 0.8.1": the `game` of files.json that

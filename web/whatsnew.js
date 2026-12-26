@@ -152,7 +152,8 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   const helpOpen = doc.getElementById('help-open'), helpNew = doc.getElementById('help-news-new');
   // The panel opens with the focus on itself, not on its OK button (the owner, 12 December 2026): Enter, which pressed that
   // button, still closes it (keyboard.js keeps the page's keys from the game while a dialog is open).
-  onPageKey?.((e) => { if (dialog?.open && e.key === 'Enter' && e.target === dialog) doc.getElementById('whatsnew-ok')?.click(); });
+  // Closed, the focus is back where it was, on Help's What's new for one: this Enter would press that too, so it ends here.
+  onPageKey?.((e) => { if (dialog?.open && e.key === 'Enter' && e.target === dialog) { e.preventDefault(); doc.getElementById('whatsnew-ok')?.click(); } });
   // The releases out today, on the page's clock (an admin's pretend day reads at each use, so a reload is not needed).
   const out = () => outOn(allNews);
   let news = out(), latest = news[0]?.id ?? null;
@@ -245,7 +246,10 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
     draw();
     openModal(dialog);
     onChange();
-    return new Promise((r) => { closed = r; });
+    // The browser tells of a closing only with its next picture. Opened again before that, the one who waited for the first panel (the
+    // start of the game) is told too.
+    const waits = closed;
+    return new Promise((r) => { closed = () => { waits?.(); r(); }; });
   }
   dialog?.addEventListener('close', () => {
     if (content?.whose === who()) markSeen(content.id, content.at);
