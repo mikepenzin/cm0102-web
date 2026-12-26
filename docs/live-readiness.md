@@ -185,7 +185,8 @@ player at once.
 
 **Tried on 26 December** (`web/test/mainsite-check.mjs`, which stays in CI, so a later feature is checked too): the real server and page as the main site, over a store as the live version leaves
 it. Signed out, free, Squad Player and Club Legend, on 28 December and on 8 January: no window, text, What's new, answer of the server or note in the browser names one of the 31.
-An admin has them all. Releasing now, on a day, a wave to everyone and taking back were each right at the player's next load. Two small leaks were found and closed. What stays readable for
+An admin has them all. Releasing now, on a day, a wave to everyone and taking back were each right at the player's next load. Two small leaks were found and closed, and by the review a large one (C385):
+the new page showed nearly all of the 31 when its first answer came from the live version's server, in the minutes of a deploy or after a way back. Both cases are in the check now. What stays readable for
 who looks into the page's own files or the answer of `/api/me`: the keys' names. The engine and the store were stand-ins.
 
 **Time alone releases nothing**, so the features can wait for weeks. A feature that waits has no day, and only a person on the admin page gives it one. Tried in a test
@@ -250,7 +251,7 @@ means that two machines can still, rarely, write over each other's direct upload
 - Early access days that others wait for, from the live site: online play and four more on 28 December, `online-phone-host` on the 29th, three on the 30th,
   `online-pc-address` on the 31st, `user-files`, `contract-back` and `quick-result-button` on 1 January. The deploy does not move them.
 - **No What's new entry with a later id than `2026-12-24b` before the big version** (claude/live-next-texts): who saw such a one would never get this version's note.
-- **After it: `cloud-deploy.sh --back --dry-run` at once** (part 4), so that the way back is known.
+- **After it: `cloud-deploy.sh --back 2cc642fa --dry-run` at once** (part 4; the commit looked up on the day), so that the way back is known.
 
 ## 4. The way back
 
@@ -324,28 +325,30 @@ The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-e
 
 ### How to go back
 
-Two commands (`web/deploy/README.md`, Going back):
+Two commands (`web/deploy/README.md`, Going back). **Always name the commit that was live before the big version**, straight after `--back`: `2cc642fa` as of 26 December. Look it up on the day with the
+first line, for a small fix may go live before. Without a commit, `--back` goes to what ran before the last deploy: after a small fix on top of the big version that is the big version itself (review C386).
 
 ```bash
-web/deploy/cloud-deploy.sh --back --dry-run
-web/deploy/cloud-deploy.sh --back
+git fetch origin && git rev-parse --short origin/deploy/main     # BEFORE the big version goes live: the commit to go back to
+web/deploy/cloud-deploy.sh --back 2cc642fa --dry-run
+web/deploy/cloud-deploy.sh --back 2cc642fa
 ```
 
 - Each main deploy first notes what the site runs, so nobody has to look for an image. Nothing is built.
 - **Tried:** the note and the dry run with the real app and the real registry, read only; the whole `--back` with a stand-in for `fly`, up to the site check and
   the branches. **Not tried:** the real `fly deploy --image` on the main app (`--promote` has used the same command there).
 - `cloud-deploy.sh --from <an older commit>` is no way back: the engine guard refuses it once main's engine is live ("is not an ancestor").
-- **By hand, if `--back` does not work:** `web/deploy/way-back.sh read` prints the image's digest of the version before and the two commits. The two steps (the branches
+- **By hand, if `--back` does not work:** `web/deploy/way-back.sh read 2cc642fa` (the same commit) prints that version's image digest and its two commits. The two steps (the branches
   first, then the image, review C508) both **need the owner's yes**: the first is a forced push, the second changes the main site.
 
   ```bash
-  git fetch origin && git push --force-with-lease origin 2cc642fa^{commit}:refs/heads/deploy/main <the engine's commit>^{commit}:refs/heads/deploy/engine
+  git fetch origin && git push --force-with-lease origin <its deploy/main>^{commit}:refs/heads/deploy/main <its deploy/engine>^{commit}:refs/heads/deploy/engine
   fly deploy --wg=false -a cm0102-web --image registry.fly.io/cm0102-web@<the digest>
   ```
 
   The second runs in a folder with the app's own `fly.toml` (`fly config save -a cm0102-web`).
 
-**The order on the day:** the preview with the commit that goes live, the steps of part 3, A, the deploy or `--promote`, and `--back --dry-run` at once after it. The live version's
+**The order on the day:** the preview with the commit that goes live, the steps of part 3, A, the deploy or `--promote`, and `--back 2cc642fa --dry-run` at once after it. The live version's
 own fixes are all in main already.
 
 **Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
@@ -373,14 +376,14 @@ The levels are a proposal; **the owner confirms or changes them before the day.*
 - **Everything else can wait for a fix**: a wrong text, a new screen that does not open, one browser with a fault. The older version is not needed for that.
 - **Where you look**: Admin, Overview, the panel Versions. Compare "Error reports per 100 visits" of the newest line with the last line, the week before. Up to twice as many is
   no reason to worry: players try new things, and the new version may report more. On a phone the table moves sideways.
-- **You said yes on 26 December:** in these three cases only, the orchestrator goes back by itself (`cloud-deploy.sh --back`) when you do not answer within 30 minutes. In every other case it waits for you.
+- **You said yes on 26 December:** in these three cases only, the orchestrator goes back by itself (`cloud-deploy.sh --back 2cc642fa`, the commit looked up on the day) when you do not answer within 30 minutes. In every other case it waits for you.
 
 ### For the orchestrator, in this order
 
 | When | Look at | Good | Not good |
 |---|---|---|---|
 | **At once** | The script's own check of the site; then open the page yourself, start the game, open Saved games and Squad Hub's Clubs, sign in | All open | One does not, twice, in a fresh private window too: **go back** |
-| | `cloud-deploy.sh --back --dry-run` | It names the version before | Find out why now, not when it is needed |
+| | `cloud-deploy.sh --back 2cc642fa --dry-run` | It names that version | Find out why now, not when it is needed |
 | **After 15 minutes** | Admin, Overview: "To look at", reports sent by players | None about saves | Read each about a save **first** (below) |
 | | Admin, Error reports, Causes: the ones with no state, newest first | Causes known from before | A new one from three or more people: read its log |
 | **After 1 hour**, then 3, 6 and 24 | Overview, Versions: the newest line | See the levels | See the levels |
@@ -419,6 +422,6 @@ an hour apart (Admin has no visits by hour).
 
 ### If you go back
 
-1. The word of the owner; in the three cases above their yes of 26 December holds after 30 minutes without an answer. 2. A picture of Overview, and the logs of the cause. 3. `cloud-deploy.sh --back`, then the checks of "At once" again.
+1. The word of the owner; in the three cases above their yes of 26 December holds after 30 minutes without an answer. 2. A picture of Overview, and the logs of the cause. 3. `cloud-deploy.sh --back 2cc642fa` (never without the commit, part 4), then the checks of "At once" again.
 4. Tell the players only if they saw something break. 5. The older version does not have the features that wait, so none comes out. When it goes live again the releases stand as
 they were (`early/release.json`): change the days on the admin page if the time away was long. Who saw the What's new note already does not get it again.

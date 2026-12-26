@@ -16,8 +16,8 @@ const CODE = 'K7M2Q9RT', ADDRESS = '203.0.113.7';
 const LATER = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const legend = { auth: true, user: { email: 'sam.example@example.com', level: 'legend', cloud: true }, offer, maxSaves: 30,
-  early: { legend: true, features: { 'online-pc-address': LATER }, opened: {} } };
-const friend = { auth: true, user: null, offer, early: { legend: false, features: {}, opened: {} } };
+  early: { hidden: [], legend: true, features: { 'online-pc-address': LATER }, opened: {} } };
+const friend = { auth: true, user: null, offer, early: { hidden: [], legend: false, features: {}, opened: {} } };
 const api = { 'x-bosman-api': '1', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-Bosman-Api' };
 const lobby = async (r) => {
   const q = r.request(), u = new URL(q.url());

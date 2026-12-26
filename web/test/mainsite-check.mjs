@@ -7,6 +7,7 @@
 // 2. Each window: no place of such a feature (feature-places.mjs), and no text, label or hint that names one (WORDS and its texts in
 //    features.js), but for the ones in FINE. Then what the browser keeps: no diary, no note of a poll.
 // 3. What the server says: its routes refuse, without a word of why; /api/me, the manifest.
+//    And this version's page with the version before's server: in a deploy with two machines, and after a way back.
 // 4. An admin has every one of them, marked "Not released".
 // 5. The features the site had keep their days.
 // 6. The owner releases on the admin page's own route: to Club Legends now, on a day, to everyone, a wave, and takes back; each player's
@@ -181,6 +182,44 @@ async function week(label, at) {
         check(`${tag}: nothing names what waits, also after the game stopped`, !named(said).length && !await q.locator('#stop-save:visible').count(), named(said).join(' | '));
       } catch (e) { check(`${tag}: ran to its end`, false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { await ctx.close(); }
     }));
+
+    // This version's page with the version before's server (review C385), signed out and as a Club Legend: in a deploy, while one of the site's two
+    // machines is still old, the first answer of all; and after a way back, the browser's kept copy of the page, as the server is slow to give it.
+    for (const x of [PLAYERS[0], PLAYERS[3]]) {
+      const ctx = await context(x);
+      const nothing = async (tag, p) => {
+        const found = [], said = [];
+        for (const surface of SHOWN) {
+          await shut(p);
+          await SURFACES[surface](p);
+          await p.waitForTimeout(400);
+          for (const k of KEYS_W) if (PLACES[k][0] === surface && await seen(p, PLACES[k][1])) found.push(k);
+          said.push(...await texts(p));
+        }
+        for (const k of KEYS_W) if (OPTIONS[k] && await lockOf(p, OPTIONS[k]) !== 1) found.push(`${k} in the engine`);
+        const dbs = await p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+        check(`${tag}: nothing that waits shows, is told or kept`, !found.length && !named(said).length && !dbs.some((d) => /diary/.test(d)), [...found, ...new Set(named(said))].join(' | '));
+      };
+      try {
+        site.older.me = true;
+        const { p, news } = await start(ctx);
+        await giveFiles(p);
+        await nothing(`${label}, ${x.who}, the server before answers first`, p);
+        check(`${label}, ${x.who}, the server before answers first: What's new names nothing that waits`, !named(news ?? []).length, named(news ?? []));
+        site.older.me = false;
+        await p.reload();
+        await toGame(p);
+        await p.waitForFunction(() => /page: kept for a start without a connection: release/.test(document.getElementById('log').textContent), null, { timeout: 60000 })
+          .catch(async () => console.log(await p.evaluate(() => document.getElementById('log').textContent.match(/page: .*(copy|kept).*/g))));
+        await p.close();
+        Object.assign(site.older, { me: true, slow: 7500 });
+        const q = (await start(ctx)).p;
+        const copy = await q.evaluate(() => document.getElementById('log').textContent.match(/page: this page came from the kept copy.*/)?.[0] ?? '');
+        check(`${label}, ${x.who}, after a way back: the page is the browser's copy`, Boolean(copy), copy);
+        await giveFiles(q);
+        await nothing(`${label}, ${x.who}, the kept page after a way back`, q);
+      } catch (e) { check(`${label}, ${x.who}, the version before's server: ran to its end`, false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(site.older, { me: false, slow: 0 }); await ctx.close(); }
+    }
 
     // The server's own answers.
     const poll = POLLS.find((x) => KEYS_W.includes(x.key));

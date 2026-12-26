@@ -234,7 +234,7 @@ try {
     await p.locator('#editor-tab-clubs').click();
     await p.waitForSelector('#editor-clubs .cm-app button', { timeout: 15000 }).catch(() => {});
     const clubs = await english();
-    await p.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, early: { legend: false, features: {} },
+    await p.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, early: { hidden: [], legend: false, features: {} },
       user: { id: 'acc-1', name: '10', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } }) }));   // a name with no letters: not a text of the page
     await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
     await p.waitForSelector('#clubs-search', { timeout: 15000 }).catch(() => {});

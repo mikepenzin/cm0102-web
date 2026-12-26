@@ -39,6 +39,8 @@ const EXAMPLE_JPEGS = [
 // polls: true: the site's polls (polls.js), their counts in the store; off unless a check asks for it, so no other check meets the card.
 // live: { days }: the main site on the day a new version comes to it: the store has early/features.json with these days, as the version
 // before keeps them, and no release at all; its features are features.js's, the Christmas week and the diary's sync are on.
+// older, in what it returns: { me } true: /api/me answers as the live version of 26 December 2026 (2cc642fa) does, with early's legend,
+// features and opened alone; { slow }: how long the page itself takes, ms.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
 export async function startDemoSite({ yearInvite = false, polls = false, adminToken, supportToken = null, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false, hold = [], live = null } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
@@ -125,6 +127,23 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
     polls: polls ? createPolls({ store: statsStore(s3), early, channel: preview ? 'preview' : null, log: () => {} }) : null,
     stats, statsMode: statsMode ?? 'optout', adminToken, supportToken, early, onlineUrl: online, appDir, ...(movedScreens ? { movedScreens } : {}),
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
+  const older = { me: false, slow: 0 }, [handler] = server.listeners('request');
+  server.removeAllListeners('request');
+  server.on('request', (req, res) => {
+    const path = req.url.split('?')[0], { writeHead, end } = res;
+    if (path === '/' && older.slow) return void setTimeout(() => handler(req, res), older.slow);
+    if (path === '/api/me' && older.me) {
+      let head = [200, {}];
+      res.writeHead = (...a) => { head = a; return res; };
+      res.end = (body) => {
+        const me = JSON.parse(String(body)), { 'content-length': _, 'Content-Length': __, ...headers } = head[1] ?? {};
+        if (me.early) me.early = { legend: me.early.legend, features: me.early.features, opened: me.early.opened };
+        writeHead.call(res, head[0], headers);
+        return end.call(res, JSON.stringify(me));
+      };
+    }
+    return handler(req, res);
+  });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
   const NEW = `http://localhost:${server.address().port}`;
@@ -134,5 +153,5 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
     google.close();
     rmSync(tmp, { recursive: true, force: true });
   };
-  return { BASE, NEW, tmp, s3, google, close, draw, mails, mailFails, newsToken: news.newsToken };
+  return { BASE, NEW, older, tmp, s3, google, close, draw, mails, mailFails, newsToken: news.newsToken };
 }

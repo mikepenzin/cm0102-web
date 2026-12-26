@@ -1382,7 +1382,8 @@ main site a feature is in one of three states:
   for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
-  does not have, so nothing that waits comes out, nor in a tab that was open meanwhile (early.js `withNoDays`). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
+  does not have, so nothing that waits comes out, nor on a page newer than the server: an open tab, the browser's kept copy, or a deploy with one machine still old (early.js `withNoDays`: what the server does not
+  know is hidden, also a single feature that a build with releases does not have yet; review C385). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
 - Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
   not released, all there once released), `test/mainsite-check.mjs` (the real server on the day a new version comes to the main site),
   `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.

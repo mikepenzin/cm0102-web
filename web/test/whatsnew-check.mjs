@@ -79,7 +79,7 @@ const clean = (name, w) => {
   check(`${name}: no card over the panel or the tour`, !w.over.length, [...new Set(w.over)].join(', '));
 };
 const SIGNED_IN = (news) => ({ auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/club', coffee: true }, maxSaves: 30,
-  early: { legend: false, features: { shortlist: '2099-01-09' }, opened: {} },
+  early: { hidden: [], legend: false, features: { shortlist: '2099-01-09' }, opened: {} },
   user: { email: 'player@example.com', name: 'P', level: 'free', cloud: false, stats: 'off', options: {}, shown: { news, tour: true } } });
 
 try {
@@ -224,7 +224,7 @@ try {
     const store = { alice: null, bob: null, carol: null, dave: null };
     let who = 'alice', slow = 0;
     const meOf = (name) => (name ? { ...SIGNED_IN(store[name]), user: { ...SIGNED_IN(store[name]).user, email: `${name}@example.com`, name } }
-      : { auth: true, user: null, offer: SIGNED_IN(null).offer, maxSaves: 30, early: { legend: false, features: {}, opened: {} } });
+      : { auth: true, user: null, offer: SIGNED_IN(null).offer, maxSaves: 30, early: { hidden: [], legend: false, features: {}, opened: {} } });
     await ctx.route('**/api/me', async (r) => {
       if (slow) await new Promise((w) => setTimeout(w, slow));
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }).catch(() => {});
@@ -296,7 +296,7 @@ try {
   {
     const legend = SIGNED_IN('2026-01-01');
     legend.user.level = 'legend';
-    legend.early = { legend: true, features: { shortlist: '2099-01-09', 'game-options': '2099-01-10' }, opened: {},
+    legend.early = { hidden: [], legend: true, features: { shortlist: '2099-01-09', 'game-options': '2099-01-10' }, opened: {},
       since: { shortlist: { legends: '2026-12-10' }, 'game-options': { legends: '2026-12-10' } } };
     const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off' }, me: legend, shown: [] });
     await p.goto(site.BASE);

@@ -605,15 +605,32 @@ test('the page helper: the gates name what is hidden, and "a b" stays while one 
 
 test('the page takes noday from the answer: its own line, never the day an older page is given', async () => {
   const { withNoDays } = await import('../early.js'), { NO_DAY } = await import('../features.js');
-  const me = withNoDays({ early: { legend: false, features: { x: '2027-01-08', y: '2027-01-08' }, noday: ['x'] } });
+  const me = withNoDays({ early: { legend: false, features: { x: '2027-01-08', y: '2027-01-08' }, noday: ['x'], hidden: [] } });
   assert.deepEqual(me.early.features, { x: NO_DAY, y: '2027-01-08' });
   assert.deepEqual([withNoDays(null), withNoDays({ auth: false })], [null, { auth: false }]);
 });
 
+test('the page is newer than the server: a feature that the server does not know is hidden, whatever else it says', async () => {
+  const E = await import('../early.js?newer'), waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), [added, waiting, legends, open, long] = waits, rest = waits.slice(5);
+  const answer = (more) => E.withNoDays({ early: { legend: false, features: { [legends]: '2099-01-01' }, opened: { [open]: '2026-12-01' }, hidden: [waiting, ...rest], ...more } });
+  assert.deepEqual(E.hiddenKeys(answer({ since: { [open]: {}, [long]: {} } })), [added, waiting, ...rest].sort((a, b) => waits.indexOf(a) - waits.indexOf(b)));
+  assert.equal(E.earlyState(answer({ since: { [open]: {}, [long]: {} } }), legends), 'locked', 'with Club Legends: its line, as ever');
+  assert.deepEqual(E.hiddenKeys(E.withNoDays({ early: { legend: false, features: {}, opened: {}, hidden: waits.slice(1), unknown: true } })), waits, 'and when its store does not answer');
+  // An admin on such a server has what it knows, and not the added one.
+  assert.deepEqual(E.hiddenKeys(E.withNoDays({ early: { legend: true, features: {}, opened: {}, hidden: [], unreleased: waits.slice(1), since: {} } })), [added]);
+  // The real server of this version leaves nothing out: main and preview, every level.
+  for (const starts of [true, false]) for (const who of [{}, { level: 'legend' }, { level: 'legend', admin: true }]) {
+    const early = await createEarly({ s3: memStore({ 'early/features.json': { shortlist: '2026-12-01' } }), starts }).page(who);
+    assert.deepEqual(E.withNoDays({ early: structuredClone(early) }).early.hidden, early.hidden, JSON.stringify([starts, who]));
+  }
+});
 test('a way back while a tab is open: an answer that no longer says what is hidden shows nothing that waits', async () => {
   const E = await import('../early.js?back'), { FEATURES, RELEASED_BEFORE } = await import('../features.js');
   const waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), older = () => ({ user: { id: 'a' }, early: { legend: true, features: { shortlist: '2099-01-01' }, opened: {} } });
-  assert.deepEqual(E.hiddenKeys(E.withNoDays(older())), [], 'a server that never said it: as it was');
+  // Also as the first answer of all (C385): one of the site's two machines still old in a deploy, or a kept copy of the page after a way back.
+  const first = E.withNoDays(older());
+  assert.deepEqual(E.hiddenKeys(first), waits, 'a server that never said it');
+  assert.deepEqual(RELEASED_BEFORE.map((k) => [k, E.earlyState(first, k)]), RELEASED_BEFORE.map((k) => [k, E.earlyState(older(), k)]), 'what the live version has stays as its server says');
   const [out, ...rest] = waits;
   E.rememberFeatures(E.withNoDays({ early: { legend: true, features: {}, hidden: rest } }));
   const me = E.withNoDays(older());
