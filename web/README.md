@@ -1350,8 +1350,10 @@ main site a feature is in one of three states:
 - **When the store cannot be read**, the last answer holds. A server that never had one counts the 41 as open and hides every other
   key, with `unknown: true`; the page then keeps what this browser had at the last good answer (localStorage `cm0102-features-had`).
 - **What's new** follows the release to the player's level: a Club Legend sees a feature as new from the day it was released to
-  them, everyone else from the day it opened to them. The panel opens by itself for a new entry of `news.js` only; a wave
-  between two entries shows in Help, What's new, and in the next panel.
+  them, everyone else from the day it opened to them. The panel opens by itself, once, at the player's next start ("What's new" below).
+  For it the record also keeps `came: { key: { legends, everyone } }`, beside `features`: when a feature first opened to each, where its day does
+  not say it (released with "now" in the middle of a day, or its day moved or taken back after it had opened; with the main site's first run: that
+  moment for every planned day that had passed). `/api/me`'s `early.since: { key: { legends, everyone } }` is what this player has, with those moments.
 - **The admin page's Early access tab** (`admin-early.js`): what comes when, in days; the lists Not released, Club Legends now and Open to
   everyone, each feature with its line and its two days; Release to Club Legends now, Open to everyone now, Take back (it says that
   players lose it, and asks); several selected and changed as one wave. A day for Club Legends fills in the one for everyone 14 days later, to change or to empty.
@@ -2572,38 +2574,53 @@ held sideways.
 
 ## What's new
 
-Once for each release of the site, a returning player sees one panel, What's new (`whatsnew.js`), at the very
-beginning: before the start box and before the game starts. Got it closes it; it shows again only for a newer
-release. For every player, not early access (the owner's decision, 7 December 2026). Its sections, in order, each left
-out when empty:
+A returning player to whom something is new sees one panel, What's new (`whatsnew.js`), at the very beginning: before the
+start box and before the game starts. Got it closes it. New is a release of the site they have not seen, and a feature that
+opened to **them** since they last saw the panel (the owner's wish, 26 December 2026): a Club Legend has it from the Club Legends'
+day, everyone else from the day for everyone. All of it at once, however long they were away; nothing new, no panel. For
+every player, not early access (the owner's decision, 7 December 2026). Its sections, in order, each left out when empty:
 
 - **A note** from the site to every player (`news.js` `note`, under its entry's `title`, with a button where `show` says:
   the note of 24 December 2026 and Your 2026 in CM, "Christmas 2026"; the note of 18 December 2026 and Open Online, "Online
   play"; each note is its own section with its own button). An entry of `news.js` shows from its `date` until its `until`.
 - **Game update**: the Bosman Edition release in it, in one line (`news.js`).
-- **New for you**: the features of `features.js` opened to this player since the release they saw last (the server's
-  days: `/api/me` `early.opened`, the features opened in the last 90 days, `early.mjs` `opened`), and for a Club
-  Legend the features still in early access for them, with the Early access badge. Each has an icon of where it
-  lives, its name and one line (`title`, `line` and `where` beside its key in `features.js`, translated as every
-  text), and Show me, which takes the player there (Squad Hub, Saved games, Settings on its tab, Help's pinch row),
-  once the game runs.
+- **New for you**: the features of `features.js` that are new to this player, for a Club Legend with the Early access badge while
+  they are early. Each has an icon of where it lives, its name and one line (`title`, `line` and `where` beside its key in
+  `features.js`, translated as every text), and Show me, which takes the player there (Squad Hub, Saved games, Settings on its
+  tab, Help's pinch row), once the game runs. One that needs another (`needs`) comes once both are out to this player. One without those
+  words is told of nowhere; a Club Legends' "for good" (`legends: true`) with words is told to Club Legends alone, and is on no list of Help's.
 - **Fixed**: short lines a player notices (`news.js`).
-- **Coming soon**: for a player who is not a Club Legend, the features still early, by the day they open, and Become
-  a Club Legend.
+- **Coming soon**, only when the player opens the panel from Help: for one who is not a Club Legend, the features still early, by the
+  day they open, and Become a Club Legend.
 
 A release is an entry at the top of `news.js` (`id`, a day YYYY-MM-DD, and `date`, `game`, `fixed`); with several
 releases not seen, the panel holds them all. A browser that has not played here (no game files, no tour seen) sees none: everything already out counts as seen,
-and the latest release is marked seen at once (its account too, when that has seen no release anywhere).
+and the latest release and the features are marked seen at once (its account too, when that has seen nothing anywhere).
 What was seen is kept per person: signed out, in localStorage `cm0102-news-seen` (the guest's); signed in, with the
 account (`POST /api/account/shown` `{ news }`, cloud.mjs `setShown`, only forward; `/api/me` `user.shown`) and in the
 account's own key in this browser, `cm0102-news-seen:<a hash of its email>`, so a new device shows nothing seen
 already. One never becomes another's: Alice's Got it does not mark Bob's account when Bob signs in on the same
 browser, and a guest's does not mark the account that signs in after it (we cannot tell they are the same person).
 Who is playing comes from `/api/me`: when it has not answered within 3 s, the panel waits for a later visit, and no
-marker is read or written (the guest's is not an account's). A Club Legends' "for good" (`legends: true`) and a feature
-without its `title`, `line` and `where` are not on the list (`listed` in `whatsnew.js`).
-Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
-latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
+marker is read or written (the guest's is not an account's).
+
+**Which features were seen** is kept as two moments: of the newest feature seen among those open to every player, and among those
+released to Club Legends, which moves only while the player is one. A feature is seen when it opened to everyone up to the first or to
+Club Legends up to the second. So one who had it early is not told again on the day for everyone, also when the membership has ended, and
+a new Club Legend is told of all that is early then. The moments are the owner's releases, not the player's visits; the account keeps them
+in its record as `shownFeatures: { everyone, legends }` (the same route, only forward, a moment to come refused; beside `shown`, which a
+build of before writes anew), and `/api/me` says them in `user.shown`. The browser keeps them too, with the keys themselves
+(`cm0102-news-seen-features`, an account's with its hash): where the browser is not behind the account, the keys decide, which also tells
+apart what the owner took back and released again. The page never asks the browser's clock what is out: the server's UTC day decides.
+When the store did not answer (`unknown`) no feature is told and none marked.
+**From before 26 December 2026** there is a release id alone (`seenBefore`): of the 41 features of then (`RELEASED_BEFORE`) those are new that
+opened from the day of the next release the player did not see; the others may have been in the panel they saw, and are not told again. An
+account that saw the release of 24 December was a Club Legend that week and had all 41. Every newer feature is new to them.
+A guest who signs in: the account's own marker counts, so an account that has not seen a feature is told, also when the guest of this browser was.
+
+Help's first line, What's new, opens the panel at any time, with the latest release and what is new to the player; a New mark there and a
+dot on Help's button show while something is new. `test/whatsnew-check.mjs` runs the flow, with a wave for each level;
+`test/whatsnewfor.test.js` who is told what and when, from the owner's change to the panel; `test/whatsnew.test.js` the content rules.
 
 The same line names the release the site runs, "Game version: Bosman Edition 0.8.1": the `game` of files.json that
 this tab loaded (no build id), so a player can tell support which version they are on; with no release known, nothing.
@@ -2620,6 +2637,11 @@ every marker of the start (also `cm0102-tour-seen`, `cm0102-draw-seen`, `cm0102-
 tour reads as not seen): no panel, and the tour once the game runs. `whatsnew.js` and the tour send nothing to the
 server meanwhile, so it can be repeated; saves, game files and settings are left alone. The main site drops it.
 Checked by `test/early-check.mjs`.
+**Each level's panel, on the preview:** signed in as an admin, Help, As a returning player shows a Club Legend's (with every feature newer than
+the 41, for the preview has them all). For everyone else's: Help, Pretend the date is …, a day on which a feature opens to everyone (each such day to come is
+among the buttons, planned ones too: `/api/me` `pretendDays`), then Help, As a returning player. On a pretend day the page is that of a player
+without a level (an admin who pays for a Club Legend's membership stays one), the features are those the main site has by then, and nothing seen
+is kept, in the browser or the account. Today ends it. Checked by `test/whatsnew-check.mjs`.
 
 ## Focus
 

@@ -1366,7 +1366,8 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
       if (me?.user && kept?.options) me.user.options = kept.options;
       return true;
     },
-    // What the account saw (whatsnew.js; cloud.mjs setShown): { news: release id } and/or { tour: true }. Kept in place,
+    // What the account saw (whatsnew.js; cloud.mjs setShown): { news: release id }, { everyone, legends: the
+    // moments of the newest features it was told of } and/or { tour: true }. Kept in place,
     // as the options: true when the server took it.
     async setShown(seen) {
       if (!me?.user) return false;

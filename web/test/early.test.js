@@ -471,15 +471,15 @@ test('/api/me says what is early, signed in or not; the admin routes change a da
   const base = `http://127.0.0.1:${server.address().port}`, bareBase = `http://127.0.0.1:${bare.address().port}`;
   try {
     const day = addDays(todayUTC(), 14);
-    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: { scout2: day }, opened: {}, hidden: [] }, 'signed out');
-    assert.deepEqual(await (await fetch(`${bareBase}/api/me`)).json(), { auth: false, early: { legend: false, features: { scout2: day }, opened: {}, hidden: [] } }, 'no accounts');
+    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: { scout2: day }, opened: {}, hidden: [], since: {} }, 'signed out');
+    assert.deepEqual(await (await fetch(`${bareBase}/api/me`)).json(), { auth: false, early: { legend: false, features: { scout2: day }, opened: {}, hidden: [], since: {} } }, 'no accounts');
     google.user = { sub: '5000001', email: 'boss@example.com', email_verified: true, name: 'Boss' };
     const start = await fetch(`${base}/auth/google/start`, { redirect: 'manual' });
     const oauth = start.headers.getSetCookie()[0].split(';')[0];
     const atGoogle = await fetch(start.headers.get('location'), { redirect: 'manual' });
     const back = await fetch(atGoogle.headers.get('location'), { redirect: 'manual', headers: { cookie: oauth } });
     const cookie = back.headers.getSetCookie().filter((c) => c.startsWith('cm_session=')).map((c) => c.split(';')[0]).join('; ');
-    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: { scout2: day }, opened: {}, hidden: [], unreleased: [], released: { scout2: todayUTC() } }, 'an admin');
+    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: { scout2: day }, opened: {}, hidden: [], unreleased: [], released: { scout2: todayUTC() }, since: { scout2: { legends: todayUTC() } } }, 'an admin');
     // The admin routes.
     const auth = { authorization: `Bearer ${ADMIN}` };
     const put = (body, headers = { ...auth, 'x-cm': '1' }) => fetch(`${base}/api/admin/early`, { method: 'PUT', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } });
@@ -499,8 +499,8 @@ test('/api/me says what is early, signed in or not; the admin routes change a da
     // Taken back in one wave: the players are told nothing but the key, an admin has it still.
     got = await (await put({ changes: [{ key: 'scout2', legends: null, everyone: null, was: { legends: todayUTC(), everyone: todayUTC() } }] })).json();
     assert.deepEqual(got.features, [{ key: 'scout2', name: 'Scout 2', state: 'hidden', legends: null, everyone: null }]);
-    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: {}, opened: {}, hidden: ['scout2'] });
-    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: {}, opened: {}, hidden: [], unreleased: ['scout2'], released: {} });
+    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: {}, opened: {}, hidden: ['scout2'], since: {} });
+    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: {}, opened: {}, hidden: [], unreleased: ['scout2'], released: {}, since: {} });
     assert.equal((await put({ changes: [{ key: 'scout2', legends: todayUTC(), everyone: null, was: { legends: todayUTC(), everyone: null } }] })).status, 409);
   } finally {
     server.close();

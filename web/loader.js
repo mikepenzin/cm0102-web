@@ -73,7 +73,7 @@ import { reserveSaveRoom } from './room.js';
 import { reloadOnce, takeReloadNote } from './memreload.js';
 import { previewGateHead, previewGateHtml, previewOfferHtml, testSiteBoxHtml, testSiteNoteHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
-import { PRETEND_DAYS, cardOn } from './christmas.js';
+import { PRETEND_DAYS, cardOn, pretendDay } from './christmas.js';
 import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
 import { accountGate, createYearLedger } from './yearbook.js';
 import { createDiary } from './diarybook.js';
@@ -1365,12 +1365,14 @@ function mountReplay(info) {
 function mountPretend(info) {
   const box = $('help-pretend'), row = $('pretend-days');
   if (!box || !row) return;
+  // Christmas's stages, and each day to come on which a feature opens to everyone (the server's, planned ones too): What's new of that day.
+  const days = () => [...new Set([...PRETEND_DAYS, ...(account.me?.pretendDays ?? []).filter(pretendDay)])].sort();
   const label = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(language() === 'en' ? 'en-GB' : language(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const draw = () => {
     box.hidden = !(info?.channel === 'preview' && account.me?.user?.admin === true);
     if (box.hidden) return;
     const on = account.me?.pretend ?? null;
-    row.innerHTML = [...PRETEND_DAYS.map((d) => `<button data-pretend="${d}" aria-pressed="${on === d}">${label(d)}</button>`),
+    row.innerHTML = [...days().map((d) => `<button data-pretend="${d}" aria-pressed="${on === d}">${label(d)}</button>`),
       `<button data-pretend="" aria-pressed="${!on}">${t('Today')}</button>`].join('');
     for (const b of row.querySelectorAll('[data-pretend]')) b.onclick = async () => {
       const day = b.dataset.pretend || null;
@@ -1397,7 +1399,7 @@ const tour = mountTour({ storage: (() => { try { return localStorage; } catch { 
   onStart: () => cards.refresh(),
   onEnd: () => { cards.refresh(); if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); } });
 $('help-tour').onclick = () => { $('help').close(); tour.start(); };
-// What's new (whatsnew.js): before the start box once for each release, and from Help at any time. Show me takes the
+// What's new (whatsnew.js): before the start box when something is new to this player, and from Help at any time. Show me takes the
 // player to the feature, once the game runs.
 const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, storage: (() => { try { return localStorage; } catch { return null; } })(),
   canShow: () => running && !handedOver,
@@ -3619,7 +3621,7 @@ async function start() {
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), storagePromise.start()]);
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
-  // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
+  // What's new, when something is new to this player, before the start box: a returning player (game files here, or the tour seen).
   await whatsNew.atStart({ returning: replay ? replay === 'returning' : have > 0 || tour.seenHere });
   await yearInvite(info);
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
