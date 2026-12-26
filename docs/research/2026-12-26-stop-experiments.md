@@ -82,8 +82,12 @@ is weaker than it looked, in both directions: see the next section.
 `performance.memory.usedJSHeapSize` (`web/breadcrumb.js:36`). Chromium rounds that number to one of 100 fixed steps and
 keeps the value for 20 minutes, unless the page is locked to its site:
 `third_party/blink/renderer/core/timing/memory_info.cc` (`kNumberOfBuckets = 100`, the first step 10,000,000 bytes,
-`kTwentyMinutes`), chosen in `window_performance.cc` by `IsLockedToSite()`. Chrome on a computer locks every site;
-Chrome on Android locks only some **[S]**.
+`kTwentyMinutes`), chosen in `window_performance.cc` by `IsLockedToSite()`. Chrome on a computer locks every site.
+Chrome on Android locks only some: sites where this user typed a password or signed in through another provider, sites
+that users tend to sign in to, and sites that send a `Cross-Origin-Opener-Policy` header (Chromium,
+`docs/process_model_and_site_isolation.md`, "Partial Site Isolation") **[R]**. This site sends no such header (the
+live page's headers, and none in `web/server.mjs`) **[M]**. So an Android player who never signed in on the site in
+that browser gets the rounded number; one who did may get the exact one.
 
 - `jsheap_steps.mjs` computes the steps. The Android values of yesterday's document, 10, 159, 179, 273 and 527 MB, are
   all steps. The Windows values, 1561, 180 and 116 MB, are not: they are exact. **[M]**
@@ -106,6 +110,11 @@ of the 54. But memory on phones is now "not seen", not "seen to be small".
 the engine's file system that are in memory (the working files), and the bytes in the vault's read cache. `probe.js`
 does this for the lab. Two numbers in the breadcrumb, beside the engine's own, would show on a phone what
 `performance.memory` cannot. It is new data: the owner's yes and the privacy words of "Needs the owner".
+
+Not proposed: the header that would make Chrome on Android lock the site for everyone
+(`Cross-Origin-Opener-Policy`) **[S]**. It changes how windows that open each other are tied, so the sign-in and the
+payment would have to be read first, and it does nothing for iPhones. Until the two numbers exist, the admin page
+could at least mark a heap number that is one of the 100 steps as "rounded".
 
 ## 3. Experiment 1: background analysis off while the game is played
 
@@ -516,8 +525,9 @@ and 4 GB limits, a cloud save at the start: `docs/research/2026-12-26-first-minu
    times are a computer's. Runs A to D give the real game's.
 3. **The 115 MB is held by something else.** The sizes fit and the merge is the only code of this project that reads
    the database at a new game beside the game's own load, but it is proved only by run C.
-4. **Chrome on Android locks this site after all** (it does for sites where a password was typed). Then some Android
-   heap numbers are exact. The five values of yesterday's document are all steps, which speaks for rounding in those.
+4. **Chrome on Android locks this site for some players** (those who signed in there). Their heap numbers are exact.
+   The five Android values of yesterday's document are all steps, which speaks for rounding in those; a value that is
+   not a step is exact, so each report tells which kind it has.
 5. **A save changes the game** (section 8, point 7). Then Auto Save on by default is not "the same game" for players
    and needs Max's judgement before anything else.
 
