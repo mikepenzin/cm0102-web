@@ -20,6 +20,7 @@ import { CAUSE_RULES, causeOf, publicLabel } from './causes.mjs';
 import { MAX_HISTORY, addVersion, causeRows, decisionOf, fixOf, hasFix, ownState, reportState } from './causestate.mjs';
 import { withoutNames } from './redact.js';
 import { sharedFile } from './sharedfile.mjs';
+import { stopGroups, stopOf } from './stopgroups.mjs';
 import { FEATURE_KEYS, cleanSource } from './usage.js';
 
 const KEY = 'stats/stats.json';
@@ -1050,7 +1051,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const known = await decisions(fresh), { records } = known;
     const chrome = crashOfStops(data.reports ?? []);
     const rows = (data.reports ?? []).map((r) => ({ ...rowOf(r, known),
-      ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) }));
+      ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) }))
+      .map((r) => { const stop = stopOf(r); return stop ? { ...r, stop } : r; });                      // its group in Admin (stopgroups.mjs)
     // Seen to be back, and not written down yet (another server took the report, or the write failed): now, or it would be
     // Fixed again once the report has left the list.
     const lost = rows.filter((r) => r.back && !decisionOf(records[r.cause.id]).reopened);
@@ -1372,6 +1374,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       byLang.set(lang, (byLang.get(lang) ?? 0) + 1);
     }
     const versions = await versionList();
+    // The visits from the day of the oldest report in the groups on, to read them against.
+    const stops = stopGroups(listed, (id) => data.people[id]?.account ?? id), visits = days.filter((d) => stops.since && d.day >= stops.since.slice(0, 10)).reduce((a, d) => a + (d.sessions ?? 0), 0);
     const languages = [...byLang].map(([lang, people]) => ({ lang, people })).sort((a, b) => b.people - a.people || (a.lang < b.lang ? -1 : 1));
     return {
       languages,
@@ -1398,6 +1402,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       versions,
       byVersion: byVersion((await versionsFile.read()).list ?? [], persons),         // all of them, not versionList's newest 20 (review C516)
       crashes: crashCounts(),
+      stops: { ...stops, visits },
     };
   }
 

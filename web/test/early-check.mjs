@@ -641,6 +641,41 @@ try {
     const counts = (await a.textContent('#crash-counts')).replace(/\s+/g, ' ');
     check('Errors: the counts of Chrome\'s reports by reason', await a.isVisible('#crash-panel') && /Crash, out of memory ×1/.test(counts), counts);
     await shot(a, 'errors-crash');
+    // The three groups (stopgroups.mjs): the stop with a crash near it is under Crashes, worded as a match; a row shows its reports, and
+    // the list's own filters are as before.
+    const row = a.locator('#stops [data-stop="chrome"]'), listed = () => a.locator('#reports tr.rep').count(), before = await listed();
+    const words = (await row.textContent()).replace(/\s+/g, ' ');
+    check('Errors, the groups: a match is told as one, under Crashes, with its reason', await a.locator('[data-stops="crash"] [data-stop="chrome"]').count() === 1
+      && /Very likely the same one/.test(words) && /1 player\. Reason: out of memory ×1\./.test(words), words);
+    check('Errors, the groups: normal closes have no number, and it says why', /Not counted/.test(await a.textContent('[data-stops="closed"]')) && /sends nothing when a visit closes normally/.test(await a.textContent('[data-stops="closed"]')));
+    await row.click();
+    check('Errors, the groups: a row shows its reports, of every state', await listed() === 1 && /crash check/.test(await a.textContent('#reports')) && await a.getAttribute('[data-es="all"]', 'aria-pressed') === 'true'
+      && /reported a crash at that time/.test(await a.textContent('#err-active')));
+    await a.click('#err-active [data-clear="stop"]');
+    await a.click('[data-es="open"]');
+    check('Errors, the groups: cleared, the list is as before', await listed() === before && await a.isHidden('#err-active'), `${await listed()} ${before}`);
+    // Made-up numbers, as a busy week has them: on a computer and on a phone, nothing wider than its card.
+    {
+      const m = await browser.newContext({ extraHTTPHeaders: auth, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }), p = await m.newPage();
+      p.on('pageerror', (e) => check('no page error (the groups)', false, e.message));
+      await m.route('**/api/admin/stats', async (r) => { const j = await r.fetch().then((x) => x.json()).catch(() => null); if (!j) return r.abort().catch(() => {});
+        return r.fulfill({ json: { ...j, stops: { since: '2026-12-19T15:54:00.000Z', of: 200, visits: 1412, groups: { crash: { n: 24, people: 17 }, unclear: { n: 160, people: 34 } }, rows: [
+          { key: 'error', group: 'crash', n: 11, people: 9 }, { key: 'memory', group: 'crash', n: 4, people: 3 }, { key: 'page', group: 'crash', n: 2, people: 2 }, { key: 'chrome', group: 'crash', n: 7, people: 7, reasons: { none: 4, oom: 3 } },
+          { key: 'noword', group: 'unclear', n: 61, people: 9, many: { people: 2, n: 54 } }, { key: 'silent', group: 'unclear', n: 6, people: 4 }, { key: 'old', group: 'unclear', n: 91, people: 25, many: { people: 3, n: 48 } }, { key: 'away', group: 'unclear', n: 2, people: 2 }, { key: 'start', group: 'start', n: 14, people: 11 }] } } }); });
+      await p.goto(`${BASE}/admin#errors`);
+      await p.waitForSelector('#stops [data-stop="noword"]');
+      const heavy = (await p.textContent('#stops [data-stop="noword"]')).replace(/\s+/g, ' ');
+      check('Errors, the groups: many stops of a few players are told together', /9 players; 2 players had 54 stops\./.test(heavy), heavy);
+      const start = (await p.textContent('#stops-start')).replace(/\s+/g, ' ');
+      check('Errors, the groups: a start that failed is in none, and is told', /Not in the groups: The game did not start, 14 × \(11 players\)/.test(start), start);
+      const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#stops section, #stops button')].every((x) => x.scrollWidth <= x.clientWidth + 1));
+      const wide = await fits();
+      await shot(p, 'errors-groups');
+      await p.setViewportSize({ width: 390, height: 844 });
+      check('Errors, the groups: they fit on a computer and on a phone', wide && await fits());
+      await shot(p, 'errors-groups-phone');
+      await m.close();
+    }
     // The causes: a crash in Chrome's words and in Firefox's, at one address, is one cause; its state, with the version of the
     // fix, goes to its reports; an old tab does not open it again, a page of the fixed version does.
     const CAUSE = '[data-cause]:has-text("0x51cb90")';

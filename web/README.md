@@ -2121,6 +2121,18 @@ band in six leagues, three seeds each).
     screen" (or "the page was unresponsive", "it crashed, no reason given"; "in the background"), and a panel
     "Chrome's crash reports" counts the last 30 days by
     type and reason. Admin only: no player-facing text, no early access.
+  - Sudden stops in three groups (`stopgroups.mjs`; 26 December 2026; why: `docs/research/2026-12-25-sudden-stops-causes.md` on
+    `claude/sudden-stops-causes`). Over the Errors tab's list, for the automatic reports that the list keeps (the newest 200, of every state): **Crashes**: the game's
+    own error box (an error, memory, an error of the page once a game ran), and sudden stops with a browser's crash report near their time, told as "very likely the same
+    one" (a match: one of several can be chance). **Not clear**: gone on screen, in a browser that sends crash reports and sent none; in one that never does (Safari, Firefox, every browser of an iPhone or iPad); and
+    those from a page without the last note (`createLastNote`; the main site up to 39fe15d7), which counts normal closes too. Such a page also
+    sends no version of itself with a report, which is how the server knows it. The version is that of the page that reports, so a close on such a page that the
+    player's first visit after an update finds is in "Gone while on screen" (review C375). Also not clear: a tab that ended in the background while a cloud save was
+    coming. **Closed normally**: not counted, for the page sends nothing of it, and the privacy page does not speak of how a visit ended. Beside it stand the visits of those days.
+    Each row says its stops and players, and when a few players with five or more had most of them, that ("2 players had 54 stops"); no name. A row pressed shows its
+    reports below (the page has the newest 100 automatic ones). Not in the groups, and told in a line under them: a game that did not start (the
+    connection, a file, a browser that cannot run it; review C374). Reports that players sent are left out. Tests:
+    `test/stopgroups.test.js`, early-check.mjs.
   - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
     memory at its start size or over it (896 MB, `memcheck.js`) adds "page: probably closed by iOS for memory: …" to
     the report (`memoryStopLines`; report 7ksrt3, 8 December 2026). The engine has that memory from its start, so on
